@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/ai/cases/:id/chat — a consulta interna da equipe à IA que
- * ABRIU o caso (migration 0281).
+ * GET/POST /api/v1/ai/cases/:id/chat — the team's internal consultation with the AI
+ * that OPENED the case (migration 0281).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -60,54 +60,54 @@ export const dynamic = "force-dynamic";
 
 type Ctx = {
   params: Promise<{ id: string }>;
-  /** Seam de teste (F3): injeta os resolvedores do acervo sem depender do mock de módulo. */
+  /** Test seam (F3): injects knowledge-base resolvers without relying on a module mock. */
   citacoes?: { resolverAcervo?: typeof resolverAcervoDoAgente; buscar?: typeof buscarConhecimento };
 };
 
-/** Teto por PESSOA. Cada pergunta é uma chamada paga — o custo é externo. */
-const TETO_POR_USUARIO = 12;
+/** Per-PERSON limit. Each question is a paid call — the cost is external. */
+const USER_LIMIT = 12;
 /**
- * Teto por ORGANIZAÇÃO, e ele não é zelo: "12 por pessoa" com 20 pessoas é 240
- * chamadas por minuto na chave do self-hoster.
+ * Per-ORGANIZATION limit, and this is not excessive caution: "12 per person" with 20 people
+ * means 240 calls per minute against the self-hoster's API key.
  */
-const TETO_POR_ORGANIZACAO = 60;
-const JANELA_SEGUNDOS = 60;
+const ORGANIZATION_LIMIT = 60;
+const WINDOW_SECONDS = 60;
 /**
- * Teto por CASO, contado no BANCO — o único que sobrevive a múltiplos processos
- * e à ausência de Redis.
+ * Per-CASE limit, counted in the DATABASE — the only one that survives multiple processes
+ * and Redis being unavailable.
  */
-const TETO_POR_CASO_EM_24H = 120;
+const CASE_LIMIT_PER_24H = 120;
 
-const MAX_MENSAGENS = 200;
+const MAX_MESSAGES = 200;
 
-const corpoDoPost = z
+const postBodySchema = z
   .object({
     turn_id: z.string().uuid(),
-    // O teto de 1000 é limite de CUSTO, não de estilo: é uma pergunta, não um
-    // documento. O piso de 3 barra o clique acidental que gastaria uma chamada.
+    // The 1000-character cap is a COST limit, not a style choice: this is a question, not a
+    // document. The 3-character minimum prevents an accidental click from wasting a call.
     pergunta: z.string().trim().min(3).max(1000),
   })
   .strict();
 
-const consultaDoGet = z.object({ antes: z.string().datetime().optional() }).strict();
+const getQuerySchema = z.object({ antes: z.string().datetime().optional() }).strict();
 
-const COLUNAS_DO_CHAT =
+const CHAT_COLUMNS =
   "id, turn_id, author_kind, author_user_id, body, error_code, agent_id, service_stale, redacted_at, created_at";
 
-interface ContextoDaRota {
+interface RouteContext {
   requestId: string;
   orgId: string;
   userId: string;
-  t: (texto: string) => string;
+  t: (text: string) => string;
   caseId: string;
   db: Awaited<ReturnType<typeof createClient>>;
 }
 
 /**
- * A tela oferece o clique quando o POST CONSEGUIRIA falar com o modelo — e quem
- * responde isso é o MESMO resolvedor que `runModelCall` chama antes de sair …
+ * The UI offers the action when POST COULD reach the model — and the SAME resolver
+ * answers that question as `runModelCall` calls before proceeding …
  */
-async function iaConfiguradaParaACasa(
+async function isAiConfiguredForOrg(
   pool: ReturnType<typeof getRequestPool>,
   llmCfg: LlmEdgeConfig,
   organizationId: string,
@@ -124,35 +124,35 @@ async function iaConfiguradaParaACasa(
         : undefined,
     );
     return true;
-  } catch (erro) {
-    if (erro instanceof LlmNotConfiguredError) return false;
+  } catch (error) {
+    if (error instanceof LlmNotConfiguredError) return false;
     logger.warn("[conversa-do-caso] não deu para conferir a IA da organização — ia_configurada fica null", {
       requestId,
       organizationId,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return null;
   }
 }
 
-/** Autenticação + guarda de visibilidade, comum ao GET e ao POST. */
-async function contexto(ctx: Ctx, requestId: string): Promise<{ response: Response } | ContextoDaRota> {
+/** Authentication + visibility guard, shared by GET and POST. */
+async function buildRouteContext(ctx: Ctx, requestId: string): Promise<{ response: Response } | RouteContext> {
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return { response: authz.response };
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id: caseId } = await ctx.params;
 
   const db = await createClient();
-  let visiveis: string[];
+  let visibleConversationIds: string[];
   try {
-    visiveis = await conversasVisiveisDosCasos(db, authz.org.orgId, { caseId });
-  } catch (erro) {
-    // Falha de leitura do recorte é falha FECHADA na ação: sem saber o que a
-    // pessoa pode ver, a resposta não é "mostre tudo".
+    visibleConversationIds = await conversasVisiveisDosCasos(db, authz.org.orgId, { caseId });
+  } catch (error) {
+    // A failure to read the visibility scope fails CLOSED: without knowing what
+    // the person can see, the answer is not "show everything."
     logger.error("[conversa-do-caso] não consegui resolver a visibilidade", {
       requestId,
       organizationId: authz.org.orgId,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return {
       response: fail("unavailable", t("Couldn't open the case conversation right now."), 503, {
@@ -160,16 +160,16 @@ async function contexto(ctx: Ctx, requestId: string): Promise<{ response: Respon
       }),
     };
   }
-  // Conjunto vazio cobre os TRÊS casos de uma vez, e de propósito:
-  if (visiveis.length === 0) {
+  // An empty set covers all THREE cases at once, intentionally:
+  if (visibleConversationIds.length === 0) {
     return { response: fail("not_found", t("Case not found."), 404, { requestId }) };
   }
 
   return { requestId, orgId: authz.org.orgId, userId: authz.user.id, t, caseId, db };
 }
 
-/** A persona de AGORA, recalculada a cada requisição (a coluna é histórico). */
-async function personaDeAgora(
+/** The persona as of NOW, recalculated on every request (the column is historical). */
+async function getCurrentPersona(
   pool: ReturnType<typeof getRequestPool>,
   orgId: string,
   agentId: string | null,
@@ -177,7 +177,7 @@ async function personaDeAgora(
   return resolverPersona(leitorNoPool(pool, orgId), agentId);
 }
 
-function personaParaTela(p: PersonaDaConversa): { fonte: string; nome: string | null; motivo: string | null } {
+function personaForUi(p: PersonaDaConversa): { fonte: string; nome: string | null; motivo: string | null } {
   return p.fonte === "agente_do_caso"
     ? { fonte: p.fonte, nome: p.nome, motivo: null }
     : { fonte: p.fonte, nome: null, motivo: p.motivo };
@@ -185,40 +185,40 @@ function personaParaTela(p: PersonaDaConversa): { fonte: string; nome: string | 
 
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const c = await contexto(ctx, requestId);
+  const c = await buildRouteContext(ctx, requestId);
   if ("response" in c) return c.response;
 
-  const consulta = consultaDoGet.safeParse(
+  const query = getQuerySchema.safeParse(
     Object.fromEntries(new URL(req.url).searchParams.entries()),
   );
-  if (!consulta.success) {
+  if (!query.success) {
     return fail("validation_failed", c.t("Invalid filter."), 422, {
       requestId,
-      details: consulta.error.flatten(),
+      details: query.error.flatten(),
     });
   }
 
-  // Pelo cliente de SESSÃO: a RLS trabalha de novo (defesa em profundidade) e,
-  // principalmente, a policy da tabela deixa de ser decorativa.
+  // Through the SESSION client: RLS runs again (defense in depth) and, more
+  // importantly, the table policy is no longer merely decorative.
   let leitura = c.db
     .from("agent_case_chat_messages")
-    .select(COLUNAS_DO_CHAT)
+    .select(CHAT_COLUMNS)
     .eq("organization_id", c.orgId)
     .eq("case_id", c.caseId)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true })
-    .limit(MAX_MENSAGENS);
-  if (consulta.data.antes) leitura = leitura.lt("created_at", consulta.data.antes);
-  const { data: mensagens, error } = await leitura;
+    .limit(MAX_MESSAGES);
+  if (query.data.antes) leitura = leitura.lt("created_at", query.data.antes);
+  const { data: messages, error } = await leitura;
   if (error) {
     return fail("unavailable", c.t("Couldn't open the case conversation right now."), 503, {
       requestId,
     });
   }
 
-  // `caso_obsoleto` e a persona precisam de `pg.Pool`. Se ele falhar — banco
-  // reiniciando, limite de conexões, rede —, o GET NÃO vira 503:
-  let estado: Record<string, unknown> = {
+  // `caso_obsoleto` and the persona require `pg.Pool`. If it fails — database
+  // restarting, connection limit, network — GET does NOT become a 503:
+  let state: Record<string, unknown> = {
     caso_obsoleto: null,
     contato_bloqueado: null,
     contato_anonimizado: null,
@@ -228,44 +228,44 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   let persona: { fonte: string; nome: string | null; motivo: string | null } | null = null;
   try {
     const pool = getRequestPool();
-    const caso = await lerCaso(pool, c.orgId, c.caseId);
-    if (caso !== null) {
-      const personaAgora = await personaDeAgora(pool, c.orgId, caso.agent_id);
-      persona = personaParaTela(personaAgora);
-      const { rows: contato } = await pool.query<{ is_blocked: boolean; is_anonymized: boolean }>(
+    const caseRecord = await lerCaso(pool, c.orgId, c.caseId);
+    if (caseRecord !== null) {
+      const currentPersona = await getCurrentPersona(pool, c.orgId, caseRecord.agent_id);
+      persona = personaForUi(currentPersona);
+      const { rows: contactRows } = await pool.query<{ is_blocked: boolean; is_anonymized: boolean }>(
         `select is_blocked, is_anonymized from contacts where organization_id = $1 and id = $2`,
-        [c.orgId, caso.contact_id],
+        [c.orgId, caseRecord.contact_id],
       );
-      // Sem IA utilizável a tela não oferece o clique: numa instalação fresca,
-      // um botão que sempre falha é pior que um botão ausente com a frase que …
-      const iaConfigurada = await iaConfiguradaParaACasa(
+      // Without usable AI, the UI does not offer the action: on a fresh
+      // installation, a button that always fails is worse than no button and a message that …
+      const aiConfigured = await isAiConfiguredForOrg(
         pool,
         requestTurnDeps().llmCfg,
         c.orgId,
-        personaAgora,
+        currentPersona,
         requestId,
       );
-      estado = {
-        caso_obsoleto: await casoEstaObsoleto(pool, c.orgId, caso.context_snapshot),
-        contato_bloqueado: contato[0]?.is_blocked ?? null,
-        contato_anonimizado: contato[0]?.is_anonymized ?? null,
-        status: caso.status,
-        ia_configurada: iaConfigurada,
+      state = {
+        caso_obsoleto: await isCaseStale(pool, c.orgId, caseRecord.context_snapshot),
+        contato_bloqueado: contactRows[0]?.is_blocked ?? null,
+        contato_anonimizado: contactRows[0]?.is_anonymized ?? null,
+        status: caseRecord.status,
+        ia_configurada: aiConfigured,
       };
     }
-  } catch (erro) {
+  } catch (error) {
     logger.warn("[conversa-do-caso] estado do caso indisponível — o GET segue", {
       requestId,
       organizationId: c.orgId,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
   }
 
-  return ok({ mensagens: mensagens ?? [], persona, estado }, { requestId });
+  return ok({ mensagens: messages ?? [], persona, estado: state }, { requestId });
 }
 
-/** `true`/`false` quando dá para saber; `null` quando não dá. */
-async function casoEstaObsoleto(
+/** `true`/`false` when known; `null` when unknown. */
+async function isCaseStale(
   pool: ReturnType<typeof getRequestPool>,
   orgId: string,
   snapshot: Record<string, unknown> | null,
@@ -279,47 +279,47 @@ async function casoEstaObsoleto(
     );
     return false;
   } catch {
-    // `StaleServiceBoundaryError` NÃO derruba o chat — vira bandeira. O
-    // atendimento mudou; a conversa continua valendo como leitura.
+    // `StaleServiceBoundaryError` does NOT break chat — it becomes a flag. The
+    // service changed; the conversation remains valid for reading.
     return true;
   }
 }
 
-/** Quantos trechos do acervo a tela pode mostrar — mesmo teto da F1 (#1869). */
-const QUANTIDADE_DE_CITACOES = 6;
+/** How many knowledge-base excerpts the UI can show — the same cap as F1 (#1869). */
+const CITATION_COUNT = 6;
 
 /**
- * Parte da F3 da #1869: consulta o acervo e devolve os trechos ligados à
- * PERGUNTA.
+ * Part of F3 in #1869: searches the knowledge base and returns excerpts relevant to
+ * the QUESTION.
  */
-async function buscarCitacoes(
+async function fetchCitations(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
   agentId: string | null,
-  pergunta: string,
+  question: string,
   deps: { resolverAcervo?: typeof resolverAcervoDoAgente; buscar?: typeof buscarConhecimento } = {},
 ): Promise<Citation[]> {
   if (agentId === null) return [];
   const resolver = deps.resolverAcervo ?? resolverAcervoDoAgente;
-  const buscar = deps.buscar ?? buscarConhecimento;
-  const fontes = await resolver(supabase, orgId, agentId);
-  if (fontes.length === 0) return [];
-  const resultado = await buscar(supabase, {
+  const searchFn = deps.buscar ?? buscarConhecimento;
+  const sourceIds = await resolver(supabase, orgId, agentId);
+  if (sourceIds.length === 0) return [];
+  const result = await searchFn(supabase, {
     organizationId: orgId,
-    knowledgeSourceIds: fontes,
-    pergunta,
-    topK: QUANTIDADE_DE_CITACOES,
+    knowledgeSourceIds: sourceIds,
+    pergunta: question,
+    topK: CITATION_COUNT,
     limiar: LIMIAR_PADRAO_BUSCA,
   });
-  return resultado.trechos.map(trechoParaCitacao);
+  return result.trechos.map(toCitation);
 }
 
-/** Trecho do acervo → `Citation` que `CitationsPanel` já sabe renderizar. */
-function trechoParaCitacao(t: TrechoEncontrado): Citation {
+/** Knowledge-base excerpt → `Citation` that `CitationsPanel` already knows how to render. */
+function toCitation(t: TrechoEncontrado): Citation {
   return {
     chunk_id: t.chunk_id,
     knowledge_source_id: t.knowledge_source_id,
-    // `source_name` é o nome do material; vira a âncora que o painel mostra.
+    // `source_name` is the material's name; it becomes the anchor shown in the panel.
     source_anchor: t.source_name ?? null,
     score: t.similarity,
     snippet: t.content.slice(0, 200),
@@ -327,13 +327,13 @@ function trechoParaCitacao(t: TrechoEncontrado): Citation {
 }
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
-  // PRIMEIRO passo do handler, e a ordem é o ponto: sem a guarda de suporte, um
-  // admin de plataforma em acompanhamento somente-leitura gastaria o orçamento …
+  // FIRST step in the handler, and order matters: without the support guard, a
+  // platform admin in read-only impersonation would spend the budget …
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const c = await contexto(ctx, requestId);
+  const c = await buildRouteContext(ctx, requestId);
   if ("response" in c) return c.response;
 
   let bruto: unknown;
@@ -342,28 +342,28 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   } catch {
     return fail("invalid_request", c.t("Invalid body."), 400, { requestId });
   }
-  const parsed = corpoDoPost.safeParse(bruto);
+  const parsed = postBodySchema.safeParse(bruto);
   if (!parsed.success) {
     return fail("validation_failed", c.t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
-  const { turn_id: turnId, pergunta } = parsed.data;
+  const { turn_id: turnId, pergunta: question } = parsed.data;
 
-  const porUsuario = await checkRateLimit(`caso-chat:${c.userId}`, TETO_POR_USUARIO, JANELA_SEGUNDOS);
-  const porOrganizacao = await checkRateLimit(
+  const userLimit = await checkRateLimit(`caso-chat:${c.userId}`, USER_LIMIT, WINDOW_SECONDS);
+  const organizationLimit = await checkRateLimit(
     `caso-chat-org:${c.orgId}`,
-    TETO_POR_ORGANIZACAO,
-    JANELA_SEGUNDOS,
+    ORGANIZATION_LIMIT,
+    WINDOW_SECONDS,
   );
-  if (!porUsuario.allowed || !porOrganizacao.allowed) {
+  if (!userLimit.allowed || !organizationLimit.allowed) {
     return fail("rate_limited", c.t("Too many questions in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
-        "Retry-After": String(JANELA_SEGUNDOS),
-        "X-RateLimit-Limit": String(porUsuario.limit),
-        "X-RateLimit-Remaining": String(Math.max(0, porUsuario.limit - porUsuario.count)),
+        "Retry-After": String(WINDOW_SECONDS),
+        "X-RateLimit-Limit": String(userLimit.limit),
+        "X-RateLimit-Remaining": String(Math.max(0, userLimit.limit - userLimit.count)),
       },
     });
   }
@@ -377,20 +377,20 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  // ids resolvidos do BANCO, nunca do body (anti-pattern 10).
-  const caso = await lerCaso(pool, c.orgId, c.caseId);
-  if (caso === null || caso.contact_id === null) {
+  // IDs resolved from the DATABASE, never from the body (anti-pattern 10).
+  const caseRecord = await lerCaso(pool, c.orgId, c.caseId);
+  if (caseRecord === null || caseRecord.contact_id === null) {
     return fail("not_found", c.t("Case not found."), 404, { requestId });
   }
-  const contactId = caso.contact_id;
+  const contactId = caseRecord.contact_id;
 
-  const { rows: contato } = await pool.query<{ is_blocked: boolean; is_anonymized: boolean }>(
+  const { rows: contactRows } = await pool.query<{ is_blocked: boolean; is_anonymized: boolean }>(
     `select is_blocked, is_anonymized from contacts where organization_id = $1 and id = $2`,
     [c.orgId, contactId],
   );
-  if (contato[0]?.is_anonymized === true) {
-    // SEM gravar linha e SEM chamar o modelo: responder sobre um contato
-    // anonimizado é reconstituir, num prompt, o que a cascata acabou de apagar.
+  if (contactRows[0]?.is_anonymized === true) {
+    // WITHOUT writing a row and WITHOUT calling the model: answering about an
+    // anonymized contact would reconstruct in a prompt what the cascade just erased.
     return fail(
       "reply_context_unavailable",
       c.t(
@@ -400,24 +400,24 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       { requestId },
     );
   }
-  const bloqueado = contato[0]?.is_blocked === true;
+  const isBlocked = contactRows[0]?.is_blocked === true;
 
-  // O TETO POR CASO, contado no banco — ver a constante.
-  const { rows: contagem } = await pool.query<{ n: string }>(
+  // The PER-CASE LIMIT, counted in the database — see the constant.
+  const { rows: countRows } = await pool.query<{ n: string }>(
     `select count(*)::text as n from agent_case_chat_messages
       where organization_id = $1 and case_id = $2 and author_kind = 'human'
         and created_at > now() - interval '1 day'`,
     [c.orgId, c.caseId],
   );
-  if (Number(contagem[0]?.n ?? 0) >= TETO_POR_CASO_EM_24H) {
+  if (Number(countRows[0]?.n ?? 0) >= CASE_LIMIT_PER_24H) {
     return fail("rate_limited", c.t("This case has already received too many questions today."), 429, {
       requestId,
       headers: { "Retry-After": "3600" },
     });
   }
 
-  // Uma falha do modelo deixa RASTRO em vez de silêncio. E a unique é a
-  // idempotência:
+  // A model failure leaves a TRACE instead of silence. And the unique constraint provides
+  // idempotency:
   let replay = false;
   try {
     await pool.query(
@@ -425,43 +425,43 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
          (organization_id, case_id, conversation_id, contact_id, turn_id, author_kind,
           author_user_id, body)
        values ($1, $2, $3, $4, $5, 'human', $6, $7)`,
-      [c.orgId, c.caseId, caso.conversation_id, contactId, turnId, c.userId, pergunta],
+      [c.orgId, c.caseId, caseRecord.conversation_id, contactId, turnId, c.userId, question],
     );
-  } catch (erro) {
-    if ((erro as { code?: string }).code !== "23505") throw erro;
+  } catch (error) {
+    if ((error as { code?: string }).code !== "23505") throw error;
     replay = true;
   }
   if (replay) {
     const { rows } = await pool.query(
-      `select ${COLUNAS_DO_CHAT} from agent_case_chat_messages
+      `select ${CHAT_COLUMNS} from agent_case_chat_messages
         where organization_id = $1 and case_id = $2 and turn_id = $3
         order by created_at asc, id asc`,
       [c.orgId, c.caseId, turnId],
     );
-    // Sem `citacoes`: quem consome este POST trata o campo como opcional
-    // (`useAskCase`), porque o `apiClient` refaz o POST em 429/503 com o …
+    // No `citacoes`: consumers of this POST treat the field as optional
+    // (`useAskCase`), because `apiClient` retries the POST on 429/503 with the …
     return ok({ turno: rows, replay: true }, { requestId });
   }
 
   const deps = requestTurnDeps();
-  const { fuso, idioma } = await fatosDaOrganizacao(pool, c.orgId, deps.log);
-  const persona = await personaDeAgora(pool, c.orgId, caso.agent_id);
-  const fronteira = parseServiceBoundary(caso.context_snapshot?.service_boundary);
-  const obsoleto = await casoEstaObsoleto(pool, c.orgId, caso.context_snapshot);
-  const janela =
+  const { fuso: timezone, idioma } = await fatosDaOrganizacao(pool, c.orgId, deps.log);
+  const persona = await getCurrentPersona(pool, c.orgId, caseRecord.agent_id);
+  const fronteira = parseServiceBoundary(caseRecord.context_snapshot?.service_boundary);
+  const obsoleto = await isCaseStale(pool, c.orgId, caseRecord.context_snapshot);
+  const messageWindow =
     persona.fonte === "agente_do_caso" ? persona.agente.historyMessageWindow : 20;
 
-  const [eventos, conversa, memoria, decisoes, orgMemory, historicoBruto] = await Promise.all([
+  const [events, conversation, memory, decisions, orgMemory, rawHistory] = await Promise.all([
     lerEventosDoCaso(pool, c.orgId, c.caseId),
     lerConversaDoCaso(pool, c.orgId, {
-      conversationId: caso.conversation_id,
+      conversationId: caseRecord.conversation_id,
       serviceRevision: fronteira?.service_revision ?? null,
-      abertoEm: caso.opened_at,
-      limite: janela,
+      abertoEm: caseRecord.opened_at,
+      limite: messageWindow,
       verImagens: persona.fonte === "agente_do_caso" ? (persona.agente.imageVisionEnabled ?? true) : true,
     }),
-    lerMemoriaDoAtendimento(pool, c.orgId, contactId, caso.conversation_id),
-    lerDecisoesDaEquipe(createAdminClient(), c.orgId, caso.conversation_id),
+    lerMemoriaDoAtendimento(pool, c.orgId, contactId, caseRecord.conversation_id),
+    lerDecisoesDaEquipe(createAdminClient(), c.orgId, caseRecord.conversation_id),
     loadOrgMemory(pool, c.orgId),
     pool.query<{ author_kind: "human" | "ai"; body: string | null }>(
       `select author_kind, body from agent_case_chat_messages
@@ -471,32 +471,32 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     ),
   ]);
 
-  const { rows: nome } = await pool.query<{ display_name: string | null; name: string | null }>(
+  const { rows: contactRowsByName } = await pool.query<{ display_name: string | null; name: string | null }>(
     `select display_name, name from contacts where organization_id = $1 and id = $2`,
     [c.orgId, contactId],
   );
-  // SÓ o primeiro nome — o bloco de dados não leva telefone nem e-mail.
-  const primeiroNome =
-    (nomeDoContato(nome[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
+  // FIRST name only — the data block contains neither phone nor email.
+  const firstName =
+    (nomeDoContato(contactRowsByName[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
 
-  const blocoDeDados = montarBlocoDeDados({
-    fuso,
+  const dataBlock = montarBlocoDeDados({
+    fuso: timezone,
     caso: {
-      titulo: caso.title,
-      tipo: caso.kind ?? "outro",
-      estado: caso.status,
-      resumo: caso.summary,
-      bloqueio: caso.blocker,
-      abertoEm: caso.opened_at,
+      titulo: caseRecord.title,
+      tipo: caseRecord.kind ?? "outro",
+      estado: caseRecord.status,
+      resumo: caseRecord.summary,
+      bloqueio: caseRecord.blocker,
+      abertoEm: caseRecord.opened_at,
     },
-    primeiroNomeDoContato: primeiroNome,
-    contatoBloqueado: bloqueado,
+    primeiroNomeDoContato: firstName,
+    contatoBloqueado: isBlocked,
     casoObsoleto: obsoleto === true,
-    eventos,
-    decisoesDaEquipe: decisoes,
-    memoria,
-    origemDoCaso: falasDoSnapshot(caso.context_snapshot, caso.opened_at),
-    depoisDaAbertura: conversa.depois,
+    eventos: events,
+    decisoesDaEquipe: decisions,
+    memoria: memory,
+    origemDoCaso: falasDoSnapshot(caseRecord.context_snapshot, caseRecord.opened_at),
+    depoisDaAbertura: conversation.depois,
   });
   const system = montarSystem({
     persona: persona.fonte === "agente_do_caso" ? persona.agente.systemPrompt : personaNeutra(idioma),
@@ -504,38 +504,38 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     idioma,
   });
 
-  let erroCodigo: string | null = null;
-  let resposta: Awaited<ReturnType<typeof responderSobreOCaso>> | null = null;
+  let errorCode: string | null = null;
+  let response: Awaited<ReturnType<typeof responderSobreOCaso>> | null = null;
   let motivo: ReturnType<typeof motivoDaConversaDoCaso> | null = null;
   try {
-    resposta = await responderSobreOCaso(
+    response = await responderSobreOCaso(
       pool,
       deps.llmCfg,
       {
         tenantId: c.orgId,
         contactId,
         system,
-        blocoDeDados,
-        historico: historicoBruto.rows.map((r) => ({
+        blocoDeDados: dataBlock,
+        historico: rawHistory.rows.map((r) => ({
           author_kind: r.author_kind,
           body: r.body ?? "",
         })),
-        pergunta,
+        pergunta: question,
         persona,
       },
       { registry: deps.registry, log: deps.log },
     );
-  } catch (erro) {
-    motivo = motivoDaConversaDoCaso(erro);
-    erroCodigo = motivo.codigo;
-    // O `catch` daqui NÃO é sem nome: os três erros de configuração acontecem
-    // ANTES do `try` de `runModelCall` e não geram linha em `llm_calls` — sem …
+  } catch (error) {
+    motivo = motivoDaConversaDoCaso(error);
+    errorCode = motivo.codigo;
+    // This `catch` is NOT anonymous: the three configuration errors happen
+    // BEFORE `runModelCall`'s `try` and do not create a row in `llm_calls` — without …
     logger.error("[conversa-do-caso] o modelo não respondeu", {
       requestId,
       organizationId: c.orgId,
       caseId: c.caseId,
-      motivo: erroCodigo,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      motivo: errorCode,
+      erro: error instanceof Error ? error.message : String(error),
     });
   }
 
@@ -548,19 +548,19 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     [
       c.orgId,
       c.caseId,
-      caso.conversation_id,
+      caseRecord.conversation_id,
       contactId,
       turnId,
-      resposta?.texto ?? null,
-      erroCodigo,
-      resposta?.agentId ?? null,
-      resposta?.callId ?? null,
+      response?.texto ?? null,
+      errorCode,
+      response?.agentId ?? null,
+      response?.callId ?? null,
       obsoleto === true,
     ],
   );
 
-  // SEM a pergunta e SEM a resposta no metadata: `api_audit_log` é append-only,
-  // sem UPDATE nem DELETE para papel nenhum — o que entra ali não sai pela …
+  // WITHOUT the question and WITHOUT the answer in metadata: `api_audit_log` is append-only,
+  // with no UPDATE or DELETE for any role — what goes in cannot be removed through …
   void audit({
     action: "ai.case_chat_asked",
     actorUserId: c.userId,
@@ -570,46 +570,46 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     requestId,
     metadata: {
       turn_id: turnId,
-      llm_call_id: resposta?.callId ?? null,
+      llm_call_id: response?.callId ?? null,
       persona: persona.fonte,
       persona_motivo: persona.fonte === "padrao_da_organizacao" ? persona.motivo : null,
       service_stale: obsoleto === true,
-      respondeu: erroCodigo === null,
-      error_code: erroCodigo,
+      respondeu: errorCode === null,
+      error_code: errorCode,
     },
   });
 
-  // A busca vem DEPOIS do modelo: o que ela acha vai à tela, não ao prompt.
-  // A busca acontece SÓ se a resposta saiu (resposta != null).
-  let citacoes: Citation[] = [];
-  if (resposta !== null) {
+  // Search happens AFTER the model: its results go to the UI, not the prompt.
+  // Search happens ONLY if a response was produced (resposta != null).
+  let citations: Citation[] = [];
+  if (response !== null) {
     try {
-      citacoes = await buscarCitacoes(c.db, c.orgId, caso.agent_id, pergunta, ctx.citacoes);
-    } catch (erro) {
+      citations = await fetchCitations(c.db, c.orgId, caseRecord.agent_id, question, ctx.citacoes);
+    } catch (error) {
       logger.warn("[conversa-do-caso] o acervo não foi consultado — a resposta sai sem citação", {
         requestId,
         organizationId: c.orgId,
-        erro: erro instanceof Error ? erro.message : String(erro),
+        erro: error instanceof Error ? error.message : String(error),
       });
     }
   }
 
   if (motivo !== null) {
-    // A linha FICA gravada e a rota devolve 422 — os dois juntos de propósito:
-    // o status honra o monitoramento, a linha honra quem abrir o caso depois.
+    // The row STAYS recorded and the route returns 422 — both are intentional:
+    // the status serves monitoring, and the row serves whoever opens the case later.
     return fail(motivo.codigo, c.t(motivo.texto), 422, { requestId });
   }
 
   return ok(
     {
       turn_id: turnId,
-      resposta: resposta?.texto ?? "",
-      persona: personaParaTela(persona),
+      resposta: response?.texto ?? "",
+      persona: personaForUi(persona),
       service_stale: obsoleto === true,
-      contato_bloqueado: bloqueado,
-      // F3 (#1869): os trechos do acervo ligados à pergunta — não ao que o
-      // modelo leu, que não os recebeu.
-      citacoes,
+      contato_bloqueado: isBlocked,
+      // F3 (#1869): knowledge-base excerpts relevant to the question — not what the
+      // model read, since it did not receive them.
+      citacoes: citations,
     },
     { requestId },
   );
