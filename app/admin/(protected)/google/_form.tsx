@@ -17,12 +17,12 @@ import { Label } from "@/components/ui/label";
 interface Props {
   readonly clientIdSalvo: string | null;
   /**
-   * SE existe segredo gravado — nunca QUAL. Devolver o valor para preencher o
-   * campo o vazaria a cada render, para qualquer XSS, para o payload do RSC e …
+   * WHETHER a secret is saved — never WHAT it is. Returning the value to populate
+   * the field would leak it on every render, to any XSS, to the RSC payload, and …
    */
   readonly temSegredoSalvo: boolean;
   readonly atualizadoEm: string | null;
-  /** O par está no `.env` desta instalação (o piso de rollback). */
+  /** The pair is in this installation's `.env` (the rollback baseline). */
   readonly temNoAmbiente: boolean;
   readonly enderecoDeRetorno: string;
 }
@@ -40,15 +40,15 @@ export function FormularioDoGoogle({
   const [clientSecret, setClientSecret] = useState("");
   const [salvando, iniciar] = useTransition();
 
-  // O secret digitado tem caractere que não existe numa chave do Google (aspa,
-  // vírgula, espaço — a marca da colagem errada do JSON de credenciais).
+  // The entered secret contains a character that does not occur in a Google key
+  // (quote, comma, space — a sign that credentials JSON was pasted incorrectly).
   const secretComFormatoRuim = clientSecret.trim().length > 0 && !clientSecretTemFormato(clientSecret);
 
   const podeSalvar =
     clientId.trim().length >= 10 &&
     !secretComFormatoRuim &&
-    // Sem segredo gravado, ele é OBRIGATÓRIO — salvar só o client id deixaria a
-    // instalação com meia credencial, que é indistinguível de nenhuma para o …
+    // Without a saved secret, it is REQUIRED — saving only the client ID would leave
+    // the installation with half a credential, indistinguishable from none to …
     (temSegredoSalvo || clientSecret.trim().length >= 10);
 
   return (
@@ -147,8 +147,8 @@ export function FormularioDoGoogle({
               iniciar(async () => {
                 const r = await updateGoogleOAuth({
                   client_id: clientId.trim(),
-                  // Campo vazio = "mantenha o que está gravado". Mandar string
-                  // vazia faria o Zod recusar e a tela culpar quem só queria …
+                  // Empty field = "keep the saved value". Sending an empty string
+                  // would fail Zod and blame someone who only wanted to …
                   ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
                 });
                 if (!r.ok) {
