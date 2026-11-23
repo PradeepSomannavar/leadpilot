@@ -88,8 +88,8 @@ export function AdminThreadClient({ conversationId }: Props) {
               {t("No messages in this conversation.")}
             </p>
           ) : (
-            // Sem `viewerUserId` de propósito: quem lê aqui é o super-admin da
-            // plataforma, olhando a conversa de OUTRA organização.
+            // Intentionally no `viewerUserId`: this is read by the platform
+            // super-admin, viewing a conversation from ANOTHER organization.
             fio.falas.map((msg) => (
               <MessageBubble key={msg.id} message={msg} reacoes={fio.reacoesPorAlvo.get(msg.id)} />
             ))
