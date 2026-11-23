@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/conversations/[id]/claim — atendente assume a conversa. */
+/** POST /api/v1/conversations/[id]/claim — an agent claims the conversation. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -25,10 +25,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // Spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const user = authz.user;
 
   let input;
