@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export interface AssignableAgent {
   agent_id: string;
   name: string;
-  /** null quando o agente ainda não tem versão publicada. */
+  /** null when the agent does not have a published version yet. */
   version_number: number | null;
 }
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
 
-  // Filtro opcional por canal: quem monta um picker de destino de VOZ (ex.:
+  // Optional channel filter: a VOICE destination picker (e.g.:
   const channel = new URL(req.url).searchParams.get("channel");
 
   const supabase = await createClient();
