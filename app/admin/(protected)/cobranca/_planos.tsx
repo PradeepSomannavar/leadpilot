@@ -16,12 +16,12 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { formatCents } from "@/lib/money";
 import { novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
 
-/** Um plano de `cobranca_planos` como a tela o recebe (COLUNAS_DO_PLANO). */
+/** A `cobranca_planos` plan as received by the screen (COLUNAS_DO_PLANO). */
 export interface PlanoDaTela {
   id: string;
   nome: string;
   preco_cents: number;
-  /** A moeda do plano (migration 9332). Só se escolhe ao criar. */
+  /** Plan currency (migration 9332). Selected only on creation. */
   moeda: Moeda;
   intervalo: Intervalo;
   trial_dias: number;
@@ -29,7 +29,7 @@ export interface PlanoDaTela {
   max_canais: number | null;
   teto_ia_usd_cents: number | null;
   padrao_no_cadastro: boolean;
-  /** false = só o dono atribui (plano negociado): a empresa não o vê nem o escolhe. */
+  /** false = only the owner can assign it (negotiated plan); the company cannot see or select it. */
   oferecido_ao_cliente: boolean;
   arquivado_em: string | null;
 }
@@ -53,7 +53,7 @@ const centavos = (v: string) => Math.round(Number(v.replace(",", ".")) * 100);
 const inteiroOuNulo = (v: string) => (v.trim() === "" ? null : Number(v));
 const decimal = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
-/** O corpo que as rotas de plano recebem. Campo de limite vazio = sem limite (null). */
+/** Request body accepted by plan routes. An empty limit field means no limit (null). */
 function corpoDoPlano(c: Campos) {
   return {
     nome: c.nome.trim(),
@@ -80,8 +80,8 @@ function camposDe(p: PlanoDaTela): Campos {
 }
 
 /**
- * Planos da instalação (spec da cobrança §9, aba Planos): criar, editar,
- * arquivar e marcar o plano do cadastro.
+ * Installation plans (billing spec §9, Plans tab): create, edit,
+ * archive, and mark the sign-up plan.
  */
 export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] }) {
   const t = useT();
@@ -106,7 +106,7 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
     }
     setSalvando(true);
     try {
-      // A moeda vai só na criação: a edição não troca a moeda de um plano (migration 9332).
+      // Currency is sent only on creation: editing does not change a plan's currency (migration 9332).
       if (editando) await apiClient.patch(`/api/v1/admin/cobranca/planos/${editando}`, corpo);
       else await apiClient.post("/api/v1/admin/cobranca/planos", { ...corpo, moeda: campos.moeda });
       toast.success(t("Plan saved."));

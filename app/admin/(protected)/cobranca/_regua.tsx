@@ -15,7 +15,7 @@ import { apiClient } from "@/lib/api/client";
 const MINIMO = 5;
 const MAXIMO = 30;
 
-/** A Régua (spec §7g, D-5): a tolerância, e a linha do tempo que a empresa vai viver com ela. */
+/** The Dunning schedule (spec §7g, D-5): the grace period and the timeline the company will experience. */
 export function ReguaDaCobranca({ tolerancia }: { tolerancia: number }) {
   const t = useT();
   const router = useRouter();
