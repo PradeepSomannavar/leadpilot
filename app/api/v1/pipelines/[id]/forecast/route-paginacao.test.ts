@@ -9,76 +9,76 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 import { createClient } from "@/lib/supabase/server";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const PIPE = "44444444-4444-4444-8444-444444444444";
-const OUTRO_FUNIL = "55555555-5555-4555-8555-555555555555";
+const OTHER_PIPELINE = "55555555-5555-4555-8555-555555555555";
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-type Linha = Record<string, unknown>;
-interface Chamada {
+type Row = Record<string, unknown>;
+interface Call {
   metodo: string;
   args: unknown[];
 }
 
-function banco(linhasPorTabela: Record<string, Linha[]>, maxRows = 1000) {
-  const consultas: Array<{ tabela: string; chamadas: Chamada[] }> = [];
+function database(rowsByTable: Record<string, Row[]>, maxRows = 1000) {
+  const queries: Array<{ tabela: string; chamadas: Call[] }> = [];
 
-  const valorDe = (linha: Linha, coluna: string): unknown => {
-    let atual: unknown = linha;
-    for (const parte of coluna.split(".")) {
-      atual = (atual as Record<string, unknown> | null | undefined)?.[parte];
+  const getValue = (row: Row, column: string): unknown => {
+    let current: unknown = row;
+    for (const part of column.split(".")) {
+      current = (current as Record<string, unknown> | null | undefined)?.[part];
     }
-    return atual;
+    return current;
   };
 
-  const from = (tabela: string) => {
-    let linhas = [...(linhasPorTabela[tabela] ?? [])];
-    let contar = false;
-    let faixa: [number, number] | null = null;
-    const ordens: string[] = [];
-    const chamadas: Chamada[] = [];
-    consultas.push({ tabela, chamadas });
+  const from = (table: string) => {
+    let rows = [...(rowsByTable[table] ?? [])];
+    let count = false;
+    let range: [number, number] | null = null;
+    const orders: string[] = [];
+    const calls: Call[] = [];
+    queries.push({ tabela: table, chamadas: calls });
 
     const q = {
       select: (cols?: string, opts?: { count?: string }) => {
-        chamadas.push({ metodo: "select", args: [cols, opts] });
-        contar = opts?.count === "exact";
+        calls.push({ metodo: "select", args: [cols, opts] });
+        count = opts?.count === "exact";
         return q;
       },
       order: (col: string) => {
-        chamadas.push({ metodo: "order", args: [col] });
-        ordens.push(col);
+        calls.push({ metodo: "order", args: [col] });
+        orders.push(col);
         return q;
       },
-      range: (de: number, ate: number) => {
-        chamadas.push({ metodo: "range", args: [de, ate] });
-        faixa = [de, ate];
+      range: (de: number, to: number) => {
+        calls.push({ metodo: "range", args: [de, to] });
+        range = [de, to];
         return q;
       },
-      eq: (col: string, valor: unknown) => {
-        chamadas.push({ metodo: "eq", args: [col, valor] });
-        linhas = linhas.filter((l) => valorDe(l, col) === valor);
+      eq: (col: string, value: unknown) => {
+        calls.push({ metodo: "eq", args: [col, value] });
+        rows = rows.filter((l) => getValue(l, col) === value);
         return q;
       },
-      maybeSingle: async () => ({ data: linhas[0] ?? null, error: null }),
-      then: (ok?: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => {
-        const ordenadas = [...linhas].sort((a, b) => {
-          for (const col of ordens) {
-            const x = valorDe(a, col) as string | number;
-            const y = valorDe(b, col) as string | number;
+      maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      then: (ok?: (v: unknown) => unknown, error?: (e: unknown) => unknown) => {
+        const ordenadas = [...rows].sort((a, b) => {
+          for (const col of orders) {
+            const x = getValue(a, col) as string | number;
+            const y = getValue(b, col) as string | number;
             if (x !== y) return x < y ? -1 : 1;
           }
           return 0;
         });
-        const pagina = (faixa ? ordenadas.slice(faixa[0], faixa[1] + 1) : ordenadas).slice(
+        const page = (range ? ordenadas.slice(range[0], range[1] + 1) : ordenadas).slice(
           0,
           maxRows,
         );
         return Promise.resolve({
-          data: pagina,
+          data: page,
           error: null,
-          count: contar ? ordenadas.length : null,
-        }).then(ok, erro);
+          count: count ? ordenadas.length : null,
+        }).then(ok, error);
       },
     };
     return q;
@@ -86,28 +86,28 @@ function banco(linhasPorTabela: Record<string, Linha[]>, maxRows = 1000) {
 
   vi.mocked(createClient).mockResolvedValue({ from } as never);
   return {
-    consultas,
-    /** A leitura paginada de uma tabela: a que usa `.range()`. */
-    leituraPaginada(tabela: string): Chamada[] {
-      const achada = consultas.find(
-        (c) => c.tabela === tabela && c.chamadas.some((m) => m.metodo === "range"),
+    consultas: queries,
+    /** A table's paginated read: the one that uses `.range()`. */
+    leituraPaginada(table: string): Call[] {
+      const found = queries.find(
+        (c) => c.tabela === table && c.chamadas.some((m) => m.metodo === "range"),
       );
-      if (!achada) throw new Error(`a rota não emitiu leitura paginada de ${tabela}`);
-      return achada.chamadas;
+      if (!found) throw new Error(`a rota não emitiu leitura paginada de ${table}`);
+      return found.chamadas;
     },
   };
 }
 
-const argDe = (chamadas: Chamada[], metodo: string) =>
-  chamadas.filter((c) => c.metodo === metodo).map((c) => c.args);
+const argDe = (calls: Call[], metodo: string) =>
+  calls.filter((c) => c.metodo === metodo).map((c) => c.args);
 
-const funil = (fonte?: string) => ({
+const pipeline = (source?: string) => ({
   id: PIPE,
   organization_id: ORG,
-  settings: fonte ? { previsao: { fonte } } : null,
+  settings: source ? { previsao: { fonte: source } } : null,
 });
 
-const etapa = {
+const stage = {
   id: "e1",
   name: "Qualificada",
   organization_id: ORG,
@@ -119,8 +119,8 @@ const etapa = {
   position: 1000,
 };
 
-/** Negócio aberto de R$ 100,00, a 50% pela etapa, com data no mês 2026-11. */
-const negocio = (i: number, over: Linha = {}): Linha => ({
+/** An open R$ 100.00 deal, weighted at 50% by its stage, with a date in 2026-11. */
+const deal = (i: number, over: Row = {}): Row => ({
   id: `n${String(i).padStart(5, "0")}`,
   organization_id: ORG,
   pipeline_id: PIPE,
@@ -136,19 +136,19 @@ const negocio = (i: number, over: Linha = {}): Linha => ({
   ...over,
 });
 
-/** Score de um negócio, com o embed que o `crm_leads!inner` traz. */
+/** A deal's score, with the embed returned by `crm_leads!inner`. */
 const score = (
   leadId: string,
   prob: number,
   over: { org?: string; funil?: string; status?: string } = {},
-): Linha => ({
+): Row => ({
   lead_id: leadId,
   organization_id: over.org ?? ORG,
   ai_probability: prob,
   crm_leads: { pipeline_id: over.funil ?? PIPE, status: over.status ?? "open" },
 });
 
-interface Corpo {
+interface ForecastBody {
   data: {
     totais: Array<{
       n: number;
@@ -159,13 +159,13 @@ interface Corpo {
   };
 }
 
-async function lerPrevisao(): Promise<{ status: number; corpo: Corpo; headers: Headers }> {
+async function readForecast(): Promise<{ status: number; corpo: ForecastBody; headers: Headers }> {
   const { GET } = await import("./route");
   const res = await GET(
     new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/forecast`, { method: "GET" }),
     { params: Promise.resolve({ id: PIPE }) },
   );
-  return { status: res.status, corpo: (await res.json()) as Corpo, headers: res.headers };
+  return { status: res.status, corpo: (await res.json()) as ForecastBody, headers: res.headers };
 }
 
 beforeEach(() => {
@@ -185,105 +185,105 @@ beforeEach(() => {
   } as never);
 });
 
-describe("GET /forecast — a leitura não corta calado (#4322)", () => {
-  it("⭐ (a) a leitura dos negócios é paginada, da organização, em ordem estável", async () => {
-    const reg = banco({
-      crm_pipelines: [funil()],
-      crm_stages: [etapa],
-      crm_leads: [negocio(1)],
+describe("GET /forecast — reads never truncate silently (#4322)", () => {
+  it("⭐ (a) deal reads are paginated, organization-scoped, and stably ordered", async () => {
+    const reg = database({
+      crm_pipelines: [pipeline()],
+      crm_stages: [stage],
+      crm_leads: [deal(1)],
     });
 
-    const { status } = await lerPrevisao();
+    const { status } = await readForecast();
     expect(status).toBe(200);
 
-    const chamadas = reg.leituraPaginada("crm_leads");
-    expect(argDe(chamadas, "eq")).toContainEqual(["organization_id", ORG]);
-    expect(argDe(chamadas, "eq")).toContainEqual(["pipeline_id", PIPE]);
-    expect(argDe(chamadas, "eq")).toContainEqual(["status", "open"]);
-    // Só `id`: a soma não tem ordem de exibição, e ordenar por posição deixaria
-    // um card arrastado durante a leitura trocar de página e sumir da soma.
-    expect(argDe(chamadas, "order").map((a) => a[0])).toEqual(["id"]);
-    expect(argDe(chamadas, "range")[0]).toEqual([0, 999]);
-    // O `count` exato da primeira página é o que prova onde a carteira acaba.
-    expect(argDe(chamadas, "select")[0]?.[1]).toEqual({ count: "exact" });
+    const calls = reg.leituraPaginada("crm_leads");
+    expect(argDe(calls, "eq")).toContainEqual(["organization_id", ORG]);
+    expect(argDe(calls, "eq")).toContainEqual(["pipeline_id", PIPE]);
+    expect(argDe(calls, "eq")).toContainEqual(["status", "open"]);
+    // Only `id`: totals have no display order, and ordering by position could let
+    // a card dragged during the read move between pages and disappear from the total.
+    expect(argDe(calls, "order").map((a) => a[0])).toEqual(["id"]);
+    expect(argDe(calls, "range")[0]).toEqual([0, 999]);
+    // The exact `count` on the first page proves where the portfolio ends.
+    expect(argDe(calls, "select")[0]?.[1]).toEqual({ count: "exact" });
   });
 
-  it("⭐ (b) 1.200 negócios abertos entram TODOS na soma, sem aviso", async () => {
-    const leads = Array.from({ length: 1200 }, (_, i) => negocio(i));
-    banco({ crm_pipelines: [funil()], crm_stages: [etapa], crm_leads: leads });
+  it("⭐ (b) ALL 1,200 open deals are included in the total, with no warning", async () => {
+    const leads = Array.from({ length: 1200 }, (_, i) => deal(i));
+    database({ crm_pipelines: [pipeline()], crm_stages: [stage], crm_leads: leads });
 
-    const { status, corpo, headers } = await lerPrevisao();
+    const { status, corpo: body, headers } = await readForecast();
     expect(status).toBe(200);
 
-    // O corte silencioso de 1.000 é o defeito: 200 negócios (R$ 20 mil
-    // brutos) sumiam da previsão sem erro nenhum.
-    expect(corpo.data.totais[0]?.n).toBe(1200);
-    expect(corpo.data.totais[0]?.bruto_cents).toBe(1200 * 10_000);
-    expect(corpo.data.totais[0]?.ponderado_cents).toBe(1200 * 5_000);
-    expect(corpo.data.truncado).toBeUndefined();
+    // Silent truncation at 1,000 is the bug: 200 deals (R$ 20,000
+    // gross) disappeared from the forecast without any error.
+    expect(body.data.totais[0]?.n).toBe(1200);
+    expect(body.data.totais[0]?.bruto_cents).toBe(1200 * 10_000);
+    expect(body.data.totais[0]?.ponderado_cents).toBe(1200 * 5_000);
+    expect(body.data.truncado).toBeUndefined();
     expect(headers.get("X-Previsao-Truncada")).toBeNull();
   });
 
-  it("⭐ (c) com a IA como fonte, os scores são do FUNIL e mais de mil entram todos", async () => {
-    // 1.100 negócios, todos com score 100: pela etapa seriam 50%, pela IA 100%.
-    // Lendo só 1.000 scores, 100 negócios cairiam em silêncio para os 50%.
-    const leads = Array.from({ length: 1100 }, (_, i) => negocio(i));
-    const doFunil = leads.map((l) => score(l.id as string, 100));
-    // 4.500 scores de OUTRO funil e 1 de outra organização: o total da
-    // organização (5.601) estoura as 5 páginas, o do funil (1.100) não.
+  it("⭐ (c) with AI as the source, scores are pipeline-scoped and all over 1,000 are included", async () => {
+    // 1,100 deals, all with score 100: stage weighting would be 50%, AI weighting 100%.
+    // Reading only 1,000 scores would silently drop 100 deals to 50%.
+    const leads = Array.from({ length: 1100 }, (_, i) => deal(i));
+    const fromPipeline = leads.map((l) => score(l.id as string, 100));
+    // 4,500 scores from ANOTHER pipeline and 1 from another organization: the
+    // organization total (5,601) exceeds 5 pages, but the pipeline total (1,100) does not.
     const deFora = Array.from({ length: 4500 }, (_, i) =>
-      score(`x${String(i).padStart(5, "0")}`, 10, { funil: OUTRO_FUNIL }),
+      score(`x${String(i).padStart(5, "0")}`, 10, { funil: OTHER_PIPELINE }),
     );
-    const deOutraOrg = score("y00000", 10, { org: OUTRA_ORG });
+    const fromOtherOrg = score("y00000", 10, { org: OTHER_ORG });
 
-    const reg = banco({
-      crm_pipelines: [funil("ia_quando_houver")],
-      crm_stages: [etapa],
+    const reg = database({
+      crm_pipelines: [pipeline("ia_quando_houver")],
+      crm_stages: [stage],
       crm_leads: leads,
-      crm_lead_scores: [...doFunil, ...deFora, deOutraOrg],
+      crm_lead_scores: [...fromPipeline, ...deFora, fromOtherOrg],
     });
 
-    const { status, corpo, headers } = await lerPrevisao();
+    const { status, corpo: body, headers } = await readForecast();
     expect(status).toBe(200);
 
-    expect(corpo.data.totais[0]?.n).toBe(1100);
-    expect(corpo.data.totais[0]?.ponderado_cents).toBe(1100 * 10_000);
-    expect(corpo.data.truncado).toBeUndefined();
+    expect(body.data.totais[0]?.n).toBe(1100);
+    expect(body.data.totais[0]?.ponderado_cents).toBe(1100 * 10_000);
+    expect(body.data.truncado).toBeUndefined();
     expect(headers.get("X-Previsao-Truncada")).toBeNull();
 
-    // A forma da consulta: funil e organização no filtro, ordem por `lead_id`
-    // (a chave primária) e `count` exato para provar o fim.
-    const chamadas = reg.leituraPaginada("crm_lead_scores");
-    const colunas = String(argDe(chamadas, "select")[0]?.[0] ?? "");
-    expect(colunas).toContain("crm_leads!inner");
-    expect(argDe(chamadas, "eq")).toContainEqual(["organization_id", ORG]);
-    expect(argDe(chamadas, "eq")).toContainEqual(["crm_leads.pipeline_id", PIPE]);
-    expect(argDe(chamadas, "order").map((a) => a[0])).toEqual(["lead_id"]);
-    expect(argDe(chamadas, "select")[0]?.[1]).toEqual({ count: "exact" });
+    // Query shape: filter by pipeline and organization, order by `lead_id`
+    // (the primary key), and use an exact `count` to prove the end.
+    const calls = reg.leituraPaginada("crm_lead_scores");
+    const columns = String(argDe(calls, "select")[0]?.[0] ?? "");
+    expect(columns).toContain("crm_leads!inner");
+    expect(argDe(calls, "eq")).toContainEqual(["organization_id", ORG]);
+    expect(argDe(calls, "eq")).toContainEqual(["crm_leads.pipeline_id", PIPE]);
+    expect(argDe(calls, "order").map((a) => a[0])).toEqual(["lead_id"]);
+    expect(argDe(calls, "select")[0]?.[1]).toEqual({ count: "exact" });
   });
 
-  it("⭐ (d) fim que não dá para provar AVISA em vez de silêncio", async () => {
-    // 5.200 > 5 páginas × 1.000: o laço esgota o teto sem alcançar o `count`.
-    const leads = Array.from({ length: 5200 }, (_, i) => negocio(i));
-    banco({ crm_pipelines: [funil()], crm_stages: [etapa], crm_leads: leads });
+  it("⭐ (d) when the end cannot be proven, WARN instead of staying silent", async () => {
+    // 5,200 > 5 pages × 1,000: the loop reaches its limit without reaching `count`.
+    const leads = Array.from({ length: 5200 }, (_, i) => deal(i));
+    database({ crm_pipelines: [pipeline()], crm_stages: [stage], crm_leads: leads });
 
-    const { status, corpo, headers } = await lerPrevisao();
+    const { status, corpo: body, headers } = await readForecast();
     expect(status).toBe(200);
 
-    expect(corpo.data.truncado).toBe(true);
+    expect(body.data.truncado).toBe(true);
     expect(headers.get("X-Previsao-Truncada")).toBe("1");
-    // O que veio é honesto sobre si mesmo: um recorte de 5.000, não a carteira.
-    expect(corpo.data.totais[0]?.n).toBe(5000);
+    // The result is honest about itself: a slice of 5,000, not the full portfolio.
+    expect(body.data.totais[0]?.n).toBe(5000);
   });
 
-  it("(e) negócio de OUTRA organização não entra na soma", async () => {
-    banco({
-      crm_pipelines: [funil()],
-      crm_stages: [etapa],
-      crm_leads: [negocio(1), negocio(2), negocio(3, { organization_id: OUTRA_ORG })],
+  it("(e) a deal from ANOTHER organization is excluded from the total", async () => {
+    database({
+      crm_pipelines: [pipeline()],
+      crm_stages: [stage],
+      crm_leads: [deal(1), deal(2), deal(3, { organization_id: OTHER_ORG })],
     });
 
-    const { corpo } = await lerPrevisao();
-    expect(corpo.data.totais[0]?.n).toBe(2);
+    const { corpo: body } = await readForecast();
+    expect(body.data.totais[0]?.n).toBe(2);
   });
 });
