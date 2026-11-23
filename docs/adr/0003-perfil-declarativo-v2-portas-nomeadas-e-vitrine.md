@@ -1,18 +1,18 @@
-# ADR-0003 — Perfil declarativo v2: portas nomeadas, e o metadado de loja no catálogo
+# ADR-0003 — Declarative Profile v2: Named Entry Points and Catalog Store Metadata
 
-- **Status:** aceito em 2026-09-17 pelo dono do produto (resposta **C** da escolha 4 do
+- **Status:** accepted by the product owner on 2026-09-17 (answer **C** to choice 4 in
   `DEC-007 — Marketplace — quatro escolhas`)
 - **Data:** 2026-09-17
 - **Contexto medido em:** `8ad4e2572` (topo de `origin/main`)
-- **Lei que muda quando aceita:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) — a linha
+- **Doctrine changed by acceptance:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) — the row
   "Pacote JSON estrito com cards de orientação e a capacidade `tasks.open`" da tabela do que existe
-- **Investigações que a sustentam:** [`docs/research/marketplace/`](../research/marketplace/)
+- **Supporting research:** [`docs/research/marketplace/`](../research/marketplace/)
 
 ---
 
-## Contexto
+## Context
 
-O perfil declarativo v1 entrou na `main` em 17/09/2026 com o ciclo de vida completo — admissão de
+Declarative profile v1 landed on `main` on 2026-09-17 with a complete lifecycle — catalog admission,
 catálogo, instalação, ativação por organização, configuração, atualização, desfazer, remoção e
 recibos duráveis. O que ele **carrega** é que ficou mínimo, e a medição é direta:
 
@@ -56,15 +56,16 @@ porém, é validado só no TypeScript. Isso decide o desenho abaixo mais do que 
 
 ---
 
-## Decisões
+## Decisions
 
-### D1 — Capacidade continua sendo um NOME, resolvido por um mapa constante no servidor
+### D1 — A capability remains a NAME, resolved through a constant server-side map
 
-O vocabulário deixa de ter um elemento e passa a ter uma **lista fechada**. O pacote continua
+The vocabulary grows from one item into a **closed list**. The package still
 escolhendo apenas entre nomes que nós publicamos; ele nunca fornece, compõe ou influencia um
 endereço. O mapa `capacidade → destino` é uma constante do código do host, exaustiva por tipo.
 
-Entram as portas de **trabalho do dia**, todas já sujeitas à autorização normal de quem clica:
+The **day-to-day work** entry points are included; each still uses the normal authorization of the
+person who clicks:
 
 | Capacidade | Abre |
 |---|---|
@@ -75,11 +76,11 @@ Entram as portas de **trabalho do dia**, todas já sujeitas à autorização nor
 | `agenda.open` | Agenda |
 | `radar.open` | Radar |
 
-**Não entram, e a recusa é explícita:** qualquer coisa sob `/app/settings`, as credenciais e
+**Explicitly excluded:** anything under `/app/settings`, credentials and
 provedores de IA, os webhooks, as chaves de API e toda a área de administração da instalação.
 A régua é: uma extensão orienta o trabalho, nunca leva alguém para onde se guarda segredo.
 
-### D2 — A permissão deixa de ser tupla e vira conjunto declarado, com verificação de cobertura
+### D2 — Permissions become a declared set with coverage validation, not a tuple
 
 `permissions` passa a ser uma lista não vazia, sem repetição, de um enum fechado
 (`navigation.tasks`, `navigation.inbox`, …). A compatibilidade exige que **toda capacidade usada
@@ -89,16 +90,16 @@ declarar `navigation.inbox` é recusado na instalação, na ativação e na leit
 Isso preserva o princípio do não-negociável 2: a extensão **pede** capacidade, e o que ela pede
 fica legível na tela antes de alguém aceitar.
 
-### D3 — O metadado de loja mora no CATÁLOGO, não no pacote
+### D3 — Store metadata belongs in the CATALOG, not the package
 
-A vitrine precisa mostrar autoria, site do projeto e etiquetas. **Nada disso entra no manifesto**,
+The showcase needs to display authorship, project website, and tags. **None of this belongs in the manifest**,
 por duas razões que se somam:
 
 1. A spec v1 recusa URLs no pacote, e essa recusa é boa: um endereço clicável dentro de um pacote
    de terceiro, renderizado na tela de quem instalou, é uma porta de engano.
 2. O manifesto é validado por conjunto fechado no banco — cada campo novo é uma migration.
 
-Então os campos de loja vão para o `CatalogEntry`, que é **o artefato que nós revisamos** antes de
+Therefore, store fields belong in `CatalogEntry`, **the artifact we review** before
 publicar. O pacote descreve o que ele faz; o catálogo descreve de quem ele é. A autoria passa a
 ser afirmada por quem revisou, não por quem enviou — que é exatamente a propriedade que uma loja
 precisa ter.
@@ -106,7 +107,7 @@ precisa ter.
 Campos novos do `CatalogEntry`: `publisher_label`, `homepage`, `repository`, `tags[]`,
 `published_at`. Eles não atravessam a comparação byte-a-byte entre pacote e catálogo.
 
-### D4 — `host_api` sobe para 2, e a janela fechada ganha aviso em vez de silêncio
+### D4 — Bump `host_api` to 2, and show a warning instead of silently rejecting
 
 `HOST_API_VERSION` passa a 2. Pacotes v1 declaram `{min:1,max:1}` e, pela semântica de janela
 declarada pelo autor, tornam-se incompatíveis — o que está **correto**: o autor disse até onde

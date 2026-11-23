@@ -1,30 +1,30 @@
-# ADR-0002 — Tabelas de módulo opcional: um banco só, criadas quando o módulo é instalado
+# ADR-0002 — Optional Module Tables: One Database, Created When the Module Is Installed
 
-- **Status:** aceito em 2026-09-17 pelo dono do produto
+- **Status:** accepted by the product owner on 2026-09-17
 - **Data:** 2026-09-17
 - **Contexto medido em:** `84788aa64` (`main`) e na branch do PR #1016
-- **Lei que muda quando aceita:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md), não-negociável 9 e a linha "Schema próprio de extensão" da tabela do que ainda não existe
+- **Doctrine changed by acceptance:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md), non-negotiable 9 and the "Extension-owned schema" row in the table of what does not yet exist
 
 ---
 
-## Contexto
+## Context
 
-Um módulo opcional com dados próprios — o primeiro é a comanda do financeiro — precisa de
+An optional module with its own data — the first is the finance ledger — needs
 tabelas. Hoje só existe um caminho para uma tabela chegar a quem instala: migration + apêndice
 idempotente no `supabase/baseline.sql` + linha no MANIFEST. O kit aplica o `baseline.sql`
 **inteiro**, na instalação e em toda atualização (`hostgator-setup-kit/install.sh:1820`,
 `update.sh:144-156`); não existe seletor por módulo. Resultado: toda instalação recebe as tabelas
 de todo módulo, inclusive quem nunca vai usá-lo.
 
-O dono do produto fixou três condições:
+The product owner set three conditions:
 
 1. **Ninguém opera dois bancos de dados.** Extensão que exige segundo banco não seria usada.
 2. **Quem não usa o módulo não carrega as tabelas dele.**
 3. **Tem de ser funcional**: instalar o módulo e usar, sem espera nem passo manual.
 
-### O que "schema independente" nunca significou
+### What "independent schema" never meant
 
-O programa de extensões registrava que "extensão com schema realmente independente" pede um
+The extensions program stated that an "extension with a truly independent schema" requires a
 executor do servidor e uma ADR antes. Isso foi lido como "banco independente por extensão", e a
 leitura está errada por duas razões medidas:
 
@@ -36,12 +36,13 @@ leitura está errada por duas razões medidas:
   `PGRST106`, e o kit não configura schemas expostos. Tornar um schema alcançável pediria edição
   manual da configuração do Supabase em cada instalação — o que a doutrina de packaging proíbe.
 
-Portanto a pergunta real não é *onde* as tabelas moram — é `public`, no banco que já existe —, e
+Therefore, the real question is not *where* the tables live — they are in `public`, in the existing
+database — but
 sim **quem as cria e quando**.
 
-### Fatos medidos que moldam a decisão
+### Measured facts shaping the decision
 
-| Fato | Onde foi medido |
+| Fact | Measurement source |
 |---|---|
 | O financeiro cria **10** tabelas: 5 do caixa (núcleo, já liberado) e **5 da comanda** (`sales`, `sale_items`, `commission_rules`, `commissions`, `loyalty_ledger`) | SQL dos PRs do módulo, `create table` contados |
 | As 5 tabelas vazias da comanda, com os 18 índices, ocupam **~368 KB**, 0,07% da cota do Supabase gratuito | Postgres 17 descartável |
@@ -54,7 +55,7 @@ sim **quem as cria e quando**.
 | A varredura de RLS, a de `security definer` e a da cascata de LGPD leem o catálogo de um banco montado só com o baseline | `tests/invariants/rls-completude-varredura.test.ts`, `hardening-definer-varredura.test.ts`, `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` |
 | Nenhuma função `security definer` do produto faz DDL hoje | `baseline.sql`, varredura por `execute` + `create table` |
 
-Duas consequências diretas:
+Two direct consequences:
 
 - **Criar as tabelas na ativação por organização não entrega o que parece.** Bastaria uma
   organização da instalação ativar para as tabelas existirem para todas; e, como os dados se
@@ -66,22 +67,24 @@ Duas consequências diretas:
 
 ---
 
-## Decisões propostas
+## Proposed decisions
 
-### D1 — Um banco, schema `public`
+### D1 — One database, `public` schema
 
-As tabelas de módulo moram no mesmo banco e no schema `public`, como qualquer tabela do núcleo.
+Module tables live in the same database and `public` schema as any core table.
 
-### D2 — O schema do módulo mora numa função provisionadora fixa
+### D2 — The module schema lives in a fixed provisioning function
 
-Cada módulo com dados ganha **uma** função `public.fn_<modulo>_provisionar()`. O corpo dela é o SQL
+Each data-bearing module gets **one** function, `public.fn_<modulo>_provisionar()`. Its body is the
+module's SQL
 do módulo: `create table if not exists`, `add column if not exists` para as versões seguintes,
 índices, CHECK, RLS e policies. O que entra pela tripla de sempre — migration + apêndice do
 baseline + MANIFEST — é a **função**, não as tabelas. Criar a função não cria tabela nenhuma.
 
-### D3 — As tabelas nascem quando o módulo é instalado na instância
+### D3 — Tables are created when the module is installed on the instance
 
-O gatilho é **instalar o módulo** na instalação (administrador da plataforma, não-negociável 4),
+The trigger is **installing the module** on the instance (by a platform administrator,
+non-negotiable 4),
 nunca ativar numa organização. A instalação passa pelo mesmo caminho já provado das extensões:
 recibo durável com chave idempotente, auditoria só quando houve transição (`applied_now`) e a
 mesma trava que coordena com a atualização do núcleo (não-negociáveis 5 e 10). As tabelas aparecem
