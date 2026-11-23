@@ -1,4 +1,4 @@
-/** POST /api/v1/ai/cases/alerta/teste — "enviar aviso de teste". */
+/** POST /api/v1/ai/cases/alerta/teste — "send test alert". */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -18,24 +18,24 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Três por hora, por organização. Ver o cabeçalho: o teto do número é 20/dia. */
-const TESTES_POR_HORA = 3;
-const JANELA_SEGUNDOS = 3600;
+/** Three per hour, per organization. See the file header: the number's cap is 20/day. */
+const TESTS_PER_HOUR = 3;
+const WINDOW_SECONDS = 3600;
 
 export async function POST(_req: NextRequest): Promise<Response> {
-  // PRIMEIRO passo do handler: o teste GASTA uma mensagem do número do cliente,
-  // e acompanhamento somente-leitura não gasta nada de ninguém.
+  // FIRST step in the handler: the test USES a message from the customer's number,
+  // and read-only impersonation must not spend anyone's resources.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "config_aviso_de_caso" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const balde = await checkRateLimit(`aviso-teste:${orgId}`, TESTES_POR_HORA, JANELA_SEGUNDOS);
-  if (!balde.allowed) {
+  const rateLimit = await checkRateLimit(`aviso-teste:${orgId}`, TESTS_PER_HOUR, WINDOW_SECONDS);
+  if (!rateLimit.allowed) {
     return fail(
       "rate_limited",
       t("You've already sent three tests this hour. Wait a bit before the next one."),
@@ -43,15 +43,15 @@ export async function POST(_req: NextRequest): Promise<Response> {
       {
         requestId,
         headers: {
-          "Retry-After": String(JANELA_SEGUNDOS),
-          "X-RateLimit-Limit": String(balde.limit),
-          "X-RateLimit-Remaining": String(Math.max(0, balde.limit - balde.count)),
+          "Retry-After": String(WINDOW_SECONDS),
+          "X-RateLimit-Limit": String(rateLimit.limit),
+          "X-RateLimit-Remaining": String(Math.max(0, rateLimit.limit - rateLimit.count)),
         },
       },
     );
   }
 
-  // A configuração SALVA, lida pelo client de sessão (a RLS desta tabela é
+  // The SAVED configuration, read through the session client (this table's RLS is
   // `admin`).
   const db = await createClient();
   const { data, error } = await db
@@ -80,10 +80,10 @@ export async function POST(_req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const resultado = await enviarAvisoDeTeste(
+  const result = await enviarAvisoDeTeste(
     {
-      // ⚠️ `createSupabaseAvisoDb` filtra `organization_id` À MÃO em toda
-      // consulta — o client é o de service role, e a organização vem da sessão.
+      // ⚠️ `createSupabaseAvisoDb` manually filters `organization_id` in every
+      // query — this is the service-role client, and the organization comes from the session.
       db: createSupabaseAvisoDb(admin),
       transporte: await criarTransporteDoAviso(admin),
       pacing: await criarPacingDoCanal(admin),
@@ -95,14 +95,14 @@ export async function POST(_req: NextRequest): Promise<Response> {
       channelSessionId: cfg.channel_session_id,
       telefone: cfg.telefone_destino,
       respostaWhatsappHabilitada: cfg.resposta_whatsapp_habilitada === true,
-      // O modelo SALVO (migration 9094): é com ele que o aviso real sai pela
-      // conexão que só manda modelo, e o teste prova esse mesmo caminho.
+      // The SAVED template (migration 9094): it is used for the real alert sent through
+      // a template-only connection, and the test exercises that same path.
       ...(cfg.modelo_id ? { modeloId: cfg.modelo_id } : {}),
     },
   );
 
-  // Auditado nos DOIS desfechos: a tentativa é o fato, e a razão da recusa é o
-  // que responde depois "por que o aviso não sai daqui".
+  // Audited for BOTH outcomes: the attempt is the event, and the rejection reason
+  // later answers "why isn't the alert sent from here?"
   void audit({
     action: "ai.case_alert_test_sent",
     organizationId: orgId,
@@ -112,10 +112,10 @@ export async function POST(_req: NextRequest): Promise<Response> {
     metadata: {
       destino_mascarado: mascara(cfg.telefone_destino),
       canal: cfg.channel_session_id,
-      enviado: resultado.enviado,
-      ...(resultado.enviado ? {} : { motivo: resultado.codigo }),
+      enviado: result.enviado,
+      ...(result.enviado ? {} : { motivo: result.codigo }),
     },
   });
 
-  return ok(resultado, { requestId });
+  return ok(result, { requestId });
 }
