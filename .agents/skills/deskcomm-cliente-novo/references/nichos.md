@@ -23,7 +23,7 @@ organization; "install" only creates a copy for customizing the text.
 (won) → Não vai marcar (lost). **Vocabulary**: customer = *patient*, deal = *appointment*,
 won = *booked*, lost = *not booked*.
 
-**Prompt (preencha):**
+**Prompt (fill in):**
 
 ```markdown
 # Quem você é
@@ -55,9 +55,9 @@ Curto, uma pergunta por vez, sem termos técnicos. Emoji: não.
 ```
 
 **Agents and router**: one "Recepção" agent handles most cases. With two (e.g., "Recepção" and
-"Comercial de procedimentos"), intenções: *agendar/remarcar* ("quero marcar", "remarcar minha
-consulta", "tem horário amanhã?") → Recepção; *procedimento estético/orçamento* ("quanto custa o
-botox", "quero fazer clareamento") → Comercial; fallback = Recepção; grudado = sim.
+"Comercial de procedimentos"), intents: *book/reschedule* ("quero marcar", "remarcar minha
+consulta", "tem horário amanhã?") → Recepção; *aesthetic procedure/quote* ("quanto custa o
+botox", "quero fazer clareamento") → Comercial; fallback = Recepção; sticky = yes.
 
 **Follow-ups**: do not build these manually — in *IA › Follow-ups*, click **Começar de um modelo**
 and install the four clinic templates (appointment, exam, surgery, no-show), which already include
@@ -95,7 +95,7 @@ the materials). Limits: do not promise financing approval or negotiate a third p
 price; involve an agent for offers and viewings.
 
 **Agents and router**: "Locação" and "Vendas" on the same number is common — intents for *renting*
-("quero alugar", "tem apartamento para locar") e *comprar* ("financiar", "comprar", "MCMV");
+("quero alugar", "tem apartamento para locar") and *buying* ("financiar", "comprar", "MCMV");
 *owner wants to list a property* → human. **Follow-ups**: 48 hours of silence at "Sei o que oferecer";
 24 hours after a viewing: "what did you think?". **FAQ**: fees and commission; rental documents;
 guarantor/rent insurance; timelines; service regions. **Memory**: regions, viewing hours, who
@@ -181,7 +181,7 @@ regions without delivery. **Promises**: maximum discount; free shipping from X. 
 Consulta realizada → Contrato assinado (won) → Não avançou (lost). **Vocabulary**:
 customer = *client*, deal = *case*, won = *contract signed*, lost = *did not proceed*.
 
-**Prompt (preencha):**
+**Prompt (fill in):**
 
 ```markdown
 # Quem você é
@@ -221,80 +221,80 @@ pedido explícito de falar com um advogado.
 Mensagens curtas, uma pergunta por vez, sem termos jurídicos sem explicação. Emoji: não.
 ```
 
-**Atenção — três coisas que este nicho quebra se você copiar de outro sem ajustar:**
+**Warning — three things this niche breaks if you copy another one without adjusting:**
 
-1. **O gate jurídico fixo (G4) NÃO vale para o agente publicado — não planeje em cima dele.** Existe
-   um regex de termos jurídicos (`G4_LEGAL_REGEX` em `lib/ai/handoff/regex.ts`, aplicado por
-   `checkG4Legal`) que passa a conversa para humano antes de qualquer LLM, mas quem o chama é só o
-   worker **legado** (`workers/ai-response-worker.ts`). Esse worker só alcança o G4 quando a
-   organização não tem nenhum agente publicado, e nessa situação a IA já não responde
-   (`elegivelParaWorkerLegado()` em `lib/ai/agents/no-ar.ts` devolve `false` desde a v1.17.0). O
-   agente que você monta com esta skill é publicado e roda no agent-engine, que não chama o G4. Para
-   um escritório de advocacia, onde "advogado", "processo" e "justiça" são o vocabulário normal do
-   cliente, o que passa a conversa para humano no agente publicado é:
-   - **pedido explícito de pessoa** (`detectHumanHandoffRequest` em
-     `lib/agent-engine/agent/human-handoff.ts`): regex conservador e sempre ligado. Casa "falar com
-     um atendente/humano/pessoa/responsável"; **não** casa "falar com o advogado";
-   - **palavras de passagem do agente** (`handoff_keywords`, tela do agente › "Passar para uma
-     pessoa"; padrão "falar com humano", "atendente", "pessoa real"): comparação por trecho de
-     texto. Não acrescente "advogado" ou "processo" aqui neste nicho, senão quase toda conversa passa;
-   - **a ferramenta `request_human_handoff`**, que o próprio modelo aciona. A descrição dela
-     (`AGENT_TOOL_DEFS` em `lib/agent-engine/agent/inbound-turn.ts`) cita "questão
-     jurídica/financeira sensível", então o modelo pode passar a conversa por assunto jurídico. O
-     lugar de corrigir isso é o prompt: diga que, neste escritório, assunto jurídico é o atendimento
-     normal, e quando chamar a equipe (o exemplo acima faz isso). Desligar o interruptor "Deixar o
-     agente chamar uma pessoa…" desliga TODAS as passagens pedidas pelo modelo, não só as jurídicas.
-   Não existe hoje chave para desligar a passagem "por assunto jurídico" no agente publicado. Se o
-   escritório pedir isso, é questão de produto (issue), não algo para contornar com SQL.
-2. **"Agendar com o advogado responsável pela área" não é o agente escolhendo um nome** —
-   `crm_list_team_members` deliberadamente não devolve nome/e-mail ao modelo. O roteamento certo é
-   por **tipo de atendimento** (Agenda › Tipos de atendimento), um por área, cada um com
-   `default_owner_user_id` = o advogado daquela área; o agente lê `crm_list_event_types` e casa a
-   área diagnosticada com o tipo certo.
-3. **Sigilo profissional entre áreas não é resolvido pelo produto hoje.** `user_pipeline_access`
-   (permissão por pipeline) não está no MVP — qualquer `agent`/`manager` com acesso ao funil
-   "Consultas" enxerga os casos de todas as áreas, não só a sua. Avise o escritório disso antes de
-   publicar; não é algo para contornar com RLS/SQL fora de migration.
+1. **The fixed legal gate (G4) does NOT apply to the published agent — do not plan around it.** There is
+   a regex of legal terms (`G4_LEGAL_REGEX` in `lib/ai/handoff/regex.ts`, applied by
+   `checkG4Legal`) that hands the conversation to a human before any LLM, but the only caller is the
+   **legacy** worker (`workers/ai-response-worker.ts`). That worker only reaches G4 when the
+   organization has no published agent, and in that situation AI already does not reply
+   (`elegivelParaWorkerLegado()` in `lib/ai/agents/no-ar.ts` returns `false` since v1.17.0). The
+   agent you build with this skill is published and runs in the agent-engine, which does not call G4. For
+   a law firm, where "advogado", "processo", and "justiça" are the client's normal vocabulary,
+   what hands the conversation to a human on the published agent is:
+   - **an explicit request for a person** (`detectHumanHandoffRequest` in
+     `lib/agent-engine/agent/human-handoff.ts`): a conservative regex that is always on. It matches "falar com
+     um atendente/humano/pessoa/responsável"; it does **not** match "falar com o advogado";
+   - **the agent's handoff keywords** (`handoff_keywords`, agent screen › "Passar para uma
+     pessoa"; default "falar com humano", "atendente", "pessoa real"): substring comparison. Do not
+     add "advogado" or "processo" here for this niche, or almost every conversation will be handed off;
+   - **the `request_human_handoff` tool**, which the model itself triggers. Its description
+     (`AGENT_TOOL_DEFS` in `lib/agent-engine/agent/inbound-turn.ts`) mentions "a sensitive
+     legal/financial matter", so the model may hand the conversation off for a legal topic. The
+     place to fix that is the prompt: say that, at this firm, legal matters are ordinary service,
+     and when to call the team (the example above does this). Turning off the "Let the
+     agent call a person…" switch turns off ALL handoffs requested by the model, not just legal ones.
+   There is no switch today to disable the "legal-topic" handoff on the published agent. If the
+   firm asks for it, it is a product question (issue), not something to work around with SQL.
+2. **"Schedule with the lawyer responsible for the area" is not the agent choosing a name** —
+   `crm_list_team_members` deliberately does not return names/e-mails to the model. The right routing is
+   by **service type** (Agenda › Tipos de atendimento), one per area, each with
+   `default_owner_user_id` = the lawyer for that area; the agent reads `crm_list_event_types` and matches the
+   diagnosed area with the right type.
+3. **Professional confidentiality between areas is not solved by the product today.** `user_pipeline_access`
+   (per-pipeline permission) is not in the MVP — any `agent`/`manager` with access to the "Consultas"
+   pipeline sees the cases of every area, not just their own. Warn the firm about this before
+   publishing; it is not something to work around with RLS/SQL outside a migration.
 
-**Campos do funil** (`Configurações › Funis` → campos personalizados, não pede migration):
-`area_direito` (select, com as áreas que o escritório atende), `urgencia` (select: Alta/Média/
-Baixa), `numero_processo` (text, se já houver processo aberto). `type: date` (ex. um prazo
-processual) pode virar alerta automático pelo gatilho de campo de data do funil já existente.
+**Pipeline fields** (`Configurações › Funis` → custom fields, no migration needed):
+`area_direito` (select, with the areas the firm handles), `urgencia` (select: Alta/Média/
+Baixa), `numero_processo` (text, if a case is already open). `type: date` (e.g. a procedural
+deadline) can become an automatic alert through the pipeline's existing date-field trigger.
 
-**Agentes e roteador**: um agente resolve a maioria dos escritórios (uma área de atuação). Com
-mais de uma área (ex. trabalhista e cível), use o **Roteador de Intenção** — cada área um agente,
-prompt e tipo de atendimento padrão próprios; senão o mesmo agente tenta cobrir áreas que
-não conhece direito. **Follow-ups**: silêncio 24 h em "Entendendo o caso"; no-show de consulta
-agendada. **FAQ para pedir**: áreas que atendem de fato; se cobram pela consulta inicial e
-quanto; documentos que a pessoa deve levar; como funciona o processo, em linhas gerais; forma de
-cobrança (fixo x êxito), se aplicável. **Memória**: áreas que NÃO atendem; horário de
-atendimento; "sigilo profissional: nunca peça documento sensível por aqui, isso é na consulta".
-**Promessas**: valor da consulta inicial, se houver — nunca estimativa de indenização/êxito.
-**Capacidades**: vender (agenda, conhecimento, notas, funil) **+ a capacidade crítica "casos"
-ligada e explicada ao escritório** — é o que torna "urgência alta" acionável de verdade (abre
-fila humana), não um rótulo solto no lead. **Teste**: "fui demitido sem justa causa semana
+**Agents and router**: one agent solves most firms (a single area of practice). With
+more than one area (e.g. labor and civil), use the **Intent Router** — one agent per area, with its own
+prompt and default service type; otherwise the same agent tries to cover areas it
+does not know well. **Follow-ups**: 24 h of silence at "Entendendo o caso"; no-show for a booked
+consultation. **FAQ to request**: areas the firm actually handles; whether they charge for the initial
+consultation and how much; documents the person should bring; how the process works, in broad
+terms; billing model (fixed fee vs. success fee), if applicable. **Memory**: areas they do NOT handle;
+service hours; "professional confidentiality: never ask for a sensitive document here, that happens
+at the consultation". **Promises**: initial consultation price, if any — never an estimate of
+compensation/success. **Capabilities**: vender (calendar, knowledge, notes, pipeline) **+ the critical
+capability "casos" enabled and explained to the firm** — it is what makes "high urgency" truly
+actionable (opens a human queue), not a loose label on the lead. **Test**: "fui demitido sem justa causa semana
 passada", "quanto eu tenho direito a receber?", "sofri um acidente e estou afastado do
-trabalho", "quero falar direto com o advogado", pergunta fora da área que o escritório atende.
+trabalho", "quero falar direto com o advogado", a question outside the area the firm handles.
 
-*Nuance fora da doutrina do CRM, mas que vale avisar quem monta o prompt:* a OAB restringe
-captação de clientela e proíbe prometer resultado em publicidade (Provimento 205/2021 e Código
-de Ética) — o escopo do prompt acima já evita isso, mas o advogado responsável deve revisar o
-texto final antes de publicar; o CRM não valida conteúdo jurídico.
-
----
-
-## Outro tipo de negócio (genérico)
-
-**Funil "Clientes"**: Novo contato → Já respondi → Entendendo a necessidade → Proposta enviada →
-Negociando → Fechou → Não fechou. Use o esqueleto de `prompt-do-agente.md`, o roteador só se houver
-dois papéis claros, follow-up de silêncio 24 h/72 h, FAQ com as 10 perguntas mais frequentes que a
-pessoa listar, memória com horário, região e o que não fazem.
+*A nuance outside the CRM doctrine, but worth telling whoever builds the prompt:* the OAB restricts
+client solicitation and forbids promising results in advertising (Provimento 205/2021 and the Code
+of Ethics) — the scope of the prompt above already avoids this, but the responsible lawyer should review the
+final text before publishing; the CRM does not validate legal content.
 
 ---
 
-## Roteiro de teste — como ler o resultado do botão Testar
+## Another kind of business (generic)
 
-Para cada mensagem do nicho: o texto respondeu à pergunta **sem** inventar dado que não está nos
-materiais? Fez **uma** pergunta por vez? Tentou a ação certa (oferecer horário, consultar catálogo,
-registrar, chamar humano)? Algum portão vetou — e o veto veio do prompt (jargão, promessa)? Anote
-o que ajustar no `pacote-<cliente>.md` antes de publicar.
+**Pipeline "Clientes"**: Novo contato → Já respondi → Entendendo a necessidade → Proposta enviada →
+Negociando → Fechou → Não fechou. Use the skeleton from `prompt-do-agente.md`, the router only if there are
+two clear roles, a silence follow-up at 24 h/72 h, an FAQ with the 10 most frequent questions the
+person lists, and memory with hours, region, and what they do not do.
+
+---
+
+## Test script — how to read the result of the Testar button
+
+For each message in the niche: did the text answer the question **without** inventing data that is not in the
+materials? Did it ask **one** question at a time? Did it try the right action (offer a time, check the catalog,
+record, call a human)? Did any gate veto it — and did the veto come from the prompt (jargon, promise)? Note
+what to adjust in `pacote-<cliente>.md` before publishing.
