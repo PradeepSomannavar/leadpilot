@@ -85,6 +85,20 @@ It must report 0 problems and 0 cross-map conflicts.
 - LGPD registry rows store table and column names **as data**. Rewrite those rows to the new names.
 - Platform configuration keys must stay `UPPER_SNAKE_CASE` (a CHECK constraint). Update their readers and writers too.
 - Keep the organization interface schema in sync with the team/user maps and the W3-06 route changes.
+
+**Must-check: trigger firing order** (reported by W2-DB-05):
+- PostgreSQL fires triggers of the same timing and event on a table **in alphabetical order of their names**.
+- The new names change that order in several groups, including `contacts`, `channel_sessions`, `messages` and `crm_leads`.
+- For every table, list its triggers per timing/event, old name order vs new name order. Wherever the order changes, either:
+  - pick new names that keep the old order (a numeric prefix like `t10_`, `t20_` is fine), or
+  - prove the order doesn't matter, with the `test:db` invariants.
+
+**Other dynamic references:**
+- Dynamic SQL creates the `agencia_acesso_permanente` trigger by name. Update that SQL too.
+- `pgrst.db_pre_request` names a function in a quoted setting. Update it.
+- Storage buckets `crm-materiais` and `propostas`: change the bucket ID/name, its Storage policies and the app callers together.
+  - Do **not** globally replace `propostas`: it is also a module/feature name.
+- The 6 Realtime channel names exist only in TypeScript (`useRealtimeChannel` callers). They change in W3-04, not in the SQL.
 1. Merge the five `maps/05-db/*.json` files. Write `tools/english-migration/sql-rename.mjs`:
    - word-boundary rename of identifiers in SQL, outside string literals except `values`
    - derives policy, index and constraint names from the table map
