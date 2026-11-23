@@ -1,6 +1,6 @@
 /**
- * GET  /api/v1/mensagens-agendadas?conversation_id=…  — os agendamentos da conversa
- * (pendentes e os que já tiveram desfecho), com o status da mensagem enviada. …
+ * GET  /api/v1/mensagens-agendadas?conversation_id=…  — scheduled messages for the conversation
+ * (both pending and resolved), with the status of the sent message. …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -16,34 +16,34 @@ import { listarAgendamentosVisiveis, paginaDaConsulta, temMaisPagina } from "@/l
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, conversation_id, title, body, scheduled_at, status, se_desconectado, motivo, created_at, mensagem:messages(status)";
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("agent", { requestId, resource: "mensagens_agendadas" });
   if (!auth.ok) return auth.response;
-  const sessao = await createClient();
-  const parametros = req.nextUrl.searchParams;
-  const conversationId = parametros.get("conversation_id");
+  const sessionClient = await createClient();
+  const queryParams = req.nextUrl.searchParams;
+  const conversationId = queryParams.get("conversation_id");
 
-  // "Exibir todos": sem conversa no pedido, a lista cruza a empresa pelas
-  // conversas que a sessão enxerga (a RLS de `mensagens_agendadas`).
+  // "Show all": with no conversation in the request, list across the company
+  // through conversations visible to the session (`mensagens_agendadas` RLS).
   if (conversationId === null) {
-    const { limite, deslocamento } = paginaDaConsulta(parametros);
-    const { linhas, total, erro } = await listarAgendamentosVisiveis(sessao, {
+    const { limite: limit, deslocamento: offset } = paginaDaConsulta(queryParams);
+    const { linhas: rows, total, erro: readError } = await listarAgendamentosVisiveis(sessionClient, {
       organizationId: auth.org.orgId,
-      limite,
-      deslocamento,
+      limite: limit,
+      deslocamento: offset,
     });
-    if (erro) return fail("internal_error", "Error listing scheduled messages.", 500, { requestId });
-    return ok(linhas, {
+    if (readError) return fail("internal_error", "Error listing scheduled messages.", 500, { requestId });
+    return ok(rows, {
       requestId,
       meta: {
         total,
-        limit: limite,
-        offset: deslocamento,
-        has_more: temMaisPagina(deslocamento, linhas.length, total, limite),
+        limit: limit,
+        offset: offset,
+        has_more: temMaisPagina(offset, rows.length, total, limit),
       },
     });
   }
@@ -51,9 +51,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!z.uuid().safeParse(conversationId).success) {
     return fail("validation_failed", "invalid conversation_id.", 422, { requestId });
   }
-  const { data, error } = await sessao
+  const { data, error } = await sessionClient
     .from("mensagens_agendadas")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", auth.org.orgId)
     .eq("conversation_id", conversationId)
     .order("scheduled_at", { ascending: false })
@@ -82,27 +82,27 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const orgId = auth.org.orgId;
 
-  // A sessão enxerga a conversa? A RLS de `conversations` decide; contato e
-  // número saem daqui, nunca do corpo.
-  const sessao = await createClient();
-  const { data: conversa, error: convErr } = await sessao
+  // Can the session see the conversation? `conversations` RLS decides; the
+  // contact and number come from here, never the request body.
+  const sessionClient = await createClient();
+  const { data: conversation, error: convErr } = await sessionClient
     .from("conversations")
     .select("id, contact_id, channel_session_id")
     .eq("id", v.conversation_id)
     .eq("organization_id", orgId)
     .maybeSingle();
   if (convErr) return fail("internal_error", "Error reading the conversation.", 500, { requestId });
-  if (!conversa?.contact_id || !conversa.channel_session_id) {
+  if (!conversation?.contact_id || !conversation.channel_session_id) {
     return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
-  const { data: criado, error } = await createAdminClient()
+  const { data: created, error } = await createAdminClient()
     .from("mensagens_agendadas")
     .insert({
       organization_id: orgId,
-      conversation_id: conversa.id,
-      contact_id: conversa.contact_id,
-      channel_session_id: conversa.channel_session_id,
+      conversation_id: conversation.id,
+      contact_id: conversation.contact_id,
+      channel_session_id: conversation.channel_session_id,
       title: v.title ?? null,
       body: v.body,
       scheduled_at: v.scheduled_at,
@@ -111,16 +111,16 @@ export async function POST(req: NextRequest): Promise<Response> {
     })
     .select("id, scheduled_at, status")
     .single();
-  if (error || !criado) return fail("internal_error", "Couldn't create the scheduled message.", 500, { requestId });
+  if (error || !created) return fail("internal_error", "Couldn't create the scheduled message.", 500, { requestId });
 
   void audit({
     action: "scheduled_message.created",
     organizationId: orgId,
     actorUserId: auth.user.id,
     resourceType: "mensagens_agendadas",
-    resourceId: criado.id,
+    resourceId: created.id,
     requestId,
-    metadata: { conversation_id: conversa.id, scheduled_at: v.scheduled_at },
+    metadata: { conversation_id: conversation.id, scheduled_at: v.scheduled_at },
   });
-  return ok(criado, { requestId });
+  return ok(created, { requestId });
 }

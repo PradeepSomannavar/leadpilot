@@ -1,195 +1,198 @@
-# ADR-0002 — Tabelas de módulo opcional: um banco só, criadas quando o módulo é instalado
+# ADR-0002 — Optional Module Tables: One Database, Created When the Module Is Installed
 
-- **Status:** aceito em 2026-09-17 pelo dono do produto
-- **Data:** 2026-09-17
-- **Contexto medido em:** `84788aa64` (`main`) e na branch do PR #1016
-- **Lei que muda quando aceita:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md), não-negociável 9 e a linha "Schema próprio de extensão" da tabela do que ainda não existe
+- **Status:** accepted by the product owner on 2026-09-17
+- **Date:** 2026-09-17
+- **Context measured at:** `84788aa64` (`main`) and the PR #1016 branch
+- **Doctrine changed by acceptance:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md), non-negotiable 9 and the "Extension-owned schema" row in the table of what does not yet exist
 
 ---
 
-## Contexto
+## Context
 
-Um módulo opcional com dados próprios — o primeiro é a comanda do financeiro — precisa de
-tabelas. Hoje só existe um caminho para uma tabela chegar a quem instala: migration + apêndice
-idempotente no `supabase/baseline.sql` + linha no MANIFEST. O kit aplica o `baseline.sql`
-**inteiro**, na instalação e em toda atualização (`hostgator-setup-kit/install.sh:1820`,
-`update.sh:144-156`); não existe seletor por módulo. Resultado: toda instalação recebe as tabelas
-de todo módulo, inclusive quem nunca vai usá-lo.
+An optional module with its own data — the first is the finance ledger — needs tables. Today there
+is only one way for a table to reach an installation: a migration, an idempotent appendix in
+`supabase/baseline.sql`, and a line in the MANIFEST. The kit applies the **entire** `baseline.sql`
+during installation and every update (`hostgator-setup-kit/install.sh:1820`, `update.sh:144-156`);
+there is no per-module selector. As a result, every installation receives every module's tables,
+including modules it will never use.
 
-O dono do produto fixou três condições:
+The product owner set three conditions:
 
-1. **Ninguém opera dois bancos de dados.** Extensão que exige segundo banco não seria usada.
-2. **Quem não usa o módulo não carrega as tabelas dele.**
-3. **Tem de ser funcional**: instalar o módulo e usar, sem espera nem passo manual.
+1. **No one operates two databases.** An extension requiring a second database would not be used.
+2. **Installations that do not use a module do not carry its tables.**
+3. **It must work end to end**: install the module and use it, with no wait or manual step.
 
-### O que "schema independente" nunca significou
+### What "independent schema" never meant
 
-O programa de extensões registrava que "extensão com schema realmente independente" pede um
-executor do servidor e uma ADR antes. Isso foi lido como "banco independente por extensão", e a
-leitura está errada por duas razões medidas:
+The extensions program stated that an "extension with a truly independent schema" requires a
+server-side executor and an ADR first. This was read as "a separate database for each extension,"
+but that interpretation is wrong for two measured reasons:
 
-- **Um segundo banco é impossível para esse tipo de módulo.** O Postgres não faz chave estrangeira
-  entre bancos, e as tabelas do financeiro têm **23 chaves** para tabelas do núcleo
+- **A second database is impossible for this type of module.** Postgres does not support
+  cross-database foreign keys, and the finance tables have **23 references** to core tables
   (`organizations`, `auth.users`, `contacts`, `calendar_event_types`, `calendar_appointments`).
-- **Um schema próprio no mesmo banco não é alcançável pelo app.** A API do Supabase expõe só
-  `public`, `storage` e `graphql_public` (`supabase/config.toml:10`); pedir outro schema devolve
-  `PGRST106`, e o kit não configura schemas expostos. Tornar um schema alcançável pediria edição
-  manual da configuração do Supabase em cada instalação — o que a doutrina de packaging proíbe.
+- **A dedicated schema in the same database is not reachable by the app.** The Supabase API exposes only
+  `public`, `storage`, and `graphql_public` (`supabase/config.toml:10`). Requesting another schema
+  returns `PGRST106`, and the kit does not configure exposed schemas. Exposing another schema
+  would require manually editing Supabase configuration on each installation, which the
+  packaging doctrine forbids.
 
-Portanto a pergunta real não é *onde* as tabelas moram — é `public`, no banco que já existe —, e
-sim **quem as cria e quando**.
+Therefore, the real question is not *where* the tables live — they are in `public`, in the existing
+database — but **who creates them and when**.
 
-### Fatos medidos que moldam a decisão
+### Measured facts shaping the decision
 
-| Fato | Onde foi medido |
+| Fact | Measurement source |
 |---|---|
-| O financeiro cria **10** tabelas: 5 do caixa (núcleo, já liberado) e **5 da comanda** (`sales`, `sale_items`, `commission_rules`, `commissions`, `loyalty_ledger`) | SQL dos PRs do módulo, `create table` contados |
-| As 5 tabelas vazias da comanda, com os 18 índices, ocupam **~368 KB**, 0,07% da cota do Supabase gratuito | Postgres 17 descartável |
-| O schema é da **instalação**, e a ativação é por **organização** | `organization_extensions`, chave `(organization_id, installation_id)` |
-| Desativar e remover **preservam dados**; apagar é outra ação | Doutrina de extensões, não-negociável 7 |
-| Toda tabela criada em `public` depois do baseline nasce com permissão total para `anon`, `authenticated` e `service_role` | `baseline.sql:4887-4890` (`ALTER DEFAULT PRIVILEGES`) |
-| Tabela criada depois que o baseline foi aplicado não recebe, sozinha, as proteções por tabela que o baseline aplica ao catálogo | leitura do `baseline.sql` e Postgres 17 descartável |
-| O kit engole como "inofensivo" todo erro com "already exists" ao reaplicar o baseline | `update.sh:155-172` |
-| Dentro de uma função, um comando que falha desfaz a função inteira | Postgres 17 descartável |
-| A varredura de RLS, a de `security definer` e a da cascata de LGPD leem o catálogo de um banco montado só com o baseline | `tests/invariants/rls-completude-varredura.test.ts`, `hardening-definer-varredura.test.ts`, `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` |
-| Nenhuma função `security definer` do produto faz DDL hoje | `baseline.sql`, varredura por `execute` + `create table` |
+| Finance creates **10** tables: 5 for finance (core, already released) and **5 for the ledger** (`sales`, `sale_items`, `commission_rules`, `commissions`, `loyalty_ledger`) | Module PR SQL; counted `create table` statements |
+| The 5 empty ledger tables and their 18 indexes occupy **~368 KB**, 0.07% of the free Supabase quota | Disposable Postgres 17 instance |
+| The schema belongs to the **installation**, while activation is per **organization** | `organization_extensions`, key `(organization_id, installation_id)` |
+| Disabling and removing **preserve data**; deletion is a separate action | Extensions doctrine, non-negotiable 7 |
+| Every table created in `public` after the baseline inherits full permissions for `anon`, `authenticated`, and `service_role` | `baseline.sql:4887-4890` (`ALTER DEFAULT PRIVILEGES`) |
+| A table created after baseline application does not automatically receive the per-table protections the baseline applies to the catalog | Read of `baseline.sql` and disposable Postgres 17 instance |
+| The kit treats every error containing "already exists" as harmless when reapplying the baseline | `update.sh:155-172` |
+| Inside a function, a failing command rolls back the entire function | Disposable Postgres 17 instance |
+| RLS, `security definer`, and LGPD-cascade scans read the catalog of a database built from the baseline alone | `tests/invariants/rls-completude-varredura.test.ts`, `hardening-definer-varredura.test.ts`, `lgpd-cascata-alcanca-quem-guarda-pessoa.test.ts` |
+| No product `security definer` function currently performs DDL | `baseline.sql`, scan for `execute` + `create table` |
 
-Duas consequências diretas:
+Two direct consequences:
 
-- **Criar as tabelas na ativação por organização não entrega o que parece.** Bastaria uma
-  organização da instalação ativar para as tabelas existirem para todas; e, como os dados se
-  preservam, elas nunca mais saem. O corte possível é por **instalação**: quem nunca instala o
-  módulo não tem as tabelas.
-- **Tabela criada depois do baseline não herda as proteções que o baseline aplica em laço.**
-  Quem cria tabela fora do baseline tem de aplicar essas proteções por conta própria, na mesma
-  transação.
+- **Creating tables when an organization activates a module does not achieve what it seems to.** One
+  organization activating it would create the tables for all organizations; and because data is
+  preserved, those tables would never be removed. The possible boundary is the **installation**:
+  installations that never install the module do not have its tables.
+- **A table created after the baseline does not inherit the protections the baseline applies in a
+  loop.** Anyone creating a table outside the baseline must apply those protections themselves, in
+  the same transaction.
 
 ---
 
-## Decisões propostas
+## Proposed decisions
 
-### D1 — Um banco, schema `public`
+### D1 — One database, `public` schema
 
-As tabelas de módulo moram no mesmo banco e no schema `public`, como qualquer tabela do núcleo.
+Module tables live in the same database and `public` schema as any core table.
 
-### D2 — O schema do módulo mora numa função provisionadora fixa
+### D2 — The module schema lives in a fixed provisioning function
 
-Cada módulo com dados ganha **uma** função `public.fn_<modulo>_provisionar()`. O corpo dela é o SQL
-do módulo: `create table if not exists`, `add column if not exists` para as versões seguintes,
-índices, CHECK, RLS e policies. O que entra pela tripla de sempre — migration + apêndice do
-baseline + MANIFEST — é a **função**, não as tabelas. Criar a função não cria tabela nenhuma.
+Each data-bearing module gets **one** function, `public.fn_<modulo>_provisionar()`. Its body
+contains the module's SQL: `create table if not exists`, `add column if not exists` for later
+versions, indexes, CHECK constraints, RLS, and policies. What enters through the usual triple —
+migration + baseline appendix + MANIFEST — is the **function**, not the tables. Creating the
+function does not create any tables.
 
-### D3 — As tabelas nascem quando o módulo é instalado na instância
+### D3 — Tables are created when the module is installed on the instance
 
-O gatilho é **instalar o módulo** na instalação (administrador da plataforma, não-negociável 4),
-nunca ativar numa organização. A instalação passa pelo mesmo caminho já provado das extensões:
-recibo durável com chave idempotente, auditoria só quando houve transição (`applied_now`) e a
-mesma trava que coordena com a atualização do núcleo (não-negociáveis 5 e 10). As tabelas aparecem
-na hora, sem cron e sem reiniciar nada.
+The trigger is **installing the module** on the instance (by a platform administrator,
+non-negotiable 4), never activating it for an organization. Installation uses the already-proven
+extensions path:
+durable receipts with an idempotency key, an audit entry only when a transition occurs
+(`applied_now`), and the same lock that coordinates with core updates (non-negotiables 5 and 10).
+The tables are available immediately, without a cron job or restart.
 
-O corte é declarado como é: **por instalação**. Numa instalação com várias organizações, uma
-instalação do módulo cria as tabelas para todas, isoladas por RLS.
+The boundary is explicitly **per installation**. On an installation with multiple organizations,
+installing the module creates the tables for all of them, with RLS enforcing isolation.
 
-### D4 — O argumento de segurança da função provisionadora
+### D4 — Security rationale for the provisioning function
 
-A função provisionadora é `security definer` e cria tabela. Ela não amplia o que o app pode fazer
-porque:
+The provisioning function is `security definer` and creates tables. It does not expand what the app
+can do because:
 
-- **Não tem parâmetro.** Não há nome de tabela, SQL ou organização vindo de quem chama; o efeito é
-  fixo e conhecido — o mesmo argumento que sustenta a função de expurgo da auditoria (migration
+- **It has no parameters.** No table name, SQL, or organization comes from the caller; the effect is
+  fixed and known — the same rationale that supports the audit purge function (migration
   0167).
-- **É idempotente.** Chamá-la de novo não muda nada além do que a primeira chamada fez.
-- **A execução é só de `service_role`**: `revoke execute … from public, anon, authenticated`.
-- **Não é a separação de DDL que sustenta o argumento.** A conexão de dono do banco
-  (`SUPABASE_DB_ADMIN_URL`) **chega aos contêineres** quando declarada — o `docker-compose.prod.yml`
-  entrega o `.env` inteiro ao app e ao worker —, e o que existe hoje é um gate que proíbe o código do
-  app de usá-la (`tests/unit/env-ddl-fora-do-app.test.ts`). O argumento desta decisão é o anterior:
-  a provisionadora não dá ao app nenhuma DDL que ele possa escolher.
-  *Nota de 2026-09-25:* desde o #1680 o `docker-compose.prod.yml` sobrescreve a chave com vazio em
-  todo serviço com `env_file` (app, worker e voice-agent), e o mesmo teste vigia isso. O argumento
-  desta decisão continua sendo o anterior: a neutralização é uma cerca a mais, não a que o sustenta.
-- **Um invariante novo reprova** função provisionadora com parâmetro, com `execute` concedido a
-  qualquer papel além de `service_role`, ou com corpo que referencie tabela de fora do módulo.
+- **It is idempotent.** Calling it again changes nothing beyond what the first call did.
+- **Only `service_role` can execute it**: `revoke execute … from public, anon, authenticated`.
+- **The argument does not depend on isolating DDL.** The database-owner connection
+  (`SUPABASE_DB_ADMIN_URL`) **reaches containers** when declared — `docker-compose.prod.yml`
+  passes the entire `.env` to the app and worker — and the current gate prohibits app code from
+  using it (`tests/unit/env-ddl-fora-do-app.test.ts`). This decision's rationale is the one above:
+  the provisioning function gives the app no DDL it can choose.
+  *Note from 2026-09-25:* since #1680, `docker-compose.prod.yml` overrides the key with an empty
+  value in every service with `env_file` (app, worker, and voice-agent), and the same test checks
+  this. The rationale remains the one above: neutralizing the variable is an additional barrier,
+  not the basis of the security argument.
+- **A new invariant rejects** a provisioning function with parameters, `execute` granted to any
+  role other than `service_role`, or a body that references a table outside the module.
 
-O caminho manual de self-host concede `execute` em todas as funções de `public` a um papel do app
-(`docs/deploy-selfhost/README.md:96`). Quando esta ADR for aceita, esse passo passa a revogar
-explicitamente as funções provisionadoras, e o invariante confere o resultado depois do grant.
+The manual self-host path grants `execute` on all `public` functions to an app role
+(`docs/deploy-selfhost/README.md:96`). Once this ADR is accepted, that step explicitly revokes
+execute on provisioning functions, and the invariant checks the result after the grant.
 
-### D5 — A função termina aplicando as proteções que toda tabela de organização precisa ter
+### D5 — The function applies the protections required for every organization table
 
-Tabela criada fora do baseline não recebe sozinha as proteções que ele aplica ao catálogo. Por isso a
-função provisionadora termina, **na mesma transação**, chamando as rotinas de proteção:
-RLS ligada, `revoke all … from anon`, isolamento por organização e as policies restritivas que
-valem para sessão de suporte. Essas rotinas saem do laço do baseline para funções sem parâmetro,
-chamadas pelo baseline e pela provisionadora. A prova de que a tabela recém-provisionada está
-protegida é feita **logo depois de provisionar**, sem reaplicar o baseline.
+A table created outside the baseline does not automatically receive the protections it applies to
+the catalog. Therefore, the provisioning function ends by calling the protection routines **in the
+same transaction**: enable RLS, `revoke all … from anon`, enforce organization isolation, and apply
+the restrictive policies for support sessions. These routines are moved out of the baseline loop
+into parameterless functions called by both the baseline and the provisioner. The newly provisioned
+table is verified as protected **immediately after provisioning**, without reapplying the baseline.
 
-### D6 — Reaplicar é explícito e falha alto
+### D6 — Reapplication is explicit and fails loudly
 
-Nas atualizações, o apêndice do baseline **e** a cadeia de migrations chamam a provisionadora
-somente onde o módulo está instalado, para trazer as versões novas das tabelas. Como a função se
-desfaz inteira ao primeiro erro e o kit engole erros com "already exists", a chamada é seguida de
-uma **conferência dos objetos esperados** que reprova de forma visível. Um passo de módulo que
-falha deixa o módulo marcado como suspenso, com aviso, e não deixa a atualização dizer que deu
-certo.
+During updates, both the baseline appendix **and** the migration chain call the provisioner only
+where the module is installed, to bring its tables up to date. Because the function rolls back in
+full on the first error and the kit swallows errors containing "already exists," the call is
+followed by a **check for expected objects** that fails visibly. If a module step fails, the module
+is marked as suspended with a warning, and the update cannot report success.
 
-### D7 — As funções do módulo existem mesmo sem as tabelas
+### D7 — Module functions exist even when the tables do not
 
-As funções de negócio do módulo são criadas pela migration e pelo baseline como qualquer outra
-função, mesmo onde as tabelas não existem. Elas são escritas para compilar sem as tabelas (PL/pgSQL
-com `record`, nunca `tabela%rowtype`), e o invariante cria toda a cadeia com
-`check_function_bodies` ligado e sem as tabelas.
+The module's business functions are created by the migration and baseline like any other functions,
+even where the tables do not exist. They are written to compile without those tables (PL/pgSQL with
+`record`, never `tabela%rowtype`), and the invariant builds the full chain with
+`check_function_bodies` enabled and without the tables.
 
-### D8 — LGPD, export e varreduras alcançam o módulo
+### D8 — LGPD, exports, and scans include the module
 
-- **Anonimização e retenção** alcançam as tabelas do módulo por SQL dinâmico protegido por
-  `to_regclass`: onde o módulo não está instalado, pulam sem erro. Uma cascata que citasse a tabela
-  pelo nome abortaria a anonimização inteira em toda instalação sem o módulo — medido.
-- **Export** que não consegue ler uma seção do módulo marca o resultado como **parcial**, nunca o
-  entrega como completo.
-- **Varreduras** de RLS, `security definer` e cascata de LGPD rodam também sobre um banco de teste
-  **com os módulos instalados**, para que tabela provisionada não fique fora delas.
+- **Anonymization and retention** reach module tables through dynamic SQL guarded by `to_regclass`:
+  where the module is not installed, they skip it without error. A cascade that named the table
+  directly would abort anonymization entirely on every installation without the module — measured.
+- An **export** that cannot read a module section marks the result as **partial**, never complete.
+- **RLS, `security definer`, and LGPD-cascade scans** also run against a test database
+  **with modules installed**, so provisioned tables are included.
 
-### D9 — O que foi recusado ou adiado
+### D9 — Rejected or deferred options
 
-| Recusado ou adiado | Por quê | Reconsideraríamos se |
+| Rejected or deferred | Why | Reconsider if |
 |---|---|---|
-| **Segundo banco por módulo** | chave estrangeira não atravessa bancos; o módulo tem 23 para o núcleo, e o dono não aceita dois bancos | nunca, para módulo que referencia o núcleo |
-| **Schema próprio por módulo** | a API expõe só `public`; tornar outro schema alcançável exige configuração manual por instalação | o kit passar a configurar schemas expostos sem intervenção do operador |
-| **Tabelas no baseline para todos** (o módulo "dormente") | contraria a condição 2 do dono. O peso medido fica registrado aqui (~368 KB) para uma revisão com número em mãos | o dono revisar a condição 2 |
-| **Executor do servidor com schema declarado pelo pacote** | vocabulário declarativo não expressa as funções PL/pgSQL do módulo; depende do agente do servidor e do cron, com espera de minutos e sem funcionar no deploy da Vercel | extensões de terceiros precisarem de dados (marco 4 do programa) — esta ADR não o substitui |
-| **Tabelas genéricas com `jsonb`** | JSON validado não substitui transação, índice, chave estrangeira e invariante de um domínio financeiro | nunca, para domínio com dinheiro |
-| **Criar as tabelas na ativação por organização** | o schema é da instalação e os dados se preservam; o corte por organização não existe | — |
+| **A separate database per module** | foreign keys cannot cross databases; the module has 23 references to core, and the owner will not accept two databases | never, for a module that references core |
+| **A dedicated schema per module** | the API exposes only `public`; exposing another schema requires manual configuration per installation | if the kit can configure exposed schemas without operator intervention |
+| **Tables in the baseline for everyone** (the "dormant" module) | conflicts with the owner's condition 2. The measured size is recorded here (~368 KB) so the owner can reconsider with data | if the owner reconsiders condition 2 |
+| **Server-side executor with schema declared by the package** | the declarative vocabulary cannot express the module's PL/pgSQL functions; it depends on the server agent and cron, waits minutes, and does not work on Vercel deployments | if third-party extensions need data (program milestone 4) — this ADR does not replace that decision |
+| **Generic tables using `jsonb`** | validated JSON does not replace transactions, indexes, foreign keys, and invariants for a financial domain | never, for a domain involving money |
+| **Create tables when an organization activates the module** | the schema belongs to the installation and data is preserved; an organization-level boundary does not exist | — |
 
 ---
 
-## Consequências
+## Consequences
 
-- **Quem instala:** continua com um banco só e nenhum passo novo. Instalar o módulo cria as tabelas
-  na hora; quem nunca instala termina a instalação e toda atualização sem nenhuma tabela dele.
-- **Quem escreve um módulo com dados:** o SQL do módulo vai para o corpo da função provisionadora,
-  as funções de negócio compilam sem as tabelas, e o módulo declara as seções de LGPD e export.
-- **CI:** ganha um molde de banco com os módulos instalados e um invariante para as funções
-  provisionadoras. Nenhuma lista congelada precisa aceitar exceção.
-- **Doutrina:** o não-negociável 9 passa a ter uma sub-regra para tabela de módulo, e a linha
-  "Schema próprio de extensão" aponta para esta ADR.
+- **Installers:** continue with one database and no new steps. Installing a module creates its tables
+  immediately; installations that never install it finish installation and every update without
+  those tables.
+- **Module authors with data:** put the module SQL in the provisioning function; business functions
+  compile without the tables; and the module declares its LGPD and export sections.
+- **CI:** gains a database fixture with modules installed and an invariant for provisioning
+  functions. No frozen list needs an exception.
+- **Doctrine:** non-negotiable 9 gains a sub-rule for module tables, and the "Extension-owned schema"
+  row points to this ADR.
 
-## O que esta ADR não decide
+## What this ADR does not decide
 
-- **O desenho do caixa**, que já foi decidido como núcleo e entra pela tripla de sempre.
-- **Os defeitos do SQL de cada PR do módulo**, que são tratados na revisão de cada PR.
-- **Dados de extensões de terceiros** (marco 4 do programa): a função provisionadora é para módulo
-  oficial revisado pelo projeto. Um pacote de terceiro continua sem poder trazer SQL.
+- **The finance design**, already decided as core and delivered through the usual triple.
+- **SQL defects in each module PR**, handled in that PR's review.
+- **Data for third-party extensions** (program milestone 4): the provisioning function is for
+  official modules reviewed by the project. Third-party packages still cannot include SQL.
 
-## Aceite
+## Acceptance
 
-**Aceita em 2026-09-17 pelo dono do produto**, com as duas confirmações que esta seção pedia:
+**Accepted by the product owner on 2026-09-17**, with the two confirmations requested in this section:
 
-1. o corte **por instalação**, e não por organização;
-2. a função provisionadora `security definer` sem parâmetro como a única via de criação de tabela
-   de módulo, com o argumento da D4.
+1. the boundary is **per installation**, not per organization;
+2. a parameterless `security definer` provisioning function is the only way to create module
+   tables, with the rationale described in D4.
 
-A partir do aceite, esta é a via para módulo oficial com dados. O aceite não implementa nada: a
-função provisionadora, as rotinas de proteção extraídas do laço do baseline, o molde de teste com
-módulos instalados e o invariante das provisionadoras ainda precisam ser construídos e provados,
-e o primeiro módulo a usá-los é a comanda.
+From acceptance onward, this is the path for official modules with data. Acceptance does not
+implement anything: the provisioning function, protection routines extracted from the baseline
+loop, test fixture with installed modules, and provisioning-function invariant still need to be
+built and proven. The ledger is the first module intended to use them.

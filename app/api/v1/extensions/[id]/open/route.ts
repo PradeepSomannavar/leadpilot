@@ -31,8 +31,8 @@ export async function POST(
         "The configuration changed in another session. Reload before continuing.",
       );
     }
-    // O card tem de existir na versão VIGENTE. Uma aba aberta antes de uma troca de versão
-    // pediria uma ação que a versão instalada talvez não tenha mais. …
+    // The card must exist in the CURRENT version. A tab opened before a version switch
+    // might request an action that the installed version no longer provides. …
     const card = (guide.manifest.contributions.crm_cards ?? []).find((item) => item.id === input.card_id);
     if (card?.action.capability !== input.capability) {
       throw new ExtensionServiceError(
@@ -40,8 +40,8 @@ export async function POST(
         "This card doesn't exist in the installed version. We reloaded the guide.",
       );
     }
-    // O destino vem do MAPA, nunca de literal. Este ponto ficou com `/app/tasks` fixo depois
-    // que a ADR-0003 abriu seis portas:
+    // The destination comes from the MAP, never a literal. This still hardcoded `/app/tasks`
+    // after ADR-0003 introduced six destinations:
     const href = destinoDaCapacidade(input.capability);
     if (!href) {
       throw new ExtensionServiceError(

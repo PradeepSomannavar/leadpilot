@@ -1,4 +1,4 @@
-/** GET /api/v1/lgpd/requests/[id]/atestado — o atestado do pedido, para o titular. */
+/** GET /api/v1/lgpd/requests/[id]/atestado — the request certificate for the data subject. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -7,10 +7,10 @@ import { requireRole } from "@/lib/auth/require-role";
 import { BUCKET_DO_ATESTADO } from "@/lib/lgpd/emitir-atestado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Vida da URL assinada: o tempo de um download, não o de um arquivo. */
+/** Signed URL lifetime: long enough to download, not to archive. */
 const EXPIRA_EM_SEGUNDOS = 900;
 
-interface AtestadoGravado {
+interface StoredCertificate {
   path?: unknown;
   codigo?: unknown;
   codigo_curto?: unknown;
@@ -27,8 +27,8 @@ export async function GET(
   const { id } = await params;
   const requestId = randomUUID();
 
-  // `permiteOrgSuspensa`: LGPD nunca é bloqueada por org suspensa (spec §1.3 —
-  // o titular pede o dado dele, e a suspensão é do contrato, não do direito).
+  // `permiteOrgSuspensa`: a suspended organization never blocks LGPD (spec §1.3 —
+  // the data subject requests their own data; the contract is suspended, not the right).
   const authz = await requireRole("admin", {
     requestId,
     resource: "lgpd_requests",
@@ -39,7 +39,7 @@ export async function GET(
   if (!orgId) return fail("no_active_org", "No active organization.", 403, { requestId });
 
   const admin = createAdminClient();
-  const { data: pedido, error } = await admin
+  const { data: requestRow, error } = await admin
     .from("lgpd_requests")
     .select("id, status, result")
     .eq("organization_id", orgId)
@@ -47,13 +47,13 @@ export async function GET(
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!pedido) return fail("not_found", "Request not found.", 404, { requestId });
+  if (!requestRow) return fail("not_found", "Request not found.", 404, { requestId });
 
-  const resultado =
-    typeof pedido.result === "object" && pedido.result !== null
-      ? (pedido.result as { atestado?: AtestadoGravado })
+  const result =
+    typeof requestRow.result === "object" && requestRow.result !== null
+      ? (requestRow.result as { atestado?: StoredCertificate })
       : {};
-  const atestado = resultado.atestado;
+  const atestado = result.atestado;
 
   if (!atestado || typeof atestado.path !== "string") {
     return fail(
@@ -62,16 +62,16 @@ export async function GET(
         ? `The certificate wasn't issued: ${atestado.erro}`
         : "This request doesn't have an issued certificate yet.",
       404,
-      { requestId, details: { status: pedido.status } },
+      { requestId, details: { status: requestRow.status } },
     );
   }
 
-  const { data: assinada, error: errAssinatura } = await admin.storage
+  const { data: signed, error: signingError } = await admin.storage
     .from(BUCKET_DO_ATESTADO)
     .createSignedUrl(atestado.path, EXPIRA_EM_SEGUNDOS);
 
-  if (errAssinatura || !assinada?.signedUrl) {
-    return fail("internal_error", errAssinatura?.message ?? "couldn't sign the URL", 500, {
+  if (signingError || !signed?.signedUrl) {
+    return fail("internal_error", signingError?.message ?? "couldn't sign the URL", 500, {
       requestId,
     });
   }
@@ -79,7 +79,7 @@ export async function GET(
   return ok(
     {
       request_id: id,
-      url: assinada.signedUrl,
+      url: signed.signedUrl,
       expira_em_segundos: EXPIRA_EM_SEGUNDOS,
       codigo: typeof atestado.codigo_curto === "string" ? atestado.codigo_curto : null,
       algoritmo: typeof atestado.algoritmo === "string" ? atestado.algoritmo : null,

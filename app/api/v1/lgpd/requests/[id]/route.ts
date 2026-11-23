@@ -23,7 +23,7 @@ export async function GET(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const { id } = await params;
@@ -50,9 +50,9 @@ export async function GET(
     return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
-  // Quem recebe e para onde vai: o admin aprova o envio VENDO o nome do
-  // titular e o e-mail de destino (doc 134).
-  let contato: { display_name: string | null; email: string | null } | null = null;
+  // Who receives it and where it goes: the admin sees the data subject's name
+  // and the destination email before approving delivery (doc 134).
+  let contact: { display_name: string | null; email: string | null } | null = null;
   if (request.contact_id) {
     const { data: c } = await admin
       .from("contacts")
@@ -60,16 +60,16 @@ export async function GET(
       .eq("organization_id", orgId)
       .eq("id", request.contact_id)
       .maybeSingle();
-    contato = c ?? null;
+    contact = c ?? null;
   }
-  const pedido = (request.request_payload ?? {}) as {
+  const requestPayload = (request.request_payload ?? {}) as {
     customer?: { name?: unknown } | null;
     delivery?: { address?: unknown } | null;
   };
-  const textoOuNulo = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-  const titular = {
-    nome: textoOuNulo(contato?.display_name) ?? textoOuNulo(pedido.customer?.name),
-    email_destino: textoOuNulo(pedido.delivery?.address) ?? textoOuNulo(contato?.email),
+  const textOrNull = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const dataSubject = {
+    nome: textOrNull(contact?.display_name) ?? textOrNull(requestPayload.customer?.name),
+    email_destino: textOrNull(requestPayload.delivery?.address) ?? textOrNull(contact?.email),
   };
 
   // Fetch audit trail entries for this request
@@ -100,41 +100,41 @@ export async function GET(
   if ((request.status === "completed" || request.status === "pending_review") && request.result) {
     const result = request.result as Record<string, unknown>;
     const pdfPath = typeof result.pdf_path === "string" ? result.pdf_path : null;
-    // `json_path` é gravado pelo worker desde o doc 103; resultado anterior a
-    // ele (arquivo que nunca subiu) não ganha ligação nenhuma — e não derruba a …
+    // The worker has stored `json_path` since doc 103; an older result
+    // (whose file was never uploaded) gets no link and does not break the …
     const jsonPath = typeof result.json_path === "string" ? result.json_path : null;
 
-    const assinar = async (caminho: string, rotulo: "pdf" | "json"): Promise<string | null> => {
-      // A service role ignora a policy do bucket: assina apenas a estrutura
-      // literal emitida pelo worker para ESTA organização e ESTE pedido.
-      const nome = rotulo === "pdf" ? "report.pdf" : "data.json";
-      if (caminho !== `${orgId}/${request.id}/${nome}`) {
+    const signFile = async (filePath: string, label: "pdf" | "json"): Promise<string | null> => {
+      // The service role bypasses the bucket policy: sign only the literal
+      // path structure produced by the worker for THIS organization and THIS request.
+      const name = label === "pdf" ? "report.pdf" : "data.json";
+      if (filePath !== `${orgId}/${request.id}/${name}`) {
         logger.warn("[lgpd-request-detail] artifact unavailable", {
-          code: "artifact_path_mismatch", artifact: rotulo, requestId,
+          code: "artifact_path_mismatch", artifact: label, requestId,
         });
         return null;
       }
       try {
         const { data: signedData, error: signErr } = await admin.storage
           .from("lgpd-exports")
-          // O atributo HTML download sozinho não cobre Storage cross-origin.
-          .createSignedUrl(caminho, 72 * 60 * 60, { download: nome });
+          // The HTML download attribute alone does not cover cross-origin Storage.
+          .createSignedUrl(filePath, 72 * 60 * 60, { download: name });
         if (!signErr && signedData?.signedUrl) return signedData.signedUrl;
       } catch {
-        // Uma exceção neste arquivo não impede a assinatura do outro.
+        // An exception for this file does not prevent signing the other one.
       }
       logger.warn("[lgpd-request-detail] artifact unavailable", {
-        code: "artifact_sign_failed", artifact: rotulo, requestId,
+        code: "artifact_sign_failed", artifact: label, requestId,
       });
       return null;
     };
 
-    if (pdfPath) signed_pdf_url = await assinar(pdfPath, "pdf");
-    if (jsonPath) signed_json_url = await assinar(jsonPath, "json");
+    if (pdfPath) signed_pdf_url = await signFile(pdfPath, "pdf");
+    if (jsonPath) signed_json_url = await signFile(jsonPath, "json");
   }
 
   return ok(
-    { request, audit_trail, signed_pdf_url, signed_json_url, titular },
+    { request, audit_trail, signed_pdf_url, signed_json_url, titular: dataSubject },
     { requestId },
   );
 }

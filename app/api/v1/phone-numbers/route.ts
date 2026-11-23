@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/phone-numbers — números/DID de voz da org ativa. */
+/** GET/POST /api/v1/phone-numbers — voice numbers/DIDs for the active organization. */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -13,8 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// COLUMNS carrega o embed (join) pra LISTAGEM. Numa insert().select() o
-// supabase-js não infere bem o tipo do embed junto da mutação -- MUTATION_COLUMNS …
+// COLUMNS loads the embed (join) for LISTING. With insert().select(),
+// supabase-js does not infer the embed type well alongside the mutation -- MUTATION_COLUMNS …
 const COLUMNS =
   "id, number, label, routing_mode, default_ai_agent_id, is_active, created_at, " +
   "agent:ai_agents(id, name)";
@@ -39,10 +39,10 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role:
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Guard the administrative support side EFFECT BEFORE RBAC and the service
+  // role client:
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "phone_numbers" });
@@ -83,8 +83,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (error) {
-    // uniq em `number` é GLOBAL (uma linha do trunk único, não por org) — 23505
-    // aqui quase sempre é "esse DID já pertence a outra organização".
+    // `number` is GLOBALLY unique (one row on the shared trunk, not per org) — 23505
+    // here almost always means "this DID already belongs to another organization".
     if (error.code === "23505") {
       return fail("numero_ja_cadastrado", "That number is already registered.", 409, { requestId });
     }

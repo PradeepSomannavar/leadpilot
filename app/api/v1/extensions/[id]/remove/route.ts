@@ -11,7 +11,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 
 export const dynamic = "force-dynamic";
 
-/** Remover da instalação: desliga a extensão em todas as organizações, sem apagar linha. */
+/** Remove from the installation: disables the extension in all organizations without deleting rows. */
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },

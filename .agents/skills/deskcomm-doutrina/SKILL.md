@@ -1,66 +1,68 @@
 ---
 name: deskcomm-doutrina
-description: 'Doutrina de código do DeskcommCRM — multi-tenancy com RLS, tripla de migration, restrição de canal, eixo self-host. USE SEMPRE ao escrever ou revisar código neste repositório, e antes de responder pergunta sobre convenção, schema, tenancy, WhatsApp/WAHA, instalador ou Definition of Done. É o ponteiro para a doutrina viva do repo; não substitui ler o CLAUDE.md.'
+description: 'DeskcommCRM coding doctrine — multi-tenancy with RLS, migration triple, channel restrictions, self-hosting. ALWAYS use when writing or reviewing code in this repository, and before answering questions about conventions, schema, tenancy, WhatsApp/WAHA, the installer, or the Definition of Done. This points to the living repository doctrine; it does not replace reading CLAUDE.md.'
 ---
 
-# DeskcommCRM — doutrina de código
+# DeskcommCRM — coding doctrine
 
-> A fonte da verdade é o `CLAUDE.md` da raiz, lido do `origin/main` e não de um resumo. Esta skill
-> existe para te fazer abri-lo na hora certa e para carregar as três regras que mais custam caro
-> quando esquecidas.
+> The source of truth is the root `CLAUDE.md`, read from `origin/main`, not from a summary. This
+> skill exists to make you open it at the right time and to carry the three rules that are most
+> costly to forget.
 
-## 1. Leia antes de escrever
+## 1. Read before writing
 
-| arquivo | quando |
+| file | when |
 |---|---|
-| `CLAUDE.md` | **sempre**, antes de qualquer código — contém a Definition of Done, que muda |
-| `VISION.md` | antes de decidir escopo, ou de dizer não a uma feature |
-| `docs/doctrine/` | ao mexer em canal, agente, ou peça que se conecte a outra |
-| `ARCHITECTURE.md` | para a visão de uma página |
+| `CLAUDE.md` | **always**, before any code — contains the changing Definition of Done |
+| `VISION.md` | before deciding scope or rejecting a feature |
+| `docs/doctrine/` | when changing a channel, agent, or component connected to another |
+| `ARCHITECTURE.md` | for the one-page overview |
 
-**Não confie em resumo de doutrina — nem neste arquivo.** A Definition of Done já foi de 13 para 14
-itens; cópia congelada ensina a regra de ontem. Abra o `CLAUDE.md`.
+**Do not trust a doctrine summary — including this file.** The Definition of Done has already grown
+from 13 to 14 items; a frozen copy teaches yesterday's rules. Open `CLAUDE.md`.
 
-## 2. As três que mais custam
+## 2. The three most costly rules
 
-**Multi-tenancy.** Toda tabela tenant-aware leva `organization_id uuid not null` e RLS com policy
-`tenant_isolation_<tabela>_all` via `fn_user_org_ids()`. Service role bypassa RLS — handler que o usa
-filtra `organization_id` **manualmente**, resolvido de fonte confiável (cookie, JWT, segredo de
-webhook, token de path), **nunca do body**. No backend é sempre `getUser()`, nunca `getSession()`.
+**Multi-tenancy.** Every tenant-aware table has `organization_id uuid not null` and an RLS policy
+`tenant_isolation_<tabela>_all` via `fn_user_org_ids()`. The service role bypasses RLS, so a handler
+that uses it must **manually** filter by `organization_id`, resolved from a trusted source (cookie,
+JWT, webhook secret, path token), **never from the body**. On the backend, always use `getUser()`,
+never `getSession()`.
 
-**Schema sai em tripla.** Arquivo em `supabase/migrations/`, apêndice **idempotente** no
-`supabase/baseline.sql`, e linha `-- manifest: <o quê e por quê>` no cabeçalho do `.sql` (o `MANIFEST.md` é histórico; não recebe linha nova). O kit self-host aplica **só o baseline** — o que
-não chega lá não chega em quem instalou numa VPS, que é o cliente que paga. Constraint nova exige
-corrigir os dados **antes**, senão o `update.sh` do clone quebra.
+**Schema changes ship as a triple.** A file in `supabase/migrations/`, an **idempotent** appendix
+in `supabase/baseline.sql`, and a `-- manifest: <what and why>` line in the `.sql` header
+(`MANIFEST.md` is historical; do not add a new line). The self-host kit applies **only the
+baseline**. If a change is not included there, it never reaches the customer installing on a VPS.
+A new constraint requires fixing the data **first**, or the clone's `update.sh` will fail.
 
-**Nenhuma feature nomeia um provider.** Provider vive em `lib/channels/`. `pnpm lint:channels` é
-catraca com lista de dívida: arquivo novo sujo reprova — e arquivo que ficou limpo e não saiu da
-lista **também** reprova.
+**No feature may name a provider.** Providers belong in `lib/channels/`. `pnpm lint:channels` is a
+gate with a debt list: a new offending file fails, and a file that is now clean but remains on the
+list **also** fails.
 
-## 3. O eixo que não é técnico
+## 3. The non-technical axis
 
-A monetização é **self-host em VPS**, não assinatura: quem instala é o cliente. Então uma mudança
-pode ser tecnicamente impecável e ainda assim ser recusada — env var nova sem default quebra
-instalação fresca, dependência de serviço pago obrigatório quebra o modelo, e a pior de todas é a
-**falha-em-verde**: a sonda que declara sucesso medindo caminho diferente do que o usuário usa. Num
-produto que a pessoa instala sozinha, ela não descobre que está quebrado.
+Monetization is **self-hosted on a VPS**, not subscription-based: the installer is the customer.
+A change can be technically flawless and still be rejected: a new env var without a default breaks
+fresh installations, a required paid service breaks the business model, and the worst failure is a
+**green failure** — a probe reports success while measuring a different path from the one users take.
+With a product people install themselves, they may never discover it is broken.
 
-## 4. Antes de dizer "pronto"
+## 4. Before saying "done"
 
-Verde de teste não é prova de comportamento. Sabote a linha que você corrigiu e confirme que a suíte
-fica **vermelha** — teste que não reprova não guarda nada. E declare o que **não** mediu: é o campo
-que separa medição de relato.
+Passing tests do not prove behavior. Sabotage the line you fixed and confirm the suite turns
+**red** — a test that does not fail protects nothing. Also state what you **did not** measure; this
+is what separates measurement from anecdote.
 
-E se o caminho de usuário que você provou passa por um **agente de IA**, o verde do agente não é
-prova da camada de baixo: todo caso de aceite que atravessa o agente **vem em par** com a medição
-direta da ferramenta, com o **mesmo texto cru** — o par é a unidade — e as duas medições só contam
-quando concordam. Discordância entre os dois significa que você mediu o modelo. Lei em
+If the user journey you tested passes through an **AI agent**, a passing agent test does not prove
+the underlying layer works. Every acceptance case that passes through the agent **must be paired**
+with a direct measurement of the tool, using the **same raw text**. The pair is the unit, and both
+measurements count only when they agree. If they disagree, you measured the model. The rule is in
 [`docs/doctrine/prova-em-par.md`](../../../docs/doctrine/prova-em-par.md).
 
-## Não-objetivos
+## Non-goals
 
-Não lista comandos de fluxo — não existem `/fix-bug` nem `/add-module` neste repo. Não descreve
-estrutura de pastas nem convenção de nome de arquivo: a versão anterior deste arquivo era gerada
-automaticamente e ensinava `snake_case` com imports relativos, quando o repo usa kebab-case com
-alias `@/`. Detalhe correto mora no `CLAUDE.md`, que está atualizado — o que este arquivo não pode
-prometer.
+This file does not list workflow commands — there are no `/fix-bug` or `/add-module` commands in
+this repository. It does not describe the folder structure or file-naming conventions: the previous
+version was generated automatically and taught `snake_case` with relative imports, while the
+repository uses kebab-case with the `@/` alias. The accurate details are in the up-to-date
+`CLAUDE.md`; this file cannot promise otherwise.

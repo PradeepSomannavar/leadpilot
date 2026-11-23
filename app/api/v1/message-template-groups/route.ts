@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/message-template-groups — os grupos de respostas rápidas da
- * organização ativa, na ordem de exibição (#3245). …
+ * GET  /api/v1/message-template-groups — quick reply groups for the active
+ * organization, in display order (#3245). …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -24,8 +24,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const { org } = authz;
 
   const supabase = await createClient();
-  // `id` no fim é o desempate: dois grupos criados ao mesmo tempo podem dividir
-  // a posição, e a lista não pode trocar de ordem entre duas aberturas da tela.
+  // The final `id` breaks ties: concurrently created groups can share a
+  // position, and the list must not reorder between visits to the screen.
   const { data, error } = await supabase
     .from("message_template_groups")
     .select(COLS)
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = createGrupoSchema.safeParse(await req.json().catch(() => null));
@@ -56,27 +56,27 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  // A última posição da lista VISÍVEL (RLS + organização). `null` é lista
-  // vazia, e `posicaoEntre(null, null)` devolve o primeiro passo.
-  const { data: ultima, error: erroUltima } = await supabase
+  // The last position in the VISIBLE list (RLS + organization). `null` means
+  // the list is empty, and `posicaoEntre(null, null)` returns the first step.
+  const { data: lastGroup, error: lastGroupError } = await supabase
     .from("message_template_groups")
     .select("ordem")
     .eq("organization_id", org.orgId)
     .order("ordem", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (erroUltima) return fail("internal_error", "Error creating the group.", 500, { requestId });
-  const maior = (ultima as { ordem: number } | null)?.ordem ?? null;
-  const ordem = posicaoEntre(maior, null);
+  if (lastGroupError) return fail("internal_error", "Error creating the group.", 500, { requestId });
+  const highestPosition = (lastGroup as { ordem: number } | null)?.ordem ?? null;
+  const position = posicaoEntre(highestPosition, null);
 
   const { data, error } = await supabase
     .from("message_template_groups")
-    .insert({ organization_id: org.orgId, name: parsed.data.name, ordem })
+    .insert({ organization_id: org.orgId, name: parsed.data.name, ordem: position })
     .select(COLS)
     .single();
   if (error || !data) {
-    // Nome repetido (índice único por organização, sem diferenciar caixa nem
-    // espaço) é o único conflito esperado aqui — 409 com a frase da tela, não …
+    // A duplicate name (unique per organization, ignoring case and whitespace)
+    // is the only expected conflict here — 409 with the UI message, not …
     if (error?.code === "23505") {
       return fail("conflict", t("A group with that name already exists."), 409, { requestId });
     }

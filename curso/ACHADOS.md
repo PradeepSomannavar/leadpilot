@@ -1,14 +1,23 @@
-# Defeitos achados na produção do curso em imagens
+# Defects Found While Producing the Screenshot-Based Course
 
 **Data:** 24/10/2026 · **Código conferido:** checkout `DeskcommCRM-curso` em `469012ee6`
 
-## Contexto
+## Context
 
-Estes achados saíram da produção do curso em imagens. 70 agentes, divididos em 14 módulos (Radar, Agenda, Respostas rápidas, Funis, Contatos, Tarefas, Agentes, Follow-ups, Casos, Conexões, Webhooks, Desempenho, Meta Ads e Atividades), fotografaram cada tela numa instalação fresca semeada com a clínica de exemplo, leram o código para escrever as lições e anotaram o que viram de errado. Somam-se 3 achados da Inbox que já tinham sido reproduzidos no navegador. As 238 anotações brutas (235 + 3) foram deduplicadas, porque vários agentes do mesmo módulo descreveram o mesmo defeito, e separadas em três grupos: **A**, defeito do produto; **B**, débito cosmético do produto; **C**, problema do ambiente de captura ou da semente do curso. Cada item de A teve o arquivo:linha citado aberto. "Confirmado no código" quer dizer que a causa existe como foi descrita. Não quer dizer que o defeito foi reproduzido: só os 3 da Inbox foram. Itens marcados "plausível" vieram assim do agente e continuam sem reprodução.
+These findings came from producing the screenshot-based course. 70 agents, divided into 14 modules
+(Radar, Calendar, Quick replies, Pipelines, Contacts, Tasks, Agents, Follow-ups, Cases,
+Connections, Webhooks, Performance, Meta Ads, and Activities), captured every screen in a fresh
+installation seeded with the sample clinic, read the code to write the lessons, and noted issues.
+This includes 3 Inbox findings already reproduced in the browser. The 238 raw notes (235 + 3) were
+deduplicated because multiple agents in the same module described the same defect, then grouped
+into **A**, product defect; **B**, product polish debt; and **C**, capture-environment or course
+seed issue. The cited file and line for every A item were opened. "Confirmed in code" means the
+cause exists as described; it does not mean the defect was reproduced — only the 3 Inbox findings
+were. Items marked "plausible" were reported as such by the agent and remain unreproduced.
 
-## Resumo por tela
+## Summary by screen
 
-| Tela | A · Alta | A · Média | A · Baixa | B |
+| Screen | A · High | A · Medium | A · Low | B |
 |---|---:|---:|---:|---:|
 | Radar | 1 | 3 | 0 | 2 |
 | Agenda | 2 | 3 | 6 | 1 |
@@ -27,314 +36,314 @@ Estes achados saíram da produção do curso em imagens. 70 agentes, divididos e
 | Atividades | 0 | 1 | 2 | 0 |
 | **Total** | **18** | **44** | **35** | **35** |
 
-Grupo C: 16 itens (último parágrafo).
+Group C: 16 items (final paragraph).
 
 ---
 
-## A · Gravidade alta
+## A · High severity
 
-**A1. Follow-ups: o modelo pronto "Consulta · retomar quem sumiu na marcação" não tem nenhum teto.**
-- Vê: o modelo vem instalado sem "silêncio máximo", sem limite de repetições e sem "só se a equipe já respondeu". Na primeira varredura ele alcança todo contato calado há mais de 1 dia, inclusive quem sumiu há meses. Quem nunca responde recebe de novo o "Esta é a última vez que eu apareço sobre isso", e o ciclo não termina. Também alcança o paciente que escreveu e não foi atendido. A promessa "com a marcação em aberto" não é conferida por nenhum gatilho.
-- Causa: `lib/followup/modelos/clinica.ts:54-58` (gatilho só com `threshold_minutes`). As três falhas são justamente os avisos de `lib/followup/validate-publish.ts:157-177`.
-- Conserto: pôr `max_silence_minutes`, `max_enrollments_por_contato` e `exige_resposta_da_equipe` no gatilho do modelo, e um teste que reprova modelo que dispare aviso de publicação.
-- Conferência: confirmado no código.
+**A1. Follow-ups: the ready-made "Consulta · retomar quem sumiu na marcação" template has no limits.**
+- Observation: the installed template has no "maximum silence," repetition limit, or "only if the team has replied" setting. On its first sweep, it reaches every contact silent for over a day, including people who went quiet months ago. People who never reply receive "Esta é a última vez que eu apareço sobre isso" again, and the cycle never ends. It also reaches patients who wrote but never received a response. No trigger verifies the promise that the appointment is still unbooked.
+- Cause: `lib/followup/modelos/clinica.ts:54-58` (trigger uses only `threshold_minutes`). The three gaps correspond to warnings in `lib/followup/validate-publish.ts:157-177`.
+- Fix: add `max_silence_minutes`, `max_enrollments_por_contato`, and `exige_resposta_da_equipe` to the template trigger, and add a test that rejects a template that produces a publish warning.
+- Verification: confirmed in code.
 
-**A2. Follow-ups: "Desativar" um fluxo não para os envios que já estão em andamento.**
-- Vê: o fluxo aparece desativado, mas quem já estava inscrito continua recebendo mensagens. Nenhum texto avisa isso.
-- Causa: `app/api/v1/ai/followup-flows/[id]/disable/route.ts:50-53` só grava `status='disabled'` no ponteiro. O motor (`lib/followup/engine.ts:1305`, `:1475`) lê o ponteiro sem olhar o status, e o banco não tem gatilho que cancele inscrições.
-- Conserto: ao desativar, cancelar ou pausar as inscrições ativas do ponteiro (ou fazer o motor conferir o status) e dizer isso na confirmação.
-- Conferência: confirmado no código (nenhum leitor do status). Não reproduzido.
+**A2. Follow-ups: "Desativar" a flow does not stop sends already in progress.**
+- Observation: the flow appears disabled, but existing enrollees continue receiving messages. No text warns the user.
+- Cause: `app/api/v1/ai/followup-flows/[id]/disable/route.ts:50-53` only sets `status='disabled'` on the pointer. The engine (`lib/followup/engine.ts:1305`, `:1475`) reads the pointer without checking its status, and the database has no trigger to cancel enrollments.
+- Fix: when disabling, cancel or pause the pointer's active enrollments (or make the engine check the status) and explain this in the confirmation.
+- Verification: confirmed in code (no status reader). Not reproduced.
 
-**A3. Webhooks: "Enviar lead de teste" cria um cliente real e dispara as automações.**
-- Vê: o teste grava contato e negócio de verdade com o telefone fixo 11999990000, sem marca de teste. As automações "Quando entrar um contato novo" e os fluxos rodam, então uma regra de boas-vindas mandaria WhatsApp para +5511999990000, que pode ser de alguém real. A cada teste o funil acumula um "Lead de Teste".
-- Causa: `app/app/webhooks/_components/SourceDetail.tsx:255-262` faz POST real na fonte; `app/api/v1/webhooks/in/[token]/route.ts:1152` chama `kickLocalPipeline`.
-- Conserto: marcar o envio como teste (flag no payload) e pular automações, fluxos e envio para ele, ou validar sem gravar.
-- Conferência: confirmado no código.
+**A3. Webhooks: "Enviar lead de teste" creates a real customer and triggers automations.**
+- Observation: the test creates a real contact and deal using the fixed phone number 11999990000, with no test marker. The "Quando entrar um contato novo" automations and flows run, so a welcome rule could send a WhatsApp message to +5511999990000, which may belong to a real person. Each test adds a "Lead de Teste" to the pipeline.
+- Cause: `app/app/webhooks/_components/SourceDetail.tsx:255-262` sends a real POST to the source; `app/api/v1/webhooks/in/[token]/route.ts:1152` calls `kickLocalPipeline`.
+- Fix: mark the submission as a test (payload flag) and skip automations, flows, and outbound messages for it, or validate without creating records.
+- Verification: confirmed in code.
 
-**A4. Respostas rápidas (Inbox): escolher uma resposta rápida apaga, sem aviso, o que o atendente já tinha digitado.**
-- Vê: o texto digitado no campo some e é trocado pelo da resposta. No caminho com imagem, o campo é zerado.
-- Causa: `components/inbox/Composer.tsx:454` (`setText(conteudo)` em vez de inserir no cursor) e `:545` (`setText("")`).
-- Conserto: inserir o conteúdo na posição do cursor e manter o texto existente.
-- Conferência: confirmado no código.
+**A4. Quick replies (Inbox): selecting a quick reply silently deletes text the agent has already typed.**
+- Observation: text typed in the field disappears and is replaced by the reply. In the image path, the field is cleared.
+- Cause: `components/inbox/Composer.tsx:454` (`setText(conteudo)` instead of inserting at the cursor) and `:545` (`setText("")`).
+- Fix: insert the reply at the cursor and preserve existing text.
+- Verification: confirmed in code.
 
-**A5. Agentes: os limites "Volume de texto por atendimento" e "Custo máximo por atendimento" não são aplicados.**
-- Vê: o dono preenche os limites, salva e publica, e acredita que limitou o gasto. Nada limita.
-- Causa: `app/app/ai/agents/[id]/_components/AgentForm.tsx:1055` e `:1068` gravam `token_budget`/`cost_budget_cents`. Nenhum arquivo de `lib/agent-engine` lê esses campos. Só o runtime antigo `lib/ai/runtime/agent.ts` os lia, e ele está `@deprecated` e fora do caminho quente.
-- Conserto: aplicar os dois limites no agent-engine ou tirar os campos da tela até existirem.
-- Conferência: confirmado no código.
+**A5. Agents: the "Volume de texto por atendimento" and "Custo máximo por atendimento" limits are not enforced.**
+- Observation: the owner sets the limits, saves and publishes, and assumes spending is limited. It is not.
+- Cause: `app/app/ai/agents/[id]/_components/AgentForm.tsx:1055` and `:1068` write `token_budget`/`cost_budget_cents`. No file in `lib/agent-engine` reads these fields. Only the old runtime `lib/ai/runtime/agent.ts` read them; it is `@deprecated` and no longer on the hot path.
+- Fix: enforce both limits in agent-engine or remove the fields from the screen until they are supported.
+- Verification: confirmed in code.
 
-**A6. Agentes: as chaves "Não responder em grupos" e "Não responder às mensagens do próprio número" e o seletor "Quantos atendimentos ao mesmo tempo" não fazem nada.**
-- Vê: o dono muda as opções e o comportamento continua igual. Grupo é sempre pulado, com a chave ligada ou desligada.
-- Causa: `TriggerEditor.tsx:137`, `:146`, `:170` gravam `ignore_groups`, `ignore_self` e `concurrency`, e nada em `lib/agent-engine` os lê. O pulo de grupo é fixo em `lib/agent-engine/edge/crm/drain.ts:295-302`.
-- Conserto: tirar os controles (grupo já é regra dura) ou ligá-los ao motor.
-- Conferência: confirmado no código.
+**A6. Agents: the "Não responder em grupos" and "Não responder às mensagens do próprio número" toggles and the "Quantos atendimentos ao mesmo tempo" selector have no effect.**
+- Observation: the owner changes the settings, but behavior remains the same. Groups are always skipped whether the toggle is on or off.
+- Cause: `TriggerEditor.tsx:137`, `:146`, `:170` write `ignore_groups`, `ignore_self`, and `concurrency`, but nothing in `lib/agent-engine` reads them. Group skipping is hard-coded in `lib/agent-engine/edge/crm/drain.ts:295-302`.
+- Fix: remove the controls (group skipping is already a hard rule) or connect them to the engine.
+- Verification: confirmed in code.
 
-**A7. Agentes: numa instalação sem chave de IA, não dá para salvar nem o rascunho das instruções.**
-- Vê: o dono escreve o prompt, clica em salvar e é barrado por "Escolha a chave de acesso…". O texto não é guardado.
-- Causa: `AgentForm.tsx:479-480` põe a falta de credencial na validação que impede salvar. O mesmo arquivo (`:489-500`) já tirou dessa validação a exigência do número, pelo mesmo motivo.
-- Conserto: levar a exigência de chave para `bloqueioDePublicacao`, como foi feito com o número.
-- Conferência: confirmado no código.
+**A7. Agents: on an installation without an AI key, not even draft instructions can be saved.**
+- Observation: the owner writes a prompt and clicks save, but is blocked by "Escolha a chave de acesso…". The text is not saved.
+- Cause: `AgentForm.tsx:479-480` includes the missing credential in validation that prevents saving. The same file (`:489-500`) already removed the number requirement from that validation for the same reason.
+- Fix: move the credential requirement to `bloqueioDePublicacao`, as was done for the number.
+- Verification: confirmed in code.
 
-**A8. Follow-ups: dois textos dizem que nenhum fluxo dispara sem um agente publicado, e isso é falso para fluxos de texto fixo.**
-- Vê: "Sem um agente publicado armando o fluxo, o gatilho automático não dispara" (galeria de modelos) e "Os fluxos abaixo só entram em ação… se este agente estiver publicado" (editor do agente). 3 dos 4 modelos de clínica disparam sem agente. Quem lê configura um agente sem precisar, ou não percebe que o fluxo já está mandando mensagens.
-- Causa: `app/app/ai/followups/_components/ModelosDialog.tsx:235` e `AgentForm.tsx:1419`. A regra real está em `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
-- Conserto: o texto passa a dizer que só fluxos com passo de IA precisam de agente e, na galeria, indica por modelo.
-- Conferência: confirmado no código.
+**A8. Follow-ups: two messages say no flow runs without a published agent, but fixed-text flows can run without one.**
+- Observation: "Sem um agente publicado armando o fluxo, o gatilho automático não dispara" (template gallery) and "Os fluxos abaixo só entram em ação… se este agente estiver publicado" (agent editor). Three of the four clinic templates trigger without an agent. Readers either configure an unnecessary agent or do not realize the flow is already sending messages.
+- Cause: `app/app/ai/followups/_components/ModelosDialog.tsx:235` and `AgentForm.tsx:1419`. The actual rule is in `lib/followup/agent-followup-gate.ts:72-97` (`fluxoPedeAgente`, `agenteDoGatilhoAutomatico`).
+- Fix: explain that only flows with an AI step require an agent, and indicate the requirement per template in the gallery.
+- Verification: confirmed in code.
 
-**A9. Contatos: um cliente que já teve qualquer compromisso na Agenda nunca pode ser excluído, e o aviso manda fazer algo impossível.**
-- Vê: "Cancele ou apague o compromisso antes de excluir". Cancelar não resolve, e a Agenda não tem como apagar um compromisso.
-- Causa: `app/api/v1/contacts/_handler.ts:1011-1013` e `:1064-1069` contam toda linha de `calendar_appointments`, sem olhar o status. O DELETE da Agenda é cancelamento (`app/api/v1/agenda/agendamentos/route.ts:321-325`). O texto está em `hooks/contacts/useDeleteContact.ts:25-28`.
-- Conserto: contar só compromissos não cancelados, ou desvincular os cancelados, e corrigir o texto.
-- Conferência: confirmado no código.
+**A9. Contacts: a customer who has ever had a calendar appointment cannot be deleted, and the warning suggests an impossible remedy.**
+- Observation: "Cancele ou apague o compromisso antes de excluir". Canceling does not help, and the calendar has no way to delete an appointment.
+- Cause: `app/api/v1/contacts/_handler.ts:1011-1013` and `:1064-1069` count every `calendar_appointments` row regardless of status. The calendar's DELETE cancels the appointment (`app/api/v1/agenda/agendamentos/route.ts:321-325`). The text is in `hooks/contacts/useDeleteContact.ts:25-28`.
+- Fix: count only appointments that have not been canceled, or unlink canceled appointments, and correct the warning.
+- Verification: confirmed in code.
 
-**A10. Tarefas: a confirmação de apagar fica armada indefinidamente.**
-- Vê: o atendente clica na lixeira e desiste. O botão "Confirmar" fica invisível (opacidade) e armado, e na próxima passada do mouse um único clique apaga a tarefa. Isso vale também na ficha do negócio.
-- Causa: `app/app/tasks/_components/ListaDeTarefas.tsx:178-199` (o `onBlur` só está na lixeira, que sai da tela; o "Confirmar" não tem `onBlur` nem tempo limite); mesma lista em `components/kanban/TarefasDoNegocio.tsx:113`.
-- Conserto: desarmar no `onBlur`/`onMouseLeave` do "Confirmar" ou após alguns segundos.
-- Conferência: confirmado no código.
+**A10. Tasks: the delete confirmation stays armed indefinitely.**
+- Observation: an agent clicks the trash icon and changes their mind. The "Confirmar" button becomes invisible through opacity but stays armed. The next time the pointer passes over it, a single click deletes the task. This also happens on the deal detail page.
+- Cause: `app/app/tasks/_components/ListaDeTarefas.tsx:178-199` (only the trash button has `onBlur`, and it disappears from view; "Confirmar" has neither `onBlur` nor a timeout). The same list is used in `components/kanban/TarefasDoNegocio.tsx:113`.
+- Fix: clear the confirmation on `onBlur`/`onMouseLeave` of "Confirmar", or after a few seconds.
+- Verification: confirmed in code.
 
-**A11. Agenda: "Remarcar" usa o tipo e a pessoa escolhidos na tela, e não os do compromisso.**
-- Vê: com "Horários livres de" em "Sessão de fisioterapia" (Ana), remarcar uma consulta do Carlos mostra "Ana · 50 min" e os horários da Ana. Ao confirmar, a consulta do Carlos vai para um desses horários, mesmo fora do expediente dele, sem aviso. O arraste na grade tem o mesmo efeito.
-- Causa: `app/app/agenda/_client.tsx:352-356` (horários consultados com `tipo.id` da página), `:862-880` (painel com o tipo da página) e `:1116-1119` (`onRemarcar` só guarda o id). Para usuário, o servidor só confere sobreposição com o tipo e o dono originais (`app/api/v1/agenda/agendamentos/_handler.ts:571-597`, `:819-821`).
-- Conserto: abrir a remarcação com o `event_type_id` e o dono do próprio compromisso.
-- Conferência: confirmado no código.
+**A11. Calendar: "Remarcar" uses the type and person selected on the page rather than the appointment's own.**
+- Observation: with "Horários livres de" set to "Sessão de fisioterapia" (Ana), rescheduling Carlos's appointment shows "Ana · 50 min" and Ana's availability. Confirming moves Carlos's appointment to one of those times without warning, even outside his working hours. Dragging on the grid has the same effect.
+- Cause: `app/app/agenda/_client.tsx:352-356` (availability is queried with the page's `tipo.id`), `:862-880` (the panel uses the page's type), and `:1116-1119` (`onRemarcar` stores only the ID). For user requests, the server only checks for overlap using the original type and owner (`app/api/v1/agenda/agendamentos/_handler.ts:571-597`, `:819-821`).
+- Fix: open the rescheduling UI with the appointment's own `event_type_id` and owner.
+- Verification: confirmed in code.
 
-**A12. Agenda: a ajuda do campo de convidado promete um convite que só existe com o Google conectado.**
-- Vê: "O cliente com e-mail na ficha já recebe o convite." Sem Google, ninguém recebe nada, e o cliente pode faltar porque nunca foi avisado.
-- Causa: `app/app/agenda/_client.tsx:829-834`. Os e-mails do cliente e do convidado só são usados em `lib/agenda/google/sync-executor.ts:522-524` e `:692-694`.
-- Conserto: mostrar a frase e o campo só quando a agenda do responsável estiver conectada ao Google.
-- Conferência: confirmado no código.
+**A12. Calendar: the guest field promises an invitation that only goes out when Google is connected.**
+- Observation: "O cliente com e-mail na ficha já recebe o convite." Without Google, no one receives an invitation, and the customer may miss the appointment because they were never notified.
+- Cause: `app/app/agenda/_client.tsx:829-834`. The customer and guest emails are used only in `lib/agenda/google/sync-executor.ts:522-524` and `:692-694`.
+- Fix: show the field and its help text only when the responsible person's calendar is connected to Google.
+- Verification: confirmed in code.
 
-**A13. Radar: lista propostas mesmo com o recurso Propostas desligado, e o link dá 404.**
-- Vê: o quadro "proposta vencida sem retomada" aparece com o link `0007/2026`, e o link abre "404 — Página não encontrada". O caso real é a empresa que usou Propostas e depois desligou.
-- Causa: `lib/leads/radar-de-risco.ts:456-461` consulta `crm_proposals` sem olhar a capacidade. `app/app/radar/_components/RiskRadarList.tsx:153` e `:185` sempre mostram o link, e `app/app/proposals/layout.tsx:20` responde `notFound()`.
-- Conserto: com "propostas" fora de `capacidadesDaOrganizacao`, não consultar nem desenhar os dois quadros.
-- Conferência: confirmado no código.
+**A13. Radar: proposals appear even when the Proposals feature is off, and the link returns 404.**
+- Observation: the "proposta vencida sem retomada" panel shows the link `0007/2026`, which opens "404 — Página não encontrada". This affects companies that used Proposals and then disabled it.
+- Cause: `lib/leads/radar-de-risco.ts:456-461` queries `crm_proposals` without checking the capability. `app/app/radar/_components/RiskRadarList.tsx:153` and `:185` always show the link, and `app/app/proposals/layout.tsx:20` returns `notFound()`.
+- Fix: when "propostas" is absent from `capacidadesDaOrganizacao`, do not query or render either panel.
+- Verification: confirmed in code.
 
-**A14. Funis: o aviso "Sem resposta há X" mostra o tempo na etapa, mas o que decide "esfriando" é o tempo desde a última atividade.**
-- Vê: um negócio sem atividade há 29h, que entrou na etapa há 5h, mostra "Sem resposta há 5h" com a borda laranja. O número diminui a urgência real.
-- Causa: o rótulo usa `hoursInStage` (`lib/kanban/card-state.ts:111` e `:225`; a linha `:834` citada pelo agente não é o ponto), e o risco vem de `classifyRisk` sobre `last_activity_at` (`lib/leads/risk-radar.ts:70`).
-- Conserto: o rótulo de esfriando passa a usar horas desde a última atividade (o radar já devolve `hours_since_activity`).
-- Conferência: confirmado no código.
+**A14. Pipelines: "Sem resposta há X" shows time in the stage, but the cooling-off status is based on time since the last activity.**
+- Observation: a deal with no activity for 29 hours that entered the stage 5 hours ago shows "Sem resposta há 5h" with an orange border. The number understates the urgency.
+- Cause: the label uses `hoursInStage` (`lib/kanban/card-state.ts:111` and `:225`; `:834`, cited by the agent, is not the relevant line). Risk comes from `classifyRisk` using `last_activity_at` (`lib/leads/risk-radar.ts:70`).
+- Fix: base the cooling-off label on hours since the last activity. Radar already returns `hours_since_activity`.
+- Verification: confirmed in code.
 
-**A15. Webhooks: "Últimos recebimentos" pinta de verde envios que o CRM recusou.**
-- Vê: um envio sem nome, telefone nem e-mail aparece como "Não entrou" em Leads recebidos e com bolinha verde no painel da fonte.
-- Causa: `app/api/v1/webhooks/in/[token]/route.ts:268-282` grava o log com `valid_signature: true, status: 'received'` antes de mapear e criar o lead. `SourceDetail.tsx:681` só pinta de vermelho quando `valid_signature === false`.
-- Conserto: atualizar o status do log com o desfecho (criado/recusado + motivo) e colorir pelo desfecho.
-- Conferência: confirmado no código.
+**A15. Webhooks: "Últimos recebimentos" shows rejected submissions in green.**
+- Observation: a submission without a name, phone number, or email appears as "Não entrou" in received leads but has a green dot in the source panel.
+- Cause: `app/api/v1/webhooks/in/[token]/route.ts:268-282` logs `valid_signature: true, status: 'received'` before mapping and creating the lead. `SourceDetail.tsx:681` uses red only when `valid_signature === false`.
+- Fix: update the log with the outcome (created or rejected, with the reason) and color the indicator accordingly.
+- Verification: confirmed in code.
 
-**A16. Meta Ads: salvar a conexão não testa o token.**
-- Vê: um token vencido, curto demais ou sem `ads_read` mostra "Conexão salva." e só falha depois, na tela de Meta Ads.
-- Causa: `app/actions/settings/updateAdInsightsConnection.ts:148-161` só cifra e grava. O próprio código chama isso de "erro nº 1" (`app/app/settings/meta-ads/page.tsx:70-73`).
-- Conserto: chamar `/me/adaccounts` antes de gravar e devolver o erro da Meta traduzido.
-- Conferência: confirmado no código.
+**A16. Meta Ads: saving a connection does not test the token.**
+- Observation: an expired token, one that is too short, or one without `ads_read` shows "Conexão salva." and fails only later on the Meta Ads screen.
+- Cause: `app/actions/settings/updateAdInsightsConnection.ts:148-161` only encrypts and saves the token. The code itself calls this "erro nº 1" (`app/app/settings/meta-ads/page.tsx:70-73`).
+- Fix: call `/me/adaccounts` before saving and return a translated Meta error.
+- Verification: confirmed in code.
 
-**A17. Conexões: a aba Telefone deixa cadastrar números sem avisar que a telefonia é um módulo opcional e desligado por padrão.**
-- Vê: o número fica cadastrado e nunca toca, e a tela não explica por quê. A aba "Chamada de voz" tem esse aviso.
-- Causa: `components/connections/TelefoniaClient.tsx:104-120` não tem aviso de módulo (depende de `COMPOSE_PROFILES=telefonia` e de tronco SIP, segundo `.env.example:156-172`, que não foi aberto nesta conferência).
-- Conserto: detectar o módulo desligado e mostrar o mesmo aviso de `CanalVozClient.tsx:145`, bloqueando o cadastro.
-- Conferência: confirmado no código (falta de aviso).
+**A17. Connections: the Telefone tab lets users register numbers without warning that telephony is an optional module and off by default.**
+- Observation: the number is registered but never rings, and the screen does not explain why. The "Chamada de voz" tab has a warning.
+- Cause: `components/connections/TelefoniaClient.tsx:104-120` has no module warning (telephony depends on `COMPOSE_PROFILES=telefonia` and a SIP trunk, according to `.env.example:156-172`, which was not opened for this check).
+- Fix: detect when the module is off, show the same warning as `CanalVozClient.tsx:145`, and block registration.
+- Verification: the missing warning was confirmed in code.
 
-**A18. Casos: a linha do tempo atribui a "Você" toda decisão humana, seja quem for o autor.**
-- Vê: o Carlos abre um caso que a Helena concluiu e lê "Você concluiu o caso". Não há como saber quem decidiu.
-- Causa: `lib/ai/case-copy.ts:133-137` e `:151-152` (`HUMAN_ACTION_LABEL` sem olhar `actor_user_id`). Só a origem WhatsApp é tratada (`:146-150`).
-- Conserto: o GET do caso devolve o nome do autor; "Você" só quando `actor_user_id` é o usuário logado.
-- Conferência: confirmado no código.
+**A18. Cases: the timeline attributes every human decision to "Você", regardless of who made it.**
+- Observation: Carlos opens a case Helena closed and reads "Você concluiu o caso". There is no way to tell who made the decision.
+- Cause: `lib/ai/case-copy.ts:133-137` and `:151-152` use `HUMAN_ACTION_LABEL` without checking `actor_user_id`. Only the WhatsApp source gets special handling (`:146-150`).
+- Fix: return the actor's name from the case GET; show "Você" only when `actor_user_id` matches the signed-in user.
+- Verification: confirmed in code.
 
 ---
 
-## A · Gravidade média
+## A · Medium severity
 
-**A19. Radar: continua mostrando a demanda depois que o próximo passo é anotado na Inbox.** Vê: voltar ao Radar pelo menu em menos de 30s ainda mostra o cliente em "sem próximo passo". Causa: o `salvar()` de `components/inbox/CRMSidePanel.tsx:204-212` não invalida `["leads-at-risk"]` (`hooks/leads/useAtRiskLeads.ts:33`), e o `staleTime` é 30s (`lib/query/client.ts:9`). Conserto: invalidar `["leads-at-risk"]` no sucesso do PATCH de demanda. Conferência: confirmado no código.
+**A19. Radar: a request remains visible after an agent records the next step in the Inbox.** Observation: returning to Radar from the menu within 30 seconds still shows the customer under "sem próximo passo". Cause: `salvar()` in `components/inbox/CRMSidePanel.tsx:204-212` does not invalidate `["leads-at-risk"]` (`hooks/leads/useAtRiskLeads.ts:33`), and `staleTime` is 30 seconds (`lib/query/client.ts:9`). Fix: invalidate `["leads-at-risk"]` when the request PATCH succeeds. Verification: confirmed in code.
 
-**A20. Radar: há dois "próximo passo" diferentes, e anotar um não apaga o aviso do outro.** Vê: a linha do Radar diz "Sem próximo passo agendado"; o atendente anota o próximo passo da demanda e o aviso continua. Causa: `RiskRadarList.tsx:295` (sem agendamento nem retorno) contra `CRMSidePanel.tsx:1079` (`demandas.proximo_passo`). Conserto: renomear o aviso da linha ("Sem retorno agendado") ou contar o `proximo_passo` da demanda. Conferência: confirmado no código.
+**A20. Radar: there are two kinds of next step, and recording one does not clear the other warning.** Observation: the Radar row says "Sem próximo passo agendado"; the agent records the request's next step, but the warning remains. Cause: `RiskRadarList.tsx:295` checks for an appointment or scheduled follow-up, while `CRMSidePanel.tsx:1079` writes `demandas.proximo_passo`. Fix: rename the row warning to "No follow-up scheduled" or count the request's `proximo_passo`. Verification: confirmed in code.
 
-**A21. Radar: assumir pelo Radar um negócio que está com um agente de IA não muda o que a linha mostra.** Vê: a conversa passa para a pessoa, o botão some e a linha continua "Agente: <nome>". Causa: `owner_kind === "ai"` tem precedência sobre `assignee_kind` em `RiskRadarList.tsx:236-240`. Conserto: quando `assignee_kind === "user"`, mostrar "Agente: X · com atendente". Conferência: confirmado no código.
+**A21. Radar: taking over a deal from an AI agent does not update its row.** Observation: the conversation moves to the human agent and the button disappears, but the row still says "Agente: <nome>". Cause: `owner_kind === "ai"` takes precedence over `assignee_kind` in `RiskRadarList.tsx:236-240`. Fix: when `assignee_kind === "user"`, display "Agent: X · with human agent". Verification: confirmed in code.
 
-**A22. Funis: um cartão marcado como ganho ou perdido mantém a borda laranja e o "Sem resposta" por até 60s.** Causa: a marcação de esfriando vem de `useAtRiskLeads` (`components/kanban/KanbanBoard.tsx:121-139`, polling de 60s), e ganhar/perder só invalida o quadro (`hooks/kanban/useUpdateLead.ts`, `onSettled`). Conserto: invalidar `["leads-at-risk"]` em ganhar, perder e mover. Conferência: confirmado no código.
+**A22. Pipelines: a card marked won or lost keeps its orange border and "Sem resposta" label for up to 60 seconds.** Cause: the cooling-off indicator comes from `useAtRiskLeads` (`components/kanban/KanbanBoard.tsx:121-139`, polling every 60 seconds). Marking a deal won or lost invalidates only the board (`hooks/kanban/useUpdateLead.ts`, `onSettled`). Fix: invalidate `["leads-at-risk"]` when marking a deal won or lost or moving it. Verification: confirmed in code.
 
-**A23. Funis: a janela "Marcar como perdido" manda cadastrar motivos em "Configurações › Funis", e esse caminho não existe.** Os motivos ficam em "Etapas do funil", no grupo CRM. Causa: `components/kanban/LoseLeadDialog.tsx:212`; rótulo real em `lib/navigation/catalogo.ts:519-520`. Conserto: apontar "CRM › Etapas do funil", com link. Conferência: confirmado no código.
+**A23. Pipelines: "Marcar como perdido" directs users to "Configurações › Funis" to create loss reasons, but that path does not exist.** Reasons are under "Etapas do funil" in the CRM group. Cause: `components/kanban/LoseLeadDialog.tsx:212`; the actual label is in `lib/navigation/catalogo.ts:519-520`. Fix: point to "CRM › Etapas do funil" and link to it. Verification: confirmed in code.
 
-**A24. Agenda: o quadro "Sincronização Google" acusa pendência numa instalação sem Google.** Vê: todo compromisso mostra "Há alterações aguardando sincronização." e, para o dono, "Tentar sincronizar novamente". Causa: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` calcula `configured` pela forma de publicação do tipo, sem olhar se existe Google configurado ou conectado; `components/agenda/SincronizacaoDoCompromisso.tsx:66-75` e `:158-160`; desenho incondicional em `DetalheDoCompromisso.tsx:140-147`. Conserto: `configured = false` quando não há credenciais nem conexão do responsável, o que leva ao estado "Somente no CRM". Conferência: confirmado no código.
+**A24. Calendar: "Sincronização Google" reports pending changes on an installation without Google.** Observation: every appointment shows "Há alterações aguardando sincronização.", and its owner sees "Tentar sincronizar novamente". Cause: `app/api/v1/agenda/agendamentos/[id]/route.ts:87` derives `configured` from how the appointment type is published without checking Google configuration or connectivity; see `components/agenda/SincronizacaoDoCompromisso.tsx:66-75` and `:158-160` and unconditional rendering in `DetalheDoCompromisso.tsx:140-147`. Fix: set `configured = false` when there are neither credentials nor an owner connection, so the UI shows "Somente no CRM". Verification: confirmed in code.
 
-**A25. Agenda: no painel de detalhes, o botão de cancelar acende com 1 caractere, mas a API exige 3.** Vê: digitar "ok" e clicar dá erro. Causa: `components/agenda/DetalheDoCompromisso.tsx:366` (`!reason.trim()`) contra `app/api/v1/agenda/agendamentos/route.ts:136` (`min(3)`); a lista já usa 3 (`_client.tsx:1051`). Conserto: `reason.trim().length < 3`. Conferência: confirmado no código.
+**A25. Calendar: the detail panel enables cancellation after 1 character, but the API requires 3.** Observation: entering "ok" and clicking the button returns an error. Cause: `components/agenda/DetalheDoCompromisso.tsx:366` uses `!reason.trim()`, while `app/api/v1/agenda/agendamentos/route.ts:136` uses `min(3)`; the list already requires 3 (`_client.tsx:1051`). Fix: `reason.trim().length < 3`. Verification: confirmed in code.
 
-**A26. Agenda: na visão de mês, as setas andam 30 dias, não um mês.** Vê: partindo de 31/01, um clique leva a 02/03 e fevereiro some. Causa: `app/app/agenda/_client.tsx:452` (`passo = 30`, usado em `:570` e `:579`). Conserto: `addMonths` na visão de mês. Conferência: confirmado no código.
+**A26. Calendar: the arrows in month view move 30 days, not one month.** Observation: starting on 31/01, one click jumps to 02/03 and skips February. Cause: `app/app/agenda/_client.tsx:452` (`passo = 30`, used at `:570` and `:579`). Fix: use `addMonths` in month view. Verification: confirmed in code.
 
-**A27. Respostas rápidas: o menu "/" vazio diz "Nenhum template. Crie em Configurações."** A tela se chama "Respostas rápidas" e fica em Atendimento. Causa: `components/inbox/composer/TemplateMenu.tsx:35`. Conserto: "Nenhuma resposta rápida. Crie em Atendimento › Respostas rápidas", com link. Conferência: confirmado no código.
+**A27. Quick replies: the empty "/" menu says "Nenhum template. Crie em Configurações."** The screen is called "Respostas rápidas" and lives under Atendimento. Cause: `components/inbox/composer/TemplateMenu.tsx:35`. Fix: show "No quick replies. Create one under Atendimento › Respostas rápidas", with a link. Verification: confirmed in code.
 
-**A28. Respostas rápidas: uma resposta excluída continua por até 60s na Inbox dos colegas, e a imagem dela falha ao ser usada.** Causa: `hooks/inbox/useMessageTemplates.ts:38` (`staleTime: 60_000`, sem tempo real). Conserto: reconsultar ao abrir a barra ou o "/", ou tratar o 404 do anexo com um aviso claro. Conferência: confirmado no código.
+**A28. Quick replies: a deleted reply remains in teammates' Inboxes for up to 60 seconds, and its image fails when used.** Cause: `hooks/inbox/useMessageTemplates.ts:38` (`staleTime: 60_000`, no realtime updates). Fix: refetch when the bar or "/" menu opens, or handle the attachment's 404 with a clear warning. Verification: confirmed in code.
 
-**A29. Contatos: ordenar por "Nome" não ordena pelo nome que aparece na lista.** Vê: Mariana, Roberto, Juliana… em vez de A–Z; quem não tem `display_name` vai para o fim. Causa: `components/contacts/ContactsTable.tsx:242` (`column="display_name"`) com `app/api/v1/contacts/_handler.ts:174`, enquanto a coluna exibe `rotuloParaAEquipe` (que prioriza `name`). Conserto: ordenar pela mesma cadeia do rótulo (coluna gerada ou `coalesce`). Conferência: confirmado no código.
+**A29. Contacts: sorting by "Nome" does not use the name shown in the list.** Observation: Mariana, Roberto, Juliana… instead of A–Z; contacts without `display_name` go last. Cause: `components/contacts/ContactsTable.tsx:242` (`column="display_name"`) and `app/api/v1/contacts/_handler.ts:174` sort by display name, while the column shows `rotuloParaAEquipe`, which prioritizes `name`. Fix: sort using the same fallback sequence as the label (generated column or `coalesce`). Verification: confirmed in code.
 
-**A30. Contatos: as opções do filtro de etiquetas vêm só dos contatos já filtrados.** Vê: depois de marcar uma etiqueta, as outras somem do menu; "Qualquer uma (OU)" não consegue juntar etiquetas, e quando o filtro zera a lista o botão "Tag" fica desabilitado e só sai por "Limpar filtros". Causa: `app/app/contacts/_client.tsx:133-145` (opções a partir de `allContacts`) e `:283` (`disabled={tagOptions.length === 0}`). Conserto: buscar as etiquetas da organização inteira e manter sempre as já marcadas. Conferência: confirmado no código.
+**A30. Contacts: tag filter options come only from contacts that already match the filter.** Observation: after selecting one tag, others disappear. "Qualquer uma (OU)" cannot combine tags, and if the filter yields no results, "Tag" is disabled and the only way out is "Limpar filtros". Cause: `app/app/contacts/_client.tsx:133-145` derives options from `allContacts`; `:283` sets `disabled={tagOptions.length === 0}`. Fix: fetch tags for the whole organization and retain selected tags. Verification: confirmed in code.
 
-**A31. Contatos: uma busca ou filtro sem resultado mostra "Nenhum contato ainda — Contatos chegam automaticamente via WhatsApp ou Nuvemshop".** Isso também acontece ao digitar só 1 letra, e dá a entender que a base está vazia. Causa: `app/app/contacts/_client.tsx:447-450` usa `EmptyContacts` (`components/empty/variants.tsx:61-62`) sem distinguir filtro de base vazia. Conserto: estado "Nenhum contato para este filtro" com "Limpar filtros". Conferência: confirmado no código.
+**A31. Contacts: a search or filter with no results shows "Nenhum contato ainda — Contatos chegam automaticamente via WhatsApp ou Nuvemshop".** This also happens after typing 1 character and gives the impression that the database is empty. Cause: `app/app/contacts/_client.tsx:447-450` uses `EmptyContacts` (`components/empty/variants.tsx:61-62`) without distinguishing an empty database from no matches. Fix: show a no-matching-contacts state with "Limpar filtros". Verification: confirmed in code.
 
-**A32. Contatos: o botão "Iniciar conversa" aparece sem número de WhatsApp conectado e devolve "Sessão de canal não encontrada."** Causa: `components/contacts/ContactsTable.tsx:369-380` (só olha `phone_number`) e `app/api/v1/conversations/open-with-contact/route.ts:67-68`. Conserto: esconder ou desabilitar o botão sem sessão ativa, com um aviso que leve a Conexões. Conferência: confirmado no código.
+**A32. Contacts: "Iniciar conversa" appears with no connected WhatsApp number and returns "Sessão de canal não encontrada."** Cause: `components/contacts/ContactsTable.tsx:369-380` checks only `phone_number`; see also `app/api/v1/conversations/open-with-contact/route.ts:67-68`. Fix: hide or disable the button when there is no active session, with a warning that links to Connections. Verification: confirmed in code.
 
-**A33. Contatos: "Duplicados" e "Juntar" aparecem para qualquer papel, mas a rota exige gerente.** Vê: o atendente confirma a junção e recebe 403. Causa: `app/app/contacts/_client.tsx:214-217` (sem portão) contra `app/api/v1/contacts/merge/route.ts:85`. Conserto: esconder para papel abaixo de manager. Conferência: confirmado no código (rota).
+**A33. Contacts: "Duplicados" and "Juntar" are visible to all roles, but the route requires a manager.** Observation: an agent confirms the merge and receives 403. Cause: `app/app/contacts/_client.tsx:214-217` has no role check, while `app/api/v1/contacts/merge/route.ts:85` does. Fix: hide these actions from roles below manager. Verification: confirmed in the route code.
 
-**A34. Contatos: "Preencher campo personalizado" em lote pede o nome interno do campo em texto livre, e o servidor grava qualquer chave.** Vê: um erro de digitação cria um campo que nenhuma tela mostra, e a ação parece ter dado certo. Causa: `components/contacts/BarraDeContatosEmLote.tsx:290-297` e `app/api/v1/contacts/bulk/route.ts:187-198`. Conserto: um seletor com os campos definidos no funil, e o servidor recusa a chave desconhecida. Conferência: confirmado no código.
+**A34. Contacts: bulk "Preencher campo personalizado" takes a free-text internal field name, and the server saves any key.** Observation: a typo creates a field that no screen displays, and the action appears to succeed. Cause: `components/contacts/BarraDeContatosEmLote.tsx:290-297` and `app/api/v1/contacts/bulk/route.ts:187-198`. Fix: offer a selector of fields defined in the pipeline and reject unknown keys on the server. Verification: confirmed in code.
 
-**A35. Contatos: a caixa "selecionar todos" marca, mas não desmarca.** Causa: `ContactsTable.tsx:222-236` chama `selecionarTodos`, que só soma (`hooks/contacts/useSelecaoEmLote.ts:32-38`). Conserto: alternar (limpar os visíveis quando todos já estão marcados). Conferência: confirmado no código.
+**A35. Contacts: the "selecionar todos" checkbox selects items but does not deselect them.** Cause: `ContactsTable.tsx:222-236` calls `selecionarTodos`, which only adds to the selection (`hooks/contacts/useSelecaoEmLote.ts:32-38`). Fix: toggle the selection, clearing visible items if they are all selected. Verification: confirmed in code.
 
-**A36. Contatos: a janela de exclusão diz só "remove X e a conversa associada".** Não avisa que os negócios do cliente ficam sem cliente (`crm_leads ON DELETE SET NULL`) nem que as mensagens somem com a conversa. Causa: `ContactsTable.tsx:419`. Conserto: listar o que será apagado e o que ficará órfão, como já se faz com compromissos. Conferência: confirmado no código (texto). O efeito em `crm_leads` não foi conferido no schema.
+**A36. Contacts: the delete dialog says only "remove X e a conversa associada".** It does not warn that the customer's deals will be left without a customer (`crm_leads ON DELETE SET NULL`) or that messages disappear with the conversation. Cause: `ContactsTable.tsx:419`. Fix: list what will be deleted and what will be orphaned, as with appointments. Verification: the text was confirmed in code. The effect on `crm_leads` was not checked against the schema.
 
-**A37. Tarefas: os botões Editar e Apagar ficam invisíveis em tela de toque.** Causa: `app/app/tasks/_components/ListaDeTarefas.tsx:162` (`opacity-0` + `group-hover`/`focus-within`). Conserto: visíveis por padrão em `@media (hover: none)`. Conferência: confirmado no código.
+**A37. Tasks: the Editar and Apagar buttons are invisible on touchscreens.** Cause: `app/app/tasks/_components/ListaDeTarefas.tsx:162` (`opacity-0` + `group-hover`/`focus-within`). Fix: make them visible by default under `@media (hover: none)`. Verification: confirmed in code.
 
-**A38. Tarefas: há duas réguas de "atrasada".** Vê: uma tarefa de hoje às 8h, vista às 14h, fica no grupo "Hoje" e ao mesmo tempo conta como "1 atrasada" no card e na ficha. Causa: `lib/tarefas/tipos.ts:179-180` (grupo pelo início do dia) contra `:113-120`/`:136-148` (hora exata). O comentário de `:131-134` afirma que é a mesma régua. Conserto: uma função só para as duas. Conferência: confirmado no código.
+**A38. Tasks: two rules determine whether a task is overdue.** Observation: a task due today at 8 a.m., viewed at 2 p.m., appears under "Hoje" while counting as "1 atrasada" on the card and detail page. Cause: `lib/tarefas/tipos.ts:179-180` groups by the start of the day, while `:113-120`/`:136-148` use the exact time. The comment at `:131-134` says the rules are the same. Fix: use one function for both. Verification: confirmed in code.
 
-**A39. Agentes: um agente pausado aparece com o selo "Rascunho", e o filtro "Pausado" nunca encontra nada.** Também não existe a opção "Rascunho" no filtro. Causa: `app/app/ai/agents/_components/AgentStatusBadge.tsx:44-45` converte "parado" em `draft`; o filtro oferece `paused` (`AgentsListFilters.tsx:49`). Conserto: distinguir `paused` (com `paused_at`) de `draft` (nunca publicado) e alinhar o filtro. Conferência: confirmado no código.
+**A39. Agents: paused agents show a "Rascunho" badge, and the "Pausado" filter returns nothing.** The filter also lacks a "Rascunho" option. Cause: `app/app/ai/agents/_components/AgentStatusBadge.tsx:44-45` maps "parado" to `draft`; the filter offers `paused` (`AgentsListFilters.tsx:49`). Fix: distinguish `paused` (with `paused_at`) from `draft` (never published) and align the filter. Verification: confirmed in code.
 
-**A40. Agentes: em Execuções, o detalhe mostra "Steps 0" e "Sem trace disponível." em todo atendimento, e "Ver conversa" nunca aparece.** Causa: a rota devolve `steps_count`, `tool_calls` e `conversation_id` como `null` de propósito (`app/api/v1/ai/agents/[id]/runs/route.ts:106`, `:121-122`), e `app/app/ai/agents/[id]/_components/RunDetailDrawer.tsx:87` (e `RunsTable.tsx:141`) troca `null` por 0. Conserto: mostrar "—" para null e esconder o trace quando não existe essa informação. Conferência: confirmado no código.
+**A40. Agents: in Execuções, every run detail shows "Steps 0" and "Sem trace disponível.", and "Ver conversa" never appears.** Cause: the route deliberately returns `null` for `steps_count`, `tool_calls`, and `conversation_id` (`app/api/v1/ai/agents/[id]/runs/route.ts:106`, `:121-122`), and `app/app/ai/agents/[id]/_components/RunDetailDrawer.tsx:87` (and `RunsTable.tsx:141`) substitutes 0 for `null`. Fix: show "—" for null values and hide the trace when no trace data is available. Verification: confirmed in code.
 
-**A41. Agentes: "Aplicar como versão nova" publica na hora, sem rascunho e sem a confirmação que o botão Publicar tem.** Causa: `app/api/v1/ai/agents/[id]/proposals/[pid]/apply/route.ts` (o cabeçalho diz que "o clique É o gate humano") e `ProposalsPanel.tsx:101` chama direto. Conserto: abrir o mesmo `PublishConfirmDialog` antes de aplicar. Conferência: confirmado no código.
+**A41. Agents: "Aplicar como versão nova" publishes immediately, without a draft or the confirmation shown by Publicar.** Cause: the header of `app/api/v1/ai/agents/[id]/proposals/[pid]/apply/route.ts` says the click itself is the human approval step, and `ProposalsPanel.tsx:101` calls the route directly. Fix: open the same `PublishConfirmDialog` before applying. Verification: confirmed in code.
 
-**A42. Agentes: o selo "Publicado" não avisa quando o agente não pode responder por falta de chave.** Causa: `deriveAgentStatus` e `AgentCard.tsx` não olham credencial. Só acontece se a chave sumir depois da publicação (publicar já exige chave). Conserto: um selo "Sem chave" quando `credential_id` é nulo e a instalação não tem chave do provedor. Conferência: confirmado no código (o selo não considera chave).
+**A42. Agents: the "Publicado" badge does not warn when an agent cannot respond because its key is missing.** Cause: `deriveAgentStatus` and `AgentCard.tsx` do not check credentials. This happens only if the key disappears after publication, since publishing already requires one. Fix: show a missing-key badge when `credential_id` is null and the installation has no provider key. Verification: confirmed in code that the badge does not account for the key.
 
-**A43. Follow-ups (plausível): no WhatsApp oficial, a mensagem de texto fixo fora da janela de 24h sai sem conferência.** Os modelos de clínica disparam depois de 24h ou mais de silêncio, então nesse canal a Meta tende a recusar. Causa: `lib/followup/enviar-texto-fixo.ts:293-299` (só o caminho com mídia é conferido). Conserto: aplicar a mesma régua ao texto e avisar no construtor e na galeria. Conferência: confirmado que o texto não é conferido; a recusa da Meta não foi reproduzida.
+**A43. Follow-ups (plausible): on official WhatsApp, fixed-text messages are sent without checking the 24-hour window.** Clinic templates trigger after 24 hours or more of silence, so Meta is likely to reject them on that channel. Cause: `lib/followup/enviar-texto-fixo.ts:293-299` checks only the media path. Fix: apply the same rule to text and warn in the builder and gallery. Verification: the missing text check was confirmed; Meta's rejection was not reproduced.
 
-**A44. Casos: um caso "Aguardando o cliente" nunca expira.** O evento `lead_unresponsive` existe no CHECK e tem rótulo, mas ninguém o emite, e o vigia de casos parados só olha `awaiting_human`. Causa: `lib/ai/case-copy.ts:122`, `app/api/v1/cron/case-stale-watcher/route.ts:123`, `:196`. Conserto: o vigia também expira `awaiting_lead` após um prazo e emite `lead_unresponsive`. Conferência: confirmado no código.
+**A44. Cases: a case marked "Aguardando o cliente" never expires.** The `lead_unresponsive` event is in the CHECK constraint and has a label, but nothing emits it. The stale-case watcher only checks `awaiting_human`. Cause: `lib/ai/case-copy.ts:122`, `app/api/v1/cron/case-stale-watcher/route.ts:123`, `:196`. Fix: have the watcher expire `awaiting_lead` cases after a timeout and emit `lead_unresponsive`. Verification: confirmed in code.
 
-**A45. Conexões: excluir um número que caiu não mostra o que está ligado a ele.** Vê: "Não foi possível verificar o que está ligado a este número", justamente quando o serviço do WhatsApp não responde. Causa: `app/api/v1/channel-sessions/[id]/route.ts:178` calcula o impacto e `:211-213` devolve 502 antes de entregá-lo. Conserto: com `impact=1`, devolver o impacto mesmo com falha na conferência ao vivo. Conferência: confirmado no código.
+**A45. Connections: deleting a disconnected number does not show what depends on it.** Observation: "Não foi possível verificar o que está ligado a este número" appears when the WhatsApp service is not responding. Cause: `app/api/v1/channel-sessions/[id]/route.ts:178` calculates the impact, but `:211-213` returns 502 before delivering it. Fix: with `impact=1`, return the impact even if the live check fails. Verification: confirmed in code.
 
-**A46. Conexões: a frase "N números conectados" conta todos os números, inclusive os que caíram.** Causa: `components/connections/ConnectionsClient.tsx:395` (`list.length`). Conserto: contar só os de status `WORKING`, ou trocar por "N números na lista". Conferência: confirmado no código.
+**A46. Connections: "N números conectados" counts all numbers, including disconnected ones.** Cause: `components/connections/ConnectionsClient.tsx:395` (`list.length`). Fix: count only numbers with status `WORKING`, or change the label to "N numbers in the list". Verification: confirmed in code.
 
-**A47. Conexões: sem canal oficial, "Templates da Meta" manda conectar em "Conexões WhatsApp", um lugar que não existe.** O certo é a sub-aba "Conexão" de "API Oficial (Meta)". Causa: `components/connections/TemplatesClient.tsx:168-169`. Conserto: corrigir o texto e pôr link para a sub-aba. Conferência: confirmado no código.
+**A47. Connections: without an official channel, "Templates da Meta" tells users to connect through "Conexões WhatsApp", which does not exist.** The correct destination is the "Conexão" subtab under "API Oficial (Meta)". Cause: `components/connections/TemplatesClient.tsx:168-169`. Fix: correct the text and link to the subtab. Verification: confirmed in code.
 
-**A48. Conexões: apagar o "Teto diário de envios" e salvar não remove o teto.** O campo vazio sugere "sem teto definido", mas o 300 continua. Causa: placeholder em `components/connections/AntiBanSheet.tsx:522`; o campo vazio é omitido do envio (`:206-208`); a coluna é `NOT NULL DEFAULT 300` (`supabase/baseline.sql:1340`). Conserto: placeholder "300 (padrão)" e validação de campo obrigatório. Conferência: confirmado no código.
+**A48. Connections: clearing "Teto diário de envios" and saving does not remove the limit.** The empty field suggests there is no limit, but 300 remains. Cause: the placeholder is set in `components/connections/AntiBanSheet.tsx:522`; the empty field is omitted from the request (`:206-208`); and the column is `NOT NULL DEFAULT 300` (`supabase/baseline.sql:1340`). Fix: show "300 (default)" as the placeholder and validate the field as required. Verification: confirmed in code.
 
-**A49. Conexões (provável): fechar a janela "Conectar novo WhatsApp" sem parear deixa um número órfão, e a faixa vermelha de desconectado aparece em todas as telas.** Causa: a sessão é criada no clique (`ConnectionsClient.tsx:274-282`), e `SCAN_QR_CODE` está em `STATUS_QUE_AVISAM` (`lib/channels/health.ts:53`). Conserto: não avisar sobre sessão que nunca chegou a `WORKING`, e limpar pareamentos abandonados. Conferência: criação no clique e status de aviso confirmados; a falta de limpeza não foi conferida.
+**A49. Connections (likely): closing "Conectar novo WhatsApp" without pairing leaves an orphaned number and shows a red disconnection banner on every screen.** Cause: clicking creates the session (`ConnectionsClient.tsx:274-282`), and `SCAN_QR_CODE` is included in `STATUS_QUE_AVISAM` (`lib/channels/health.ts:53`). Fix: do not warn about sessions that never reached `WORKING`, and clean up abandoned pairings. Verification: session creation on click and the warning status were confirmed; cleanup behavior was not checked.
 
-**A50. Conexões (provável): a faixa de conexão caída não acompanha a navegação.** Ela não aparece quando o número cai nem some quando ele volta, até a página ser recarregada. Causa: `components/app/ConexaoCaidaBanner.tsx:43` recebe a lista do layout de servidor (`app/app/layout.tsx:144`, `:321`) e não consulta nem faz `refresh` sozinha. Conserto: consulta própria com polling ou tempo real. Conferência: confirmado no código (sem refresh); o efeito não foi reproduzido.
+**A50. Connections (likely): the disconnected-connection banner does not update as users navigate.** It neither appears when the number disconnects nor disappears when it reconnects until the page is reloaded. Cause: `components/app/ConexaoCaidaBanner.tsx:43` receives its list from the server layout (`app/app/layout.tsx:144`, `:321`) and neither queries nor calls `refresh` on its own. Fix: give it a dedicated query with polling or realtime updates. Verification: the lack of refresh was confirmed in code; the effect was not reproduced.
 
-**A51. Webhooks: a chave "Fonte ativa" volta à posição antiga depois de pausar ou ativar.** Vê: aparece "Fonte pausada.", mas a chave e o selo "Ativa" continuam até o painel ser fechado. Causa: `app/app/webhooks/_components/SourceDetail.tsx:705` lê o retrato `source.is_active`, e o `onSuccess` (`:711-712`) só mostra o aviso. Conserto: guardar a resposta do PATCH em estado local, como as outras chaves do painel. Conferência: confirmado no código.
+**A51. Webhooks: the "Fonte ativa" toggle reverts after pausing or activating a source.** Observation: "Fonte pausada." appears, but the toggle and the "Ativa" badge stay unchanged until the panel closes. Cause: `app/app/webhooks/_components/SourceDetail.tsx:705` reads the `source.is_active` snapshot, and `onSuccess` (`:711-712`) only shows the notification. Fix: store the PATCH response in local state, as the panel does for other toggles. Verification: confirmed in code.
 
-**A52. Webhooks: o "Formulário pronto" sem "URL de obrigado" mostra JSON cru ao visitante.** Vê: o visitante vê `{"data":{"lead_id":…}}` ou o JSON de erro. Causa: `app/api/v1/webhooks/in/[token]/route.ts:337-341`. Conserto: para envio de formulário, responder com uma página HTML de agradecimento (e uma de erro). Conferência: confirmado no código.
+**A52. Webhooks: "Formulário pronto" shows visitors raw JSON when "URL de obrigado" is unset.** Observation: visitors see `{"data":{"lead_id":…}}` or a JSON error. Cause: `app/api/v1/webhooks/in/[token]/route.ts:337-341`. Fix: return an HTML thank-you page or error page for form submissions. Verification: confirmed in code.
 
-**A53. Webhooks: depois de criada a fonte, não dá para ver nem editar a "URL de obrigado", o funil ou a etapa de entrada.** Causa: os campos só existem em `CreateSourceDialog.tsx`; `SourceDetail.tsx` não usa `redirect_to`, `pipeline_id` nem `stage_id`. Conserto: levar os três campos ao painel da fonte. Conferência: confirmado no código.
+**A53. Webhooks: after a source is created, its "URL de obrigado", pipeline, and entry stage cannot be viewed or edited.** Cause: the fields appear only in `CreateSourceDialog.tsx`; `SourceDetail.tsx` does not use `redirect_to`, `pipeline_id`, or `stage_id`. Fix: add all three fields to the source panel. Verification: confirmed in code.
 
-**A54. Webhooks (plausível): a orientação para WordPress não funciona com o Contact Form 7.** Os campos `your-name` e `your-email` caem em `sem_campo_mapeavel`; a própria semente mostra a recusa. Causa: o texto de `SourceDetail.tsx:502-506`. Conserto: mapear os nomes do CF7 ou orientar o mapeamento. Conferência: o texto está confirmado; o mapeamento não foi conferido.
+**A54. Webhooks (plausible): the WordPress instructions do not work with Contact Form 7.** The fields `your-name` and `your-email` result in `sem_campo_mapeavel`; the seed data itself shows the rejection. Cause: the text in `SourceDetail.tsx:502-506`. Fix: map CF7 field names or explain how to map them. Verification: the text was confirmed; mapping was not checked.
 
-**A55. Desempenho: o papel "viewer" vê "Desempenho" no menu e cai numa tela de erro que culpa a rede ou o plano.** Causa: `lib/navigation/catalogo.ts:845-852` não tem `minRole`, todas as rotas exigem `agent` (`app/api/v1/metrics/atrito/route.ts:99`, `attendants/route.ts:60`, `serie/route.ts:66`), e o texto do erro está em `app/app/metrics/_components/MetricsClient.tsx:104-105`. Conserto: `minRole: "agent"` no catálogo. Conferência: confirmado no código.
+**A55. Performance: users with the "viewer" role see "Desempenho" in the menu and reach an error screen that blames the network or the plan.** Cause: `lib/navigation/catalogo.ts:845-852` has no `minRole`, but every route requires `agent` (`app/api/v1/metrics/atrito/route.ts:99`, `attendants/route.ts:60`, `serie/route.ts:66`). The error text is in `app/app/metrics/_components/MetricsClient.tsx:104-105`. Fix: add `minRole: "agent"` to the catalog. Verification: confirmed in code.
 
-**A56. Desempenho: "Passagens para humano" só conta passagens com negócio ligado.** Causa: `supabase/baseline.sql:32139` conta `crm_lead_activities type='handoff_triggered'`, gravada só quando há lead (`lib/mcp/tools/handoff.ts:6`). Conserto: contar pelo `event_log` `ai.handoff_triggered`. Conferência: confirmado no código.
+**A56. Performance: "Passagens para humano" counts only handoffs with a linked deal.** Cause: `supabase/baseline.sql:32139` counts `crm_lead_activities type='handoff_triggered'`, which is recorded only when there is a lead (`lib/mcp/tools/handoff.ts:6`). Fix: count `ai.handoff_triggered` in `event_log`. Verification: confirmed in code.
 
-**A57. Meta Ads: a tela diz que os números vêm "no momento em que você clica em Atualizar", mas a busca dispara sozinha.** Vê: a busca roda ao abrir a tela e a cada troca de conta ou de período, e cada uma gasta 2 chamadas da cota da Meta. Sem conta ligada, o botão citado nem existe. Causa: `app/app/ads/meta/page.tsx:67`; `hooks/ads/useMetaAds.ts:74-93` (`enabled: Boolean(contaId)`, a `queryKey` inclui o período). Conserto: buscar só no clique (`enabled: false` + `refetch`) ou corrigir a frase. Conferência: confirmado no código.
+**A57. Meta Ads: the screen says figures arrive "no momento em que você clica em Atualizar", but fetching is automatic.** Observation: the query runs when the screen opens and whenever the account or date range changes, costing 2 calls from the Meta quota each time. Without a connected account, the button mentioned does not even appear. Cause: `app/app/ads/meta/page.tsx:67`; `hooks/ads/useMetaAds.ts:74-93` uses `enabled: Boolean(contaId)`, and the `queryKey` includes the period. Fix: fetch only on click (`enabled: false` + `refetch`) or correct the copy. Verification: confirmed in code.
 
-**A58. Atividades: o número da aba "Por etiqueta" não bate com a lista que o link abre.** Vê: a linha mostra "2" e a Inbox abre com 4. Causa: a tabela conta só a etiqueta da conversa, no período (`app/api/v1/reports/tags/route.ts:350`); o link (`TagReportClient.tsx:155`) não leva o período, e o filtro da Inbox inclui a etiqueta da ficha (`lib/inbox/marcador-da-conversa.ts:85`). Conserto: a mesma régua nos dois lados (o link leva período e modo "só conversa", ou a tabela conta também a ficha). Conferência: confirmado no código.
+**A58. Activities: the count on "Por etiqueta" does not match the list its link opens.** Observation: the row shows "2", but the Inbox opens with 4. Cause: the report counts only conversation tags within the period (`app/api/v1/reports/tags/route.ts:350`); the link omits the period (`TagReportClient.tsx:155`), and the Inbox filter includes contact tags (`lib/inbox/marcador-da-conversa.ts:85`). Fix: use the same rules on both sides: pass the date range and conversation-only mode in the link, or include contact tags in the report. Verification: confirmed in code.
 
-**A59. Inbox: o atalho "?" (Shift+/) não abre "Atalhos de teclado", que é a única porta para essa ajuda.** Reproduzido: Shift+/, "?" e Shift+Slash não abrem nada; "j" funciona. Causa: `components/inbox/InboxKeyboardShortcuts.tsx:71` registra `"shift+/"`, combinação que a biblioteca de atalhos não casa quando o teclado produz "?". Conserto: registrar pela tecla produzida (`"?"` com `useKey`) e cobrir com teste de tela. Conferência: a linha foi confirmada e o defeito reproduzido.
+**A59. Inbox: the "?" shortcut (Shift+/) does not open "Atalhos de teclado", the only way to access that help.** Reproduced: Shift+/, "?", and Shift+Slash open nothing; "j" works. Cause: `components/inbox/InboxKeyboardShortcuts.tsx:71` registers `"shift+/"`, which the shortcut library does not match when the keyboard produces "?". Fix: register the resulting key (`"?"` with `useKey`) and cover it with a UI test. Verification: the line was confirmed and the defect reproduced.
 
-**A60. Inbox: a etiqueta adicionada ao contato não aparece na ficha quando a conversa aberta não está na aba atual da lista.** Reproduzido 2x: na aba Fila, com `?id=` de uma conversa que está em Minhas, o PATCH devolve 200 e o banco tem a tag, mas a ficha não a mostra; com `?filter=all` ela aparece. Causa: não localizada nesta conferência (provável leitura da ficha a partir do cache da lista da aba). Conserto: a ficha passa a ler o contato da query própria da conversa, não da lista. Conferência: reproduzido; causa não apurada.
+**A60. Inbox: a newly added contact tag does not appear on the detail panel when the open conversation is not in the current list tab.** Reproduced twice: in Fila, with `?id=` for a conversation in Minhas, PATCH returns 200 and the tag is in the database, but the panel does not show it. It appears with `?filter=all`. Cause: not identified in this review; the panel probably reads from the tab's list cache. Fix: read the contact from the conversation's own query, not the list. Verification: reproduced; cause unconfirmed.
 
-**A61. Inbox: depois de "Assumir e responder" no cartão de passagem, a linha "Assumida por <nome>" demora ou só aparece ao recarregar.** Causa: `hooks/inbox/useClaimConversation.ts:22-23` e `:27-28` invalidam `["conversations"]` e `["conversation", id]`, mas não `["passagens", id]` (`hooks/inbox/usePassagensDaConversa.ts:37`). Conserto: invalidar `["passagens", conversation_id]` no sucesso. Conferência: confirmado no código e reproduzido.
+**A61. Inbox: after "Assumir e responder" on a handoff card, "Assumida por <nome>" appears late or only after a reload.** Cause: `hooks/inbox/useClaimConversation.ts:22-23` and `:27-28` invalidate `["conversations"]` and `["conversation", id]`, but not `["passagens", id]` (`hooks/inbox/usePassagensDaConversa.ts:37`). Fix: invalidate `["passagens", conversation_id]` on success. Verification: confirmed in code and reproduced.
 
-**A62. Inbox: a linha da lista mostra só as etiquetas da ficha do contato, nunca as da conversa.** Vê: quem chega pelo link da aba Por etiqueta vê conversas sem nenhuma etiqueta à vista, o que parece filtro quebrado. Causa: `components/inbox/ConversationListItem.tsx:172` (`c.tags`). Conserto: unir as etiquetas da conversa e da ficha na linha. Conferência: confirmado no código.
+**A62. Inbox: list rows show only the contact's tags, never the conversation's tags.** Observation: people arriving through the Por etiqueta link see conversations with no visible tags, making the filter look broken. Cause: `components/inbox/ConversationListItem.tsx:172` (`c.tags`). Fix: combine conversation and contact tags in the row. Verification: confirmed in code.
 
 ---
 
-## A · Gravidade baixa
+## A · Low severity
 
-| # | Tela | O que o usuário vê | Causa | Conserto | Conferência |
+| # | Screen | What the user sees | Cause | Fix | Verification |
 |---|---|---|---|---|---|
-| A63 | Agenda | Toda linha da lista diz "Agendamento", nunca o tipo ("Sessão de fisioterapia") | `app/app/agenda/page.tsx:301-321` não monta `tipo`; `components/agenda/HistoricoDaAgenda.tsx:241` cai no fallback | Incluir o nome do tipo (join em `calendar_event_types`) | Confirmado |
-| A64 | Agenda | "Mensagem do cliente usada como evidência" aparece em compromisso sem cliente, sempre vazia | `components/agenda/DetalheDoCompromisso.tsx:273-293`; a rota só busca mensagens com `contact_id` (`[id]/route.ts:48`) | Esconder sem `contact_id`; trocar "evidência" | Confirmado |
-| A65 | Agenda | O cartão do Google mostra `GOOGLE_CALENDAR_CLIENT_ID/SECRET` e manda "registrar no console" a qualquer membro | `lib/agenda/google/config.ts:271-272`; `CartaoDaConexaoGoogle.tsx:96-110`; `page.tsx:272` passa sempre | Detalhe técnico só para admin | Confirmado |
-| A66 | Agenda | Abrir pelo nome na lista perde o `?tipo=`, e o F5 volta ao primeiro tipo | `HistoricoDaAgenda.tsx:236` | Preservar `tipo` no link | Confirmado |
-| A67 | Agenda | Compromisso sem tipo oferece Remarcar e responde "O tipo deste agendamento não existe mais." | `_handler.ts:572-579` | Esconder Remarcar sem tipo ou mensagem verdadeira | Confirmado |
-| A68 | Agenda | O painel "Remarcar" não diz qual compromisso está sendo movido | sem arquivo citado | Cabeçalho com cliente, dia e hora, como no de cancelar | Visto em captura |
-| A69 | Resp. rápidas | Áudio no "Enviar anexo" sem prévia; mostra `uuid.wav`, "Legenda" e "Remover imagem" | `components/inbox/composer/AttachmentPreviewDialog.tsx:62-66`, `:88` | Player de áudio, nome legível, rótulo genérico | Confirmado |
-| A70 | Resp. rápidas | No menu "/", a resposta de áudio aparece sem o 🎧 e com a linha vazia | `TemplateMenu.tsx:44-45` (a barra tem: `BarraDeRecursos.tsx:42`) | Mesmo marcador da barra | Confirmado |
-| A71 | Inbox | O separador "Ontem" cobre o cabeçalho do cartão "Por que a IA passou para você" | sem arquivo citado | Ajustar empilhamento (z-index/sticky) | Visto em captura |
-| A72 | Funis | A aba Calendário diz "não tem campo de data" mesmo com "Fechamento previsto" | `components/kanban/CalendarioDoFunil.tsx:168-174` | Oferecer o fechamento previsto como campo padrão | Confirmado |
-| A73 | Funis | Organização nova nasce com o funil de e-commerce "Pedidos" e motivos de perda de loja | `supabase/baseline.sql:716-729` | Rever o padrão de quem pula a etapa de funil do onboarding | Parcial: o onboarding já oferece funis por nicho (`lib/onboarding/pacotes-de-funil.ts`); o de e-commerce fica para quem pula |
-| A74 | Contatos | A ficha não oferece "Iniciar conversa" para contato com telefone e sem conversa | `app/app/contacts/[id]/_client.tsx:362`; `components/kanban/ConversaNoDossie.tsx:37-41` | Passar `contactId`/`phone` | Confirmado |
-| A75 | Contatos | CSV exportado com vírgula e cabeçalhos em inglês; no Excel pt-BR cai numa coluna só (plausível) | `lib/contacts/exportar.ts:111-113` | `;` + cabeçalhos em pt, ou opção | Confirmado (formato); o efeito no Excel não foi testado |
-| A76 | Tarefas | No card, o selo de tarefas encavala com "agora em <etapa>" | `components/kanban/KanbanCard.tsx:304-316` | Deixar o selo encolher/quebrar | Estrutura confirmada; sobreposição vista em captura |
-| A77 | Tarefas | O calendário abre "Editar tarefa" para quem só lê, e Salvar dá 403 | `CalendarioDeTarefas.tsx:141-144` ignora `podeEditar` | Abrir só leitura sem permissão | Confirmado |
-| A78 | Tarefas | "+N mais" no calendário não é clicável | `CalendarioDeTarefas.tsx:159-163` | Abrir a lista do dia | Confirmado |
-| A79 | Agentes | O filtro "Arquivado" devolve vazio sem "Incluir arquivados" | `AgentsList.tsx:33-34` | Escolher "Arquivado" implica incluir | Confirmado |
-| A80 | Agentes | "Despausar" aparece para agente nunca publicado e sempre falha | `AgentRowMenu.tsx:49`; `_actions.ts:103-108` | Mostrar só com `paused_at` | Confirmado |
-| A81 | Agentes | "Reverter" aparece na própria versão publicada e cria uma cópia idêntica | `VersionHistory.tsx:140-141` | Excluir a versão vigente | Confirmado |
-| A82 | Agentes | Dois cartões "Estilo de resposta"; o segundo diz "Desligada por você" sem ninguém ter escolhido | `AjustesDeEstilo.tsx:29`, `:45-47` | Renomear e dizer "Desligada (padrão)" | Confirmado |
-| A83 | Agentes | "Fuso horário" é texto livre esperando `America/Sao_Paulo` | `TriggerEditor.tsx:200-206` | Seletor de fusos (`Intl.supportedValuesOf`) | Confirmado |
-| A84 | Agentes | Com alteração não salva num agente publicado, o aviso diz "Sem rascunho para publicar." | `lib/ai/agents/bloqueio-de-publicacao.ts:102-104` (ordem) | Conferir `alteracoesNaoSalvas` antes | Confirmado |
-| A85 | Follow-ups | O construtor abre um modelo instalado com "Início" e fim fora da tela | `lib/followup/modelos/escada.ts:44`; `FlowCanvas.tsx:384` sem `minZoom` | `minZoom` menor ou layout em mais de uma linha | Confirmado (sem `minZoom`) |
-| A86 | Follow-ups | No editor do agente, rolado até Follow-up, a metade esquerda fica vazia | sem arquivo citado | Investigar o layout | Não confirmado (visto em captura) |
-| A87 | Casos | Título longo nunca pode ser lido: cortado na lista e ausente no detalhe | `CaseList.tsx:134`; `CaseDetail.tsx` não usa `title` | Mostrar o título no detalhe e um `title=` na lista | Confirmado |
-| A88 | Casos | "Abrir IA › Provedores" aparece para qualquer papel e leva a /403 | `CaseChatPanel.tsx:265-267`; `app/app/ai/providers/page.tsx:27` | Esconder abaixo de manager | Confirmado |
-| A89 | Casos | Caso encerrado ainda mostra "Conversar sobre o caso — Pergunte antes de decidir." | sem linha citada (`CaseChatPanel.tsx`) | Trocar a frase ou ocultar quando fechado | Visto em captura |
-| A90 | Casos | Em instalação nova, "Modelo padrão" aparece selecionado com a chave ainda não cadastrada | sem arquivo citado | Indicar "sem chave" no seletor | Visto em captura |
-| A91 | Webhooks | Botões de copiar endereço e segredo sem `aria-label` | `SourceDetail.tsx:377-384`, `:581-588` | `aria-label` | Confirmado |
-| A92 | Webhooks | A chave "Fonte ativa" não respeita `webhooks.manage` | `SourceDetail.tsx:704-716` (só `isPending`) | `disabled={!podeGerirWebhooks}` | Confirmado |
-| A93 | Desempenho | "Ganhos por período" em "Mês" sobre 30 dias dá 1 ponto, invisível sem marcador | `app/api/v1/metrics/serie/route.ts:87`; `SeriePanel.tsx:168` (`dot={false}`) | Marcador quando há 1 ponto, ou janela por mês | Confirmado (código); não reproduzido |
-| A94 | Desempenho | A nota de "Insistência" diz "demandas que passaram por atendimento humano", mas N conta demandas com caso do agente (plausível) | `lib/metrics/atrito.ts:219`; CTE `insistencia` no baseline | Alinhar o texto ao que é medido | Não conferido o CTE |
-| A95 | Atividades | "Últimos 7 dias" desenha 8 barras (30 → 31), e a aba Por etiqueta usa outra régua | `lib/reports/atividades.ts:206-210` contra `lib/reports/etiquetas.ts:61-65` | Uma janela de dias inteiros para as duas | Confirmado |
-| A96 | Atividades | Latente: ação de `actor_kind='contact'` teria bolinha cheia mas contaria em "Automático" | `lib/leads/activity-vocabulary.ts:368` contra `lib/reports/atividades.ts:188-192` | Alinhar os dois mapas | Confirmado (hoje ninguém grava `contact`) |
-| A97 | Meta Ads | Nenhum passo a passo para gerar o token no Meta for Developers | `app/app/settings/meta-ads/page.tsx:76` | Guia curto com link e aviso de validade | Confirmado (texto) |
+| A63 | Calendar | Every list row says "Agendamento", never the type ("Sessão de fisioterapia") | `app/app/agenda/page.tsx:301-321` does not populate `tipo`; `components/agenda/HistoricoDaAgenda.tsx:241` falls back | Include the type name by joining `calendar_event_types` | Confirmed |
+| A64 | Calendar | "Mensagem do cliente usada como evidência" appears on appointments without a customer and is always empty | `components/agenda/DetalheDoCompromisso.tsx:273-293`; the route only fetches messages with `contact_id` (`[id]/route.ts:48`) | Hide the field without `contact_id` and reword the evidence label | Confirmed |
+| A65 | Calendar | The Google card shows `GOOGLE_CALENDAR_CLIENT_ID/SECRET` and tells all members to "registrar no console" | `lib/agenda/google/config.ts:271-272`; `CartaoDaConexaoGoogle.tsx:96-110`; `page.tsx:272` always passes it through | Show technical details only to admins | Confirmed |
+| A66 | Calendar | Opening an appointment by name drops `?tipo=`, so pressing F5 goes back to the first type | `HistoricoDaAgenda.tsx:236` | Preserve `tipo` in the link | Confirmed |
+| A67 | Calendar | An appointment with no type offers Remarcar and returns "O tipo deste agendamento não existe mais." | `_handler.ts:572-579` | Hide Remarcar when the type is missing or show an accurate message | Confirmed |
+| A68 | Calendar | The "Remarcar" panel does not identify the appointment being moved | No file cited | Include the customer, day, and time in the header, as on the cancellation panel | Seen in screenshot |
+| A69 | Quick replies | No audio preview in "Enviar anexo"; it shows `uuid.wav`, "Legenda", and "Remover imagem" | `components/inbox/composer/AttachmentPreviewDialog.tsx:62-66`, `:88` | Add an audio player, a readable name, and a generic label | Confirmed |
+| A70 | Quick replies | In the "/" menu, audio replies have no 🎧 and the row is blank | `TemplateMenu.tsx:44-45` (the toolbar has it: `BarraDeRecursos.tsx:42`) | Use the same indicator as the toolbar | Confirmed |
+| A71 | Inbox | The "Ontem" separator covers the "Por que a IA passou para você" card header | No file cited | Adjust stacking (z-index/sticky) | Seen in screenshot |
+| A72 | Pipelines | The Calendário tab says "não tem campo de data" despite "Fechamento previsto" | `components/kanban/CalendarioDoFunil.tsx:168-174` | Offer expected closing date as a default field | Confirmed |
+| A73 | Pipelines | New organizations start with the "Pedidos" e-commerce pipeline and retail loss reasons | `supabase/baseline.sql:716-729` | Review the default for users who skip the pipeline step in onboarding | Partial: onboarding already offers niche pipelines (`lib/onboarding/pacotes-de-funil.ts`); e-commerce remains the default when skipped |
+| A74 | Contacts | The detail page does not offer "Iniciar conversa" for a contact with a phone number and no conversation | `app/app/contacts/[id]/_client.tsx:362`; `components/kanban/ConversaNoDossie.tsx:37-41` | Pass `contactId`/`phone` | Confirmed |
+| A75 | Contacts | Exported CSV uses commas and English headers; Brazilian Portuguese Excel opens it in one column (plausible) | `lib/contacts/exportar.ts:111-113` | Use `;` and Portuguese headers, or make it configurable | Format confirmed; Excel behavior untested |
+| A76 | Tasks | The task badge overlaps "agora em <etapa>" on the card | `components/kanban/KanbanCard.tsx:304-316` | Let the badge shrink or wrap | Structure confirmed; overlap seen in screenshot |
+| A77 | Tasks | Calendar opens "Editar tarefa" for read-only users, and Salvar returns 403 | `CalendarioDeTarefas.tsx:141-144` ignores `podeEditar` | Open read-only when the user lacks permission | Confirmed |
+| A78 | Tasks | "+N mais" in the calendar is not clickable | `CalendarioDeTarefas.tsx:159-163` | Open the day's list | Confirmed |
+| A79 | Agents | The "Arquivado" filter returns nothing without "Incluir arquivados" | `AgentsList.tsx:33-34` | Include archived agents when "Arquivado" is selected | Confirmed |
+| A80 | Agents | "Despausar" appears for agents that were never published and always fails | `AgentRowMenu.tsx:49`; `_actions.ts:103-108` | Show it only with `paused_at` | Confirmed |
+| A81 | Agents | "Reverter" appears on the currently published version and creates an identical copy | `VersionHistory.tsx:140-141` | Exclude the current version | Confirmed |
+| A82 | Agents | Two "Estilo de resposta" cards; the second says "Desligada por você" even though no one chose it | `AjustesDeEstilo.tsx:29`, `:45-47` | Rename it and say it is off by default | Confirmed |
+| A83 | Agents | "Fuso horário" is a free-text field that expects `America/Sao_Paulo` | `TriggerEditor.tsx:200-206` | Time zone selector (`Intl.supportedValuesOf`) | Confirmed |
+| A84 | Agents | With unsaved changes to a published agent, the warning says "Sem rascunho para publicar." | `lib/ai/agents/bloqueio-de-publicacao.ts:102-104` (check order) | Check `alteracoesNaoSalvas` first | Confirmed |
+| A85 | Follow-ups | The builder opens an installed template with "Início" and the end off-screen | `lib/followup/modelos/escada.ts:44`; `FlowCanvas.tsx:384` has no `minZoom` | Lower `minZoom` or use a multi-row layout | Missing `minZoom` confirmed |
+| A86 | Follow-ups | When the agent editor is scrolled to Follow-up, the left half is blank | No file cited | Investigate the layout | Unconfirmed (seen in screenshot) |
+| A87 | Cases | A long title cannot be read: truncated in the list and absent from the detail page | `CaseList.tsx:134`; `CaseDetail.tsx` does not use `title` | Show the title on the detail page and add `title=` in the list | Confirmed |
+| A88 | Cases | "Abrir IA › Provedores" appears for all roles and leads to /403 | `CaseChatPanel.tsx:265-267`; `app/app/ai/providers/page.tsx:27` | Hide from roles below manager | Confirmed |
+| A89 | Cases | Closed cases still show "Conversar sobre o caso — Pergunte antes de decidir." | No line cited (`CaseChatPanel.tsx`) | Reword it or hide it for closed cases | Seen in screenshot |
+| A90 | Cases | On a fresh installation, "Modelo padrão" appears selected before a key has been configured | No file cited | Indicate the missing key in the selector | Seen in screenshot |
+| A91 | Webhooks | Buttons to copy the address and secret have no `aria-label` | `SourceDetail.tsx:377-384`, `:581-588` | Add `aria-label` | Confirmed |
+| A92 | Webhooks | The "Fonte ativa" toggle does not respect `webhooks.manage` | `SourceDetail.tsx:704-716` (only `isPending`) | `disabled={!podeGerirWebhooks}` | Confirmed |
+| A93 | Performance | With "Mês" selected over 30 days, "Ganhos por período" shows 1 point, invisible without a marker | `app/api/v1/metrics/serie/route.ts:87`; `SeriePanel.tsx:168` (`dot={false}`) | Show a marker for a single point or use a monthly window | Confirmed in code; not reproduced |
+| A94 | Performance | The "Insistência" note says "demandas que passaram por atendimento humano", but N counts requests with an agent case (plausible) | `lib/metrics/atrito.ts:219`; `insistencia` CTE in the baseline | Match the copy to the measurement | CTE not checked |
+| A95 | Activities | "Últimos 7 dias" draws 8 bars (30 → 31), and Por etiqueta uses a different rule | `lib/reports/atividades.ts:206-210` vs. `lib/reports/etiquetas.ts:61-65` | Use the same full-day window for both | Confirmed |
+| A96 | Activities | Latent: an `actor_kind='contact'` action would show a filled dot but count under "Automático" | `lib/leads/activity-vocabulary.ts:368` vs. `lib/reports/atividades.ts:188-192` | Align the two mappings | Confirmed (nothing currently writes `contact`) |
+| A97 | Meta Ads | No walkthrough for generating the token in Meta for Developers | `app/app/settings/meta-ads/page.tsx:76` | Add a short guide with a link and expiration warning | Copy confirmed |
 
 ---
 
-## B · Débito menor (cosmético)
+## B · Minor cosmetic issues
 
-- **Radar:** "venceu em 2026-10-22" com data crua (`RiskRadarList.tsx:157`); comentário desatualizado sobre "janelas fixas" (`lib/leads/risk-radar.ts:14`).
-- **Agenda:** a mesma situação tem dois nomes, Confirmado/Realizado/Não compareceu na lista (`lib/agenda/tipos.ts:95-101`) e Agendado/Compareceu/Faltou no detalhe (`DetalheDoCompromisso.tsx:194-199`).
-- **Respostas rápidas:** crases literais e "fila de anexos" na ajuda do áudio (`TemplateFormDialog.tsx:396`, `:323`; também no espanhol, `lib/i18n/dicionario.ts:10960`); "Scripts salvos" (`app/app/templates/page.tsx:31`, `catalogo.ts:214`); `aria-label` "Templates de script" (`TemplateMenu.tsx:32`).
-- **Funis:** o slug técnico continua ao lado do nome depois de renomear ("Pacientes /pedidos", `app/app/kanban/_client.tsx:314`, `:590`); "neste pipeline" e placeholder de e-commerce no Novo Lead (`NewLeadDialog.tsx:353`); "custom fields" (`settings/tenant/pipelines/page.tsx:72`); no card esfriando, o rodapé fica "em <etapa>" sem tempo (`KanbanCard.tsx:314-316`).
-- **Contatos:** origem crua na ficha, como "manual" e "import_csv" (`[id]/_client.tsx:440`); "Customer 360" no subtítulo (`_client.tsx:193`); jargão nos diálogos de lote e de fusão ("com auditoria por contato", "dono validado um a um", "vira registro de fusão", `BarraDeContatosEmLote.tsx:198-199`, `:238`); "Mudou de estágio" contra "etapa" (`lib/leads/activity-vocabulary.ts:107`, `:223`, que também aparece em Atividades); frase repetida no quadro Carteira.
-- **Tarefas:** "Outubro De 2026" (`capitalize` em `CalendarioDeTarefas.tsx:85`).
-- **Agentes:** jargão em inglês nas abas Teste, Execuções e Histórico ("provider", "dry-run", "sample", "Tokens in/out", "Custo (cents)", "Steps", "Diff", "superseded", "revert"; `TestPanel.tsx`, `VersionHistory.tsx`); dados crus no cartão ("rag_bot", selo "default", `AgentCard.tsx:78-80`, `:92-93`); "~N tokens" sem explicação e "Tools adicionadas"/"Prompt:" (`PublishConfirmDialog.tsx:100`, `:109`); textos da aba Segurança com "Jev" e frases contraditórias (não encontrados neste checkout, então vêm de outra branch ou do banco); o exemplo "8h às 18h" contra o padrão 8h–20h (não conferido).
-- **Follow-ups:** a Fila mostra o id cru do passo ("resposta-2") em vez do nome (`app/api/v1/ai/followups/queue/route.ts:117`), e o estado vazio fala em "Enrollments ativos" (`QueueTab.tsx:199`); jargão "Handoff", "Rollback", "nó", "aresta", "Inscrições", "lead" (`FlowsList.tsx:176`, `PublishBar.tsx`, `NodePalette.tsx:39`).
-- **Casos:** a descrição do menu, "Os atendimentos que o agente conduziu…", não é o que a tela mostra (`lib/navigation/catalogo.ts:652`); para quem já é admin, o aviso de provedor diz "Peça a quem administra" (`CaseChatPanel.tsx:262`).
-- **Conexões:** status cru "WORKING" (`CanalOficialClient.tsx:96`, `CanalParceiroClient.tsx:156`); jargão "E.164", campos em "ms", "accountIds", "WABA", "Ressincronizar webhook"; a dica diz "Salvar" mas o botão é "Buscar perfis", e "Zernio" aparece solto (`RedesSociaisClient.tsx:247`); a variável `WACALLS_API_BASE_URL` aparece ao leigo (`CanalVozClient.tsx:148`).
-- **Webhooks:** placeholder em espanhol "https://tusitio.com/gracias", fora do `t()` (`CreateSourceDialog.tsx:152`); código cru "http_404"/"redirect_not_followed" na Atividade (`ActivityTab.tsx:366`, `call-webhook.ts:491`); ajuda que aponta `docs/integracao/webhooks-de-saida.md` (`ActionConfigForm.tsx:943`); "Run" nas mensagens de reenvio (`automation-rules/runs/[runId]/resend/route.ts`); blocos técnicos (external_id, ai_service_consent) no topo do painel da fonte.
-- **Desempenho:** `` `visibility_mode='own'` `` e "Limiar de 0,7" na tela (`lib/metrics/atrito.ts:291`); decimais com ponto, como "27.8%" (`atrito.ts:419`, `:423`); tempos acima de 1h só em minutos, como "136min 46s" (`lib/metrics/canais.ts:91-98`); "p90", "Vetos por execução", "Turnos (mediana)", "balde"; a descrição "nos últimos 30 dias" vale também para Funil e Previsão, que são retratos do momento (`catalogo.ts:848`).
+- **Radar:** "venceu em 2026-10-22" with an unformatted date (`RiskRadarList.tsx:157`); outdated comment about fixed windows (`lib/leads/risk-radar.ts:14`).
+- **Calendar:** the same statuses have different names: Confirmado/Realizado/Não compareceu in the list (`lib/agenda/tipos.ts:95-101`), and Agendado/Compareceu/Faltou on the detail screen (`DetalheDoCompromisso.tsx:194-199`).
+- **Quick replies:** literal backticks and "fila de anexos" in the audio help (`TemplateFormDialog.tsx:396`, `:323`; also in Spanish, `lib/i18n/dicionario.ts:10960`); "Scripts salvos" (`app/app/templates/page.tsx:31`, `catalogo.ts:214`); `aria-label` "Templates de script" (`TemplateMenu.tsx:32`).
+- **Pipelines:** the technical slug stays next to the name after renaming ("Pacientes /pedidos", `app/app/kanban/_client.tsx:314`, `:590`); "neste pipeline" and an e-commerce placeholder in Novo Lead (`NewLeadDialog.tsx:353`); "custom fields" (`settings/tenant/pipelines/page.tsx:72`); the cooling-off card footer shows "em <etapa>" without elapsed time (`KanbanCard.tsx:314-316`).
+- **Contacts:** raw source labels such as "manual" and "import_csv" on the detail page (`[id]/_client.tsx:440`); "Customer 360" in the subtitle (`_client.tsx:193`); jargon in bulk and merge dialogs ("com auditoria por contato", "dono validado um a um", "vira registro de fusão", `BarraDeContatosEmLote.tsx:198-199`, `:238`); "Mudou de estágio" instead of "etapa" (`lib/leads/activity-vocabulary.ts:107`, `:223`, also visible in Activities); repeated sentence on the Carteira panel.
+- **Tasks:** "Outubro De 2026" (`capitalize` in `CalendarioDeTarefas.tsx:85`).
+- **Agents:** English jargon on the Teste, Execuções, and Histórico tabs ("provider", "dry-run", "sample", "Tokens in/out", "Custo (cents)", "Steps", "Diff", "superseded", "revert"; `TestPanel.tsx`, `VersionHistory.tsx`); raw values on the card ("rag_bot" and the "default" badge, `AgentCard.tsx:78-80`, `:92-93`); unexplained "~N tokens" and "Tools adicionadas"/"Prompt:" (`PublishConfirmDialog.tsx:100`, `:109`); Segurança copy with "Jev" and contradictory wording (not found in this checkout, so it comes from another branch or the database); the example "8h às 18h" versus the 8h–20h default (not checked).
+- **Follow-ups:** Fila shows the raw step ID ("resposta-2") instead of its name (`app/api/v1/ai/followups/queue/route.ts:117`), and the empty state says "Enrollments ativos" (`QueueTab.tsx:199`); jargon such as "Handoff", "Rollback", "nó", "aresta", "Inscrições", and "lead" (`FlowsList.tsx:176`, `PublishBar.tsx`, `NodePalette.tsx:39`).
+- **Cases:** the menu description, "Os atendimentos que o agente conduziu…", does not describe what the screen shows (`lib/navigation/catalogo.ts:652`); the provider warning tells even admins "Peça a quem administra" (`CaseChatPanel.tsx:262`).
+- **Connections:** raw status "WORKING" (`CanalOficialClient.tsx:96`, `CanalParceiroClient.tsx:156`); jargon such as "E.164", fields in "ms", "accountIds", "WABA", and "Ressincronizar webhook"; the hint says "Salvar" but the button says "Buscar perfis", and "Zernio" appears without context (`RedesSociaisClient.tsx:247`); nontechnical users see `WACALLS_API_BASE_URL` (`CanalVozClient.tsx:148`).
+- **Webhooks:** Spanish placeholder "https://tusitio.com/gracias" outside `t()` (`CreateSourceDialog.tsx:152`); raw codes "http_404"/"redirect_not_followed" in Activity (`ActivityTab.tsx:366`, `call-webhook.ts:491`); help pointing to `docs/integracao/webhooks-de-saida.md` (`ActionConfigForm.tsx:943`); "Run" in resend messages (`automation-rules/runs/[runId]/resend/route.ts`); technical blocks (external_id, ai_service_consent) at the top of the source panel.
+- **Performance:** `` `visibility_mode='own'` `` and "Limiar de 0,7" on screen (`lib/metrics/atrito.ts:291`); decimal points, as in "27.8%" (`atrito.ts:419`, `:423`); durations over 1 hour still shown in minutes, as in "136min 46s" (`lib/metrics/canais.ts:91-98`); "p90", "Vetos por execução", "Turnos (mediana)", "balde"; the description "nos últimos 30 dias" also applies to Pipeline and Forecast, which are point-in-time snapshots (`catalogo.ts:848`).
 
 ---
 
-## C · Fora do produto
+## C · Outside the product
 
-16 itens, todos do ambiente de captura ou da semente do curso. O navegador da captura roda em en-US e mostra `mm/dd/yyyy`, AM/PM e "Choose File"; falta `locale: 'pt-BR'` e `timezoneId: 'America/Sao_Paulo'` no Playwright. O selo numerado do montador cobre textos e botões vizinhos. As capturas e a revisão são indexadas só por lição, e como `conhecendo-a-tela` existe em 7 módulos, as imagens se sobrescrevem. **Uma imagem de Respostas rápidas acabou expondo a URL de um webhook com o token: conferir antes de publicar.** Problemas da semente: a mensagem da Fernanda em falha sem explicação; horários de abertura que divergem entre lições; cronologia impossível (última atividade antes da criação); duplicados com telefone idêntico; o funil "Pacientes" com slug `/pedidos` e etapas de e-commerce; áudio 0:00 e imagem em quadrado verde; o contato-grupo "Turma de Pilates"; tarefas sem o emissor de produção, o que deixa a linha do tempo vazia; o modelo do agente gravado como `anthropic/claude-sonnet-4-6`, que deixa o campo "Modelo" vazio e repete o provedor no cartão (`curso/semear-demonstracao.ts:267`, quando o formato do produto é sem prefixo). A semente não é reiniciada entre capturas, então Leads de Teste se acumulam e uma edição "não aparece" nas fotos seguintes. O endereço aparece como `127.0.0.1` porque falta a URL pública. A ordem das respostas rápidas varia entre capturas, embora a ordenação tenha desempate (`ordem`, `updated_at`, `id`). A animação do gráfico foi capturada no meio.
+16 items, all from the capture environment or course seed data. The capture browser runs in en-US and shows `mm/dd/yyyy`, AM/PM, and "Choose File"; Playwright lacks `locale: 'pt-BR'` and `timezoneId: 'America/Sao_Paulo'`. The assembly tool's numbered badge covers nearby text and buttons. Captures and reviews are indexed only by lesson, and `conhecendo-a-tela` exists in 7 modules, so images overwrite one another. **A Quick replies screenshot exposed a webhook URL containing its token: check before publishing.** Seed issues: Fernanda's message fails without explanation; opening hours differ between lessons; impossible chronology (last activity before creation); duplicates with identical phone numbers; the "Pacientes" pipeline has slug `/pedidos` and e-commerce stages; an audio clip shows 0:00 and an image shows as a green square; the "Turma de Pilates" group appears as a contact; tasks lack the production emitter, leaving the timeline empty; the agent model is saved as `anthropic/claude-sonnet-4-6`, which leaves "Modelo" empty and repeats the provider on the card (`curso/semear-demonstracao.ts:267`, whereas the product format has no prefix). The seed is not reset between captures, so test leads accumulate and an edit does not appear in subsequent screenshots. The address shows `127.0.0.1` because the public URL is missing. Quick reply order varies between captures despite the tie-breaker (`ordem`, `updated_at`, `id`). The chart was captured mid-animation.
 
-## D · Revisão dos módulos novos — retomada de 26/10/2026
+## D · Review of new modules — resumed on 26/10/2026
 
-O curso passou a ter 61 módulos, 259 lições e 1097 passos. A autoria e as revisões dos 46 módulos novos foram lidas nesta retomada. O app fotografado destes módulos é a versão **1.89.0**, em 24 e 26/10; o checkout de montagem foi rebaseado depois. Portanto, estes relatos **não afirmam o estado atual do produto após o rebase**. Nenhum defeito do produto foi corrigido nesta tarefa.
+The course grew to 61 modules, 259 lessons, and 1097 steps. This follow-up examined the authorship and reviews of the 46 new modules. Screenshots for these modules were taken on 24 and 26/10 from app version **1.89.0**; the assembly checkout was rebased afterward. These reports therefore **do not establish the product's current state after the rebase**. This task fixed no product defects.
 
-O [inventário detalhado com procedência](achados-revisao-2026-10-26.json) preserva a descrição inteira, arquivos citados e origem de cada observação. Relatos cético e visual sobre a mesma causa foram unidos; prazo LGPD, rótulos de auditoria, recuperação SMTP, cobrança e extensões têm referências cruzadas, sem criar um segundo defeito para cada tela. As observações visuais adicionais estão separadas nesse arquivo e abaixo; continuam sem reprodução independente. Notas do ambiente/curso e sugestões rejeitadas têm categorias próprias com motivo, e não foram promovidas a defeitos confirmados.
+The [detailed inventory with provenance](achados-revisao-2026-10-26.json) preserves the full description, cited files, and source of each observation. Findings from the skeptical and visual reviews with the same cause were combined. LGPD deadlines, audit labels, SMTP recovery, billing, and extensions are cross-referenced without creating a second defect for each screen. Additional visual observations are listed separately in that file and below; they have not been independently reproduced. Environment and course notes and rejected suggestions are categorized with reasons and were not promoted to confirmed defects.
 
-**Régua de evidência:** “leitura” abaixo significa causa descrita na revisão do código, **não reprodução**. Hipóteses continuam identificadas como hipóteses no inventário. Só três causas foram reconferidas pontualmente nesta retomada: os status impossíveis de WhatsApp no painel, os escopos de tokens oferecidos sem consumidor e o CNPJ aceito como texto sem normalização. A prova de tela dos novos módulos é trabalho de recaptura/revisão visual do controlador.
+**Evidence standard:** “code review” below means the cause was identified by reading the code, **not reproduced**. Hypotheses remain labeled as such in the inventory. Only three causes were specifically rechecked in this follow-up: impossible WhatsApp statuses on the dashboard, token scopes offered without consumers, and CNPJ accepted as unnormalized text. UI verification for the new modules requires the controller to recapture and review the screens.
 
 ### admin-audit
 
-- **D001 · leitura.** O "Limpar" desliga o filtro de datas, mas os campos continuam mostrando a data. components/admin/audit/AuditFiltersAdmin.tsx:206-209 chama onChange({}), e os campos datetime-local das linhas 238-256 não têm value controlado.
-- **D002 · leitura.** Erro da consulta aparece como lista vazia. app/admin/(protected)/audit/_client.tsx:24-27 ignora isError, e qualquer 400 ou 500 vira "Nenhum evento encontrado / Ajuste os filtros" (AuditTable.tsx:90-93) com o contador em "0 eventos". Fonte: `(app/api/v1/admin/audit/route.ts:15`.
-- **D003 · leitura.** O filtro de empresas oferece só as primeiras 30. hooks/useAdminTenants.ts:48 pede limit=30, e o _client.tsx:16-22 nunca chama fetchNextPage (o comentário diz "up to 200").
-- **D004 · leitura.** A coluna Actor mostra o código bruto da pessoa: AuditTable.tsx:153 aplica maskEmail sobre actor_user_id, que é o código e não o e-mail.
-- **D005 · leitura.** A espera de 400 ms do campo Actor sobrevive ao Limpar. Fonte: `AuditFiltersAdmin.tsx:174-183,`.
+- **D001 · code review.** "Limpar" clears the date filter, but the fields still show the dates. components/admin/audit/AuditFiltersAdmin.tsx:206-209 calls onChange({}), and the datetime-local fields on lines 238-256 do not have a controlled value.
+- **D002 · code review.** Query errors look like an empty list. app/admin/(protected)/audit/_client.tsx:24-27 ignores isError, so any 400 or 500 becomes "Nenhum evento encontrado / Ajuste os filtros" (AuditTable.tsx:90-93) with the count at "0 eventos". Source: `(app/api/v1/admin/audit/route.ts:15`.
+- **D003 · code review.** The company filter offers only the first 30 companies. hooks/useAdminTenants.ts:48 requests limit=30, and _client.tsx:16-22 never calls fetchNextPage (the comment says "up to 200").
+- **D004 · code review.** The Actor column displays the raw user ID: AuditTable.tsx:153 applies maskEmail to actor_user_id, which is an ID, not an email address.
+- **D005 · code review.** The Actor field's 400 ms delay survives Limpar. Source: `AuditFiltersAdmin.tsx:174-183,`.
 
 ### admin-cadastro
 
-- **D006 · leitura.** Texto da chave promete redirecionamento que não existe: _form.tsx:60 diz 'Quem abrir a tela de cadastro sem convite vê um aviso e é levado ao login', mas app/(public)/signup/page.tsx:76-95 só mostra o aviso e um botão 'Entrar'.
-- **D007 · leitura.** Jargão técnico no aviso para quem administra (público leigo): 'GoTrue', 'VPS', 'Em GoTrue próprio' e 'DISABLE_SIGNUP=true' em app/admin/(protected)/cadastro/page.tsx:82,97,113-116.
-- **D008 · leitura.** Fila sem aviso (Sistema Vivo, saída sem consumidor): pedido novo não avisa o administrador da instalação (só audit em app/actions/auth/recoverOrganization.ts:156-163) e a decisão não avisa quem pediu (app/actions/registration/decide.ts:91-113 só grava e audita).
-- **D009 · leitura.** A recusa só vale com 'Cadastro com aprovação' ligado: app/get-started/page.tsx:52-54 e recoverOrganization.ts:142-147 consultam o pedido apenas nesse modo; ao desligar a chave, conta recusada abre empresa própria sem aprovação.
-- **D010 · leitura.** Pedido pendente fica velho: quem abre a empresa sozinho depois que a chave é desligada mantém o pedido 'pending' para sempre (nada o encerra), e ele reaparece na fila de /admin/cadastro se a chave for religada (lib/auth/registration-requests.ts:66-74).
+- **D006 · code review.** The toggle promises a redirect that never happens: _form.tsx:60 says 'Quem abrir a tela de cadastro sem convite vê um aviso e é levado ao login', but app/(public)/signup/page.tsx:76-95 only shows the warning and an 'Entrar' button.
+- **D007 · code review.** The warning for nontechnical administrators uses jargon: 'GoTrue', 'VPS', 'Em GoTrue próprio', and 'DISABLE_SIGNUP=true' in app/admin/(protected)/cadastro/page.tsx:82,97,113-116.
+- **D008 · code review.** A queue without notifications (Living System: an output with no consumer): a new request does not notify the installation administrator (only an audit entry in app/actions/auth/recoverOrganization.ts:156-163), and the decision does not notify the requester (app/actions/registration/decide.ts:91-113 only saves and audits).
+- **D009 · code review.** Rejections apply only while 'Cadastro com aprovação' is enabled: app/get-started/page.tsx:52-54 and recoverOrganization.ts:142-147 consult the request only in that mode. When the toggle is off, rejected accounts can open their own company without approval.
+- **D010 · code review.** Pending requests go stale: someone who opens a company after the toggle is turned off keeps a 'pending' request forever because nothing closes it. The request reappears in the /admin/cadastro queue if the toggle is enabled again (lib/auth/registration-requests.ts:66-74).
 
 ### admin-cobranca
 
-- **D011 · leitura.** components/admin/tenants/CardDeCobranca.tsx:151: o aviso 'Suspensa por falta de pagamento. Fonte: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
-- **D012 · leitura.** app/admin/(protected)/cobranca/_planos.tsx:212: o selo 'Plano do cadastro' continua num plano arquivado, porque não olha arquivado_em. Fonte: `(supabase/baseline.sql:47669`.
-- **D013 · leitura.** app/admin/(protected)/cobranca/_visao-geral.tsx:101: o texto 'mais de 7 horas: confira se o agendador está rodando.' usa jargão ('agendador', o serviço scheduler do compose) e não dá ao revendedor leigo nenhum caminho de ação.
-- **D014 · hipótese.** app/admin/(protected)/cobranca/_conexao.tsx:150: diz que a Stripe 'aceita boleto' sem condição, mas o Checkout não define meios de pagamento (lib/cobranca/provedores/stripe.ts:52).
+- **D011 · code review.** components/admin/tenants/CardDeCobranca.tsx:151: the warning 'Suspensa por falta de pagamento. Source: `(app/api/v1/admin/tenants/[id]/assinatura/route.ts:186-187`.
+- **D012 · code review.** app/admin/(protected)/cobranca/_planos.tsx:212: the 'Plano do cadastro' badge remains on an archived plan because it does not check arquivado_em. Source: `(supabase/baseline.sql:47669`.
+- **D013 · code review.** app/admin/(protected)/cobranca/_visao-geral.tsx:101: 'mais de 7 horas: confira se o agendador está rodando.' uses jargon ('agendador', the Compose scheduler service) and gives nontechnical resellers no actionable next step.
+- **D014 · hypothesis.** app/admin/(protected)/cobranca/_conexao.tsx:150: the screen says Stripe 'aceita boleto' unconditionally, but Checkout does not specify payment methods (lib/cobranca/provedores/stripe.ts:52).
 
 ### admin-configuracao
 
-- **D015 · leitura.** app/admin/(protected)/configuracao/page.tsx:35: o resumo do quadro E-mail diz "Sem isto o sistema não envia convite para a equipe nem recuperação de senha." Isso ficou desatualizado depois que a chave e o remetente foram para /admin/email (DEC-009).
-- **D016 · leitura.** lib/instalacao/catalogo.ts:282: a explicação da "Chave que tranca as credenciais" diz "inclusive as que você digita nesta tela".
-- **D017 · leitura.** app/actions/admin/salvarConfiguracaoDaInstalacao.ts:75-83: SUPPORT_EMAIL e LGPD_DPO_EMAIL são gravados sem validar o formato de e-mail. Fonte: `(billing/page.tsx:80`.
-- **D018 · leitura.** lib/instalacao/catalogo.ts:148: a explicação do E-mail de suporte ("mostra a quem usa") promete mais do que entrega. Fonte: `(app/account-suspended/page.tsx:96-100`.
+- **D015 · code review.** app/admin/(protected)/configuracao/page.tsx:35: the email panel summary says "Sem isto o sistema não envia convite para a equipe nem recuperação de senha." This became outdated after the key and sender moved to /admin/email (DEC-009).
+- **D016 · code review.** lib/instalacao/catalogo.ts:282: the explanation of "Chave que tranca as credenciais" says "inclusive as que você digita nesta tela".
+- **D017 · code review.** app/actions/admin/salvarConfiguracaoDaInstalacao.ts:75-83: SUPPORT_EMAIL and LGPD_DPO_EMAIL are saved without email-format validation. Source: `(billing/page.tsx:80`.
+- **D018 · code review.** lib/instalacao/catalogo.ts:148: the support email explanation ("mostra a quem usa") promises more than it delivers. Source: `(app/account-suspended/page.tsx:96-100`.
 
 ### admin-dashboard
 

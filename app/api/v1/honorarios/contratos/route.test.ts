@@ -14,7 +14,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
-function usuario(role: "viewer" | "manager"): AuthUser {
+function user(role: "viewer" | "manager"): AuthUser {
   return {
     id: USER_ID,
     email: "a@example.com",
@@ -26,37 +26,37 @@ function usuario(role: "viewer" | "manager"): AuthUser {
   } as AuthUser;
 }
 
-function autorizadoComo(role: "viewer" | "manager"): void {
+function authorizeAs(role: "viewer" | "manager"): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: usuario(role),
+    user: user(role),
     org: { orgId: ORG_ID, name: "Org", role },
   } as never);
 }
 
-function negado(): void {
+function denied(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: false,
     response: fail("forbidden_role", "Papel insuficiente.", 403, {}),
   } as never);
 }
 
-/** Query builder mínimo: registra os `.eq()` vistos e resolve com o resultado dado. */
-function fakeSupabase(resultado: { data: unknown; error: { code?: string } | null }) {
-  const filtros: Array<{ coluna: string; valor: unknown }> = [];
+/** Minimal query builder: records `.eq()` calls and resolves to the supplied result. */
+function fakeSupabase(result: { data: unknown; error: { code?: string } | null }) {
+  const filters: Array<{ coluna: string; valor: unknown }> = [];
   const builder: Record<string, unknown> = {
     select: () => builder,
     order: () => builder,
-    limit: () => Promise.resolve(resultado),
-    eq: (coluna: string, valor: unknown) => {
-      filtros.push({ coluna, valor });
+    limit: () => Promise.resolve(result),
+    eq: (column: string, value: unknown) => {
+      filters.push({ coluna: column, valor: value });
       return builder;
     },
     insert: () => builder,
-    single: () => Promise.resolve(resultado),
+    single: () => Promise.resolve(result),
     maybeSingle: () => Promise.resolve({ data: null, error: null }),
   };
-  return { filtros, client: { from: () => builder } };
+  return { filtros: filters, client: { from: () => builder } };
 }
 
 beforeEach(() => {
@@ -64,8 +64,8 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/honorarios/contratos", () => {
-  it("viewer autenticado → 200 com a lista", async () => {
-    autorizadoComo("viewer");
+  it("authenticated viewer → 200 with the list", async () => {
+    authorizeAs("viewer");
     const { client } = fakeSupabase({ data: [{ id: "c1", modelo: "fixo" }], error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
@@ -77,15 +77,15 @@ describe("GET /api/v1/honorarios/contratos", () => {
     expect(body.data).toEqual([{ id: "c1", modelo: "fixo" }]);
   });
 
-  it("sem role suficiente → repassa o 403 de requireRole", async () => {
-    negado();
+  it("insufficient role → forwards the 403 from requireRole", async () => {
+    denied();
     const { GET } = await import("./route");
     const res = await GET(new NextRequest("http://localhost/api/v1/honorarios/contratos"));
     expect(res.status).toBe(403);
   });
 
-  it("módulo não instalado (42P01) → 409 com mensagem clara, não 500", async () => {
-    autorizadoComo("viewer");
+  it("module not installed (42P01) → 409 with a clear message, not 500", async () => {
+    authorizeAs("viewer");
     const { client } = fakeSupabase({ data: null, error: { code: "42P01" } });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
@@ -108,8 +108,8 @@ describe("POST /api/v1/honorarios/contratos", () => {
     });
   }
 
-  it("manager cria um contrato de modelo fixo", async () => {
-    autorizadoComo("manager");
+  it("lets a manager create a fixed-fee agreement", async () => {
+    authorizeAs("manager");
     const { client } = fakeSupabase({
       data: { id: "c1", modelo: "fixo", valor_fixo_cents: 500000 },
       error: null,
@@ -122,15 +122,15 @@ describe("POST /api/v1/honorarios/contratos", () => {
     expect(res.status).toBe(200);
   });
 
-  it("viewer NÃO cria contrato — write exige manager+", async () => {
-    negado();
+  it("does NOT let a viewer create an agreement — writes require manager+", async () => {
+    denied();
     const { POST } = await import("./route");
     const res = await POST(postReq({ modelo: "fixo", valor_fixo_cents: 500000 }));
     expect(res.status).toBe(403);
   });
 
-  it("modelo êxito sem percentual → 422, nunca chega ao banco", async () => {
-    autorizadoComo("manager");
+  it("success fee without a percentage → 422 before hitting the database", async () => {
+    authorizeAs("manager");
     const { client } = fakeSupabase({ data: null, error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
@@ -139,9 +139,9 @@ describe("POST /api/v1/honorarios/contratos", () => {
 
     expect(res.status).toBe(422);
   });
-  it("lead de outra organização → 422, e o contrato não é gravado", async () => {
-    autorizadoComo("manager");
-    const { client, filtros } = fakeSupabase({ data: { id: "c1" }, error: null });
+  it("lead from another organization → 422 without saving the agreement", async () => {
+    authorizeAs("manager");
+    const { client, filtros: filters } = fakeSupabase({ data: { id: "c1" }, error: null });
     const from = vi.fn(client.from);
     vi.mocked(createClient).mockResolvedValue({ from } as never);
 
@@ -155,7 +155,7 @@ describe("POST /api/v1/honorarios/contratos", () => {
     );
 
     expect(res.status).toBe(422);
-    expect(filtros).toContainEqual({ coluna: "organization_id", valor: ORG_ID });
+    expect(filters).toContainEqual({ coluna: "organization_id", valor: ORG_ID });
     expect(from).not.toHaveBeenCalledWith("honorarios_contratos");
   });
 });

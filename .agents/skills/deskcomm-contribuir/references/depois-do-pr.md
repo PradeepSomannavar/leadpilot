@@ -1,16 +1,16 @@
-# Depois de abrir o PR
+# After opening the PR
 
-## O que vai parecer erro e não é
+## What may look like an error but is not
 
-- **Workflows parados "esperando aprovação"** — política do GitHub no primeiro PR de quem nunca
+- **Workflows paused "waiting for approval"** — GitHub policy for the first PR from someone who has never
   contribuiu. Um mantenedor libera; do segundo PR em diante roda sozinho. Se demorar mais que um
   dia útil, comente no PR.
-- **Um comentário automático de acolhida** chega em minutos e não avalia nada — é só para você
+- **An automatic welcome comment** arrives within minutes and evaluates nothing — it is just to let you
   saber que o PR foi visto e o que esperar.
-- **Nunca feche o próprio PR** por achar que fez ruído ou abriu no lugar errado. PR de fork para
+- **Never close your own PR** because you think you made noise or opened it in the wrong place. A fork PR here is
   cá é exatamente como se contribui.
 
-## Ver o estado real do CI (em vez de adivinhar)
+## Check the actual CI status (instead of guessing)
 
 ```bash
 SHA=$(git rev-parse HEAD)
@@ -19,42 +19,43 @@ gh api "repos/melgarafael/DeskcommCRM/actions/runs?head_sha=$SHA" \
 gh pr checks <número>          # o resumo por check
 ```
 
-Atenção: `conclusion` vem **vazio** (não `null`) enquanto o run não termina — leia `status`.
+Note: `conclusion` is **empty** (not `null`) until the run finishes — check `status`.
 
-## Se um check ficou vermelho
+## If a check fails
 
-1. Abra o log do **passo** que falhou, não o resumo. O nome do arquivo vermelho é o único dado que
-   permite reconciliar.
-2. É seu? Reproduza local isolado: `pnpm test:unit <arquivo> > /tmp/s.log 2>&1; echo exit=$?` e
-   leia o rodapé (`Test Files … Tests …`).
-3. Não é seu? `Test timed out` em dezenas de arquivos = saturação; `address already in use` /
-   `failed to start containers` = runner. Diga isso no PR com o trecho do log; não "conserte" o
-   que não quebrou.
-4. Traga a branch antes (`git pull --no-rebase`): com "Allow edits by maintainers" ligado, a triagem
-   pode ter empurrado nela um conserto ou o merge da `main`. Depois empurre o conserto na mesma
-   branch — o PR atualiza sozinho. Não abra outro, e nunca use `--force`: ele apagaria o que foi
-   empurrado do lado de cá.
+1. Open the log for the failing **step**, not the summary. The failing file name is the only data
+   that allows reconciliation.
+2. Is it yours? Reproduce it in isolation locally: `pnpm test:unit <arquivo> > /tmp/s.log 2>&1; echo exit=$?` and
+   read the footer (`Test Files … Tests …`).
+3. Is it not yours? `Test timed out` across dozens of files means saturation; `address already in use` /
+   `failed to start containers` means runner trouble. Explain this in the PR with the log excerpt; do not "fix"
+   something that is not broken.
+4. Pull the branch first (`git pull --no-rebase`): with "Allow edits by maintainers" enabled, triage
+   may have pushed a fix or merged `main` into it. Then push your fix to the same branch — the PR
+   updates automatically. Do not open another PR, and never use `--force`: it would erase changes
+   pushed from this side.
 
-## O que acontece do lado de cá
+## What happens on our side
 
-A triagem mede na **prévia do merge** (a branch mesclada com a `main` de agora), roda o que o CI
-não roda (tripla de migration, RLS de tabela nova, `console.log`, marca no diff, fragmento,
-instalação fresca do kit), reproduz o defeito no SHA atual da `main`, escreve o teste que falta se
-faltar, resolve conflito preservando os seus commits, e responde com um veredito que declara o
-que **não** mediu. O merge e o corte da versão são do mantenedor; a versão só chega em quem instalou
-quando a tag sai — merge na `main` não é entrega.
+A triage measures the **merge preview** (your branch merged with the current `main`), runs checks
+CI does not cover (migration triple, RLS on new tables, `console.log`, branding in the diff,
+release fragment, fresh kit installation), reproduces the defect on the current `main` SHA, writes
+any missing test, resolves conflicts while preserving your commits, and responds with a verdict
+that states what it **did not** measure. The maintainer handles merging and cutting a release; the
+version reaches users only when the tag is published — merging to `main` is not delivery.
 
-Onde o conserto do lado de cá entra: se o PR permite edição por mantenedores, ajustes e a `main`
-trazida para dentro podem ir na **sua** branch — sempre commit novo ou merge da `main`, nunca
-`--force` nem rebase, com aviso no PR antes. Vai numa branch nossa quando o PR não permite edição,
-ou quando o trabalho precisa separar escopo: tirar uma parte para outro PR, reimplementar, extrair.
+Where our fixes go: if the PR allows maintainer edits, fixes and merges from `main` may go on
+**your** branch — always as a new commit or merge from `main`, never `--force` or rebase, and with
+prior notice in the PR. We use one of our branches when the PR does not allow edits or when the
+work needs a different scope: move part to another PR, reimplement it, or extract it.
 
-Crédito: os seus commits ficam com o seu nome. Quando o seu trabalho precisa ser levado de outro
-jeito — uma parte tirada para outro PR, reimplementado, ou reconstruído porque o PR trazia algo que
-não pode entrar —, o commit que leva o seu trabalho sai com **você como autor** (`--author`, com o
-nome e o e-mail que você usa nos seus próprios commits), inclusive quando ele junta o seu trabalho
-com um ajuste nosso.
+Credit: your commits remain under your name. When your work needs to be brought over another way —
+part of it moved to another PR, reimplemented, or rebuilt because the PR included something that
+cannot be merged — the commit carrying your work lists **you as the author** (`--author`, with the
+name and email you use for your own commits), including when it combines your work with one of our
+fixes.
 
-Se só parte do PR entrou, ele fica aberto enquanto o que sobrou tiver destino, escrito no próprio
-PR (uma decisão pendente, um acompanhamento, uma resposta sua, ou o destino de virar extensão). Se o resto foi descartado, o PR
-fecha dizendo o que entrou, com o link, e por que o resto não entra.
+If only part of the PR is merged, it stays open while the remaining work has a destination
+documented in the PR (a pending decision, follow-up, your response, or a decision to turn it into
+an extension). If the rest is discarded, the PR is closed with a note explaining what was merged,
+linking to it, and why the rest was not.

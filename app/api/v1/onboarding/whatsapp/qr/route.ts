@@ -12,9 +12,9 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 export async function GET(req: Request) {
   const user = await loadAuthUser();
   if (!user) return comIdDaRequisicao(new NextResponse(null, { status: 401 }), req);
-  const ativa = await orgAtivaDaApi(user);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const activeContext = await orgAtivaDaApi(user);
+  if (!activeContext.ok) return activeContext.response;
+  const activeOrg = activeContext.org;
   if (!activeOrg) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), req);
 
   const baseUrl = process.env.WAHA_API_BASE_URL;

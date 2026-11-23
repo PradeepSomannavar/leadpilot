@@ -13,9 +13,9 @@ import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const user = await loadAuthUser(); if (!user) return fail("unauthenticated", "Session expired", 401, { requestId });
-  const ativa = await orgAtivaDaApi(user, requestId);
-  if (!ativa.ok) return ativa.response;
-  const org = ativa.org; if (!org) return fail("tenant_not_found", "No active organization", 404, { requestId });
+  const activeContext = await orgAtivaDaApi(user, requestId);
+  if (!activeContext.ok) return activeContext.response;
+  const org = activeContext.org; if (!org) return fail("tenant_not_found", "No active organization", 404, { requestId });
   if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
   const waha = getWahaClient(); if (!waha) return ok({ status: "WAHA_NOT_CONFIGURED", session: null }, { requestId });
   try {
@@ -44,8 +44,8 @@ export async function POST(req: Request): Promise<Response> {
     });
     return ok({ status: result.channel.status, session: result.channel.waha_session_name, channel_session_id: result.channel.id }, { requestId });
   } catch (error) {
-    const limite = traduzirLimiteDoPlano(error, auth.user.idioma);
-    if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
+    const rateLimit = traduzirLimiteDoPlano(error, auth.user.idioma);
+    if (rateLimit) return fail(rateLimit.code, rateLimit.message, 409, { requestId, details: rateLimit.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
       error.code === "connection_in_progress" ? "The connection is still being prepared. Wait and try again."
         : error.code === "connection_session_name_too_long" ? "This connection's identifier exceeds the limit WhatsApp accepts. Nothing was created on WhatsApp — update the system and try again."
