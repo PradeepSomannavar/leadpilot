@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** DESCONECTAR A AGENDA DO GOOGLE. */
+/** DISCONNECT THE GOOGLE CALENDAR. */
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -12,8 +12,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const corpo = z.object({
-  /** Ausente = a própria conexão de quem chamou. Presente = exige `manager`. */
+const requestBodySchema = z.object({
+  /** Missing = the caller's own connection. Present = requires `manager`. */
   user_id: z.string().uuid().optional(),
 });
 
@@ -23,65 +23,65 @@ export async function DELETE(req: NextRequest): Promise<Response> {
 
   const requestId = req.headers.get("x-request-id") ?? undefined;
 
-  const autorizado = await requireRole("agent", { requestId, resource: "calendar_connections" });
-  if (!autorizado.ok) return autorizado.response;
-  const t = (texto: string) => traduzir(texto, autorizado.user.idioma);
-  const { user, org } = autorizado;
+  const authorization = await requireRole("agent", { requestId, resource: "calendar_connections" });
+  if (!authorization.ok) return authorization.response;
+  const translate = (text: string) => traduzir(text, authorization.user.idioma);
+  const { user, org } = authorization;
 
-  let alvo = user.id;
+  let targetUserId = user.id;
   const bruto = await req.json().catch(() => ({}));
-  const lido = corpo.safeParse(bruto);
-  if (!lido.success) {
-    return fail("validation_failed", t("Invalid body to disconnect."), 422, { requestId });
+  const parsedBody = requestBodySchema.safeParse(bruto);
+  if (!parsedBody.success) {
+    return fail("validation_failed", translate("Invalid body to disconnect."), 422, { requestId });
   }
-  if (lido.data.user_id && lido.data.user_id !== user.id) {
-    // Desconectar a agenda de OUTRA pessoa é ato de gestão, não de uso.
-    const gestor = await requireRole("manager", { requestId, resource: "calendar_connections" });
-    if (!gestor.ok) return gestor.response;
-    alvo = lido.data.user_id;
+  if (parsedBody.data.user_id && parsedBody.data.user_id !== user.id) {
+    // Disconnecting someone ELSE's calendar is an administrative action, not routine use.
+    const managerAuthorization = await requireRole("manager", { requestId, resource: "calendar_connections" });
+    if (!managerAuthorization.ok) return managerAuthorization.response;
+    targetUserId = parsedBody.data.user_id;
   }
 
   const admin = createAdminClient();
 
-  // Filtro explícito de tenant no client de service role — a doutrina não abre
-  // exceção nem quando o `user_id` já restringiria na prática.
-  const { data: conexoes, error: erroLeitura } = await admin
+  // Explicit tenant filter on the service-role client — doctrine allows no
+  // exceptions, even when `user_id` would already constrain the query.
+  const { data: connections, error: readError } = await admin
     .from("calendar_connections")
     .select("id, account_email")
     .eq("organization_id", org.orgId)
-    .eq("user_id", alvo)
-    // A CONSTANTE. Era `"google"`, e por isso desconectar respondia 404
-    // "Não há agenda do Google conectada" para quem TINHA a agenda conectada.
+    .eq("user_id", targetUserId)
+    // Use the CONSTANT. It used to be `"google"`, causing disconnect to return
+    // 404 "No Google Calendar is connected" for people who DID have one connected.
     .eq("provider", PROVEDOR_GOOGLE);
 
-  if (erroLeitura) {
-    return fail("internal_error", erroLeitura.message, 500, { requestId });
+  if (readError) {
+    return fail("internal_error", readError.message, 500, { requestId });
   }
-  if (!conexoes || conexoes.length === 0) {
-    // 404 e não 200: dizer "desconectei" sobre o que não existe é a mesma
-    // família de mentira que o "Marcado ✓" sem linha no banco.
-    return fail("not_found", t("This person doesn't have a Google Calendar connected."), 404, {
+  if (!connections || connections.length === 0) {
+    // 404, not 200: claiming "disconnected" when nothing exists is the same
+    // kind of lie as "Marked ✓" without a database row.
+    return fail("not_found", translate("This person doesn't have a Google Calendar connected."), 404, {
       requestId,
     });
   }
 
-  const ids = conexoes.map((c) => c.id);
+  const connectionIds = connections.map((connection) => connection.id);
 
-  const { error: erroEventos } = await admin
+  const { error: externalEventsError } = await admin
     .from("calendar_external_events")
     .delete()
     .eq("organization_id", org.orgId)
-    .in("connection_id", ids);
-  if (erroEventos) return fail("internal_error", erroEventos.message, 500, { requestId });
+    .in("connection_id", connectionIds);
+  if (externalEventsError) return fail("internal_error", externalEventsError.message, 500, { requestId });
 
-  const { error: erroCalendarios } = await admin
+  const { error: calendarsError } = await admin
     .from("calendar_connection_calendars")
     .delete()
     .eq("organization_id", org.orgId)
-    .in("connection_id", ids);
-  if (erroCalendarios) return fail("internal_error", erroCalendarios.message, 500, { requestId });
+    .in("connection_id", connectionIds);
+  if (calendarsError) return fail("internal_error", calendarsError.message, 500, { requestId });
 
-  const { error: erroConexao } = await admin
+  const { error: connectionError } = await admin
     .from("calendar_connections")
     .update({
       status: "disconnected",
@@ -92,19 +92,19 @@ export async function DELETE(req: NextRequest): Promise<Response> {
       last_sync_error: null,
     })
     .eq("organization_id", org.orgId)
-    .in("id", ids);
-  if (erroConexao) return fail("internal_error", erroConexao.message, 500, { requestId });
+    .in("id", connectionIds);
+  if (connectionError) return fail("internal_error", connectionError.message, 500, { requestId });
 
-  // UMA LINHA POR CONEXÃO, e não uma com `ids[0]`.
-  for (const conexao of conexoes) {
+  // ONE ROW PER CONNECTION, not one row using `ids[0]`.
+  for (const connection of connections) {
     await audit({
       action: "agenda.google.conexao_desconectada",
       organizationId: org.orgId,
       resourceType: "calendar_connections",
-      resourceId: conexao.id,
-      metadata: { user_id: alvo, por: user.id, conta: conexao.account_email },
+      resourceId: connection.id,
+      metadata: { user_id: targetUserId, por: user.id, conta: connection.account_email },
     });
   }
 
-  return ok({ desconectadas: ids.length }, { requestId });
+  return ok({ desconectadas: connectionIds.length }, { requestId });
 }

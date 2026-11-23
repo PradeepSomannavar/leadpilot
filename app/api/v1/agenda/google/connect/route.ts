@@ -1,5 +1,5 @@
 import { requireSupportWrite, authenticatedSessionId } from "@/lib/impersonate/support";
-/** GET /api/v1/agenda/google/connect — começa a conexão da agenda do Google. */
+/** GET /api/v1/agenda/google/connect — starts connecting a Google calendar. */
 
 import { randomBytes } from "node:crypto";
 
@@ -22,8 +22,8 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-/** Os escopos OPCIONAIS que a reconexão desta organização tem de pedir (#2063). */
-async function escoposOpcionaisDaOrganizacao(orgId: string): Promise<string[]> {
+/** OPTIONAL scopes this organization's reconnection must request (#2063). */
+async function optionalScopesForOrganization(orgId: string): Promise<string[]> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.from("organizations").select("settings").eq("id", orgId).maybeSingle();
@@ -35,8 +35,8 @@ async function escoposOpcionaisDaOrganizacao(orgId: string): Promise<string[]> {
   }
 }
 
-/** Volta para a Agenda com um código que a tela sabe traduzir. */
-function voltarComErro(codigo: string, req: NextRequest): NextResponse {
+/** Returns to the Calendar with a code the screen can translate. */
+function returnWithError(code: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/agenda?erro=${codigo}`, base)), req);
 }
@@ -46,19 +46,19 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (supportDenied) return supportDenied;
   const requestId = req.headers.get("x-request-id") ?? undefined;
 
-  const autorizado = await requireRole("agent", { requestId, resource: "calendar_connections" });
-  if (!autorizado.ok) return autorizado.response;
-  const { user, org } = autorizado;
+  const authorization = await requireRole("agent", { requestId, resource: "calendar_connections" });
+  if (!authorization.ok) return authorization.response;
+  const { user, org } = authorization;
 
   const app = await configuracaoDoGoogle(origemLocalDosCabecalhos(req.headers) ?? undefined);
   if (!app) {
-    // Não audita: não houve tentativa de conectar nada, e encher o audit log de
-    // "a instalação não tem chave" é ruído numa tabela que se paga por linha.
-    return voltarComErro("google_nao_configurado", req);
+    // Do not audit: no connection attempt occurred, and filling the audit log
+    // with "the installation has no key" adds noise to a table billed per row.
+    return returnWithError("google_nao_configurado", req);
   }
 
-  // O nonce é gerado AQUI (em vez de deixar `emitirEstado` sortear) porque ele
-  // precisa ser conhecido duas vezes:
+  // Generate the nonce HERE (instead of letting `emitirEstado` choose one)
+  // because it needs to be known twice:
   const nonce = randomBytes(16).toString("base64url");
 
   let state: string;
@@ -68,22 +68,22 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       { segredo: env.INTERNAL_SECRET, agora: new Date(), nonce },
     );
   } catch {
-    // `emitirEstado` recusa segredo curto de propósito: com chave fraca o
-    // retorno do Google não seria verificável, e numa instalação com mais de uma …
+    // `emitirEstado` deliberately rejects short secrets: with a weak key, the
+    // Google callback could not be verified, and in an installation with more than one …
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId: org.orgId,
       metadata: { reason: "segredo_de_state_indisponivel" },
     });
-    return voltarComErro("segredo_indisponivel", req);
+    return returnWithError("segredo_indisponivel", req);
   }
 
-  // `contaSugerida` evita o erro mais comum do fluxo: autorizar com a conta
-  // pessoal que já estava logada no navegador e ver a agenda errada aparecer.
+  // `contaSugerida` avoids the most common flow error: authorizing with the
+  // personal account already signed in to the browser and seeing the wrong calendar.
   const url = montarUrlDeConsentimento(app, {
     state,
     contaSugerida: user.email,
-    escoposOpcionais: await escoposOpcionaisDaOrganizacao(org.orgId),
+    escoposOpcionais: await optionalScopesForOrganization(org.orgId),
   });
 
   await audit({
@@ -92,11 +92,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     metadata: { user_id: user.id },
   });
 
-  const resposta = comIdDaRequisicao(NextResponse.redirect(url), req);
+  const response = comIdDaRequisicao(NextResponse.redirect(url), req);
 
-  // ⚠️ `sameSite: "lax"` É O PONTO DESTE COOKIE, e trocá-lo por "strict" volta a
-  // quebrar o fluxo inteiro.
-  resposta.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
+  // ⚠️ `sameSite: "lax"` IS THE POINT OF THIS COOKIE; changing it to "strict"
+  // breaks the entire flow again.
+  response.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
@@ -104,5 +104,5 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     maxAge: VALIDADE_DO_VINCULO_S,
   });
 
-  return resposta;
+  return response;
 }
