@@ -1,6 +1,6 @@
 ---
 impacto: capacidade_nova
 secao: adicionado
-titulo: O atendente cadastra empresa, pessoa e contato num só passo
+titulo: Human agents can register a company, person, and contact in one step
 ---
-Na página da empresa há um novo botão, "Adicionar pessoa com contato": uma tela só pede nome, cargo, telefone e e-mail, e o sistema cria a pessoa, cria o contato e liga tudo à empresa. Se algo falhar, o que já foi gravado é desfeito. Ao criar uma empresa nova, o próprio diálogo passa ao segundo passo, "Empresa criada — quem fala por ela?", com o mesmo formulário e a opção "Pular por agora"; só depois abre a página da empresa. Erros de telefone e e-mail aparecem com a frase do campo. Criar empresa, pessoa e o vínculo entre elas, antes restritos a Gerente, passam a valer para o Atendente, inclusive pelo botão "Criar pessoa" da tela do contato; apagar empresa, pessoa e vínculo continua só com o Gerente. Crédito: @xofrd.
+The company page has a new "Adicionar pessoa com contato" button. One screen asks for a name, job title, phone number, and email, and the system creates the person and contact and links them to the company. If anything fails, anything already saved is rolled back. When creating a new company, the same dialog advances to a second step, "Empresa criada — quem fala por ela?", with the same form and a "Pular por agora" option. Only then does it open the company page. Phone and email errors show the field's error message. Creating a company, a person, and the link between them was previously restricted to managers and is now available to agents, including via the "Criar pessoa" button on the contact screen. Only managers can still delete companies, people, or links. Credit: @xofrd.

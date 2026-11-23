@@ -1,13 +1,13 @@
 ---
 impacto: capacidade_nova
 secao: adicionado
-titulo: O agente de IA envia o material cadastrado da empresa, como documento, na conversa
+titulo: The AI agent sends registered company materials as documents in conversations
 ---
 
-O agente de IA passa a enviar na conversa um material que a empresa cadastrou (catálogo em PDF, tabela de preços, ficha técnica), quando a conversa pede. O arquivo sai como documento, com o nome que a empresa deu ao material, pelo mesmo caminho das outras mídias: aparece na conversa como as demais mensagens da IA, respeita o ritmo de envio do número e não chega a contato que bloqueou o atendimento.
+The AI agent can now send material registered by the company (a PDF catalog, price table, or data sheet) when the conversation calls for it. The file is sent as a document with the name the company assigned, through the same path as other media. It appears alongside the agent's other messages, respects the sending pace for the number, and is not delivered to contacts who opted out of customer service.
 
-O agente só envia material da própria empresa e da lista dele. Por iniciativa própria, não repete o mesmo material na mesma conversa em 7 dias; se o cliente pedir de novo, reenvia, até 3 vezes em 24 horas. O material é enviado, não lido: ele não entra na base de conhecimento do agente.
+The agent only sends its own company's material from its assigned list. On its own initiative, it won't send the same material twice in the same conversation within 7 days. If the customer asks again, it can resend the material up to 3 times in 24 hours. The material is sent, not read: it does not become part of the agent's knowledge base.
 
-Quem integra pelo MCP ganha a ferramenta `crm_send_material`, que envia um material ativo da empresa numa conversa pelo mesmo caminho. A tela de cadastro de materiais ainda não faz parte desta versão.
+MCP integrations can use the `crm_send_material` tool to send an active company material in a conversation through the same path. The screen for registering materials is not part of this release.
 
-Crédito: @webtecnica, que escreveu o envio do material (#4145).
+Credit: @webtecnica, who implemented material delivery (#4145).

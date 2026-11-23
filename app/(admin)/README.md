@@ -1,17 +1,17 @@
-# Admin routes (super-admin de plataforma)
+# Admin routes (platform super-admin)
 
-> Placeholder. Rotas vivem em `admin.deskcomm.com` (subdomínio dedicado).
+> Placeholder. Routes live at `admin.deskcomm.com` (a dedicated subdomain).
 
-Conteúdo a popular conforme Spec 01 — Plataforma Base:
+Content to add per Spec 01 — Base Platform:
 
-- `/admin/tenants` — listagem cross-tenant + busca
-- `/admin/inbox` — caixa de entrada unificada
-- `/admin/audit` — visualizador de `api_audit_log`
-- `/admin/health` — saúde de WAHA por tenant, alarmes
-- `/admin/onboarding` — wizard de criação de tenant
+- `/admin/tenants` — cross-tenant listing and search
+- `/admin/inbox` — unified inbox
+- `/admin/audit` — `api_audit_log` viewer
+- `/admin/health` — WAHA health per tenant and alerts
+- `/admin/onboarding` — tenant creation wizard
 
-Toda rota nesse grupo exige:
+Every route in this group requires:
 
-1. `is_platform_admin = true` (validado server-side via `getUser()`)
-2. MFA TOTP completado na sessão atual
-3. Toda ação registrada em `api_audit_log` com `acting_as_platform_admin = true`
+1. `is_platform_admin = true` (validated server-side via `getUser()`)
+2. TOTP MFA completed in the current session
+3. Every action logged in `api_audit_log` with `acting_as_platform_admin = true`
