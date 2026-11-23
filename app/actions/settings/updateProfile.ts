@@ -44,7 +44,7 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
       avatar_url: parsed.data.avatar_url ?? null,
     },
   });
-  // #3696: o `getUser` vai para o cache curto; outra sessão da pessoa leria o metadata velho.
+  // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
   invalidarUsuario(authUser.id);
   if (error) {
     // #3747: `auth.updateUser` devolve erro SEM `code` — o mapeador reconhece a

@@ -43,7 +43,7 @@ export type IdentidadeDaConversaoInput = z.infer<typeof entradaSchema>;
 export async function definirIdentidadeDaConversao(
   input: IdentidadeDaConversaoInput,
 ): Promise<ResultadoIdentidadeDaConversao> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
@@ -56,19 +56,19 @@ export async function definirIdentidadeDaConversao(
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  // `settings` é jsonb compartilhado: ler, mesclar e gravar preserva o que não é nosso.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
+  // `settings` is shared jsonb: read, merge, and write to preserve unrelated settings.
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
   const conversions = (settings.conversions ?? {}) as Record<string, unknown>;
   const pageId = entrada.data.page_id || null;
   const wabaId = entrada.data.whatsapp_business_account_id || null;
-  const novo = {
+  const next = {
     ...settings,
     conversions: {
       ...conversions,
@@ -77,7 +77,7 @@ export async function definirIdentidadeDaConversao(
     },
   };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
   await audit({

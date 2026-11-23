@@ -62,8 +62,8 @@ beforeEach(() => {
   mocks.moduloLigado.mockResolvedValue(true);
 });
 
-describe("definirOuvidoriaDaEmpresa — o módulo da instalação", () => {
-  it("⭐ ligar sem o módulo instalado é recusado, e nada é gravado", async () => {
+describe("definirOuvidoriaDaEmpresa — the installation module", () => {
+  it("⭐ rejects enabling without the module installed and writes nothing", async () => {
     mocks.moduloLigado.mockResolvedValue(false);
 
     expect(await definirOuvidoriaDaEmpresa({ ativa: true })).toEqual({
@@ -75,14 +75,14 @@ describe("definirOuvidoriaDaEmpresa — o módulo da instalação", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("desligar sem o módulo instalado segue livre", async () => {
+  it("still allows disabling without the module installed", async () => {
     mocks.moduloLigado.mockResolvedValue(false);
 
     expect(await definirOuvidoriaDaEmpresa({ ativa: false })).toEqual({ ok: true });
     expect(fake.updates).toEqual([{ settings: { crm: { x: 1 }, ouvidoria: { ativa: false } } }]);
   });
 
-  it("ligar com o módulo instalado grava, preservando o resto do settings (controle)", async () => {
+  it("saves the enabled state with the module installed and preserves the other settings (control)", async () => {
     expect(await definirOuvidoriaDaEmpresa({ ativa: true })).toEqual({ ok: true });
     expect(fake.updates).toEqual([{ settings: { crm: { x: 1 }, ouvidoria: { ativa: true } } }]);
     expect(mocks.audit).toHaveBeenCalledWith(

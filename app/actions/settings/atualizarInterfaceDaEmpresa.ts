@@ -49,16 +49,16 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
   // O MENU NUNCA GRAVA A TRAVA DO INBOX (#3012): as duas moram no mesmo campo,
   // e este cartão carrega o `bloquearAteAssumir` da MONTAGEM da página.
   const { bloquearAteAssumir: _doInput, ...menu } = parsed.data;
-  return gravarInterface(activeOrg.orgId, authUser.id, (gravada) => ({
+  return saveInterface(activeOrg.orgId, authUser.id, (saved) => ({
     ...menu,
-    ...(travaGravada(gravada) ? { bloquearAteAssumir: true } : {}),
+    ...(savedLock(saved) ? { bloquearAteAssumir: true } : {}),
   }));
 }
 
 /** Liga e desliga o bloqueio da caixa de mensagem até assumir (#3012), e SÓ ele. */
-export async function atualizarBloqueioAteAssumir(ligado: boolean): Promise<InterfaceDaEmpresaResult> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.boolean().safeParse(ligado);
+export async function atualizarBloqueioAteAssumir(isEnabled: boolean): Promise<InterfaceDaEmpresaResult> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
   const authUser = await loadAuthUser();
@@ -71,20 +71,20 @@ export async function atualizarBloqueioAteAssumir(ligado: boolean): Promise<Inte
   }
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  return gravarInterface(activeOrg.orgId, authUser.id, (gravada) => {
-    const { bloquearAteAssumir: _anterior, ...menu } = lerInterface(gravada).settings;
+  return saveInterface(activeOrg.orgId, authUser.id, (saved) => {
+    const { bloquearAteAssumir: _previous, ...menu } = lerInterface(saved).settings;
     return entrada.data ? { ...menu, bloquearAteAssumir: true } : menu;
   });
 }
 
-function travaGravada(raw: unknown): boolean {
+function savedLock(raw: unknown): boolean {
   return typeof raw === "object" && raw !== null && (raw as Record<string, unknown>).bloquearAteAssumir === true;
 }
 
-async function gravarInterface(
+async function saveInterface(
   orgId: string,
   actorUserId: string,
-  mesclar: (gravada: unknown) => InterfaceSettings,
+  merge: (saved: unknown) => InterfaceSettings,
 ): Promise<InterfaceDaEmpresaResult> {
   /**
    * A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — pelo mesmo motivo medido
@@ -98,20 +98,20 @@ async function gravarInterface(
 
   // Ler antes de gravar: a coluna é dividida entre o menu e a trava do Inbox, e
   // cada cartão só pode trocar a SUA parte. …
-  const { data: atual, error: erroLeitura } = await supabase
+  const { data: current, error: readError } = await supabase
     .from("organizations")
     .select("interface_settings")
     .eq("id", orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "internal_error" };
-  const novo = mesclar(atual?.interface_settings);
+  if (readError) return { ok: false, error: "internal_error" };
+  const next = merge(current?.interface_settings);
 
   // #3696: `interface_settings` da empresa viaja DENTRO do snapshot de
   // permissões de CADA membro (o menu lateral inteiro sai dele) — e o cache …
   invalidarOrg(orgId);
   const { error } = await supabase
     .from("organizations")
-    .update({ interface_settings: novo })
+    .update({ interface_settings: next })
     .eq("id", orgId);
   if (error) return { ok: false, error: "internal_error" };
   invalidarOrg(orgId);
@@ -125,7 +125,7 @@ async function gravarInterface(
     requestId,
     ip,
     userAgent,
-    metadata: { fields_changed: ["interface_settings"], interface_settings: novo },
+    metadata: { fields_changed: ["interface_settings"], interface_settings: next },
   });
 
   // Mesmo evento que `updateTenant` publica: quem escuta "a empresa mudou" não

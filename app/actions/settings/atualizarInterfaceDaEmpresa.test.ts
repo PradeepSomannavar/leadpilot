@@ -58,22 +58,22 @@ beforeEach(() => {
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });
 });
 
-describe("atualizarInterfaceDaEmpresa (cartão Menu)", () => {
-  it("trocar o menu mantém a trava que já está gravada", async () => {
+describe("atualizarInterfaceDaEmpresa (Menu card)", () => {
+  it("changing the menu preserves the saved lock", async () => {
     const updates = adminCom({ preset: "completa", bloquearAteAssumir: true });
     expect(await atualizarInterfaceDaEmpresa({ preset: "simplificada" })).toEqual({ ok: true });
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada", bloquearAteAssumir: true } }]);
   });
 
-  it("o `true` velho da montagem não religa a trava desligada depois", async () => {
+  it("a stale `true` from mount does not re-enable a lock disabled later", async () => {
     const updates = adminCom({ preset: "completa" });
     await atualizarInterfaceDaEmpresa({ preset: "simplificada", bloquearAteAssumir: true });
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
   });
 });
 
-describe("atualizarBloqueioAteAssumir (cartão Inbox)", () => {
-  it("ligar a trava preserva os destinos gravados depois da montagem", async () => {
+describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
+  it("enabling the lock preserves destinations saved after mount", async () => {
     const updates = adminCom({ preset: "completa", destinos: ["/app/inbox"] });
     expect(await atualizarBloqueioAteAssumir(true)).toEqual({ ok: true });
     expect(updates).toEqual([
@@ -81,20 +81,20 @@ describe("atualizarBloqueioAteAssumir (cartão Inbox)", () => {
     ]);
   });
 
-  it("desligar remove a chave e deixa o menu como está", async () => {
+  it("disabling the lock removes the key and leaves the menu unchanged", async () => {
     const updates = adminCom({ preset: "simplificada", bloquearAteAssumir: true });
     await atualizarBloqueioAteAssumir(false);
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
   });
 
-  it("entrada que não é booleano é recusada antes de qualquer leitura", async () => {
+  it("rejects non-boolean input before reading anything", async () => {
     expect(await atualizarBloqueioAteAssumir("true" as never)).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 });
 
-describe("as duas chaves do mesmo campo (#3012 × #3179)", () => {
-  it("ligar a trava no cartão Inbox não apaga os campos de compra", async () => {
+describe("two keys sharing one field (#3012 × #3179)", () => {
+  it("enabling the lock in the Inbox card does not clear purchase fields", async () => {
     const updates = adminCom({ preset: "completa", compras_campos: ["destino"] });
     await atualizarBloqueioAteAssumir(true);
     expect(updates).toEqual([
@@ -102,7 +102,7 @@ describe("as duas chaves do mesmo campo (#3012 × #3179)", () => {
     ]);
   });
 
-  it("salvar os campos de compra no cartão Menu não apaga a trava", async () => {
+  it("saving purchase fields in the Menu card does not clear the lock", async () => {
     const updates = adminCom({ preset: "completa", bloquearAteAssumir: true });
     await atualizarInterfaceDaEmpresa({ preset: "completa", compras_campos: ["destino", "hospedagem"] });
     expect(updates).toEqual([
@@ -116,7 +116,7 @@ describe("as duas chaves do mesmo campo (#3012 × #3179)", () => {
     ]);
   });
 
-  it("a interface combinada carrega as duas chaves da empresa", () => {
+  it("the combined interface contains both company keys", () => {
     const daEmpresa = { preset: "completa", compras_campos: ["destino"], bloquearAteAssumir: true };
     expect(combinarInterfaces(daEmpresa, null)).toMatchObject({
       compras_campos: ["destino"],

@@ -16,7 +16,7 @@ import {
 } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Códigos, e não frases: a tela traduz. */
+/** Codes, not sentences: the screen translates them. */
 export type ErroTelaBloqueada =
   | "invalido"
   | "sessao"
@@ -30,9 +30,9 @@ export type RespostaTelaBloqueada =
   | { ok: true; valor: ConteudoNaTelaBloqueada; mudou: boolean }
   | { ok: false; erro: ErroTelaBloqueada };
 
-export async function definirConteudoNaTelaBloqueada(valor: ConteudoNaTelaBloqueada): Promise<RespostaTelaBloqueada> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = conteudoNaTelaBloqueadaWriteSchema.safeParse(valor);
+export async function definirConteudoNaTelaBloqueada(value: ConteudoNaTelaBloqueada): Promise<RespostaTelaBloqueada> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = conteudoNaTelaBloqueadaWriteSchema.safeParse(value);
   if (!entrada.success) return { ok: false, erro: "invalido" };
 
   const user = await loadAuthUser();
@@ -44,20 +44,20 @@ export async function definirConteudoNaTelaBloqueada(valor: ConteudoNaTelaBloque
   if (await mfaEmDivida()) return { ok: false, erro: "mfa" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, erro: "falha" };
+  if (readError) return { ok: false, erro: "falha" };
 
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const anterior = conteudoNaTelaBloqueada(settings);
-  if (anterior === entrada.data) return { ok: true, valor: anterior, mudou: false };
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
+  const previous = conteudoNaTelaBloqueada(settings);
+  if (previous === entrada.data) return { ok: true, valor: previous, mudou: false };
 
-  const notificacoes = (settings.notificacoes ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, notificacoes: { ...notificacoes, conteudo_na_tela_bloqueada: entrada.data } };
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const notifications = (settings.notificacoes ?? {}) as Record<string, unknown>;
+  const next = { ...settings, notificacoes: { ...notifications, conteudo_na_tela_bloqueada: entrada.data } };
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, erro: "falha" };
 
   await audit({
@@ -66,7 +66,7 @@ export async function definirConteudoNaTelaBloqueada(valor: ConteudoNaTelaBloque
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    metadata: { anterior, novo: entrada.data },
+    metadata: { anterior: previous, novo: entrada.data },
   });
 
   revalidatePath("/app/settings/notifications");

@@ -1,6 +1,6 @@
 "use server";
 
-/** Quem pode revelar o texto de uma mensagem apagada pelo contato (#4500). */
+/** Who can reveal the text of a message deleted by the contact (#4500). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -30,10 +30,10 @@ export type ResultadoDosPerfisDoTextoRetido =
     };
 
 export async function definirPerfisDoTextoRetido(
-  perfis: unknown,
+  roles: unknown,
 ): Promise<ResultadoDosPerfisDoTextoRetido> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.array(z.enum(["viewer", "agent", "manager", "admin"])).safeParse(perfis);
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.array(z.enum(["viewer", "agent", "manager", "admin"])).safeParse(roles);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
   const user = await loadAuthUser();
@@ -41,40 +41,40 @@ export async function definirPerfisDoTextoRetido(
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  // Conceder acesso a conteúdo retido é decisão de ADMINISTRADOR — a mesma porta
-  // da tela (`settings/tenant`), e não a de manager que monta automação.
+  // Granting access to retained content is an ADMIN decision, matching the
+  // screen (`settings/tenant`), not the manager role used to configure automation.
   if (ROLE_RANK[org.role] < ROLE_RANK.admin) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  // Ordem canônica e sem repetição: a tela manda o que foi marcado, e o gravado
-  // não depende da ordem dos cliques.
-  const marcados = new Set<string>(entrada.data);
-  const escolhidos = PERFIS_AUTORIZAVEIS.filter((papel) => marcados.has(papel));
+  // Canonical order with no duplicates: the screen sends the selected roles,
+  // and what is saved does not depend on the order of clicks.
+  const selected = new Set<string>(entrada.data);
+  const chosen = PERFIS_AUTORIZAVEIS.filter((role) => selected.has(role));
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
-  const antes = perfisDoTextoRetido(settings);
-  const novo = { ...settings, [CHAVE_DO_TEXTO_RETIDO]: blocoDoTextoRetido(escolhidos) };
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
+  const before = perfisDoTextoRetido(settings);
+  const next = { ...settings, [CHAVE_DO_TEXTO_RETIDO]: blocoDoTextoRetido(chosen) };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
-  // A mudança da LISTA também é auditada: "quem autorizou que este conteúdo
-  // pudesse ser revelado?" é a pergunta que a trilha tem de responder.
+  // Changes to the LIST are audited too: the trail must answer
+  // "Who authorized this content to be revealed?"
   await audit({
     action: "settings.retained_text_profiles_updated",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    metadata: { de: antes, para: escolhidos },
+    metadata: { de: before, para: chosen },
   });
 
   revalidatePath("/app/settings/tenant");

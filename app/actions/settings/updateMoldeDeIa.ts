@@ -19,41 +19,41 @@ export type UpdateMoldeDeIaResult =
   | RecusaDeEscritaDeAdmin;
 
 /**
- * Escolhe a empresa cuja IA as empresas NOVAS copiam ao nascer
- * (`platform_settings.molde_de_ia_org_id`, migration 9096) — ou nenhuma.
+ * Selects which company's AI settings NEW companies copy when created
+ * (`platform_settings.molde_de_ia_org_id`, migration 9096), or selects none.
  */
 const entradaSchema = z.object({
   molde_de_ia_org_id: z.string().uuid().nullable(),
 });
 
 export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Promise<UpdateMoldeDeIaResult> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
-  const { user } = escrita.ctx;
+  const writeAccess = await escritaDeAdminOuRecusa();
+  if (!writeAccess.ok) return writeAccess;
+  const { user } = writeAccess.ctx;
 
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
-  const moldeId = parsed.data.molde_de_ia_org_id;
+  const templateId = parsed.data.molde_de_ia_org_id;
 
   const admin = createAdminClient();
 
-  let resumo: ResumoDoMolde | null = null;
-  if (moldeId) {
+  let summary: ResumoDoMolde | null = null;
+  if (templateId) {
     const { data: org, error } = await admin
       .from("organizations")
       .select("id, status")
-      .eq("id", moldeId)
+      .eq("id", templateId)
       .maybeSingle();
     if (error) return { ok: false, error: "write_failed" };
     if (!org || !ehOperante((org as { status: string | null }).status)) {
       return { ok: false, error: "molde_invalido" };
     }
-    resumo = await resumoDoMoldeNoBanco(admin, moldeId);
+    summary = await resumoDoMoldeNoBanco(admin, templateId);
   }
 
-  const anterior = await lerMoldeDeIa(admin);
+  const previous = await lerMoldeDeIa(admin);
 
-  if (!(await gravarMoldeDeIa(admin, moldeId, user.id))) {
+  if (!(await gravarMoldeDeIa(admin, templateId, user.id))) {
     return { ok: false, error: "write_failed" };
   }
 
@@ -63,12 +63,12 @@ export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Pro
     actorUserId: user.id,
     resourceType: "platform_settings",
     metadata: {
-      // `undefined` = não deu para ler o anterior; a linha diz isso em vez de
-      // afirmar "não havia molde".
-      de: anterior === undefined ? "nao_lido" : anterior,
-      para: moldeId,
-      funcoes: resumo?.funcoes ?? 0,
-      padrao: resumo?.padrao ?? null,
+      // `undefined` means the previous value could not be read; the entry says
+      // so rather than claiming "there was no template."
+      de: previous === undefined ? "nao_lido" : previous,
+      para: templateId,
+      funcoes: summary?.funcoes ?? 0,
+      padrao: summary?.padrao ?? null,
     },
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),
@@ -76,5 +76,5 @@ export async function updateMoldeDeIa(input: z.infer<typeof entradaSchema>): Pro
   });
 
   revalidatePath("/admin/sistema");
-  return { ok: true, resumo };
+  return { ok: true, resumo: summary };
 }

@@ -1,6 +1,6 @@
 "use server";
 
-/** LIGAR/DESLIGAR O MÓDULO DE OUVIDORIA DA EMPRESA (#3611, fatia 1). */
+/** ENABLE OR DISABLE THE COMPANY'S OMBUDSMAN MODULE (#3611, slice 1). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -13,9 +13,9 @@ import { logger } from "@/lib/logger";
 import { OUVIDORIA_CHAVE } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const ativacaoSchema = z.strictObject({ ativa: z.boolean() });
+const activationSchema = z.strictObject({ ativa: z.boolean() });
 
-export type OuvidoriaInput = z.infer<typeof ativacaoSchema>;
+export type OuvidoriaInput = z.infer<typeof activationSchema>;
 
 export type ResultadoDaOuvidoria =
   | { ok: true }
@@ -27,9 +27,9 @@ export type ResultadoDaOuvidoria =
 export async function definirOuvidoriaDaEmpresa(
   entrada: OuvidoriaInput,
 ): Promise<ResultadoDaOuvidoria> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const lido = ativacaoSchema.safeParse(entrada);
-  if (!lido.success) return { ok: false, error: "validation_failed" };
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const parsed = activationSchema.safeParse(entrada);
+  if (!parsed.success) return { ok: false, error: "validation_failed" };
 
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
@@ -40,29 +40,29 @@ export async function definirOuvidoriaDaEmpresa(
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  if (lido.data.ativa && !(await moduloLigado(admin, "ouvidoria"))) {
+  if (parsed.data.ativa && !(await moduloLigado(admin, "ouvidoria"))) {
     return { ok: false, error: "modulo_nao_instalado" };
   }
 
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  const settings = ((atual as { settings?: unknown } | null)?.settings ?? {}) as Record<
+  const settings = ((current as { settings?: unknown } | null)?.settings ?? {}) as Record<
     string,
     unknown
   >;
-  const novo = {
+  const next = {
     ...settings,
-    [OUVIDORIA_CHAVE]: { ativa: lido.data.ativa },
+    [OUVIDORIA_CHAVE]: { ativa: parsed.data.ativa },
   };
 
   const { error } = await admin
     .from("organizations")
-    .update({ settings: novo })
+    .update({ settings: next })
     .eq("id", org.orgId);
   if (error) {
     logger.error("[ouvidoria] a gravação da ativação falhou", {
@@ -78,11 +78,11 @@ export async function definirOuvidoriaDaEmpresa(
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    metadata: { ativa: lido.data.ativa },
+    metadata: { ativa: parsed.data.ativa },
   });
 
-  // `/app` lê a chave pelo `ActiveOrg` que o layout monta: sem invalidar, a tela
-  // continuaria com a decisão antiga até um recarregamento completo.
+  // `/app` reads the key from the `ActiveOrg` built by the layout: without invalidation,
+  // the screen would keep the old choice until a full reload.
   revalidatePath("/app", "layout");
   return { ok: true };
 }

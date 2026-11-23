@@ -8,8 +8,8 @@ import { audit } from "@/lib/audit";
 import { esquecerDispositivosConfiaveis as esquecer } from "@/lib/auth/dispositivo-confiavel";
 
 /**
- * "Esquecer todos os dispositivos": o próximo login em qualquer navegador volta
- * a pedir o código.
+ * "Forget all devices": the next login in any browser will ask for
+ * the code again.
  */
 export async function esquecerDispositivosConfiaveis(): Promise<{ ok: boolean }> {
   const supabase = await createClient();

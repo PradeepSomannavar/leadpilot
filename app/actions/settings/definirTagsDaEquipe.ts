@@ -13,10 +13,10 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Teto da lista — o mesmo da lista interna. */
-const TETO_DE_TAGS = 50;
+const MAX_TAGS = 50;
 
 const entradaSchema = z.object({
-  tags: z.array(z.string().max(TAMANHO_MAXIMO_DA_TAG)).max(TETO_DE_TAGS),
+  tags: z.array(z.string().max(TAMANHO_MAXIMO_DA_TAG)).max(MAX_TAGS),
 });
 
 export type ResultadoTagsDaEquipe =
@@ -35,7 +35,7 @@ export type ResultadoTagsDaEquipe =
 export async function definirTagsDaEquipe(
   input: z.infer<typeof entradaSchema>,
 ): Promise<ResultadoTagsDaEquipe> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
   const entrada = entradaSchema.safeParse(input);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
@@ -53,26 +53,26 @@ export async function definirTagsDaEquipe(
   const tags = normalizarTags(entrada.data.tags);
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) {
+  if (readError) {
     logger.error("[tags-da-equipe] leitura da organização falhou", {
       organization_id: org.orgId,
-      code: erroLeitura.code,
-      error: erroLeitura.message,
+      code: readError.code,
+      error: readError.message,
     });
     return { ok: false, error: "erro_ao_gravar" };
   }
 
-  // `settings` é jsonb compartilhado: ler, mesclar e gravar preserva o que não é nosso.
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
+  // `settings` is shared jsonb: read, merge, and write to preserve unrelated settings.
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
   const crm = (settings.crm ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, crm: { ...crm, team_contact_tags: tags } };
+  const next = { ...settings, crm: { ...crm, team_contact_tags: tags } };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) {
     logger.error("[tags-da-equipe] gravação falhou", {
       organization_id: org.orgId,

@@ -21,7 +21,7 @@ export type RespostaDaEscolhaDaCamada =
 export async function definirCamadaDatasDosNegocios(
   entrada: EscolhaDaCamada,
 ): Promise<RespostaDaEscolhaDaCamada> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
   const parsed = escolhaDaCamadaSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 

@@ -29,10 +29,10 @@ export type ResultadoTelefoneDeFichaVazia =
     };
 
 export async function definirTelefoneDeFichaVazia(
-  ligar: boolean,
+  enable: boolean,
 ): Promise<ResultadoTelefoneDeFichaVazia> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.boolean().safeParse(ligar);
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.boolean().safeParse(enable);
   if (!entrada.success) return { ok: false, error: "validation_failed" };
 
   const user = await loadAuthUser();
@@ -44,18 +44,18 @@ export async function definirTelefoneDeFichaVazia(
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  const settings = (atual?.settings ?? {}) as Record<string, unknown>;
+  const settings = (current?.settings ?? {}) as Record<string, unknown>;
   const crm = (settings.crm ?? {}) as Record<string, unknown>;
-  const novo = { ...settings, crm: { ...crm, telefone_de_ficha_vazia: entrada.data } };
+  const next = { ...settings, crm: { ...crm, telefone_de_ficha_vazia: entrada.data } };
 
-  const { error } = await admin.from("organizations").update({ settings: novo }).eq("id", org.orgId);
+  const { error } = await admin.from("organizations").update({ settings: next }).eq("id", org.orgId);
   if (error) {
     logger.error("[telefone-de-ficha-vazia] a gravação da opção falhou", {
       organization_id: org.orgId,

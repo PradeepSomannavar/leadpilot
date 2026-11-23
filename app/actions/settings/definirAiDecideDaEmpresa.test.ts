@@ -23,7 +23,7 @@ import { definirAiDecideDaEmpresa } from "./definirAiDecideDaEmpresa";
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG_DA_SESSAO = "11111111-1111-4111-8111-111111111111";
 
-/** O `settings` que já estava gravado: tem de sobreviver à troca da chave. */
+/** Previously saved `settings` must survive a change to the key. */
 const SETTINGS_ATUAL = {
   branding: { accent_hex: "#123456" },
   automacoes: { outra_chave: 7 },
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 describe("definirAiDecideDaEmpresa", () => {
-  it.each(["viewer", "agent"])("%s é recusado e nada é gravado", async (role) => {
+  it.each(["viewer", "agent"])("rejects %s and writes nothing", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG_DA_SESSAO, role });
 
     expect(await definirAiDecideDaEmpresa(false)).toEqual({ ok: false, error: "forbidden_role" });
@@ -76,12 +76,12 @@ describe("definirAiDecideDaEmpresa", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("entrada que não é booleano é recusada antes de qualquer leitura", async () => {
+  it("rejects non-boolean input before reading anything", async () => {
     expect(await definirAiDecideDaEmpresa("false" as never)).toEqual({ ok: false, error: "validation_failed" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
   });
 
-  it("manager grava no org DA SESSÃO, preservando as outras chaves nos dois níveis", async () => {
+  it("a manager writes to the SESSION'S organization and preserves other keys at both levels", async () => {
     expect(await definirAiDecideDaEmpresa(false)).toEqual({ ok: true });
 
     expect(fake.gravado.leituras).toEqual([ORG_DA_SESSAO]);
@@ -98,7 +98,7 @@ describe("definirAiDecideDaEmpresa", () => {
     ]);
   });
 
-  it("a troca entra no audit log, com o valor gravado", async () => {
+  it("the audit log records the change with the saved value", async () => {
     await definirAiDecideDaEmpresa(true);
 
     expect(mocks.audit).toHaveBeenCalledTimes(1);

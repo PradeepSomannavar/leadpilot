@@ -14,13 +14,13 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
-/** O que a RPC devolve. Validado: é o corpo que a tela mostra ao usuário. */
-const resultadoSchema = z.object({
+/** The RPC response, validated because the screen displays its body to the user. */
+const resultSchema = z.object({
   ligado: z.boolean(),
   mudou: z.boolean(),
 });
 
-export type ResultadoAgendaDosColegas = z.infer<typeof resultadoSchema>;
+export type ResultadoAgendaDosColegas = z.infer<typeof resultSchema>;
 
 /**
  * Códigos, e não frases: a tela traduz (pt-BR/es). Uma frase pronta aqui
@@ -40,10 +40,10 @@ export type RespostaAgendaDosColegas =
   | { ok: false; erro: ErroAgendaDosColegas };
 
 export async function definirAgendaDosColegas(
-  ligado: boolean,
+  isEnabled: boolean,
 ): Promise<RespostaAgendaDosColegas> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const entrada = z.boolean().safeParse(ligado);
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const entrada = z.boolean().safeParse(isEnabled);
   if (!entrada.success) return { ok: false, erro: "falha" };
 
   const user = await loadAuthUser();
@@ -78,27 +78,27 @@ export async function definirAgendaDosColegas(
     return { ok: false, erro: "falha" };
   }
 
-  const resultado = resultadoSchema.safeParse(data);
-  if (!resultado.success) {
+  const result = resultSchema.safeParse(data);
+  if (!result.success) {
     logger.error("[agenda-dos-colegas] a RPC devolveu um corpo inesperado", {
       organization_id: org.orgId,
     });
     return { ok: false, erro: "falha" };
   }
 
-  if (resultado.data.mudou) {
+  if (result.data.mudou) {
     await audit({
       action: "agenda.colegas_podem_mexer_alterado",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "organization",
       resourceId: org.orgId,
-      metadata: resultado.data,
+      metadata: result.data,
     });
   }
 
   // O layout monta o `ActiveOrg` que as telas leem; sem invalidar, a mudança só
   // apareceria no próximo recarregamento completo.
   revalidatePath("/app", "layout");
-  return { ok: true, ...resultado.data };
+  return { ok: true, ...result.data };
 }

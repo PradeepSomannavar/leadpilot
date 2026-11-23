@@ -1,6 +1,6 @@
 "use server";
 
-/** LIGAR OU DESLIGAR A ENTRADA AUTOMÁTICA NO FUNIL (#3603, fatia 1). */
+/** ENABLE OR DISABLE AUTOMATIC PIPELINE ENTRY (#3603, slice 1). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -32,41 +32,41 @@ export type ResultadoDaEntradaAutomatica =
 export async function definirEntradaAutomaticaNoFunil(
   entrada: EntradaAutomaticaNoFunilInput,
 ): Promise<ResultadoDaEntradaAutomatica> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
-  const lido = entradaSchema.safeParse(entrada);
-  if (!lido.success) return { ok: false, error: "validation_failed" };
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const parsed = entradaSchema.safeParse(entrada);
+  if (!parsed.success) return { ok: false, error: "validation_failed" };
 
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  // Manager+ é quem monta a regra de entrada do funil — a mesma régua das demais
-  // preferências comerciais da empresa.
+  // Managers and above configure the pipeline entry rule, as they do for the
+  // company's other sales preferences.
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: current, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) return { ok: false, error: "erro_ao_gravar" };
+  if (readError) return { ok: false, error: "erro_ao_gravar" };
 
-  const settings = ((atual as { settings?: unknown } | null)?.settings ?? {}) as Record<
+  const settings = ((current as { settings?: unknown } | null)?.settings ?? {}) as Record<
     string,
     unknown
   >;
-  const novo = {
+  const next = {
     ...settings,
-    [ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE]: { ativa: lido.data.ativa },
+    [ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE]: { ativa: parsed.data.ativa },
   };
 
   const { error } = await admin
     .from("organizations")
-    .update({ settings: novo })
+    .update({ settings: next })
     .eq("id", org.orgId);
   if (error) {
     logger.error("[entrada-automatica] a gravação da preferência falhou", {
@@ -82,11 +82,11 @@ export async function definirEntradaAutomaticaNoFunil(
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    metadata: { ativa: lido.data.ativa },
+    metadata: { ativa: parsed.data.ativa },
   });
 
-  // Configurações lê a chave pelo `ActiveOrg` que o layout monta: sem invalidar,
-  // a tela continuaria mostrando a escolha antiga até um recarregamento completo.
+  // Settings reads the key from the `ActiveOrg` built by the layout: without invalidation,
+  // the screen would keep showing the old choice until a full reload.
   revalidatePath("/app", "layout");
   return { ok: true };
 }
