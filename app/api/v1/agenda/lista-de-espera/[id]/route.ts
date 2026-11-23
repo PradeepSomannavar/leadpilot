@@ -1,4 +1,4 @@
-/** LISTA DE ESPERA — a resposta da pessoa à oferta, registrada pela equipe. */
+/** WAITLIST — the person's response to the offer, recorded by the team. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({ acao: z.enum(["aceitar", "recusar", "sair"]) });
+const bodySchema = z.strictObject({ acao: z.enum(["aceitar", "recusar", "sair"]) });
 
 const FRASE_DA_RECUSA: Record<string, string> = {
   sem_oferta: "This person has no open offer.",
@@ -37,44 +37,44 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   if (!(await moduloLigado(admin, "lista_de_espera"))) return fail("not_found", "Not found.", 404, { requestId });
 
   const { id } = await context.params;
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!z.uuid().safeParse(id).success || !corpo.success) {
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!z.uuid().safeParse(id).success || !body.success) {
     return fail("validation_failed", "Invalid request.", 422, { requestId });
   }
 
   const organizationId = authz.org.orgId;
   const porta = portaSupabase(admin);
   const entrada = { organizationId, esperaId: id, agora: new Date() };
-  const { acao } = corpo.data;
+  const { acao: action } = body.data;
 
   try {
-    if (acao === "aceitar") {
+    if (action === "aceitar") {
       const supabase = await createClient();
-      const resultado = await aceitarEncaixe(porta, entrada, async (compromissoId) => {
+      const result = await aceitarEncaixe(porta, entrada, async (appointmentId) => {
         try {
           await alterarAgendamentoHandler(
             supabase,
             { organization_id: organizationId, actor: { type: "user", id: authz.user.id, role: authz.org.role }, requestId },
-            { id: compromissoId, status: "confirmed" },
+            { id: appointmentId, status: "confirmed" },
           );
           return true;
-        } catch (erro) {
-          // Compromisso cancelado ou alterado na corrida: a vaga foi perdida.
-          if (erro instanceof ApiError && (erro.status === 409 || erro.status === 422)) return false;
-          throw erro;
+        } catch (operationError) {
+          // Appointment canceled or changed during the race: the slot was lost.
+          if (operationError instanceof ApiError && (operationError.status === 409 || operationError.status === 422)) return false;
+          throw operationError;
         }
       });
-      if (!resultado.aceito) {
-        return fail("conflict", FRASE_DA_RECUSA[resultado.motivo] ?? "Offer unavailable.", 409, { requestId });
+      if (!result.aceito) {
+        return fail("conflict", FRASE_DA_RECUSA[result.motivo] ?? "Offer unavailable.", 409, { requestId });
       }
-    } else if (acao === "recusar") {
+    } else if (action === "recusar") {
       await recusarEncaixe(porta, { ...entrada, definitivo: false });
     } else {
       await recusarEncaixe(porta, { ...entrada, definitivo: true });
     }
-  } catch (erro) {
-    if (erro instanceof ApiError) return fail(erro.code, erro.message, erro.status, { requestId });
-    throw erro;
+  } catch (operationError) {
+    if (operationError instanceof ApiError) return fail(operationError.code, operationError.message, operationError.status, { requestId });
+    throw operationError;
   }
 
   void audit({
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     requestId,
     resourceType: "calendar_waitlist",
     resourceId: id,
-    metadata: { acao },
+    metadata: { acao: action },
   });
-  return ok({ id, acao }, { requestId });
+  return ok({ id, acao: action }, { requestId });
 }
