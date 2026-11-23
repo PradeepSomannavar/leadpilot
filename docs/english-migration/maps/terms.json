@@ -134,5 +134,14 @@
   "veredito": "verdict",
   "veto": "veto",
   "vitrine (demonstração)": "showcase",
-  "volta (de provedor externo)": "return"
+  "volta (de provedor externo)": "return",
+  "âncora (evidência de pontuação)": "anchor",
+  "aviso de agendamento": "appointment notice",
+  "aviso de caso": "case notice",
+  "base legal": "legal basis",
+  "compromisso de retorno (agenda)": "return visit",
+  "em voo (risco do negócio)": "in flight",
+  "fora da fila (lista de espera)": "removed from waitlist",
+  "leitura do provedor (cobrança)": "provider read",
+  "passagem ao cliente (roteador)": "customer handoff message"
 }
