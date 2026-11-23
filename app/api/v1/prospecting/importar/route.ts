@@ -20,12 +20,12 @@ import { importarPlanilha, previaDaPlanilha } from "@/lib/prospecting/store";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
-/** Quantas recusadas voltam na resposta; o total vai à parte. */
-const MAX_RECUSADAS_NA_RESPOSTA = 100;
+/** Number of rejected rows returned in the response; the total is separate. */
+const MAX_REJECTIONS_IN_RESPONSE = 100;
 
 /**
- * POST /api/v1/prospecting/importar — cria uma campanha em rascunho a partir de uma planilha
- * (.csv ou .xlsx) do operador. Multipart, por isso fora da união JSON de `/api/v1/prospecting`.
+ * POST /api/v1/prospecting/importar — creates a draft campaign from an operator's
+ * spreadsheet (.csv or .xlsx). Uses multipart, so it is outside the JSON union for `/api/v1/prospecting`.
  */
 export async function POST(req: NextRequest) {
   const support = await requireSupportWrite();
@@ -38,24 +38,25 @@ export async function POST(req: NextRequest) {
     scope: "mcp:write",
   });
   if (!auth.ok) return auth.response;
-  // A cerca da casa (`rotas-bearer-aplicam-teto-de-escrita`) exige o teto em toda rota com
-  // `resolveAuthDual`; aqui o token é recusado logo abaixo, mas o teto vem antes, como nas irmãs.
-  const teto = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
-  if (teto) return teto;
+  // The repository guard (`rotas-bearer-aplicam-teto-de-escrita`) requires a limit
+  // on every route using `resolveAuthDual`. Tokens are rejected below, but apply
+  // the limit first, as in the sibling routes.
+  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  if (limitResponse) return limitResponse;
   if (auth.via === "token")
     return fail("forbidden", "Importing a spreadsheet requires the screen.", 403, { requestId, headers });
   const org = auth.organizationId;
 
-  // A folga cobre o envelope multipart e os campos de texto além do arquivo.
-  const corpo = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  // The extra allowance covers the multipart envelope and text fields in addition to the file.
+  const limitedBody = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
     acimaDoTeto: "File too large (2 MB maximum).",
   });
-  if (!corpo.ok) return corpo.response;
+  if (!limitedBody.ok) return limitedBody.response;
   let form: FormData;
   try {
-    form = await corpo.corpo.formData();
+    form = await limitedBody.corpo.formData();
   } catch {
     return fail("validation_failed", "Submit the form with the spreadsheet file.", 422, {
       requestId,
@@ -73,17 +74,17 @@ export async function POST(req: NextRequest) {
       requestId,
       headers,
     });
-  // O arquivo é conferido sem a folga do envelope.
+  // Check the file size without the multipart-envelope allowance.
   if (file.size > IMPORT_MAX_BYTES)
     return fail("validation_failed", "File too large (2 MB maximum).", 422, {
       requestId,
       headers,
     });
 
-  const texto: Record<string, FormDataEntryValue> = {};
-  for (const [chave, valor] of form.entries()) if (chave !== "file") texto[chave] = valor;
-  const campos = importarPlanilhaCamposSchema.safeParse(texto);
-  if (!campos.success)
+  const textFields: Record<string, FormDataEntryValue> = {};
+  for (const [key, value] of form.entries()) if (key !== "file") textFields[key] = value;
+  const fields = importarPlanilhaCamposSchema.safeParse(textFields);
+  if (!fields.success)
     return fail(
       "validation_failed",
       "Check the fields: campaign name, audience or segment and where the list came from.",
@@ -91,20 +92,20 @@ export async function POST(req: NextRequest) {
       { requestId, headers },
     );
 
-  const lido = await parseImportFile(await file.arrayBuffer(), file.name, {
+  const parsedFile = await parseImportFile(await file.arrayBuffer(), file.name, {
     maxLinhas: PLANILHA_MAX_LINHAS,
   });
-  if (!lido.ok) return fail("validation_failed", lido.error, 422, { requestId, headers });
-  const planilha = lerPlanilhaDeProspeccao(lido.sheet);
-  if ("erro" in planilha)
-    return fail("validation_failed", planilha.erro, 422, { requestId, headers });
-  // A CLASSIFICAÇÃO ACONTECE ANTES DE QUALQUER ESCRITA. Aqui, e de novo dentro do lock da
-  // importação:
+  if (!parsedFile.ok) return fail("validation_failed", parsedFile.error, 422, { requestId, headers });
+  const spreadsheet = lerPlanilhaDeProspeccao(parsedFile.sheet);
+  if ("erro" in spreadsheet)
+    return fail("validation_failed", spreadsheet.erro, 422, { requestId, headers });
+  // CLASSIFICATION HAPPENS BEFORE ANY WRITES, both here and again inside the
+  // import lock.
   const pool = getRequestPool();
-  const { request_id, previa: somentePrevia, ...resto } = campos.data;
+  const { request_id, previa: previewOnly, ...remainingFields } = fields.data;
   let previa: PreviaDaImportacao;
   try {
-    previa = await previaDaPlanilha(pool, org, planilha);
+    previa = await previaDaPlanilha(pool, org, spreadsheet);
   } catch {
     return fail(
       "prospecting_unavailable",
@@ -113,19 +114,19 @@ export async function POST(req: NextRequest) {
       { requestId, headers },
     );
   }
-  const recusadas = previa.fora.slice(0, MAX_RECUSADAS_NA_RESPOSTA);
+  const rejectedRows = previa.fora.slice(0, MAX_REJECTIONS_IN_RESPONSE);
 
-  // A prévia NÃO cria campanha, não audita e não escreve: é o operador conferindo o arquivo.
-  if (somentePrevia)
+  // Preview does NOT create a campaign, audit, or write; the operator is reviewing the file.
+  if (previewOnly)
     return ok(
       {
         previa: true as const,
         entram: previa.entram.length,
-        recusadas,
+        recusadas: rejectedRows,
         total_recusadas: previa.fora.length,
         total_linhas: previa.total_linhas,
         resumo: previa.resumo,
-        colunas_ignoradas: planilha.colunasIgnoradas,
+        colunas_ignoradas: spreadsheet.colunasIgnoradas,
       },
       { requestId, headers },
     );
@@ -139,7 +140,7 @@ export async function POST(req: NextRequest) {
         requestId,
         headers,
         details: {
-          recusadas,
+          recusadas: rejectedRows,
           total_recusadas: previa.fora.length,
           resumo: previa.resumo,
         },
@@ -147,49 +148,49 @@ export async function POST(req: NextRequest) {
     );
 
   try {
-    const resultado = await importarPlanilha(
+    const result = await importarPlanilha(
       pool,
       org,
       request_id,
       {
-        ...resto,
+        ...remainingFields,
         arquivo_bytes: file.size,
-        linhas: lido.sheet.rows.length,
+        linhas: parsedFile.sheet.rows.length,
       },
-      planilha,
+      spreadsheet,
     );
-    if (!resultado.repetida) {
+    if (!result.repetida) {
       await audit({
         action: "prospecting.changed",
         organizationId: org,
         actorUserId: auth.actor.type === "user" ? auth.actor.id : null,
         resourceType: "prospecting",
-        resourceId: resultado.campaign.id,
-        // Contagens apenas: sem nome de arquivo (pode ter nome de pessoa) e sem dado de linha.
+        resourceId: result.campaign.id,
+        // Counts only: no filename (it may contain a person's name) or row-level data.
         metadata: {
           operation: "importar_planilha",
           arquivo_bytes: file.size,
-          linhas: lido.sheet.rows.length,
-          inseridos: resultado.inseridos,
-          ja_na_base: resultado.ja_na_base,
-          recusadas: resultado.fora.length,
-          motivos: resultado.resumo,
-          classes_puras: resultado.classesPuras,
+          linhas: parsedFile.sheet.rows.length,
+          inseridos: result.inseridos,
+          ja_na_base: result.ja_na_base,
+          recusadas: result.fora.length,
+          motivos: result.resumo,
+          classes_puras: result.classesPuras,
         },
         requestId,
       });
     }
     return ok(
       {
-        campaign_id: resultado.campaign.id,
-        inseridos: resultado.inseridos,
-        ja_na_base: resultado.ja_na_base,
-        recusadas: resultado.fora.slice(0, MAX_RECUSADAS_NA_RESPOSTA),
-        total_recusadas: resultado.fora.length,
-        total_linhas: resultado.total_linhas,
-        resumo: resultado.resumo,
-        colunas_ignoradas: planilha.colunasIgnoradas,
-        repetida: resultado.repetida,
+        campaign_id: result.campaign.id,
+        inseridos: result.inseridos,
+        ja_na_base: result.ja_na_base,
+        recusadas: result.fora.slice(0, MAX_REJECTIONS_IN_RESPONSE),
+        total_recusadas: result.fora.length,
+        total_linhas: result.total_linhas,
+        resumo: result.resumo,
+        colunas_ignoradas: spreadsheet.colunasIgnoradas,
+        repetida: result.repetida,
       },
       { requestId, headers },
     );
