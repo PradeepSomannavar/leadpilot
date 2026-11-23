@@ -1,12 +1,12 @@
 /**
- * O bloco de CSS da marca da ORGANIZAÇÃO — e o motivo de ele NÃO ir para o
+ * The ORGANIZATION branding CSS block, and why it does NOT go in
  * `<head>`.
  */
 export function EstiloDaMarcaDaOrganizacao({ css }: { css: string | null }) {
-  // `null` é o caso comum, não falha: organização que não configurou marca não
-  // tem o que injetar, e a cor da instalação (emitida na raiz) continua valendo. …
+  // `null` is normal, not a failure: an organization without custom branding has
+  // nothing to inject, and the installation color (set at the root) still applies. …
   if (!css) return null;
-  // Texto já passado pela allowlist de forma de `lib/branding/css.ts`, que recusa
-  // `<` e devolve `null` em vez de string parcial.
+  // The text has passed the format allowlist in `lib/branding/css.ts`, which rejects
+  // `<` and returns `null` rather than a partial string.
   return <style id="marca-organizacao" dangerouslySetInnerHTML={{ __html: css }} />;
 }

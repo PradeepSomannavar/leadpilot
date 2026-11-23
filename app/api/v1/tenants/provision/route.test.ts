@@ -27,10 +27,10 @@ vi.mock("@/lib/auth/provision", async (original) => {
 });
 
 const { POST } = await import("./route");
-const { ProvisionConflictError, EmailJaTemContaError } = await import("@/lib/auth/provision");
+const { ProvisionConflictError, EmailJaTemContaError: EmailAlreadyHasAccountError } = await import("@/lib/auth/provision");
 
-const SEGREDO = "s".repeat(40);
-const CORPO = {
+const SECRET = "s".repeat(40);
+const BODY = {
   integration: "clinicfx",
   external_id: "clinica-42",
   organization_name: "Clínica Sorriso",
@@ -38,9 +38,9 @@ const CORPO = {
   owner_name: "Dona da Clínica",
 };
 
-function pedido(
+function requestData(
   bearer: string | null,
-  corpo: unknown = CORPO,
+  requestBody: unknown = BODY,
   extra: Record<string, string> = { "x-forwarded-for": "203.0.113.7" },
 ): NextRequest {
   return new NextRequest("http://localhost/api/v1/tenants/provision", {
@@ -50,48 +50,48 @@ function pedido(
       ...extra,
       ...(bearer === null ? {} : { authorization: `Bearer ${bearer}` }),
     },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(requestBody),
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.env.TENANT_PROVISIONING_SECRET = SEGREDO;
+  h.env.TENANT_PROVISIONING_SECRET = SECRET;
   h.limite.mockResolvedValue({ allowed: true, count: 1, limit: 10, window_sec: 60 });
   h.espiar.mockResolvedValue(0);
   h.provision.mockResolvedValue({ organizationId: "org-1", ownerId: "user-1", replay: false });
   h.rotate.mockResolvedValue("dsk_abcd1234_segredo");
 });
 
-describe("desligada por padrão", () => {
-  it("sem o segredo da instalação, a rota não existe — nem com Bearer", async () => {
+describe("disabled by default", () => {
+  it("without the installation secret, the route does not exist, even with Bearer", async () => {
     h.env.TENANT_PROVISIONING_SECRET = "";
-    for (const bearer of [null, "", "qualquer-coisa", SEGREDO]) {
-      const res = await POST(pedido(bearer));
+    for (const bearer of [null, "", "qualquer-coisa", SECRET]) {
+      const res = await POST(requestData(bearer));
       expect(res.status, `bearer=${String(bearer)}`).toBe(404);
     }
     expect(h.provision).not.toHaveBeenCalled();
   });
 
-  it("segredo curto demais também deixa a rota desligada", async () => {
+  it("a secret that is too short also leaves the route disabled", async () => {
     h.env.TENANT_PROVISIONING_SECRET = "s".repeat(31);
-    expect((await POST(pedido("s".repeat(31)))).status).toBe(404);
+    expect((await POST(requestData("s".repeat(31)))).status).toBe(404);
     expect(h.provision).not.toHaveBeenCalled();
   });
 });
 
-describe("ligada: as guardas, em ordem", () => {
-  it("Bearer errado ou ausente → 401, sem provisionar", async () => {
-    expect((await POST(pedido("s".repeat(39) + "x"))).status).toBe(401);
-    expect((await POST(pedido(null))).status).toBe(401);
+describe("enabled: guards in order", () => {
+  it("wrong or missing Bearer → 401 without provisioning", async () => {
+    expect((await POST(requestData("s".repeat(39) + "x"))).status).toBe(401);
+    expect((await POST(requestData(null))).status).toBe(401);
     expect(h.provision).not.toHaveBeenCalled();
   });
 
-  it("acima do limite → 429 com Retry-After, antes de olhar o segredo", async () => {
-    // Segredo ERRADO de propósito: com o certo, este caso passaria igual se a
-    // ordem das guardas estivesse invertida. Errado e ainda 429 prova a ordem.
+  it("above the limit → 429 with Retry-After, before checking the secret", async () => {
+    // Deliberately WRONG secret: with the right one, this case would also pass if the
+    // guards ran in the opposite order. Wrong and still 429 proves the order.
     h.espiar.mockResolvedValue(10);
-    const res = await POST(pedido("s".repeat(39) + "x"));
+    const res = await POST(requestData("s".repeat(39) + "x"));
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("60");
     expect(res.headers.get("X-RateLimit-Limit")).toBe("10");
@@ -99,50 +99,50 @@ describe("ligada: as guardas, em ordem", () => {
     expect(h.provision).not.toHaveBeenCalled();
   });
 
-  it("o balde é por IP e só conta FALHA: acertar o segredo não gasta o limite", async () => {
-    await POST(pedido("s".repeat(39) + "x"));
+  it("buckets are per IP and count only FAILURES: the correct secret does not use up the limit", async () => {
+    await POST(requestData("s".repeat(39) + "x"));
     expect(h.espiar).toHaveBeenCalledWith("tenants_provision:falha:ip:203.0.113.7", 60);
     expect(h.limite).toHaveBeenCalledWith("tenants_provision:falha:ip:203.0.113.7", 10, 60);
 
     h.limite.mockClear();
-    expect((await POST(pedido(SEGREDO))).status).toBe(201);
+    expect((await POST(requestData(SECRET))).status).toBe(201);
     expect(h.limite).not.toHaveBeenCalled();
   });
 
-  it("sem IP identificável não há balde — nunca um balde compartilhado por todos", async () => {
-    const res = await POST(pedido("s".repeat(39) + "x", CORPO, {}));
+  it("no identifiable IP means no bucket, never a bucket shared by everyone", async () => {
+    const res = await POST(requestData("s".repeat(39) + "x", BODY, {}));
     expect(res.status).toBe(401);
     expect(h.espiar).not.toHaveBeenCalled();
     expect(h.limite).not.toHaveBeenCalled();
   });
 
-  it("o Bearer segue o extrator do resto da API: minúscula e espaço extra passam", async () => {
+  it("Bearer uses the same extractor as the rest of the API: lowercase and extra spaces pass", async () => {
     const res = await POST(
       new NextRequest("http://localhost/api/v1/tenants/provision", {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `bearer   ${SEGREDO}` },
-        body: JSON.stringify(CORPO),
+        headers: { "content-type": "application/json", authorization: `bearer   ${SECRET}` },
+        body: JSON.stringify(BODY),
       }),
     );
     expect(res.status).toBe(201);
   });
 
-  it("corpo inválido → 422, sem provisionar", async () => {
-    const res = await POST(pedido(SEGREDO, { ...CORPO, integration: "tem espaço" }));
+  it("invalid body → 422 without provisioning", async () => {
+    const res = await POST(requestData(SECRET, { ...BODY, integration: "tem espaço" }));
     expect(res.status).toBe(422);
     expect(h.provision).not.toHaveBeenCalled();
   });
 
-  it("campo a mais no corpo é recusado — organization_id não entra pelo cliente", async () => {
-    const res = await POST(pedido(SEGREDO, { ...CORPO, organization_id: "org-de-outro" }));
+  it("rejects extra body fields: organization_id never comes from the client", async () => {
+    const res = await POST(requestData(SECRET, { ...BODY, organization_id: "org-de-outro" }));
     expect(res.status).toBe(422);
     expect(h.provision).not.toHaveBeenCalled();
   });
 });
 
-describe("ligada: o provisionamento", () => {
-  it("cria → 201 com a chave, uma vez, e o escopo da integração", async () => {
-    const res = await POST(pedido(SEGREDO));
+describe("enabled: provisioning", () => {
+  it("creation → 201 with the key, shown once, and the integration scope", async () => {
+    const res = await POST(requestData(SECRET));
     expect(res.status).toBe(201);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(await res.json()).toEqual({
@@ -167,30 +167,30 @@ describe("ligada: o provisionamento", () => {
 
   it("replay → 200", async () => {
     h.provision.mockResolvedValue({ organizationId: "org-1", ownerId: "user-1", replay: true });
-    expect((await POST(pedido(SEGREDO))).status).toBe(200);
+    expect((await POST(requestData(SECRET))).status).toBe(200);
   });
 
-  it("e-mail que já tem conta → 409 com o caminho certo, sem chave (decisão do dono, 19/09)", async () => {
-    h.provision.mockRejectedValue(new EmailJaTemContaError());
-    const res = await POST(pedido(SEGREDO));
+  it("email already tied to an account → 409 with the correct path and no key (owner decision, 19/09)", async () => {
+    h.provision.mockRejectedValue(new EmailAlreadyHasAccountError());
+    const res = await POST(requestData(SECRET));
     expect(res.status).toBe(409);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("owner_email_ja_tem_conta");
-    expect(corpo.error.message).toContain("That email already has an account on this installation — invite the person through the company's screen.");
+    const requestBody = (await res.json()) as { error: { code: string; message: string } };
+    expect(requestBody.error.code).toBe("owner_email_ja_tem_conta");
+    expect(requestBody.error.message).toContain("That email already has an account on this installation — invite the person through the company's screen.");
     expect(h.rotate).not.toHaveBeenCalled();
   });
 
-  it("#2846 a instalação oferece planos sem padrão: 409 plano_obrigatorio que o integrador entende, não 500", async () => {
+  it("#2846 when the installation offers plans with no default, returns 409 plano_obrigatorio for the integrator, not 500", async () => {
     h.provision.mockRejectedValue(new Error("provisioning: org insert failed: plano_obrigatorio"));
-    const res = await POST(pedido(SEGREDO));
+    const res = await POST(requestData(SECRET));
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("plano_obrigatorio");
     expect(h.rotate).not.toHaveBeenCalled();
   });
 
-  it("slug de organização que não nasceu deste provisionamento → 409, sem chave", async () => {
+  it("an organization slug not created by this provisioning flow → 409 without a key", async () => {
     h.provision.mockRejectedValue(new ProvisionConflictError());
-    expect((await POST(pedido(SEGREDO))).status).toBe(409);
+    expect((await POST(requestData(SECRET))).status).toBe(409);
     expect(h.rotate).not.toHaveBeenCalled();
   });
 });

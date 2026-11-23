@@ -15,10 +15,10 @@ export default async function AgentInboxPage() {
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   const canResolve = ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
-  const idioma = user.idioma;
+  const language = user.idioma;
 
-  // O cartão do lembrete de caso parado (migration 0766) é de quem administra:
-  let lembrete: { ligado: boolean; intervaloHoras: number; teto: number } | null = null;
+  // The stalled-case reminder card (migration 0766) is for administrators:
+  let reminder: { ligado: boolean; intervaloHoras: number; teto: number } | null = null;
   if (podeAdministrarEmpresa(user, activeOrg)) {
     const supabase = await createClient();
     const { data } = await supabase
@@ -27,7 +27,7 @@ export default async function AgentInboxPage() {
       .eq("id", activeOrg.orgId)
       .maybeSingle();
     if (data) {
-      lembrete = {
+      reminder = {
         ligado: data.lembrete_caso_ligado as boolean,
         intervaloHoras: data.lembrete_caso_intervalo_horas as number,
         teto: data.lembrete_caso_teto as number,
@@ -38,15 +38,15 @@ export default async function AgentInboxPage() {
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Notification center", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Notification center", language)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "What the assistant had to escalate to the team: dropped connections, failed tasks, conversations passed to humans.",
-            idioma,
+            language,
           )}
         </p>
       </header>
-      {lembrete && <LembreteDeCasoParado inicial={lembrete} />}
+      {reminder && <LembreteDeCasoParado inicial={reminder} />}
       <AgentInboxList canResolve={canResolve} podeDisparar={ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager} />
     </div>
   );

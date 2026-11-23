@@ -42,7 +42,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "api_tokens" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   let input;
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (insErr) {
-    // O teto de tokens ATIVOS por organização é do BANCO (migration 0415):
+    // The DATABASE caps ACTIVE tokens per organization (migration 0415):
     if (insErr.code === "PT409") {
       return fail("api_token_teto_atingido", insErr.message, 409, { requestId });
     }

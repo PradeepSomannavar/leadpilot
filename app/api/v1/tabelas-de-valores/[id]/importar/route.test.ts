@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = vi.hoisted(() => ({
+const currentState = vi.hoisted(() => ({
   jaImportado: false,
   importar: vi.fn(),
 }));
@@ -33,20 +33,20 @@ vi.mock("@/lib/tabela-de-valores/planilha", () => ({
 }));
 vi.mock("@/lib/tabela-de-valores/store", () => ({
   buscarTabelaDeValores: async () => ({ id: "tabela-1" }),
-  // A prévia de uma planilha já importada: nenhuma linha nova.
+  // Preview of an already imported spreadsheet: no new rows.
   previaDaPlanilha: async () => ({
     entram: [],
     fora: [{ linha: 2, codigo: "P1", motivo: "ja_existe_na_tabela" }],
     resumo: { ja_existe_na_tabela: 1 },
     total_linhas: 1,
   }),
-  arquivoJaImportado: async () => estado.jaImportado,
-  importarTabelaDeValores: estado.importar,
+  arquivoJaImportado: async () => currentState.jaImportado,
+  importarTabelaDeValores: currentState.importar,
 }));
 
 import { POST } from "./route";
 
-function pedido(): import("next/server").NextRequest {
+function requestData(): import("next/server").NextRequest {
   const form = new FormData();
   form.set("file", new File(["codigo;descricao\nP1;Procedimento"], "tabela.csv", { type: "text/csv" }));
   return new Request("http://localhost/api/v1/tabelas-de-valores/tabela-1/importar", {
@@ -58,8 +58,8 @@ function pedido(): import("next/server").NextRequest {
 const ctx = { params: Promise.resolve({ id: "tabela-1" }) } as never;
 
 beforeEach(() => {
-  estado.importar.mockReset();
-  estado.importar.mockResolvedValue({
+  currentState.importar.mockReset();
+  currentState.importar.mockResolvedValue({
     tabela_id: "tabela-1",
     inseridos: 0,
     ja_existe: 1,
@@ -70,21 +70,21 @@ beforeEach(() => {
   });
 });
 
-describe("POST /tabelas-de-valores/[id]/importar — a mesma planilha de novo", () => {
-  it("planilha já importada devolve repetida: true, e não um 422", async () => {
-    estado.jaImportado = true;
-    const r = await POST(pedido(), ctx);
+describe("POST /tabelas-de-valores/[id]/importar — the same spreadsheet again", () => {
+  it("returns repetida: true rather than 422 for an already imported spreadsheet", async () => {
+    currentState.jaImportado = true;
+    const r = await POST(requestData(), ctx);
     expect(r.status).toBe(200);
-    const corpo = (await r.json()) as { data: { repetida: boolean; inseridos: number } };
-    expect(corpo.data.repetida).toBe(true);
-    expect(corpo.data.inseridos).toBe(0);
-    expect(estado.importar).toHaveBeenCalledTimes(1);
+    const requestBody = (await r.json()) as { data: { repetida: boolean; inseridos: number } };
+    expect(requestBody.data.repetida).toBe(true);
+    expect(requestBody.data.inseridos).toBe(0);
+    expect(currentState.importar).toHaveBeenCalledTimes(1);
   });
 
-  it("controle: planilha NOVA em que nada pode entrar continua recusada com 422, sem importar", async () => {
-    estado.jaImportado = false;
-    const r = await POST(pedido(), ctx);
+  it("control: a NEW spreadsheet with no eligible rows is still rejected with 422 and nothing is imported", async () => {
+    currentState.jaImportado = false;
+    const r = await POST(requestData(), ctx);
     expect(r.status).toBe(422);
-    expect(estado.importar).not.toHaveBeenCalled();
+    expect(currentState.importar).not.toHaveBeenCalled();
   });
 });

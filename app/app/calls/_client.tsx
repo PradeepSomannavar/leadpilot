@@ -31,10 +31,10 @@ import { useT } from "@/hooks/i18n/useT";
 import { useCallsQuery, useDialCall, type CallRow } from "@/hooks/calls/useCallsQuery";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 
-function fmtDate(iso: string | null, idioma: string): string {
+function fmtDate(iso: string | null, language: string): string {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleString(idioma, { hour12: false });
+    return new Date(iso).toLocaleString(language, { hour12: false });
   } catch {
     return iso;
   }
@@ -57,12 +57,12 @@ const STATUS_LABEL: Record<CallRow["status"], string> = {
   canceled: "Canceled",
 };
 
-/** Número de quem ligou/foi ligado — o CLIENTE, não a linha da clínica. */
+/** Caller or callee number: the CUSTOMER's, not the clinic's line. */
 function counterpartNumber(call: CallRow): string {
   return call.direction === "outbound" ? call.to_number : call.from_number;
 }
 
-/** Identificador de ligações: nome do contato, com fallback pro número — regra única em rotuloDoContato. */
+/** Call label: contact name with a fallback to the number, using the rule in rotuloDoContato. */
 function counterpartLabel(call: CallRow): string {
   return rotuloDoContato({
     display_name: call.contact?.display_name,
@@ -73,8 +73,8 @@ function counterpartLabel(call: CallRow): string {
 
 function DialerDialog() {
   const t = useT();
-  // O exemplo do número é do país da organização, não « +55 » em duro.
-  const telefoneExemplo = useTelefoneExemplo();
+  // The example number uses the organization's country, not a hardcoded « +55 ».
+  const examplePhoneNumber = useTelefoneExemplo();
   const [open, setOpen] = useState(false);
   const [toNumber, setToNumber] = useState("");
   const dial = useDialCall();
@@ -110,7 +110,7 @@ function DialerDialog() {
             <Input
               id="dialer-number"
               type="tel"
-              placeholder={telefoneExemplo}
+              placeholder={examplePhoneNumber}
               value={toNumber}
               onChange={(e) => setToNumber(e.target.value)}
               autoFocus
@@ -131,9 +131,9 @@ function DialerDialog() {
 
 export function CallsClient() {
   const t = useT();
-  // A data segue o idioma de quem lê — `tests/unit/i18n-a-data-segue-o-idioma`
-  // reprova `toLocaleString("pt-BR")` fixo.
-  const idioma = useTagDeIdioma();
+  // The date follows the reader's language: `tests/unit/i18n-a-data-segue-o-idioma`
+  // rejects a fixed `toLocaleString("pt-BR")`.
+  const language = useTagDeIdioma();
   const { data: calls, isLoading } = useCallsQuery();
   const [selected, setSelected] = useState<CallRow | null>(null);
 
@@ -175,7 +175,7 @@ export function CallsClient() {
                   className="cursor-pointer"
                   onClick={() => setSelected(call)}
                 >
-                  <TableCell>{fmtDate(call.started_at, idioma)}</TableCell>
+                  <TableCell>{fmtDate(call.started_at, language)}</TableCell>
                   <TableCell>{call.direction === "outbound" ? t("Expense") : t("Income")}</TableCell>
                   <TableCell className="font-medium">{counterpartLabel(call)}</TableCell>
                   <TableCell>
@@ -206,7 +206,7 @@ export function CallsClient() {
                   {t("Call with")} {counterpartLabel(selected)}
                 </DialogTitle>
                 <DialogDescription>
-                  {fmtDate(selected.started_at, idioma)} ·{" "}
+                  {fmtDate(selected.started_at, language)} ·{" "}
                   {selected.direction === "outbound" ? t("Expense") : t("Income")} ·{" "}
                   {t(STATUS_LABEL[selected.status])}
                 </DialogDescription>

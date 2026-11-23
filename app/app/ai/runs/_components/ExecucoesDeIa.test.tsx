@@ -3,16 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ExecucoesDeIa } from "./ExecucoesDeIa";
 
-const substituir = vi.fn();
-let busca = "";
+const replaceStateMock = vi.fn();
+let fetching = "";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: substituir }),
+  useRouter: () => ({ replace: replaceStateMock }),
   usePathname: () => "/app/ai/runs",
-  useSearchParams: () => new URLSearchParams(busca),
+  useSearchParams: () => new URLSearchParams(fetching),
 }));
 
-const LINHA_DO_JEV = {
+const JEV_ROW = {
   id: "r1",
   purpose: "sentiment_classify",
   pontoRotulo: "Measure the conversation's mood",
@@ -33,18 +33,18 @@ const LINHA_DO_JEV = {
   created_at: "2026-09-23T12:00:00Z",
 };
 
-let pedidas: string[] = [];
+let requested: string[] = [];
 
 beforeEach(() => {
-  pedidas = [];
-  substituir.mockClear();
+  requested = [];
+  replaceStateMock.mockClear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      pedidas.push(url);
+      requested.push(url);
       return new Response(
         JSON.stringify({
-          data: { execucoes: [LINHA_DO_JEV], resumo: { total: 1, erros: 0, porCodigo: [] } },
+          data: { execucoes: [JEV_ROW], resumo: { total: 1, erros: 0, porCodigo: [] } },
         }),
         { status: 200 },
       );
@@ -54,49 +54,49 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("ExecucoesDeIa — o filtro do Jev", () => {
-  it("o ?provider= da URL chega à rota, e a linha nomeia o Jev", async () => {
-    busca = "provider=typesafe";
+describe("ExecucoesDeIa — the Jev filter", () => {
+  it("passes ?provider= from the URL to the route and names Jev in the row", async () => {
+    fetching = "provider=typesafe";
     render(<ExecucoesDeIa />);
     await screen.findByTestId("execucao-r1");
-    expect(pedidas).toEqual(["/api/v1/ai/runs?provider=typesafe"]);
+    expect(requested).toEqual(["/api/v1/ai/runs?provider=typesafe"]);
     expect(screen.getByTestId("execucao-r1")).toHaveTextContent("Jev (TypeSafe AI) · typesafe/jev-1.13.0");
     expect(screen.getByTestId("filtro-jev")).toHaveAttribute("aria-pressed", "true");
-    // Fração de centavo não vira "US$ 0,00": 0,000168 centavo = US$ 0,000002.
+    // A fraction of a cent must not become "US$ 0,00": 0,000168 cents = US$ 0,000002.
     expect(screen.getByTestId("execucao-r1")).not.toHaveTextContent(/US\$\s?0,00(?!0)/);
     expect(screen.getByTestId("execucao-r1")).toHaveTextContent(/US\$\s?0,000002/);
   });
 
-  it("o filtro de falhas soma ao do Jev, não o substitui", async () => {
-    busca = "provider=typesafe";
+  it("the failure filter adds to the Jev filter rather than replacing it", async () => {
+    fetching = "provider=typesafe";
     render(<ExecucoesDeIa />);
     fireEvent.click(await screen.findByTestId("filtro-erros"));
-    await waitFor(() => expect(pedidas).toContain("/api/v1/ai/runs?status=erro&provider=typesafe"));
+    await waitFor(() => expect(requested).toContain("/api/v1/ai/runs?status=erro&provider=typesafe"));
   });
 
-  it("'Só o Jev' põe o filtro na URL; clicado de novo, tira", async () => {
-    busca = "";
+  it("'Só o Jev' adds the filter to the URL and removes it on the next click", async () => {
+    fetching = "";
     const { unmount } = render(<ExecucoesDeIa />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));
-    expect(substituir).toHaveBeenCalledWith("/app/ai/runs?provider=typesafe");
-    expect(pedidas).toEqual(["/api/v1/ai/runs"]);
+    expect(replaceStateMock).toHaveBeenCalledWith("/app/ai/runs?provider=typesafe");
+    expect(requested).toEqual(["/api/v1/ai/runs"]);
     unmount();
 
-    busca = "provider=typesafe";
+    fetching = "provider=typesafe";
     render(<ExecucoesDeIa />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));
-    expect(substituir).toHaveBeenLastCalledWith("/app/ai/runs");
+    expect(replaceStateMock).toHaveBeenLastCalledWith("/app/ai/runs");
   });
 
-  it("sem nenhuma execução do Jev e sem o filtro, o botão não aparece", async () => {
-    busca = "";
+  it("hides the button when there are no Jev runs and no filter", async () => {
+    fetching = "";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
         new Response(
           JSON.stringify({
             data: {
-              execucoes: [{ ...LINHA_DO_JEV, provider: "anthropic", provedorRotulo: "Anthropic (Claude)" }],
+              execucoes: [{ ...JEV_ROW, provider: "anthropic", provedorRotulo: "Anthropic (Claude)" }],
               resumo: { total: 1, erros: 0, porCodigo: [] },
             },
           }),

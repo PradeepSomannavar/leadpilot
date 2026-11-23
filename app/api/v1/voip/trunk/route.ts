@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/voip/trunk — configuração do trunk SIP da org ativa (manager+),
- * via view segura (nunca expõe a senha cifrada). …
+ * GET /api/v1/voip/trunk — the active organization's SIP trunk settings (manager+),
+ * through a secure view that never exposes the encrypted password. …
  */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
@@ -45,10 +45,10 @@ export async function GET(): Promise<Response> {
 }
 
 export async function PUT(req: NextRequest): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role:
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Administrative support EFFECT guard, BEFORE RBAC and the
+  // service role client:
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "voip_trunk_settings" });
@@ -68,7 +68,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
   const input = parsed.data;
 
-  const guardado = await guardarTrunk({
+  const stored = await guardarTrunk({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,
     userId: authUser.id,
@@ -80,13 +80,13 @@ export async function PUT(req: NextRequest): Promise<Response> {
     isActive: input.is_active,
   });
 
-  if (!guardado.ok) {
-    if (guardado.motivo === "senha_obrigatoria_na_criacao") {
+  if (!stored.ok) {
+    if (stored.motivo === "senha_obrigatoria_na_criacao") {
       return fail("password_required", "A password is required when adding the trunk for the first time.", 422, {
         requestId,
       });
     }
-    return fail("internal_error", "Error saving the SIP trunk.", 500, { requestId, details: guardado.detalhe });
+    return fail("internal_error", "Error saving the SIP trunk.", 500, { requestId, details: stored.detalhe });
   }
 
   const { data: created } = await createAdminClient()

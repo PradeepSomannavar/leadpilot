@@ -11,18 +11,18 @@ import { BlocoDoPapel } from "./_papel";
 export function AjudaConteudo() {
   const t = useT();
   const { user, activeOrg } = useAuth();
-  // O mesmo contexto enriquecido pelo layout e a mesma régua do Sidebar.
-  // Arrays vazios são intencionais: undefined desligaria esses filtros.
-  const destinos = destinosDaInterface(
+  // Same context enriched by the layout, and the same rule as the Sidebar.
+  // Empty arrays are intentional: undefined would turn off these filters.
+  const destinations = destinosDaInterface(
     activeOrg?.interface_settings,
     user.is_platform_admin && !user.support,
     activeOrg?.role ?? null,
     activeOrg?.modulos_ligados ?? [],
     activeOrg?.capacidades_ligadas ?? [],
   );
-  // A leitura de Atualização aceita plataforma também em suporte; não é o
-  // bypass de papel dos atalhos regulares (settings/atualizacao/page.tsx).
-  const blocos = blocosVisiveis(user.is_platform_admin, destinos);
+  // Update reads also allow platform access during support. This is not the
+  // role bypass used by regular shortcuts (settings/atualizacao/page.tsx).
+  const blocks = blocosVisiveis(user.is_platform_admin, destinations);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -35,17 +35,17 @@ export function AjudaConteudo() {
         </p>
       </header>
 
-      {/* O alcance do papel vem ANTES do índice: "posso" antes de "onde". */}
-      <BlocoDoPapel papel={activeOrg?.role ?? null} destinos={destinos} />
+      {/* Apply role visibility BEFORE indexing: "can I?" before "where?". */}
+      <BlocoDoPapel papel={activeOrg?.role ?? null} destinos={destinations} />
 
       <div className="grid gap-6 md:grid-cols-2">
-        {blocos.map((bloco) => (
-          <section key={bloco.titulo} className="flex flex-col gap-2">
+        {blocks.map((block) => (
+          <section key={block.titulo} className="flex flex-col gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              {t(bloco.titulo)}
+              {t(block.titulo)}
             </h2>
             <ul className="flex flex-col divide-y rounded-lg border">
-              {bloco.itens.map((item) => (
+              {block.itens.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
