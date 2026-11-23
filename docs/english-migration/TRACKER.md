@@ -3,9 +3,11 @@
 Owner ticks a box **after merging** the ticket's PR into `feat/english-code`. Agents never edit this file.
 Plan: [PLAN.md](PLAN.md) · Rules for agents: [AGENT-BRIEF.md](AGENT-BRIEF.md) · Prompts: [tickets/README.md](tickets/README.md)
 
-## ▶ Resume here (saved 2026-11-22 ~05:00 IST)
-- **Merged:** W2-EXP-01…08 (PRs #3–#7, #9–#11) · W1-C01 parts 1–2 (#8, #12: 39 of 503 files; 464 left, branch `en/W1-C01`).
-- **Not started yet:** W2-EXP-09, W2-PATHS, W2-ROUTES, W2-DB-01…05, W2-CONTRACTS, W1-C02…C24, W1-D01…D20, W1-SH, W1-SQL.
+## ▶ Resume here (updated 2026-11-23)
+- **Merged:** W2-EXP-01…09, W2-PATHS, W2-ROUTES, W2-DB-01, 02, 04, W2-CONTRACTS (PRs #3–#7, #9–#11, #13, #15–#20) · W1-C01 parts 1–3 (#8, #12, #14: 77 of 503 files, branch `en/W1-C01`).
+- **In progress / not merged:** W2-DB-03, W2-DB-05, W1-C01 (rest).
+- **Not started yet:** W1-C02…C24, W1-D01…D20, W1-SH, W1-SQL.
+- **Review tools (Claude):** `check-w1.mjs <ID>`, `check-db-map.mjs <maps…>`, `check-contracts-map.mjs`. Path and route maps are checked by replaying them on `git ls-tree` (W3-apply.md notes the apply order).
 - **To restart:** one OpenCode session per ticket, each with the line
   `Ticket <ID>: follow C:\Users\Asus\DeskcommCRM\docs\english-migration\tickets\WORKER.md exactly, with TICKET=<ID>.`
   Keep about 4 at a time.
