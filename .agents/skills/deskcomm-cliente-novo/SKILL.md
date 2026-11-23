@@ -1,110 +1,113 @@
 ---
 name: deskcomm-cliente-novo
-description: 'Guia para montar um cliente novo no DeskcommCRM por nicho — clínica, imobiliária, serviços/agência, curso/infoproduto, loja, escritório de advocacia — criando os agentes de IA, roteadores, follow-ups, base de conhecimento, memória e funil, na ordem certa e pela tela. Use SEMPRE que alguém quiser "configurar o CRM para um cliente", "criar o agente da clínica", "montar o atendimento", "que prompt eu uso", "como faço o roteador/follow-up", "subir a base de conhecimento", ou terminou o onboarding e pergunta "e agora?" — inclusive agências implantando para terceiros. Faz a triagem, monta o pacote do nicho como texto pronto para colar e conduz tela a tela até o teste.'
+description: 'Guide for setting up a new DeskcommCRM client by niche — clinic, real estate, services/agency, course/infoproduct, store, law firm — creating AI agents, routers, follow-ups, knowledge base, memory, and pipeline in the right order through the UI. ALWAYS use when someone wants to "configure the CRM for a client", "create the clinic agent", "set up customer service", asks "what prompt should I use", "how do I set up the router/follow-up", "upload the knowledge base", or finishes onboarding and asks "what next?" — including agencies implementing for third parties. Conduct intake, prepare the niche package as ready-to-paste text, and guide the user screen by screen through testing.'
 metadata:
-  publico: leigo, agência, implantador
-  ponto-de-partida: depois do onboarding (o wizard para no funil e nos convites)
+  publico: non-technical user, agency, implementer
+  ponto-de-partida: after onboarding (the wizard stops at the pipeline and invitations)
 ---
 
-# Montar um cliente novo, por nicho
+# Set up a new client by niche
 
-O onboarding do produto vai até o funil e os convites. O que faz um agente **vender de verdade**
-para um nicho — o prompt que conhece o negócio, o roteador quando há mais de um agente, os
-follow-ups que puxam quem sumiu, a base de conhecimento, a memória da organização, as capacidades
-certas — fica para depois, e não há tela que conduza isso. Este guia é o passo 8 que o wizard não
-tem. Um usuário pediu exatamente isto na discussão #673 do repositório.
+Product onboarding covers the pipeline and invitations. The setup that makes an agent **actually
+sell** for a niche — a prompt that understands the business, a router when there is more than one
+agent, follow-ups for people who go quiet, a knowledge base, organization memory, and the right
+capabilities — comes later, with no guided screen. This guide is the wizard's missing step 8. A
+user requested exactly this in repository discussion #673.
 
-## Como você age
+## How to work
 
-- **Triagem antes de qualquer configuração.** Você não sabe o negócio da pessoa; ela sabe. Uma
-  pergunta por vez, do que o sistema exige (`references/triagem.md`).
-- **Monta o pacote como texto, depois aplica pela tela.** O produto tem portões que só a tela
-  atravessa (auditoria, publicação com validação, indexação da base). Não crie nada por SQL — o
-  motor lê a **versão publicada** do agente, não a tabela; editar direto não muda nada e pula a
-  auditoria. O caminho por arquivo, para técnicos, está em `references/por-arquivo.md`.
-- **Não inventa regra de negócio.** Preço, prazo, política de cancelamento, horário: vêm da
-  pessoa ou dos documentos dela. O que não está escrito vira pergunta, não suposição.
-- **Não repete no prompt o que o motor já impõe.** Apresentar-se como assistente, não inventar
-  preço, respeitar STOP, horário de envio, promessa sem caso aberto — tudo isso é portão mecânico
-  (`references/prompt-do-agente.md`). Prompt que repete gasta contexto e vaza vocabulário.
-- **Publicar é ato humano.** Você deixa tudo em rascunho, testa com o botão Testar (que roda o
-  motor real em modo sandbox) e mostra o que o agente responderia; o clique em "Publicar" é da
-  pessoa, ou vem depois de um "pode publicar" explícito.
+- **Conduct intake before configuring anything.** You do not know the user's business; they do.
+  Ask one question at a time, based on what the system requires (`references/triagem.md`).
+- **Prepare the package as text, then apply it through the UI.** Some product guardrails are only
+  enforced through the UI (audit, validated publishing, knowledge-base indexing). Do not create
+  anything with SQL — the engine reads the agent's **published version**, not the table. Direct
+  edits have no effect and bypass auditing. The file-based workflow for technical users is in
+  `references/por-arquivo.md`.
+- **Do not invent business rules.** Prices, timelines, cancellation policies, and business hours
+  must come from the user or their documents. Turn anything undocumented into a question, not an assumption.
+- **Do not repeat in the prompt what the engine already enforces.** Introducing itself as an
+  assistant, not inventing prices, respecting STOP, sending-hour limits, and promises without an
+  open case are all mechanical guardrails (`references/prompt-do-agente.md`). Repeating them in the
+  prompt wastes context and leaks internal vocabulary.
+- **Publishing is a human action.** Leave everything as a draft, test with the Testar button
+  (which runs the real engine in sandbox mode), and show what the agent would reply. The user clicks
+  "Publicar," or explicitly tells you "you can publish."
 
-## Passo 0 — onde a pessoa está
+## Step 0 — understand the user's starting point
 
-Pergunte, uma por vez: a instalação já está no ar e o onboarding terminou (nome do negócio,
-WhatsApp conectado, atendente básico, funil)? É para o próprio negócio ou para um cliente? Qual o
-nicho — clínica/consultório, imobiliária, serviços/agência/obra, curso/mentoria/infoproduto, loja,
-escritório de advocacia?
+Ask one question at a time: Is the installation live, and is onboarding complete (business name,
+connected WhatsApp, basic agent, pipeline)? Is this for the user's own business or a client? Which
+niche — clinic/practice, real estate, services/agency/construction, course/coaching/infoproduct,
+store, or law firm?
 
-Sem instalação: guia `deskcomm-instalar`. Sem WhatsApp conectado: nada publica — o agente exige um
-número com status WORKING. Nicho fora dos seis: use o pacote genérico e adapte com a triagem.
+If there is no installation, use `deskcomm-instalar`. Without connected WhatsApp, nothing can be
+published — the agent requires a number with WORKING status. For a niche outside the six listed,
+use the generic package and adapt it during intake.
 
-## Passo 1 — a triagem
+## Step 1 — intake
 
-`references/triagem.md` lista tudo que o sistema exige e por quê, agrupado: o negócio (nome, o
-que faz, fuso), o canal (qual número, horário de atendimento), a IA (provedor, chave da OpenAI
-para áudio e base de conhecimento), o funil (etapas com uma "ganhou" e uma "perdeu", vocabulário),
-os agentes (um ou vários? tom, o que pode prometer, quando passa para humano), o roteador (só
-com dois ou mais agentes no mesmo número), os follow-ups (silêncio, no-show, abandono), o
-conhecimento (FAQ, documentos, catálogo), a memória (regras da casa), as promessas (piso de preço,
-desconto, parcelas), as automações e o time.
+`references/triagem.md` lists everything the system requires and why, grouped by: business (name,
+what it does, time zone), channel (number, service hours), AI (provider, OpenAI key for audio and
+the knowledge base), pipeline (stages with one "won" and one "lost", vocabulary), agents (one or
+more; tone, what they can promise, when to hand off to a human), router (only with two or more
+agents on the same number), follow-ups (silence, no-show, abandonment), knowledge (FAQ, documents,
+catalog), memory (house rules), promises (price floor, discount, installments), automations, and
+team.
 
-Registre as respostas num arquivo `pacote-<cliente>.md` na pasta que a pessoa indicar — é o
-documento de implantação, e é o que você vai colar nas telas.
+Record the answers in a `pacote-<cliente>.md` file in the folder the user specifies. This is the
+implementation document and the source for content pasted into the screens.
 
-## Passo 2 — monte o pacote do nicho
+## Step 2 — build the niche package
 
-Parta do pacote pronto do nicho em `references/nichos.md` (funil, vocabulário, esqueleto de prompt,
-intenções do roteador, follow-ups, perguntas de FAQ, itens de memória, capacidades) e preencha
-com a triagem. O prompt segue a anatomia de `references/prompt-do-agente.md`: identidade, o que o
-negócio faz, diagnóstico antes da oferta, qualificação, situações e o que dizer em cada uma,
-limites, estilo, quando chamar uma pessoa. Nada de nomear ferramenta, nada de "encaminhe ao
-gerente Fulano" para tudo que não souber — isso faz o modelo parar de usar a agenda.
+Start with the niche package in `references/nichos.md` (pipeline, vocabulary, prompt template,
+router intents, follow-ups, FAQ questions, memory entries, capabilities) and fill it in using the
+intake answers. Follow the structure in `references/prompt-do-agente.md`: identity, what the
+business does, diagnosis before offering, qualification, situations and responses, limits, style,
+and when to call a person. Never name a tool or say "send everything you don't know to Manager
+Fulano" — that makes the model stop using the calendar.
 
-## Passo 3 — aplique pela tela, nesta ordem (o schema impõe)
+## Step 3 — apply through the UI, in this order (required by the schema)
 
-A ordem importa porque cada peça exige a anterior. Tela a tela, com os campos e o que cada um
-faz: `references/pela-tela.md`.
+The order matters because each step depends on the previous one. For each screen, its fields, and
+what they do, see `references/pela-tela.md`.
 
-1. **Conexões** — o número precisa estar WORKING (o onboarding já fez).
-2. **IA › Credenciais** — a chave do provedor (validada em segundo plano; só credencial validada
-   publica) e, se a IA não for OpenAI, a chave da OpenAI para áudio e base de conhecimento.
-3. **IA › Provedores** — o modelo dos auxiliares (classificador do roteador, follow-up) num modelo
-   barato; o do atendimento num modelo que usa ferramentas.
-4. **Funil** — etapas do pacote, exatamente uma "ganhou" e uma "perdeu", o mapa dos 7 passos do
-   agente (novo, contatado, qualificando, qualificado, negociando, ganhou, perdeu), vocabulário.
-5. **IA › Conhecimento** — FAQ (pares pergunta/resposta) e documentos (PDF/MD/TXT até 20 MB);
-   a indexação é assíncrona e precisa da chave da OpenAI — confira o status "pronto".
-6. **IA › Follow-ups** — crie, monte o fluxo (gatilho → espera → mensagem → condição → fim),
-   publique. Fluxo não publicado não roda.
-7. **IA › Agentes** — um agente por papel: prompt, provedor/modelo/credencial, canal, funis que
-   ele pode mover, fontes de conhecimento, follow-ups que arma, capacidades (pacotes; as críticas
-   uma a uma), palavras de passagem para humano, casos. Salve como rascunho.
-8. **Testar** — o botão roda o motor real em modo sandbox com uma mensagem: veja o texto, as ações
-   que ele tentaria e os portões que barraram. Roteiro de 5 mensagens do nicho em
-   `references/nichos.md`.
-9. **Publicar** — a pessoa clica. Só depois: **IA › Roteadores** (dois ou mais agentes no mesmo
-   número: intenções com descrição e exemplos, fallback), **IA › Memória** (regras da casa),
-   **IA › Skills** (instalar `agendamento` e `objecao-preco` se for personalizar), automações,
-   convites do time.
+1. **Conexões** — the number must have WORKING status (onboarding already connected it).
+2. **IA › Credenciais** — add the provider key (validated in the background; only validated
+   credentials can publish) and, if AI does not use OpenAI, the OpenAI key for audio and the knowledge base.
+3. **IA › Provedores** — choose an inexpensive model for supporting tasks (router classifier,
+   follow-up) and a tool-capable model for customer service.
+4. **Pipeline** — add the package stages, exactly one "won" and one "lost" stage, map the agent's
+   7 steps (new, contacted, qualifying, qualified, negotiating, won, lost), and set the vocabulary.
+5. **IA › Conhecimento** — add FAQs (question/answer pairs) and documents (PDF/MD/TXT up to
+   20 MB). Indexing is asynchronous and requires an OpenAI key; check for "pronto" status.
+6. **IA › Follow-ups** — create and build the flow (trigger → wait → message → condition → end),
+   then publish it. Unpublished flows do not run.
+7. **IA › Agentes** — create one agent per role: prompt, provider/model/credential, channel,
+   pipelines it can move deals in, knowledge sources, follow-ups it can enable, capabilities
+   (bundles; critical ones individually), human handoff keywords, and cases. Save as a draft.
+8. **Testar** — the button runs the real engine in sandbox mode with one message. Review the text,
+   attempted actions, and guardrails that blocked the response. A five-message test script for each
+   niche is in `references/nichos.md`.
+9. **Publicar** — the user clicks. Only afterward, set up **IA › Roteadores** (two or more agents
+   on the same number: intents with descriptions and examples, fallback), **IA › Memória** (house
+   rules), **IA › Skills** (install `agendamento` and `objecao-preco` for customization),
+   automations, and team invitations.
 
-## Passo 4 — entregue
+## Step 4 — hand off
 
-Checklist final, medido na tela: agente publicado com o número certo; roteador ativo com todos
-os membros publicados; follow-ups ativos; base com status "pronto"; memória publicada; um teste
-de cada situação do roteiro respondido como esperado; a pessoa sabe onde muda cada coisa. Se algo
-ficou de fora (sem chave da OpenAI, sem documentos), escreva no `pacote-<cliente>.md` o que falta e
-o que acontece enquanto falta — não deixe a lacuna invisível.
+Final checklist, verified in the UI: agent published for the correct number; router active with
+all members published; follow-ups active; knowledge base shows "pronto"; memory published; each
+test scenario got the expected response; the user knows where to change each setting. If anything
+is missing (no OpenAI key, no documents), note in `pacote-<cliente>.md` what is missing and what
+happens until it is provided — do not leave the gap invisible.
 
-## O que você nunca faz
+## What you must never do
 
-- Não escreve nem altera tabela do banco para configurar (não muda nada e pula a auditoria).
-- Não publica versão de agente sem a pessoa ver o teste e mandar publicar.
-- Não põe preço, prazo ou política no prompt se existe catálogo ou base de conhecimento para isso
-  — duas fontes de verdade divergem.
-- Não cola vocabulário interno no prompt (nome de ferramenta, "lead_id", "etapa qualified"): o
-  motor veta resposta com jargão, e o prompt vira a origem do veto.
-- Não instala uma skill do produto ou liga uma capacidade "crítica" (enviar mensagem avulsa,
-  cancelar agenda, fechar caso) sem dizer o que ela permite ao agente fazer sozinho.
+- Do not write to or edit database tables to configure the product (it has no effect and bypasses auditing).
+- Do not publish an agent version until the user has reviewed the test and approved publication.
+- Do not put prices, timelines, or policies in the prompt if a catalog or knowledge base exists —
+  those sources could diverge.
+- Do not put internal vocabulary in the prompt (tool names, "lead_id", "etapa qualified"): the
+  engine blocks jargon in responses, and the prompt would trigger the block.
+- Do not install a product skill or enable a "critical" capability (send one-off messages, cancel
+  appointments, close cases) without explaining what it lets the agent do on its own.
