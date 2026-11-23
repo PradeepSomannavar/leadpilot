@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/anuncios/meta/[org] — o endereço que captura as UTMs e manda a
- * pessoa para o WhatsApp com um ref curto no texto.
+ * GET /api/v1/anuncios/meta/[org] — captures UTMs and sends the person to
+ * WhatsApp with a short ref in the message.
  */
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -24,63 +24,63 @@ interface RouteContext {
   params: Promise<{ org: string }>;
 }
 
-const TETO_POR_IP = 30;
-const JANELA_SEGUNDOS = 60;
+const PER_IP_LIMIT = 30;
+const WINDOW_SECONDS = 60;
 
 export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const { org } = await ctx.params;
 
   const ip = clientIp(req);
   if (ip !== null) {
-    const limite = await checkRateLimit(`meta-lp:${org}:${ip}`, TETO_POR_IP, JANELA_SEGUNDOS);
-    if (!limite.allowed) {
-      // 429 sem corpo de marketing: quem estoura este teto num clique real não
-      // existe — é abuso, não humano legítimo.
-      return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(JANELA_SEGUNDOS) } }), req);
+    const limit = await checkRateLimit(`meta-lp:${org}:${ip}`, PER_IP_LIMIT, WINDOW_SECONDS);
+    if (!limit.allowed) {
+      // 429 without marketing text: exceeding this limit on a real click is abuse,
+      // not legitimate use.
+      return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
     }
   }
 
-  const parametros = new URL(req.url).searchParams;
-  // A MESMA normalização do `[dk1:]`: lista fechada de chaves e teto por valor.
-  const utm = normalizarUtm(Object.fromEntries(parametros.entries()));
+  const parameters = new URL(req.url).searchParams;
+  // SAME normalization as `[dk1:]`: fixed list of keys and a cap per value.
+  const utm = normalizarUtm(Object.fromEntries(parameters.entries()));
 
   const admin = createAdminClient();
 
-  const { data: organizacao, error: erroOrg } = await admin
+  const { data: organization, error: orgError } = await admin
     .from("organizations")
     .select("id")
     .eq("slug", org)
     .maybeSingle();
 
-  if (erroOrg) {
+  if (orgError) {
     logger.error("[anuncios.meta.landing] leitura da organização falhou", {
       org,
-      detalhe: erroOrg.message,
+      detalhe: orgError.message,
     });
   }
-  const organizationId = (organizacao as { id: string } | null)?.id ?? null;
+  const organizationId = (organization as { id: string } | null)?.id ?? null;
   if (!organizationId) return paginaDeSaida(null);
 
   const config = await lerConfigDaLanding(admin, "meta_ads_landing_pages", organizationId);
   if (!config) return paginaDeSaida(null);
 
-  // Sem UTM nenhuma não há o que guardar, e um ref que não aponta para origem
-  // alguma só suja a mensagem do lead.
+  // Without UTMs there is nothing to store, and a ref that points nowhere
+  // only clutters the lead's message.
   if (Object.keys(utm).length === 0) {
     logger.warn("[anuncios.meta.landing] hit sem UTM", { org });
     return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
   }
 
-  const criado = await criarClickRef(admin, "meta_ads_click_refs", organizationId, {
+  const created = await criarClickRef(admin, "meta_ads_click_refs", organizationId, {
     utm,
     query_raw: utm,
   });
-  if (!criado) {
-    // Falha ao gravar: mesma régua — a pessoa não paga o preço de um erro
-    // nosso, só a atribuição é que se perde.
+  if (!created) {
+    // A write failure uses the same rule: the person does not pay for our
+    // error; only attribution is lost.
     return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
   }
 
-  const mensagem = config.messageTemplate.replaceAll("{token}", criado.token);
-  return paginaDeSaida(whatsAppUrl(config.whatsappE164, mensagem));
+  const message = config.messageTemplate.replaceAll("{token}", created.token);
+  return paginaDeSaida(whatsAppUrl(config.whatsappE164, message));
 }

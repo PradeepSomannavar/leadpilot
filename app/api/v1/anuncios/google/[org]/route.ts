@@ -1,4 +1,4 @@
-/** Captura o identificador Google repassado pelo botão da landing page. */
+/** Captures the Google identifier passed by the landing page button. */
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { lerIdentificadoresGoogle } from "@/lib/plataformas-de-anuncio/google/identificadores";
@@ -23,8 +23,8 @@ interface RouteContext {
   params: Promise<{ org: string }>;
 }
 
-const TETO_POR_IP = 30;
-const JANELA_SEGUNDOS = 60;
+const PER_IP_LIMIT = 30;
+const WINDOW_SECONDS = 60;
 
 export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const params = z
@@ -41,13 +41,13 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
 
   const ip = clientIp(req);
   if (ip !== null) {
-    const limite = await checkRateLimit(`google-lp:${org}:${ip}`, TETO_POR_IP, JANELA_SEGUNDOS);
-    if (!limite.allowed) {
-      // 429 sem corpo de marketing: quem estoura este teto num clique de
-      // anúncio real não existe — é abuso, não humano legítimo.
+    const limit = await checkRateLimit(`google-lp:${org}:${ip}`, PER_IP_LIMIT, WINDOW_SECONDS);
+    if (!limit.allowed) {
+      // 429 without marketing text: someone exceeding this limit on an ad
+      // click is abusing the endpoint, not using it legitimately.
       return comIdDaRequisicao(new NextResponse(null, {
         status: 429,
-        headers: { "Retry-After": String(JANELA_SEGUNDOS) },
+        headers: { "Retry-After": String(WINDOW_SECONDS) },
       }), req);
     }
   }
@@ -63,38 +63,38 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
 
   const admin = createAdminClient();
 
-  const { data: organizacao, error: erroOrg } = await admin
+  const { data: organization, error: orgError } = await admin
     .from("organizations")
     .select("id")
     .eq("slug", org)
     .maybeSingle();
 
-  if (erroOrg) {
+  if (orgError) {
     logger.error("[anuncios.google.landing] leitura da organização falhou", {
       org,
-      detalhe: erroOrg.message,
+      detalhe: orgError.message,
     });
   }
-  const organizationId = (organizacao as { id: string } | null)?.id ?? null;
+  const organizationId = (organization as { id: string } | null)?.id ?? null;
   if (!organizationId) return paginaDeSaida(null);
 
   const config = await lerConfigDaLanding(admin, "google_ads_landing_pages", organizationId);
   if (!config) return paginaDeSaida(null);
 
-  // Sem identificador válido, mantém o acesso ao WhatsApp sem atribuição.
+  // Without a valid identifier, preserve WhatsApp access without attribution.
   if (!ids) {
     logger.warn("[anuncios.google.landing] hit sem identificador Google válido", { org });
     return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
   }
 
   const queryRaw = normalizarMetadadosGoogle(Object.fromEntries(search.entries()));
-  const criado = await criarClickRef(admin, organizationId, ids, queryRaw);
-  if (!criado) {
-    // Falha ao gravar o clique: mesma régua — a pessoa não paga o preço de um
-    // erro nosso, só a atribuição é que se perde.
+  const created = await criarClickRef(admin, organizationId, ids, queryRaw);
+  if (!created) {
+    // A click write failure uses the same rule: the person does not pay for
+    // our error; only attribution is lost.
     return paginaDeSaida(whatsAppUrl(config.whatsappE164, textoSemRef(config.messageTemplate)));
   }
 
-  const mensagem = config.messageTemplate.replaceAll("{token}", criado.token);
-  return paginaDeSaida(whatsAppUrl(config.whatsappE164, mensagem));
+  const message = config.messageTemplate.replaceAll("{token}", created.token);
+  return paginaDeSaida(whatsAppUrl(config.whatsappE164, message));
 }
