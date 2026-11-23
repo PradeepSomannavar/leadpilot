@@ -1,8 +1,8 @@
 # ADR-0006 — The Mobile App Is the PWA Installed from the Same Next.js App
 
 - **Status:** accepted by the product owner on 2026-10-20, with decisions (a)…(e) in *Owner decisions*
-- **Data:** 2026-10-20
-- **Contexto medido em:** `b89b5a085` (topo de `origin/main` em 20/10/2026)
+- **Date:** 2026-10-20
+- **Context measured at:** `b89b5a085` (tip of `origin/main` on 20/10/2026)
 - **Document updated alongside this ADR:** [`docs/design-system/screen-flow/07-responsive-strategy.md`](../design-system/screen-flow/07-responsive-strategy.md) — the premise that "mobile is not a focus" no longer applies
 
 ---
@@ -17,12 +17,12 @@ What already exists, verified at `b89b5a085` (the paths are the source of truth 
 
 | Component | Location | Status |
 | --- | --- | --- |
-| Manifest com a marca da instalação | `app/manifest.ts` | `display: standalone`, `start_url: /app`, nome de `marcaDaSaida()`; dinâmico porque a imagem é construída sem marca |
-| Ícone do app em runtime | `app/app-icon/[size]/route.ts` + `lib/branding/icone-do-app` | 192 e 512 px, desenhados da marca da instalação |
-| Service worker de notificação | `public/notify-sw.js`, registrado por `lib/notifications/service_worker.ts` | bandeja, clique que abre a conversa, evento `push` |
-| Web Push | `lib/notifications/web_push.ts`, `lib/notifications/vapid.ts`, `app/api/v1/notifications/push/route.ts`, `lib/notifications/push_client.ts` | funciona quando o par `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` está no `.env`; o kit grava o par **vazio** (`hostgator-setup-kit/install.sh`) e o `update.sh` não o gera |
-| Tela de avisos | `app/app/settings/notifications/page.tsx` | diz a verdade sobre o push estar ou não disponível (`vapidPronto()`) |
-| Casca de celular | `components/shell/BarraInferior.tsx` (barra de abas), `components/shell/MobileSidebar.tsx`, `lib/ui/rodape-ocupado.tsx`, `viewportFit: "cover"` em `app/layout.tsx` | safe-area, piso de 44 px; medição em `evidence/celular-quase-nativo-20261005/LEIA.md` |
+| Installation-branded manifest | `app/manifest.ts` | `display: standalone`, `start_url: /app`, name from `marcaDaSaida()`; dynamic because the image is built without branding |
+| Runtime app icon | `app/app-icon/[size]/route.ts` + `lib/branding/icone-do-app` | 192 and 512 px, rendered from the installation's branding |
+| Notification service worker | `public/notify-sw.js`, registered by `lib/notifications/service_worker.ts` | notification tray, click to open the conversation, `push` event |
+| Web Push | `lib/notifications/web_push.ts`, `lib/notifications/vapid.ts`, `app/api/v1/notifications/push/route.ts`, `lib/notifications/push_client.ts` | works when `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are set in `.env`; the kit leaves the pair **empty** (`hostgator-setup-kit/install.sh`) and `update.sh` does not generate it |
+| Notifications screen | `app/app/settings/notifications/page.tsx` | accurately reports whether push is available (`vapidPronto()`) |
+| Mobile shell | `components/shell/BarraInferior.tsx` (tab bar), `components/shell/MobileSidebar.tsx`, `lib/ui/rodape-ocupado.tsx`, `viewportFit: "cover"` in `app/layout.tsx` | safe area and a 44 px minimum; measurements in `evidence/celular-quase-nativo-20261005/LEIA.md` |
 
 In other words, the product is already almost an installable PWA. It needs a few finishing touches
 (a VAPID key pair generated during installation, an iPhone icon, a complete manifest, and a guided
@@ -31,98 +31,98 @@ installation flow), plus screens that work on mobile but were not designed for t
 Two platform constraints shape the solution space:
 
 1. **Service workers and Web Push require a secure context (HTTPS).** An installation accessed over
-   `http://IP` não pode ter app instalado nem push, por regra do navegador, não nossa.
+   `http://IP` supports neither app installation nor push. This is a browser restriction, not ours.
 2. **On iPhone, Web Push is available only for a site added to the home screen** (iOS 16.4+), and
-   Safari exige que todo push recebido mostre uma notificação.
+   Safari requires every incoming push to display a notification.
 
 ## Decisions
 
 ### D1 — One PWA, served by the same Next.js app and `/app` routes
 
-O app instalado é o próprio produto aberto em janela própria. Mesma imagem Docker, mesma
-autenticação, mesmas rotas, mesmo registro de navegação (`lib/navigation/registry.ts`). Uma
-tela nova feita para o laptop aparece no celular no mesmo deploy, e vice-versa.
+The installed app is the same product running in its own window. It shares the Docker image,
+authentication, routes, and navigation registry (`lib/navigation/registry.ts`). A new screen
+built for a laptop appears on mobile in the same deployment, and vice versa.
 
 ### D2 — No parallel mobile routes (`/m/*`)
 
-A tela se adapta por largura e por tipo de ponteiro (`pointer-coarse`), como a casca já faz.
-Não existe um segundo conjunto de páginas para manter em paralelo.
+The screen adapts to width and pointer type (`pointer-coarse`), as the shell already does.
+There is no second set of pages to maintain in parallel.
 
 ### D3 — One hand-written service worker, with no generator
 
-`public/notify-sw.js` continua sendo o único service worker. Nada de Serwist, `next-pwa` ou
-outro plugin que gere SW no build.
+`public/notify-sw.js` remains the only service worker. No Serwist, `next-pwa`, or other plugin
+that generates a service worker at build time.
 
 ### D4 — No customer-service data stored on the device
 
-O SW não faz cache de API, de HTML autenticado nem de mídia. A única coisa que ele responde
-sozinho é uma **página offline neutra** — sem nome de contato, sem texto de mensagem — quando
-uma navegação falha por falta de rede. Requisições que não são navegação passam direto.
+The service worker does not cache APIs, authenticated HTML, or media. Its only direct response
+is a **neutral offline page** — no contact name or message text — when navigation fails because
+there is no network connection. Non-navigation requests pass through.
 
 ### D5 — The app icon and name belong to the installation
 
-O manifest e o ícone continuam saindo de `platform_branding` (via `marcaDaSaida()` e
-`marcaDaInstalacao()`), nunca de `organizations.settings.branding`. Ver decisão (d).
+The manifest and icon still come from `platform_branding` (via `marcaDaSaida()` and
+`marcaDaInstalacao()`), never from `organizations.settings.branding`. See decision (d).
 
 ### D6 — The VAPID key pair is generated during installation and never replaced
 
-O kit gera o par na instalação e, no `update.sh`, gera **só se estiver vazio**. Nenhum script
-regrava um par existente: trocar a chave invalida a inscrição de todo aparelho já instalado, e
-cada atendente teria de reativar os avisos à mão. Operador não edita `.env` para ter push
-(doutrina de packaging, `docs/doctrine/packaging.md`).
+The kit generates the pair during installation. `update.sh` generates it **only if it is empty**.
+No script overwrites an existing pair: changing the key invalidates every installed device's
+subscription, and each agent would have to turn notifications back on manually. Operators do not
+edit `.env` to enable push (packaging doctrine, `docs/doctrine/packaging.md`).
 
 ## Rejected alternatives
 
 | Alternative | Why not |
 | --- | --- |
-| **App nativo** (React Native, Expo, Swift/Kotlin) | Segunda base de código para um time que já mantém uma. E colide com a marca própria: um binário de loja carrega um nome e um ícone fixos, enquanto cada instalação tem os seus — seria um build por revendedor, o oposto de "uma imagem serve todas as marcas" |
-| **Wrapper ou TWA agora** (Capacitor, Bubblewrap) | Só se justifica com presença em loja, que a decisão (e) deixou fora da primeira versão. Exige vínculo de domínio por instalação e build por marca. Fica como caminho aberto **depois** da F1, se a demanda por loja aparecer — a PWA é a base que um TWA embrulha, nada se perde |
-| **Rotas `/m/*`** | Duas árvores de telas divergem na primeira feature que só uma recebe; duplica o registro de navegação e o teste de completude. A casca responsiva já resolve o layout |
-| **Gerador de SW** (Serwist, `next-pwa`) | O valor deles é o precache e as estratégias de cache — exatamente o que D4 proíbe. Sobraria uma dependência acoplada ao build para gerar um arquivo que cabe em cem linhas lidas por humano |
-| **Offline de verdade** (fila de envio, conversas no aparelho) | O atendimento depende do servidor: o envio passa pelo WhatsApp com cadência controlada, e uma fila no aparelho reenviando ao voltar a rede pode mandar fora de hora ou em dobro. E dado de contato no aparelho é dado pessoal fora do controle da instalação. A página offline neutra cobre o caso real (metrô, elevador) |
-| **Afrouxar `SameSite` do cookie de sessão** | O cookie é `SameSite=Strict` por doutrina (`CLAUDE.md`, *Stack canônica*), e nada na PWA precisa de outra coisa: o app abre na própria origem. Se algum fluxo parecer pedir isso, a resposta é uma tela intermediária na origem, não mudar o cookie |
+| **Native app** (React Native, Expo, Swift/Kotlin) | A second codebase for a team that already maintains one. It also conflicts with white-labeling: a store binary has a fixed name and icon, while each installation has its own. That would require a build per reseller, the opposite of “one image serves every brand” |
+| **Wrapper or TWA now** (Capacitor, Bubblewrap) | Only worthwhile for a store listing, which decision (e) excludes from the first release. It requires domain association per installation and a build per brand. This remains an option **after** F1 if store demand emerges: a TWA wraps the same PWA, so nothing is lost |
+| **`/m/*` routes** | Two screen trees diverge as soon as only one gets a feature. This duplicates the navigation registry and its completeness test. The responsive shell already handles layout |
+| **Service worker generator** (Serwist, `next-pwa`) | Their value is precaching and caching strategies, exactly what D4 forbids. This would leave a build-time dependency to generate a file that fits in a hundred human-readable lines |
+| **Full offline mode** (send queue, on-device conversations) | Customer service depends on the server: WhatsApp sending follows a controlled cadence, and an on-device queue retrying when connectivity returns could send messages at the wrong time or twice. On-device contact data would also be personal data outside the installation's control. The neutral offline page covers the practical case (subway, elevator) |
+| **Relaxing `SameSite` on the session cookie** | Doctrine requires `SameSite=Strict` (`CLAUDE.md`, *Stack canônica*), and the PWA needs nothing else because it opens on its own origin. If a flow seems to require a change, use an intermediate screen on the same origin instead of changing the cookie |
 
 ## Owner decisions (2026-10-20)
 
-- **(a) Conteúdo na tela bloqueada é configurável por empresa.** O padrão é **o nome do
-  contato, sem o texto da mensagem**. A empresa pode escolher mostrar mais ou menos.
-- **(b) Várias empresas no mesmo aparelho, ou um celular compartilhado entre atendentes, fica
-  para uma fase posterior.** A primeira versão assume um atendente por aparelho.
-- **(c) Instalação em `http://IP`, sem cadeado, fica sem app** — e a tela diz isso com clareza,
-  em vez de oferecer um botão que não funciona.
-- **(d) Ícone e nome do app são os da INSTALAÇÃO**, não da organização (D5).
-- **(e) Sem presença em loja (Play Store) na primeira versão.**
+- **(a) Each company can configure lock-screen content.** The default is **the contact's name
+  without the message text**. The company can choose to show more or less.
+- **(b) Multiple companies on one device or a phone shared by multiple agents are deferred.**
+  The first release assumes one agent per device.
+- **(c) An installation at `http://IP`, without HTTPS, cannot install the app.** The screen
+  states this clearly instead of offering a button that does not work.
+- **(d) The app icon and name belong to the INSTALLATION**, not the organization (D5).
+- **(e) No store listing (Play Store) in the first release.**
 
 ## Phases
 
 | Phase | Name | Scope |
 | --- | --- | --- |
-| **F0** | Avisos certos | O que já se envia hoje passa a respeitar a decisão (a); o clique no aviso abre a conversa certa; a tela de avisos diz o que está e o que não está disponível naquela instalação |
-| **F1** | Instala e avisa | Par VAPID gerado pelo kit e nunca rotacionado (D6); manifest completo (`id`, `description`, cores, ícone `maskable`); ícone do iPhone (`apple-touch-icon`, que o `app/layout.tsx` ainda não declara); tela de instalação guiada, por sistema (Android, iPhone), com o aviso da decisão (c); SW que **sempre** mostra a notificação ao receber push — hoje `public/notify-sw.js` não mostra quando há janela visível, e o Safari exige que todo push vire notificação; página offline neutra (D4) |
-| **F2** | Atende pelo celular | Conversa em tela cheia; composer pensado para toque (teclado virtual, anexo, áudio); botão voltar coerente entre lista e conversa; gravação e reprodução de áudio no iPhone; reenvio de mensagem que falhou |
-| **F3** | Funil e agenda | Mover lead de etapa sem arrastar (menu de toque); "minhas tarefas"; contatos em cartão |
-| **F4** | Gestor e acabamento | Telas do gestor no celular; acabamento das superfícies que sobrarem |
+| **F0** | Correct notifications | Existing notifications comply with decision (a); tapping a notification opens the right conversation; the notifications screen explains what is and is not available on that installation |
+| **F1** | Install and notify | Kit-generated VAPID pair that is never rotated (D6); complete manifest (`id`, `description`, colors, `maskable` icon); iPhone icon (`apple-touch-icon`, not yet declared by `app/layout.tsx`); guided installation screen for each platform (Android, iPhone), with the warning from decision (c); a service worker that **always** shows a notification on push — today `public/notify-sw.js` skips it when a window is visible, but Safari requires a notification for every push; neutral offline page (D4) |
+| **F2** | Customer service on mobile | Full-screen conversations; touch-friendly composer (virtual keyboard, attachments, audio); consistent back navigation between the list and conversation; iPhone audio recording and playback; retry for failed messages |
+| **F3** | Pipeline and calendar | Move leads between stages without dragging (touch menu); “minhas tarefas”; contacts as cards |
+| **F4** | Manager tools and polish | Manager screens on mobile; polish the remaining surfaces |
 
-**Critério de pronto da F1 inclui aparelho real.** O CI não tem par VAPID nem celular, então
-`e2e` verde não prova que o aviso chega. A F1 só fecha com evidência em `evidence/<data>-<entrega>/` (versionado)
-de, num **Android real** e num **iPhone real** (app adicionado à tela de início), numa
-instalação HTTPS fresca: instalar pelo caminho guiado, abrir pelo ícone com a marca da
-instalação, receber o aviso com o app fechado e a tela bloqueada mostrando o que a decisão (a)
-manda, e tocar no aviso para cair na conversa.
+**F1 requires real-device verification.** CI has neither a VAPID pair nor a phone, so a passing
+`e2e` check does not prove that the notification arrives. F1 requires versioned evidence in
+`evidence/<data>-<entrega>/` from a **real Android device** and a **real iPhone** (with the app added
+to the home screen), on a fresh HTTPS installation: follow the guided install, open the app from
+the installation-branded icon, receive a notification with the app closed and the screen locked
+showing the content required by decision (a), and tap it to open the conversation.
 
-## Consequências
+## Consequences
 
-- **O celular vira superfície de primeira classe para o atendente.** Configuração pesada
-  continua desenhada para tela grande, mas nunca bloqueada no celular. O doc 07 foi revisto
-  junto com esta ADR.
-- **Uma base, um deploy.** Nenhuma tela nova precisa de versão "mobile" separada; precisa ser
-  provada também em largura de celular.
-- **A F1 mexe no kit.** Gerar o par VAPID no `install.sh` e no `update.sh` cai na regra 15 da
-  *Definition of Done*: a mudança tem de chegar a quem já instalou sem edição manual, e roda
-  `pnpm test:shell`. Ela muda o que o operador vê, então leva fragmento em `.changes/`.
-- **Instalação sem HTTPS não tem app nem push** — e passa a saber disso pela tela, não por
-  tentativa.
-- **Sem loja, sem conta de desenvolvedor por revendedor.** Se a loja vier, entra como embrulho
-  (TWA) sobre esta mesma PWA, numa decisão nova.
-- **O que fica de fora até nova decisão:** várias empresas por aparelho (b), offline de dados,
-  app nativo.
+- **Mobile becomes a first-class interface for agents.** Complex configuration is still
+  designed for large screens, but never blocked on mobile. Document 07 was revised alongside this ADR.
+- **One codebase, one deployment.** New screens do not need a separate mobile version; they
+  also need to be verified at phone widths.
+- **F1 changes the kit.** Generating the VAPID pair in `install.sh` and `update.sh` falls under
+  rule 15 of the *Definition of Done*: existing installations must receive the change without
+  manual edits, and `pnpm test:shell` must run. The change is visible to operators, so it needs a
+  fragment in `.changes/`.
+- **Installations without HTTPS get neither the app nor push** — and the screen explains this
+  rather than leaving operators to discover it by trial and error.
+- **No store listing, no developer account per reseller.** A future store listing would use a
+  wrapper (TWA) around this same PWA and require a new decision.
+- **Out of scope until separately decided:** multiple companies per device (b), offline data,
+  and a native app.

@@ -1,8 +1,8 @@
 # ADR-0003 — Declarative Profile v2: Named Entry Points and Catalog Store Metadata
 
 - **Status:** accepted by the product owner on 2026-09-17 (answer **C** to choice 4 in
-  `DEC-007 — Marketplace — four choices`)
-- **Data:** 2026-09-17
+  `DEC-007 — Marketplace — quatro escolhas`)
+- **Date:** 2026-09-17
 - **Context measured at:** `8ad4e2572` (tip of `origin/main`)
 - **Doctrine changed by acceptance:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) — the row
   "Strict JSON package with guide cards and the `tasks.open` capability" row in the table of what exists
@@ -34,10 +34,10 @@ Today the package **never supplies an address**. It names an action, and the ser
 to a constant destination in code, which the screen independently verifies:
 
 - `app/api/v1/extensions/[id]/open/route.ts:44` — `return ok({ href: "/app/tasks" })`
-- `components/extensions/ExtensionGuide.tsx:149` — recusa o que não for exatamente esse valor
+- `components/extensions/ExtensionGuide.tsx:149` — rejects anything other than that exact value
 
 Three tests cover this behavior (`components/extensions/ExtensionGuide.test.tsx:79,96`,
-`lib/extensions/context-routes.test.ts:168`, `tests/e2e/extensoes-declarativas.spec.ts:840`). Eles
+`lib/extensions/context-routes.test.ts:168`, `tests/e2e/extensoes-declarativas.spec.ts:840`). They
 assert **today's value**, not the rule. Someone expanding capabilities would update all three in
 good faith, and the property would disappear without a failing test — while the lazy alternative
 (`href.startsWith("/app/")`) would reach `/app/settings/api-tokens` and `/app/ai/credentials`.
@@ -63,7 +63,7 @@ preference.
 
 The vocabulary grows from one item into a **closed list**. The package continues to choose only
 from names we publish; it never supplies, composes, or influences an address. The
-`capability → destination` map is a host-code constant, exhaustive by type.
+`capacidade → destino` map is a host-code constant, exhaustive by type.
 
 The **day-to-day work** entry points are included; each still uses the normal authorization of the
 person who clicks:
@@ -84,9 +84,9 @@ an extension guides work; it never takes someone to where secrets are stored.
 ### D2 — Permissions become a declared set with coverage validation, not a tuple
 
 `permissions` becomes a non-empty, duplicate-free list from a closed enum
-(`navigation.tasks`, `navigation.inbox`, …). A compatibilidade exige que **toda capacidade usada
-  used in cards is covered by a declared permission** — a package using `inbox.open` without
-  declaring `navigation.inbox` is rejected at installation, activation, and rendering.
+(`navigation.tasks`, `navigation.inbox`, …). For compatibility, **every capability used in cards
+must be covered by a declared permission** — a package using `inbox.open` without declaring
+`navigation.inbox` is rejected at installation, activation, and rendering.
 
 This preserves the principle in non-negotiable 2: an extension **requests** capabilities, and its
 requests are visible on screen before anyone accepts.
@@ -104,8 +104,8 @@ Therefore, store fields belong in `CatalogEntry`, **the artifact we review** bef
 The package describes what it does; the catalog describes who it belongs to. Authorship is
 asserted by the reviewer, not the submitter — exactly the property a catalog needs.
 
-Campos novos do `CatalogEntry`: `publisher_label`, `homepage`, `repository`, `tags[]`,
-`published_at`. Eles não atravessam a comparação byte-a-byte entre pacote e catálogo.
+New `CatalogEntry` fields: `publisher_label`, `homepage`, `repository`, `tags[]`, and
+`published_at`. They are not part of the byte-for-byte comparison between the package and catalog.
 
 ### D4 — Bump `host_api` to 2, and show a warning instead of silently rejecting
 

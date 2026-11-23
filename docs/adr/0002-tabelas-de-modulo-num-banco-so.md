@@ -1,7 +1,7 @@
 # ADR-0002 — Optional Module Tables: One Database, Created When the Module Is Installed
 
 - **Status:** accepted by the product owner on 2026-09-17
-- **Data:** 2026-09-17
+- **Date:** 2026-09-17
 - **Context measured at:** `84788aa64` (`main`) and the PR #1016 branch
 - **Doctrine changed by acceptance:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md), non-negotiable 9 and the "Extension-owned schema" row in the table of what does not yet exist
 
@@ -32,9 +32,10 @@ but that interpretation is wrong for two measured reasons:
   cross-database foreign keys, and the finance tables have **23 references** to core tables
   (`organizations`, `auth.users`, `contacts`, `calendar_event_types`, `calendar_appointments`).
 - **A dedicated schema in the same database is not reachable by the app.** The Supabase API exposes only
-  `public`, `storage` e `graphql_public` (`supabase/config.toml:10`); pedir outro schema devolve
-  `PGRST106`, e o kit não configura schemas expostos. Tornar um schema alcançável pediria edição
-  manual da configuração do Supabase em cada instalação — o que a doutrina de packaging proíbe.
+  `public`, `storage`, and `graphql_public` (`supabase/config.toml:10`). Requesting another schema
+  returns `PGRST106`, and the kit does not configure exposed schemas. Exposing another schema
+  would require manually editing Supabase configuration on each installation, which the
+  packaging doctrine forbids.
 
 Therefore, the real question is not *where* the tables live — they are in `public`, in the existing
 database — but **who creates them and when**.
@@ -85,12 +86,12 @@ function does not create any tables.
 The trigger is **installing the module** on the instance (by a platform administrator,
 non-negotiable 4), never activating it for an organization. Installation uses the already-proven
 extensions path:
-recibo durável com chave idempotente, auditoria só quando houve transição (`applied_now`) e a
-mesma trava que coordena com a atualização do núcleo (não-negociáveis 5 e 10). As tabelas aparecem
-na hora, sem cron e sem reiniciar nada.
+durable receipts with an idempotency key, an audit entry only when a transition occurs
+(`applied_now`), and the same lock that coordinates with core updates (non-negotiables 5 and 10).
+The tables are available immediately, without a cron job or restart.
 
-O corte é declarado como é: **por instalação**. Numa instalação com várias organizações, uma
-instalação do módulo cria as tabelas para todas, isoladas por RLS.
+The boundary is explicitly **per installation**. On an installation with multiple organizations,
+installing the module creates the tables for all of them, with RLS enforcing isolation.
 
 ### D4 — Security rationale for the provisioning function
 
@@ -103,7 +104,6 @@ can do because:
 - **It is idempotent.** Calling it again changes nothing beyond what the first call did.
 - **Only `service_role` can execute it**: `revoke execute … from public, anon, authenticated`.
 - **The argument does not depend on isolating DDL.** The database-owner connection
-  (`SUPABASE_DB_ADMIN_URL`) **chega aos contêineres** quando declarada — o `docker-compose.prod.yml`
   (`SUPABASE_DB_ADMIN_URL`) **reaches containers** when declared — `docker-compose.prod.yml`
   passes the entire `.env` to the app and worker — and the current gate prohibits app code from
   using it (`tests/unit/env-ddl-fora-do-app.test.ts`). This decision's rationale is the one above:
@@ -140,7 +140,7 @@ is marked as suspended with a warning, and the update cannot report success.
 
 The module's business functions are created by the migration and baseline like any other functions,
 even where the tables do not exist. They are written to compile without those tables (PL/pgSQL with
-`record`, never `table%rowtype`), and the invariant builds the full chain with
+`record`, never `tabela%rowtype`), and the invariant builds the full chain with
 `check_function_bodies` enabled and without the tables.
 
 ### D8 — LGPD, exports, and scans include the module
