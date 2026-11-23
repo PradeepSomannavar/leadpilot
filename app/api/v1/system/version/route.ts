@@ -1,4 +1,4 @@
-/** GET /api/v1/system/version — estado da atualização para a tela. */
+/** GET /api/v1/system/version — update state for the UI. */
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
@@ -26,13 +26,13 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Sem notícia do agente por 24h, a tela ensina o caminho manual. */
+/** Without news from the agent for 24h, the UI shows the manual path. */
 const AGENT_OFFLINE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const user = await loadAuthUser();
-  // `unauthenticated` (não `unauthorized`): esse último é reservado ao segredo
-  // interno das rotas host↔app (lib/api/errors.ts) — aqui falta é sessão.
+  // `unauthenticated` (not `unauthorized`): the latter is reserved for the
+  // internal secret on host↔app routes (lib/api/errors.ts) — here a session is missing.
   if (!user) return fail("unauthenticated", "Log in to continue.", 401);
 
   const db = createAdminClient();
@@ -44,8 +44,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .eq("id", 1)
     .maybeSingle();
 
-  // Sem checar o erro, uma falha de leitura vira `current = ""` em silêncio —
-  // e mais abaixo isso poderia se disfarçar de "sem atualização disponível".
+  // Without checking the error, a read failure silently becomes `current = ""` —
+  // and further down that could masquerade as "no update available".
   if (versionError) {
     logger.error("[system/version] leitura de system_version falhou", {
       error: versionError.message,
@@ -59,8 +59,9 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const current =
     identity.status === "legacy" ? (version?.current_version ?? "") : (identity.base_version ?? "");
 
-  // `from_version`/`to_version`/`log_tail` NÃO são enfeite: numa falha, a
-  // versão do `system_version` é o `git describe` do HOST, e o checkout já …
+  // `from_version`/`to_version`/`log_tail` are NOT decoration: on failure, the
+  // `system_version` value is the HOST's `git describe`, and the checkout may already
+  // have moved.
   const { data: run, error: runError } = await db
     .from("system_update_runs")
     .select(
@@ -81,24 +82,24 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   // Legacy heartbeats retain their temporal guard, explicitly unverified.
   // Modern observations require all applicable services, identity and freshness.
-  const rollbackSuperado =
+  const rollbackSuperseded =
     identity.status === "legacy" &&
     rollbackFoiSuperado(version?.updated_at, run?.finished_at, current, run);
-  const falhaDesmentidaPeloApp = rollbackDesmentidoPeloApp(run, process.env.APP_VERSION, identity);
-  const falhaSuperada =
+  const failureDeniedByApp = rollbackDesmentidoPeloApp(run, process.env.APP_VERSION, identity);
+  const failureSuperseded =
     (run?.status === "failed_rolled_back" || run?.status === "failed") &&
-    (rollbackSuperado || falhaDesmentidaPeloApp);
-  // O outro lado do mesmo silêncio: o run deu CERTO e o host ainda não bateu.
-  const acabouDeInstalar = sucessoJaInstalado(version?.updated_at, run?.finished_at, run, now);
+    (rollbackSuperseded || failureDeniedByApp);
+  // The other side of the same silence: the run SUCCEEDED and the host has not checked in yet.
+  const justInstalled = sucessoJaInstalado(version?.updated_at, run?.finished_at, run, now);
 
-  // Quem pode AFIRMAR versão instalada é o host, e só ele — `current`. O único
-  // run que sobrepõe isso é o rollback:
+  // Only the host can STATE the installed version, and it alone — `current`. The only
+  // run that overrides that is the rollback:
   const running =
     identity.status === "legacy" &&
     run?.status === "failed_rolled_back" &&
     run.from_version &&
-    !rollbackSuperado &&
-    !falhaDesmentidaPeloApp
+    !rollbackSuperseded &&
+    !failureDeniedByApp
       ? run.from_version
       : current;
 
@@ -107,15 +108,15 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   const latest = version?.latest_version ?? "";
-  // A faixa INTEIRA entre o que está no ar e o que vai entrar, não só a seção
-  // da versão-alvo. Mostrar só a alvo perdia aviso:
-  const faixa = latest
+  // The ENTIRE range between what is live and what is about to be installed, not just
+  // the target version section. Showing only the target lost warnings:
+  const range = latest
     ? extractChangelogRange(version?.changelog_raw ?? "", latest, running)
     : null;
 
-  // #2755 (item 3) — quem administra a instalação precisa VER que ela não envia
-  // e-mail.
-  const smtpConfigurado = !(await semSmtpNaInstalacao());
+  // #2755 (item 3) — whoever administers the installation must SEE that it does not
+  // send email.
+  const smtpConfigured = !(await semSmtpNaInstalacao());
 
   return ok({
     current_version: running,
@@ -131,54 +132,57 @@ export async function GET(_req: NextRequest): Promise<Response> {
       version?.agent_last_seen_at,
       now,
     ),
-    smtp_configured: smtpConfigurado,
+    smtp_configured: smtpConfigured,
     latest_version: latest,
     update_available:
-      // `!acabouDeInstalar` é o degrau histórico: na janela logo após um
-      // sucesso, o host ainda não bateu, `current` nomeia a versão antiga e a …
+      // `!acabouDeInstalar` is the historical step: in the window right after a
+      // success, the host has not checked in, `current` names the old version, and the
+      // update would look available again.
       Boolean(latest) &&
-      !acabouDeInstalar &&
+      !justInstalled &&
       (identity.status === "legacy"
         ? latest !== running
         : identity.status === "confirmed" && newerOfficialRelease(running, latest) === true),
     off_release:
       identity.status === "legacy" ? (version?.off_release ?? false) : identity.customized === true,
-    // Sem isto, a tela lê "sem versão nova anunciada" como "você está em dia" —
-    // e uma instalação atrasada cujo host não conseguiu comparar é informada de …
+    // Without this, the UI reads "no new version announced" as "you are up to date" —
+    // and a late installation whose host could not compare is told the wrong thing.
     compare_failed:
       (version?.compare_failed ?? false) || !["legacy", "confirmed"].includes(identity.status),
-    // Só importa quando `off_release` e sem `latest_version` — distingue "à
-    // frente da última publicada" (existe release, já contida no HEAD) de …
+    // Only matters when `off_release` and without `latest_version` — distinguishes
+    // "ahead of the last published release" (a release exists, already contained in HEAD)
+    // from an unknown release line.
     has_known_release: version?.has_known_release ?? true,
     agent_online: !Number.isNaN(lastSeen) && now.getTime() - lastSeen < AGENT_OFFLINE_AFTER_MS,
-    // A IDADE DO RETRATO (#3488). `agent_online` sozinho não alcança:
+    // SNAPSHOT AGE (#3488). `agent_online` alone does not cover it:
     agent_stale: retratoDoHostVelho(version?.agent_last_seen_at, now),
-    // Desde quando o retrato é o que é — a tela diz "sem notícias desde 14h45"
-    // em vez de um "não sei" sem idade, que não ajuda ninguém a decidir se …
+    // Since when the snapshot is what it is — the UI says "no news since 14:45"
+    // instead of an ageless "I don't know", which does not help anyone decide whether
+    // to wait.
     agent_last_seen_at: version?.agent_last_seen_at ?? null,
-    // A janela em que a atualização TERMINOU e o host ainda não contou.
-    just_updated: acabouDeInstalar,
+    // The window in which the update FINISHED and the host has not reported it yet.
+    just_updated: justInstalled,
     notes:
-      faixa && faixa.secoes.length > 0
+      range && range.secoes.length > 0
         ? {
-            // Consolidados no topo, cada um dizendo de que versão veio:
-            requires_attention: faixa.secoes
+            // Consolidated at the top, each saying which version it came from:
+            requires_attention: range.secoes
               .filter((s) => s.requiresAttention)
               .map((s) => ({ version: s.version, texto: s.requiresAttention ?? "" })),
-            sections: faixa.secoes.map((s) => ({ version: s.version, body: s.body })),
-            // `false` = o texto recebido não alcança a versão que está no ar, e
-            // a última seção da lista pode estar cortada no meio da frase.
-            complete: faixa.completa,
+            sections: range.secoes.map((s) => ({ version: s.version, body: s.body })),
+            // `false` = the received text does not reach the live version, and
+            // the last section in the list may be cut mid-sentence.
+            complete: range.completa,
           }
         : null,
     run: run
       ? {
           id: run.id,
-          // A tela CONTA o tempo desde aqui. Sem esta data, o intervalo entre o
-          // clique e o agente pegar o pedido é uma lista de quatro círculos …
+          // The UI COUNTS time from here. Without this date, the interval between the
+          // click and the agent picking up the request is just a row of four dots.
           dispatched_at: run.dispatched_at,
-          // `unknown` é derivado aqui, não gravado: um agente morto não
-          // consegue anunciar a própria morte.
+          // `unknown` is derived here, not stored: a dead agent cannot
+          // announce its own death.
           status:
             run.status === "dispatched" && isRunStale(run.dispatched_at, now)
               ? ("unknown" as const)
@@ -186,19 +190,19 @@ export async function GET(_req: NextRequest): Promise<Response> {
           last_step: (run.last_step as RunStep | null) ?? null,
           from_version: run.from_version ?? "",
           to_version: run.to_version ?? "",
-          // Quando o run fechou — é a hora que o aviso da volta automática
-          // mostra ("às 14h10"). Nulo enquanto o run ainda está em curso.
+          // When the run closed — the time the automatic rollback notice
+          // shows ("at 14:10"). Null while the run is still in progress.
           finished_at: run.finished_at ?? null,
-          // "Ninguém pediu isto": o run da volta automática nasce sem autor
-          // (o `agent.sh` manda o fato, não um pedido).
+          // "Nobody asked for this": the automatic rollback run is born without an author
+          // (`agent.sh` reports the fact, not a request).
           volta_automatica:
             run.requested_by === null &&
             run.finished_at != null &&
             run.finished_at === run.dispatched_at,
           log_tail: run.log_tail ?? "",
-          superseded: falhaSuperada,
-          // O que a rodada contou sobre o banco — disputa, retentativas e em
-          // qual passada fechou.
+          superseded: failureSuperseded,
+          // What the database round reported — contention, retries, and
+          // which pass it closed in.
           rodada_do_banco: rodadaDoBancoDaLinha(run),
         }
       : null,

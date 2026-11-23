@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/system/relogio/tick — uma batida do relógio. */
+/** POST /api/v1/system/relogio/tick — one clock tick. */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -31,7 +31,7 @@ function bearerValido(req: NextRequest): boolean {
  * Via `requireRole`, e não a comparação manual de antes: ganha o gate de MFA
  * de graça — uma sessão admin `aal1` não deve conseguir disparar manualmente …
  */
-async function sessaoAdmin(requestId: string): Promise<boolean> {
+async function adminSession(requestId: string): Promise<boolean> {
   const authz = await requireRole("admin", {
     requestId,
     resource: "system_relogio_tick",
@@ -45,25 +45,25 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const porSegredo = bearerValido(req);
-  if (!porSegredo && !(await sessaoAdmin(requestId))) {
+  const viaSecret = bearerValido(req);
+  if (!viaSecret && !(await adminSession(requestId))) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   try {
-    const resultado = await executarTickDoRelogio();
-    if (resultado.mexeu) {
-      const user = porSegredo ? null : await loadAuthUser();
+    const result = await executarTickDoRelogio();
+    if (result.mexeu) {
+      const user = viaSecret ? null : await loadAuthUser();
       void audit({
         action: "relogio.tick_run",
         actorUserId: user?.id,
         organizationId: null,
         bypassedRls: true,
         requestId,
-        metadata: { tarefas: resultado.tarefas.map((t) => ({ id: t.id, ok: t.ok })) },
+        metadata: { tarefas: result.tarefas.map((t) => ({ id: t.id, ok: t.ok })) },
       });
     }
-    return ok(resultado, { requestId });
+    return ok(result, { requestId });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     return fail("internal_error", detail, 500, { requestId });

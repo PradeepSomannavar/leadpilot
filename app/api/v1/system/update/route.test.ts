@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
     string,
     Array<{ data: unknown; error: { code: string; message: string } | null }>
   >,
-  /** Linha devolvida pelo `single()` do insert quando não há `insertError`. */
+  /** Row returned by the insert's `single()` when there is no `insertError`. */
   runInserido: { id: "run-novo", status: "dispatched" } as Record<string, unknown> | null,
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
@@ -41,8 +41,8 @@ vi.mock("@/lib/supabase/admin", () => ({
           return query;
         },
         maybeSingle: async () => {
-          const fila = mocks.respostas[table] ?? [];
-          if (fila.length > 0) return fila.shift()!;
+          const queue = mocks.respostas[table] ?? [];
+          if (queue.length > 0) return queue.shift()!;
           return {
             data:
               table === "system_version"
@@ -82,8 +82,8 @@ it("explica a preparação de extensão que bloqueia a atualização sem despach
 });
 
 it("a recusa nomeia as duas saídas da preparação: quem pediu retoma, qualquer responsável cancela", async () => {
-  // O mesmo par de saídas que a gestão de extensões oferece (`SQL_ERRORS`): uma recusa que só
-  // dissesse "há uma extensão em preparação" deixaria quem opera a VPS sem o que fazer.
+  // The same pair of ways out that extension management offers (`SQL_ERRORS`): a refusal that
+  // only said "an extension is in preparation" would leave the VPS operator with nothing to do.
   mocks.insertError = { code: "P0001", message: "extension_preparation_in_progress" };
   const response = await POST(
     new NextRequest("http://localhost/api/v1/system/update", { method: "POST" }),
@@ -104,9 +104,9 @@ it("não disfarça falha de infraestrutura como conflito de extensão", async ()
 });
 
 it("support_readonly não dispara atualização: 403 forbidden_scope, nada gravado", async () => {
-  const { EscritaDePlatformAdminNegada } = await import("@/lib/auth/requirePlatformAdmin");
+  const { EscritaDePlatformAdminNegada: PlatformAdminWriteDenied } = await import("@/lib/auth/requirePlatformAdmin");
   mocks.escrita.mockRejectedValueOnce(
-    new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"),
+    new PlatformAdminWriteDenied("forbidden_scope", "read-only"),
   );
   const response = await POST(
     new NextRequest("http://localhost/api/v1/system/update", { method: "POST" }),
@@ -123,16 +123,16 @@ function reqDeVolta() {
   });
 }
 
-/** O que a rota lê de `system_update_runs`: primeiro o último run, depois a cerca. */
-function comRuns(ultimaTentativa: unknown, emAndamento: unknown = null) {
+/** What the route reads from `system_update_runs`: first the last run, then the guard. */
+function withRuns(lastAttempt: unknown, inProgress: unknown = null) {
   mocks.respostas.system_update_runs = [
-    { data: ultimaTentativa, error: null },
-    { data: emAndamento, error: null },
+    { data: lastAttempt, error: null },
+    { data: inProgress, error: null },
   ];
 }
 
 it("registra a volta com alvo na versão de onde se saiu, e não na última publicada", async () => {
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(200);
   const body = await res.json();
@@ -154,14 +154,14 @@ it("uma volta também serve quando o sistema está em dia — a recusa 'você j�
   mocks.respostas.system_version = [
     { data: { current_version: "1.1.0", latest_version: "1.1.0" }, error: null },
   ];
-  comRuns({ id: "run-quebrado", status: "failed_rolled_back", from_version: "1.0.0" });
+  withRuns({ id: "run-quebrado", status: "failed_rolled_back", from_version: "1.0.0" });
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(200);
   expect((await res.json()).data.to_version).toBe("v1.0.0");
 });
 
 it("recusa a volta quando o último run não é uma falha — sucesso não tem o que desfazer", async () => {
-  comRuns({ id: "run-bom", status: "success", from_version: "1.0.0" });
+  withRuns({ id: "run-bom", status: "success", from_version: "1.0.0" });
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(409);
   expect((await res.json()).error.message).toContain("There's no failed update to undo right now.");
@@ -169,7 +169,7 @@ it("recusa a volta quando o último run não é uma falha — sucesso não tem o
 });
 
 it("recusa a volta quando a versão de onde se saiu não é publicada — e aponta o plano B", async () => {
-  comRuns({ id: "run-dev", status: "failed", from_version: "dev-abc1234" });
+  withRuns({ id: "run-dev", status: "failed", from_version: "dev-abc1234" });
   const res = await POST(reqDeVolta());
   expect(res.status).toBe(409);
   const { error } = await res.json();
@@ -179,7 +179,7 @@ it("recusa a volta quando a versão de onde se saiu não é publicada — e apon
 });
 
 it("a volta também obedece a cerca de atualização em andamento", async () => {
-  comRuns(
+  withRuns(
     { id: "run-quebrado", status: "failed", from_version: "1.0.0" },
     {
       id: "run-em-curso",
@@ -198,8 +198,8 @@ it("o caminho de atualizar continua registrando o pedido antigo sem corpo", asyn
     new NextRequest("http://localhost/api/v1/system/update", { method: "POST" }),
   );
   expect(res.status).toBe(200);
-  // `to_version` é o que está gravado em `latest_version` — a rota devolve o
-  // valor cru, sem normalizar; é a tela que tira o "v" na hora de mostrar.
+  // `to_version` is what is stored in `latest_version` — the route returns the
+  // raw value without normalizing; the UI strips the "v" when displaying it.
   expect((await res.json()).data.to_version).toBe("1.1.0");
   expect(mocks.audit).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -210,12 +210,12 @@ it("o caminho de atualizar continua registrando o pedido antigo sem corpo", asyn
       }),
     }),
   );
-  const metadataDoDeSempre = mocks.audit.mock.calls[0]?.[0]?.metadata as Record<string, unknown>;
-  expect(metadataDoDeSempre).not.toHaveProperty("force");
+  const usualMetadata = mocks.audit.mock.calls[0]?.[0]?.metadata as Record<string, unknown>;
+  expect(usualMetadata).not.toHaveProperty("force");
   expect(logger.info).not.toHaveBeenCalled();
 });
 
-function reqDeForca() {
+function forceRequest() {
   return new NextRequest("http://localhost/api/v1/system/update", {
     method: "POST",
     body: JSON.stringify({ force: true }),
@@ -223,14 +223,14 @@ function reqDeForca() {
 }
 
 it("registra a força com o alvo derivado do run de falha — e loga o comando que a tela mostra", async () => {
-  hostComForca();
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
-  const res = await POST(reqDeForca());
+  hostWithForceSupport();
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  const res = await POST(forceRequest());
   expect(res.status).toBe(200);
-  // O alvo é o `--to` do `comandoDeVolta` da tela, não a última release (1.1.0).
+  // The target is the UI's `comandoDeVolta` `--to`, not the last release (1.1.0).
   expect((await res.json()).data.to_version).toBe("v1.0.0");
-  // A prova, sem SSH: a frase derivada é a MESMA que o painel renderiza em
-  // `<Comando>` — o teste do painel costura a outra ponta com este literal.
+  // Proof without SSH: the derived command is the SAME one the panel renders in
+  // `<Comando>` — the panel test stitches the other end with this literal.
   expect(logger.info).toHaveBeenCalledWith(
     "[system/update] força pedida",
     expect.objectContaining({
@@ -252,17 +252,17 @@ it("registra a força com o alvo derivado do run de falha — e loga o comando q
 });
 
 it("a força atravessa o 409 'você já está na versão mais recente' — é o estado que ela existe para sair", async () => {
-  hostComForca(true, "1.1.0", "1.1.0");
-  comRuns({ id: "run-quebrado", status: "failed_rolled_back", from_version: "1.0.0" });
-  const res = await POST(reqDeForca());
+  hostWithForceSupport(true, "1.1.0", "1.1.0");
+  withRuns({ id: "run-quebrado", status: "failed_rolled_back", from_version: "1.0.0" });
+  const res = await POST(forceRequest());
   expect(res.status).toBe(200);
   expect((await res.json()).data.to_version).toBe("v1.0.0");
 });
 
 it("força fora de release: sem `--to` derivado, com o `--force` puro no log", async () => {
-  hostComForca();
-  comRuns({ id: "run-dev", status: "failed", from_version: "dev-abc1234" });
-  const res = await POST(reqDeForca());
+  hostWithForceSupport();
+  withRuns({ id: "run-dev", status: "failed", from_version: "dev-abc1234" });
+  const res = await POST(forceRequest());
   expect(res.status).toBe(200);
   expect((await res.json()).data.to_version).toBe("1.1.0");
   expect(logger.info).toHaveBeenCalledWith(
@@ -272,16 +272,16 @@ it("força fora de release: sem `--to` derivado, com o `--force` puro no log", a
       alvo: "1.1.0",
     }),
   );
-  // E a VOLTA continua recusando este MESMO run (409 "Não sei para qual versão
-  // voltar") — é o buraco que o força fecha sem abrir a volta pra ele.
+  // And ROLLBACK still refuses this SAME run (409 "I do not know which version
+  // to go back to") — the gap force closes without opening rollback for it.
   const volta = await POST(reqDeVolta());
   expect(volta.status).toBe(409);
 });
 
 it("recusa a força quando o último run não é uma falha — sucesso não tem o que forçar", async () => {
-  hostComForca();
-  comRuns({ id: "run-bom", status: "success", from_version: "1.0.0" });
-  const res = await POST(reqDeForca());
+  hostWithForceSupport();
+  withRuns({ id: "run-bom", status: "success", from_version: "1.0.0" });
+  const res = await POST(forceRequest());
   expect(res.status).toBe(409);
   expect((await res.json()).error.message).toContain("There's no failed update to force right now.");
   expect(logger.info).not.toHaveBeenCalled();
@@ -289,19 +289,19 @@ it("recusa a força quando o último run não é uma falha — sucesso não tem 
 });
 
 it("a força também obedece a cerca de atualização em andamento", async () => {
-  hostComForca();
-  comRuns(
+  hostWithForceSupport();
+  withRuns(
     { id: "run-quebrado", status: "failed", from_version: "1.0.0" },
     { id: "run-em-curso", status: "dispatched", dispatched_at: new Date().toISOString() },
   );
-  const res = await POST(reqDeForca());
+  const res = await POST(forceRequest());
   expect(res.status).toBe(409);
   expect((await res.json()).error.message).toContain("An update is already in progress.");
   expect(logger.info).not.toHaveBeenCalled();
   expect(mocks.audit).not.toHaveBeenCalled();
 });
 
-function hostComForca(supported = true, current = "1.0.0", latest = "1.1.0") {
+function hostWithForceSupport(supported = true, current = "1.0.0", latest = "1.1.0") {
   const runtime = { ...confirmedRuntime(current), supports_forced_update: supported };
   mocks.respostas.system_version = [
     {
@@ -318,31 +318,31 @@ function hostComForca(supported = true, current = "1.0.0", latest = "1.1.0") {
 }
 
 it("persiste a intenção de força no próprio run para o heartbeat entregar ao host", async () => {
-  hostComForca();
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
-  expect((await POST(reqDeForca())).status).toBe(200);
+  hostWithForceSupport();
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  expect((await POST(forceRequest())).status).toBe(200);
   expect(mocks.insertRow).toHaveBeenCalledWith(
     expect.objectContaining({ force_requested: true, to_version: "v1.0.0" }),
   );
 });
 
 it("força a mesma versão confirmada sem exigir uma release posterior", async () => {
-  hostComForca(true, "1.0.0", "1.0.0");
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
-  expect((await POST(reqDeForca())).status).toBe(200);
+  hostWithForceSupport(true, "1.0.0", "1.0.0");
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  expect((await POST(forceRequest())).status).toBe(200);
   expect(mocks.insertRow).toHaveBeenCalledWith(expect.objectContaining({ force_requested: true }));
 });
 
 it("não promete força quando o código do host não anunciou suporte", async () => {
-  hostComForca(false);
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
-  expect((await POST(reqDeForca())).status).toBe(409);
+  hostWithForceSupport(false);
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  expect((await POST(forceRequest())).status).toBe(409);
   expect(mocks.insertRow).not.toHaveBeenCalled();
 });
 
 it("heartbeat legado sem capacidade não autoriza força mesmo com uma falha", async () => {
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
-  expect((await POST(reqDeForca())).status).toBe(409);
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  expect((await POST(forceRequest())).status).toBe(409);
   expect(mocks.insertRow).not.toHaveBeenCalled();
 });
 
@@ -370,26 +370,26 @@ it("força não substitui uma revisão personalizada mesmo com anúncio recente"
       error: null,
     },
   ];
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
-  expect((await POST(reqDeForca())).status).toBe(409);
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0" });
+  expect((await POST(forceRequest())).status).toBe(409);
   expect(mocks.insertRow).not.toHaveBeenCalled();
 });
 
 it("força preserva a exigência de MFA antes de ler ou inserir pedido", async () => {
-  const { EscritaDePlatformAdminNegada } = await import("@/lib/auth/requirePlatformAdmin");
+  const { EscritaDePlatformAdminNegada: PlatformAdminWriteDenied } = await import("@/lib/auth/requirePlatformAdmin");
   mocks.escrita.mockRejectedValueOnce(
-    new EscritaDePlatformAdminNegada("mfa_required", "confirme o código"),
+    new PlatformAdminWriteDenied("mfa_required", "confirme o código"),
   );
-  const response = await POST(reqDeForca());
+  const response = await POST(forceRequest());
   expect(response.status).toBe(403);
   expect((await response.json()).error.code).toBe("mfa_required");
   expect(mocks.insertRow).not.toHaveBeenCalled();
 });
 
 it("origem com sufixo de desenvolvimento não vira uma tag publicada no pedido de força", async () => {
-  hostComForca();
-  comRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0-dev" });
-  const response = await POST(reqDeForca());
+  hostWithForceSupport();
+  withRuns({ id: "run-quebrado", status: "failed", from_version: "1.0.0-dev" });
+  const response = await POST(forceRequest());
   expect(response.status).toBe(200);
   expect((await response.json()).data.to_version).toBe("1.1.0");
   expect(mocks.insertRow).toHaveBeenCalledWith(

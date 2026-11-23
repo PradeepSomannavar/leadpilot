@@ -29,18 +29,18 @@ const HEARTBEAT = {
   changelog: "## [1.1.0] — 2026-08-02\n\nnovidade\n",
 };
 
-/** Estado do banco simulado, controlado por caso. */
+/** Simulated database state, controlled per case. */
 let versionRow: Record<string, unknown>;
 let runRow: Record<string, unknown> | null;
-/** Erro a devolver em toda leitura (`maybeSingle`) de `system_update_runs` neste caso. */
+/** Error to return on every `system_update_runs` read (`maybeSingle`) in this case. */
 let runReadError: { message: string } | null;
-/** Erro a devolver no `update()` de uma tabela específica neste caso. */
+/** Error to return from a specific table's `update()` in this case. */
 let updateErrorByTable: Partial<Record<string, { message: string }>>;
-let rodadaWriteError: { message: string } | null;
+let roundWriteError: { message: string } | null;
 let updates: Array<{ table: string } & Record<string, unknown>>;
-/** Toda linha que a rota INSERE — hoje só a da volta automática (#2757). */
+/** Every row the route INSERTS — today only the automatic rollback one (#2757). */
 let inserts: Array<{ table: string } & Record<string, unknown>>;
-/** Erro a devolver no INSERT deste caso. */
+/** Error to return from this case's INSERT. */
 let insertError: { message: string } | null;
 
 function lastUpdate(table: string) {
@@ -54,7 +54,7 @@ beforeEach(() => {
   runRow = null;
   runReadError = null;
   updateErrorByTable = {};
-  rodadaWriteError = null;
+  roundWriteError = null;
   updates = [];
   inserts = [];
   insertError = null;
@@ -69,34 +69,34 @@ beforeEach(() => {
         select: () => ({
           eq: () => ({
             maybeSingle,
-            // Composição real usada pelo lookup do run pendente no heartbeat:
+            // Real composition used by the heartbeat's pending-run lookup:
             // select().eq("status","dispatched").order(...).limit(1).maybeSingle().
             order: () => ({ limit: () => ({ maybeSingle }) }),
           }),
         }),
-        // A volta automática (#2757) é a única escrita da rota que não é
-        // `update`: ela CRIA a linha do run, porque ninguém pediu nada.
+        // The automatic rollback (#2757) is the route's only write that is not an
+        // `update`: it CREATES the run row, because nobody requested anything.
         insert: (patch: Record<string, unknown>) => {
           if (!insertError) inserts.push({ table, ...patch });
           return { error: insertError };
         },
         update: (patch: Record<string, unknown>) => {
-          const aplicar = async () => {
-            const soARodada =
+          const applyPatch = async () => {
+            const onlyTheRound =
               "disputa_de_banco" in patch ||
               "retentativas_do_banco" in patch ||
               "passada_do_banco" in patch;
             const error =
-              (soARodada ? rodadaWriteError : null) ?? updateErrorByTable[table] ?? null;
+              (onlyTheRound ? roundWriteError : null) ?? updateErrorByTable[table] ?? null;
             if (!error) updates.push({ table, ...patch });
             return { error, data: runRow?.status === "dispatched" ? { id: runRow.id } : null };
           };
           const query = {
             eq: () => query,
             select: () => query,
-            maybeSingle: aplicar,
-            then: (resolve: (value: Awaited<ReturnType<typeof aplicar>>) => unknown) =>
-              aplicar().then(resolve),
+            maybeSingle: applyPatch,
+            then: (resolve: (value: Awaited<ReturnType<typeof applyPatch>>) => unknown) =>
+              applyPatch().then(resolve),
           };
           return query;
         },
@@ -169,8 +169,8 @@ describe("POST /api/v1/system/agent", () => {
     const { POST } = await import("./route");
     const body = await (await POST(req(HEARTBEAT))).json();
     expect(body.data.update_requested).toBe(true);
-    // Vazio é o sinal para o agente cair no de sempre (`--to <última release>`),
-    // e não uma tentativa de adivinhar o alvo a partir do ambiente.
+    // Empty is the signal for the agent to fall back to the usual (`--to <last release>`),
+    // not an attempt to guess the target from the environment.
     expect(body.data.to_version).toBe("");
   });
 
@@ -259,7 +259,7 @@ describe("POST /api/v1/system/agent", () => {
       status: "success",
     });
     expect(lastUpdate("system_update_runs")?.finished_at).toBeTruthy();
-    // Fechar o run É o fim do pedido: não existe segundo estado para limpar.
+    // Closing the run IS the end of the request: there is no second state to clean up.
     expect(lastUpdate("system_version")).toBeNull();
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "system.update_finished", resourceId: RUN_ID }),
@@ -282,18 +282,18 @@ describe("POST /api/v1/system/agent", () => {
     );
 
     expect(res.status).toBe(200);
-    const escritas = updates.filter((u) => u.table === "system_update_runs");
-    expect(escritas).toHaveLength(2);
-    expect(escritas[0]).toMatchObject({
+    const writes = updates.filter((u) => u.table === "system_update_runs");
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toMatchObject({
       disputa_de_banco: true,
       retentativas_do_banco: 2,
       passada_do_banco: 3,
     });
-    expect(escritas[1]).toMatchObject({ status: "success" });
+    expect(writes[1]).toMatchObject({ status: "success" });
   });
 
   it("coluna da rodada que o banco recusa NÃO derruba o desfecho: o run fecha assim mesmo", async () => {
-    rodadaWriteError = { message: "column system_update_runs.passada_do_banco does not exist" };
+    roundWriteError = { message: "column system_update_runs.passada_do_banco does not exist" };
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const res = await POST(
@@ -309,15 +309,15 @@ describe("POST /api/v1/system/agent", () => {
     );
 
     expect(res.status).toBe(200);
-    const escritas = updates.filter((u) => u.table === "system_update_runs");
-    expect(escritas).toHaveLength(1);
-    expect(escritas[0]).toMatchObject({ status: "success" });
-    expect(escritas[0]?.finished_at).toBeTruthy();
+    const writes = updates.filter((u) => u.table === "system_update_runs");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ status: "success" });
+    expect(writes[0]?.finished_at).toBeTruthy();
   });
 
   it("quando a leitura do run falha no banco → 500, nunca 404", async () => {
-    // Erro de leitura não é "esse run não existe": virando 404, o agente
-    // desistiria de reportar um desfecho que aconteceu de verdade.
+    // A read error is not "that run does not exist": as a 404, the agent
+    // would give up reporting an outcome that really happened.
     runReadError = { message: "conexão caiu" };
     const { POST } = await import("./route");
     const res = await POST(
@@ -344,8 +344,8 @@ describe("POST /api/v1/system/agent", () => {
       req({ kind: "run_result", run_id: RUN_ID, status: "success", log_tail: "ok" }),
     );
     expect(res.status).toBe(500);
-    // Pior caso vira "pedido pendente com run ainda dispatched" (detectável e
-    // auto-curável no próximo heartbeat) — nunca um run órfão invisível.
+    // The worst case becomes "pending request with the run still dispatched" (detectable and
+    // self-healing on the next heartbeat) — never an invisible orphaned run.
     expect(lastUpdate("system_version")).toBeNull();
     expect(audit).not.toHaveBeenCalled();
   });
@@ -367,7 +367,7 @@ describe("POST /api/v1/system/agent", () => {
 });
 
 describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
-  /** O recado do agente: o desfecho vai no CAMPO `ok`, medido do `update.sh`. */
+  /** The agent's message: the outcome goes in the `ok` FIELD, measured by `update.sh`. */
   const VOLTA = {
     kind: "rollback",
     returned_to: "1.4.2",
@@ -385,18 +385,18 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     expect(inserts[0]).toMatchObject({
       table: "system_update_runs",
       status: "failed_rolled_back",
-      // `from_version` = onde o sistema ESTÁ (a volta); `to_version` = a que falhou.
+      // `from_version` = where the system IS (the rollback); `to_version` = the one that failed.
       from_version: "1.4.2",
       to_version: "1.5.0",
       log_tail: VOLTA.reason,
-      // A marca de "ninguém pediu": sem ela a tela diria "Voltei", e não "voltou sozinho".
+      // The "nobody requested it" marker: without it the UI would say "I rolled back", not "it rolled back on its own".
       requested_by: null,
     });
-    const linhaDaVolta = inserts[0];
-    if (!linhaDaVolta) throw new Error("a rota não gravou a linha do run da volta automática");
-    expect(linhaDaVolta.finished_at).toBeTruthy();
-    expect(linhaDaVolta.dispatched_at).toEqual(linhaDaVolta.finished_at);
-    // Nada de fechar run alheio nem de sujar o estado da versão.
+    const rollbackRow = inserts[0];
+    if (!rollbackRow) throw new Error("a rota não gravou a linha do run da volta automática");
+    expect(rollbackRow.finished_at).toBeTruthy();
+    expect(rollbackRow.dispatched_at).toEqual(rollbackRow.finished_at);
+    // Do not close someone else's run or dirty the version state.
     expect(updates).toEqual([]);
   });
 
@@ -428,15 +428,15 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     expect(inserts).toHaveLength(1);
     expect(inserts[0]).toMatchObject({
       status: "failed",
-      // As duas versões continuam nomeando o MESMO fato: de onde se tentou
-      // sair e para onde a volta foi.
+      // Both versions keep naming the SAME fact: where we tried to leave
+      // from and where the rollback went.
       from_version: "1.4.2",
       to_version: "1.5.0",
       requested_by: null,
     });
     expect(inserts[0]?.status).not.toBe("failed_rolled_back");
-    // A auditoria não pode contar a história antiga enquanto a linha do run
-    // conta a nova.
+    // The audit must not tell the old story while the run row tells
+    // the new one.
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({ status: "failed", volta_automatica: true }),
@@ -445,14 +445,14 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
   });
 
   it("volta de agente ANTERIOR a este contrato (sem `ok`) fecha como `failed`: sem prova de que terminou, a tela não afirma", async () => {
-    const recadoAntigo = {
+    const oldMessage = {
       kind: "rollback",
       returned_to: "1.4.2",
       failed_version: "1.5.0",
       reason: "o site não respondeu em 2 healthchecks seguidos logo depois da atualização",
     };
     const { POST } = await import("./route");
-    const res = await POST(req(recadoAntigo));
+    const res = await POST(req(oldMessage));
 
     expect(res.status).toBe(200);
     expect(inserts).toHaveLength(1);

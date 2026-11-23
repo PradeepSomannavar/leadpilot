@@ -1,4 +1,4 @@
-/** POST /api/v1/system/agent — endpoint ÚNICO do agente do host. */
+/** POST /api/v1/system/agent — the host agent's SINGLE endpoint. */
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -16,16 +16,17 @@ export const dynamic = "force-dynamic";
 
 const heartbeat = z.object({
   kind: z.literal("heartbeat"),
-  // Só o código do agente que consome o booleano anuncia esta capacidade.
+  // Only agent code that consumes the boolean advertises this capability.
   supports_forced_update: z.boolean().optional().default(false),
   current_version: z.string().max(64),
   current_sha: z.string().max(64),
   off_release: z.boolean(),
   latest_version: z.string().max(64),
-  // "não consegui comparar" ≠ "não há nada novo". Opcional com default:
+  // "could not compare" ≠ "nothing new". Optional with a default:
   compare_failed: z.boolean().optional().default(false),
-  // "não anunciei tag" ≠ "nunca houve tag publicada" — a mesma dúvida do
-  // campo acima, mas para distinguir "à frente da última publicada" de …
+  // "no tag announced" ≠ "no tag was ever published" — the same doubt as the
+  // field above, but to distinguish "ahead of the last published release" from an
+  // unknown release line.
   has_known_release: z.boolean().optional().default(true),
   changelog: z.string().max(CHANGELOG_MAX_BYTES),
   runtime_confirmation: runtimeConfirmationSchema.nullable().optional(),
@@ -42,8 +43,8 @@ const runResult = z.object({
   run_id: z.string().uuid(),
   status: z.enum(["success", "failed", "failed_rolled_back"]),
   log_tail: z.string().max(16_000),
-  // O que a rodada do banco contou de si mesma: se a base estava ocupada, quantas
-  // retentativas custou e em qual passada fechou.
+  // What the database round reported about itself: whether the system was busy, how many
+  // retries it took, and which pass it closed in.
   disputa_de_banco: z.boolean().optional(),
   retentativas_do_banco: z.number().int().min(0).optional(),
   passada_do_banco: z.number().int().min(1).optional(),
@@ -61,7 +62,7 @@ const rollback = z.object({
 const body = z.discriminatedUnion("kind", [heartbeat, runProgress, runResult, rollback]);
 
 /** As três colunas da rodada do banco, numa escrita própria e best-effort. */
-async function gravarRodadaDoBanco(
+async function saveDatabaseRound(
   db: ReturnType<typeof createAdminClient>,
   payload: {
     run_id: string;
@@ -70,11 +71,11 @@ async function gravarRodadaDoBanco(
     passada_do_banco?: number;
   },
 ): Promise<void> {
-  const mediu =
+  const measured =
     payload.disputa_de_banco !== undefined ||
     payload.retentativas_do_banco !== undefined ||
     payload.passada_do_banco !== undefined;
-  if (!mediu) return;
+  if (!measured) return;
 
   const { error } = await db
     .from("system_update_runs")
@@ -98,8 +99,8 @@ function secretMatches(provided: string): boolean {
   return accepted.some((expected) => {
     const a = Buffer.from(provided);
     const b = Buffer.from(expected);
-    // timingSafeEqual LANÇA se os tamanhos diferirem — o curto-circuito aqui
-    // evita que um segredo de tamanho errado vire 500 em vez de 401.
+    // timingSafeEqual THROWS when lengths differ — the short circuit here
+    // prevents a wrong-sized secret from becoming 500 instead of 401.
     return a.length === b.length && timingSafeEqual(a, b);
   });
 }
@@ -121,15 +122,15 @@ export async function POST(req: NextRequest): Promise<Response> {
   const payload = parsed.data;
 
   if (payload.kind === "heartbeat") {
-    const recebidoEm = new Date().toISOString();
-    const observacao = payload.runtime_confirmation
+    const receivedAt = new Date().toISOString();
+    const observation = payload.runtime_confirmation
       ? { ...payload.runtime_confirmation, supports_forced_update: payload.supports_forced_update }
       : null;
     const { error } = await db
       .from("system_version")
       .update({
         // An old heartbeat must invalidate earlier evidence, never refresh it.
-        runtime_confirmation: observacao,
+        runtime_confirmation: observation,
         current_version: payload.current_version,
         current_sha: payload.current_sha,
         off_release: payload.off_release,
@@ -137,8 +138,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         compare_failed: payload.compare_failed,
         has_known_release: payload.has_known_release,
         changelog_raw: payload.changelog,
-        agent_last_seen_at: recebidoEm,
-        updated_at: recebidoEm,
+        agent_last_seen_at: receivedAt,
+        updated_at: receivedAt,
       })
       .eq("id", 1);
     if (error) {
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", "I couldn't save the state.", 500);
     }
 
-    // "Há pedido?" tem UMA fonte de verdade: o run em `dispatched`.
+    // "Is there a request?" has ONE source of truth: the run in `dispatched`.
     const { data: run, error: runLookupError } = await db
       .from("system_update_runs")
       .select("id, status, to_version, force_requested")
@@ -162,14 +163,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("internal_error", "I couldn't check the update request.", 500);
     }
 
-    // Um agente antigo pode assumir um pedido aceito por uma execução nova.
-    // Não entregar uma força que ele ignoraria e reportaria como sucesso normal.
-    if (run?.force_requested === true && !supportsForcedUpdate(observacao, recebidoEm)) {
-      const { data: encerrado, error: encerramentoError } = await db
+    // An old agent may pick up a request accepted by a new execution.
+    // Do not hand it a force it would ignore and report as ordinary success.
+    if (run?.force_requested === true && !supportsForcedUpdate(observation, receivedAt)) {
+      const { data: closedRun, error: closingError } = await db
         .from("system_update_runs")
         .update({
           status: "failed",
-          finished_at: recebidoEm,
+          finished_at: receivedAt,
           log_tail:
             "The server agent hasn't confirmed support for redoing the update from the screen yet.",
         })
@@ -177,13 +178,13 @@ export async function POST(req: NextRequest): Promise<Response> {
         .eq("status", "dispatched")
         .select("id")
         .maybeSingle();
-      if (encerramentoError) {
+      if (closingError) {
         logger.error("[system/agent] não consegui recusar o pedido de força sem suporte", {
-          error: encerramentoError.message,
+          error: closingError.message,
         });
         return fail("internal_error", "Couldn't close the update request.", 500);
       }
-      if (encerrado)
+      if (closedRun)
         await audit({
           action: "system.update_finished",
           resourceType: "system_update_run",
@@ -197,33 +198,33 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok({
       update_requested: Boolean(run),
       run_id: run?.id ?? null,
-      // Vazio = sem alvo nomeado no run (rota anterior a #2757, ou run sem
-      // `to_version`): o agente cai no de sempre, a última release publicada.
+      // Empty = no named target in the run (route older than #2757, or a run without
+      // `to_version`): the agent falls back to the usual last published release.
       to_version: run?.to_version ?? "",
       force_requested: run?.force_requested === true,
     });
   }
 
-  // Ela não tem `run_id`: ninguém pediu pela tela, então não existe run em
-  // `dispatched` para fechar.
+  // It has no `run_id`: nobody requested it through the UI, so there is no run in
+  // `dispatched` to close.
   if (payload.kind === "rollback") {
-    const agora = new Date().toISOString();
-    // O DESFECHO decide o status, e é o único lugar onde isso é decidido
-    // (#3271). `failed_rolled_back` é a volta que TERMINOU:
-    const voltouBem = payload.ok === true;
-    const desfechoDaVolta = voltouBem ? "failed_rolled_back" : "failed";
+    const nowIso = new Date().toISOString();
+    // The OUTCOME decides the status, and this is the only place that is decided
+    // (#3271). `failed_rolled_back` is the rollback that FINISHED:
+    const rolledBackOk = payload.ok === true;
+    const rollbackOutcome = rolledBackOk ? "failed_rolled_back" : "failed";
     const { error } = await db.from("system_update_runs").insert({
       from_version: payload.returned_to,
       to_version: payload.failed_version,
-      status: desfechoDaVolta,
+      status: rollbackOutcome,
       requested_by: null,
-      dispatched_at: agora,
-      finished_at: agora,
+      dispatched_at: nowIso,
+      finished_at: nowIso,
       log_tail: payload.reason,
     });
     if (error) {
-      // Fatal para ESTA mensagem, e só para ela: sem a linha, a volta some do
-      // painel e o agente não tem como saber (recebe 500 e anota no log dele).
+      // Fatal for THIS message only: without the row, the rollback disappears from
+      // the panel and the agent has no way to know (it gets a 500 and logs it).
       logger.error("[system/agent] a volta automática não foi registrada", {
         error: error.message,
       });
@@ -232,9 +233,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     await audit({
       action: "system.update_finished",
       resourceType: "system_update_run",
-      // Sem id: a linha não foi pedida por ninguém e o insert não a devolve.
+      // No ID: nobody requested the row, and the insert does not return it.
       metadata: {
-        status: desfechoDaVolta,
+        status: rollbackOutcome,
         volta_automatica: true,
         de: payload.failed_version,
         para: payload.returned_to,
@@ -244,8 +245,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok({ update_requested: false });
   }
 
-  // Erro de leitura ≠ "não existe": sem checar, uma falha de banco viraria 404
-  // e o agente trataria o run como inexistente — o mesmo defeito que reprovou …
+  // Read error ≠ "does not exist": unchecked, a database failure would become a 404
+  // and the agent would treat the run as missing — the same defect that failed
+  // review before.
   const { data: run, error: runReadError } = await db
     .from("system_update_runs")
     .select("id, status")
@@ -284,12 +286,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("invalid_state_transition", "This update has already finished.", 409);
   }
 
-  // As três colunas da RODADA DO BANCO saem numa escrita PRÓPRIA e best-effort,
-  // antes da que fecha o run:
-  await gravarRodadaDoBanco(db, payload);
+  // The three DATABASE ROUND columns go in a SEPARATE best-effort write,
+  // before the one that closes the run:
+  await saveDatabaseRound(db, payload);
 
-  // A escrita que FECHA o run é a última, e é a única fatal. Se ela falhar, nada
-  // mais acontece:
+  // The write that CLOSES the run is last and is the only fatal one. If it fails,
+  // nothing else happens:
   const { error: runUpdateError } = await db
     .from("system_update_runs")
     .update({
@@ -307,8 +309,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", "I couldn't finish the update.", 500);
   }
 
-  // Nada a "limpar" além disto: fechar o run É o fim do pedido, porque o run
-  // é a única fonte da verdade sobre haver pedido (ver o heartbeat acima).
+  // Nothing else to "clean up": closing the run IS the end of the request, because the
+  // run is the only source of truth about a pending request (see the heartbeat above).
 
   await audit({
     action: "system.update_finished",
