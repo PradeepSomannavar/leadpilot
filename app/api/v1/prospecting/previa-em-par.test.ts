@@ -148,8 +148,8 @@ async function throughPreparation(data: Record<string, unknown>, contactId: stri
 
 describe("paired proof: route (click) × preparation (tick)", () => {
   it.each([
-    ["candidate without contact", null],
-    ["candidate with contact", CONTACT],
+    ["candidato sem contato", null],
+    ["candidato com contato", CONTACT],
   ])("%s: the model receives exactly the same arguments", async (_name, contactId) => {
     const route = await throughRoute(DATA, contactId);
     deps.generate.mockClear();
