@@ -65,6 +65,20 @@ Known traps (reported by the W2 tickets):
 3. Gate: typecheck, lint, unit, `pnpm build`.
 
 ## W3-03 — fresh English schema
+
+**Check the maps first:**
+```
+node tools/english-migration/check-db-map.mjs docs/english-migration/maps/05-db/*.json
+```
+It must report 0 problems and 0 cross-map conflicts.
+
+**Values outside the SQL:** "values not quoted in SQL" are stored inside JSON columns by the app. They change in TypeScript (W3-04), and also in any data seeded by `scripts/`.
+
+**Known dependencies** (reported by W2-DB-04):
+- Keep seeded skill IDs in sync with agent skill references.
+- Keep the shared interface settings in sync with `organizations.interface_settings`.
+- Update step names together with the self-host agent (`hostgator-setup-kit`).
+- Handle the replay error prefix rename separately, so historical `transitoria:` rows stay readable.
 1. Merge the five `maps/05-db/*.json` files. Write `tools/english-migration/sql-rename.mjs`:
    - word-boundary rename of identifiers in SQL, outside string literals except `values`
    - derives policy, index and constraint names from the table map
