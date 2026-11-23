@@ -4,14 +4,14 @@ import { NextRequest } from "next/server";
 const deps = vi.hoisted(() => ({
   support: vi.fn(),
   authz: vi.fn(),
-  writeLimit: vi.fn(),
+  teto: vi.fn(),
   admin: vi.fn(),
 }));
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: deps.authz,
-  tetoDeEscritaDoToken: deps.writeLimit,
+  tetoDeEscritaDoToken: deps.teto,
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
@@ -46,7 +46,7 @@ const EXISTING = {
 };
 
 function fakeDatabase(updateError: unknown) {
-  const writes: Record<string, unknown>[] = [];
+  const escritas: Record<string, unknown>[] = [];
   const from = () => ({
     select: () => ({
       eq: () => ({
@@ -54,7 +54,7 @@ function fakeDatabase(updateError: unknown) {
       }),
     }),
     update: (payload: Record<string, unknown>) => {
-      writes.push(payload);
+      escritas.push(payload);
       return {
         eq: () => ({
           eq: () => ({
@@ -66,7 +66,7 @@ function fakeDatabase(updateError: unknown) {
       };
     },
   });
-  return { from, writes };
+  return { from, escritas };
 }
 
 function request(body: unknown) {
@@ -82,7 +82,7 @@ const ctx = { params: Promise.resolve({ id: AGENT_ID }) };
 beforeEach(() => {
   vi.clearAllMocks();
   deps.support.mockResolvedValue(null);
-  deps.writeLimit.mockResolvedValue(null);
+  deps.teto.mockResolvedValue(null);
   deps.authz.mockResolvedValue({
     ok: true,
     organizationId: ORG,

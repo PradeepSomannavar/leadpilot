@@ -46,12 +46,12 @@ type DatabaseError = { code: string; message: string; details?: string; hint?: s
 
 function fakeDatabase(forcedError?: DatabaseError) {
   const byKey = new Map<string, string>();
-  const inserts: Array<{ table: string; payload: Record<string, unknown> }> = [];
+  const insercoes: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
   let seq = 0;
 
   const from = (table: string) => ({
     insert: (payload: Record<string, unknown>) => {
-      inserts.push({ table, payload });
+      insercoes.push({ tabela: table, payload });
       let response: { data: unknown; error: DatabaseError | null };
       if (table !== "ai_agents") {
         response = { data: { id: `versao-${++seq}` }, error: forcedError ?? null };
@@ -71,7 +71,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
             },
           };
         } else {
-          const id = `agent-${++seq}`;
+          const id = `agente-${++seq}`;
           byKey.set(key, id);
           response = { data: { id, ...payload }, error: null };
         }
@@ -81,7 +81,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
     update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
   });
 
-  return { from, inserts, byKey };
+  return { from, insercoes, byKey };
 }
 
 function request(body: unknown = BODY) {
@@ -125,7 +125,7 @@ describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
     expect(Object.keys(responseBody)).toEqual(["error"]);
     expect(Object.keys(responseBody.error).sort()).toEqual(["code", "message"]);
     // The 409 must not have created a second row.
-    expect(database.inserts.filter((insert) => insert.table === "ai_agents")).toHaveLength(2);
+    expect(database.insercoes.filter((insert) => insert.tabela === "ai_agents")).toHaveLength(2);
     expect(database.byKey.size).toBe(1);
     // And it must not audit a creation that did not happen.
     expect(deps.audit).toHaveBeenCalledTimes(1);
@@ -162,7 +162,7 @@ describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
     );
 
     const res = await POST(request());
-    expect(res.status, "another uniqueness violation is not this conflict").toBe(500);
+    expect(res.status, "outra unicidade não é este conflito").toBe(500);
     const responseBody = await res.json();
     expect(responseBody.error.code).toBe("internal_error");
     expect(responseBody.error.message).not.toBe("An agent with this name already exists.");
