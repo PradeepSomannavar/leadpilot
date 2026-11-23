@@ -8,7 +8,7 @@ import { BUCKET_DO_ATESTADO } from "@/lib/lgpd/emitir-atestado";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Signed URL lifetime: long enough to download, not to archive. */
-const EXPIRES_IN_SECONDS = 900;
+const EXPIRA_EM_SEGUNDOS = 900;
 
 interface StoredCertificate {
   path?: unknown;
@@ -53,13 +53,13 @@ export async function GET(
     typeof requestRow.result === "object" && requestRow.result !== null
       ? (requestRow.result as { atestado?: StoredCertificate })
       : {};
-  const certificate = result.atestado;
+  const atestado = result.atestado;
 
-  if (!certificate || typeof certificate.path !== "string") {
+  if (!atestado || typeof atestado.path !== "string") {
     return fail(
       "atestado_ausente",
-      certificate && typeof certificate.erro === "string"
-        ? `The certificate wasn't issued: ${certificate.erro}`
+      atestado && typeof atestado.erro === "string"
+        ? `The certificate wasn't issued: ${atestado.erro}`
         : "This request doesn't have an issued certificate yet.",
       404,
       { requestId, details: { status: requestRow.status } },
@@ -68,7 +68,7 @@ export async function GET(
 
   const { data: signed, error: signingError } = await admin.storage
     .from(BUCKET_DO_ATESTADO)
-    .createSignedUrl(certificate.path, EXPIRES_IN_SECONDS);
+    .createSignedUrl(atestado.path, EXPIRA_EM_SEGUNDOS);
 
   if (signingError || !signed?.signedUrl) {
     return fail("internal_error", signingError?.message ?? "couldn't sign the URL", 500, {
@@ -80,11 +80,11 @@ export async function GET(
     {
       request_id: id,
       url: signed.signedUrl,
-      expira_em_segundos: EXPIRES_IN_SECONDS,
-      codigo: typeof certificate.codigo_curto === "string" ? certificate.codigo_curto : null,
-      algoritmo: typeof certificate.algoritmo === "string" ? certificate.algoritmo : null,
-      sha256: typeof certificate.sha256 === "string" ? certificate.sha256 : null,
-      emitido_em: typeof certificate.emitido_em === "string" ? certificate.emitido_em : null,
+      expira_em_segundos: EXPIRA_EM_SEGUNDOS,
+      codigo: typeof atestado.codigo_curto === "string" ? atestado.codigo_curto : null,
+      algoritmo: typeof atestado.algoritmo === "string" ? atestado.algoritmo : null,
+      sha256: typeof atestado.sha256 === "string" ? atestado.sha256 : null,
+      emitido_em: typeof atestado.emitido_em === "string" ? atestado.emitido_em : null,
     },
     { requestId },
   );

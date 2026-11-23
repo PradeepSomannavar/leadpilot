@@ -161,9 +161,9 @@ export async function POST(
 
   // The certificate must state WHO ran the action, from WHICH IP, and WHEN;
   // this route is the only place that sees all three:
-  const profile = await perfilDaOrganizacao(admin, orgId);
-  const shouldGenerateCertificate = exclusaoForaDoBrasil(request.request_type, profile.codigo);
-  const executionEvidence = {
+  const perfil = await perfilDaOrganizacao(admin, orgId);
+  const shouldGenerateCertificate = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
+  const evidenciaDaExecucao = {
     origem: "aprovacao_manual" as const,
     executor: {
       user_id: authUser.id,
@@ -192,7 +192,7 @@ export async function POST(
               ...(typeof request.request_payload === "object" && request.request_payload !== null
                 ? (request.request_payload as Record<string, unknown>)
                 : {}),
-              execucao: executionEvidence,
+              execucao: evidenciaDaExecucao,
             },
           }
         : {}),
