@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/hooks/i18n/useT";
 
-/** O valor do seletor para "nenhum tema" — nunca um id, que sempre é uuid. */
+/** Select value for "no theme" — never an ID, which is always a UUID. */
 const NENHUM = "nenhum";
 
 export type TemaOferecido = {
@@ -27,7 +27,7 @@ export type TemaOferecido = {
   readonly paleta: string;
 };
 
-/** O cartão "Tema da plataforma" de `/admin/marca` (#3790). */
+/** The `/admin/marca` "Platform theme" card (#3790). */
 export function TemaDaPlataforma({
   temas,
   escolhido,

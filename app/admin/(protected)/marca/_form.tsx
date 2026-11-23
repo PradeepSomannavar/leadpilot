@@ -28,30 +28,30 @@ export interface MarcaGravada {
   readonly app_name: string | null;
   readonly logo_url: string | null;
   /**
-   * O ARQUIVO subido pela tela. Não vai no `Salvar`: tem rota própria
-   * (`/api/v1/marca/logo`) porque o que atravessa é multipart e porque o …
+   * The FILE uploaded through the screen. It is not sent by `Save`: it has its own
+   * route (`/api/v1/marca/logo`) because the request is multipart and because …
    */
   readonly logo_path: string | null;
   readonly accent_hex: string | null;
-  /** A cor do TEMA ESCURO (#2482) — o par; `null` = só a cor acima pinta. */
+  /** DARK THEME color (#2482) — paired with the above; `null` = only that color is used. */
   readonly accent_dark_hex: string | null;
   readonly show_powered_by: boolean;
 }
 
 interface Props {
-  /** A linha como está no banco. Campo não editado aqui volta igual no salvamento. */
+  /** Row as stored in the database. Fields not edited here are returned unchanged on save. */
   readonly gravada: MarcaGravada;
-  /** O nome que a instalação exibe HOJE — vira placeholder, nunca texto fixo. */
+  /** Name currently displayed by the installation — used as a placeholder, never fixed text. */
   readonly nomeEmVigor: string;
   /**
-   * O logo EM VIGOR nesta instalação, já resolvido pelo servidor (arquivo subido
-   * acima da URL do arquivo de instalação).
+   * Logo CURRENTLY IN USE on this installation, already resolved by the server (uploaded
+   * file takes precedence over the installation file URL).
    */
   readonly logoEmVigor: string | null;
   readonly logoEscuroEmVigor?: string | null;
-  /** O ícone da aba subido nesta tela (URL pública), ou `null` para o desenhado. */
+  /** Tab icon uploaded on this screen (public URL), or `null` for the generated one. */
   readonly iconeDaAba?: string | null;
-  /** O que apareceria SEM o arquivo subido — a URL colada no `.env`, se houver. */
+  /** What would appear WITHOUT the uploaded file — the URL in `.env`, if any. */
   readonly logoDoAmbiente: string | null;
   readonly origens: { readonly nome: string; readonly logoUrl: string; readonly cor: string };
   readonly definidoNestaTela: boolean;
