@@ -11,7 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const metadata = { title: "Installation extensions" };
 export const dynamic = "force-dynamic";
 
-/** AS EXTENSÕES, VISTAS DE QUEM É DONO DO SERVIDOR. */
+/** EXTENSIONS, AS SEEN BY THE SERVER OWNER. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
@@ -21,7 +21,7 @@ export default async function Page() {
   const db = createAdminClient();
   const [catalogos, instalacoes, vinculos] = await Promise.all([
     db.from("extension_catalogs").select("id,origin,revision,digest,admitted_at").order("admitted_at", { ascending: false }),
-    // Remoção aqui é soft delete: a linha fica, com `removed_at` preenchido.
+    // Removal here is a soft delete: the row remains with `removed_at` set.
     db
       .from("extension_installations")
       .select("id,publisher,name,version,installed_at")
