@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/contacts/[id]/roteiros — o que os roteiros de atendimento
- * coletaram deste contato, para a ficha e o painel da conversa (qualquer membro).
+ * GET /api/v1/contacts/[id]/roteiros — what customer service scripts collected
+ * from this contact, for the record and conversation panel (any member).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type LinhaDoBanco = {
+type EnrollmentRow = {
   id: string;
   status: string;
   started_at: string;
@@ -27,7 +27,7 @@ type LinhaDoBanco = {
   followup_flow_versions: { graph: unknown } | { graph: unknown }[] | null;
 };
 
-function um<T>(v: T | T[] | null): T | null {
+function firstOrSingle<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
 }
 
@@ -38,23 +38,23 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 
   const authz = await requireRole("viewer", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) {
     return fail("not_found", t("Resource not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
-  const { data: contato, error: contatoErr } = await supabase
+  const { data: contact, error: contactError } = await supabase
     .from("contacts")
     .select("id, custom_fields, is_anonymized")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (contatoErr) return fail("internal_error", contatoErr.message, 500, { requestId });
-  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
-  // Anonimizado: as respostas foram apagadas e o que sobra (nome do roteiro,
-  // datas) é histórico de uma pessoa que pediu para sair.
-  if (contato.is_anonymized) return ok([], { requestId });
+  if (contactError) return fail("internal_error", contactError.message, 500, { requestId });
+  if (!contact) return fail("not_found", t("Contact not found."), 404, { requestId });
+  // Anonymized: answers were erased, and what remains (script name and dates)
+  // is the history of someone who asked to leave.
+  if (contact.is_anonymized) return ok([], { requestId });
 
   const { data, error } = await supabase
     .from("followup_enrollments")
@@ -68,10 +68,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     .limit(20);
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const linhas: LinhaDoRoteiro[] = ((data ?? []) as unknown as LinhaDoBanco[]).flatMap((r) => {
-    const pointer = um(r.followup_flow_pointers);
-    const versao = um(r.followup_flow_versions);
-    if (!pointer || pointer.surface !== "atendimento" || !versao) return [];
+  const scriptRows: LinhaDoRoteiro[] = ((data ?? []) as unknown as EnrollmentRow[]).flatMap((r) => {
+    const pointer = firstOrSingle(r.followup_flow_pointers);
+    const version = firstOrSingle(r.followup_flow_versions);
+    if (!pointer || pointer.surface !== "atendimento" || !version) return [];
     return [
       {
         id: r.id,
@@ -79,30 +79,30 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
         started_at: r.started_at,
         completed_at: r.completed_at,
         nome: pointer.name,
-        graph: versao.graph,
+        graph: version.graph,
       },
     ];
   });
 
-  // Duas leituras e só: o VÍNCULO já fixado de cada roteiro (a mesma trilha que
-  // guarda o passo a passo) e os cards ABERTOS do contato.
-  const ids = linhas.map((l) => l.id);
-  const vinculos = new Map<string, string>();
-  let cartoes: CandidatoAoNegocio[] = [];
-  let camposPorLead = new Map<string, unknown>();
+  // Only two reads: each script's established LINK (from the trail that stores
+  // its steps) and the contact's OPEN cards.
+  const ids = scriptRows.map((l) => l.id);
+  const links = new Map<string, string>();
+  let cards: CandidatoAoNegocio[] = [];
+  let fieldsByLead = new Map<string, unknown>();
   if (ids.length > 0) {
-    const { data: eventos } = await supabase
+    const { data: events } = await supabase
       .from("followup_enrollment_events")
       .select("enrollment_id, payload")
       .eq("organization_id", authz.org.orgId)
       .eq("event_type", "roteiro_negocio")
       .in("enrollment_id", ids)
       .order("created_at", { ascending: true });
-    for (const ev of (eventos ?? []) as Array<{ enrollment_id: string; payload: { lead_id?: string } }>) {
-      // O PRIMEIRO vínculo é o que vale — e o índice único garante que só existe
-      // um por execução; a ordem é só a rede de segurança da leitura.
-      if (!vinculos.has(ev.enrollment_id) && typeof ev.payload?.lead_id === "string") {
-        vinculos.set(ev.enrollment_id, ev.payload.lead_id);
+    for (const ev of (events ?? []) as Array<{ enrollment_id: string; payload: { lead_id?: string } }>) {
+      // The FIRST link wins. The unique index guarantees only one per run;
+      // ordering is just a safety net for the read.
+      if (!links.has(ev.enrollment_id) && typeof ev.payload?.lead_id === "string") {
+        links.set(ev.enrollment_id, ev.payload.lead_id);
       }
     }
 
@@ -113,24 +113,24 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       .eq("contact_id", id)
       .eq("status", "open")
       .order("created_at", { ascending: true });
-    const linhasDeLead = (leads ?? []) as Array<{
+    const leadRows = (leads ?? []) as Array<{
       id: string;
       title: string | null;
       custom_fields: unknown;
     }>;
-    cartoes = linhasDeLead.map((l) => ({ id: l.id, titulo: l.title ?? null }));
-    camposPorLead = new Map(linhasDeLead.map((l) => [l.id, l.custom_fields ?? {}]));
+    cards = leadRows.map((l) => ({ id: l.id, titulo: l.title ?? null }));
+    fieldsByLead = new Map(leadRows.map((l) => [l.id, l.custom_fields ?? {}]));
   }
 
-  const comNegocio: LinhaDoRoteiro[] = linhas.map((l) => {
-    const vinculoId = vinculos.get(l.id) ?? null;
+  const scriptsWithDeals: LinhaDoRoteiro[] = scriptRows.map((l) => {
+    const linkId = links.get(l.id) ?? null;
     return {
       ...l,
-      // A ESCOLHA só é pedida em execução VIVA: roteiro concluído não escolhe
-      // nada — uma execução nova resolve de novo.
-      ...(l.status === "coletando" ? { negocio: { vinculoId, candidatos: cartoes } } : {}),
-      ...(vinculoId !== null ? { camposDoNegocio: camposPorLead.get(vinculoId) ?? {} } : {}),
+      // Ask for a SELECTION only in an ACTIVE run. A completed script selects
+      // nothing — a new run resolves it again.
+      ...(l.status === "coletando" ? { negocio: { vinculoId: linkId, candidatos: cards } } : {}),
+      ...(linkId !== null ? { camposDoNegocio: fieldsByLead.get(linkId) ?? {} } : {}),
     };
   });
-  return ok(montarRoteirosDoContato(comNegocio, contato.custom_fields), { requestId });
+  return ok(montarRoteirosDoContato(scriptsWithDeals, contact.custom_fields), { requestId });
 }

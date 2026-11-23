@@ -1,4 +1,4 @@
-/** GET /api/v1/contacts/[id]/compras — as "Últimas compras" do contato (#3179). */
+/** GET /api/v1/contacts/[id]/compras — the contact's "Latest purchases" (#3179). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -9,12 +9,12 @@ import { camposDeCompraDaInterface } from "@/lib/navigation/interface";
 
 export const dynamic = "force-dynamic";
 
-/** O embed do funil alimenta os RÓTULOS dos campos escolhidos (título da coluna). */
-const COMPRA_COLS =
+/** The pipeline embed provides the LABELS for the selected fields (column titles). */
+const PURCHASE_COLS =
   "id, title, status, value_cents, recurring_value_cents, recurring_period, recurring_months, currency, closed_at, pipeline_id, custom_fields, crm_pipelines(settings)";
 
-/** A janela da lista: o suficiente para o histórico do atendimento, sem paginar. */
-const LIMITE = 20;
+/** The list window covers enough customer service history without pagination. */
+const LIMIT = 20;
 
 export async function GET(
   _req: NextRequest,
@@ -32,8 +32,8 @@ export async function GET(
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
 
-  // A RLS já limita o que este usuário enxerga; a organização vem da LINHA do
-  // contato (nunca do corpo) e o filtro por ela é explícito, como no crm-summary.
+  // RLS already limits what this user can see. The organization comes from the
+  // contact ROW (never the body) and is filtered explicitly, as in crm-summary.
   const { data: contactScope, error: scopeError } = await supabase
     .from("contacts")
     .select("organization_id")
@@ -48,22 +48,22 @@ export async function GET(
     .eq("id", contactScope.organization_id)
     .maybeSingle();
   if (orgError) return fail("internal_error", orgError.message, 500, { requestId });
-  const chaves = camposDeCompraDaInterface(org?.interface_settings);
+  const fieldKeys = camposDeCompraDaInterface(org?.interface_settings);
 
   const { data, error } = await supabase
     .from("crm_leads")
-    .select(COMPRA_COLS)
+    .select(PURCHASE_COLS)
     .eq("contact_id", contactId)
     .eq("organization_id", contactScope.organization_id)
     .eq("status", "won")
     .not("closed_at", "is", null)
     .order("closed_at", { ascending: false })
-    .limit(LIMITE);
+    .limit(LIMIT);
 
-  // A falha SOBE: engolir aqui devolveria lista vazia ao cliente — e "o cliente
-  // não comprou nada" é uma afirmação sobre o negócio, não sobre a leitura.
+  // PROPAGATE the failure: swallowing it would return an empty list to the client,
+  // and "the customer bought nothing" is a claim about the business, not the read.
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const compras = montarCompras((data ?? []) as unknown as LeadGanhoRow[], chaves);
-  return ok({ compras }, { requestId });
+  const purchases = montarCompras((data ?? []) as unknown as LeadGanhoRow[], fieldKeys);
+  return ok({ compras: purchases }, { requestId });
 }

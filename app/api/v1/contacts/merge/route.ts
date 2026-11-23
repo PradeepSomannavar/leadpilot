@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/contacts/merge — junta dois cadastros da MESMA pessoa em um. */
+/** POST /api/v1/contacts/merge — combines two records for the SAME person into one. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -12,8 +12,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** O que a função levanta ↔ o que o operador precisa ler. */
-const DESFECHOS: Record<string, { code: string; status: number; message: string }> = {
+/** Maps errors raised by the function to messages the operator needs to see. */
+const MERGE_ERRORS: Record<string, { code: string; status: number; message: string }> = {
   insufficient_role: {
     code: "forbidden_role",
     status: 403,
@@ -43,7 +43,7 @@ const DESFECHOS: Record<string, { code: string; status: number; message: string 
   },
 };
 
-interface ResultadoDaFusao {
+interface MergeResult {
   contato_id: string;
   contatos_mesclados: string[];
   repontado: Record<string, number>;
@@ -82,21 +82,21 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   if (error) {
-    // Casamento por CONTINÊNCIA, não por igualdade. O `message` que o PostgREST
-    // devolve é o do `raise`, mas isso é contrato de uma camada que não é nossa …
-    const bruto = error.message ?? "";
-    const chave = Object.keys(DESFECHOS).find((k) => bruto.includes(k));
-    const previsto = chave ? DESFECHOS[chave] : undefined;
-    if (previsto) {
-      return fail(previsto.code, previsto.message, previsto.status, { requestId });
+    // Match by SUBSTRING, not equality. PostgREST returns the `raise` text as
+    // `message`, but that contract belongs to a layer we don't control …
+    const rawMessage = error.message ?? "";
+    const errorKey = Object.keys(MERGE_ERRORS).find((k) => rawMessage.includes(k));
+    const knownError = errorKey ? MERGE_ERRORS[errorKey] : undefined;
+    if (knownError) {
+      return fail(knownError.code, knownError.message, knownError.status, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const resultado = data as unknown as ResultadoDaFusao;
+  const result = data as unknown as MergeResult;
 
-  // A auditoria é o rastro que EXISTE SEMPRE. A timeline do passo 7 da função
-  // só tem onde escrever quando o vencedor tem negócio no funil …
+  // The audit trail ALWAYS EXISTS. Step 7 of the function can write to the
+  // timeline only when the winning contact has a deal in the pipeline …
   await audit({
     action: "contact.merged",
     actorUserId: user.id,
@@ -106,12 +106,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     requestId,
     metadata: {
       merged_contact_ids: input.secondary_contact_ids,
-      repointed: resultado.repontado,
-      // O que NÃO foi repontado vai junto, e não só o que deu certo:
-      not_repointed: resultado.nao_repontado,
-      timeline_activities: resultado.atividades_emitidas,
+      repointed: result.repontado,
+      // Include what was NOT repointed, not just what succeeded:
+      not_repointed: result.nao_repontado,
+      timeline_activities: result.atividades_emitidas,
     },
   });
 
-  return ok(resultado, { requestId });
+  return ok(result, { requestId });
 }
