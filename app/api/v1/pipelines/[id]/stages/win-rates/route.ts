@@ -18,65 +18,65 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * GET /api/v1/pipelines/[id]/stages/win-rates — a taxa histórica de ganho de
- * CADA etapa, com a amostra junto (issue #1753).
+ * GET /api/v1/pipelines/[id]/stages/win-rates — the historical win rate for
+ * EACH stage, with its sample (issue #1753).
  */
 export const dynamic = "force-dynamic";
 
-/** Padrão da issue: «nos últimos 12 meses». */
-const PADRAO_DIAS = 365;
-const DIAS_MAXIMOS = 3650;
+/** Default from the issue: the last 12 months. */
+const DEFAULT_DAYS = 365;
+const MAX_DAYS = 3650;
 
 /**
- * Teto da leitura: até 10 páginas de 1000. `crm_lead_activities` é a tabela
- * mais quente do produto e a janela pode ter mais linhas que isto num funil …
+ * Read limit: up to 10 pages of 1,000. `crm_lead_activities` is the busiest
+ * table in the product, and a pipeline can exceed this many rows in the window.
  */
-const TAMANHO_DA_PAGINA = 1000;
-const PAGINAS_MAXIMAS = 10;
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 10;
 
-/** Teto da leitura dos negócios que estão NA etapa agora (#2032). */
-const LIMITE_DE_NEGOCIOS = 1000;
+/** Read limit for deals currently IN the stage (#2032). */
+const DEAL_LIMIT = 1000;
 
-/** Uma etapa medida na ETAPA ATUAL — a linha do bloco `tempo_na_etapa`. */
-interface LinhaDeTempo {
+/** A stage measured for its CURRENT occupants — one row in `tempo_na_etapa`. */
+interface StageTimeRow {
   etapa_id: string;
   quantidade: number;
-  /** Média de horas na etapa; `null` só se a etapa não tiver ninguém. */
+  /** Mean hours in the stage; `null` only when the stage is empty. */
   horas_media: number | null;
-  /** Mediana de horas — a média puxada por um preso há meses não a substitui. */
+  /** Median hours; a mean skewed by a deal stuck for months is not a substitute. */
   horas_mediana: number | null;
-  /** Amostra à vista: quantos medem por carimbo e quantos por reserva. */
+  /** Show the sample: how many use the timestamp and how many use the fallback. */
   com_carimbo: number;
   sem_carimbo: number;
 }
 
-/** O bloco da resposta. `medida` e `base` viajam dentro dele de propósito: */
-interface BlocoDeTempo {
+/** Response block. It deliberately includes `medida` and `base`: */
+interface StageTimeBlock {
   medida: "etapa atual";
   ancora: string;
   base: string;
   amostra: number;
   limite: number;
   truncado: boolean;
-  etapas: LinhaDeTempo[];
+  etapas: StageTimeRow[];
 }
 
-function blocoVazio(): BlocoDeTempo {
+function emptyStageTime(): StageTimeBlock {
   return {
     medida: "etapa atual",
     ancora: "crm_leads.stage_changed_at (created_at de reserva)",
     base: "deals that are in the stage NOW — outside the window of days",
     amostra: 0,
-    limite: LIMITE_DE_NEGOCIOS,
+    limite: DEAL_LIMIT,
     truncado: false,
     etapas: [],
   };
 }
 
-/** Horas com uma casa decimal, como o resto das métricas — e `null` segue `null`. */
-function redondo(valor: number | null): number | null {
-  if (valor === null) return null;
-  return Math.round(valor * 10) / 10;
+/** Hours to one decimal place like the other metrics; `null` stays `null`. */
+function roundHours(value: number | null): number | null {
+  if (value === null) return null;
+  return Math.round(value * 10) / 10;
 }
 
 interface RouteCtx {
@@ -87,131 +87,131 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_stages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
-  const bruto = Number(req.nextUrl.searchParams.get("dias"));
-  const dias = Number.isInteger(bruto) && bruto >= 1 && bruto <= DIAS_MAXIMOS ? bruto : PADRAO_DIAS;
-  const agora = new Date();
-  const inicio = new Date(agora.getTime() - dias * 86400000);
-  const janela: Janela = { inicio: inicio.toISOString(), fim: agora.toISOString() };
+  const rawDays = Number(req.nextUrl.searchParams.get("dias"));
+  const days = Number.isInteger(rawDays) && rawDays >= 1 && rawDays <= MAX_DAYS ? rawDays : DEFAULT_DAYS;
+  const now = new Date();
+  const windowStart = new Date(now.getTime() - days * 86400000);
+  const window: Janela = { inicio: windowStart.toISOString(), fim: now.toISOString() };
 
   const supabase = await createClient();
 
-  // As etapas do funil trazem os DOIS papéis: é sabendo qual é a de ganho e
-  // qual é a de perda que a conta decide o que é «encerrado».
-  const { data: etapas, error: erroEtapas } = await supabase
+  // Pipeline stages carry BOTH roles: the calculation uses the won and lost
+  // stages to determine what counts as closed.
+  const { data: stages, error: stagesError } = await supabase
     .from("crm_stages")
     .select("id, is_won, is_lost, position")
     .eq("organization_id", authz.org.orgId)
     .eq("pipeline_id", id)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (erroEtapas) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
+  if (stagesError) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
-  // Funil sem etapa nenhuma (ou de outra org) não tem o que contar: não lê o
-  // histórico à toa, nem os negócios de quem estaria em etapa nenhuma.
-  if (!etapas?.length) {
+  // There is nothing to count for a pipeline without stages (or from another
+  // organization), so do not read its history or deals.
+  if (!stages?.length) {
     return ok(
       {
-        inicio: janela.inicio,
-        fim: janela.fim,
-        dias,
+        inicio: window.inicio,
+        fim: window.fim,
+        dias: days,
         truncado: false,
         minimo_de_casos: MINIMO_DE_CASOS,
         taxas: [],
-        tempo_na_etapa: blocoVazio(),
+        tempo_na_etapa: emptyStageTime(),
       },
       { requestId },
     );
   }
 
-  // Indexada por `idx_lead_activities_org_type_perf` (organization_id, type,
+  // Indexed by `idx_lead_activities_org_type_perf` (organization_id, type,
   // performed_at).
-  const linhas: AtividadeDaEtapa[] = [];
-  let totalNaJanela: number | null = null;
-  let acabou = false;
-  for (let pagina = 0; pagina < PAGINAS_MAXIMAS && !acabou; pagina++) {
-    const inicioDaPagina = linhas.length;
+  const historyRows: AtividadeDaEtapa[] = [];
+  let totalInWindow: number | null = null;
+  let reachedEnd = false;
+  for (let page = 0; page < MAX_PAGES && !reachedEnd; page++) {
+    const pageStart = historyRows.length;
     const { data, error, count } = await supabase
       .from("crm_lead_activities")
-      .select("lead_id, payload, performed_at", pagina === 0 ? { count: "exact" } : undefined)
+      .select("lead_id, payload, performed_at", page === 0 ? { count: "exact" } : undefined)
       .eq("organization_id", authz.org.orgId)
       .eq("type", "stage_changed")
-      .gte("performed_at", janela.inicio)
-      .lte("performed_at", janela.fim)
+      .gte("performed_at", window.inicio)
+      .lte("performed_at", window.fim)
       .order("performed_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(inicioDaPagina, inicioDaPagina + TAMANHO_DA_PAGINA - 1);
+      .range(pageStart, pageStart + PAGE_SIZE - 1);
     if (error) {
       return fail("internal_error", t("Failed to read the stage history."), 500, { requestId });
     }
-    if (pagina === 0) totalNaJanela = count;
-    const lote = data ?? [];
-    linhas.push(...lote);
-    acabou = lote.length === 0 || (totalNaJanela !== null && linhas.length >= totalNaJanela);
+    if (page === 0) totalInWindow = count;
+    const batch = data ?? [];
+    historyRows.push(...batch);
+    reachedEnd = batch.length === 0 || (totalInWindow !== null && historyRows.length >= totalInWindow);
   }
 
-  // A ETAPA ATUAL (#2032) — leitura SEPARADA da de cima, porque é outra
-  // população e outra pergunta:
-  const etapasDeEspera = etapas.filter((e) => !e.is_won && !e.is_lost).map((e) => e.id);
-  const { data: negocios, error: erroNegocios } = etapasDeEspera.length
+  // The CURRENT STAGE (#2032) uses a SEPARATE read: it answers a different
+  // question about a different population.
+  const openStageIds = stages.filter((e) => !e.is_won && !e.is_lost).map((e) => e.id);
+  const { data: deals, error: dealsError } = openStageIds.length
     ? await supabase
         .from("crm_leads")
         .select("stage_id, stage_changed_at, created_at")
         .eq("organization_id", authz.org.orgId)
         .eq("pipeline_id", id)
-        .in("stage_id", etapasDeEspera)
-        .limit(LIMITE_DE_NEGOCIOS)
+        .in("stage_id", openStageIds)
+        .limit(DEAL_LIMIT)
     : { data: [], error: null };
-  if (erroNegocios) {
+  if (dealsError) {
     return fail("internal_error", t("Failed to read the deals in the stages."), 500, { requestId });
   }
 
-  const idsDasEtapas = new Set(etapasDeEspera);
-  // `created_at` é NOT NULL na tabela e `stage_changed_at` tem default + backfill
-  // desde a 0071;
-  const emMedicao: LeadEmMedicao[] = ((negocios ?? []) as Array<{
+  const openStageIdSet = new Set(openStageIds);
+  // `created_at` is NOT NULL and `stage_changed_at` has had a default and
+  // backfill since migration 0071.
+  const measuredDeals: LeadEmMedicao[] = ((deals ?? []) as Array<{
     stage_id: string | null;
     stage_changed_at: string | null;
     created_at: string;
   }>)
-    .filter((n) => typeof n.stage_id === "string" && idsDasEtapas.has(n.stage_id))
+    .filter((n) => typeof n.stage_id === "string" && openStageIdSet.has(n.stage_id))
     .map((n) => ({
       stage_id: n.stage_id,
       stage_changed_at: n.stage_changed_at,
       created_at: n.created_at,
     }));
 
-  // Um só relógio: `janela.fim` é o instante que a resposta já declara como
-  // «agora», e duas chamadas de `new Date()` mediriam a mesma tela duas vezes.
-  const medicoes: LinhaDeTempo[] = agregarPorEtapa(emMedicao, new Date(janela.fim))
-    .filter((m): m is EtapaMedida => m.stageId !== null && idsDasEtapas.has(m.stageId))
+  // Use one clock: `window.fim` is the time already reported as "now".
+  // Two `new Date()` calls would measure the same screen at different times.
+  const measurements: StageTimeRow[] = agregarPorEtapa(measuredDeals, new Date(window.fim))
+    .filter((m): m is EtapaMedida => m.stageId !== null && openStageIdSet.has(m.stageId))
     .map((m) => ({
       etapa_id: m.stageId as string,
       quantidade: m.quantidade,
-      horas_media: redondo(m.horasMedia),
-      horas_mediana: redondo(m.horasMediana),
+      horas_media: roundHours(m.horasMedia),
+      horas_mediana: roundHours(m.horasMediana),
       com_carimbo: m.comCarimbo,
       sem_carimbo: m.semCarimbo,
     }));
 
-  const tempo: BlocoDeTempo = {
-    ...blocoVazio(),
-    amostra: emMedicao.length,
-    truncado: (negocios ?? []).length >= LIMITE_DE_NEGOCIOS,
-    etapas: medicoes,
+  const stageTime: StageTimeBlock = {
+    ...emptyStageTime(),
+    amostra: measuredDeals.length,
+    truncado: (deals ?? []).length >= DEAL_LIMIT,
+    etapas: measurements,
   };
 
   return ok(
     {
-      inicio: janela.inicio,
-      fim: janela.fim,
-      dias,
-      truncado: !acabou,
+      inicio: window.inicio,
+      fim: window.fim,
+      dias: days,
+      truncado: !reachedEnd,
       minimo_de_casos: MINIMO_DE_CASOS,
-      taxas: calcularTaxas(linhas, etapas, janela),
-      tempo_na_etapa: tempo,
+      taxas: calcularTaxas(historyRows, stages, window),
+      tempo_na_etapa: stageTime,
     },
     { requestId },
   );
