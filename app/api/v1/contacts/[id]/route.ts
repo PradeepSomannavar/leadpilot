@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET    /api/v1/contacts/[id] — fetch single (handler em ../_handler.ts)
- * PATCH  /api/v1/contacts/[id] — update (handler em ../_handler.ts) …
+ * GET    /api/v1/contacts/[id] — fetch one (handler in ../_handler.ts)
+ * PATCH  /api/v1/contacts/[id] — update (handler in ../_handler.ts) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,10 +21,10 @@ import { deleteContactHandler, getContactHandler, patchContactHandler } from "..
 export const dynamic = "force-dynamic";
 
 /**
- * Os telefones da ficha além do principal (Spec 31, B1), e o tipo e o WhatsApp
- * do principal, que o handler da ficha não seleciona.
+ * The record's additional phone numbers (Spec 31, B1), plus the type and WhatsApp
+ * value of the primary number, which the record handler does not select.
  */
-async function telefonesDaFicha(
+async function contactPhones(
   supabase: SupabaseClient,
   organizationId: string,
   contactId: string,
@@ -43,26 +43,26 @@ async function telefonesDaFicha(
     created_at: string;
   }>;
 }> {
-  const { data: principal, error: errPrincipal } = await supabase
+  const { data: primaryPhone, error: primaryError } = await supabase
     .from("contacts")
     .select("phone_type, phone_whatsapp, phone_label")
     .eq("organization_id", organizationId)
     .eq("id", contactId)
     .maybeSingle();
-  const { data: extras, error: errExtras } = await supabase
+  const { data: extras, error: extraPhonesError } = await supabase
     .from("contact_phones")
     .select("id, phone_number, tipo, whatsapp, rotulo, origem, created_at")
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .order("created_at", { ascending: true });
-  const erro = errPrincipal ?? errExtras;
-  if (erro) throw new ApiError(500, "internal_error", undefined, requestId, erro.message);
+  const queryError = primaryError ?? extraPhonesError;
+  if (queryError) throw new ApiError(500, "internal_error", undefined, requestId, queryError.message);
   return {
-    phone_type: principal?.phone_type ?? null,
-    phone_whatsapp: principal?.phone_whatsapp ?? null,
-    phone_label: principal?.phone_label ?? null,
+    phone_type: primaryPhone?.phone_type ?? null,
+    phone_whatsapp: primaryPhone?.phone_whatsapp ?? null,
+    phone_label: primaryPhone?.phone_label ?? null,
     additional_phones: (extras ?? []).map((e) => ({
-      // O id é o endereço das rotas de editar, remover e tornar principal.
+      // The ID is used by the edit, remove, and make-primary routes.
       id: e.id,
       phone_number: e.phone_number,
       type: e.tipo,
@@ -91,10 +91,10 @@ export async function GET(
   }
 
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const activeOrganizationResult = await orgAtivaDaApi(authUser, requestId);
+  if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
+  const activeOrg = activeOrganizationResult.org;
   if (!activeOrg) {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
@@ -112,8 +112,8 @@ export async function GET(
       },
       { contactId: id, decryptPurpose },
     );
-    const telefones = await telefonesDaFicha(supabase, activeOrg.orgId, id, requestId);
-    return ok({ ...result, ...telefones }, { requestId });
+    const phoneDetails = await contactPhones(supabase, activeOrg.orgId, id, requestId);
+    return ok({ ...result, ...phoneDetails }, { requestId });
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, { requestId });
@@ -133,19 +133,19 @@ export async function PATCH(
   const { id } = await ctx.params;
 
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing requires agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const activeOrg = authz.org;
 
-  // O documento do titular é validado pela régua do PAÍS da organização (issue
-  // #1033) — a mesma razão do POST: quem decide é a organização, não o corpo.
-  const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+  // The data subject's document is validated using the organization's COUNTRY rules (issue
+  // #1033) — as with POST, the organization decides, not the request body.
+  const profile = await perfilDaOrganizacao(supabase, activeOrg.orgId);
 
   let input;
   try {
-    input = await validateRequest(contactPatchSchemaDoPais(perfil), req);
+    input = await validateRequest(contactPatchSchemaDoPais(profile), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -208,8 +208,8 @@ export async function DELETE(
     return noContent(requestId);
   } catch (err) {
     if (err instanceof ApiError) {
-      // `details` carrega os vínculos que barraram a exclusão (#1925); sem ele a
-      // tela só tem o texto genérico.
+      // `details` carries the links that prevented deletion (#1925); without it, the
+      // UI only has the generic message.
       return fail(err.code, err.message, err.status, { details: err.details, requestId });
     }
     throw err;
