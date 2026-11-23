@@ -1,15 +1,15 @@
 # ADR-0001 — DeskcommCRM Packaging and Distribution
 
 - **Status:** accepted
-- **Data:** 2026-08-13
-- **Contexto medido em:** `f9abedd0` (`main`)
-- **Lei decorrente:** [`docs/doctrine/packaging.md`](../doctrine/packaging.md)
+- **Date:** 2026-08-13
+- **Context measured at:** `f9abedd0` (`main`)
+- **Resulting doctrine:** [`docs/doctrine/packaging.md`](../doctrine/packaging.md)
 
 > **Numbering note.** This is the first ADR as a standalone file in the repo. There is already a
-> sequência `ADR-01`…`ADR-12` **dentro** de `docs/specs/09-spec-frontend-backend-integration.md`,
-> restrita a decisões de frontend e citada por número em outras specs. Os arquivos de
-> `docs/adr/` usam **quatro dígitos** (`ADR-0001`) justamente para não colidir com aquela
-> numeração. Se um dia as duas sequências se unificarem, esta é a que se renumera.
+> sequence `ADR-01`…`ADR-12` **inside** `docs/specs/09-spec-frontend-backend-integration.md`,
+> limited to frontend decisions and cited by number in other specs. Files in `docs/adr/` use
+> **four digits** (`ADR-0001`) to avoid colliding with that numbering. If the two sequences
+> are ever combined, this one will be renumbered.
 
 ---
 
@@ -17,143 +17,144 @@
 
 DeskcommCRM is distributed as self-hosted software: monetization comes from selling a VPS with the
 system installed, and the installer's experience **is** the product. This makes the distributed artifact —
-imagem, compose, kit — parte do contrato, não detalhe de infraestrutura.
+image, Compose configuration, and kit — part of the contract, not an infrastructure detail.
 
 An external packaging consultancy concluded that "the packaging architecture does not exist yet."
 Repository investigation showed the opposite: it has existed since 2026-07-02, with
-258 execuções do workflow de publicação e 4 releases. O que faltava não era o pipeline — era a
-**regra** que decide o que entra nele, e um gate que a exerça.
+258 publishing workflow runs and 4 releases. What was missing was not the pipeline but the
+**rule** for what belongs in it, and a check that enforces it.
 
 The external diagnosis also contained material errors, listed in §Corrected Errors, and missed the
 most costly defect, which was the actual reason for writing this doctrine.
 
 ## Decisions
 
-### D1 — O namespace é `ghcr.io/melgarafael/*`. Não migramos para uma org.
+### D1 — The namespace is `ghcr.io/melgarafael/*`. No migration to an organization.
 
 **Chosen because** this is the namespace CI already publishes to (`IMAGE_NAME: ${{ github.repository }}`),
-que o compose já consome, e — decisivo — que está **gravado no `.env` de cada cliente
-instalado**, por `install.sh` e por `update.sh`, como string literal.
+which Compose already uses and, crucially, which `install.sh` and `update.sh` **write as a
+literal string to every customer's `.env`**.
 
 Changing namespaces is not a repository rename: it invalidates `APP_IMAGE` across the fleet. The
-`update.sh` que já está no disco dessas VPS continuaria montando o namespace antigo
-(a string do namespace está no script que já está no disco dela), e nenhuma receberia a
-mudança que as consertaria — o clássico problema de atualizar o atualizador.
+`update.sh` already on those VPS disks would keep constructing image references with the old
+namespace (the namespace string is in the local script), and none would receive the fix —
+the classic problem of updating the updater.
 
 **Measured cost of a future migration:** the namespace is in one constant
-(`IMG_NS` em `hostgator-setup-kit/_common.sh`), mais o default de cada serviço em
-`docker-compose.prod.yml`, mais `.env.hostgator.example` e os docs — **mais** o `.env` de cada
-instalação viva, que é a parte que nenhum commit alcança. A consistência interna é vigiada por
-`tests/unit/namespace-das-imagens.test.ts`; no CI, a âncora externa em
-`tests/unit/namespace-das-imagens-runtime-owner.test.ts` compara o dono de `IMG_NS` com
-`GITHUB_REPOSITORY_OWNER`, valor do runner que não vem do checkout do PR. Desde 18/09/2026 o
-primeiro defere ao segundo: numa corrida **interna a um fork** ele não cobra o namespace
-(decisão do dono, opção (a) — um fork que publica as próprias imagens não é defeito nosso),
-e contra o upstream cobra como antes. Régua para reconferir antes de citar este parágrafo:
+(`IMG_NS` in `hostgator-setup-kit/_common.sh`), each service default in `docker-compose.prod.yml`,
+`.env.hostgator.example`, and the docs — **plus** the `.env` of every running installation,
+which no commit can reach. `tests/unit/namespace-das-imagens.test.ts` checks internal
+consistency; in CI, the independent check in
+`tests/unit/namespace-das-imagens-runtime-owner.test.ts` compares the owner in `IMG_NS` with
+`GITHUB_REPOSITORY_OWNER`, a runner value that does not come from the PR checkout. Since
+18/09/2026, the first test defers to the second: it does not enforce the namespace on runs
+**within a fork** (owner decision, option (a) — a fork publishing its own images is not our
+defect), but still enforces it against upstream. Recheck before citing this paragraph:
 `grep -rln "ghcr.io/melgarafael" --exclude-dir=node_modules .`
 
 **We would reconsider if:** the project gained maintainers who need to publish without
-credencial pessoal, ou o repositório mudar de dono. Nesse caso a migração é **aditiva**:
-publicar nos dois namespaces por pelo menos uma minor, `update.sh` reescrevendo `APP_IMAGE`
-sozinho, e o namespace antigo mantido até o parque ter migrado — nunca um corte seco.
+personal credentials, or the repository changed owners. In that case, the migration is
+**additive**: publish to both namespaces for at least one minor release, have `update.sh`
+rewrite `APP_IMAGE` automatically, and keep the old namespace until the fleet has migrated.
+Never do an abrupt cutover.
 
 ### D2 — Packages and the question each answers
 
-| Package | Pergunta | Status |
+| Package | Question | Status |
 |---|---|---|
-| `deskcommcrm` | "o que a pessoa instala?" | existe desde 2026-07-02 |
-| `deskcomm-worker` | "o que roda 24/7 fora do request?" | **criado aqui** |
-| `deskcomm-scheduler` | "o que dispara os crons?" | **criado aqui** |
+| `deskcommcrm` | "what does the user install?" | exists since 2026-07-02 |
+| `deskcomm-worker` | "what runs 24/7 outside requests?" | **created here** |
+| `deskcomm-scheduler` | "what triggers the cron jobs?" | **created here** |
 
-Os três passam no teste de fronteira: consumidor distinto (contêiner próprio), topologia de
-execução própria (long-running, cron, request/response), e custo de build que hoje cai no
-cliente. O ciclo de release é **acoplado** — os três sobem juntos, com a mesma tag —, porque
-compartilham o mesmo repositório e a mesma migração de banco; versioná-los independentemente
-criaria matriz de compatibilidade sem consumidor para ela.
+All three meet the criteria for separation: a distinct consumer (its own container), a distinct
+execution model (long-running, cron, or request/response), and a build cost currently borne
+by the customer. Their release cycles are **coupled** — all three ship together with the same
+tag — because they share a repository and database migration. Independent versioning would
+create a compatibility matrix nobody needs.
 
 ### D3 — Publish `deskcomm-worker`; do not merge it into the app image
 
-O worker roda TypeScript direto via `tsx` (`workers/agent-worker/main.ts`), enquanto a imagem
-do app é um `.next/standalone` — que não contém `tsx` nem o fonte TS.
+The worker runs TypeScript directly through `tsx` (`workers/agent-worker/main.ts`), while the
+app image uses `.next/standalone`, which contains neither `tsx` nor the TypeScript source.
 
 **Rejected alternative:** merge both into one image with different `command:` values. This would require
-compilar o worker (tsup/esbuild) e embutir o bundle no standalone — mudança de código real
-num caminho crítico, para economizar uma imagem. **Publicar o que já existe é a menor mudança
-que resolve**, e o `Dockerfile.worker` continua exatamente como está.
+compiling the worker (tsup/esbuild) and embedding the bundle in the standalone build — an actual
+code change on a critical path to save one image. **Publishing what already exists is the
+smallest change that solves the problem**, and `Dockerfile.worker` stays exactly as it is.
 
 **We would reconsider if:** the worker image size became a real operational problem
-(hoje ela carrega devDeps porque `tsx` precisa), ou se aparecer um segundo worker — aí o
-bundle compilado passa a se pagar.
+(it currently includes devDependencies because `tsx` needs them), or if a second worker were
+introduced. A compiled bundle would then be worth the cost.
 
 ### D4 — Create `stable`; do not change the meaning of `latest`
 
-`latest` neste projeto aponta para o **topo da `main`**, não para a última release. O nome cria
-uma expectativa que a configuração não cumpre, e instalação fresca herdava isso.
+In this project, `latest` points to the **tip of `main`**, not the most recent release. The name
+sets an expectation that the configuration does not meet, and fresh installations inherited that
+mismatch.
 
-A regra `enable={{is_default_branch}}` sozinha nem entregava isso: ela é verdadeira também num
-push de tag, então toda release movia `latest` junto e o canal oscilava entre os dois
-significados. O workflow passou a prendê-lo a `ref_type == 'branch'`.
+The `enable={{is_default_branch}}` rule alone did not enforce even that meaning: it also evaluates
+to true on a tag push, so every release moved `latest` and the channel switched between meanings.
+The workflow now restricts it to `ref_type == 'branch'`.
 
-**Alternativa descartada:** redefinir `latest` como a última release. Seria mais correto
-semanticamente e **quebraria em produção**: quem hoje roda o topo da `main` sofreria um
-downgrade silencioso no próximo `up -d`, com app antigo sobre banco já migrado. Preferimos um
-nome imperfeito a um downgrade automático.
+**Rejected alternative:** redefine `latest` as the most recent release. That would be more accurate
+semantically but **would break production**: installations running the tip of `main` would silently
+downgrade on the next `up -d`, running an older app against an already-migrated database. We prefer
+an imperfect name to an automatic downgrade.
 
-Então `stable` é criado para nomear a última release, e a instalação de cliente não usa
-nenhum dos dois: usa o número da versão (invariante 3).
+So `stable` identifies the latest release. Customer installations use neither tag: they use the
+version number (invariant 3).
 
 ### D5 — `pull_policy` follows tag mutability
 
-Medido: com `always` e o registry sem responder para aquela referência, o `up -d` falha e o
-contêiner **não sobe**, mesmo com a imagem no disco. Com `missing`, sobe.
+Measured: with `always`, if the registry does not respond for that reference, `up -d` fails and
+the container **does not start**, even with the image on disk. With `missing`, it starts.
 
-Como a instalação passa a nascer pinada numa tag imutável, `always` deixa de proteger de
-qualquer coisa e passa a acoplar a disponibilidade do CRM do cliente à disponibilidade do
-GHCR. Instalação pinada grava `missing`; canal móvel continua `always`.
+Now that installations start pinned to an immutable tag, `always` no longer protects them and
+instead ties the customer's CRM availability to GHCR availability. Pinned installations use
+`missing`; moving channels still use `always`.
 
 ### D6 — What was deliberately rejected
 
-| Recusado | Por quê | Reconsideraríamos se |
+| Rejected | Why | Reconsider if |
 |---|---|---|
-| **Republicar WAHA / WAHA Plus** | licenciado; redistribuir binário de terceiro numa imagem nossa é passivo jurídico sobre a dependência mais crítica do produto | nunca, enquanto a licença for essa |
-| **Republicar Redis, Caddy, `srh`, `postgres`** | não agregam nada; upstream referenciado com tag fixa é estritamente melhor | se algum deles for abandonado e precisarmos manter um fork |
-| **`deskcomm-base`** | o build pesado do Next não se resolve com imagem base — resolve-se com cache do buildx no CI, que já está ligado (`cache-from: type=gha`). O único candidato a compartilhar seria `ffmpeg`, e não paga a indireção | 3+ imagens nossas passarem a compartilhar as mesmas deps de sistema |
-| **`deskcomm-migrate` one-shot** | a consultoria o propôs para substituir `supabase db push` na máquina do implementador — fluxo que **não existe** neste projeto. `install.sh` e `update.sh` já aplicam `supabase/baseline.sql` via `postgres:17-alpine` efêmero, dentro da VPS, sem CLI e sem participação humana. Seria um package resolvendo um problema que já está resolvido | o baseline deixar de ser aplicável por psql puro |
-| **Migrar de namespace** | ver D1 | ver D1 |
-| **Trocar `latest` de significado** | ver D4 | nunca sem uma major e um caminho de migração |
+| **Republish WAHA / WAHA Plus** | it is licensed; redistributing a third-party binary in our image creates legal liability around the product's most critical dependency | never while the license remains the same |
+| **Republish Redis, Caddy, `srh`, `postgres`** | adds no value; a pinned upstream tag is strictly better | one of them is abandoned and we need to maintain a fork |
+| **`deskcomm-base`** | a base image does not solve the expensive Next.js build; CI's buildx cache does, and it is already enabled (`cache-from: type=gha`). The only candidate for sharing is `ffmpeg`, which does not justify the indirection | 3+ of our images start sharing the same system dependencies |
+| **`deskcomm-migrate` one-shot** | the consultancy proposed it to replace `supabase db push` on the implementer's machine, a workflow that **does not exist** in this project. `install.sh` and `update.sh` already apply `supabase/baseline.sql` through an ephemeral `postgres:17-alpine` container on the VPS, without a CLI or human intervention. This package would solve an already-solved problem | plain psql can no longer apply the baseline |
+| **Migrate namespaces** | see D1 | see D1 |
+| **Change the meaning of `latest`** | see D4 | never without a major release and a migration path |
 
 ## Consequences
 
-**We gain:** the fleet stops running frozen worker code; each installation's version
-vira nomeável e observável; e a atualização vira ato reversível por uma linha do `.env`.
+**We gain:** the fleet stops running frozen worker code, each installation's version can be
+identified and observed, and an update can be reversed by changing one line in `.env`.
 
-**Ainda não ganhamos:** o gate da imagem só reprova merge depois que `imagens-ok` entrar na
-branch protection — o que não pode acontecer antes deste trabalho estar na `main`, sob pena de
-travar todos os PRs abertos. Enquanto isso, o job roda em PR e informa, mas não bloqueia.
+**What we do not gain yet:** the image check only blocks merges once `imagens-ok` is required by
+branch protection. That cannot happen until this work lands on `main`, or every open PR would be
+blocked. Until then, the job runs on PRs and reports results without blocking.
 
-**We pay:** three images to publish instead of one (same CI run, no process
-processo); e uma regra a mais no DoD.
+**We pay:** publishing three images instead of one (same CI run, no process overhead) and adding
+one rule to the Definition of Done.
 
-**We assume:** version-tag immutability is a **process** guarantee, not a
-configuração — o GHCR não a impõe. Se isso virar problema, o conserto é habilitar a proteção
-no registry, não mudar a doutrina.
+**We assume:** version-tag immutability is a **process** guarantee, not a configuration setting —
+GHCR does not enforce it. If that becomes a problem, enable protection in the registry rather than
+changing the doctrine.
 
 ## Errors corrected in the external diagnosis
 
-Registrados porque a consultoria foi feita sem acesso a `.github/workflows/` e ao histórico, e
-porque um diagnóstico errado que sobrevive vira premissa de decisões futuras.
+These errors are recorded because the consultancy did not have access to `.github/workflows/` or
+the repository history, and an uncorrected diagnosis becomes a premise for future decisions.
 
-| Alegação | O que a medição mostrou |
+| Claim | What the measurements showed |
 |---|---|
-| "o `Packages` do repo está vazio" | 10 tags publicadas e públicas; `tags/list` anônimo responde, manifest de `latest` = 200. Provável causa do erro: `gh api users/…/packages` devolve **403** sem escopo `read:packages` — instrumento cego lido como ausência |
-| "o compose aponta para `ghcr.io/deskcommcrm/deskcommcrm`" | aponta para `ghcr.io/melgarafael/deskcommcrm`. A org `deskcommcrm` não existe (404). A string aparecia num `git clone` de `docs/deploy-selfhost/README.md` — link quebrado, corrigido aqui |
-| "não há workflow de publish" | existe desde 2026-07-02; 258 runs, 252 verdes |
-| "falta `LABEL` OCI, o package fica órfão" | premissa certa, consequência errada: o `metadata-action` injeta os labels no push, e a imagem publicada traz `image.source` correto. O package está vinculado ao repo |
-| "instalação exige 4 GB e 4–34 min de build" | o app não builda: `install.sh` faz `dc pull`. Os 4 GB são de operação. "4–34 min" não existe no repo |
-| "`update` usa `supabase db push` com a CLI do implementador" | zero invocações do CLI Supabase no kit; o schema é aplicado por psql efêmero dentro da VPS |
-| "`latest` + `always` troca versão num restart" | medido: `docker compose restart` preserva contêiner e image ID. O gatilho real é `up -d` — e o repo já documentava esse modo de falha em `_common.sh:294-299` |
+| "The repository's `Packages` is empty" | 10 tags are published and public; anonymous `tags/list` responds, and the `latest` manifest returns 200. Likely cause of the error: `gh api users/…/packages` returns **403** without `read:packages` scope — lack of visibility was mistaken for absence |
+| "Compose points to `ghcr.io/deskcommcrm/deskcommcrm`" | it points to `ghcr.io/melgarafael/deskcommcrm`. The `deskcommcrm` organization does not exist (404). The string appeared in a `git clone` command in `docs/deploy-selfhost/README.md` — a broken link fixed here |
+| "There is no publishing workflow" | it has existed since 2026-07-02; 258 runs, 252 passing |
+| "The OCI `LABEL` is missing, so the package is orphaned" | right premise, wrong consequence: `metadata-action` injects the labels on push, and the published image has the correct `image.source`. The package is linked to the repository |
+| "Installation takes 4 GB and 4–34 minutes to build" | the app is not built during installation: `install.sh` runs `dc pull`. The 4 GB are for operation. "4–34 min" does not appear in the repository |
+| "`update` runs `supabase db push` with the implementer's CLI" | the kit never invokes the Supabase CLI; an ephemeral psql process on the VPS applies the schema |
+| "`latest` + `always` changes versions on restart" | measured: `docker compose restart` preserves the container and image ID. The actual trigger is `up -d`, and the repository already documented this failure mode in `_common.sh:294-299` |
 
-**O que a consultoria não viu, e era o defeito mais caro:** o serviço `worker` não tinha
-`image:`, só `build:`. Era construído na VPS de todo cliente e **nunca atualizado** por
-nenhum `update.sh` — congelando o runtime do agente de IA no código do dia da instalação.
-É o invariante 1 da doutrina.
+**The most costly defect the consultancy missed:** the `worker` service had only `build:`, no
+`image:`. It was built on every customer's VPS and **never updated** by `update.sh`, freezing
+the AI agent runtime at the code from installation day. This is invariant 1 of the doctrine.
