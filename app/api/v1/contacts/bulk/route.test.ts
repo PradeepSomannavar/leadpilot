@@ -13,24 +13,24 @@ import { POST, TETO_DO_LOTE } from "./route";
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
-const DONO = "aaaaaaaa-4444-4000-8000-000000000004";
-const CONTATO_A = "aaaaaaaa-1111-4000-8000-000000000001";
-const CONTATO_A2 = "aaaaaaaa-1111-4000-8000-000000000005";
-const CONTATO_B = "bbbbbbbb-1111-4000-8000-000000000002";
-const CONTATO_FANTASMA = "cccccccc-1111-4000-8000-000000000003";
+const OWNER = "aaaaaaaa-4444-4000-8000-000000000004";
+const CONTACT_A = "aaaaaaaa-1111-4000-8000-000000000001";
+const CONTACT_A2 = "aaaaaaaa-1111-4000-8000-000000000005";
+const CONTACT_B = "bbbbbbbb-1111-4000-8000-000000000002";
+const MISSING_CONTACT = "cccccccc-1111-4000-8000-000000000003";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Estado mutável do dublê, recriado a cada teste. */
-interface Estado {
-  contatos: Linha[];
-  membros: Linha[];
-  rpcs: Array<{ nome: string; params: Linha }>;
-  /** Id cujo `rpc` ESTOURA — simula o banco caindo no meio da escrita. */
+/** Mutable fake state, recreated for each test. */
+interface State {
+  contatos: Row[];
+  membros: Row[];
+  rpcs: Array<{ nome: string; params: Row }>;
+  /** ID whose `rpc` THROWS, simulating a database failure during a write. */
   explodirEm: string | null;
 }
 
-function contato(id: string, organizationId: string, extra: Linha = {}): Linha {
+function contact(id: string, organizationId: string, extra: Row = {}): Row {
   return {
     id,
     organization_id: organizationId,
@@ -62,52 +62,52 @@ function contato(id: string, organizationId: string, extra: Linha = {}): Linha {
   };
 }
 
-function clienteFalso(estado: Estado) {
-  function builder(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
-    const filtrosIn: Array<[string, unknown[]]> = [];
-    let patch: Linha | null = null;
-    const linhas = () =>
-      tabela === "contacts" ? estado.contatos : tabela === "user_organizations" ? estado.membros : [];
-    const casa = (l: Linha) =>
-      filtros.every(([c, v]) => l[c] === v) &&
-      filtrosIn.every(([c, vs]) => vs.includes(l[c]));
+function fakeClient(state: State) {
+  function builder(table: string) {
+    const filters: Array<[string, unknown]> = [];
+    const inFilters: Array<[string, unknown[]]> = [];
+    let patch: Row | null = null;
+    const rows = () =>
+      table === "contacts" ? state.contatos : table === "user_organizations" ? state.membros : [];
+    const matches = (l: Row) =>
+      filters.every(([c, v]) => l[c] === v) &&
+      inFilters.every(([c, vs]) => vs.includes(l[c]));
     const q = {
       select: () => q,
-      update: (v: Linha) => {
+      update: (v: Row) => {
         patch = v;
         return q;
       },
-      insert: (v: Linha) => {
-        linhas().push(v);
+      insert: (v: Row) => {
+        rows().push(v);
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       neq: () => q,
       is: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       in: (c: string, vs: unknown[]) => {
-        filtrosIn.push([c, vs]);
+        inFilters.push([c, vs]);
         return q;
       },
       order: () => q,
       limit: () => q,
       maybeSingle: async () => {
         if (patch) {
-          const alvos = linhas().filter(casa);
-          for (const l of alvos) Object.assign(l, patch);
+          const targets = rows().filter(matches);
+          for (const l of targets) Object.assign(l, patch);
           patch = null;
-          return { data: alvos[0] ?? null, error: null };
+          return { data: targets[0] ?? null, error: null };
         }
-        return { data: linhas().find(casa) ?? null, error: null };
+        return { data: rows().find(matches) ?? null, error: null };
       },
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) =>
-        Promise.resolve({ data: linhas().filter(casa), error: null }).then(comOk, comErro),
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows().filter(matches), error: null }).then(onSuccess, onError),
     };
     return q;
   }
@@ -116,33 +116,33 @@ function clienteFalso(estado: Estado) {
     auth: {
       getUser: async () => ({ data: { user: { id: USER } }, error: null }),
     },
-    rpc: async (nome: string, params: Linha) => {
-      estado.rpcs.push({ nome, params });
-      const idDoContato = (params.p_contact ?? params.p_entity_id) as string | undefined;
-      if (estado.explodirEm !== null && idDoContato === estado.explodirEm) {
+    rpc: async (name: string, params: Row) => {
+      state.rpcs.push({ nome: name, params });
+      const contactId = (params.p_contact ?? params.p_entity_id) as string | undefined;
+      if (state.explodirEm !== null && contactId === state.explodirEm) {
         throw new Error("banco caiu no meio da escrita");
       }
-      if (nome === "emit_event") return { data: null, error: null };
-      if (nome === "fn_definir_carteira_do_cliente") {
-        // A função real revalida o ATOR e o DONO, e recusa contato de outra
-        // org — o dublê repete só a segunda, que é o que o teste mede.
-        const alvo = estado.contatos.find(
+      if (name === "emit_event") return { data: null, error: null };
+      if (name === "fn_definir_carteira_do_cliente") {
+        // The real function revalidates the ACTOR and OWNER and rejects a contact
+        // from another org. The fake only mirrors the latter, which is what the test measures.
+        const target = state.contatos.find(
           (c) => c.id === params.p_contact && c.organization_id === params.p_org,
         );
-        if (!alvo) {
+        if (!target) {
           return { data: null, error: { message: "carteira_contato_de_outra_org" } };
         }
-        const dono = params.p_dono as string | null;
-        if (dono !== null) {
-          const membro = estado.membros.find(
-            (m) => m.user_id === dono && m.organization_id === params.p_org && m.revoked_at === null,
+        const owner = params.p_dono as string | null;
+        if (owner !== null) {
+          const member = state.membros.find(
+            (m) => m.user_id === owner && m.organization_id === params.p_org && m.revoked_at === null,
           );
-          if (!membro) {
+          if (!member) {
             return { data: null, error: { message: "carteira_dono_invalido" } };
           }
-          alvo.carteira_user_id = dono;
+          target.carteira_user_id = owner;
         } else {
-          alvo.carteira_user_id = null;
+          target.carteira_user_id = null;
         }
         return { data: null, error: null };
       }
@@ -151,7 +151,7 @@ function clienteFalso(estado: Estado) {
   };
 }
 
-/** Mutável por teste, lido de dentro do mock (hoisted: nasce antes dos imports). */
+/** Mutable per test and read inside the mock (hoisted, so it exists before imports). */
 const auth = vi.hoisted(() => ({ negar: false }));
 
 vi.mock("@/lib/auth/require-role", () => ({
@@ -170,7 +170,7 @@ vi.mock("@/lib/auth/require-role", () => ({
           org: { orgId: "aaaaaaaa-0000-4000-8000-000000000001", role: "manager" },
         },
   ),
-  // O GET da rota individual resolve a org da SESSÃO por aqui — nunca do corpo.
+  // The individual GET route resolves the SESSION org here, never from the body.
   orgAtivaDaApi: vi.fn(async () => ({ ok: true, org: { orgId: ORG_A } })),
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: vi.fn(async () => ({ idioma: "pt-BR" })) }));
@@ -187,52 +187,52 @@ vi.mock("@/lib/legal/perfil-do-pais", () => ({
     telefoneExemplo: "+5511999999999",
   })),
   isValidCpf: () => true,
-  // `telefoneDoPais` compara o país do perfil com o padrão (#3301): sem a
-  // constante no dublê, o PATCH que o lote chama morre antes de gravar.
+  // `telefoneDoPais` compares the profile country with the default (#3301).
+  // Without the constant in the fake, the batch's PATCH fails before writing.
   PAIS_PADRAO: "BR",
 }));
 vi.mock("@/lib/atendimento/origem", () => ({ observeServiceOrigin: vi.fn(async () => null) }));
 
-let estado: Estado;
+let state: State;
 
 beforeEach(() => {
   vi.clearAllMocks();
   auth.negar = false;
-  estado = {
+  state = {
     contatos: [
-      contato(CONTATO_A, ORG_A, {
+      contact(CONTACT_A, ORG_A, {
         tags: ["vip"],
         custom_fields: { Andamento: "negociando", origem: "site" },
       }),
-      contato(CONTATO_A2, ORG_A),
-      contato(CONTATO_B, ORG_B, { tags: ["de-outra-org"], custom_fields: { origem: "import" } }),
+      contact(CONTACT_A2, ORG_A),
+      contact(CONTACT_B, ORG_B, { tags: ["de-outra-org"], custom_fields: { origem: "import" } }),
     ],
     membros: [
-      { organization_id: ORG_A, user_id: DONO, role: "agent", revoked_at: null },
+      { organization_id: ORG_A, user_id: OWNER, role: "agent", revoked_at: null },
     ],
     rpcs: [],
     explodirEm: null,
   };
   vi.mocked(createClient).mockResolvedValue(
-    clienteFalso(estado) as unknown as SupabaseClient,
+    fakeClient(state) as unknown as SupabaseClient,
   );
   vi.mocked(createAdminClient).mockReturnValue(
-    clienteFalso(estado) as unknown as SupabaseClient,
+    fakeClient(state) as unknown as SupabaseClient,
   );
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
 });
 
-function req(corpo: unknown): NextRequest {
+function req(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/contacts/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-interface CorpoDoLote {
+interface BatchBody {
   acao?: string;
   teto?: number;
   total?: number;
@@ -247,138 +247,138 @@ interface CorpoDoLote {
   }>;
 }
 
-async function corpoDe(res: Response): Promise<{
+async function responseBody(res: Response): Promise<{
   status: number;
-  data: CorpoDoLote;
+  data: BatchBody;
   error?: { code: string; message: string };
 }> {
-  const json = (await res.json()) as { data?: CorpoDoLote; error?: { code: string; message: string } };
+  const json = (await res.json()) as { data?: BatchBody; error?: { code: string; message: string } };
   return { status: res.status, data: json.data ?? {}, error: json.error };
 }
 
 describe("POST /api/v1/contacts/bulk", () => {
-  it("ids MISTOS (tag): o de outra organização é recusado NO ITEM e não derruba os demais", async () => {
+  it("MIXED IDs (tag): rejects the other organization's item without affecting the rest", async () => {
     const res = await POST(
-      req({ action: "tag", ids: [CONTATO_A, CONTATO_B, CONTATO_FANTASMA], op: "add", tag: " ATRASO " }),
+      req({ action: "tag", ids: [CONTACT_A, CONTACT_B, MISSING_CONTACT], op: "add", tag: " ATRASO " }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.acao).toBe("tag");
-    // O teto devolvido no relatório: a tela sabe o limite sem chamar de novo.
-    expect(corpo.data.teto).toBe(TETO_DO_LOTE);
-    expect(corpo.data.total).toBe(3);
-    expect(corpo.data.feitos).toBe(1);
-    expect(corpo.data.recusados).toBe(2);
-    expect(corpo.data.resultados).toEqual([
-      { id: CONTATO_A, feito: true, request_id: expect.any(String) },
+    const body = await responseBody(res);
+    expect(body.data.acao).toBe("tag");
+    // Return the cap in the report so the UI knows the limit without another call.
+    expect(body.data.teto).toBe(TETO_DO_LOTE);
+    expect(body.data.total).toBe(3);
+    expect(body.data.feitos).toBe(1);
+    expect(body.data.recusados).toBe(2);
+    expect(body.data.resultados).toEqual([
+      { id: CONTACT_A, feito: true, request_id: expect.any(String) },
       {
-        id: CONTATO_B,
+        id: CONTACT_B,
         feito: false,
         codigo: "not_found",
         motivo: "Contact not found.",
         request_id: expect.any(String),
       },
       {
-        id: CONTATO_FANTASMA,
+        id: MISSING_CONTACT,
         feito: false,
         codigo: "not_found",
         motivo: "Contact not found.",
         request_id: expect.any(String),
       },
     ]);
-    // O item bom recebeu a etiqueta (merge com as que já tinha, normalizada);
-    // o da outra organização segue intacto.
-    const a = estado.contatos.find((c) => c.id === CONTATO_A);
+    // The valid item got the normalized tag merged into its existing tags;
+    // the item from the other organization remains untouched.
+    const a = state.contatos.find((c) => c.id === CONTACT_A);
     expect(a?.tags).toEqual(["vip", "atraso"]);
-    expect(estado.contatos.find((c) => c.id === CONTATO_B)?.tags).toEqual(["de-outra-org"]);
-    // Auditoria POR ITEM: UMA entrada, a do contato que existia para a sessão.
-    // Uma entrada de lote apagaria qual contato sofreu qual ação.
+    expect(state.contatos.find((c) => c.id === CONTACT_B)?.tags).toEqual(["de-outra-org"]);
+    // Audit PER ITEM: ONE entry for the contact visible to the session.
+    // A batch entry would hide which action affected which contact.
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "contact.updated",
         resourceType: "contact",
-        resourceId: CONTATO_A,
+        resourceId: CONTACT_A,
       }),
     );
   });
 
-  it("ids MISTOS (carteira): recusa por item e UMA auditoria por contato, não uma do lote", async () => {
+  it("MIXED IDs (portfolio): rejects per item and audits each contact, not the batch", async () => {
     const res = await POST(
-      req({ action: "carteira", ids: [CONTATO_A, CONTATO_B, CONTATO_FANTASMA], dono_user_id: DONO }),
+      req({ action: "carteira", ids: [CONTACT_A, CONTACT_B, MISSING_CONTACT], dono_user_id: OWNER }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(corpo.data.recusados).toBe(2);
-    expect(corpo.data.resultados?.[1]).toMatchObject({
-      id: CONTATO_B,
+    const body = await responseBody(res);
+    expect(body.data.feitos).toBe(1);
+    expect(body.data.recusados).toBe(2);
+    expect(body.data.resultados?.[1]).toMatchObject({
+      id: CONTACT_B,
       feito: false,
       codigo: "contact_not_found",
     });
-    expect(corpo.data.resultados?.[2]).toMatchObject({
-      id: CONTATO_FANTASMA,
+    expect(body.data.resultados?.[2]).toMatchObject({
+      id: MISSING_CONTACT,
       feito: false,
       codigo: "contact_not_found",
     });
-    // A carteira passou pela PORTA ÚNICA (`fn_definir_carteira_do_cliente`),
-    // com a org da SESSÃO — nunca gravada direto pela rota de lote.
-    expect(estado.contatos.find((c) => c.id === CONTATO_A)?.carteira_user_id).toBe(DONO);
-    expect(estado.contatos.find((c) => c.id === CONTATO_B)?.carteira_user_id).toBeNull();
-    expect(estado.rpcs).toContainEqual(
+    // The portfolio uses the SOLE entry point (`fn_definir_carteira_do_cliente`)
+    // with the SESSION org; the batch route never writes it directly.
+    expect(state.contatos.find((c) => c.id === CONTACT_A)?.carteira_user_id).toBe(OWNER);
+    expect(state.contatos.find((c) => c.id === CONTACT_B)?.carteira_user_id).toBeNull();
+    expect(state.rpcs).toContainEqual(
       expect.objectContaining({
         nome: "fn_definir_carteira_do_cliente",
-        params: expect.objectContaining({ p_org: ORG_A, p_contact: CONTATO_A, p_dono: DONO }),
+        params: expect.objectContaining({ p_org: ORG_A, p_contact: CONTACT_A, p_dono: OWNER }),
       }),
     );
-    // Uma entrada de auditoria SÓ, a do contato que mudou de dono.
+    // ONLY one audit entry, for the contact whose owner changed.
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "contact.carteira_changed",
-        resourceId: CONTATO_A,
+        resourceId: CONTACT_A,
       }),
     );
   });
 
-  it("campo personalizado: MERGE da chave pedida, os outros campos do contato permanecem", async () => {
+  it("custom field: MERGES the requested key and keeps the contact's other fields", async () => {
     const res = await POST(
       req({
         action: "custom-field",
-        ids: [CONTATO_A, CONTATO_B],
+        ids: [CONTACT_A, CONTACT_B],
         chave: "Andamento",
         valor: "contrato enviado",
       }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(corpo.data.recusados).toBe(1);
-    const a = estado.contatos.find((c) => c.id === CONTATO_A);
+    const body = await responseBody(res);
+    expect(body.data.feitos).toBe(1);
+    expect(body.data.recusados).toBe(1);
+    const a = state.contatos.find((c) => c.id === CONTACT_A);
     expect(a?.custom_fields).toEqual({ Andamento: "contrato enviado", origem: "site" });
-    expect(estado.contatos.find((c) => c.id === CONTATO_B)?.custom_fields).toEqual({
+    expect(state.contatos.find((c) => c.id === CONTACT_B)?.custom_fields).toEqual({
       origem: "import",
     });
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("campo personalizado com valor null APAGA a chave e preserva as demais", async () => {
+  it("a null custom field value DELETES its key and keeps the others", async () => {
     const res = await POST(
-      req({ action: "custom-field", ids: [CONTATO_A], chave: "origem", valor: null }),
+      req({ action: "custom-field", ids: [CONTACT_A], chave: "origem", valor: null }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(estado.contatos.find((c) => c.id === CONTATO_A)?.custom_fields).toEqual({
+    const body = await responseBody(res);
+    expect(body.data.feitos).toBe(1);
+    expect(state.contatos.find((c) => c.id === CONTACT_A)?.custom_fields).toEqual({
       Andamento: "negociando",
     });
   });
 
-  it(`teto: acima de ${TETO_DO_LOTE} ids a CHAMADA é recusada com 422 e nada é tocado`, async () => {
+  it(`cap: above ${TETO_DO_LOTE} IDs the CALL is rejected with 422 and nothing is touched`, async () => {
     const ids = Array.from(
       { length: TETO_DO_LOTE + 1 },
       (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
@@ -387,53 +387,53 @@ describe("POST /api/v1/contacts/bulk", () => {
     const res = await POST(req({ action: "tag", ids, op: "add", tag: "vip" }));
 
     expect(res.status).toBe(422);
-    const corpo = await corpoDe(res);
-    expect(corpo.error?.code).toBe("bulk_too_large");
-    expect(corpo.error?.message).toContain(String(TETO_DO_LOTE));
-    // Nenhuma subchamada foi feita: o teto é portão da CHAMADA, antes do laço.
+    const body = await responseBody(res);
+    expect(body.error?.code).toBe("bulk_too_large");
+    expect(body.error?.message).toContain(String(TETO_DO_LOTE));
+    // No subcalls were made: the cap applies to the whole CALL before the loop.
     expect(audit).not.toHaveBeenCalled();
-    expect(estado.rpcs).toEqual([]);
-    expect(estado.contatos.find((c) => c.id === CONTATO_A)?.tags).toEqual(["vip"]);
+    expect(state.rpcs).toEqual([]);
+    expect(state.contatos.find((c) => c.id === CONTACT_A)?.tags).toEqual(["vip"]);
   });
 
-  it("sem permissão na chamada, o viewer recebe 403 e NENHUM item roda", async () => {
+  it("returns 403 to a viewer without permission and runs NO items", async () => {
     auth.negar = true;
 
     const res = await POST(
-      req({ action: "tag", ids: [CONTATO_A, CONTATO_B], op: "add", tag: "vip" }),
+      req({ action: "tag", ids: [CONTACT_A, CONTACT_B], op: "add", tag: "vip" }),
     );
 
     expect(res.status).toBe(403);
     expect(audit).not.toHaveBeenCalled();
-    expect(estado.contatos.find((c) => c.id === CONTATO_A)?.tags).toEqual(["vip"]);
+    expect(state.contatos.find((c) => c.id === CONTACT_A)?.tags).toEqual(["vip"]);
   });
 
-  it("um item que ESTOURA recusa só ele; o resto do lote continua", async () => {
-    estado.explodirEm = CONTATO_A2;
+  it("an item that THROWS is the only rejection; the rest of the batch continues", async () => {
+    state.explodirEm = CONTACT_A2;
 
     const res = await POST(
-      req({ action: "carteira", ids: [CONTATO_A2, CONTATO_A], dono_user_id: DONO }),
+      req({ action: "carteira", ids: [CONTACT_A2, CONTACT_A], dono_user_id: OWNER }),
     );
 
     expect(res.status).toBe(200);
-    const corpo = await corpoDe(res);
-    expect(corpo.data.feitos).toBe(1);
-    expect(corpo.data.resultados?.[0]).toMatchObject({
-      id: CONTATO_A2,
+    const body = await responseBody(res);
+    expect(body.data.feitos).toBe(1);
+    expect(body.data.resultados?.[0]).toMatchObject({
+      id: CONTACT_A2,
       feito: false,
       codigo: "internal_error",
       motivo: "banco caiu no meio da escrita",
     });
-    expect(corpo.data.resultados?.[1]).toMatchObject({ id: CONTATO_A, feito: true });
-    expect(estado.contatos.find((c) => c.id === CONTATO_A)?.carteira_user_id).toBe(DONO);
+    expect(body.data.resultados?.[1]).toMatchObject({ id: CONTACT_A, feito: true });
+    expect(state.contatos.find((c) => c.id === CONTACT_A)?.carteira_user_id).toBe(OWNER);
   });
 
-  it("corpo inválido (ação desconhecida) é 422 da CHAMADA, sem item nenhum", async () => {
-    const res = await POST(req({ action: "delete", ids: [CONTATO_A] }));
+  it("rejects the CALL with 422 for an invalid body (unknown action) without running items", async () => {
+    const res = await POST(req({ action: "delete", ids: [CONTACT_A] }));
 
     expect(res.status).toBe(422);
-    const corpo = await corpoDe(res);
-    expect(corpo.error?.code).toBe("validation_error");
+    const body = await responseBody(res);
+    expect(body.error?.code).toBe("validation_error");
     expect(audit).not.toHaveBeenCalled();
   });
 });
