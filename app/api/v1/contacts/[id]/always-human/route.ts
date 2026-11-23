@@ -13,29 +13,29 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** CONTATO "SEMPRE ATENDIMENTO HUMANO" — marcar e desmarcar (issue 2379). */
+/** "ALWAYS HUMAN SUPPORT" CONTACT — mark and unmark (issue 2379). */
 export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
-  // A guarda de efeito fica DENTRO de cada handler de propósito:
+  // The effect guard intentionally lives INSIDE each handler:
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return trocar(_req, ctx, true);
+  return toggle(_req, ctx, true);
 }
 
 export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return trocar(_req, ctx, false);
+  return toggle(_req, ctx, false);
 }
 
-async function trocar(_req: NextRequest, ctx: Context, ligar: boolean): Promise<Response> {
+async function toggle(_req: NextRequest, ctx: Context, enable: boolean): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
@@ -43,55 +43,55 @@ async function trocar(_req: NextRequest, ctx: Context, ligar: boolean): Promise<
 
   const orgId = authz.org.orgId;
   const admin = createAdminClient();
-  // Admin client bypassa RLS: o filtro por organização é PROGRAMÁTICO e
-  // obrigatório (CLAUDE.md, anti-pattern 10).
-  const { data: contato, error: leituraErro } = await admin
+  // Admin client bypasses RLS: the organization filter is CODE-ENFORCED and
+  // mandatory (CLAUDE.md, anti-pattern 10).
+  const { data: contact, error: readError } = await admin
     .from("contacts")
     .select("id, display_name, ai_opt_out")
     .eq("organization_id", orgId)
     .eq("id", id)
     .maybeSingle();
-  if (leituraErro) {
+  if (readError) {
     return fail("internal_error", t("Could not change the human-support mark."), 500, {
       requestId,
     });
   }
-  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
+  if (!contact) return fail("not_found", t("Contact not found."), 404, { requestId });
 
-  const jaLigado = (contato as { ai_opt_out?: boolean }).ai_opt_out === true;
-  // Idempotente na PROVA (mesma regra do contato pessoal): repetir o gesto não
-  // gera nova linha de auditoria, mas o UPDATE roda de novo — ele é a garantia …
-  const valores = ligar ? { ai_opt_out: true, force_human: true } : { ai_opt_out: false };
+  const alreadyEnabled = (contact as { ai_opt_out?: boolean }).ai_opt_out === true;
+  // Idempotent for the FLAG (same rule as personal contacts): repeating the action does not
+  // create another audit row, but the UPDATE runs again — it is the guarantee …
+  const values = enable ? { ai_opt_out: true, force_human: true } : { ai_opt_out: false };
 
-  const { data: alterado, error: updateErro } = await admin
+  const { data: updated, error: updateError } = await admin
     .from("contacts")
-    .update(valores)
+    .update(values)
     .eq("organization_id", orgId)
     .eq("id", id)
     .select("id, display_name, ai_opt_out")
     .maybeSingle();
-  if (updateErro || !alterado) {
+  if (updateError || !updated) {
     return fail("internal_error", t("Could not change the human-support mark."), 500, {
       requestId,
     });
   }
 
-  if (jaLigado === ligar) {
-    return ok({ data: alterado }, { requestId });
+  if (alreadyEnabled === enable) {
+    return ok({ data: updated }, { requestId });
   }
 
   await audit({
-    action: ligar ? "contacts.always_human_marked" : "contacts.always_human_unmarked",
+    action: enable ? "contacts.always_human_marked" : "contacts.always_human_unmarked",
     actorUserId: authz.user.id,
     actorApiTokenId: null,
     organizationId: orgId,
     resourceType: "contact",
     resourceId: id,
     requestId,
-    // Sem nome: auditoria é append-only e a anonimização (LGPD) não a alcança —
-    // o `contact_id` já identifica (mesma regra do contato pessoal).
+    // No name: the audit is append-only and is not reached by anonymization (LGPD) —
+    // `contact_id` already identifies it (same rule as personal contacts).
     metadata: { contact_id: id, origem: "tela_do_contato" },
   });
 
-  return ok({ data: alterado }, { requestId });
+  return ok({ data: updated }, { requestId });
 }
