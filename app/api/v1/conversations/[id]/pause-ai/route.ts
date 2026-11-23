@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/conversations/[id]/pause-ai — a pessoa assume o comando e o
- * atendimento automático para nesta conversa.
+ * POST /api/v1/conversations/[id]/pause-ai — a person takes control and
+ * automatic service stops for this conversation.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -16,15 +16,15 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** O mesmo literal do handoff: `bot_silenced_until > now()` é sempre verdadeiro. */
-const SILENCIO_DURAVEL = "infinity";
-const MOTIVO = "Automation paused by the agent";
+/** The same literal used by handoff: `bot_silenced_until > now()` is always true. */
+const DURABLE_SILENCE = "infinity";
+const REASON = "Automation paused by the agent";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -33,23 +33,23 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
   const supabase = await createClient();
 
-  // Client do REQUEST, nunca admin: é a policy `conversations_select` que aplica
-  // o `visibility_mode`, e ler com service role aqui deixaria um agent fora de …
-  const { data: convData, error: convErr } = await supabase
+  // Use the REQUEST client, never admin: the `conversations_select` policy
+  // applies `visibility_mode`; reading with service role here would let an agent outside …
+  const { data: conversationData, error: conversationError } = await supabase
     .from("conversations")
     .select("id, contact_id, status, assigned_to_user_id, bot_silenced_until")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!convData) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", conversationError.message, 500, { requestId });
+  if (!conversationData) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  const conv = convData as unknown as {
+  const conversation = conversationData as unknown as {
     id: string;
     contact_id: string | null;
     status: string;
@@ -57,7 +57,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     bot_silenced_until: string | null;
   };
 
-  if (conv.status === "closed" || conv.status === "archived") {
+  if (conversation.status === "closed" || conversation.status === "archived") {
     return fail(
       "state_conflict",
       t("This conversation is closed — there's no automatic support to pause."),
@@ -66,12 +66,12 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
-  let assumiu = false;
+  let tookOver = false;
 
-  if (conv.assigned_to_user_id === null) {
-    // Sem dono: quem pausa assume. Pela RPC, que grava o evento de atribuição na
-    // MESMA transação e — desde a migration 0173 — já deixa o silêncio durável.
-    const { data: atribuida, error: rpcErr } = await supabase.rpc("fn_conversation_assign", {
+  if (conversation.assigned_to_user_id === null) {
+    // Without an owner, the person pausing takes over. The RPC records the
+    // assignment event in the SAME transaction and — since migration 0173 — makes silence durable.
+    const { data: assigned, error: rpcError } = await supabase.rpc("fn_conversation_assign", {
       p_organization_id: org.orgId,
       p_conversation_id: id,
       p_to_user_id: user.id,
@@ -79,28 +79,28 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       p_expected_assignee: null,
       p_enforce_expected: true,
     });
-    if (rpcErr) return fail("internal_error", rpcErr.message, 500, { requestId });
-    if (!atribuida || (atribuida as unknown[]).length === 0) {
+    if (rpcError) return fail("internal_error", rpcError.message, 500, { requestId });
+    if (!assigned || (assigned as unknown[]).length === 0) {
       return fail("state_conflict", t("Another agent just took over this conversation."), 409, {
         requestId,
       });
     }
-    assumiu = true;
+    tookOver = true;
   }
 
-  // Com dono (o próprio ou outro): só o silêncio. Não roubamos a conversa de
-  // quem já a tem — pausar o automático e trocar o dono são gestos diferentes, e …
-  const { data: atualizada, error: updErr } = await supabase
+  // With an owner (the current user or someone else), only silence automation.
+  // Do not take the conversation from its owner — pausing automation and changing ownership are distinct actions, and …
+  const { data: updatedConversation, error: updateError } = await supabase
     .from("conversations")
-    .update({ bot_silenced_until: SILENCIO_DURAVEL, last_handoff_reason: MOTIVO })
+    .update({ bot_silenced_until: DURABLE_SILENCE, last_handoff_reason: REASON })
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .select("id, contact_id, organization_id, status, assigned_to_user_id, bot_silenced_until")
     .maybeSingle();
-  if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
-  if (!atualizada) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (updateError) return fail("internal_error", updateError.message, 500, { requestId });
+  if (!updatedConversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  const final = atualizada as unknown as Conversation;
+  const finalConversation = updatedConversation as unknown as Conversation;
 
   await audit({
     action: "conversation.ai_paused",
@@ -109,23 +109,23 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     resourceType: "conversation",
     resourceId: id,
     requestId,
-    metadata: { assumiu_ao_pausar: assumiu },
+    metadata: { assumiu_ao_pausar: tookOver },
   });
 
-  // O log que aparece na TELA (invariante 3: log invisível é log morto). A
-  // auditoria acima só `admin` lê; esta linha vai para o painel da conversa.
+  // The log shown in the UI (invariant 3: an invisible log is a dead log).
+  // Only `admin` can read the audit entry above; this one appears in the conversation panel.
   await registrarTrocaDeComando({
     supabase,
     organizationId: org.orgId,
     conversationId: id,
-    contactId: conv.contact_id,
+    contactId: conversation.contact_id,
     tipo: "conversation_ai_paused",
     actor: { type: "user", id: user.id, role: org.role },
-    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
-    // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
-    motivo: assumiu ? "Took over the conversation and paused automatic support" : MOTIVO,
-    payload: { assumiu_ao_pausar: assumiu },
+    // Canonical persisted value: translation happens on READ (`t(item.reason)`).
+    // See the "vocabulario de dominio persistido" section in `lib/i18n/dicionario.ts`.
+    motivo: tookOver ? "Took over the conversation and paused automatic support" : REASON,
+    payload: { assumiu_ao_pausar: tookOver },
   });
 
-  return ok({ paused: true, assumiu_ao_pausar: assumiu, conversation: final }, { requestId });
+  return ok({ paused: true, assumiu_ao_pausar: tookOver, conversation: finalConversation }, { requestId });
 }
