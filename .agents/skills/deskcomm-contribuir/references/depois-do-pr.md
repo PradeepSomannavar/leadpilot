@@ -3,12 +3,12 @@
 ## What may look like an error but is not
 
 - **Workflows paused "waiting for approval"** — GitHub policy for the first PR from someone who has never
-  contribuiu. Um mantenedor libera; do segundo PR em diante roda sozinho. Se demorar mais que um
-  dia útil, comente no PR.
+  contributed. A maintainer approves them; from the second PR onward, they run automatically. If it
+  takes more than one business day, comment on the PR.
 - **An automatic welcome comment** arrives within minutes and evaluates nothing — it is just to let you
-  saber que o PR foi visto e o que esperar.
+  know the PR was seen and what to expect.
 - **Never close your own PR** because you think you made noise or opened it in the wrong place. A fork PR here is
-  cá é exatamente como se contribui.
+  exactly how contributions are made here.
 
 ## Check the actual CI status (instead of guessing)
 
@@ -58,4 +58,4 @@ fixes.
 If only part of the PR is merged, it stays open while the remaining work has a destination
 documented in the PR (a pending decision, follow-up, your response, or a decision to turn it into
 an extension). If the rest is discarded, the PR is closed with a note explaining what was merged,
-linking to it, and why the rest was not.
+linking to it and explaining why the rest was not.

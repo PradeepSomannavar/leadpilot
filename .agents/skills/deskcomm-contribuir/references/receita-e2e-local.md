@@ -8,8 +8,8 @@ the workflow takes precedence.
 
 ## Prerequisites
 
-- Docker de pé (`docker ps` responde);
-- Supabase CLI (`supabase --version`; ou `npx supabase`, mais lento);
+- Docker running (`docker ps` responds);
+- Supabase CLI (`supabase --version`; or `npx supabase`, which is slower);
 - Node 22 (`.nvmrc`), pnpm 9.15.9 (`packageManager` do `package.json`), `psql`;
 - Chromium do Playwright: `pnpm exec playwright install --with-deps chromium`.
 
@@ -84,9 +84,9 @@ records a trace; open it with `pnpm exec playwright show-trace test-results/<pas
   exact text, or counts — "the element exists" proves nothing.
 - Version evidence in `evidence/` (not `.superpowers/`, which git ignores).
 - Record the journey in `docs/testing/user-journey-map.md` with its priority (`[P0]` for first impressions).
-- A spec nova entra em `SPECS_PARTE_N` do `.github/workflows/e2e.yml` — ou em `FORA_DO_CI` com o
-  motivo escrito, se depender de WAHA/Resend/Nuvemshop/Redis reais. O teste
-  `tests/unit/e2e-cobertura-completa.test.ts` reprova spec órfã.
+- Add a new spec to `SPECS_PARTE_N` in `.github/workflows/e2e.yml`, or to `FORA_DO_CI` with a
+  written reason if it depends on real WAHA/Resend/Nuvemshop/Redis. The
+  `tests/unit/e2e-cobertura-completa.test.ts` test rejects orphaned specs.
 - `pnpm typecheck` depois de escrever (a spec é TypeScript e o typecheck cobre `tests/`).
 
 ## 6. When you cannot run it
