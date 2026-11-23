@@ -30,20 +30,20 @@ import { copyToClipboard } from "@/lib/clipboard";
 
 interface Props {
   /**
-   * SE existe chave gravada — nunca QUAL, nem cifrada. Mesma disciplina de
-   * `temSegredoSalvo` em `/admin/google` e de `hasToken` no canal oficial.
+   * WHETHER a key is saved — never WHAT it is, even encrypted. Same discipline as
+   * `temSegredoSalvo` in `/admin/google` and `hasToken` in the official channel.
    */
   readonly temSegredoSalvo: boolean;
-  /** SE existe token gravado. O valor não tem leitura: sai só da action que o gera. */
+  /** WHETHER a token is saved. It cannot be read; it is returned only by the action that generates it. */
   readonly temTokenSalvo: boolean;
   readonly tokenGeradoEm: string | null;
   readonly atualizadoEm: string | null;
-  /** O par está no `.env` desta instalação (o piso de rollback). */
+  /** The pair is in this installation's `.env` (the rollback baseline). */
   readonly temNoAmbiente: boolean;
   readonly leituraFalhou: boolean;
 }
 
-/** O piso do schema da action. Abaixo disso o Zod recusa e a tela culparia o dono. */
+/** Minimum accepted by the action schema. Below this, Zod rejects and the screen would blame the owner. */
 const TAMANHO_MINIMO_DA_CHAVE = 16;
 
 export function FormularioDaMeta({
@@ -58,8 +58,8 @@ export function FormularioDaMeta({
   const router = useRouter();
   const [chave, setChave] = useState("");
   /**
-   * O token recém-gerado vive SÓ aqui, na memória desta aba. Recarregar a página
-   * o perde — e isso é o desenho, não um defeito:
+   * The freshly generated token lives ONLY here, in this tab's memory. Reloading the page
+   * loses it — by design, not a defect:
    */
   const [tokenNovo, setTokenNovo] = useState<string | null>(null);
   const [confirmandoTroca, setConfirmandoTroca] = useState(false);
@@ -79,8 +79,8 @@ export function FormularioDaMeta({
       case "leitura_do_app_falhou":
         return t("Couldn't check what's already saved, so nothing was changed. Try again in a moment.");
       default:
-        // Cifra indisponível ou erro do banco: o texto da action diz qual, e
-        // quem administra o servidor precisa dele para agir. Nada foi gravado.
+        // Encryption unavailable or database error: the action message says which,
+        // and the server administrator needs it to act. Nothing was saved.
         return `${t("Couldn't save, and nothing was recorded.")} ${t(r.error)}`;
     }
   }
@@ -236,8 +236,8 @@ export function FormularioDaMeta({
               variant="outline"
               data-testid="meta-gerar-token"
               disabled={ocupado}
-              // Sem token gravado não há o que derrubar: gera direto. Com token,
-              // a troca invalida o que está colado na Meta e pede confirmação.
+              // Without a saved token there is nothing to invalidate: generate directly.
+              // With one, rotation invalidates the value pasted into Meta and asks for confirmation.
               onClick={() => (temTokenSalvo ? setConfirmandoTroca(true) : gerarToken())}
             >
               {temTokenSalvo ? t("Generate new token") : t("Generate token")}
