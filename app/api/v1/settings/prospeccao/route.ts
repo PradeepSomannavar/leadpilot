@@ -39,13 +39,13 @@ export async function GET(): Promise<Response> {
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "prospecting_settings" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
 
   const parsed = personalizacaoProspeccaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -56,14 +56,14 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: existingValue, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", authz.org.orgId)
     .maybeSingle();
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
+  if (readError) return fail("internal_error", readError.message, 500, { requestId });
 
-  const settings = ((atual as { settings?: Record<string, unknown> } | null)?.settings ??
+  const settings = ((existingValue as { settings?: Record<string, unknown> } | null)?.settings ??
     {}) as Record<string, unknown>;
   const { error } = await admin
     .from("organizations")

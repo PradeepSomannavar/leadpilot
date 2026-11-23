@@ -96,10 +96,10 @@ describe("reading knowledge material on screen (#3059)", () => {
 
     expect(html).toContain("Qual o prazo?");
     expect(html).toContain("7 dias.");
-    const pergunta = html.indexOf("Question");
+    const questionLabel = html.indexOf("Question");
     const resultResponse = html.indexOf("Reply");
-    expect(pergunta).toBeGreaterThan(-1);
-    expect(resultResponse).toBeGreaterThan(pergunta);
+    expect(questionLabel).toBeGreaterThan(-1);
+    expect(resultResponse).toBeGreaterThan(questionLabel);
   });
 
   it("roles below manager are sent to /403 without reading the material", async () => {

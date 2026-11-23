@@ -40,13 +40,13 @@ export async function GET(): Promise<Response> {
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_settings" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
 
   const parsed = configuracaoDeCampanhasSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -55,11 +55,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const nova = parsed.data;
+  const newRecord = parsed.data;
   if (
-    nova.janela_inicio_hora !== null &&
-    nova.janela_fim_hora !== null &&
-    nova.janela_fim_hora <= nova.janela_inicio_hora
+    newRecord.janela_inicio_hora !== null &&
+    newRecord.janela_fim_hora !== null &&
+    newRecord.janela_fim_hora <= newRecord.janela_inicio_hora
   ) {
     return fail("validation_failed", t("The window must end after it starts."), 422, {
       requestId,
@@ -67,18 +67,18 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: existingValue, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", authz.org.orgId)
     .maybeSingle();
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
+  if (readError) return fail("internal_error", readError.message, 500, { requestId });
 
-  const settings = ((atual as { settings?: Record<string, unknown> } | null)?.settings ??
+  const settings = ((existingValue as { settings?: Record<string, unknown> } | null)?.settings ??
     {}) as Record<string, unknown>;
   const { error } = await admin
     .from("organizations")
-    .update({ settings: { ...settings, campanhas: nova } })
+    .update({ settings: { ...settings, campanhas: newRecord } })
     .eq("id", authz.org.orgId);
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
@@ -89,8 +89,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: authz.org.orgId,
     requestId,
-    metadata: nova as unknown as Record<string, unknown>,
+    metadata: newRecord as unknown as Record<string, unknown>,
   });
 
-  return ok({ configuracao: nova }, { requestId });
+  return ok({ configuracao: newRecord }, { requestId });
 }

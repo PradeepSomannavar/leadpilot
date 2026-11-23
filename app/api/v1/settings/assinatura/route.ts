@@ -16,7 +16,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-async function lerSettings(orgId: string) {
+async function readSettings(orgId: string) {
   const { data, error } = await createAdminClient()
     .from("organizations")
     .select("settings")
@@ -31,20 +31,20 @@ export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "message_signature" });
   if (!authz.ok) return authz.response;
 
-  const lido = await lerSettings(authz.org.orgId);
-  if ("error" in lido) return fail("internal_error", lido.error?.message ?? "", 500, { requestId });
-  const c = configAssinatura(lido.settings);
+  const parsedFile = await readSettings(authz.org.orgId);
+  if ("error" in parsedFile) return fail("internal_error", parsedFile.error?.message ?? "", 500, { requestId });
+  const c = configAssinatura(parsedFile.settings);
   return ok({ humanos: c.humanos, ia: c.ia, nome_ia: c.nomeIa, por_agente: c.porAgente }, { requestId });
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_signature" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
 
   const parsed = assinaturaEntradaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -53,15 +53,15 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const lido = await lerSettings(authz.org.orgId);
-  if ("error" in lido) return fail("internal_error", lido.error?.message ?? "", 500, { requestId });
-  // `por_agente` ausente (cliente anterior ao #3310) mantém o que está gravado.
-  const nova = { ...parsed.data, por_agente: parsed.data.por_agente ?? configAssinatura(lido.settings).porAgente };
+  const parsedFile = await readSettings(authz.org.orgId);
+  if ("error" in parsedFile) return fail("internal_error", parsedFile.error?.message ?? "", 500, { requestId });
+  // Missing `por_agente` (client older than #3310) preserves the stored value.
+  const newRecord = { ...parsed.data, por_agente: parsed.data.por_agente ?? configAssinatura(parsedFile.settings).porAgente };
 
-  // Cliente admin: a RLS de `organizations` só deixa platform admin escrever.
+  // Admin client: RLS on `organizations` allows only platform admins to write.
   const { error } = await createAdminClient()
     .from("organizations")
-    .update({ settings: { ...lido.settings, assinatura_mensagens: nova } })
+    .update({ settings: { ...parsedFile.settings, assinatura_mensagens: newRecord } })
     .eq("id", authz.org.orgId);
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
@@ -72,8 +72,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: authz.org.orgId,
     requestId,
-    metadata: nova,
+    metadata: newRecord,
   });
 
-  return ok(nova, { requestId });
+  return ok(newRecord, { requestId });
 }

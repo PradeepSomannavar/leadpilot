@@ -70,7 +70,7 @@ function NumberValue({ valor: inputValue, casas: decimalPlaces = 0 }: { valor: n
 function Percentage({
   valor: inputValue,
   casas: decimalPlaces = 2,
-  titulo,
+  titulo: metricTitle,
 }: {
   valor: number | null;
   casas?: number;
@@ -79,7 +79,7 @@ function Percentage({
 }) {
   if (inputValue === null)
     return (
-      <span className="text-muted-foreground" title={titulo}>
+      <span className="text-muted-foreground" title={metricTitle}>
         {DASH}
       </span>
     );
@@ -102,7 +102,7 @@ interface Props {
   avisos?: string[];
 }
 
-export function TabelaDeCampanhas({ linhas: rows, moeda, avisos: notices }: Props) {
+export function TabelaDeCampanhas({ linhas: rows, moeda: accountCurrency, avisos: notices }: Props) {
   const t = useT();
   const dateLocale = useLocaleDeData();
 
@@ -148,7 +148,7 @@ export function TabelaDeCampanhas({ linhas: rows, moeda, avisos: notices }: Prop
       <>
         {inputValue.toLocaleString("pt-BR", {
           style: "currency",
-          currency: moeda,
+          currency: accountCurrency,
           minimumFractionDigits: decimalPlaces,
           maximumFractionDigits: decimalPlaces,
         })}

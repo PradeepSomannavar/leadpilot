@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ExecucoesDeIa } from "./ExecucoesDeIa";
 
-const substituir = vi.fn();
+const replaceStateMock = vi.fn();
 let fetching = "";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: substituir }),
+  useRouter: () => ({ replace: replaceStateMock }),
   usePathname: () => "/app/ai/runs",
   useSearchParams: () => new URLSearchParams(fetching),
 }));
@@ -37,7 +37,7 @@ let requested: string[] = [];
 
 beforeEach(() => {
   requested = [];
-  substituir.mockClear();
+  replaceStateMock.mockClear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -78,14 +78,14 @@ describe("ExecucoesDeIa — the Jev filter", () => {
     fetching = "";
     const { unmount } = render(<ExecucoesDeIa />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));
-    expect(substituir).toHaveBeenCalledWith("/app/ai/runs?provider=typesafe");
+    expect(replaceStateMock).toHaveBeenCalledWith("/app/ai/runs?provider=typesafe");
     expect(requested).toEqual(["/api/v1/ai/runs"]);
     unmount();
 
     fetching = "provider=typesafe";
     render(<ExecucoesDeIa />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));
-    expect(substituir).toHaveBeenLastCalledWith("/app/ai/runs");
+    expect(replaceStateMock).toHaveBeenLastCalledWith("/app/ai/runs");
   });
 
   it("hides the button when there are no Jev runs and no filter", async () => {

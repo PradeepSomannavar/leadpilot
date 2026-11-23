@@ -9,7 +9,7 @@ import { marcaDaSaida } from "@/lib/branding/saida";
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 
 export const dynamic = "force-dynamic";
-const tamanho = z.enum(["180", "192", "512", "maskable"]);
+const iconSize = z.enum(["180", "192", "512", "maskable"]);
 /**
  * [lado, fração do lado que o desenho ocupa]. O 180 é o do iPhone, que
  * arredonda os cantos.
@@ -23,7 +23,7 @@ const DIAGRAM = {
 
 /** Leitura pública da mesma marca que o login mostra; nenhum dado de tenant. */
 export async function GET(request: Request, { params }: { params: Promise<{ size: string }> }) {
-  const readValue = tamanho.safeParse((await params).size);
+  const readValue = iconSize.safeParse((await params).size);
   if (!readValue.success) return fail("invalid_request", "Invalid icon size.", 400);
   const ip = ipDoCliente(request.headers) ?? "local";
   const key = createHash("sha256").update(ip).digest("hex");

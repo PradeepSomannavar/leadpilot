@@ -40,7 +40,7 @@ const BODY = {
 
 function requestData(
   bearer: string | null,
-  corpo: unknown = BODY,
+  requestBody: unknown = BODY,
   extra: Record<string, string> = { "x-forwarded-for": "203.0.113.7" },
 ): NextRequest {
   return new NextRequest("http://localhost/api/v1/tenants/provision", {
@@ -50,7 +50,7 @@ function requestData(
       ...extra,
       ...(bearer === null ? {} : { authorization: `Bearer ${bearer}` }),
     },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(requestBody),
   });
 }
 
@@ -174,9 +174,9 @@ describe("enabled: provisioning", () => {
     h.provision.mockRejectedValue(new EmailAlreadyHasAccountError());
     const res = await POST(requestData(SECRET));
     expect(res.status).toBe(409);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("owner_email_ja_tem_conta");
-    expect(corpo.error.message).toContain("That email already has an account on this installation — invite the person through the company's screen.");
+    const requestBody = (await res.json()) as { error: { code: string; message: string } };
+    expect(requestBody.error.code).toBe("owner_email_ja_tem_conta");
+    expect(requestBody.error.message).toContain("That email already has an account on this installation — invite the person through the company's screen.");
     expect(h.rotate).not.toHaveBeenCalled();
   });
 

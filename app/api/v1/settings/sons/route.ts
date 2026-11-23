@@ -24,11 +24,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const VALIDADE_SEGUNDOS = 3600;
+const VALIDITY_SECONDS = 3600;
 
-type Sons = Partial<Record<TipoDeSom, string>>;
+type Sounds = Partial<Record<TipoDeSom, string>>;
 
-function ehTipo(v: unknown): v is TipoDeSom {
+function isSoundType(v: unknown): v is TipoDeSom {
   return typeof v === "string" && (TIPOS_DE_SOM as readonly string[]).includes(v);
 }
 
@@ -36,9 +36,9 @@ function ehTipo(v: unknown): v is TipoDeSom {
  * `null` quando a leitura FALHOU — e quem grava tem de parar aí. Tratar a falha
  * como `settings` vazio faria o update seguinte regravar o jsonb inteiro só com …
  */
-async function lerConfiguracao(
+async function readConfiguration(
   orgId: string,
-): Promise<{ settings: Record<string, unknown>; sons: Sons } | null> {
+): Promise<{ settings: Record<string, unknown>; sons: Sounds } | null> {
   const { data, error } = await createAdminClient()
     .from("organizations")
     .select("settings")
@@ -49,25 +49,25 @@ async function lerConfiguracao(
     return null;
   }
   const settings = ((data as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
-  const bruto = settings.sons_de_aviso;
-  const sons: Sons = {};
-  if (bruto && typeof bruto === "object") {
-    for (const tipo of TIPOS_DE_SOM) {
-      const caminho = (bruto as Record<string, unknown>)[tipo];
-      // Só caminho DESTA organização: a linha é gravável e o bucket é assinado pelo service_role.
-      if (typeof caminho === "string" && caminho.startsWith(`${orgId}/`)) sons[tipo] = caminho;
+  const rawValue = settings.sons_de_aviso;
+  const sounds: Sounds = {};
+  if (rawValue && typeof rawValue === "object") {
+    for (const soundType of TIPOS_DE_SOM) {
+      const path = (rawValue as Record<string, unknown>)[soundType];
+      // Only paths in THIS organization: the row can be written and service_role signs the bucket URL.
+      if (typeof path === "string" && path.startsWith(`${orgId}/`)) sounds[soundType] = path;
     }
   }
-  return { settings, sons };
+  return { settings, sons: sounds };
 }
 
-async function gravarSons(orgId: string, settings: Record<string, unknown>, sons: Sons): Promise<boolean> {
-  // Cliente admin: a RLS de `organizations` só deixa platform admin escrever, e
-  // com o cliente de sessão isto casaria zero linhas dizendo "sucesso".
+async function saveSounds(orgId: string, settings: Record<string, unknown>, sounds: Sounds): Promise<boolean> {
+  // Admin client: RLS on `organizations` lets only platform admins write. With
+  // a session client this would match zero rows and report success.
   const admin = createAdminClient();
   const { error } = await admin
     .from("organizations")
-    .update({ settings: { ...settings, sons_de_aviso: sons } })
+    .update({ settings: { ...settings, sons_de_aviso: sounds } })
     .eq("id", orgId);
   return !error;
 }
@@ -77,14 +77,14 @@ export async function GET(): Promise<Response> {
   const authz = await requireRole("viewer", { requestId, resource: "settings_sons" });
   if (!authz.ok) return authz.response;
 
-  // Leitura que falhou degrada para o bipe do produto: o aviso toca de qualquer jeito.
-  const sons = (await lerConfiguracao(authz.org.orgId))?.sons ?? {};
+  // A failed read falls back to the product beep: the notification still sounds.
+  const sounds = (await readConfiguration(authz.org.orgId))?.sons ?? {};
   const urls: Record<TipoDeSom, string | null> = { venda: null, pessoa: null };
-  for (const tipo of TIPOS_DE_SOM) {
-    const caminho = sons[tipo];
-    if (!caminho) continue;
-    const { data } = await createAdminClient().storage.from(BUCKET_DOS_SONS).createSignedUrl(caminho, VALIDADE_SEGUNDOS);
-    urls[tipo] = data?.signedUrl ?? null;
+  for (const soundType of TIPOS_DE_SOM) {
+    const path = sounds[soundType];
+    if (!path) continue;
+    const { data } = await createAdminClient().storage.from(BUCKET_DOS_SONS).createSignedUrl(path, VALIDITY_SECONDS);
+    urls[soundType] = data?.signedUrl ?? null;
   }
   return ok(urls, { requestId });
 }
@@ -96,55 +96,55 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "settings_sons" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  // O `arquivo.size` abaixo continua sendo o check autoritativo. A folga cobre
-  // o envelope multipart.
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_SOM + 64 * 1024, {
+  // The `arquivo.size` check below remains authoritative. The allowance covers
+  // the multipart envelope.
+  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_SOM + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The sound can be at most 1 MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
-  const tipo = form?.get("tipo");
-  const arquivo = form?.get("arquivo");
-  if (!ehTipo(tipo) || !(arquivo instanceof File)) {
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
+  const soundType = form?.get("tipo");
+  const uploadedFile = form?.get("arquivo");
+  if (!isSoundType(soundType) || !(uploadedFile instanceof File)) {
     return fail("invalid_request", t("Choose the alert and the sound file."), 400, { requestId });
   }
-  if (arquivo.size > TAMANHO_MAXIMO_DO_SOM) {
+  if (uploadedFile.size > TAMANHO_MAXIMO_DO_SOM) {
     return fail("payload_too_large", t("The sound can be at most 1 MB."), 413, { requestId });
   }
-  const bytes = new Uint8Array(await arquivo.arrayBuffer());
-  const tipoReal = farejarAudio(bytes);
-  if (!tipoReal) {
+  const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
+  const detectedType = farejarAudio(bytes);
+  if (!detectedType) {
     return fail("unsupported_media_type", t("The sound must be MP3, OGG, or WAV."), 415, { requestId });
   }
 
-  // Lê a configuração ANTES de subir: falhar aqui não deixa arquivo órfão.
-  const atual = await lerConfiguracao(orgId);
-  if (!atual) return fail("internal_error", t("Error saving the sound."), 500, { requestId });
+  // Read the setting BEFORE uploading; a failure here does not leave an orphaned file.
+  const existingValue = await readConfiguration(orgId);
+  if (!existingValue) return fail("internal_error", t("Error saving the sound."), 500, { requestId });
 
-  const caminho = `${orgId}/${tipo}-${randomUUID()}.${extensaoDoAudio(tipoReal)}`;
+  const path = `${orgId}/${soundType}-${randomUUID()}.${extensaoDoAudio(detectedType)}`;
   const admin = createAdminClient();
-  const { error: erroUp } = await admin.storage
+  const { error: uploadError } = await admin.storage
     .from(BUCKET_DOS_SONS)
-    .upload(caminho, Buffer.from(bytes), { contentType: tipoReal, upsert: false });
-  if (erroUp) {
-    logger.error("[settings/sons] upload falhou", { detail: erroUp.message, requestId });
+    .upload(path, Buffer.from(bytes), { contentType: detectedType, upsert: false });
+  if (uploadError) {
+    logger.error("[settings/sons] upload falhou", { detail: uploadError.message, requestId });
     return fail("internal_error", t("Error uploading the sound."), 500, { requestId });
   }
 
-  const { settings, sons } = atual;
-  const anterior = sons[tipo];
-  if (!(await gravarSons(orgId, settings, { ...sons, [tipo]: caminho }))) {
-    await admin.storage.from(BUCKET_DOS_SONS).remove([caminho]);
+  const { settings, sons: sounds } = existingValue;
+  const previous = sounds[soundType];
+  if (!(await saveSounds(orgId, settings, { ...sounds, [soundType]: path }))) {
+    await admin.storage.from(BUCKET_DOS_SONS).remove([path]);
     return fail("internal_error", t("Error saving the sound."), 500, { requestId });
   }
-  // O arquivo anterior sai DEPOIS de o novo estar gravado: falhar aqui deixa um
-  // órfão pequeno, nunca um aviso sem som.
-  if (anterior) await admin.storage.from(BUCKET_DOS_SONS).remove([anterior]);
+  // Remove the old file AFTER saving the new one. A failure here leaves a
+  // small orphan, never a silent notification.
+  if (previous) await admin.storage.from(BUCKET_DOS_SONS).remove([previous]);
 
   void audit({
     action: "settings.notification_sound_updated",
@@ -153,9 +153,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: orgId,
     requestId,
-    metadata: { tipo, bytes: bytes.length, formato: tipoReal },
+    metadata: { tipo: soundType, bytes: bytes.length, formato: detectedType },
   });
-  return ok({ tipo }, { requestId, status: 201 });
+  return ok({ tipo: soundType }, { requestId, status: 201 });
 }
 
 export async function DELETE(req: NextRequest): Promise<Response> {
@@ -165,22 +165,22 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "settings_sons" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const tipo = new URL(req.url).searchParams.get("tipo");
-  if (!ehTipo(tipo)) return fail("invalid_request", t("Unknown alert."), 400, { requestId });
+  const soundType = new URL(req.url).searchParams.get("tipo");
+  if (!isSoundType(soundType)) return fail("invalid_request", t("Unknown alert."), 400, { requestId });
 
-  const atual = await lerConfiguracao(orgId);
-  if (!atual) return fail("internal_error", t("Error saving the sound."), 500, { requestId });
-  const { settings, sons } = atual;
-  const caminho = sons[tipo];
-  const resto = { ...sons };
-  delete resto[tipo];
-  if (!(await gravarSons(orgId, settings, resto))) {
+  const existingValue = await readConfiguration(orgId);
+  if (!existingValue) return fail("internal_error", t("Error saving the sound."), 500, { requestId });
+  const { settings, sons: sounds } = existingValue;
+  const path = sounds[soundType];
+  const remaining = { ...sounds };
+  delete remaining[soundType];
+  if (!(await saveSounds(orgId, settings, remaining))) {
     return fail("internal_error", t("Error saving the sound."), 500, { requestId });
   }
-  if (caminho) await createAdminClient().storage.from(BUCKET_DOS_SONS).remove([caminho]);
+  if (path) await createAdminClient().storage.from(BUCKET_DOS_SONS).remove([path]);
 
   void audit({
     action: "settings.notification_sound_removed",
@@ -189,7 +189,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: orgId,
     requestId,
-    metadata: { tipo },
+    metadata: { tipo: soundType },
   });
-  return ok({ tipo }, { requestId });
+  return ok({ tipo: soundType }, { requestId });
 }

@@ -11,8 +11,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 /** Único campo permitido: título. O escopo vem da sessão, nunca do corpo. */
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "agenda_presentation" });
   if (!authz.ok) return authz.response;
@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (presentation != null && (typeof presentation !== "object" || Array.isArray(presentation))) return fail("conflict", t("Check the fields."), 409, { requestId });
   const title = parsed.data.title || null;
   let update = db.from("organizations").update({ settings: { ...current, agenda_presentation: { ...((presentation ?? {}) as Record<string, unknown>), title } } }).eq("id", authz.org.orgId);
-  // CAS do documento inteiro: escrita concorrente nunca perde outra configuração.
+  // Compare-and-swap the entire document so concurrent writes never lose another setting.
   update = settings === null ? update.is("settings", null) : update.filter("settings", "eq", JSON.stringify(settings));
   const saved = await update.select("id").maybeSingle();
   if (saved.error) return fail("internal_error", t("Couldn't save."), 500, { requestId });

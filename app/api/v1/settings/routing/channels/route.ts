@@ -28,8 +28,8 @@ export async function PATCH(req: Request): Promise<Response> {
   const parsed = channelRoutingPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Check the channel and the selected owners.", 422, { requestId });
   const db = await createClient();
-  // Regra POR NÚMERO (#2331): o modo e o destino padrão viajam na MESMA gravação
-  // dos responsáveis — é uma tela, um botão.
+  // Rule PER NUMBER (#2331): mode and default destination are saved in the SAME write
+  // as assignments. One screen, one button.
   const distribution_mode = parsed.data.distribution_mode ?? null;
   const default_assignee_user_id = parsed.data.default_assignee_user_id ?? null;
   const { data, error } = await db.rpc("fn_set_channel_routing", {
@@ -43,16 +43,16 @@ export async function PATCH(req: Request): Promise<Response> {
     if (error.code === "42501") return fail("forbidden", "This session can't change the owners.", 403, { requestId });
     return fail("internal_error", "Couldn't save. Try again.", 500, { requestId });
   }
-  // "Esperar a IA qualificar antes de distribuir" (#3966, doc 311): opção do
-  // NÚMERO, desligada de fábrica.
+  // "Wait for AI qualification before routing" (#3966, doc 311) is a setting
+  // on the NUMBER, off by default.
   const ai_wait_minutes = parsed.data.reset ? null : parsed.data.ai_wait_minutes;
   if (!parsed.data.reset && ai_wait_minutes !== undefined) {
-    const { error: esperaErr } = await db.rpc("fn_set_channel_ai_wait", {
+    const { error: waitError } = await db.rpc("fn_set_channel_ai_wait", {
       p_org: auth.org.orgId, p_channel: parsed.data.channel_session_id, p_minutes: ai_wait_minutes,
     });
-    if (esperaErr) {
-      if (esperaErr.code === "42501") return fail("forbidden", "This session can't change the owners.", 403, { requestId });
-      if (esperaErr.code === "22023") return fail("validation_failed", "Check this number's AI wait time.", 422, { requestId });
+    if (waitError) {
+      if (waitError.code === "42501") return fail("forbidden", "This session can't change the owners.", 403, { requestId });
+      if (waitError.code === "22023") return fail("validation_failed", "Check this number's AI wait time.", 422, { requestId });
       return fail("internal_error", "The owners were saved, but the AI wait time wasn't. Try again.", 500, { requestId });
     }
   }

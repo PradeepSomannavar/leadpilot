@@ -77,12 +77,12 @@ export async function POST(req: NextRequest): Promise<Response> {
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
   }
-  const { acao, tag, destino: destination, cor: color } = parsed.data;
+  const { acao: tagAction, tag, destino: destination, cor: color } = parsed.data;
 
   const db = await createClient();
   // #2855 — with pagination, the merge destination is typed rather than picked
   // from a list. The function rejects only an empty destination:
-  if (acao === "juntar" && destination) {
+  if (tagAction === "juntar" && destination) {
     const { data: matches, error: fetchingError } = await db.rpc("fn_vocabulario_de_tags_pagina", {
       p_org: auth.org.orgId,
       p_busca: destination.trim(),
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // `remove_tag` rules happen in the SAME transaction, preventing the state the issue …
   const { data, error } = await db.rpc("fn_vocabulario_de_tags_operar", {
     p_org: auth.org.orgId,
-    p_acao: acao,
+    p_acao: tagAction,
     p_tag: tag,
     p_destino: destination ?? null,
     p_cor: color ?? null,
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: auth.org.orgId,
     requestId,
-    metadata: { acao, tag, destino: destination ?? null, cor: color ?? null, ...result },
+    metadata: { acao: tagAction, tag, destino: destination ?? null, cor: color ?? null, ...result },
   });
   return ok(result, { requestId });
 }

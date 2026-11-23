@@ -43,10 +43,10 @@ function ActorMarker({ forma: shape }: { forma: LinhaDeAtor["forma"] }) {
   );
 }
 
-function RowBar({ fatia }: { fatia: number }) {
+function RowBar({ fatia: timeSlice }: { fatia: number }) {
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-      <div className="h-full rounded-full bg-accent" style={{ width: `${fatia}%` }} />
+      <div className="h-full rounded-full bg-accent" style={{ width: `${timeSlice}%` }} />
     </div>
   );
 }
@@ -284,7 +284,7 @@ function SourceCard({
   total: number;
   forma: LinhaDeAtor["forma"];
 }) {
-  const fatia = total > 0 ? Math.round((inputValue / total) * 100) : 0;
+  const timeSlice = total > 0 ? Math.round((inputValue / total) * 100) : 0;
   return (
     <Card data-testid={`origem-${shape}`}>
       <CardContent className="flex flex-col gap-1 p-4">
@@ -293,7 +293,7 @@ function SourceCard({
           {displayLabel}
         </div>
         <div className="text-2xl font-semibold tabular-nums">{inputValue}</div>
-        <div className="text-xs text-muted-foreground tabular-nums">{fatia}%</div>
+        <div className="text-xs text-muted-foreground tabular-nums">{timeSlice}%</div>
       </CardContent>
     </Card>
   );
@@ -303,7 +303,7 @@ function RowWithBar({
   forma: shape,
   nome: displayName,
   quantidade: quantity,
-  fatia,
+  fatia: timeSlice,
 }: {
   forma?: LinhaDeAtor["forma"];
   nome: string;
@@ -319,7 +319,7 @@ function RowWithBar({
         </span>
         <span className="shrink-0 tabular-nums text-muted-foreground">{quantity}</span>
       </div>
-      <RowBar fatia={fatia} />
+      <RowBar fatia={timeSlice} />
     </div>
   );
 }

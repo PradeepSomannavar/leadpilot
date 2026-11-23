@@ -25,7 +25,7 @@ const patchSchema = z.object({
   section_order: z.array(z.string().max(60)).max(40),
 });
 
-interface LinhaDoModelo {
+interface TemplateRow {
   id: string;
   slug: string;
   nome: string | null;
@@ -35,7 +35,7 @@ interface LinhaDoModelo {
   section_order: string[];
 }
 
-async function copiaAtiva(admin: ReturnType<typeof createAdminClient>, orgId: string, slug: string) {
+async function activeCopy(admin: ReturnType<typeof createAdminClient>, orgId: string, slug: string) {
   const { data } = await admin
     .from("proposal_templates")
     .select("id, slug, nome, descricao, version, sections, section_order")
@@ -43,30 +43,30 @@ async function copiaAtiva(admin: ReturnType<typeof createAdminClient>, orgId: st
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
-  return (data as LinhaDoModelo | null) ?? null;
+  return (data as TemplateRow | null) ?? null;
 }
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledSetting) return disabledSetting;
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const { slug } = await ctx.params;
   const admin = createAdminClient();
 
-  const copia = await copiaAtiva(admin, authz.org.orgId, slug);
-  if (copia) {
+  const copy = await activeCopy(admin, authz.org.orgId, slug);
+  if (copy) {
     return ok(
       {
         slug,
-        nome: copia.nome ?? ROTULO_DO_MODELO[slug] ?? slug,
-        descricao: copia.descricao,
+        nome: copy.nome ?? ROTULO_DO_MODELO[slug] ?? slug,
+        descricao: copy.descricao,
         origem: Object.hasOwn(MODELOS_BASE, slug) ? "personalizado" : "empresa",
-        version: copia.version,
-        sections: copia.sections,
-        sectionOrder: copia.section_order,
+        version: copy.version,
+        sections: copy.sections,
+        sectionOrder: copy.section_order,
       },
       { requestId },
     );
@@ -87,24 +87,24 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledSetting) return disabledSetting;
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const { slug } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
-  const erros = validarModelo({
+  const validationErrors = validarModelo({
     nome: parsed.data.nome,
     descricao: parsed.data.descricao,
     sections: parsed.data.sections.map((s) => ({ ...s, titleEs: null, bodyEs: null })),
     sectionOrder: parsed.data.section_order,
   });
-  if (erros.length > 0) return fail("validation_failed", t("The template has problems."), 422, { requestId, details: { erros } });
+  if (validationErrors.length > 0) return fail("validation_failed", t("The template has problems."), 422, { requestId, details: { erros: validationErrors } });
 
   const admin = createAdminClient();
-  const copia = await copiaAtiva(admin, authz.org.orgId, slug);
-  if (!copia) {
+  const copy = await activeCopy(admin, authz.org.orgId, slug);
+  if (!copy) {
     return fail("state_conflict", t("Customize the platform template before editing it."), 409, { requestId });
   }
   const version = await proximaVersao(admin, authz.org.orgId, slug);
@@ -119,7 +119,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       updated_at: new Date().toISOString(),
     })
     .eq("organization_id", authz.org.orgId)
-    .eq("id", copia.id);
+    .eq("id", copy.id);
   if (error) return fail("internal_error", t("Could not save the template."), 500, { requestId });
 
   void audit({
@@ -127,7 +127,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "proposal_templates",
-    resourceId: copia.id,
+    resourceId: copy.id,
     requestId,
     metadata: { slug, version },
   });
@@ -140,19 +140,19 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledSetting = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledSetting) return disabledSetting;
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const { slug } = await ctx.params;
   const admin = createAdminClient();
 
-  const copia = await copiaAtiva(admin, authz.org.orgId, slug);
-  if (!copia) return fail("not_found", t("There's no company copy for this template."), 404, { requestId });
+  const copy = await activeCopy(admin, authz.org.orgId, slug);
+  if (!copy) return fail("not_found", t("There's no company copy for this template."), 404, { requestId });
   const { error } = await admin
     .from("proposal_templates")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("organization_id", authz.org.orgId)
-    .eq("id", copia.id);
+    .eq("id", copy.id);
   if (error) return fail("internal_error", t("Could not deactivate the template."), 500, { requestId });
 
   void audit({
@@ -160,7 +160,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "proposal_templates",
-    resourceId: copia.id,
+    resourceId: copy.id,
     requestId,
     metadata: { slug },
   });

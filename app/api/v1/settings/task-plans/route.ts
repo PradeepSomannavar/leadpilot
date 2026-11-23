@@ -16,7 +16,7 @@ import { lePlanosDoSettings, planosSchema } from "@/lib/tarefas/plano";
 
 export const dynamic = "force-dynamic";
 
-type LinhaDeOrganizacao = { settings?: unknown } | null;
+type OrganizationRow = { settings?: unknown } | null;
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -32,49 +32,49 @@ export async function GET(): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   return ok(
-    { planos: lePlanosDoSettings((data as LinhaDeOrganizacao)?.settings) },
+    { planos: lePlanosDoSettings((data as OrganizationRow)?.settings) },
     { requestId },
   );
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "task_plans" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
 
-  const corpo = await req.json().catch(() => null);
+  const body = await req.json().catch(() => null);
   const parsed = planosSchema.safeParse(
-    corpo && typeof corpo === "object" && !Array.isArray(corpo)
-      ? (corpo as { planos?: unknown }).planos
+    body && typeof body === "object" && !Array.isArray(body)
+      ? (body as { planos?: unknown }).planos
       : undefined,
   );
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
-      // `flatten().fieldErrors` desta rota é array (o schema raiz é uma lista),
-      // então o caminho vira string: "0.titulo" → "o item 0, campo titulo".
+      // This route's `flatten().fieldErrors` is an array (the root schema is a list),
+      // so the path becomes a string: "0.titulo" → "item 0, field titulo".
       details: Object.fromEntries(
-        parsed.error.issues.map((problema) => [
-          problema.path.map(String).join(".") || "raiz",
-          problema.message,
+        parsed.error.issues.map((problem) => [
+          problem.path.map(String).join(".") || "raiz",
+          problem.message,
         ]),
       ),
     });
   }
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: existingValue, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", authz.org.orgId)
     .maybeSingle();
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
+  if (readError) return fail("internal_error", readError.message, 500, { requestId });
 
-  const settings = ((atual as { settings?: Record<string, unknown> } | null)?.settings ??
+  const settings = ((existingValue as { settings?: Record<string, unknown> } | null)?.settings ??
     {}) as Record<string, unknown>;
   const { error } = await admin
     .from("organizations")

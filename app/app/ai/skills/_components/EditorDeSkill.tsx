@@ -43,7 +43,7 @@ function parseKeywords(text: string): string[] {
     .filter((k) => k !== "");
 }
 
-export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto }: Props) {
+export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto: onDialogOpenChange }: Props) {
   const t = useT();
   const languageTag = useTagDeIdioma();
   const skill = useSkill(isOpen ? displayName : null);
@@ -51,10 +51,10 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
   const versions = useSkillVersions(isOpen ? displayName : null);
   const restore = useRestaurarSkill();
 
-  const [descricao, setDescription] = useState("");
+  const [draftDescription, setDescription] = useState("");
   const [keywords, setKeywords] = useState("");
   const [tagList, setTagList] = useState("");
-  const [corpo, setBody] = useState("");
+  const [requestBody, setBody] = useState("");
   const [probe, setProbe] = useState<string[] | undefined>(undefined);
 
   useEffect(() => {
@@ -67,7 +67,7 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
     setProbe(s.matcher.probe_keywords);
   }, [isOpen, skill.data]);
 
-  const rows = countRows(corpo);
+  const rows = countRows(requestBody);
   const exceedsCap = rows > MAX_ROWS;
   const fromPackage = skill.data?.tem_arquivos_do_pacote === true;
   const packageFiles = skill.data?.arquivos_do_pacote ?? [];
@@ -75,11 +75,11 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
   function saveSkill() {
     const anyKeywords = parseKeywords(keywords);
     const anyTags = parseKeywords(tagList);
-    if (descricao.trim() === "") {
+    if (draftDescription.trim() === "") {
       toast.error(t("The description is required."));
       return;
     }
-    if (corpo.trim() === "") {
+    if (requestBody.trim() === "") {
       toast.error(t("The skill's body can't be empty."));
       return;
     }
@@ -91,8 +91,8 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
       {
         name: displayName,
         body: {
-          description: descricao.trim(),
-          body: corpo,
+          description: draftDescription.trim(),
+          body: requestBody,
           matcher: {
             // A skill without keywords is valid (#4458): an empty matcher excludes it from automatic
             // routing; it is used only when the script invokes it by name.
@@ -105,7 +105,7 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
       {
         onSuccess: () => {
           toast.success(`Skill "${displayName}" ${t("updated — it already applies to the agents that use this skill.")}`);
-          aoMudarAberto(false);
+          onDialogOpenChange(false);
         },
         onError: (err) => showApiError(err),
       },
@@ -113,7 +113,7 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={aoMudarAberto}>
+    <Dialog open={isOpen} onOpenChange={onDialogOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("Edit skill")} “{displayName}”</DialogTitle>
@@ -161,7 +161,7 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
               <Label htmlFor="skill-desc">{t("Description (appears in the agent's index)")}</Label>
               <Input
                 id="skill-desc"
-                value={descricao}
+                value={draftDescription}
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={500}
               />
@@ -208,7 +208,7 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
               </div>
               <Textarea
                 id="skill-body"
-                value={corpo}
+                value={requestBody}
                 onChange={(e) => setBody(e.target.value)}
                 className="min-h-[320px] font-mono text-xs"
                 spellCheck={false}
@@ -261,7 +261,7 @@ export function EditorDeSkill({ nome: displayName, aberto: isOpen, aoMudarAberto
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => aoMudarAberto(false)}>
+          <Button variant="outline" onClick={() => onDialogOpenChange(false)}>
             {t("Cancel")}
           </Button>
           <Button

@@ -75,9 +75,9 @@ describe("POST /tabelas-de-valores/[id]/importar — the same spreadsheet again"
     currentState.jaImportado = true;
     const r = await POST(requestData(), ctx);
     expect(r.status).toBe(200);
-    const corpo = (await r.json()) as { data: { repetida: boolean; inseridos: number } };
-    expect(corpo.data.repetida).toBe(true);
-    expect(corpo.data.inseridos).toBe(0);
+    const requestBody = (await r.json()) as { data: { repetida: boolean; inseridos: number } };
+    expect(requestBody.data.repetida).toBe(true);
+    expect(requestBody.data.inseridos).toBe(0);
     expect(currentState.importar).toHaveBeenCalledTimes(1);
   });
 

@@ -57,7 +57,7 @@ export function ExecucoesDeIa() {
   const languageTag = useTagDeIdioma();
   const t = useT();
   const [runs, setRuns] = useState<Run[] | null>(null);
-  const [resumo, setSummary] = useState<Summary | null>(null);
+  const [runSummary, setSummary] = useState<Summary | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [onlyErrors, setOnlyErrors] = useState(false);
   // The provider lives in the URL, not in state, so the Jev card can send
@@ -76,12 +76,12 @@ export function ExecucoesDeIa() {
       if (onlyErrors) fetching.set("status", "erro");
       if (provider) fetching.set("provider", provider);
       const res = await fetch(`/api/v1/ai/runs${fetching.toString() ? `?${fetching}` : ""}`);
-      const texto = await res.text();
+      const detailText = await res.text();
       let json: { data?: { execucoes: Run[]; resumo: Summary }; error?: { message?: string } };
       try {
-        json = JSON.parse(texto);
+        json = JSON.parse(detailText);
       } catch {
-        setViewError(`${t("unexpected response from the server")} (${res.status}): ${texto.slice(0, 200)}`);
+        setViewError(`${t("unexpected response from the server")} (${res.status}): ${detailText.slice(0, 200)}`);
         return;
       }
       if (!res.ok) {
@@ -118,7 +118,7 @@ export function ExecucoesDeIa() {
     );
   }
 
-  if (!runs || !resumo) {
+  if (!runs || !runSummary) {
     return <div className="p-6 text-sm text-muted-foreground">{t("Loading…")}</div>;
   }
 
@@ -136,20 +136,20 @@ export function ExecucoesDeIa() {
 
       {/* The summary answers "is everything working?" before showing the list. */}
       <Card className="mb-6 p-4" data-testid="resumo">
-        {resumo.erros === 0 ? (
+        {runSummary.erros === 0 ? (
           <p className="text-sm">
             <span className="font-medium text-emerald-600 dark:text-emerald-500">
               {t("No failures")}
             </span>{" "}
-            {t("in the last")} {resumo.total} {t("runs.")}
+            {t("in the last")} {runSummary.total} {t("runs.")}
           </p>
         ) : (
           <div>
             <p className="text-sm font-medium text-destructive" data-testid="tem-falhas">
-              {resumo.erros} {t("of")} {resumo.total} {t("runs failed.")}
+              {runSummary.erros} {t("of")} {runSummary.total} {t("runs failed.")}
             </p>
             <ul className="mt-3 space-y-2">
-              {resumo.porCodigo.map((c) => (
+              {runSummary.porCodigo.map((c) => (
                 <li key={c.codigo} className="text-sm">
                   <Badge variant="outline" className="mr-2 font-mono text-xs">
                     {c.quantas}×
