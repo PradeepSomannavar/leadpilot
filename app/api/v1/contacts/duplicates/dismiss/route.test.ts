@@ -11,23 +11,23 @@ vi.mock("@/lib/contacts/dispensar-par", () => ({ dispensarParDeContatos: vi.fn()
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-const ORG_SESSAO = "22222222-2222-4222-8222-222222222222";
-const ORG_OUTRA = "33333333-3333-4333-8333-333333333333";
+const ORG_SESSION = "22222222-2222-4222-8222-222222222222";
+const ORG_OTHER = "33333333-3333-4333-8333-333333333333";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-function pedido(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/contacts/duplicates/dismiss", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-async function chamar(corpo: unknown): Promise<Response> {
+async function callRoute(body: unknown): Promise<Response> {
   const { POST } = await import("./route");
-  return POST(pedido(corpo));
+  return POST(request(body));
 }
 
 beforeEach(() => {
@@ -35,14 +35,14 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER_ID } as never,
-    org: { orgId: ORG_SESSAO, name: "Org" } as never,
+    org: { orgId: ORG_SESSION, name: "Org" } as never,
   });
   vi.mocked(dispensarParDeContatos).mockResolvedValue({ ok: true, criada: true, candidatos: [A, B] });
 });
 
-describe("POST /contacts/duplicates/dismiss: quem pode e o que é validado", () => {
-  it("sem papel de gestor → 403, e a dispensa nem é tentada", async () => {
-    // Sabotagem: trocar `requireRole("manager")` por nada deixa este caso vermelho.
+describe("POST /contacts/duplicates/dismiss: authorization and validation", () => {
+  it("without a manager role → 403, and dismissal is not attempted", async () => {
+    // Mutation check: removing `requireRole("manager")` makes this test fail.
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: Response.json(
@@ -51,82 +51,82 @@ describe("POST /contacts/duplicates/dismiss: quem pode e o que é validado", () 
       ),
     } as never);
 
-    const res = await chamar({ contact_ids: [A, B] });
+    const response = await callRoute({ contact_ids: [A, B] });
 
     expect(requireRole).toHaveBeenCalledWith("manager", expect.anything());
-    expect(res.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(dispensarParDeContatos).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("os dois ids iguais → 422, e nada é gravado", async () => {
-    const res = await chamar({ contact_ids: [A, A] });
+  it("two identical IDs → 422, and nothing is written", async () => {
+    const response = await callRoute({ contact_ids: [A, A] });
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(dispensarParDeContatos).not.toHaveBeenCalled();
   });
 
-  it("par de telefone ou e-mail (o helper diz par_forte) → 422 not_dismissable, sem audit", async () => {
+  it("phone or email pair (the helper says par_forte) → 422 not_dismissable, without audit", async () => {
     vi.mocked(dispensarParDeContatos).mockResolvedValue({ ok: false, motivo: "par_forte" });
 
-    const res = await chamar({ contact_ids: [A, B] });
-    const json = (await res.json()) as { error: { code: string } };
+    const response = await callRoute({ contact_ids: [A, B] });
+    const json = (await response.json()) as { error: { code: string } };
 
-    expect(res.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(json.error.code).toBe("not_dismissable");
     expect(audit).not.toHaveBeenCalled();
   });
 });
 
-describe("POST /contacts/duplicates/dismiss: o que acontece depois da gravação", () => {
-  it("fichas que não são desta organização (o helper diz nao_encontrado) → 404, sem audit", async () => {
-    // Sabotagem: tirar o filtro de organização no helper deixa o caso de OUTRA organização
-    // achando as fichas — isso é provado no invariante, não aqui.
+describe("POST /contacts/duplicates/dismiss: after the write", () => {
+  it("records outside this organization (the helper says nao_encontrado) → 404, without audit", async () => {
+    // Mutation check: removing the organization filter from the helper makes the case for
+    // another organization find the records — that is proved by the invariant, not here.
     vi.mocked(dispensarParDeContatos).mockResolvedValue({ ok: false, motivo: "nao_encontrado" });
 
-    const res = await chamar({ contact_ids: [A, B] });
-    const json = (await res.json()) as { error: { code: string } };
+    const response = await callRoute({ contact_ids: [A, B] });
+    const json = (await response.json()) as { error: { code: string } };
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(json.error.code).toBe("not_found");
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("dispensa criada → 201 e UMA entrada de audit, só com os ids", async () => {
-    const res = await chamar({ contact_ids: [A, B] });
-    const json = (await res.json()) as { data: { candidates: string[]; criada: boolean } };
+  it("new dismissal → 201 and ONE audit entry containing only the IDs", async () => {
+    const response = await callRoute({ contact_ids: [A, B] });
+    const json = (await response.json()) as { data: { candidates: string[]; criada: boolean } };
 
-    expect(res.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(json.data).toEqual({ candidates: [A, B], criada: true });
     expect(audit).toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit).mock.calls[0]![0]).toMatchObject({
       action: "contact.duplicate_dismissed",
-      organizationId: ORG_SESSAO,
+      organizationId: ORG_SESSION,
       actorUserId: USER_ID,
       metadata: { candidates: [A, B] },
     });
   });
 
-  it("dispensa que já existia (criada:false) → 200 e NENHUM audit", async () => {
-    // Sabotagem: auditar sempre (e não só quando criada) deixa este caso vermelho.
+  it("an existing dismissal (criada:false) → 200 and NO audit", async () => {
+    // Mutation check: auditing every time instead of only when created makes this test fail.
     vi.mocked(dispensarParDeContatos).mockResolvedValue({ ok: true, criada: false, candidatos: [A, B] });
 
-    const res = await chamar({ contact_ids: [B, A] });
+    const response = await callRoute({ contact_ids: [B, A] });
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("a gravação parte da organização da SESSÃO, mesmo que o corpo traga outra", async () => {
-    // Sabotagem: ler `organization_id` do corpo deixa este caso vermelho.
-    const res = await chamar({ contact_ids: [A, B], organization_id: ORG_OUTRA });
+  it("the write uses the SESSION organization even if the body contains another", async () => {
+    // Mutation check: reading `organization_id` from the body makes this test fail.
+    const response = await callRoute({ contact_ids: [A, B], organization_id: ORG_OTHER });
 
-    expect(res.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(dispensarParDeContatos).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ organizationId: ORG_SESSAO, userId: USER_ID }),
+      expect.objectContaining({ organizationId: ORG_SESSION, userId: USER_ID }),
     );
     const args = vi.mocked(dispensarParDeContatos).mock.calls[0]![1];
-    expect(args.organizationId).not.toBe(ORG_OUTRA);
+    expect(args.organizationId).not.toBe(ORG_OTHER);
   });
 });
