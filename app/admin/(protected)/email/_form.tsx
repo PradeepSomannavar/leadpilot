@@ -23,19 +23,19 @@ interface Props {
   readonly remetente: string;
   readonly nomeDoRemetente: string;
   /**
-   * SE existe senha gravada — nunca QUAL. Mesma disciplina de `temSegredoSalvo`
-   * em `/admin/google`:
+   * WHETHER a password is saved — never WHAT it is. Same discipline as `temSegredoSalvo`
+   * in `/admin/google`:
    */
   readonly temSenhaSalva: boolean;
-  /** De onde vieram os valores acima: o banco, o `.env` do servidor, ou nada. */
+  /** Source of the values above: database, server `.env`, or nowhere. */
   readonly origem: "database" | "environment" | "none";
   /**
-   * Quem entrega o e-mail AGORA. `resend` aqui não é defeito: é a instalação
-   * que já mandava e-mail antes desta tela existir, e continua mandando.
+   * Who delivers email NOW. `resend` is not an error here: this installation
+   * already sent email before this screen existed, and still does.
    */
   readonly transporte: "smtp" | "resend" | "nenhum";
   /**
-   * As chaves do SERVIÇO EXTERNO de envio, vindas do catálogo da instalação
+   * Keys for the EXTERNAL delivery service, from the installation catalog
    * (`telaDona: "email"`).
    */
   readonly servicoExterno: readonly LinhaDaInstalacao[];
@@ -68,8 +68,8 @@ export function FormularioDeSmtp({
   });
   const [ocupado, iniciar] = useTransition();
   /**
-   * Só os campos de TEXTO. `security` tem tipo próprio e sai do `<select>` como
-   * `string`;
+   * Text fields only. `security` has its own type and comes from `<select>` as
+   * a `string`;
    */
   type CampoDeTexto = Exclude<keyof typeof form, "security">;
   const set = (chave: CampoDeTexto, valor: string) =>
@@ -88,8 +88,8 @@ export function FormularioDeSmtp({
         toast.error(t(MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]));
         return;
       }
-      // Três desfechos, três frases: "não deu" mandaria o operador conferir as
-      // quatro coisas de uma vez.
+      // Three outcomes, three messages: "it failed" would make the operator check
+      // all four things at once.
       if (r.reason === "not_configured") {
         toast.error(t("Fill in and save the server and the sender before testing."));
       } else if (r.reason === "authentication_failed") {
