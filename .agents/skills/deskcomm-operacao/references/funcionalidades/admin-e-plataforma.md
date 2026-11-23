@@ -1,166 +1,166 @@
-# Funcionalidades — Administração e plataforma
+# Features — Administration and platform
 
-O que há aqui: telas de /admin e o que só o dono da VPS vê ou configura.
-Extraído do CHANGELOG até a 1.79.0 e conferido contra o menu e o código em 2026-10-10.
-O menu e o código mandam sobre este arquivo; para ver o que mudou depois, use
-`bash scripts/buscar.sh <palavra>` (a pasta é a da skill).
+This file covers /admin screens and what only the VPS owner can see or configure.
+Extracted from the CHANGELOG through 1.79.0 and checked against the menu and code on 2026-10-10.
+The menu and code take precedence over this file; to see subsequent changes, use
+`bash scripts/buscar.sh <palavra>` (from the skill directory).
 
 ### Administração → Cadastro
 
-- **Cadastro avisa modo pendente** — A tela avisa quando a troca de modo ainda não chegou ao cadastro do Supabase. _(desde 1.51.0)_
-- **Cadastro com aprovação** — Com a chave ligada, conta nova vira pedido para aprovar ou recusar na tela. _(desde 1.43.0)_
-- **Cadastro só com convite** — Interruptor fecha o signup com tela própria e trava as quatro portas. _(desde 1.25.0)_
+- **Registration shows a pending-mode warning** — The screen warns when the mode change has not yet reached Supabase registration settings. _(since 1.51.0)_
+- **Registration requires approval** — When enabled, a new account becomes a request that can be approved or rejected on screen. _(since 1.43.0)_
+- **Invitation-only registration** — A switch closes signup, shows a dedicated screen, and blocks all four entry points. _(since 1.25.0)_
 
 ### Administração → Configuração
 
-- **Config do servidor na tela** — Modo administrador troca e-mail, remetente, suporte e DPO sem SSH. _(desde 1.40.0)_
+- **Server settings in the UI** — An administrator can change email, sender, support, and DPO settings without SSH. _(since 1.40.0)_
 
 ### Administração → Destinos internos
 
-- **Destinos internos liberados** — Tela libera IP e faixa da rede local só para o que a instalação configura. _(desde 1.37.0)_
+- **Allow internal destinations** — The screen allows IPs and local-network ranges only as configured by the installation. _(since 1.37.0)_
 
 ### Administração → E-mail
 
-- **E-mail pelo servidor próprio** — Tela liga SMTP com teste; vazio mantém o caminho anterior sem mudar nada. (chave Resend e remetente unificados aqui na 1.42.0). _(desde 1.38.0)_
+- **Email through your own server** — The screen enables SMTP with a test; leaving it empty preserves the previous behavior. (Resend key and sender settings were consolidated here in 1.42.0). _(since 1.38.0)_
 
 ### Administração → Extensões
 
-- **Extensões no admin** — Painel mostra de onde vêm, quais estão instaladas e em quantas empresas. _(desde 1.42.0)_
+- **Extensions in admin** — The dashboard shows their source, which are installed, and how many companies use them. _(since 1.42.0)_
 
 ### Administração → Google
 
-- **Google pela tela** — Admin cadastra ID e chave com retorno pronto e troca cifrada. _(desde 1.8.0)_
+- **Google configured in the UI** — An admin registers an ID and key, gets a ready-to-use callback, and can rotate the encrypted key. _(since 1.8.0)_
 
 ### Administração → Marca
 
-- **CSS próprio na Marca** — A Marca da instalação aceita CSS cosmético validado, com escape sem CSS. _(desde 1.71.0)_
-- **Ícone do app na Marca** — O ícone da instalação vale na aba e no app instalado, sem reiniciar nada. _(desde 1.60.0)_
-- **Ícone da aba na Marca** — Campo novo sobe o favicon quadrado que vale na hora em todas as telas. _(desde 1.58.0)_
-- **Logo por tema da marca** — A marca aceita imagem para o escuro sem moldura branca; remover não apaga a outra. _(desde 1.48.0)_
-- **Marca pela tela** — Dono troca nome, cor e logo com prévia; empresa tem a sua própria. _(desde 1.4.0)_
-- **Marca fora da tela** — Ícone, autenticador, remetente e e-mails seguem a marca; PDF não leva. Onde: Administração → Marca → resto. _(desde 1.4.0)_
+- **Custom CSS in Marca** — Installation branding accepts validated cosmetic CSS, with a no-CSS fallback. _(since 1.71.0)_
+- **App icon in Marca** — The installation icon applies to the browser tab and installed app without a restart. _(since 1.60.0)_
+- **Tab icon in Marca** — A new field uploads a square favicon that takes effect immediately on all screens. _(since 1.58.0)_
+- **Brand logo by theme** — Branding accepts a dark-theme image without a white frame; removing it does not delete the other logo. _(since 1.48.0)_
+- **Branding in the UI** — The owner can change the name, color, and logo with a preview; each company has its own branding. _(since 1.4.0)_
+- **Branding beyond the screen** — The icon, authenticator, sender, and emails use the brand; PDFs do not. Where: Administração → Marca → resto. _(since 1.4.0)_
 
 ### Administração → Meta
 
-- **App da Meta sem SSH** — Tela cadastra chave e gera token de verificação com reserva no arquivo. _(desde 1.26.0)_
+- **Meta app without SSH** — The screen registers the key and generates a verification token, with a backup in the file. _(since 1.26.0)_
 
 ### Administração → Modo Plataforma
 
-- **Tema no Modo Plataforma** — A tarja ganha troca de claro, escuro e sistema com atalho de teclado. Onde: Administração → Modo Plataforma → tema. _(desde 1.54.0)_
+- **Theme in Modo Plataforma** — The banner gains light, dark, and system theme options with a keyboard shortcut. Where: Administração → Modo Plataforma → tema. _(since 1.54.0)_
 
 ### Administração → Sistema
-- **Cobrança pelo Asaas** — Opcional: em Conexão, escolha Asaas e cole a chave de API para cobrar com Pix e boleto todo mês (pagos a cada cobrança, não é débito automático); atraso, suspensão e reativação funcionam como na Stripe. Assinaturas existentes ficam no provedor em que nasceram. Onde: Administração → Cobrança → Conexão. _(desde 1.79.0)_
-- **Cobrança dos seus clientes** — Opcional e desligada: ligue em Recursos opcionais, conecte a Stripe em Administração › Cobrança e crie os planos. Empresa nova ganha teste grátis; pagamento atrasado gera aviso na Central, faixa no topo e e-mail, e suspensão depois da tolerância (5 a 30 dias, padrão 7, com aviso final 48 horas antes); paga, volta sozinha. O menu Billing da empresa passa a se chamar Plano e cobrança. Os limites por plano chegam travados: nenhuma empresa tem teto ainda. Onde: Administração → Cobrança. _(desde 1.78.0)_
-- **Módulos guardam informação própria** — Um módulo de nicho declara as fichas que guarda e o servidor cria as tabelas, isoladas por empresa; a informação aparece na ficha do contato. O catálogo oficial ainda não publica módulo desse tipo. _(desde 1.78.0)_
-- **Rota global do webhook do WhatsApp só da rede interna** — Quem roda o WAHA em outro servidor precisa apontar o webhook para o endereço com o token do canal; quem usa o WAHA da instalação não faz nada. _(desde 1.78.0)_
+- **Asaas billing** — Optional: under Conexão, choose Asaas and enter the API key to bill monthly by Pix or boleto (each charge is paid manually, not by automatic debit); overdue payments, suspension, and reactivation work as with Stripe. Existing subscriptions stay with their original provider. Where: Administração → Cobrança → Conexão. _(since 1.79.0)_
+- **Bill your customers** — Optional and disabled by default: enable it under Recursos opcionais, connect Stripe in Administração › Cobrança, and create plans. New companies get a free trial; late payment triggers a Central alert, a top banner, and email, followed by suspension after the grace period (5–30 days, default 7, with a final warning 48 hours beforehand). Once paid, access returns automatically. The company's Billing menu becomes Plano e cobrança. Plan limits are locked for now: no company has a cap yet. Where: Administração → Cobrança. _(since 1.78.0)_
+- **Modules store their own data** — A niche module declares the records it stores, and the server creates tables isolated by company; the data appears on the contact record. The official catalog does not yet publish modules of this type. _(since 1.78.0)_
+- **Global WhatsApp webhook route restricted to the internal network** — If WAHA runs on another server, point its webhook to the address with the channel token; users of the installation's WAHA do not need to do anything. _(since 1.78.0)_
 
-- **Sinal de assinatura no Sistema** — O Admin Sistema diz se as entregas do WhatsApp chegam assinadas nos últimos 7 dias. _(desde 1.75.0)_
-- **Comportamento da instalação** — Quatro chaves saem do arquivo para a tela com piso no .env e auditoria. _(desde 1.38.0)_
+- **Signature status in Sistema** — Admin Sistema shows whether WhatsApp deliveries arrived signed in the last 7 days. _(since 1.75.0)_
+- **Installation behavior** — Four settings move from the file to the screen, with .env fallbacks and auditing. _(since 1.38.0)_
 
 ### Administração → Uso + Tenants
 
-- **Agente por cliente visível** — Uso ganha coluna e cada cliente ganha aba Agente com versão e modelo. _(desde 1.24.0)_
+- **Agent visible per customer** — Uso gains a column, and each customer gains an Agente tab showing version and model. _(since 1.24.0)_
 
 ### Administração → acompanhar organização
 
-- **Editar cadastro e excluir tenant pela tela** — O administrador da plataforma edita o cadastro, corrige o e-mail de acesso (a troca avisa a Central da empresa e o endereço antigo) e exclui o tenant. A exclusão só vale para tenant suspenso pelo administrador (nunca por falta de pagamento) e sem assinatura ativa, pede motivo e confirmação, fica na auditoria e confere a assinatura com o provedor de cobrança na hora — se o provedor não responder, nada é apagado, basta tentar de novo. Exige acesso completo à plataforma e a verificação em duas etapas. Onde: Administração → Tenants → painel do tenant. _(desde 1.79.0)_
-- **Acompanhar com prazo** — Administração abre a empresa com identidade real, edição ou leitura e banner. _(desde 1.17.0)_
+- **Edit a record and delete a tenant in the UI** — The platform admin edits the record, corrects the login email (the change notifies the company's Central and the old address), and deletes the tenant. Deletion is allowed only for a tenant suspended by an administrator (never for nonpayment) with no active subscription; it requires a reason and confirmation, is audited, and checks the subscription with the billing provider at that moment. If the provider does not respond, nothing is deleted and the operation can be retried. Requires full platform access and two-step verification. Where: Administração → Tenants → painel do tenant. _(since 1.79.0)_
+- **Time-limited impersonation** — Administration opens the company with real identity, read or edit access, and a banner. _(since 1.17.0)_
 
 ### Administração → criar organização
 
-- **Criar empresa entrega tudo** — Nova empresa já vem com admin, convite copiável e recibo idempotente. _(desde 1.17.0)_
+- **Company creation includes everything** — A new company comes with an admin, a copyable invitation, and an idempotency receipt. _(since 1.17.0)_
 
 ### Atualização → página de manutenção
 
-- **Aviso de atualização** — Durante a troca aparece Estamos atualizando e a tela volta sozinha. _(desde 1.39.0)_
+- **Update notice** — During an update, Estamos atualizando appears and the screen returns automatically. _(since 1.39.0)_
 
 ### Docs: runbook do painel
 
-- **Painel com passo a passo** — Documentação oficial cobre instalar com painel ocupando as portas. _(desde 1.4.0)_
+- **Dashboard installation walkthrough** — Official documentation covers installation when the dashboard uses the required ports. _(since 1.4.0)_
 
 ### Guias (.agents/skills)
 
-- **Guias nos CLIs de IA** — Cinco guias carregam sozinhos no Codex, Cursor e afins. _(desde 1.19.0)_
+- **Guides in AI CLIs** — Five guides load automatically in Codex, Cursor, and similar tools. _(since 1.19.0)_
 
 ### Guias: scripts/instalar-guias.sh
 
-- **Guias fora do clone** — Um comando liga os guias nos CLIs; rodar de novo atualiza, com remoção. _(desde 1.30.0)_
+- **Guides outside the clone** — One command connects the guides to CLIs; run it again to update them and remove old guides. _(since 1.30.0)_
 
 ### Imagens publicadas (ghcr)
 
-- **Imagem pronta publicada** — VPS baixa e roda sem compilar nada na máquina. _(desde 1.0.0)_
+- **Published ready-to-run image** — The VPS downloads and runs the image without compiling anything on the machine. _(since 1.0.0)_
 
 ### Kit de instalação
 
-- **Instalação em VPS ARM64** — O instalador atende ARM64 com imagens nativas; nada é compilado na VPS. _(desde 1.65.0)_
-- **Instalador em espanhol** — O install.sh pergunta o idioma e grava DESKCOMM_IDIOMA_CLI no .env. _(desde 1.52.0)_
+- **ARM64 VPS installation** — The installer supports ARM64 with native images; nothing is compiled on the VPS. _(since 1.65.0)_
+- **Spanish-language installer** — install.sh asks for a language and writes DESKCOMM_IDIOMA_CLI to .env. _(since 1.52.0)_
 
 ### Kit: agente de atualização
 
-- **Agente fixado sozinho** — Agente de atualização trava a versão solta em minutos sem mexer no manual. _(desde 1.4.0)_
+- **Agent automatically pinned** — The update agent pins an untagged version within minutes without manual intervention. _(since 1.4.0)_
 
 ### Kit: baseline.sql
 
-- **Banco que se conserta** — Baseline reaplica sozinho sem quebrar clone com dado antigo. _(desde 1.0.0)_
+- **Self-repairing database** — The baseline reapplies automatically without breaking a clone with existing data. _(since 1.0.0)_
 
 ### Kit: desinstalar_docker.sh
 
-- **Desinstalar sem resto** — Script remove só containers, volumes e redes do projeto com confirmação. _(desde 1.39.0)_
+- **Clean uninstall** — The script removes only the project's containers, volumes, and networks, after confirmation. _(since 1.39.0)_
 
 ### Kit: docker-compose.npm.yml
 
-- **Atrás de NPM sobrevive** — REVERSE_PROXY=npm mantém o app na rede certa em toda atualização. _(desde 1.21.0)_
+- **Works behind NPM** — REVERSE_PROXY=npm keeps the app on the correct network during every update. _(since 1.21.0)_
 
 ### Kit: install.sh
 
-- **Banco na VPS sem expor as chaves** — A instalação com o banco na própria VPS deixa de mostrar as chaves do banco na tela; a saída completa fica em `.runtime/supabase-setup.log`, só para o root. Instalações existentes não mudam. _(desde 1.79.0)_
-- **Banco na VPS atrás do Coolify** — Instalação com o banco na própria VPS passa a funcionar atrás do proxy do Coolify, com passo a passo medido em `docs/saas/coolify.md`. Quem instala sem as variáveis novas não vê mudança. _(desde 1.79.0)_
-- **Instalação com um comando** — Script sobe app, WhatsApp e banco com diagnóstico junto. _(desde 1.0.0)_
+- **VPS database without exposing keys** — Installations with the database on the VPS no longer show database keys on screen; full output is stored in `.runtime/supabase-setup.log`, accessible only to root. Existing installations are unchanged. _(since 1.79.0)_
+- **VPS database behind Coolify** — An installation with its database on the VPS now works behind Coolify's proxy, with a measured walkthrough in `docs/saas/coolify.md`. Installations that do not use the new variables are unchanged. _(since 1.79.0)_
+- **One-command installation** — The script starts the app, WhatsApp, and database, with diagnostics included. _(since 1.0.0)_
 
 ### Kit: install.sh pergunta IA
 
-- **Instalador pergunta a IA** — Pergunta provedor e valida a chave na hora em vez de falhar depois. _(desde 1.2.0)_
+- **Installer asks about AI** — It asks for the provider and validates the key immediately instead of failing later. _(since 1.2.0)_
 
 ### Kit: scripts de operação
 
-- **Oito rotinas de cuidado** — Instalar, atualizar, backup, restore, senha, MFA, saúde e ajuda. _(desde 1.0.0)_
+- **Eight maintenance routines** — Install, update, backup, restore, password, MFA, health, and help. _(since 1.0.0)_
 
 ### Kit: ubuntu-local-installer.sh
 
-- **Instalação local na máquina** — Script sobe tudo local com comandos de dia a dia para avaliar o produto. _(desde 1.43.0)_
+- **Local installation** — The script starts everything locally, with everyday commands for evaluating the product. _(since 1.43.0)_
 
 ### Kit: ubuntu-production-installer.sh
 
-- **Instalação com Supabase junto** — Modo opcional instala o banco na VPS com script e backup de anexos. _(desde 1.43.0)_
+- **Install with Supabase** — An optional mode installs the database on the VPS using a script and backs up attachments. _(since 1.43.0)_
 
 ### Kit: update.sh e restore.sh
 
-- **Barra e backup seguro** — Navegação mostra progresso; update para sem backup e restore traz sessões. _(desde 1.23.0)_
+- **Progress and safe backup** — Navigation shows progress; update stops if there is no backup, and restore brings back sessions. _(since 1.23.0)_
 
 ### Kit: update.sh fixa versão
 
-- **Update trava na publicada** — Script recusa anterior, grava imagem e dispensa compose solto. _(desde 1.1.0)_
+- **Update pins the published version** — The script rejects earlier versions, records the image, and does not require a standalone Compose file. _(since 1.1.0)_
 
 ### Moldes /email-templates + GoTrue
 
-- **E-mails no Supabase próprio** — Moldes servidos pelo app com marca; kit ensina e mede o GoTrue. _(desde 1.19.0)_
+- **Email templates with your Supabase** — The app serves branded templates; the kit configures and checks GoTrue. _(since 1.19.0)_
 
 ### Primeiro acesso → montar funcionário
 
-- **Primeiro acesso monta tudo** — Seis passos com funcionário, ramo, teste de chave e conversa de prova. _(desde 1.4.0)_
+- **First access sets everything up** — Six steps cover the employee, business type, key test, and a test conversation. _(since 1.4.0)_
 
 ### Primeiro acesso → telefone
 
-- **Primeiro acesso pergunta** — Passo do telefone oferece código, conta oficial ou parceiro antes de criar. _(desde 1.4.1)_
+- **First access asks before setup** — The phone step offers a code, official account, or partner before creation. _(since 1.4.1)_
 
 ### Rotina data-retention
 
-- **Banco se limpa sozinho** — Eventos, fila e auditoria expurgam sozinhos com pisos e sem dono tocado. _(desde 1.4.0)_
+- **Database cleans itself** — Events, queues, and audit data are purged automatically, with safeguards and without touching ownership. _(since 1.4.0)_
 
 ### Rotinas agendadas (event_log)
 
-- **Fila sem HTTP no banco** — Evento espera em tabela e rotina agendada drena sem pressa. _(desde 1.0.0)_
+- **Queue without HTTP from the database** — Events wait in a table for a scheduled routine to drain them. _(since 1.0.0)_
 
 ### Outros
 
-- **Página inicial pública** — O endereço abre sem login com marca, privacidade e termos; o domínio passa a responder 200. _(desde 1.77.0)_
+- **Public home page** — The URL opens without login and displays branding, privacy, and terms; the domain responds with status 200. _(since 1.77.0)_
