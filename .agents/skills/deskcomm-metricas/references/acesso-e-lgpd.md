@@ -1,23 +1,23 @@
-# Como chegar no dado — e o que pode sair dele
+# How to reach the data — and what may leave it
 
-## Onde o dado mora
+## Where the data lives
 
-- **Não há Postgres na VPS.** O `docker-compose.prod.yml` sobe app, worker, WAHA, Redis, o proxy
-  do Redis, scheduler e Caddy. O banco é o **Supabase** do cliente, alcançado pela connection
-  string `SUPABASE_DB_URL` do `.env` da instalação — a do **Session pooler** (porta 5432).
-- **Não existe papel só-leitura** no produto: a string do app é a role da aplicação e enxerga
-  todas as organizações da instalação. Por isso **toda consulta filtra `organization_id`**, e
-  nenhuma faz `SELECT *` em tabela com dado pessoal.
-- Uma instalação pode ter várias organizações (`organizations`): peça o **nome**, descubra o id,
-  confirme com a pessoa.
+- **There is no Postgres on the VPS.** `docker-compose.prod.yml` brings up app, worker, WAHA, Redis, the Redis
+  proxy, scheduler, and Caddy. The database is the client's **Supabase**, reached through the
+  `SUPABASE_DB_URL` connection string in the installation's `.env` — the **Session pooler** one (port 5432).
+- **There is no read-only role** in the product: the app's string is the application role and sees
+  all organizations in the installation. That is why **every query filters `organization_id`**, and
+  none runs `SELECT *` on a table with personal data.
+- One installation may have several organizations (`organizations`): ask for the **name**, discover the id,
+  confirm with the person.
 
-## Como obter o acesso (peça uma coisa por vez)
+## How to obtain access (ask for one thing at a time)
 
-1. **Dentro da VPS** (por SSH), na pasta do clone: `grep '^SUPABASE_DB_URL=' .env` — use a string
-   **sem** ecoá-la no chat. Rode as consultas com `psql "$SUPABASE_DB_URL" -c "…"` ou via um
-   contêiner descartável: `docker run --rm -i postgres:17-alpine psql "$URL" < consulta.sql`.
-2. **Fora da VPS** (computador da agência): a pessoa cria, no SQL editor do Supabase, um papel
-   só-leitura para você — é a opção de menor privilégio, e precisa ser feita por ela:
+1. **Inside the VPS** (over SSH), in the clone folder: `grep '^SUPABASE_DB_URL=' .env` — use the string
+   **without** echoing it into chat. Run queries with `psql "$SUPABASE_DB_URL" -c "…"` or through a
+   disposable container: `docker run --rm -i postgres:17-alpine psql "$URL" < consulta.sql`.
+2. **Outside the VPS** (agency computer): the person creates a read-only role for you in the Supabase
+   SQL editor — it is the least-privilege option, and they must do it:
 
    ```sql
    create role crm_leitura login password '<senha forte>';
@@ -26,42 +26,42 @@
    alter role crm_leitura set default_transaction_read_only = on;
    ```
 
-   Sem `bypassrls`, esse papel vê **zero linhas** nas tabelas com RLS (a política depende do
-   usuário logado). Então ou a pessoa concede `bypassrls` (`alter role crm_leitura bypassrls;` —
-   privilégio alto; explique) ou você roda de dentro da VPS com a string do app. Não há terceira
-   via hoje sem mudança no produto.
-3. **Alternativa por MCP** (sem SQL): um token `dsk_…` criado em Configurações › Tokens de API com
-   o escopo `mcp:read` apenas (sem `role:*`) dá acesso a listas prontas — fila de atendimento,
-   leads em risco, casos, follow-ups, propostas de melhoria. Serve para um retrato, não para as
-   análises de funil e custo. Atenção: as ações de leitura de contato e conversa do MCP **devolvem
-   dado pessoal** — não as use para análise.
+   Without `bypassrls`, that role sees **zero rows** in tables with RLS (the policy depends on the
+   logged-in user). So either the person grants `bypassrls` (`alter role crm_leitura bypassrls;` —
+   a high privilege; explain it) or you run from inside the VPS with the app's string. There is no third
+   path today without a product change.
+3. **MCP alternative** (no SQL): a `dsk_…` token created under Configurações › Tokens de API with
+   only the `mcp:read` scope (no `role:*`) gives access to ready-made lists — service queue,
+   at-risk leads, cases, follow-ups, improvement proposals. It serves for a snapshot, not for pipeline
+   and cost analyses. Warning: the MCP's contact and conversation read actions **return
+   personal data** — do not use them for analysis.
 
-Nunca peça `SUPABASE_SERVICE_ROLE_KEY` nem o token pessoal do Supabase para analisar: não são
-necessários e ampliam o raio de dano.
+Never ask for `SUPABASE_SERVICE_ROLE_KEY` or the Supabase personal token just to analyze: they are not
+needed and they widen the blast radius.
 
-## O que pode ir para o modelo (a fronteira da LGPD nativa)
+## What may go to the model (the boundary of native LGPD)
 
-A anonimização do produto apaga nome, telefone, e-mail, CPF, corpo de mensagem, notas, título do
-lead, campos personalizados, mídia — e **preserva** ids, datas, estados, valores e contagens. Essa
-é a linha: **o que a anonimização preserva pode ser agregado e analisado; o que ela apaga não sai
-do banco**.
+The product's anonymization erases name, phone, e-mail, CPF, message body, notes, lead title,
+custom fields, media — and **preserves** ids, dates, states, values, and counts. That
+is the line: **what anonymization preserves may be aggregated and analyzed; what it erases does not leave
+the database**.
 
-| pode | não pode |
+| allowed | not allowed |
 |---|---|
-| contagens, medianas, percentis, taxas | `messages.body`, `lead_checkpoints.*`, notas, rascunhos de resposta |
-| `direction`, `sent_via`, `status`, `stage`, `outcome`, `purpose`, `vetoed_gate` | `contacts.*` (nome, telefone, e-mail, consentimento cru) |
-| `value_cents`, `cost_cents`, tokens, latência | `crm_leads.title`, `lost_reason` em texto livre (trate como categoria: cruze com a lista de motivos do funil; o resto vira "outro") |
-| `crm_leads.source`, nome de funil/etapa/agente/fluxo | `contact_phone` da consulta de atividades (o relatório de atividades devolve telefone nos itens — use só os totais) |
+| counts, medians, percentiles, rates | `messages.body`, `lead_checkpoints.*`, notes, reply drafts |
+| `direction`, `sent_via`, `status`, `stage`, `outcome`, `purpose`, `vetoed_gate` | `contacts.*` (name, phone, e-mail, raw consent) |
+| `value_cents`, `cost_cents`, tokens, latency | `crm_leads.title`, free-text `lost_reason` (treat it as a category: match it against the pipeline's reason list; the rest becomes "other") |
+| `crm_leads.source`, pipeline/stage/agent/flow names | the activity query's `contact_phone` (the activity report returns phone numbers in items — use only the totals) |
 
-Contatos anonimizados **continuam nos contadores** (contar é aceitável; nomear não). Não há escopo
-de consentimento para "análise por modelo externo" no produto — logo, agregado é o único caminho
-defensável. Se a pessoa pedir "lê as conversas e me diz o que está errado", é o guia
-`deskcomm-prompt`, com amostra mínima e ciência dela.
+Anonymized contacts **still count** (counting is acceptable; naming is not). There is no consent
+scope for "analysis by an external model" in the product — therefore aggregate is the only defensible path. If the
+person asks "read the conversations and tell me what is wrong", that is the `deskcomm-prompt`
+guide, with a minimal sample and their awareness.
 
-## Higiene da sessão
+## Session hygiene
 
-- Consultas em arquivo `.sql` na pasta que a pessoa indicar; resultados agregados no relatório;
-  nada de dump.
-- A connection string não vai para arquivo nenhum seu, nem para o chat; se for preciso repetir
-  comandos, `export URL=…` no shell da sessão.
-- Ao terminar numa máquina fora da VPS: `unset URL`, apague arquivos temporários.
+- Queries in `.sql` files in the folder the person indicates; aggregated results in the report;
+  no dumps.
+- The connection string goes into none of your files, nor into chat; if you need to repeat
+  commands, `export URL=…` in the session shell.
+- When finishing on a machine outside the VPS: `unset URL`, delete temporary files.
