@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/products/feed — a revenda publica o estoque, o catálogo acompanha. */
+/** POST /api/v1/products/feed — the reseller publishes inventory and the catalog follows. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -27,14 +27,14 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** O teto de itens de UMA rodada — declarado no PR e coberto pelo schema. */
+/** Item limit for ONE sync run, documented in the PR and enforced by the schema. */
 export const MAXIMO_DE_ITENS = 5_000;
 
 /**
- * Campo do produto → chave do item no feed. Explicitamente listado (e não
- * derivado de `CAMPOS_DO_FEED`) porque o schema é a fronteira:
+ * Product field → feed item key. Listed explicitly rather than derived from
+ * `CAMPOS_DO_FEED` because the schema is the input boundary:
  */
-const mapeamentoSchema = z
+const mappingSchema = z
   .object({
     id_externo: z.string().trim().min(1).max(80),
     nome: z.string().trim().min(1).max(80),
@@ -45,26 +45,26 @@ const mapeamentoSchema = z
   })
   .partial();
 
-const corpoSchema = z
+const bodySchema = z
   .object({
-    // Olhar antes de escrever é o padrão: a rodada mexe no preço que o agente
-    // responde ao cliente.
+    // Preview before writing by default: a sync can change the price the
+    // agent quotes to the customer.
     dry_run: z.boolean().default(true),
     formato: z.enum(FORMATOS_DO_FEED).default("json"),
     url: z.string().trim().url().max(2000).optional(),
     conteudo: z.string().min(1).max(8 * 1024 * 1024).optional(),
     itens: z.array(z.record(z.string(), z.unknown())).min(1).max(MAXIMO_DE_ITENS).optional(),
-    mapeamento: mapeamentoSchema.optional(),
-    /** `false` mantém a fonte fora do cron (rodada avulsa pela URL). */
+    mapeamento: mappingSchema.optional(),
+    /** `false` keeps the source out of cron (a one-off sync by URL). */
     salvar_fonte: z.boolean().optional(),
   })
   .refine(
-    (corpo) => [corpo.url, corpo.conteudo, corpo.itens].filter((v) => v !== undefined).length === 1,
+    (body) => [body.url, body.conteudo, body.itens].filter((v) => v !== undefined).length === 1,
     { message: "Send `url`, `conteudo` or `itens` — and only one of them." },
   );
 
-/** Os produtos que já existem na organização, no formato que o plano compara. */
-const COLUNAS_DA_COMPARACAO = "id,id_externo,nome,descricao,preco_cents,fotos,quantidade,ativo";
+/** Existing products in the organization, in the format used by the plan comparison. */
+const COMPARISON_COLUMNS = "id,id_externo,nome,descricao,preco_cents,fotos,quantidade,ativo";
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -77,29 +77,29 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const corpo = parsed.data;
-  const formato: FormatoDoFeed = corpo.formato;
+  const body = parsed.data;
+  const formato: FormatoDoFeed = body.formato;
 
-  // ─── O TEXTO do feed ──────────────────────────────────────────────────────
-  let registros: Record<string, unknown>[];
-  if (corpo.itens) {
-    registros = corpo.itens;
+  // ─── Feed TEXT ──────────────────────────────────────────────────────────
+  let records: Record<string, unknown>[];
+  if (body.itens) {
+    records = body.itens;
   } else {
-    let conteudo = corpo.conteudo;
-    if (corpo.url) {
-      const remoto = await buscarFeedDaUrl(corpo.url);
+    let conteudo = body.conteudo;
+    if (body.url) {
+      const remoto = await buscarFeedDaUrl(body.url);
       if (!remoto.ok) {
-        // 422 e não 500: quem lê é quem integrou, e o endereço é dele.
+        // 422, not 500: the integrator reading the response supplied the URL.
         return fail("validation_failed", remoto.motivo, 422, { requestId, details: { url: [remoto.motivo] } });
       }
       conteudo = remoto.texto;
@@ -108,39 +108,39 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!leitura.ok) {
       return fail("validation_failed", leitura.motivo, 422, { requestId, details: { feed: [leitura.motivo] } });
     }
-    registros = leitura.registros;
+    records = leitura.registros;
   }
 
   const supabase = await createClient();
 
-  // A organização é a do COOKIE (acima). Este `select` é por ela e só por ela.
-  const { data: lidos, error: erroLeitura } = await supabase
+  // The organization comes from the COOKIE above. Scope this `select` to it alone.
+  const { data: readRows, error: readError } = await supabase
     .from("catalog_products")
-    .select(COLUNAS_DA_COMPARACAO)
+    .select(COMPARISON_COLUMNS)
     .eq("organization_id", orgId);
-  if (erroLeitura) {
+  if (readError) {
     return fail("internal_error", t("Error reading the catalog."), 500, { requestId });
   }
 
-  // `id_externo` nulo é produto que não veio de feed (manual, planilha): fica
-  // fora da comparação de propósito — a rodada não desativa o que não é dela.
-  const existentes = ((lidos ?? []) as unknown as ProdutoDoCatalogo[]).filter(
-    (produto) => produto.id_externo !== null,
+  // A null `id_externo` means the product did not come from a feed (manual or
+  // spreadsheet). Exclude it so the sync does not deactivate products it does not own.
+  const existingProducts = ((readRows ?? []) as unknown as ProdutoDoCatalogo[]).filter(
+    (product) => product.id_externo !== null,
   );
 
-  const plano: PlanoDaRodada = planejarRodada(registros, {
-    existentes,
-    mapeamento: corpo.mapeamento,
+  const plano: PlanoDaRodada = planejarRodada(records, {
+    existentes: existingProducts,
+    mapeamento: body.mapeamento,
     t,
   });
-  const resumo = resumoDoPlano(plano);
+  const summary = resumoDoPlano(plano);
 
-  if (corpo.dry_run) {
+  if (body.dry_run) {
     return ok(
       {
         aplicado: false,
         formato,
-        resumo,
+        resumo: summary,
         plano: {
           criar: plano.criar.map((item) => ({ id_externo: item.id_externo, nome: item.nome, preco_cents: item.preco_cents })),
           atualizar: plano.atualizar.map((item) => ({ id_externo: item.id_externo, mudou: item.mudou })),
@@ -154,29 +154,29 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // A mesma trava do cron: a rodada recusada não aplica nada, nem pela tela.
+  // Same guard as cron: a rejected sync applies nothing, even through the UI.
   if (plano.recusa) {
     return fail("validation_failed", plano.recusa, 422, { requestId, details: { feed: [plano.recusa] } });
   }
 
   const moeda = await moedaDaOrganizacao(supabase, orgId);
 
-  /** O banco da aplicação. Cada método devolve `null` quando deu certo: */
-  const banco: BancoDoFeed = {
-    criar: async (linha: LinhaDoProduto) => {
-      const { error } = await supabase.from("catalog_products").insert(linha);
+  /** The database adapter for applying changes. Each method returns `null` on success: */
+  const dbAdapter: BancoDoFeed = {
+    criar: async (row: LinhaDoProduto) => {
+      const { error } = await supabase.from("catalog_products").insert(row);
       return error ? error.message : null;
     },
-    atualizar: async (id: string, campos: CamposDoUpdate) => {
+    atualizar: async (id: string, fields: CamposDoUpdate) => {
       const { error } = await supabase
         .from("catalog_products")
-        .update(campos)
+        .update(fields)
         .eq("id", id)
         .eq("organization_id", orgId);
       return error ? error.message : null;
     },
     desativar: async (ids: readonly string[]) => {
-      // UPDATE, nunca DELETE: a linha continua para o histórico e a proposta.
+      // UPDATE, never DELETE: keep the row for history and proposals.
       const { error } = await supabase
         .from("catalog_products")
         .update({ ativo: false })
@@ -186,44 +186,44 @@ export async function POST(req: NextRequest): Promise<Response> {
     },
   };
 
-  const resultado = await aplicarPlano(banco, plano, {
+  const result = await aplicarPlano(dbAdapter, plano, {
     orgId,
     moeda,
     t,
     requestId,
   });
 
-  const resumoDaAplicacao = {
-    ...resumo,
-    criados: resultado.criados.length,
-    atualizados: resultado.atualizados.length,
-    desativados: resultado.desativados.length,
-    falhas: resultado.falhas.length,
+  const applySummary = {
+    ...summary,
+    criados: result.criados.length,
+    atualizados: result.atualizados.length,
+    desativados: result.desativados.length,
+    falhas: result.falhas.length,
   };
 
-  // Só quando a rodada APLICOU e só quando veio por URL: um `dry_run` que
-  // gravasse a fonte deixaria o cron sincronizando o que ninguém conferiu.
-  let fonteSalva: boolean | null = null;
-  if (corpo.url && corpo.salvar_fonte !== false) {
+  // Only save the source when the sync APPLIED and came from a URL. Saving it
+  // during a `dry_run` would let cron sync something nobody reviewed.
+  let savedSource: boolean | null = null;
+  if (body.url && body.salvar_fonte !== false) {
     const { error } = await supabase.from("catalog_feed_sources").upsert(
       {
         organization_id: orgId,
-        url: corpo.url,
+        url: body.url,
         formato,
-        mapeamento: corpo.mapeamento ?? {},
+        mapeamento: body.mapeamento ?? {},
         ativo: true,
         ultima_leitura_em: new Date().toISOString(),
-        ultimo_resumo: resumoDaAplicacao,
-        // Quem acabou de aplicar pela tela viu dar certo: a conta de falhas recomeça.
+        ultimo_resumo: applySummary,
+        // The user just saw the sync succeed in the UI, so reset the failure count.
         falhas_seguidas: 0,
         ultimo_erro: null,
       },
       { onConflict: "organization_id" },
     );
-    fonteSalva = error === null;
-    if (fonteSalva) {
-      // A conta de falhas recomeçou: o aviso de "não está sincronizando" da Central
-      // deixa de ser verdade. Service role, filtrado pela organização do COOKIE.
+    savedSource = error === null;
+    if (savedSource) {
+      // Resetting the failure count makes the "not syncing" notice in Central
+      // obsolete. Use service role, scoped to the organization from the COOKIE.
       await createAdminClient()
         .from("agent_inbox_items")
         .update({ status: "resolved", resolved_at: new Date().toISOString() })
@@ -239,21 +239,21 @@ export async function POST(req: NextRequest): Promise<Response> {
     action: "catalog_products.synced_from_feed",
     resourceType: "catalog_products",
     requestId,
-    metadata: { origem: corpo.url ? "url" : corpo.itens ? "itens" : "conteudo", ...resumoDaAplicacao },
+    metadata: { origem: body.url ? "url" : body.itens ? "itens" : "conteudo", ...applySummary },
   });
 
   return ok(
     {
       aplicado: true,
       formato,
-      resumo: resumoDaAplicacao,
-      fonte_salva: fonteSalva,
+      resumo: applySummary,
+      fonte_salva: savedSource,
       itens: {
-        criados: resultado.criados,
-        atualizados: resultado.atualizados,
-        desativados: resultado.desativados,
+        criados: result.criados,
+        atualizados: result.atualizados,
+        desativados: result.desativados,
         inalterados: plano.inalterados,
-        erros: [...plano.errosPorItem, ...resultado.falhas],
+        erros: [...plano.errosPorItem, ...result.falhas],
       },
     },
     { requestId },
