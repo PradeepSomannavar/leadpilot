@@ -13,7 +13,7 @@
 The product had two written answers to "who bills whom":
 
 1. **The maintainer does not sell subscriptions.** The software is MIT-licensed, complete, and has
-   no paid edition; the project is funded through infrastructure through its VPS partnership
+   no paid edition; the project is funded by infrastructure revenue from its VPS partnership
    ([`VISION.md`](../../VISION.md), "Modelo do projeto").
 2. **The agent operator charges a retainer per customer served.** Decided on 2026-09-13
    ([`operacao-de-agentes.md`](../doctrine/operacao-de-agentes.md) §0 and spec 19). This billing
