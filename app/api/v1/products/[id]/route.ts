@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/products/:id — muda o que veio, não encosta no resto.
- * DELETE /api/v1/products/:id — remove do catálogo.
+ * PATCH  /api/v1/products/:id — changes only the supplied fields.
+ * DELETE /api/v1/products/:id — removes the product from the catalog.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -29,7 +29,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await params;
 
   const parsed = produtoPatchSchema.safeParse(await req.json().catch(() => null));
@@ -43,72 +43,72 @@ export async function PATCH(
     return fail("validation_failed", t("Nothing to change."), 422, { requestId });
   }
 
-  // `fotos` é URL de ENTRADA, não coluna: sai do corpo antes do update, igual ao
-  // POST. O que entra na coluna são os caminhos dos arquivos baixados.
-  const { fotos, ...campos } = parsed.data;
+  // `fotos` contains input URLs, not stored values: remove it from the body
+  // before updating, as in POST. The column stores paths to downloaded files.
+  const { fotos, ...fields } = parsed.data;
 
   const supabase = await createClient();
   if (
-    campos.capacidade &&
+    fields.capacidade &&
     !(await capacidadesDaOrganizacao(supabase, authz.org.orgId)).includes("capacidade_do_produto")
   ) {
     return fail("validation_failed", t("Product capacity is turned off for this company."), 422, { requestId });
   }
 
   /**
-   * É o que quem integra espera ("estas são as fotos deste carro") e é o que a
-   * planilha faz na releitura do arquivo:
+   * This is what integrators expect ("these are this car's photos") and what
+   * spreadsheet imports do when rereading the file:
    */
   let caminhos: string[] | undefined;
-  let antigas: string[] = [];
+  let previousPhotos: string[] = [];
   if (fotos !== undefined) {
-    const { data: atual, error: erroDaLeitura } = await supabase
+    const { data: currentProduct, error: readError } = await supabase
       .from("catalog_products")
       .select("id, fotos")
       .eq("organization_id", authz.org.orgId)
       .eq("id", id)
       .maybeSingle();
-    if (erroDaLeitura) return fail("internal_error", "Error saving the product.", 500, { requestId });
-    if (!atual) return fail("not_found", t("Product not found."), 404, { requestId });
-    antigas = ((atual as { fotos: string[] | null }).fotos ?? []).slice();
+    if (readError) return fail("internal_error", "Error saving the product.", 500, { requestId });
+    if (!currentProduct) return fail("not_found", t("Product not found."), 404, { requestId });
+    previousPhotos = ((currentProduct as { fotos: string[] | null }).fotos ?? []).slice();
 
-    const guardadas = await guardarFotosPorUrl({ orgId: authz.org.orgId, produtoId: id, urls: fotos, t });
-    if (!guardadas.ok) {
-      return fail("validation_failed", guardadas.motivo, 422, {
+    const storedPhotos = await guardarFotosPorUrl({ orgId: authz.org.orgId, produtoId: id, urls: fotos, t });
+    if (!storedPhotos.ok) {
+      return fail("validation_failed", storedPhotos.motivo, 422, {
         requestId,
-        details: { fotos: [guardadas.motivo] },
+        details: { fotos: [storedPhotos.motivo] },
       });
     }
-    caminhos = guardadas.caminhos;
+    caminhos = storedPhotos.caminhos;
   }
 
   const { data, error } = await supabase
     .from("catalog_products")
-    .update({ ...campos, ...(caminhos ? { fotos: caminhos } : {}) })
+    .update({ ...fields, ...(caminhos ? { fotos: caminhos } : {}) })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .select(COLUNAS_DO_PRODUTO)
     .maybeSingle();
 
   if (error) {
-    // O update falhou depois do upload: os arquivos novos não são de ninguém.
+    // The update failed after the upload, so no row references the new files.
     if (caminhos?.length) await apagarDoBucket(authz.org.orgId, id, caminhos, requestId);
     if (error.code === "23505") {
       return fail("conflict", t("A product with that code already exists."), 409, { requestId });
     }
     return fail("internal_error", "Error saving the product.", 500, { requestId });
   }
-  // `maybeSingle` devolve null quando a RLS barrou ou o id não é desta org — os
-  // dois são "não existe para você", e 404 é a resposta honesta.
+  // `maybeSingle` returns null if RLS blocked access or the ID belongs to
+  // another organization. Neither is visible to this user, so return 404.
   if (!data) {
     if (caminhos?.length) await apagarDoBucket(authz.org.orgId, id, caminhos, requestId);
     return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
-  // A foto que a lista nova não trouxe sai do bucket — a mesma limpeza que a
-  // reimportação da planilha faz depois de gravar.
+  // Remove photos omitted from the new list from the bucket, as a spreadsheet
+  // reimport does after saving.
   if (caminhos) {
-    const substituidas = antigas.filter((c) => !caminhos!.includes(c));
+    const substituidas = previousPhotos.filter((c) => !caminhos!.includes(c));
     await apagarDoBucket(authz.org.orgId, id, substituidas, requestId);
   }
 
@@ -134,13 +134,13 @@ export async function DELETE(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await params;
 
   const supabase = await createClient();
-  // O FK apaga a configuração, mas Storage não conhece cascata: guarde o
-  // caminho antes do DELETE para não deixar o áudio permanente órfão.
-  const { data: apresentacao } = await supabase
+  // The foreign key deletes the settings, but Storage does not cascade:
+  // keep the path before DELETE so permanent audio is not orphaned.
+  const { data: presentation } = await supabase
     .from("catalog_product_presentations")
     .select("audio_storage_path")
     .eq("organization_id", authz.org.orgId)
@@ -156,12 +156,12 @@ export async function DELETE(
 
   if (error) return fail("internal_error", "Error removing the product.", 500, { requestId });
   if (!data) return fail("not_found", t("Product not found."), 404, { requestId });
-  // As fotos saem junto: a linha era a única referência a elas.
+  // Delete the photos too: this row was their only reference.
   await apagarDoBucket(authz.org.orgId, id, (data as { fotos: string[] | null }).fotos ?? [], requestId);
   await removeCatalogPresentationAudio(
     authz.org.orgId,
     id,
-    (apresentacao as { audio_storage_path?: string | null } | null)?.audio_storage_path,
+    (presentation as { audio_storage_path?: string | null } | null)?.audio_storage_path,
     requestId,
   );
 

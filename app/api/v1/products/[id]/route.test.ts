@@ -12,32 +12,32 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const ID = "33333333-3333-4333-8333-333333333333";
 
-let gravado: Record<string, unknown> | null = null;
+let written: Record<string, unknown> | null = null;
 
-function supabaseCom(capacidadeLigada: boolean) {
-  const consulta = {
-    select: () => consulta,
-    eq: () => consulta,
+function supabaseWith(capabilityEnabled: boolean) {
+  const query = {
+    select: () => query,
+    eq: () => query,
     in: async () => ({ data: [], error: null }),
     limit: async () => ({ data: [], error: null }),
-    update: (linha: Record<string, unknown>) => {
-      gravado = linha;
-      return consulta;
+    update: (row: Record<string, unknown>) => {
+      written = row;
+      return query;
     },
     maybeSingle: async () =>
-      gravado
-        ? { data: { id: ID, ...gravado }, error: null }
-        : { data: { settings: { catalogo: { capacidade: capacidadeLigada } } }, error: null },
+      written
+        ? { data: { id: ID, ...written }, error: null }
+        : { data: { settings: { catalogo: { capacidade: capabilityEnabled } } }, error: null },
   };
-  return { from: () => consulta };
+  return { from: () => query };
 }
 
-async function patch(corpo: unknown): Promise<Response> {
+async function patch(body: unknown): Promise<Response> {
   const { PATCH } = await import("./route");
   return PATCH(
     new NextRequest(`http://localhost/api/v1/products/${ID}`, {
       method: "PATCH",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
     { params: Promise.resolve({ id: ID }) },
@@ -45,7 +45,7 @@ async function patch(corpo: unknown): Promise<Response> {
 }
 
 beforeEach(() => {
-  gravado = null;
+  written = null;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "u1" },
@@ -53,29 +53,29 @@ beforeEach(() => {
   } as never);
 });
 
-describe("PATCH /api/v1/products/:id — muda o que veio e não encosta no resto", () => {
-  it("mudar só o preço não zera o estoque nem reativa o produto", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom(false) as never);
+describe("PATCH /api/v1/products/:id — changes only the supplied fields", () => {
+  it("changing only the price neither resets stock nor reactivates the product", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith(false) as never);
     expect((await patch({ preco_cents: 100 })).status).toBe(200);
-    expect(gravado).toEqual({ preco_cents: 100 });
+    expect(written).toEqual({ preco_cents: 100 });
   });
 });
 
-describe("PATCH /api/v1/products/:id — a capacidade obedece à chave da empresa", () => {
-  it("desligada, recusa com 422 e não grava", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom(false) as never);
+describe("PATCH /api/v1/products/:id — the capability follows the organization setting", () => {
+  it("when disabled, returns 422 and does not write", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith(false) as never);
     expect((await patch({ capacidade: "256GB" })).status).toBe(422);
-    expect(gravado).toBeNull();
+    expect(written).toBeNull();
   });
 
-  it("desligada, o resto do produto continua editável", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom(false) as never);
+  it("when disabled, other product fields remain editable", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith(false) as never);
     expect((await patch({ preco_cents: 100 })).status).toBe(200);
   });
 
-  it("ligada, grava", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom(true) as never);
+  it("when enabled, writes the changes", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith(true) as never);
     expect((await patch({ capacidade: "256GB" })).status).toBe(200);
-    expect(gravado).toEqual({ capacidade: "256GB" });
+    expect(written).toEqual({ capacidade: "256GB" });
   });
 });
