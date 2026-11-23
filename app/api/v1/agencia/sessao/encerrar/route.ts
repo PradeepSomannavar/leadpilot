@@ -6,11 +6,11 @@ import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { invalidarSessao, invalidarUsuario, sessaoDosCookies } from "@/lib/auth/cache-curto";
-/** Encerrar depende da posse da sessão, inclusive depois da revogação. */
+/** Ending the session requires owning it, even after revocation. */
 export async function POST() {
   const requestId = randomUUID();
-  const desligado = await seAgenciasDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seAgenciasDesligado(requestId);
+  if (disabled) return disabled;
   const db = await createClient();
   const {
     data: { user },
@@ -22,11 +22,11 @@ export async function POST() {
       requestId,
     });
   const store = await cookies();
-  // O contexto positivo também precisa cair antes da volta à agência. A
-  // invalidação por usuário atravessa os runtimes da rota e da página;
+  // Invalidate the cached positive context before returning to the agency too.
+  // Per-user invalidation works across the route and page runtimes;
   invalidarUsuario(user.id);
-  const sessaoAtual = sessaoDosCookies(store.getAll());
-  if (sessaoAtual) invalidarSessao(sessaoAtual.chave);
+  const currentSession = sessaoDosCookies(store.getAll());
+  if (currentSession) invalidarSessao(currentSession.chave);
   if (data?.id) {
     store.set("active_org", data.agencia_id, {
       httpOnly: true,
