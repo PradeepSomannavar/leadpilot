@@ -9,25 +9,25 @@ import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
 
 export type SignInWithGoogleResult =
-  /** A tela navega para `url` com `window.location.assign` (ver abaixo). */
+  /** The screen navigates to `url` using `window.location.assign` (see below). */
   | { ok: true; url: string }
   | {
       ok: false;
-      /** `google_indisponivel` = o provedor não está habilitado nesta instalação. */
+      /** `google_indisponivel` means the provider is not enabled on this installation. */
       error: "google_indisponivel" | "erro_inesperado";
     };
 
-/** Entrada com Google — a METADE DE IDA do OAuth. */
+/** Sign in with Google — the OUTBOUND half of OAuth. */
 export async function signInWithGoogle(
   params: { next?: string; convite?: string; idioma?: string; fuso?: string } = {},
 ): Promise<SignInWithGoogleResult> {
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
 
-  // Antes de qualquer coisa: o GoTrue só diria "provider is not enabled" lá na
-  // frente, com o navegador já fora do CRM (issue #1652).
-  const estado = await estadoDoProvedorGoogle();
-  if (estado === "desligado") {
+  // Check first: GoTrue would only say "provider is not enabled" later,
+  // after the browser had already left the CRM (issue #1652).
+  const state = await estadoDoProvedorGoogle();
+  if (state === "desligado") {
     return { ok: false, error: "google_indisponivel" };
   }
 
@@ -39,8 +39,8 @@ export async function signInWithGoogle(
   });
 
   if (error || !data?.url) {
-    // "Unsupported provider: provider is not enabled" é o que o GoTrue responde
-    // quando ninguém ligou o provedor Google no projeto — o operador precisa …
+    // GoTrue returns "Unsupported provider: provider is not enabled"
+    // when the project has not enabled Google as a provider — the operator must …
     const indisponivel = /provider is not enabled|unsupported provider/i.test(error?.message ?? "");
 
     await audit({
@@ -55,6 +55,6 @@ export async function signInWithGoogle(
     return { ok: false, error: indisponivel ? "google_indisponivel" : "erro_inesperado" };
   }
 
-  // Os Set-Cookie do verificador de PKCE saem nesta resposta; a tela navega.
+  // This response sends the PKCE verifier's Set-Cookie headers; the screen navigates.
   return { ok: true, url: data.url };
 }

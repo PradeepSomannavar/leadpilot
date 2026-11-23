@@ -1,17 +1,17 @@
 ---
 impacto: nada_mudou
 secao: adicionado
-titulo: Tabela de valores de negociação: partida e limite por procedimento, importados de planilha
+titulo: Negotiation price table with starting prices and limits per procedure, imported from a spreadsheet
 ---
 
-O banco passa a guardar uma tabela de valores por organização — procedimento com
-código, descrição, valor em US e em reais, com valor de **partida** e valor
-**limite** em cada moeda. A importação lê `.csv`/`.xlsx`, devolve a **prévia** do
-que entra e do que não entra (com o motivo e o número da linha de cada recusa) e
-só grava depois da confirmação; a mesma planilha confirmada duas vezes não entra
-de novo, e procedimento repetido não duplica.
+The database now stores a price table per organization, with each procedure's
+code, description, and **starting** price and **limit** in US dollars and reais.
+The importer reads `.csv`/`.xlsx` files, shows a **preview** of accepted and
+rejected entries (with the reason and row number for each rejection), and only
+saves after confirmation. Confirming the same spreadsheet twice does not import
+it again, and repeated procedures do not create duplicates.
 
-Nada muda na tela nesta versão: ainda não há onde abrir a tabela, e o agente
-ainda não negocia com ela. A conversa de negociação, o histórico de
-contrapropostas e a aprovação acima do limite vêm depois.
-Contribuição de @webtecnica (#4643).
+The UI does not change in this release: there is not yet a screen for opening
+the table, and the agent does not yet use it to negotiate. Negotiation
+conversations, counteroffer history, and approval above the limit come later.
+Contributed by @webtecnica (#4643).

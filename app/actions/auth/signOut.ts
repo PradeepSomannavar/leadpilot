@@ -21,23 +21,23 @@ export async function signOut(): Promise<void> {
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
 
-  // `signOut()` sem `scope` é `global` no auth-js: desconecta TODOS os
-  // aparelhos da pessoa.
+  // In auth-js, `signOut()` without `scope` is `global`: it signs out ALL
+  // of the user's devices.
   if (user) await encerrarPushDeTodosOsAparelhos(user.id, requestId);
 
-  let sessao: SessaoDosCookies | null = null;
+  let session: SessaoDosCookies | null = null;
   try {
-    sessao = sessaoDosCookies((await cookies()).getAll());
+    session = sessaoDosCookies((await cookies()).getAll());
   } catch {
-    // Fora de escopo de requisição não há cookie para esquecer; a saída acontece
-    // e o cache da pessoa cai pelo `invalidarUsuario` abaixo.
+    // Outside a request there is no cookie to forget; sign-out still happens,
+    // and `invalidarUsuario` below clears the user's cache.
   }
   await supabase.auth.signOut();
 
-  // #3696: saída é revogação. O token pode continuar no cookie de outra aba, e
-  // o cache curto não pode devolver esta sessão depois do signOut.
+  // #3696: sign-out revokes access. Another tab may still have the token in a
+  // cookie, but the short-lived cache must not return this session after signOut.
   if (user) invalidarUsuario(user.id);
-  if (sessao) invalidarSessao(sessao.chave);
+  if (session) invalidarSessao(session.chave);
 
   // Clear active_org cookie too.
   const store = await cookies();

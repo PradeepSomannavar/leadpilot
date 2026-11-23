@@ -27,12 +27,12 @@ import { TABELA_MAX_LINHAS } from "@/lib/tabela-de-valores/tipos";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
-/** Quantas recusadas voltam na resposta; o total vai à parte. */
-const MAX_RECUSADAS_NA_RESPOSTA = 100;
+/** How many rejected rows to return; the total is reported separately. */
+const MAX_REJECTED_IN_RESPONSE = 100;
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** POST /api/v1/tabelas-de-valores/{id}/importar — a planilha da tabela de valores. */
+/** POST /api/v1/tabelas-de-valores/{id}/importar — the price table spreadsheet. */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const support = await requireSupportWrite();
   if (support) return support;
@@ -44,28 +44,28 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const teto = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
-  if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const cap = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
+  if (cap) return cap;
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   if (authz.via === "token")
     return fail("forbidden", t("Importing a spreadsheet requires the screen."), 403, { requestId, headers });
 
-  const { id: tabelaId } = await ctx.params;
+  const { id: tableId } = await ctx.params;
   const org = authz.organizationId;
   const pool = getRequestPool();
-  const tabela = await buscarTabelaDeValores(pool, org, tabelaId);
-  if (!tabela) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
+  const table = await buscarTabelaDeValores(pool, org, tableId);
+  if (!table) return fail("not_found", t("Price table not found."), 404, { requestId, headers });
 
-  const corpo = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  const body = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     headers,
     acimaDoTeto: t("File too large (2 MB maximum)."),
   });
-  if (!corpo.ok) return corpo.response;
+  if (!body.ok) return body.response;
 
   let form: FormData;
   try {
-    form = await corpo.corpo.formData();
+    form = await body.corpo.formData();
   } catch {
     return fail("validation_failed", t("Submit the form with the spreadsheet file."), 422, {
       requestId,
@@ -73,44 +73,44 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  const arquivo = form.get("file");
-  if (!(arquivo instanceof File))
+  const uploadedFile = form.get("file");
+  if (!(uploadedFile instanceof File))
     return fail("validation_failed", t("Send the file in the 'file' field."), 422, {
       requestId,
       headers,
     });
-  if (!isCsvFilename(arquivo.name) && !isXlsxFilename(arquivo.name))
+  if (!isCsvFilename(uploadedFile.name) && !isXlsxFilename(uploadedFile.name))
     return fail("validation_failed", t("Unsupported format — upload a .csv or .xlsx."), 422, {
       requestId,
       headers,
     });
-  if (arquivo.size > IMPORT_MAX_BYTES)
+  if (uploadedFile.size > IMPORT_MAX_BYTES)
     return fail("validation_failed", t("File too large (2 MB maximum)."), 422, {
       requestId,
       headers,
     });
 
-  const buffer = await arquivo.arrayBuffer();
+  const buffer = await uploadedFile.arrayBuffer();
   const bytes = new Uint8Array(buffer);
-  const lido = await parseImportFile(buffer, arquivo.name, { maxLinhas: TABELA_MAX_LINHAS });
-  if (!lido.ok) return fail("validation_failed", t(lido.error), 422, { requestId, headers });
-  const leitura = lerPlanilhaDaTabelaDeValores(lido.sheet);
-  if ("erro" in leitura) return fail("validation_failed", t(leitura.erro), 422, { requestId, headers });
+  const readValue = await parseImportFile(buffer, uploadedFile.name, { maxLinhas: TABELA_MAX_LINHAS });
+  if (!readValue.ok) return fail("validation_failed", t(readValue.error), 422, { requestId, headers });
+  const readResult = lerPlanilhaDaTabelaDeValores(readValue.sheet);
+  if ("erro" in readResult) return fail("validation_failed", t(readResult.erro), 422, { requestId, headers });
 
-  const chave = chaveDoArquivo(bytes);
-  // A CLASSIFICAÇÃO ACONTECE ANTES DE QUALQUER ESCRITA, e a prévia e a
-  // confirmação usam a mesma.
-  const previa = await previaDaPlanilha(pool, org, tabelaId, leitura, chave);
-  const recusadas = previa.fora.slice(0, MAX_RECUSADAS_NA_RESPOSTA);
-  const somentePrevia = form.get("somente_previa") === "true";
+  const key = chaveDoArquivo(bytes);
+  // CLASSIFY BEFORE ANY WRITE; preview and
+  // confirmation use the same classification.
+  const preview = await previaDaPlanilha(pool, org, tableId, readResult, key);
+  const rejected = preview.fora.slice(0, MAX_REJECTED_IN_RESPONSE);
+  const previewOnly = form.get("somente_previa") === "true";
 
-  if (somentePrevia)
+  if (previewOnly)
     return ok(
       {
         previa: true as const,
-        chave_do_arquivo: chave,
-        entram: previa.entram.map(({ linha, item }) => ({
-          linha,
+        chave_do_arquivo: key,
+        entram: preview.entram.map(({ linha: row, item }) => ({
+          linha: row,
           codigo: item.codigo,
           descricao: item.descricao,
           valor_us_partida_cents: item.valor_us_partida_cents,
@@ -119,19 +119,19 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
           valor_brl_limite_cents: item.valor_brl_limite_cents,
           unidade: item.unidade,
         })),
-        total_entram: previa.entram.length,
-        recusadas,
-        total_recusadas: previa.fora.length,
-        total_linhas: previa.total_linhas,
-        resumo: previa.resumo,
-        colunas_ignoradas: leitura.colunasIgnoradas,
+        total_entram: preview.entram.length,
+        recusadas: rejected,
+        total_recusadas: preview.fora.length,
+        total_linhas: preview.total_linhas,
+        resumo: preview.resumo,
+        colunas_ignoradas: readResult.colunasIgnoradas,
       },
       { requestId, headers },
     );
 
-  // A mesma planilha de novo: nenhuma linha "entra" (todas já existem), mas o
-  // desfecho certo é `repetida:
-  if (previa.entram.length === 0 && !(await arquivoJaImportado(pool, org, tabelaId, chave)))
+  // Same spreadsheet again: no rows are added (they all exist already), but the
+  // correct outcome is `repetida:
+  if (preview.entram.length === 0 && !(await arquivoJaImportado(pool, org, tableId, key)))
     return fail(
       "validation_failed",
       t("No row of the spreadsheet can be imported: check the reason for each rejected row."),
@@ -140,68 +140,68 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         requestId,
         headers,
         details: {
-          recusadas,
-          total_recusadas: previa.fora.length,
-          resumo: previa.resumo,
+          recusadas: rejected,
+          total_recusadas: preview.fora.length,
+          resumo: preview.resumo,
         },
       },
     );
 
   try {
-    const resultado = await importarTabelaDeValores(
+    const result = await importarTabelaDeValores(
       pool,
       org,
-      tabelaId,
+      tableId,
       {
-        chave_do_arquivo: chave,
-        nome_do_arquivo: arquivo.name,
-        previa,
-        linhas_lidas: previa.total_linhas,
+        chave_do_arquivo: key,
+        nome_do_arquivo: uploadedFile.name,
+        previa: preview,
+        linhas_lidas: preview.total_linhas,
       },
       authz.actor.type === "user" ? authz.actor.id : null,
     );
-    if (!resultado.repetida) {
+    if (!result.repetida) {
       await audit({
         action: "tabela_de_valores.importada",
         organizationId: org,
         actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
         resourceType: "tabela_de_valores",
-        resourceId: tabelaId,
-        // Contagens apenas: sem nome de arquivo (pode ter nome de pessoa) e sem
-        // preço de linha. O bastante para provar depois o que entrou.
+        resourceId: tableId,
+        // Counts only: no filename (it could contain a person's name) and no
+        // row prices. Enough to verify what was imported later.
         metadata: {
           operation: "importar_planilha",
-          chave_do_arquivo: chave,
-          arquivo_bytes: arquivo.size,
-          linhas_lidas: previa.total_linhas,
-          inseridos: resultado.inseridos,
-          ja_existe: resultado.ja_existe,
-          recusadas: previa.fora.length,
-          motivos: resultado.resumo,
+          chave_do_arquivo: key,
+          arquivo_bytes: uploadedFile.size,
+          linhas_lidas: preview.total_linhas,
+          inseridos: result.inseridos,
+          ja_existe: result.ja_existe,
+          recusadas: preview.fora.length,
+          motivos: result.resumo,
         },
         requestId,
       });
     }
     return ok(
       {
-        tabela_id: tabelaId,
-        inseridos: resultado.inseridos,
-        ja_existe: resultado.ja_existe,
-        repetida: resultado.repetida,
-        recusadas: resultado.fora.slice(0, MAX_RECUSADAS_NA_RESPOSTA),
-        total_recusadas: resultado.fora.length,
-        total_linhas: resultado.total_linhas,
-        resumo: resultado.resumo,
-        colunas_ignoradas: leitura.colunasIgnoradas,
+        tabela_id: tableId,
+        inseridos: result.inseridos,
+        ja_existe: result.ja_existe,
+        repetida: result.repetida,
+        recusadas: result.fora.slice(0, MAX_REJECTED_IN_RESPONSE),
+        total_recusadas: result.fora.length,
+        total_linhas: result.total_linhas,
+        resumo: result.resumo,
+        colunas_ignoradas: readResult.colunasIgnoradas,
       },
       { requestId, headers },
     );
-  } catch (erro) {
+  } catch (viewError) {
     logger.error("[tabela-de-valores] importação falhou", {
       organizationId: org,
-      tabelaId,
+      tabelaId: tableId,
       requestId,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: viewError instanceof Error ? viewError.message : String(viewError),
     });
     return fail(
       "internal_error",

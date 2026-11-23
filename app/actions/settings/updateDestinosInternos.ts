@@ -20,39 +20,39 @@ export type UpdateDestinosInternosResult =
   | RecusaDeEscritaDeAdmin;
 
 /**
- * A lista de endereços internos que ESTA INSTALAÇÃO pode alcançar — decisão
+ * The list of internal destinations THIS INSTALLATION can reach — decision
  * 22-d, issue #1004.
  */
 const entradaSchema = z.object({
-  /** Uma entrada por linha, como a pessoa digita. Vírgula também separa. */
+  /** One entry per line, as typed by the user. Commas also separate entries. */
   destinos: z.string().max(10_000),
 });
 
 export async function updateDestinosInternos(
   input: z.infer<typeof entradaSchema>,
 ): Promise<UpdateDestinosInternosResult> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
-  const { user } = escrita.ctx;
+  const writeCheck = await escritaDeAdminOuRecusa();
+  if (!writeCheck.ok) return writeCheck;
+  const { user } = writeCheck.ctx;
 
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
-  const itens = parsed.data.destinos
+  const items = parsed.data.destinos
     .split(/[\n,]/)
     .map((e) => e.trim())
     .filter((e) => e !== "");
 
-  const invalidas = itens.filter((e) => !entradaDeDestinoValida(e));
-  if (invalidas.length > 0) return { ok: false, error: "invalid_input", invalidas };
+  const invalid = items.filter((e) => !entradaDeDestinoValida(e));
+  if (invalid.length > 0) return { ok: false, error: "invalid_input", invalidas: invalid };
 
-  // Duplicata não é erro de quem digita — é ruído. Tirar aqui mantém a lista
-  // gravada igual à lista em vigor, que é o que a tela promete mostrar.
-  const lista = [...new Set(itens)];
+  // Duplicates are not a user error — they are noise. Remove them here so the
+  // saved list matches the active list, as the screen promises.
+  const list = [...new Set(items)];
 
-  const anterior = await estadoDosDestinosInternos();
+  const previous = await estadoDosDestinosInternos();
 
-  if (!(await gravarDestinosInternos(lista, user.id))) {
+  if (!(await gravarDestinosInternos(list, user.id))) {
     return { ok: false, error: "write_failed" };
   }
 
@@ -62,11 +62,11 @@ export async function updateDestinosInternos(
     actorUserId: user.id,
     resourceType: "platform_settings",
     metadata: {
-      de: anterior.lista,
-      para: lista,
-      // Sem isto, a primeira gravação de toda instalação parece uma troca
-      // (".env" → "banco") sem dizer que o `.env` era quem mandava até ali.
-      vinha_do_env: anterior.vemDoPiso,
+      de: previous.lista,
+      para: list,
+      // Without this, the first save on every installation looks like a change
+      // (".env" → "database") without showing that `.env` was authoritative until then.
+      vinha_do_env: previous.vemDoPiso,
     },
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),

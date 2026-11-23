@@ -12,8 +12,8 @@ import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Salva PARA ONDE o endereço de captura de UTM manda quem clicou no botão da
- * landing page — o número de WhatsApp e o texto pré-preenchido.
+ * Saves WHERE the UTM capture address sends whoever clicked the landing page
+ * button — the WhatsApp number and the pre-filled text.
  */
 export type UpdateCapturaDeUtmResult =
   | { ok: true }
@@ -31,16 +31,16 @@ export type UpdateCapturaDeUtmResult =
 
 const entradaSchema = z.object({
   plataforma: z.enum(["meta_ads", "google_ads"]).default("meta_ads"),
-  // E.164 COM `+`, o mesmo formato de `contacts.phone_number`. A tela oferece
-  // os números já conectados, mas aceitar digitação é de propósito:
+  // E.164 WITH `+`, the same format as `contacts.phone_number`. The screen offers
+  // already-connected numbers, but accepting typed input is intentional:
   whatsapp_e164: z
     .string()
     .trim()
     .transform((v) => v.replace(/[^\d+]/g, ""))
     .transform((v) => (v.startsWith("+") || v.length < 12 ? v : `+${v}`))
     .pipe(z.string().regex(/^\+[1-9]\d{9,14}$/, "must be a number with the country code")),
-  // O `{token}` é o que o `check` da migration 0381 também cobra: sem ele o
-  // ref não tem onde entrar, e a captura viraria um redirecionador mudo.
+  // The `{token}` is also required by the migration 0381 `check`: without it the
+  // ref has nowhere to go, and the capture would become a mute redirect.
   message_template: z
     .string()
     .trim()
@@ -72,20 +72,20 @@ export async function updateCapturaDeUtm(
 
   const admin = createAdminClient();
 
-  const tabela =
+  const table =
     parsed.data.plataforma === "google_ads" ? "google_ads_landing_pages" : "meta_ads_landing_pages";
-  const valores = {
+  const values = {
     organization_id: activeOrg.orgId,
     whatsapp_e164: parsed.data.whatsapp_e164,
     message_template: parsed.data.message_template,
     enabled: parsed.data.enabled,
     updated_by: authUser.id,
   };
-  // Tabelas literais permitem conferir cada alvo de conflito contra o schema real.
+  // Literal table names let each conflict target be checked against the real schema.
   const { error } =
-    tabela === "google_ads_landing_pages"
-      ? await admin.from("google_ads_landing_pages").upsert(valores, { onConflict: "organization_id" })
-      : await admin.from("meta_ads_landing_pages").upsert(valores, { onConflict: "organization_id" });
+    table === "google_ads_landing_pages"
+      ? await admin.from("google_ads_landing_pages").upsert(values, { onConflict: "organization_id" })
+      : await admin.from("meta_ads_landing_pages").upsert(values, { onConflict: "organization_id" });
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
 
@@ -94,13 +94,13 @@ export async function updateCapturaDeUtm(
     action: "captura_de_utm.updated",
     actorUserId: authUser.id,
     organizationId: activeOrg.orgId,
-    resourceType: tabela,
+    resourceType: table,
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
     ip: ipDoCliente(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
-    // O número vai no registro porque é ele que decide para onde o tráfego
-    // pago é mandado — quem trocou, e para qual, é a pergunta de auditoria.
+    // The number goes into the record because it decides where paid traffic
+    // is sent — who changed it, and to which number, is the audit question.
     metadata: {
       plataforma: parsed.data.plataforma,
       enabled: parsed.data.enabled,

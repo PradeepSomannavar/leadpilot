@@ -1,78 +1,78 @@
 # `/design` — Design System Showcase
 
-> **Nota sobre o nome da pasta:** o briefing pediu `app/_design/`, mas Next.js
-> trata folders prefixados com `_` como privados (não geram rota). Para que a
-> URL `/design` seja navegável, a pasta foi nomeada `app/design/` (sem
-> underscore). Se preferir o prefixo, renomeia e adicione um redirect
-> em `next.config.ts`.
+> **Note on the folder name:** the brief called for `app/_design/`, but Next.js
+> treats folders prefixed with `_` as private (they do not produce routes). To
+> make `/design` accessible, the folder was named `app/design/` (without the
+> underscore). If you prefer the prefix, rename the folder and add a redirect
+> in `next.config.ts`.
 
-Painel navegável e isolado para iterar a direção visual do DeskcommCRM antes de
-aplicar ao app real. Não toca em `app/layout.tsx` global; tem o seu próprio
-`layout.tsx` com `<VariantProvider>` e CSS escopado em `showcase.css`.
+An isolated, interactive dashboard for refining DeskcommCRM's visual direction
+before applying it to the app. It leaves the global `app/layout.tsx` untouched
+and has its own `layout.tsx` with `<VariantProvider>` and scoped CSS in `showcase.css`.
 
-## Como rodar
+## How to run
 
 ```bash
 pnpm dev
 # acesse http://127.0.0.1:3000/design  (ou :3001 se a 3000 estiver ocupada)
 ```
 
-A rota é pública (sem auth) e tem `robots: noindex`.
+The route is public (no authentication) and has `robots: noindex`.
 
-## Como ler
+## How to navigate
 
-1. **Sidebar** — navegação entre 8 seções: Tokens, Paletas, Tipografia,
-   Densidade, Componentes, Padrões, Motion, Iconografia.
-2. **Top bar** — switcher para trocar **paleta + tipografia + densidade + tema**
-   em runtime via CSS Custom Properties. Tudo persiste em
-   `localStorage` sob a key `deskcomm.designshowcase.v1`.
-3. **Canvas central** — seção ativa, com botões "Aplicar X" embutidos em cada
-   variante para trocar diretamente do conteúdo (não só do switcher).
+1. **Sidebar** — navigate between 8 sections: Tokens, Palettes, Typography,
+   Density, Components, Patterns, Motion, and Iconography.
+2. **Top bar** — switch **palette + typography + density + theme** at runtime
+   using CSS custom properties. All settings persist in `localStorage` under
+   the key `deskcomm.designshowcase.v1`.
+3. **Central canvas** — the active section. Each variant has an "Aplicar X"
+   button for switching from the content itself, not just the switcher.
 
-## Direção visual
+## Visual direction
 
-> Soft-tech / calmo — neutros desaturados (greige/warm-gray, **não** slate/zinc),
-> 1 accent forte mas não saturado, motion fluido, whitespace generoso, hierarquia
-> tipográfica > decoração.
+> Soft-tech / calm — muted neutrals (greige/warm gray, **not** slate/zinc),
+> 1 bold but unsaturated accent, smooth motion, generous whitespace, and
+> typographic hierarchy over decoration.
 
-### Paletas (5)
-`Sage` · `Clay` · `Mist` · `Plum` · `Olive` — cada uma com 11 stops do accent,
-11 stops de neutro greige, 4 estados (success/warning/error/info), versões
-**light e dark definidas separadamente** (não invertidas).
+### Palettes (5)
+`Sage` · `Clay` · `Mist` · `Plum` · `Olive` — each with 11 accent stops,
+11 neutral greige stops, 4 states (success/warning/error/info), and
+**independently defined light and dark versions** (not inverted).
 
-### Pareamentos tipográficos (4)
+### Font pairings (4)
 1. Bricolage Grotesque + Plus Jakarta Sans (default)
 2. Fraunces + Manrope
 3. Atkinson Hyperlegible (mono-stack a11y-first)
 4. Source Serif 4 + IBM Plex Sans
 
-Inter / Geist / Space Grotesk **proibidos** por saturação em training data.
+Inter / Geist / Space Grotesk are **off-limits** because they are overrepresented in training data.
 
-### Densidades (3)
+### Densities (3)
 - `Aerada` · row 56 / gap 24 (Notion-like)
 - `Equilibrada` · row 44 / gap 16 (Things-like, default)
 - `Compacta` · row 32 / gap 8 (Linear-like)
 
-## Arquitetura
+## Architecture
 
-- `lib/tokens.ts` — única source-of-truth para cores, fontes, densidade, motion.
-- `lib/fonts.ts` — todas as fontes carregadas via `next/font/local` (arquivos em `app/fonts/`) no boot do
-  `_design/layout.tsx` (escopo isolado). Variáveis CSS expostas globalmente.
-- `lib/variant-context.tsx` — Context React + `setProperty` em `:root` para
-  injetar tokens. Hidrata de `localStorage`.
-- `showcase.css` — todos os estilos do showcase prefixados `.ds-*`. Não interfere
-  no resto do app.
-- `sections/Section*.tsx` — uma por aba.
-- `components/Switcher.tsx` — controle topo direito.
+- `lib/tokens.ts` — single source of truth for colors, fonts, density, and motion.
+- `lib/fonts.ts` — all fonts are loaded via `next/font/local` (files in `app/fonts/`)
+  when `_design/layout.tsx` initializes (isolated scope). CSS variables are exposed globally.
+- `lib/variant-context.tsx` — React context and `setProperty` on `:root` to
+  inject tokens. Hydrates from `localStorage`.
+- `showcase.css` — all showcase styles use the `.ds-*` prefix. They do not affect
+  the rest of the app.
+- `sections/Section*.tsx` — one per tab.
+- `components/Switcher.tsx` — the control in the top-right corner.
 
-## Decisões notáveis
+## Notable decisions
 
-- **Default**: `Sage + Bricolage/Jakarta + Equilibrada + Light`. Sage projeta
-  calma operacional sem cair em "saúde mental clichê"; Bricolage tem width axis
-  útil para hierarquia em headers de inbox.
-- **Iconografia recomendada**: Phosphor (duotone). Justificativa na seção Iconografia.
-- **CSS variables, não Tailwind classes**: o showcase intencionalmente fica fora
-  do tema do app para não poluí-lo antes da decisão final. Quando a variante for
-  escolhida, migra-se para o `@theme inline` de `app/globals.css` com
-  `var(--accent-N)` e os tokens viram parte do build. (Até o Tailwind 4 o alvo
-  era `theme.extend.colors` do `tailwind.config.ts`, que não existe mais.)
+- **Default**: `Sage + Bricolage/Jakarta + Equilibrada + Light`. Sage feels calm
+  without looking like a mental-health cliché. Bricolage's width axis helps
+  establish hierarchy in inbox headers.
+- **Recommended iconography**: Phosphor (duotone). See the Iconography section for the rationale.
+- **CSS variables, not Tailwind classes**: the showcase deliberately sits outside
+  the app theme to avoid changing it before the final decision. Once a variant
+  is selected, it moves into `@theme inline` in `app/globals.css` with
+  `var(--accent-N)`, and the tokens become part of the build. (Before Tailwind 4,
+  the target was `theme.extend.colors` in `tailwind.config.ts`, which no longer exists.)

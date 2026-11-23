@@ -1,23 +1,22 @@
 ---
 impacto: capacidade_nova
 secao: adicionado
-titulo: Equipe pode criar uma pessoa com senha provisória, sem depender de convite por e-mail
+titulo: Teams can create users with temporary passwords without email invitations
 ---
 
-Na tela de Equipe apareceu "Criar usuário com senha": nome, e-mail e papel. A
-conta já nasce pronta e confirmada, com uma senha provisória gerada pelo sistema
-e mostrada uma única vez, logo depois de criar. Nenhum e-mail é enviado, então o
-caminho funciona em instalação sem SMTP.
+The Team screen now offers "Criar usuário com senha": enter a name, email, and
+role. The account is ready and confirmed immediately, with a temporary password
+that the system generates and displays only once, right after creation. No email
+is sent, so this works on installations without SMTP.
 
-A pessoa entra com a senha provisória e precisa escolher uma senha própria no
-primeiro acesso. Até trocar, ela só vê a tela de troca, e o servidor recusa as
-rotas de API.
+The user signs in with the temporary password and must choose their own password
+on first sign-in. Until then, they only see the password change screen, and the
+server rejects their API requests.
 
-A criação tem limites de segurança. Ela só aparece para o dono da instalação, ou
-para o administrador da empresa quando a instalação tem uma empresa só. Numa
-instalação com várias empresas, o administrador de empresa continua usando o
-convite por e-mail. Há também um limite de tentativas por empresa. O convite
-continua igual: quem entra por convite não passa pela troca obrigatória. Nenhuma
-ação é necessária na atualização.
+For security, this option is only visible to the installation owner or to the
+company administrator in a single-company installation. In a multi-company
+installation, company administrators still use email invitations. Attempts are
+also limited per company. Invitations work as before: invited users aren't
+required to change their password. No action is required when updating.
 
-Contribuição de @webtecnica (#4120), a partir da issue #3876.
+Contributed by @webtecnica (#4120), based on issue #3876.

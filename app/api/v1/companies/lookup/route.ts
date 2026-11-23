@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
 /** GET /api/v1/companies/lookup?cnpj=... */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const authz = await requireRole("manager", { requestId, resource: "companies" });
   if (!authz.ok) return authz.response;
 

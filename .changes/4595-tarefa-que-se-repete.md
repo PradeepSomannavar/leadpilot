@@ -1,9 +1,9 @@
 ---
 impacto: capacidade_nova
 secao: adicionado
-titulo: Tarefa que se repete sozinha por dia da semana e hora
+titulo: Tasks that recur automatically by day of the week and time
 ---
 
-Ao criar ou editar uma tarefa, dá para marcar os dias da semana e a hora em que ela se repete, como "toda segunda às 9h, ligar para a carteira". A cada 10 minutos o agendador cria a ocorrência da vez, no fuso da organização, e nunca duas para o mesmo horário. Desligar a repetição para as próximas sem apagar as que já nasceram. Tarefa sem repetição fica exatamente como era. Nada a fazer na atualização: a linha nova do agendador chega com a imagem.
+When creating or editing a task, you can select the days and time it repeats, such as "call the client portfolio every Monday at 9 a.m." Every 10 minutes the scheduler creates any due occurrence in the organization's time zone, never creating two for the same scheduled time. Turning off recurrence stops future occurrences without deleting existing ones. Non-recurring tasks work exactly as before. No action is required when updating: the new scheduler entry ships with the image.
 
-Contribuição de @webtecnica (#4618).
+Contributed by @webtecnica (#4618).

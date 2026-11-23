@@ -11,12 +11,12 @@ import { AcervoClient } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/** O ACERVO DA ORGANIZAÇÃO. */
+/** THE ORGANIZATION'S KNOWLEDGE BASE. */
 export default async function AcervoPage() {
   const user = await requireAuth();
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  // Local `t` instead of the hook: this is a SERVER component, where the
+  // language is resolved in `user.idioma` (the person → organization → …
+  const t = (text: string) => traduzir(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 
@@ -26,14 +26,14 @@ export default async function AcervoPage() {
 
   const supabase = await createClient();
 
-  const [{ data: sourcesRaw }, { agentes }, estadoDaChave] = await Promise.all([
+  const [{ data: sourcesRaw }, { agentes: agentList }, keyState] = await Promise.all([
     supabase
       .from("ai_knowledge_sources")
       .select("*")
       .eq("organization_id", activeOrg.orgId)
       .order("created_at", { ascending: false }),
-    // Quem consulta o quê. A tela precisa disto para responder "se eu arquivar
-    // este material, quem para de saber dele?" — sem essa resposta, arquivar é …
+    // Who uses what. The screen needs to answer "if I archive this material,
+    // who loses access to it?" Without that answer, archiving is …
     listarAgentesQueUsam(supabase, activeOrg.orgId),
     montarEstadoDaChave(supabase, activeOrg.orgId),
   ]);
@@ -53,8 +53,8 @@ export default async function AcervoPage() {
 
       <AcervoClient
         initialSources={initialSources}
-        initialChave={estadoDaChave}
-        agentes={agentes}
+        initialChave={keyState}
+        agentes={agentList}
       />
     </div>
   );

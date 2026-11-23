@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       headers: { "Retry-After": "60", "Cache-Control": "no-store" },
     }), req);
   const admin = createAdminClient();
-  // UUID público identifica o link; a organização só vem da linha persistida.
+  // The public UUID identifies the link; the organization comes only from the stored row.
   const { data, error } = await admin
     .from("ad_tracking_links")
     .select("id,organization_id,name,whatsapp_e164,message_template,use_case,utm,enabled")
@@ -25,8 +25,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     .eq("enabled", true)
     .maybeSingle();
   if (error || !data) return comIdDaRequisicao(paginaDeSaida(null), req);
-  const destino = await destinoDoLink(admin, data as LinkRastreavel, new URL(req.url).searchParams);
-  const response = comIdDaRequisicao(paginaDeSaida(destino), req);
+  const destination = await destinoDoLink(admin, data as LinkRastreavel, new URL(req.url).searchParams);
+  const response = comIdDaRequisicao(paginaDeSaida(destination), req);
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   return response;

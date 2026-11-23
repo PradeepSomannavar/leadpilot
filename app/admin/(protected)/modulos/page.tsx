@@ -9,14 +9,14 @@ import { listarModulos } from "@/lib/modulos/service";
 export const metadata = { title: "Installation modules" };
 export const dynamic = "force-dynamic";
 
-/** MÓDULOS OPCIONAIS COM TABELA PRÓPRIA (ADR-0002). */
+/** OPTIONAL MODULES WITH THEIR OWN TABLES (ADR-0002). */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(usuario.locale);
-  const t = (s: string) => traduzir(s, idioma);
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
+  const locale = normalizarIdioma(user.locale);
+  const t = (s: string) => traduzir(s, locale);
 
-  const modulos = await listarModulos();
+  const modules = await listarModulos();
 
   return (
     <div className="space-y-6" data-testid="tela-modulos-da-instalacao">
@@ -28,7 +28,7 @@ export default async function Page() {
           )}
         </p>
       </div>
-      <ModulosManager inicial={modulos} />
+      <ModulosManager inicial={modules} />
     </div>
   );
 }

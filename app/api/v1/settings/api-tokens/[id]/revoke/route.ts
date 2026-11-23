@@ -26,7 +26,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "api_tokens" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const supabase = await createClient();

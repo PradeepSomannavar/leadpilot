@@ -12,15 +12,15 @@ export const metadata = { title: "Installation Meta Official API" };
 export const dynamic = "force-dynamic";
 
 /**
- * A tela onde o dono da instalação cadastra o App da Meta — a chave secreta que
- * confere cada entrega do webhook e o token de verificação do handshake.
+ * The screen where the installation owner configures the Meta App — the secret
+ * key that verifies each webhook delivery and the handshake verification token.
  */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
 
-  // Server-side only (RLS ligada, zero policies, grants revogados de
-  // anon/authenticated): o admin client é o único caminho.
+  // Server-side only (RLS enabled, no policies, grants revoked for
+  // anon/authenticated): the admin client is the only path.
   const { data, error } = await createAdminClient()
     .from("platform_meta_app")
     .select("app_secret_encrypted, verify_token_encrypted, verify_token_created_at, updated_at")
@@ -36,8 +36,8 @@ export default async function Page() {
       }
     | null;
 
-  // O `.env` é o piso de rollback (`lib/channels/meta/app.ts`). Dizer que ele
-  // existe é o que torna a precedência visível:
+  // `.env` is the rollback baseline (`lib/channels/meta/app.ts`). Reporting
+  // whether it exists makes precedence visible:
   const doAmbiente = appDaMetaDoAmbiente();
 
   return (
@@ -47,8 +47,8 @@ export default async function Page() {
       tokenGeradoEm={formatar(linha?.verify_token_created_at ?? null, usuario.idioma)}
       atualizadoEm={formatar(linha?.updated_at ?? null, usuario.idioma)}
       temNoAmbiente={Boolean(doAmbiente.appSecret && doAmbiente.verifyToken)}
-      // Leitura que falhou não pode virar "nunca configurado": essa frase
-      // levaria o dono a gerar um token por cima do que já está colado na Meta.
+      // A failed read must not become "never configured": that message would
+      // lead the owner to generate a token over the one already pasted into Meta.
       leituraFalhou={Boolean(error)}
     />
   );
@@ -57,8 +57,8 @@ export default async function Page() {
 function formatar(iso: string | null, idioma: Idioma): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString(tagDeIdioma(idioma), {
-    // Fuso fixo pelo mesmo motivo de `/admin/google`: a linha é da INSTALAÇÃO,
-    // não há organização de onde tirar um, e formatar no cliente faria o HTML …
+    // Fixed timezone for the same reason as `/admin/google`: this row belongs to the
+    // INSTALLATION, no organization provides a timezone, and client formatting would make the HTML …
     timeZone: "America/Sao_Paulo",
     dateStyle: "short",
     timeStyle: "short",

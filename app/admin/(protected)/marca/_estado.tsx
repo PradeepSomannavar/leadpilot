@@ -1,6 +1,6 @@
 "use client";
 
-/** O bloco de ESTADO — o que satisfaz o invariante 6 do Sistema Vivo. */
+/** The STATUS block — satisfying Sistema Vivo invariant 6. */
 
 import type { Marca, TokensDoTema } from "@/lib/branding/contraste";
 import { Card } from "@/components/ui/card";
@@ -15,26 +15,26 @@ const CLASSE_DO_TOM: Record<Tom, string> = {
 };
 
 interface Props {
-  /** De qual camada veio cada campo GRAVADO (`banco`, `env` ou `padrao`). */
+  /** Which layer each SAVED field came from (`database`, `env`, or `default`). */
   readonly origens: { readonly nome: string; readonly logoUrl: string; readonly cor: string };
-  /** `false` quando a linha do banco é só uma cópia do arquivo de instalação. */
+  /** `false` when the database row is only a copy of the installation file. */
   readonly definidoNestaTela: boolean;
-  /** Já formatado no servidor — data formatada no cliente diverge do HTML servido. */
+  /** Already formatted on the server — client formatting would differ from served HTML. */
   readonly fallbackEm: string | null;
   readonly fallbackMotivo: string | null;
-  /** A derivação da cor que está NO CAMPO. `null` = campo vazio ou cor inválida. */
+  /** Derived color currently IN THE FIELD. `null` = empty field or invalid color. */
   readonly derivada: Marca | null;
   /**
-   * A derivação que pinta o TEMA ESCURO: a da segunda cor quando ela existe
-   * (#2482), senão a mesma `derivada`.
+   * Derived color for the DARK THEME: the second color when present
+   * (#2482), otherwise the same `derivada`.
    */
   readonly derivadaEscura: Marca | null;
   readonly avisos: readonly Aviso[];
-  /** `false` quando a serialização recusaria esta cor — ela não chegaria à tela. */
+  /** `false` when serialization would reject this color — it would not reach the screen. */
   readonly seriaAplicada: boolean;
 }
 
-/** O par que interessa a quem lê: o texto escrito EM CIMA da cor dos botões. */
+/** The pair that matters to readers: text displayed ON TOP of the button color. */
 function contrasteDoTexto(tokens: TokensDoTema) {
   return tokens.pares.find((p) => p.papel === "--color-accent-fg") ?? null;
 }
@@ -59,8 +59,8 @@ function origemEmPortugues(
   definidoNestaTela: boolean,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  // `banco` com `seeded_from_env` ligado NÃO é escolha de ninguém: é o valor do
-  // arquivo de instalação copiado para a tabela na primeira leitura.
+  // `database` with `seeded_from_env` enabled is NOT anyone's choice: it is the
+  // installation file value copied into the table on first read.
   if (origem === "banco") {
     return definidoNestaTela
       ? t("set on this screen")

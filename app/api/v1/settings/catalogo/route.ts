@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/settings/catalogo — liga ou desliga, para esta empresa, a
- * apresentação do catálogo pela IA (`settings.catalogo.apresentacao`) e o campo …
+ * PATCH /api/v1/settings/catalogo — toggles the organization's AI catalog
+ * presentation (`settings.catalogo.apresentacao`) and the field …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -18,9 +18,9 @@ export const dynamic = "force-dynamic";
 const patchSchema = z
   .object({ apresentacao: z.boolean().optional(), capacidade: z.boolean().optional() })
   .strict()
-  .refine((corpo) => Object.keys(corpo).length > 0);
+  .refine((body) => Object.keys(body).length > 0);
 
-const ACAO_DA_CHAVE = {
+const ACTION_BY_SETTING = {
   apresentacao: "catalogo.apresentacao_changed",
   capacidade: "catalogo.capacidade_changed",
 } as const;
@@ -32,49 +32,49 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "organizations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => traduzir(sourceText, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
-  // Admin client: a RLS de `organizations` só deixa platform admin escrever, e o
-  // cliente de sessão casaria zero linhas dizendo sucesso (issue #144).
+  // Admin client: RLS on `organizations` allows only platform admins to write; a
+  // session client would match zero rows and report success (issue #144).
   const db = createAdminClient();
-  const lido = await db.from("organizations").select("settings").eq("id", orgId).maybeSingle();
-  // Leitura que falhou não vira `settings` vazio: o update apagaria o resto da configuração.
-  if (lido.error || !lido.data) return fail("internal_error", t("Could not save."), 500, { requestId });
+  const parsedFile = await db.from("organizations").select("settings").eq("id", orgId).maybeSingle();
+  // Do not treat a failed read as empty `settings`: the update would erase the other configuration.
+  if (parsedFile.error || !parsedFile.data) return fail("internal_error", t("Could not save."), 500, { requestId });
 
-  const settings = lido.data.settings as Record<string, unknown> | null;
-  const catalogo = settings?.catalogo;
-  const novo = {
+  const settings = parsedFile.data.settings as Record<string, unknown> | null;
+  const catalog = settings?.catalogo;
+  const newValue = {
     ...(settings ?? {}),
-    catalogo: { ...(catalogo && typeof catalogo === "object" ? catalogo : {}), ...parsed.data },
+    catalogo: { ...(catalog && typeof catalog === "object" ? catalog : {}), ...parsed.data },
   };
 
-  // CAS do documento inteiro, como `settings/agenda-apresentacao`: escrita
-  // concorrente nunca perde outra configuração da empresa.
-  const update = db.from("organizations").update({ settings: novo }).eq("id", orgId);
-  const salvo = await (settings === null
+  // Compare-and-swap the whole document, as in `settings/agenda-apresentacao`:
+  // concurrent writes never lose other company settings.
+  const update = db.from("organizations").update({ settings: newValue }).eq("id", orgId);
+  const savedRecord = await (settings === null
     ? update.is("settings", null)
     : update.filter("settings", "eq", JSON.stringify(settings))
   )
     .select("id")
     .maybeSingle();
-  if (salvo.error) return fail("internal_error", t("Could not save."), 500, { requestId });
-  if (!salvo.data) {
+  if (savedRecord.error) return fail("internal_error", t("Could not save."), 500, { requestId });
+  if (!savedRecord.data) {
     return fail("conflict", t("The settings changed. Reload the page and try again."), 409, { requestId });
   }
 
-  for (const [chave, valor] of Object.entries(parsed.data) as [keyof typeof ACAO_DA_CHAVE, boolean][]) {
+  for (const [settingKey, value] of Object.entries(parsed.data) as [keyof typeof ACTION_BY_SETTING, boolean][]) {
     void audit({
-      action: ACAO_DA_CHAVE[chave],
+      action: ACTION_BY_SETTING[settingKey],
       actorUserId: authz.user.id,
       organizationId: orgId,
       resourceType: "organization",
       resourceId: orgId,
       requestId,
-      metadata: { [chave]: valor },
+      metadata: { [settingKey]: value },
     });
   }
 

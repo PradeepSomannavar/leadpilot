@@ -42,39 +42,39 @@ export default async function SkillsPage() {
       : { data: [] };
   const versionById = new Map((versionsRaw ?? []).map((v) => [v.id, v]));
 
-  // Mesma régua do GET /api/v1/ai/skills (temVersaoNovaNoCatalogo), por name,
-  // para o aviso de versão nova vir pronto no primeiro paint (SSR) — não só …
+  // Same rule as GET /api/v1/ai/skills (temVersaoNovaNoCatalogo), by name,
+  // so the new-version notice is ready at first paint (SSR), not just …
   const platformVersionByName = new Map(platformRows.map((p) => [p.name, p.version_id]));
 
   const installed: SkillsState["installed"] = orgRows.map((p) => {
     const v = versionById.get(p.version_id);
     const forked = v?.forked_from_version_id;
-    const plataforma = platformVersionByName.get(p.name);
-    const versaoNova = temVersaoNovaNoCatalogo(forked, plataforma);
-    // Comparativo (o que mudou) entre a cópia da org e a versão atual do catálogo —
-    // mesma régua do GET /api/v1/ai/skills, para vir pronto no primeiro paint (SSR).
-    const versaoCatalogo = plataforma ? versionById.get(plataforma) : undefined;
-    let comparativo: ReturnType<typeof compararSkill> | null = null;
-    if (versaoNova && v && versaoCatalogo && v.matcher && versaoCatalogo.matcher) {
-      const orgEntrada: ComparativoEntrada = {
+    const platform = platformVersionByName.get(p.name);
+    const newVersion = temVersaoNovaNoCatalogo(forked, platform);
+    // Comparison (what changed) between the organization's copy and the current catalog version:
+    // same rule as GET /api/v1/ai/skills, ready at first paint (SSR).
+    const catalogVersion = platform ? versionById.get(platform) : undefined;
+    let comparison: ReturnType<typeof compararSkill> | null = null;
+    if (newVersion && v && catalogVersion && v.matcher && catalogVersion.matcher) {
+      const inputOrg: ComparativoEntrada = {
         description: v.description,
         body: v.body ?? "",
         matcher: v.matcher,
       };
-      const catalogoEntrada: ComparativoEntrada = {
-        description: versaoCatalogo.description,
-        body: versaoCatalogo.body ?? "",
-        matcher: versaoCatalogo.matcher,
+      const catalogInput: ComparativoEntrada = {
+        description: catalogVersion.description,
+        body: catalogVersion.body ?? "",
+        matcher: catalogVersion.matcher,
       };
-      comparativo = compararSkill(orgEntrada, catalogoEntrada);
+      comparison = compararSkill(inputOrg, catalogInput);
     }
     return {
       name: p.name,
       description: v?.description ?? "",
       version_id: p.version_id,
       source: (forked ? "catalog" : "manual") as "catalog" | "manual",
-      versao_nova_catalogo: versaoNova,
-      comparativo,
+      versao_nova_catalogo: newVersion,
+      comparativo: comparison,
       updated_at: p.updated_at,
     };
   });
@@ -89,16 +89,16 @@ export default async function SkillsPage() {
     catalog,
     agentes_com_lista_propria: await agentesComListaPropria(admin, activeOrg.orgId),
   };
-  const idioma = user.idioma;
+  const language = user.idioma;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Skills", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Skills", language)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "Specialized skills your agents load only when the conversation calls for them — install ready-made ones from the catalog or upload your own.",
-            idioma,
+            language,
           )}
         </p>
       </header>

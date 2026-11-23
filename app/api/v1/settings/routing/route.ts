@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Default aplicado quando settings.routing ainda não existe (G1-06b). */
+/** Default applied when settings.routing is missing (G1-06b). */
 const DEFAULT_ROUTING = routingConfigSchema.parse({});
 
 export async function GET(_req: NextRequest): Promise<Response> {
@@ -34,8 +34,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const settings = (orgRow?.settings as Record<string, unknown> | null) ?? {};
   const routing = routingConfigSchema.catch(DEFAULT_ROUTING).parse(settings.routing ?? {});
-  // O default é o MESMO de `lib/auth/types.ts`, que é o que a RLS assume quando
-  // a chave não existe (`coalesce(..., 'own_and_unassigned')`).
+  // The default matches `lib/auth/types.ts`, which is what RLS assumes when
+  // the key is missing (`coalesce(..., 'own_and_unassigned')`).
   const visibility_mode = (settings.visibility_mode as VisibilityMode | undefined) ?? DEFAULT_VISIBILITY_MODE;
   return ok({ ...routing, visibility_mode }, { requestId });
 }
@@ -62,7 +62,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-/** A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — e não é preguiça. */
+/** WRITES TO `organizations` GO THROUGH THE ADMIN CLIENT, for a reason. */
   const supabase = createAdminClient();
   const { data: orgRow, error: readErr } = await supabase
     .from("organizations")
@@ -73,8 +73,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const currentSettings = (orgRow?.settings as Record<string, unknown> | null) ?? {};
   const { visibility_mode } = input;
-  // A mescla (não-destrutiva em dois níveis) mora em `lib/schemas/routing.ts`,
-  // onde o teste a lê pela mesma função.
+  // The merge (non-destructive at two levels) lives in `lib/schemas/routing.ts`,
+  // where the test exercises the same function.
   const { settings: nextSettings, routing } = mesclarSettingsDeAtendimento(currentSettings, input);
 
   const { error: updErr } = await supabase

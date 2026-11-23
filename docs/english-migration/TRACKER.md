@@ -5,7 +5,7 @@ Plan: [PLAN.md](PLAN.md) · Rules for agents: [AGENT-BRIEF.md](AGENT-BRIEF.md) �
 
 ## ▶ Resume here (updated 2026-11-23)
 - **Merged:** W2-EXP-01…09, W2-PATHS, W2-ROUTES, W2-DB-01, 02, 04, W2-CONTRACTS (PRs #3–#7, #9–#11, #13, #15–#20) · W1-C01 parts 1–3 (#8, #12, #14: 77 of 503 files, branch `en/W1-C01`).
-- **In progress / not merged:** W2-DB-03, W2-DB-05, W1-C01 (rest).
+- **All 18 W2 naming maps merged.** In progress: W1-C01 (rest), W1-C02, W1-C03.
 - **Not started yet:** W1-C02…C24, W1-D01…D20, W1-SH, W1-SQL.
 - **Review tools (Claude):** `check-w1.mjs <ID>`, `check-db-map.mjs <maps…>`, `check-contracts-map.mjs`. Path and route maps are checked by replaying them on `git ls-tree` (W3-apply.md notes the apply order).
 - **To restart:** one OpenCode session per ticket, each with the line
@@ -26,9 +26,9 @@ Code — [tickets/W1-C.md](tickets/W1-C.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| ◐ #8, #12, #14 (77/503 files) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
-| [ ] | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
-| [ ] | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
+| ◐ #8, #12, #14, #25 (229/503 files) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
+| ◐ #26 (50/328 files) | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
+| ◐ #24 (74/382 files) | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
 | [ ] | W1-C04 | 415 | 449k | app/app/campaigns/, app/app/cold-call/, app/app/comandas/, app/app/companies/, app/app/connections/, app/app/contacts/ +39 |
 | [ ] | W1-C05 | 373 | 443k | components/ai/, components/app/, components/auth/, components/branding/, components/campanhas/, components/channels/ +23 |
 | [ ] | W1-C06 | 454 | 357k | curso/, evidence/, hooks/, lib/admin/, lib/agencias/, lib/agenda/ +1 |
@@ -55,7 +55,7 @@ Docs — [tickets/W1-D.md](tickets/W1-D.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| [ ] | W1-D01 | 89 | 663k | .agents/, .changes/, .claude/, .github/, .specs/, app/ +3 |
+| ◐ #23 (21/89 files) | W1-D01 | 89 | 663k | .agents/, .changes/, .claude/, .github/, .specs/, app/ +3 |
 | [ ] | W1-D02 | 38 | 598k | docs/architecture/, docs/audits/, docs/brand/, docs/business-rules/, docs/decola-ai/, docs/deploy-hostgator/ +2 |
 | [ ] | W1-D03 | 46 | 589k | docs/design/, docs/doctrine/, docs/evidence/, docs/features/, docs/growth/, docs/handoff/ +1 |
 | [ ] | W1-D04 | 4 | 649k | docs/handoffs/ |
@@ -96,9 +96,9 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 - [x] W2-ROUTES (#15 — 218 routes + 120 external URLs; apply deepest-first)
 - [x] W2-DB-01 (#17 — 14 tables, 210 columns, 156 values, 171 other names; checked with check-db-map.mjs)
 - [x] W2-DB-02 (#18 — 9 tables, 138 columns, 192 values, 88 other names)
-- [ ] W2-DB-03
+- [x] W2-DB-03 (#21 — 7 tables, 68 columns, 138 values, 53 other names)
 - [x] W2-DB-04 (#20 — 4 tables, 28 columns, 30 values, 40 other names)
-- [ ] W2-DB-05
+- [x] W2-DB-05 (#22 — 267 functions, 105 triggers, 2 buckets, 6 realtime names; TRIGGER ORDER must be preserved in W3-03)
 - [x] W2-CONTRACTS (#19 — 522 entries in 9 sections; all names found in their files; the bare `deskcomm-` image prefix entry must only touch image names in W4-BRAND)
 
 ## G1 + W3 — apply renames (serial, in this order) — [tickets/W3-apply.md](tickets/W3-apply.md)

@@ -40,25 +40,25 @@ export async function confirmMfaEnroll(
     return { ok: false, error: "invalid_code" };
   }
 
-  // A mesma régua de `enrollMfa`: com um fator verificado, confirmar outro (e
-  // receber códigos de recuperação) exige o atual provado nesta sessão.
-  const { data: fatores, error: listErr } = await supabase.auth.mfa.listFactors();
-  // Sem a lista não dá para saber se a conta já tem fator: recusa em vez de
-  // tratar como primeiro cadastro.
+  // Same rule as `enrollMfa`: with a verified factor, confirming another one (and
+  // receiving recovery codes) requires proving the current factor in this session.
+  const { data: factors, error: listErr } = await supabase.auth.mfa.listFactors();
+  // Without the list, we cannot tell whether the account already has a factor:
+  // reject instead of treating it as first-time enrollment.
   if (listErr) return { ok: false, error: "challenge_failed", message: listErr.message };
-  const temFatorVerificado = fatores?.all?.some(
+  const hasVerifiedFactor = factors?.all?.some(
     (f) => f.factor_type === "totp" && f.status === "verified",
   );
-  if (temFatorVerificado && (await sessionAal()) !== "aal2") {
+  if (hasVerifiedFactor && (await sessionAal()) !== "aal2") {
     return { ok: false, error: "mfa_required" };
   }
 
-  // Os códigos só são gravados pelo client de serviço (migration 0755). Sem ele,
-  // recusa ANTES de verificar o fator: depois, o fator ficaria ativo sem códigos.
+  // Only the service client can save codes (migration 0755). Without it,
+  // reject BEFORE verifying the factor, or it would become active without codes.
   if (!isServiceRoleConfigured()) return { ok: false, error: "service_unavailable" };
 
-  // Gerados antes do desafio pelo mesmo motivo: se o hash não puder ser feito,
-  // a falha vem antes de o fator ficar ativo.
+  // Generate them before the challenge for the same reason: if hashing fails,
+  // it fails before the factor becomes active.
   const codes = generateRecoveryCodes();
   const rows = codes.map((c) => ({ user_id: user.id, code_hash: hashRecoveryCode(c) }));
 
@@ -66,8 +66,8 @@ export async function confirmMfaEnroll(
     factorId,
   });
   if (challengeErr || !challenge) {
-    // Mesma razão de `enrollMfa`: o motivo fica no servidor (#3161). O `code`
-    // do TOTP não entra — só o código de erro do provedor e o motivo.
+    // Same reason as `enrollMfa`: the failure reason stays on the server (#3161).
+    // Never log the TOTP `code`, only the provider's error code and reason.
     logger.error("[mfa-confirmacao] o provedor recusou o desafio do fator", {
       factor_id: factorId,
       code: challengeErr?.code,
@@ -82,8 +82,8 @@ export async function confirmMfaEnroll(
     code,
   });
   if (verifyErr) {
-    // Aqui é onde o código de 6 dígitos é recusado: o motivo do provedor é a
-    // única pista de que o relógio do celular, o fator ou a janela do desafio …
+    // This is where the 6-digit code is rejected: the provider's reason is the
+    // only clue that the phone clock, factor, or challenge window …
     logger.error("[mfa-confirmacao] o provedor recusou o código do fator", {
       factor_id: factorId,
       code: verifyErr.code,
@@ -91,18 +91,18 @@ export async function confirmMfaEnroll(
     });
     return { ok: false, error: "verify_failed", message: verifyErr.message };
   }
-  // As outras sessões da pessoa passam a dever a prova agora, não em 30 s.
+  // The user's other sessions require proof now, not in 30 s.
   invalidarUsuario(user.id);
 
-  // Substitui o conjunto anterior: os códigos mostrados agora são os únicos que valem.
+  // Replace the previous set: only the codes shown now are valid.
   const admin = createAdminClient();
-  const { error: delErr } = await admin.from("user_recovery_codes").delete().eq("user_id", user.id);
-  const { error: insertErr } = delErr
-    ? { error: delErr }
+  const { error: deleteError } = await admin.from("user_recovery_codes").delete().eq("user_id", user.id);
+  const { error: insertErr } = deleteError
+    ? { error: deleteError }
     : await admin.from("user_recovery_codes").insert(rows);
   if (insertErr) {
-    // O fator já foi verificado. Repetir a confirmação grava os códigos (a sessão
-    // está em aal2 agora); mostrar códigos que não foram gravados seria pior.
+    // The factor is already verified. Confirming again saves the codes (the session
+    // is now aal2); showing unsaved codes would be worse.
     logger.error("[mfa-confirmacao] não gravou os códigos de recuperação", {
       factor_id: factorId,
       error: insertErr.message,

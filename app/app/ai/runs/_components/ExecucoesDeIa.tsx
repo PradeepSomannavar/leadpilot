@@ -2,7 +2,7 @@
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
-/** A tela de execuções de IA. */
+/** The AI runs page. */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -14,19 +14,19 @@ import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
 import { RoteamentoResultados } from "./RoteamentoResultados";
 
 /**
- * O MESMO formato da tela de Uso — as duas leem `llm_calls.cost_cents`, que é
- * centavo de DÓLAR (`pricing.ts` cota o provedor em USD).
+ * SAME format as the Usage page: both read `llm_calls.cost_cents`, in
+ * US CENTS (`pricing.ts` quotes the provider in USD).
  */
 const usd = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "USD",
-  // 6 casas porque uma execução isolada custa fração de centavo, e arredondar
-  // mostraria "US$ 0,00" — o zero que não é zero.
+  // Use 6 digits because an individual run costs a fraction of a cent, and rounding
+  // would display "US$ 0,00": an apparent zero that is not zero.
   minimumFractionDigits: 2,
   maximumFractionDigits: 6,
 });
 
-interface Execucao {
+interface Run {
   id: string;
   purpose: string;
   pontoRotulo: string;
@@ -47,70 +47,70 @@ interface Execucao {
   created_at: string;
 }
 
-interface Resumo {
+interface Summary {
   total: number;
   erros: number;
   porCodigo: Array<{ codigo: string; quantas: number; oQueFazer: string | null }>;
 }
 
 export function ExecucoesDeIa() {
-  const tagDoIdioma = useTagDeIdioma();
+  const languageTag = useTagDeIdioma();
   const t = useT();
-  const [execucoes, setExecucoes] = useState<Execucao[] | null>(null);
-  const [resumo, setResumo] = useState<Resumo | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [soErros, setSoErros] = useState(false);
-  // O provedor mora na URL, e não em estado: é por ela que o cartão do Jev
-  // traz a pessoa já filtrada ("Ver as decisões do Jev").
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  const [runSummary, setSummary] = useState<Summary | null>(null);
+  const [viewError, setViewError] = useState<string | null>(null);
+  const [onlyErrors, setOnlyErrors] = useState(false);
+  // The provider lives in the URL, not in state, so the Jev card can send
+  // people here with the filter already applied ("Ver as decisões do Jev").
   const router = useRouter();
   const pathname = usePathname();
-  const parametros = useSearchParams();
-  const provider = parametros.get("provider");
-  const abaRoteamento = parametros.get("tab") === "roteamento";
-  const soOJev = provider === PROVEDOR_DO_JEV;
+  const parameters = useSearchParams();
+  const provider = parameters.get("provider");
+  const routingTab = parameters.get("tab") === "roteamento";
+  const onlyJev = provider === PROVEDOR_DO_JEV;
 
-  const carregar = useCallback(async () => {
-    // Mesmo tratamento do painel de provedores, e pela mesma razão medida lá:
+  const load = useCallback(async () => {
+    // Same handling as the provider dashboard, for the same measured reason:
     try {
-      const busca = new URLSearchParams();
-      if (soErros) busca.set("status", "erro");
-      if (provider) busca.set("provider", provider);
-      const res = await fetch(`/api/v1/ai/runs${busca.toString() ? `?${busca}` : ""}`);
-      const texto = await res.text();
-      let json: { data?: { execucoes: Execucao[]; resumo: Resumo }; error?: { message?: string } };
+      const fetching = new URLSearchParams();
+      if (onlyErrors) fetching.set("status", "erro");
+      if (provider) fetching.set("provider", provider);
+      const res = await fetch(`/api/v1/ai/runs${fetching.toString() ? `?${fetching}` : ""}`);
+      const detailText = await res.text();
+      let json: { data?: { execucoes: Run[]; resumo: Summary }; error?: { message?: string } };
       try {
-        json = JSON.parse(texto);
+        json = JSON.parse(detailText);
       } catch {
-        setErro(`${t("unexpected response from the server")} (${res.status}): ${texto.slice(0, 200)}`);
+        setViewError(`${t("unexpected response from the server")} (${res.status}): ${detailText.slice(0, 200)}`);
         return;
       }
       if (!res.ok) {
-        setErro(
+        setViewError(
           json?.error?.message ? t(json.error.message) : `${t("couldn't load")} (${res.status})`,
         );
         return;
       }
-      setErro(null);
-      setExecucoes(json.data!.execucoes);
-      setResumo(json.data!.resumo);
+      setViewError(null);
+      setRuns(json.data!.execucoes);
+      setSummary(json.data!.resumo);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : t("couldn't reach the server"));
+      setViewError(e instanceof Error ? e.message : t("couldn't reach the server"));
     }
-  }, [soErros, provider, t]);
+  }, [onlyErrors, provider, t]);
 
   useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  if (abaRoteamento) return <RoteamentoResultados />;
+  if (routingTab) return <RoteamentoResultados />;
 
-  if (erro) {
+  if (viewError) {
     return (
       <div className="p-6">
         <Card className="border-destructive/40 p-6">
           <h2 className="font-medium">{t("Couldn't load the runs")}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{erro}</p>
-          <Button className="mt-4" variant="outline" onClick={() => void carregar()}>
+          <p className="mt-2 text-sm text-muted-foreground">{viewError}</p>
+          <Button className="mt-4" variant="outline" onClick={() => void load()}>
             {t("Try again")}
           </Button>
         </Card>
@@ -118,7 +118,7 @@ export function ExecucoesDeIa() {
     );
   }
 
-  if (!execucoes || !resumo) {
+  if (!runs || !runSummary) {
     return <div className="p-6 text-sm text-muted-foreground">{t("Loading…")}</div>;
   }
 
@@ -134,22 +134,22 @@ export function ExecucoesDeIa() {
         </p>
       </header>
 
-      {/* O resumo responde "está tudo bem?" antes da lista. */}
+      {/* The summary answers "is everything working?" before showing the list. */}
       <Card className="mb-6 p-4" data-testid="resumo">
-        {resumo.erros === 0 ? (
+        {runSummary.erros === 0 ? (
           <p className="text-sm">
             <span className="font-medium text-emerald-600 dark:text-emerald-500">
               {t("No failures")}
             </span>{" "}
-            {t("in the last")} {resumo.total} {t("runs.")}
+            {t("in the last")} {runSummary.total} {t("runs.")}
           </p>
         ) : (
           <div>
             <p className="text-sm font-medium text-destructive" data-testid="tem-falhas">
-              {resumo.erros} {t("of")} {resumo.total} {t("runs failed.")}
+              {runSummary.erros} {t("of")} {runSummary.total} {t("runs failed.")}
             </p>
             <ul className="mt-3 space-y-2">
-              {resumo.porCodigo.map((c) => (
+              {runSummary.porCodigo.map((c) => (
                 <li key={c.codigo} className="text-sm">
                   <Badge variant="outline" className="mr-2 font-mono text-xs">
                     {c.quantas}×
@@ -165,39 +165,39 @@ export function ExecucoesDeIa() {
       <div className="mb-3 flex flex-wrap gap-2">
         <Button
           size="sm"
-          variant={soErros ? "default" : "outline"}
-          onClick={() => setSoErros((v) => !v)}
+          variant={onlyErrors ? "default" : "outline"}
+          onClick={() => setOnlyErrors((v) => !v)}
           data-testid="filtro-erros"
         >
-          {soErros ? t("Showing only failures") : t("View only failures")}
+          {onlyErrors ? t("Showing only failures") : t("View only failures")}
         </Button>
-        {/* Só onde o Jev existe: numa instalação sem ele, o filtro seria ruído. */}
-        {(soOJev || execucoes.some((e) => e.provider === PROVEDOR_DO_JEV)) && (
+        {/* Only where Jev exists: in an installation without it, the filter would be noise. */}
+        {(onlyJev || runs.some((e) => e.provider === PROVEDOR_DO_JEV)) && (
           <Button
             size="sm"
-            variant={soOJev ? "default" : "outline"}
-            aria-pressed={soOJev}
+            variant={onlyJev ? "default" : "outline"}
+            aria-pressed={onlyJev}
             onClick={() =>
-              router.replace(soOJev ? pathname : `${pathname}?provider=${PROVEDOR_DO_JEV}`)
+              router.replace(onlyJev ? pathname : `${pathname}?provider=${PROVEDOR_DO_JEV}`)
             }
             data-testid="filtro-jev"
           >
-            {soOJev ? t("Showing only Jev") : t("Only Jev")}
+            {onlyJev ? t("Showing only Jev") : t("Only Jev")}
           </Button>
         )}
       </div>
 
-      {execucoes.length === 0 ? (
+      {runs.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground" data-testid="lista-vazia">
-          {soErros
+          {onlyErrors
             ? t("No failures logged.")
-            : soOJev
+            : onlyJev
               ? t("Jev hasn’t measured any messages yet.")
               : t("No runs yet. As soon as the agent helps someone, it will appear here.")}
         </Card>
       ) : (
         <div className="space-y-2">
-          {execucoes.map((e) => (
+          {runs.map((e) => (
             <Card
               key={e.id}
               className={e.status === "erro" ? "border-destructive/40 p-4" : "p-4"}
@@ -219,19 +219,19 @@ export function ExecucoesDeIa() {
 
               {e.status === "erro" ? (
                 <div className="mt-2 space-y-2 text-sm">
-                  {/* 1º: o que o CLIENTE viu. */}
+                  {/* 1º: what the CUSTOMER saw. */}
                   {e.consequencia && (
                     <p data-testid="consequencia">
                       <span className="font-medium">{t("What happened:")}</span> {t(e.consequencia)}
                     </p>
                   )}
-                  {/* 2º: o que fazer. */}
+                  {/* 2º: what to do. */}
                   {e.oQueFazer && (
                     <p className="text-muted-foreground" data-testid="o-que-fazer">
                       <span className="font-medium">{t("What to do:")}</span> {t(e.oQueFazer)}
                     </p>
                   )}
-                  {/* 3º: só então, o texto cru — para quem for investigar. */}
+                  {/* 3º: only then, the raw text for anyone investigating. */}
                   {e.error_message && (
                     <details className="text-xs text-muted-foreground">
                       <summary className="cursor-pointer">{t("Provider's technical message")}</summary>
@@ -246,17 +246,17 @@ export function ExecucoesDeIa() {
                 <p className="mt-2 text-xs text-muted-foreground">
                   {e.input_tokens + e.output_tokens} {t("tokens")}
                   {e.latency_ms !== null ? ` · ${e.latency_ms} ms` : ""}
-                  {/* `cost_cents` está em CENTAVOS: dividir por 100 dá REAIS, e o
-                      rótulo dizia "centavos" — uma execução de 25 centavos
-                      aparecia como "0.2500 centavos", 100× menor que o mesmo
-                      evento na tela de Uso, sem nenhuma das duas dizer qual
-                      estava certa. Aqui vale o mesmo formato de lá: reais. */}
+                  {/* `cost_cents` is in CENTS: dividing by 100 gives REAIS, but the
+                      label said "centavos": a run costing 25 cents
+                      appeared as "0.2500 centavos", 100× less than the same
+                      event on the Usage page, with neither page explaining which
+                      was right. Use the Usage page format here too: reais. */}
                   {e.cost_cents !== null ? ` · ${usd.format(e.cost_cents / 100)}` : ""}
                 </p>
               )}
 
               <p className="mt-2 text-xs text-muted-foreground">
-                {new Date(e.created_at).toLocaleString(tagDoIdioma)}
+                {new Date(e.created_at).toLocaleString(languageTag)}
                 {e.porQueEsteModelo ? ` · ${t(e.porQueEsteModelo)}` : ""}
               </p>
             </Card>

@@ -15,7 +15,7 @@ import { PainelDeConfiguracao } from "./_form";
 export const metadata = { title: "Installation configuration" };
 export const dynamic = "force-dynamic";
 
-/** A ordem dos grupos é a ordem em que a instalação DÓI, não a alfabética. */
+/** Group order reflects how urgently the installation needs attention, not alphabetical order. */
 const ORDEM: readonly {
   grupo: GrupoDaInstalacao;
   titulo: string;
@@ -47,8 +47,8 @@ const ORDEM: readonly {
     grupo: "ia",
     titulo: "Artificial intelligence",
     resumo: "How automated support works.",
-    // A IA com que as empresas NOVAS nascem (migration 9096) é uma coluna de
-    // `platform_settings`, e quem a grava é Recursos opcionais — mas é aqui …
+    // The AI configuration NEW companies start with (migration 9096) is a
+    // `platform_settings` column, written by Optional features — but displayed here …
     ponteiro: {
       href: "/admin/sistema#molde-de-ia",
       texto: "The AI new companies start with is chosen in Optional features →",
@@ -63,12 +63,12 @@ export interface LinhaDaTela {
 
 export default async function Page() {
   const usuario = await loadAuthUser();
-  // Gate local redundante com o layout de `(protected)`, de propósito:
+  // Local gate intentionally duplicates the `(protected)` layout:
   if (!usuario?.is_platform_admin) notFound();
   const idioma = normalizarIdioma(usuario.locale);
 
-  // Uma ida ao banco por chave, em paralelo. Sem cache de propósito — ver o
-  // cabeçalho de `lib/instalacao/config.ts`:
+  // One database read per key, in parallel. Intentionally uncached — see the
+  // header of `lib/instalacao/config.ts`:
   const daTela = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
   const linhas: LinhaDaTela[] = await Promise.all(

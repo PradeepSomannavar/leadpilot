@@ -1,7 +1,7 @@
 ---
 impacto: nada_mudou
 secao: corrigido
-titulo: No Instagram e no Facebook, o Inbox não oferece mais o botão de gravar áudio
+titulo: The inbox no longer offers an audio recording button for Instagram or Facebook
 ---
 
-O botão de microfone da caixa de resposta aparecia em toda conversa, inclusive nas de Instagram e Facebook. Ali o áudio gravado sai num formato que a Meta não aceita em mensagem direta, então a gravação subia e a mensagem terminava como falhada. Agora, nas conversas desses canais, o microfone não aparece e o lugar dele fica com o botão de enviar texto. Anexar um arquivo de áudio pelo "+" continua disponível. Nos números de WhatsApp nada muda.
+The reply box showed a microphone button in every conversation, including Instagram and Facebook. Meta does not accept the recording format in direct messages, so the recording uploaded but the message ended up failing. In conversations on those channels, the send-text button now replaces the microphone. You can still attach an audio file using "+". WhatsApp numbers are unaffected.

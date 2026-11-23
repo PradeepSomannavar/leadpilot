@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/plataformas-de-anuncio/google/connect — começa a conexão da
- * organização com o Google Ads.
+ * GET /api/v1/plataformas-de-anuncio/google/connect — starts connecting the
+ * organization to Google Ads.
  */
 import { randomBytes } from "node:crypto";
 
@@ -20,9 +20,9 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-function voltarComErro(codigo: string, req: NextRequest): NextResponse {
+function redirectWithError(resultCode: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/settings/conversoes?erro=${codigo}`, base)), req);
+  return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/settings/conversoes?erro=${resultCode}`, base)), req);
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -30,24 +30,24 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (supportDenied) return supportDenied;
   const requestId = req.headers.get("x-request-id") ?? undefined;
 
-  const autorizado = await requireRole("admin", { requestId, resource: "ad_platform_connections" });
-  if (!autorizado.ok) return autorizado.response;
-  const { user, org } = autorizado;
+  const authorization = await requireRole("admin", { requestId, resource: "ad_platform_connections" });
+  if (!authorization.ok) return authorization.response;
+  const { user, org } = authorization;
 
-  const escolha = z
+  const selection = z
     .enum(["google_ads", "data_manager"])
     .safeParse(new URL(req.url).searchParams.get("api") ?? "data_manager");
-  if (!escolha.success) return voltarComErro("estado_invalido", req);
-  const api = escolha.data;
+  if (!selection.success) return redirectWithError("estado_invalido", req);
+  const api = selection.data;
   const app = configuracaoDoGoogleAds(api);
   if (!app) {
-    // Não audita: não houve tentativa de conectar nada, e a instalação sem
-    // chave não é um evento da organização — mesma régua do irmão da Agenda.
-    return voltarComErro("google_ads_nao_configurado", req);
+    // No audit: no connection was attempted, and an installation without a
+    // key is not an organization event, just as in the Calendar counterpart.
+    return redirectWithError("google_ads_nao_configurado", req);
   }
 
-  // O nonce nasce aqui porque é usado duas vezes: dentro do `state` e na
-  // assinatura do cookie de vínculo — o par que o callback confere.
+  // Generate the nonce here because it is used twice: in `state` and in the
+  // binding cookie signature. The callback checks the pair.
   const nonce = randomBytes(16).toString("base64url");
 
   let state: string;
@@ -57,21 +57,21 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       { segredo: env.INTERNAL_SECRET, agora: new Date(), nonce },
     );
   } catch {
-    return voltarComErro("estado_invalido", req);
+    return redirectWithError("estado_invalido", req);
   }
 
-  // Com developer token, a mesma autorização libera criar ações de conversão e
-  // ler campanhas pela API do Google Ads (0436).
-  const incluirGoogleAds = Boolean(env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim());
-  const resposta = comIdDaRequisicao(NextResponse.redirect(montarUrlDeConsentimento(app, { state, api, incluirGoogleAds })), requestId);
-  // `lax` e `cookieSecure()` pelos mesmos motivos do connect da Agenda: strict
-  // não viaja na volta do Google, e `secure:
-  resposta.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
+  // With a developer token, the same authorization allows creating conversion actions and
+  // reading campaigns via the Google Ads API (0436).
+  const includeGoogleAds = Boolean(env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim());
+  const resultResponse = comIdDaRequisicao(NextResponse.redirect(montarUrlDeConsentimento(app, { state, api, incluirGoogleAds: includeGoogleAds })), requestId);
+  // `lax` and `cookieSecure()` for the same reasons as the Calendar connect route: strict
+  // cookies are not sent on the return from Google, and `secure:
+  resultResponse.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
     path: CAMINHO_DO_CALLBACK,
     maxAge: VALIDADE_DO_VINCULO_S,
   });
-  return resposta;
+  return resultResponse;
 }

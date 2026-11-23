@@ -22,15 +22,15 @@ import { DELETE, GET, PATCH } from "./route";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const ROLE_RANK: Record<string, number> = { viewer: 1, agent: 2, manager: 3, admin: 4 };
 
-interface MundoOpts {
+interface TestWorldOptions {
   papel?: keyof typeof ROLE_RANK;
   copiaAtiva?: Record<string, unknown> | null;
   maiorVersao?: number | null;
 }
 
-function montarMundo(opts: MundoOpts = {}) {
-  const papel = opts.papel ?? "manager";
-  const rank = ROLE_RANK[papel] ?? 0;
+function setUpTestWorld(opts: TestWorldOptions = {}) {
+  const role = opts.papel ?? "manager";
+  const rank = ROLE_RANK[role] ?? 0;
   mocks.requireRole.mockImplementation(async (minRole: keyof typeof ROLE_RANK) => {
     const minRank = ROLE_RANK[minRole] ?? 0;
     return rank < minRank
@@ -39,38 +39,38 @@ function montarMundo(opts: MundoOpts = {}) {
   });
   mocks.requireSupportWrite.mockResolvedValue(null);
 
-  let atualizado: Record<string, unknown> | undefined;
+  let updated: Record<string, unknown> | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const cadeia: any = {};
-  cadeia.select = () => cadeia;
-  cadeia.eq = () => cadeia;
-  cadeia.order = () => {
-    cadeia.ordenou = true;
-    return cadeia;
+  const chain: any = {};
+  chain.select = () => chain;
+  chain.eq = () => chain;
+  chain.order = () => {
+    chain.ordenou = true;
+    return chain;
   };
-  cadeia.limit = () => cadeia;
-  cadeia.maybeSingle = async () => {
-    if (cadeia.ordenou) {
-      cadeia.ordenou = false;
+  chain.limit = () => chain;
+  chain.maybeSingle = async () => {
+    if (chain.ordenou) {
+      chain.ordenou = false;
       return { data: opts.maiorVersao == null ? null : { version: opts.maiorVersao }, error: null };
     }
     return { data: opts.copiaAtiva ?? null, error: null };
   };
-  cadeia.update = (payload: Record<string, unknown>) => {
-    atualizado = payload;
+  chain.update = (payload: Record<string, unknown>) => {
+    updated = payload;
     return { eq: () => ({ eq: () => Promise.resolve({ error: null }) }) };
   };
 
-  const admin = { from: vi.fn(() => cadeia) };
+  const admin = { from: vi.fn(() => chain) };
   mocks.createAdminClient.mockReturnValue(admin);
 
-  return { atualizado: () => atualizado };
+  return { atualizado: () => updated };
 }
 
 const ctx = (slug: string) => ({ params: Promise.resolve({ slug }) });
-const corpo = (res: Response) => res.json() as Promise<{ data?: Record<string, unknown>; error?: { message?: string } }>;
+const requestBody = (res: Response) => res.json() as Promise<{ data?: Record<string, unknown>; error?: { message?: string } }>;
 
-const COPIA = {
+const COPY = {
   id: "copia-1",
   slug: "ecommerce",
   nome: "E-commerce nosso",
@@ -80,7 +80,7 @@ const COPIA = {
   section_order: ["summary"],
 };
 
-function patchValido() {
+function validPatch() {
   return new Request("http://x", {
     method: "PATCH",
     body: JSON.stringify({
@@ -95,15 +95,15 @@ function patchValido() {
 describe("GET /api/v1/settings/proposal-templates/[slug]", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("slug da plataforma sem cópia → origem plataforma e as seções do código", async () => {
-    montarMundo({ papel: "viewer", copiaAtiva: null });
+  it("platform slug with no copy → platform origin and the sections from code", async () => {
+    setUpTestWorld({ papel: "viewer", copiaAtiva: null });
     const res = await GET(new Request("http://x") as never, ctx("ecommerce"));
     expect(res.status).toBe(200);
-    expect(await corpo(res)).toMatchObject({ data: { origem: "plataforma" } });
+    expect(await requestBody(res)).toMatchObject({ data: { origem: "plataforma" } });
   });
 
-  it("slug inexistente → 404", async () => {
-    montarMundo({ papel: "viewer", copiaAtiva: null });
+  it("unknown slug → 404", async () => {
+    setUpTestWorld({ papel: "viewer", copiaAtiva: null });
     const res = await GET(new Request("http://x") as never, ctx("nao_existe"));
     expect(res.status).toBe(404);
   });
@@ -112,22 +112,22 @@ describe("GET /api/v1/settings/proposal-templates/[slug]", () => {
 describe("PATCH /api/v1/settings/proposal-templates/[slug]", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("sem cópia ativa → 409", async () => {
-    const mundo = montarMundo({ copiaAtiva: null });
-    const res = await PATCH(patchValido() as never, ctx("ecommerce"));
+  it("no active copy → 409", async () => {
+    const testWorld = setUpTestWorld({ copiaAtiva: null });
+    const res = await PATCH(validPatch() as never, ctx("ecommerce"));
     expect(res.status).toBe(409);
-    expect(mundo.atualizado()).toBeUndefined();
+    expect(testWorld.atualizado()).toBeUndefined();
   });
 
-  it("válido → update com version = maior + 1 e nome aparado", async () => {
-    const mundo = montarMundo({ copiaAtiva: COPIA, maiorVersao: 4 });
-    const res = await PATCH(patchValido() as never, ctx("ecommerce"));
+  it("valid input → update with version = max + 1 and trimmed name", async () => {
+    const testWorld = setUpTestWorld({ copiaAtiva: COPY, maiorVersao: 4 });
+    const res = await PATCH(validPatch() as never, ctx("ecommerce"));
     expect(res.status).toBe(200);
-    expect(mundo.atualizado()).toMatchObject({ version: 5, nome: "E-commerce nosso" });
+    expect(testWorld.atualizado()).toMatchObject({ version: 5, nome: "E-commerce nosso" });
   });
 
-  it("com {{ sem fechar → 422 e nenhum update", async () => {
-    const mundo = montarMundo({ copiaAtiva: COPIA });
+  it("an unclosed {{ → 422 and no update", async () => {
+    const testWorld = setUpTestWorld({ copiaAtiva: COPY });
     const req = new Request("http://x", {
       method: "PATCH",
       body: JSON.stringify({
@@ -139,12 +139,12 @@ describe("PATCH /api/v1/settings/proposal-templates/[slug]", () => {
     });
     const res = await PATCH(req as never, ctx("ecommerce"));
     expect(res.status).toBe(422);
-    expect(mundo.atualizado()).toBeUndefined();
+    expect(testWorld.atualizado()).toBeUndefined();
   });
 
-  it("como agent → 403", async () => {
-    montarMundo({ papel: "agent", copiaAtiva: COPIA });
-    const res = await PATCH(patchValido() as never, ctx("ecommerce"));
+  it("as agent → 403", async () => {
+    setUpTestWorld({ papel: "agent", copiaAtiva: COPY });
+    const res = await PATCH(validPatch() as never, ctx("ecommerce"));
     expect(res.status).toBe(403);
   });
 });
@@ -152,16 +152,16 @@ describe("PATCH /api/v1/settings/proposal-templates/[slug]", () => {
 describe("DELETE /api/v1/settings/proposal-templates/[slug]", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("como agent → 403", async () => {
-    montarMundo({ papel: "agent", copiaAtiva: COPIA });
+  it("as agent → 403", async () => {
+    setUpTestWorld({ papel: "agent", copiaAtiva: COPY });
     const res = await DELETE(new Request("http://x") as never, ctx("ecommerce"));
     expect(res.status).toBe(403);
   });
 
-  it("desativa a cópia com is_active: false", async () => {
-    const mundo = montarMundo({ copiaAtiva: COPIA });
+  it("deactivates the copy with is_active: false", async () => {
+    const testWorld = setUpTestWorld({ copiaAtiva: COPY });
     const res = await DELETE(new Request("http://x") as never, ctx("ecommerce"));
     expect(res.status).toBe(200);
-    expect(mundo.atualizado()).toMatchObject({ is_active: false });
+    expect(testWorld.atualizado()).toMatchObject({ is_active: false });
   });
 });

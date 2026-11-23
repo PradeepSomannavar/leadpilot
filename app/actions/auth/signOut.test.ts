@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
 
-type ClienteDoServidor = Awaited<ReturnType<typeof createClient>>;
-type LinhaApagada = Pick<Database["public"]["Tables"]["push_subscriptions"]["Row"], "organization_id">;
-type RespostaDoDelete = { data: LinhaApagada[] | null; error: { message: string } | null };
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+type DeletedRow = Pick<Database["public"]["Tables"]["push_subscriptions"]["Row"], "organization_id">;
+type DeleteResponse = { data: DeletedRow[] | null; error: { message: string } | null };
 
-const ordem: string[] = [];
+const order: string[] = [];
 const m = vi.hoisted(() => ({
   audit: vi.fn(),
   auditForOrganizations: vi.fn(),
@@ -17,8 +17,8 @@ const m = vi.hoisted(() => ({
   deleteCookie: vi.fn(),
   filtros: [] as Array<[string, unknown]>,
   resposta: { data: [], error: null } as { data: unknown; error: { message: string } | null },
-  signOut: vi.fn<ClienteDoServidor["auth"]["signOut"]>(),
-  getUser: vi.fn<ClienteDoServidor["auth"]["getUser"]>(),
+  signOut: vi.fn<ServerClient["auth"]["signOut"]>(),
+  getUser: vi.fn<ServerClient["auth"]["getUser"]>(),
 }));
 const { signOut, getUser } = m;
 
@@ -42,16 +42,16 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      m.filtros.push(["tabela", tabela]);
+    from: (table: string) => {
+      m.filtros.push(["tabela", table]);
       const q = {
         delete: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          m.filtros.push([coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          m.filtros.push([column, value]);
           return q;
         },
         select: async () => {
-          ordem.push("apagou");
+          order.push("apagou");
           return m.resposta;
         },
       };
@@ -62,37 +62,37 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { signOut as sair } from "./signOut";
 
-function responderDelete(r: RespostaDoDelete): void {
+function responderDelete(r: DeleteResponse): void {
   m.resposta = r;
 }
 
 beforeEach(() => {
-  ordem.length = 0;
+  order.length = 0;
   m.filtros.length = 0;
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: ana }, error: null });
   signOut.mockImplementation(async () => {
-    ordem.push("signOut");
+    order.push("signOut");
     return { error: null };
   });
   responderDelete({ data: [], error: null });
 });
 
-describe("signOut (Sair)", () => {
-  it("premissa: no auth-js instalado, signOut() sem scope é global", () => {
-    // Se o padrão virar `local`, "Sair" deixa os outros aparelhos logados e
-    // apagar as inscrições de todos passa a ser largo demais — reveja o conserto.
+describe("signOut (Log out)", () => {
+  it("premise: in the installed auth-js version, signOut() with no scope is global", () => {
+    // If the default becomes `local`, "Log out" keeps other devices signed in.
+    // Deleting their subscriptions would then be too broad; revisit the fix.
     expect(GoTrueClient.prototype.signOut.toString()).toMatch(/scope:\s*["']global["']/);
   });
 
-  it("apaga TODAS as inscrições da pessoa antes de encerrar a sessão, sem mudar o scope", async () => {
+  it("deletes ALL user subscriptions before signing out without changing the scope", async () => {
     responderDelete({
       data: [{ organization_id: "org-a" }, { organization_id: "org-b" }, { organization_id: "org-a" }],
       error: null,
     });
     await sair();
-    expect(ordem).toEqual(["apagou", "signOut"]);
-    // Só `user_id`: nenhum filtro por endpoint, que restringiria ao aparelho que saiu.
+    expect(order).toEqual(["apagou", "signOut"]);
+    // Only `user_id`: filtering by endpoint would restrict this to the device that signed out.
     expect(m.filtros).toEqual([
       ["tabela", "push_subscriptions"],
       ["user_id", "u-ana"],
@@ -112,7 +112,7 @@ describe("signOut (Sair)", () => {
     );
   });
 
-  it("falha ao apagar → registra e sai do mesmo jeito", async () => {
+  it("logs a deletion failure and still signs out", async () => {
     responderDelete({ data: null, error: { message: "fora" } });
     await sair();
     expect(m.warn).toHaveBeenCalledWith("push_subscriptions_signout_global_failed", expect.anything());
@@ -120,7 +120,7 @@ describe("signOut (Sair)", () => {
     expect(m.redirect).toHaveBeenCalledWith("/login");
   });
 
-  it("sem sessão → não apaga nada e vai para o login", async () => {
+  it("without a session, deletes nothing and redirects to login", async () => {
     getUser.mockResolvedValue({ data: { user: null }, error: new AuthSessionMissingError() });
     await sair();
     expect(m.filtros).toEqual([]);

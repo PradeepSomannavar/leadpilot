@@ -34,55 +34,55 @@ interface Props {
   agentes: AgenteQueUsa[];
 }
 
-export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
+export function AcervoClient({ initialSources, initialChave: initialKey, agentes: agentList }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const [novoAberto, setNovoAberto] = useState(false);
+  const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
 
   const { data: sources } = useKnowledgeSources({ initialData: initialSources });
-  const { data: chave } = useEstadoDaChave(initialChave);
+  const { data: sourceCacheKey } = useEstadoDaChave(initialKey);
   const reindex = useReindexSource();
   const reindexAll = useReindexAll();
-  const arquivar = useArquivarSource();
+  const archive = useArquivarSource();
 
-  const recarregar = useCallback(() => {
+  const reload = useCallback(() => {
     qc.invalidateQueries({ queryKey: sourcesQueryKey() });
     qc.invalidateQueries({ queryKey: chaveQueryKey() });
   }, [qc]);
 
-  // Pelo hook compartilhado: `.channel()` cru assina como ANÔNIMO (o cookie de
-  // sessão é httpOnly) — recebe "ok" e nunca entrega.
+  // Use the shared hook: bare `.channel()` subscribes as ANONYMOUS (the session cookie
+  // is httpOnly), gets "ok", and never delivers.
   useRealtimeChannel({
     name: "acervo-de-conhecimento",
     postgresChanges: { event: "*", schema: "public", table: "ai_knowledge_sources" },
-    onChange: recarregar,
+    onChange: reload,
   });
 
-  const lista = (sources ?? []).filter((s) => s.status !== "archived");
-  const arquivados = (sources ?? []).filter((s) => s.status === "archived");
-  const estado = chave ?? initialChave;
+  const list = (sources ?? []).filter((s) => s.status !== "archived");
+  const archived = (sources ?? []).filter((s) => s.status === "archived");
+  const currentState = sourceCacheKey ?? initialKey;
 
-  function usadoPor(sourceId: string): string[] {
-    return agentes.filter((a) => a.materiais.includes(sourceId)).map((a) => a.nome);
+  function usedBy(sourceId: string): string[] {
+    return agentList.filter((a) => a.materiais.includes(sourceId)).map((a) => a.nome);
   }
 
   return (
     <div className="space-y-5">
-      <ChaveDeConhecimento estado={estado} onChaveCadastrada={recarregar} />
-      <StatusDaBase materiais={lista} podeIndexar={estado.pode_indexar} />
+      <ChaveDeConhecimento estado={currentState} onChaveCadastrada={reload} />
+      <StatusDaBase materiais={list} podeIndexar={currentState.pode_indexar} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-muted">
-          {lista.length === 0
+          {list.length === 0
             ? t("No material yet.")
-            : `${lista.length} ${lista.length === 1 ? t("material") : t("materials")} ${t("in the library.")}`}
+            : `${list.length} ${list.length === 1 ? t("material") : t("materials")} ${t("in the library.")}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {lista.length > 0 ? (
+          {list.length > 0 ? (
             <Button
               variant="outline"
               onClick={() => reindexAll.mutate()}
-              disabled={reindexAll.isPending || !estado.pode_indexar}
+              disabled={reindexAll.isPending || !currentState.pode_indexar}
               data-testid="acervo-reindexar-tudo"
             >
               <RefreshCw
@@ -92,7 +92,7 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
               {reindexAll.isPending ? t("Preparing…") : t("Prepare everything again")}
             </Button>
           ) : null}
-          <Button onClick={() => setNovoAberto(true)} data-testid="acervo-adicionar">
+          <Button onClick={() => setIsNewDialogOpen(true)} data-testid="acervo-adicionar">
             <Plus className="mr-2 h-4 w-4" aria-hidden />
             {t("Add material")}
           </Button>
@@ -100,13 +100,13 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
       </div>
 
       <NovoMaterialDialog
-        aberto={novoAberto}
-        onFechar={() => setNovoAberto(false)}
-        onCriado={recarregar}
-        podeIndexar={estado.pode_indexar}
+        aberto={isNewDialogOpen}
+        onFechar={() => setIsNewDialogOpen(false)}
+        onCriado={reload}
+        podeIndexar={currentState.pode_indexar}
       />
 
-      {lista.length === 0 ? (
+      {list.length === 0 ? (
         <div
           className="rounded-lg border border-dashed border-border p-8 text-center"
           data-testid="acervo-vazio"
@@ -120,29 +120,29 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {/* Cada cartão LINKAR para a leitura do material: era o que faltava
-              para a equipe não precisar de um sistema externo para consultar o
-              que já está guardado aqui. */}
-          {lista.map((s) => (
+          {/* LINK every card to the material itself. This is what the team needed
+              to avoid using an external system to look up information
+              already stored here. */}
+          {list.map((s) => (
             <KnowledgeSourceCard
               key={s.id}
               source={s}
-              usadoPor={usadoPor(s.id)}
+              usadoPor={usedBy(s.id)}
               href={`/app/ai/knowledge/sources/${s.id}`}
               isReindexing={reindex.isPending && reindex.variables === s.id}
               onReindex={() => reindex.mutate(s.id)}
-              onArquivar={() => arquivar.mutate(s.id)}
-              onMudou={recarregar}
+              onArquivar={() => archive.mutate(s.id)}
+              onMudou={reload}
             />
           ))}
         </div>
       )}
 
-      {arquivados.length > 0 ? (
+      {archived.length > 0 ? (
         <details className="rounded-lg border border-border p-4" data-testid="acervo-arquivados">
           <summary className="cursor-pointer text-sm font-medium">
-            {arquivados.length}{" "}
-            {arquivados.length === 1 ? t("archived") : t("archived")}
+            {archived.length}{" "}
+            {archived.length === 1 ? t("archived") : t("archived")}
           </summary>
           <p className="mt-2 text-xs text-text-muted">
             {t(
@@ -150,7 +150,7 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
             )}
           </p>
           <ul className="mt-3 space-y-1 text-sm">
-            {arquivados.map((s) => (
+            {archived.map((s) => (
               <li key={s.id} className="text-text-muted">
                 {s.name}
               </li>

@@ -1,13 +1,13 @@
 ---
 impacto: capacidade_nova
 secao: adicionado
-titulo: Catálogo sincronizado pelo feed da revenda, como módulo opcional desligado de fábrica
+titulo: Sync the catalog from the reseller's feed with an optional module that is off by default
 ---
 
-Quem administra o servidor pode ligar, em Recursos opcionais, o módulo Catálogo sincronizado por feed. Ligado, a tela de Produtos de cada empresa ganha a seção Catálogo por feed: a pessoa cola o endereço do feed (JSON ou CSV) que o sistema de estoque da revenda publica, confere o que vai mudar e sincroniza. A partir daí, a cada 2 horas o servidor busca o feed, cria o produto novo, atualiza preço e estoque do que mudou e desativa o que saiu do feed, sem apagar nenhum produto. Um feed vazio, ou sem nenhum item reconhecível, não desativa nada.
+Server administrators can enable the Catálogo sincronizado por feed module under Recursos opcionais. Once enabled, each company's Products screen includes a Catálogo por feed section where users can paste the JSON or CSV feed URL published by the reseller's inventory system, preview the changes, and sync. From then on, the server fetches the feed every 2 hours, creates new products, updates changed prices and inventory, and deactivates products removed from the feed without deleting any products. An empty feed, or a feed with no recognizable items, deactivates nothing.
 
-A seção mostra a última leitura e o que ela fez. Quando a leitura falha três vezes seguidas, abre um aviso na Central, que some sozinho na primeira leitura que der certo.
+The section shows the last fetch and the changes it made. After three consecutive failures, an alert opens in the notification center and clears automatically on the next successful fetch.
 
-Desligado, que é o padrão, nada muda: a seção não aparece, a rota responde como inexistente e nenhum feed é buscado, nem o de uma empresa que tenha cadastrado o endereço antes de o módulo ser desligado. Nenhuma ação é pedida a quem opera a instalação.
+When the module is off, as it is by default, nothing changes: the section is hidden, the route responds as not found, and no feeds are fetched, even for companies that registered a feed URL before the module was disabled. Installation operators do not need to take any action.
 
-Crédito: @webtecnica, que escreveu a sincronização (#4179, issue #3587).
+Credit: @webtecnica, who implemented synchronization (#4179, issue #3587).

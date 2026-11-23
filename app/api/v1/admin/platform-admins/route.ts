@@ -72,11 +72,11 @@ export async function GET(_req: NextRequest) {
     allUserIds.map(async (uid) => {
       const { data, error } = await admin.auth.admin.getUserById(uid);
       if (error) {
-        // Só 404/user_not_found é "esse usuário não existe" — aí o grant é
-        // órfão (o Auth deletou o usuário, o grant não some sozinho) e a linha …
-        const naoExiste =
+        // Only 404/user_not_found means "this user does not exist". The grant
+        // is then orphaned (Auth deleted the user but the grant persists) and the row remains.
+        const userNotFound =
           error.status === 404 || error.code === "user_not_found";
-        if (!naoExiste) return { unavailable: error.message } as const;
+        if (!userNotFound) return { unavailable: error.message } as const;
         return null;
       }
       if (!data?.user) return null;
@@ -113,8 +113,8 @@ export async function GET(_req: NextRequest) {
     const revokedByUser = pa.revoked_by ? authMap.get(pa.revoked_by) : null;
 
     return {
-      // O front usa `id` como key do React. Como a PK da tabela é `user_id` e
-      // ele já é único por linha, serve de identidade sem inventar coluna.
+      // The frontend uses `id` as the React key. The table's primary key is
+      // `user_id`, already unique per row, so no new column is needed.
       id: pa.user_id,
       user_id: pa.user_id,
       user_email: targetUser?.email ?? null,
@@ -149,7 +149,7 @@ export async function GET(_req: NextRequest) {
 // T-04 enforcement: POST / PATCH / DELETE return 405 explicitly
 
 function methodNotAllowed(req: NextRequest) {
-  // #4107: o 405 também é resposta sob /api/ e leva o id da requisição.
+  // #4107: the 405 is also an /api/ response and carries the request ID.
   return comIdDaRequisicao(
     new Response(
       JSON.stringify({

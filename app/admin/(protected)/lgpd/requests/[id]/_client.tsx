@@ -28,8 +28,8 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
   const receivedAt = new Date(received_at);
   const now = new Date();
 
-  // O FIM do dia guardado é a âncora da barra e da contagem. Antes, as duas
-  // mediam até a meia-noite UTC do dia do prazo:
+  // The saved end of day anchors the bar and countdown. Previously, both
+  // measured to midnight UTC on the deadline date:
   const diasRestantes = diasAtePrazo(due_at, now);
 
   const elapsed = now.getTime() - receivedAt.getTime();

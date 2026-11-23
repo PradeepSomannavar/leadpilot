@@ -25,7 +25,7 @@ const MAX_ATTEMPTS = 3;
  * Verifies a TOTP code against the user's verified factor and (on success)
  * elevates the session to AAL2.
  */
-export async function verifyMfa(code: string, next?: string, confiar = false): Promise<VerifyMfaResult> {
+export async function verifyMfa(code: string, next?: string, trustBrowser = false): Promise<VerifyMfaResult> {
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
@@ -108,10 +108,10 @@ export async function verifyMfa(code: string, next?: string, confiar = false): P
     userAgent,
   });
 
-  // O código já foi provado e a sessão já é aal2: falhar em LEMBRAR o navegador
-  // não pode virar falha de login. Sem a linha, o próximo login só pede o código.
-  const lembrou =
-    confiar &&
+  // The code was verified and the session is already aal2: failing to REMEMBER
+  // the browser must not fail login. Without the row, the next login simply asks for the code.
+  const remembered =
+    trustBrowser &&
     (await confiarNesteDispositivo(user.id, totp.id, userAgent).then(
       () => true,
       (e: unknown) => {
@@ -122,7 +122,7 @@ export async function verifyMfa(code: string, next?: string, confiar = false): P
         return false;
       },
     ));
-  if (lembrou) {
+  if (remembered) {
     await audit({
       action: "auth.mfa_device_trusted",
       actorUserId: user.id,

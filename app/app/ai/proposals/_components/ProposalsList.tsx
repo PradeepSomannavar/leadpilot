@@ -19,7 +19,7 @@ import {
 import { Check, X } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-function quando(iso: string, locale: Locale): string {
+function dateTime(iso: string, locale: Locale): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return formatDistanceToNowStrict(d, { addSuffix: true, locale: locale });
@@ -29,7 +29,7 @@ export function ProposalsList({ canDecide }: { canDecide: boolean }) {
   const t = useT();
   const [tab, setTab] = useState<"pending" | "history">("pending");
   const { data, isLoading } = useProposals();
-  const decidir = useDecidirProposta();
+  const decide = useDecidirProposta();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -48,35 +48,35 @@ export function ProposalsList({ canDecide }: { canDecide: boolean }) {
           <Skeleton className="h-20 w-full" />
         </div>
       ) : tab === "pending" ? (
-        <Pendentes
+        <PendingItems
           itens={data?.pending ?? []}
           canDecide={canDecide}
-          pending={decidir.isPending}
-          onDecidir={(leadId, decision, seq) => decidir.mutate({ leadId, decision, seq })}
+          pending={decide.isPending}
+          onDecidir={(leadId, decision, seq) => decide.mutate({ leadId, decision, seq })}
         />
       ) : (
-        <Historico itens={data?.history ?? []} />
+        <History itens={data?.history ?? []} />
       )}
     </div>
   );
 }
 
-function Pendentes({
-  itens,
+function PendingItems({
+  itens: items,
   canDecide,
   pending,
-  onDecidir,
+  onDecidir: onDecide,
 }: {
   itens: PropostaPendente[];
   canDecide: boolean;
   pending: boolean;
   onDecidir: (leadId: string, decision: "approve" | "dismiss", seq: number) => void;
 }) {
-  const localeDaData = useLocaleDeData();
+  const dateLocale = useLocaleDeData();
   const t = useT();
-  if (itens.length === 0) {
+  if (items.length === 0) {
     return (
-      <Vazio
+      <EmptyState
         titulo={t("No proposals waiting for you")}
         detalhe={t(
           "When the assistant suggests a next step, it appears here — and disappears as soon as you decide.",
@@ -87,7 +87,7 @@ function Pendentes({
 
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
-      {itens.map((p) => (
+      {items.map((p) => (
         <li key={`${p.lead_id}-${p.seq}`} className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-sm font-medium">{p.lead_title}</span>
@@ -99,10 +99,10 @@ function Pendentes({
                 {p.stage_name}
               </Badge>
             )}
-            {/* Há quanto tempo espera é a informação que decide a ORDEM de quem
-                olha — por isso fica na linha do título, não escondida embaixo. */}
+            {/* How long it has been waiting determines the ORDER in which people
+                review it, so show it on the title line, not hidden below. */}
             <span className="text-xs text-muted-foreground">
-              {t("proposal")} {quando(p.proposed_at, localeDaData)}
+              {t("proposal")} {dateTime(p.proposed_at, dateLocale)}
             </span>
           </div>
 
@@ -112,7 +112,7 @@ function Pendentes({
             <Button
               size="sm"
               disabled={!canDecide || pending}
-              onClick={() => onDecidir(p.lead_id, "approve", p.seq)}
+              onClick={() => onDecide(p.lead_id, "approve", p.seq)}
               aria-label={`${t("Approve")}: ${p.next_action}`}
             >
               <Check size={14} aria-hidden />
@@ -122,7 +122,7 @@ function Pendentes({
               size="sm"
               variant="outline"
               disabled={!canDecide || pending}
-              onClick={() => onDecidir(p.lead_id, "dismiss", p.seq)}
+              onClick={() => onDecide(p.lead_id, "dismiss", p.seq)}
               aria-label={`${t("Ignore")}: ${p.next_action}`}
             >
               <X size={14} aria-hidden />
@@ -135,12 +135,12 @@ function Pendentes({
   );
 }
 
-function Historico({ itens }: { itens: DecisaoPassada[] }) {
-  const localeDaData = useLocaleDeData();
+function History({ itens: items }: { itens: DecisaoPassada[] }) {
+  const dateLocale = useLocaleDeData();
   const t = useT();
-  if (itens.length === 0) {
+  if (items.length === 0) {
     return (
-      <Vazio
+      <EmptyState
         titulo={t("No decision logged yet")}
         detalhe={t(
           "Approve and Ignore both leave a record. Once you make either decision, it appears here.",
@@ -151,18 +151,18 @@ function Historico({ itens }: { itens: DecisaoPassada[] }) {
 
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
-      {itens.map((d) => (
+      {items.map((d) => (
         <li key={d.activity_id} className="flex flex-col gap-1.5 p-4">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            {/* IGNORAR NÃO É "NADA ACONTECEU": ganha o mesmo destaque visual de
-                aprovar, porque a wave 4 existe exatamente para que a recusa
-                seja uma decisão registrada e não uma ausência. */}
+            {/* IGNORING IS NOT "NOTHING HAPPENED": give it the same visual weight as
+                approval, because wave 4 exists to make a rejection an explicit,
+                recorded decision rather than an omission. */}
             <Badge variant={d.decision === "approve" ? "success" : "secondary"}>
               {d.decision === "approve" ? t("Approved") : t("Ignored")}
             </Badge>
             <span className="text-sm font-medium">{d.lead_title}</span>
             <span className="text-xs text-muted-foreground">
-              {t("per")} {d.decided_by ?? "—"} · {quando(d.decided_at, localeDaData)}
+              {t("per")} {d.decided_by ?? "—"} · {dateTime(d.decided_at, dateLocale)}
             </span>
           </div>
           <p className="text-sm text-muted-foreground">{d.next_action}</p>
@@ -172,11 +172,11 @@ function Historico({ itens }: { itens: DecisaoPassada[] }) {
   );
 }
 
-function Vazio({ titulo, detalhe }: { titulo: string; detalhe: string }) {
+function EmptyState({ titulo: title, detalhe: detail }: { titulo: string; detalhe: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
-      <p className="text-sm font-medium">{titulo}</p>
-      <p className="max-w-md text-xs text-muted-foreground">{detalhe}</p>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="max-w-md text-xs text-muted-foreground">{detail}</p>
     </div>
   );
 }

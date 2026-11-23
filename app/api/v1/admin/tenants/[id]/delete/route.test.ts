@@ -40,7 +40,7 @@ import { POST } from "./route";
 
 const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const ctx = { params: Promise.resolve({ id: TENANT }) };
-const pedido = () =>
+const makeRequest = () =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}/delete`, {
     method: "POST",
     body: JSON.stringify({ confirmacao: "acme", motivo: "contrato encerrado pelo cliente" }),
@@ -59,34 +59,34 @@ beforeEach(() => {
 });
 
 describe("POST /admin/tenants/[id]/delete", () => {
-  it("suspensão por cobrança: 409 exclusao_com_cobranca_pendente", async () => {
+  it("billing suspension: 409 exclusao_com_cobranca_pendente", async () => {
     h.excluir.mockRejectedValue(
       new ExclusaoRecusada("exclusao_com_cobranca_pendente", "Esta empresa está suspensa por falta de pagamento."),
     );
-    const res = await POST(pedido(), ctx);
+    const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("exclusao_com_cobranca_pendente");
   });
 
-  it("interrompida depois do commit: 500 que NÃO diz 'nada foi apagado' e manda tentar de novo", async () => {
+  it("interruption after commit: 500 asks for a retry without claiming nothing was deleted", async () => {
     h.excluir.mockRejectedValue(new ExclusaoInterrompida("exclusao_banco_sem_resposta: fetch failed"));
-    const res = await POST(pedido(), ctx);
+    const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(500);
     const msg = (await res.json()).error.message as string;
     expect(msg).not.toMatch(/nada foi apagado/i);
     expect(msg).toMatch(/Try again with the same identifier:/i);
   });
 
-  it("erro antes do commit: 500 que diz que nada foi apagado", async () => {
+  it("error before commit: 500 says nothing was deleted", async () => {
     h.excluir.mockRejectedValue(new Error("exclusao_banco: organizacao_exclusao_incompleta"));
-    const res = await POST(pedido(), ctx);
+    const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(500);
     expect((await res.json()).error.message).toMatch(/Nothing was deleted from the database — try again\./i);
   });
 
-  it("acesso de suporte (support_readonly): 403 forbidden_scope, a exclusão nem começa", async () => {
+  it("support access (support_readonly): 403 forbidden_scope, deletion never starts", async () => {
     h.linhaDoAdmin = admin("support_readonly");
-    const res = await POST(pedido(), ctx);
+    const res = await POST(makeRequest(), ctx);
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");
     expect(h.excluir).not.toHaveBeenCalled();

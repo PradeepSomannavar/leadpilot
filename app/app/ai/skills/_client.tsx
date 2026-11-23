@@ -25,18 +25,18 @@ interface Props {
 }
 
 /**
- * Os agentes que NÃO recebem a skill `nome` (skills por agente, 9107): os que
- * escolheram as próprias skills e não a marcaram.
+ * Agents that do NOT receive the skill `nome` (per-agent skills, 9107): those
+ * that selected their own skills and did not include this one.
  */
 export function agentesSemASkill(
-  nome: string,
-  agentes: SkillsState["agentes_com_lista_propria"],
+  displayName: string,
+  agentList: SkillsState["agentes_com_lista_propria"],
 ): string[] {
-  return agentes.filter((a) => !a.skill_names.includes(nome)).map((a) => a.name);
+  return agentList.filter((a) => !a.skill_names.includes(displayName)).map((a) => a.name);
 }
 
-function formatDate(iso: string, idioma: string): string {
-  return new Date(iso).toLocaleString(idioma, {
+function formatDate(iso: string, language: string): string {
+  return new Date(iso).toLocaleString(language, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -46,12 +46,12 @@ function formatDate(iso: string, idioma: string): string {
 }
 
 export function SkillsClient({ initialState }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const languageTag = useTagDeIdioma();
   const t = useT();
   const { data } = useSkills(initialState);
   const installed = data?.installed ?? [];
   const catalog = data?.catalog ?? [];
-  const agentesComListaPropria = data?.agentes_com_lista_propria ?? [];
+  const agentsWithOwnList = data?.agentes_com_lista_propria ?? [];
   const canManage = usePermission("ai.skills.manage");
 
   const install = useInstallSkill();
@@ -59,17 +59,17 @@ export function SkillsClient({ initialState }: Props) {
   const importSkill = useImportSkill();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [pendingName, setPendingName] = React.useState<string | null>(null);
-  const [editando, setEditando] = React.useState<string | null>(null);
+  const [isEditing, setIsEditing] = React.useState<string | null>(null);
 
   function handleInstall(name: string) {
     setPendingName(name);
     install.mutate(name, {
       onSuccess: () => {
-        const deFora = agentesSemASkill(name, agentesComListaPropria);
+        const external = agentesSemASkill(name, agentsWithOwnList);
         toast.success(
-          deFora.length === 0
+          external.length === 0
             ? `Skill "${name}" ${t("installed — it already applies to this organization's agents.")}`
-            : `Skill "${name}" ${t("installed — it applies to the agents that use all skills. It does not reach these, which have their own list (select it on each one's screen):")} ${deFora.join(", ")}`,
+            : `Skill "${name}" ${t("installed — it applies to the agents that use all skills. It does not reach these, which have their own list (select it on each one's screen):")} ${external.join(", ")}`,
         );
         setPendingName(null);
       },
@@ -94,9 +94,9 @@ export function SkillsClient({ initialState }: Props) {
     });
   }
 
-  // Catalogo publicou versão nova após a cópia da org: adotar re-faz o install
-  // (POST /install), que aponta o ponteiro da org para a versão ATUAL de …
-  function handleAdotarVersao(name: string) {
+  // The catalog published a new version after the organization's copy. Adopting it reinstalls
+  // (POST /install), which points the organization at the CURRENT version of …
+  function handleAdoptVersion(name: string) {
     setPendingName(name);
     install.mutate(name, {
       onSuccess: () => {
@@ -175,7 +175,7 @@ export function SkillsClient({ initialState }: Props) {
                       {skill.source === "catalog" ? t("from the catalog") : t("manual")}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {t("updated on")} {formatDate(skill.updated_at, tagDoIdioma)}
+                      {t("updated on")} {formatDate(skill.updated_at, languageTag)}
                     </span>
                   </div>
                   {skill.description && <p className="text-text-muted">{skill.description}</p>}
@@ -241,7 +241,7 @@ export function SkillsClient({ initialState }: Props) {
                         <Button
                           size="sm"
                           disabled={install.isPending && pendingName === skill.name}
-                          onClick={() => handleAdotarVersao(skill.name)}
+                          onClick={() => handleAdoptVersion(skill.name)}
                           className="w-full sm:w-auto"
                         >
                           <ArrowsClockwise />
@@ -255,7 +255,7 @@ export function SkillsClient({ initialState }: Props) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setEditando(skill.name)}
+                        onClick={() => setIsEditing(skill.name)}
                         className="w-full sm:w-auto"
                       >
                         <PencilSimple /> {t("Edit")}
@@ -331,12 +331,12 @@ export function SkillsClient({ initialState }: Props) {
         </CardContent>
       </Card>
 
-      {editando !== null && (
+      {isEditing !== null && (
         <EditorDeSkill
-          nome={editando}
+          nome={isEditing}
           aberto
-          aoMudarAberto={(aberto) => {
-            if (!aberto) setEditando(null);
+          aoMudarAberto={(isOpen) => {
+            if (!isOpen) setIsEditing(null);
           }}
         />
       )}

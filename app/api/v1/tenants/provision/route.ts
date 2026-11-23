@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/tenants/provision — um sistema externo cria (ou reencontra,
- * idempotente por integração + id externo) uma organização e recebe uma chave …
+ * POST /api/v1/tenants/provision — an external system creates (or finds again,
+ * idempotently by integration + external ID) an organization and receives a key …
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -23,56 +23,56 @@ import { rotateIntegrationApiKey } from "@/lib/tenants/api-key";
 
 export const dynamic = "force-dynamic";
 
-/** Abaixo disto o segredo é adivinhável, e a rota fica desligada. */
-const TAMANHO_MINIMO_DO_SEGREDO = 32;
-/** FALHAS por IP por minuto — acima disto é varredura de segredo, não integração. */
-const FALHAS_POR_MINUTO = 10;
+/** Below this length the secret is guessable, so the route stays disabled. */
+const MIN_SECRET_LENGTH = 32;
+/** FAILURES per IP per minute. Above this is secret guessing, not integration traffic. */
+const FAILURES_PER_MINUTE = 10;
 
-function segredoDaInstalacao(): string | null {
-  const segredo = env.TENANT_PROVISIONING_SECRET.trim();
-  return segredo.length >= TAMANHO_MINIMO_DO_SEGREDO ? segredo : null;
+function installationSecret(): string | null {
+  const secretValue = env.TENANT_PROVISIONING_SECRET.trim();
+  return secretValue.length >= MIN_SECRET_LENGTH ? secretValue : null;
 }
 
-/** Comparação em tempo constante; tamanhos diferentes nunca autenticam. */
-function bearerConfere(req: NextRequest, esperado: string): boolean {
-  const recebido = extractBearer(req.headers.get("authorization")) ?? "";
-  const a = Buffer.from(recebido);
-  const b = Buffer.from(esperado);
+/** Constant-time comparison; inputs of different lengths never authenticate. */
+function bearerMatches(req: NextRequest, expected: string): boolean {
+  const received = extractBearer(req.headers.get("authorization")) ?? "";
+  const a = Buffer.from(received);
+  const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  const esperado = segredoDaInstalacao();
-  if (!esperado) return fail("not_found", "Not found.", 404, { requestId });
+  const expected = installationSecret();
+  if (!expected) return fail("not_found", "Not found.", 404, { requestId });
 
-  // O limite existe para quem tenta ADIVINHAR o segredo, então ele conta
-  // FALHAS, não chamadas: a integração legítima acerta e nunca esbarra nele.
+  // The limit is for callers trying to GUESS the secret, so it counts
+  // FAILURES, not calls: a legitimate integration gets it right and never hits the limit.
   const ip = ipDoCliente(req.headers);
-  const balde = ip === null ? null : `tenants_provision:falha:ip:${ip}`;
-  const falhas = balde === null ? 0 : await peekRateLimit(balde, 60);
-  // Tipado como mapa de strings de propósito: o ternário devolveria a UNIÃO
-  // `{} | {…}`, e sob `exactOptionalPropertyTypes` a união espalhada carrega as …
-  const cabecalhosDoLimite: Record<string, string> =
-    balde === null
+  const bucket = ip === null ? null : `tenants_provision:falha:ip:${ip}`;
+  const failures = bucket === null ? 0 : await peekRateLimit(bucket, 60);
+  // Intentionally typed as a string map: the ternary would return the UNION
+  // `{} | {…}`, and with `exactOptionalPropertyTypes` the spread union carries the …
+  const rateLimitHeaders: Record<string, string> =
+    bucket === null
       ? {}
       : {
-          "X-RateLimit-Limit": String(FALHAS_POR_MINUTO),
-          "X-RateLimit-Remaining": String(Math.max(0, FALHAS_POR_MINUTO - falhas)),
+          "X-RateLimit-Limit": String(FAILURES_PER_MINUTE),
+          "X-RateLimit-Remaining": String(Math.max(0, FAILURES_PER_MINUTE - failures)),
         };
-  if (balde !== null && falhas >= FALHAS_POR_MINUTO) {
+  if (bucket !== null && failures >= FAILURES_PER_MINUTE) {
     return fail("rate_limited", "Too many requests.", 429, {
       requestId,
-      headers: { ...cabecalhosDoLimite, "Retry-After": "60" },
+      headers: { ...rateLimitHeaders, "Retry-After": "60" },
     });
   }
 
-  if (!bearerConfere(req, esperado)) {
-    if (balde !== null) await checkRateLimit(balde, FALHAS_POR_MINUTO, 60);
+  if (!bearerMatches(req, expected)) {
+    if (bucket !== null) await checkRateLimit(bucket, FAILURES_PER_MINUTE, 60);
     return fail("unauthenticated", "Invalid credential.", 401, {
       requestId,
-      headers: cabecalhosDoLimite,
+      headers: rateLimitHeaders,
     });
   }
 
@@ -112,8 +112,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       {
         status: replay ? 200 : 201,
         requestId,
-        // A resposta carrega a chave em texto, uma vez só: nenhum cache guarda.
-        headers: { ...cabecalhosDoLimite, "Cache-Control": "no-store" },
+        // The response includes the plaintext key just once; no cache keeps it.
+        headers: { ...rateLimitHeaders, "Cache-Control": "no-store" },
       },
     );
   } catch (err) {
@@ -133,8 +133,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    // #2846 (doc 146): com a cobrança ligada e planos oferecidos sem um padrão, o
-    // gatilho da 0679 não deixa a empresa nascer sem plano.
+    // #2846 (doc 146): with billing active and plans offered without a default, the
+    // trigger from 0679 prevents creating a company without a plan.
     if (err instanceof Error && err.message.includes("plano_obrigatorio")) {
       return fail(
         "plano_obrigatorio",
