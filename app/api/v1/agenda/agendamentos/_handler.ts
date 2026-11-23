@@ -134,7 +134,7 @@ export interface AlterarInput {
   team_guest_user_ids?: string[];
   /**
    * The block's text on the grid (#3776). Absent leaves it alone; empty is a REFUSAL — the
-   * editing rule, and the why, are in `tituloDoCompromisso` in the route.
+   * editing rule, and the why, are in `appointmentTitleSchema` in the route.
    */
   title?: string;
   /**
