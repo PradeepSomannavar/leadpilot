@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/team/[user_id]/reactivate — devolve o acesso de um membro revogado. */
+/** POST /api/v1/team/[user_id]/reactivate — gives a revoked member their access back. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -25,7 +25,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -39,14 +39,14 @@ export async function POST(
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
   if (!target) return fail("not_found", t("Member not found."), 404, { requestId });
 
-  // Idempotente, na mesma forma que `revoke` usa para o caso simétrico: dois
-  // cliques seguidos não podem virar erro na cara de quem administra.
+  // Idempotent, in the same shape `revoke` uses for the symmetric case: two
+  // clicks in a row must not become an error in the administrator's face.
   if (!target.revoked_at) {
     return ok({ user_id: targetUserId, already_active: true }, { requestId });
   }
 
-  // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
+  // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
+  // that updates "live" (event → `router.refresh`) asks for the old value in …
   invalidarUsuario(targetUserId);
 
   const nowIso = new Date().toISOString();
@@ -55,15 +55,15 @@ export async function POST(
     .update({ revoked_at: null, updated_at: nowIso })
     .eq("id", target.id);
   if (updErr) {
-    // O gatilho de assentos do plano (spec cobrança §5) recusa com PT402 quando
-    // devolver esta pessoa passaria do teto — é instrução para quem clicou.
-    const limite = traduzirLimiteDoPlano(updErr, authz.user.idioma);
-    if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
+    // The plan's seat trigger (billing spec §5) refuses with PT402 when giving
+    // this person back would go over the ceiling — it is guidance for whoever clicked.
+    const planLimit = traduzirLimiteDoPlano(updErr, authz.user.idioma);
+    if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     return fail("internal_error", updErr.message, 500, { requestId });
   }
 
-  // #3696: o vínculo voltou a valer agora — o snapshot em cache desta pessoa
-  // (que dizia "sem organização") precisa cair junto.
+  // #3696: the membership is valid again now — this person's cached snapshot
+  // (which said "no organization") must drop along with it.
   invalidarUsuario(targetUserId);
 
   await audit({

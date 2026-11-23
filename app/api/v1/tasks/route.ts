@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/tasks — as tarefas da organização, em ordem de prazo.
- * POST /api/v1/tasks — cria uma tarefa.
+ * GET  /api/v1/tasks — the organization's tasks, ordered by due date.
+ * POST /api/v1/tasks — creates a task.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -29,22 +29,22 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * O teto da lista — e o máximo que `?limite=` aceita. Está nomeado porque agora
- * tem dois leitores (o default do `.limit()` e a validação do parâmetro):
+ * The list cap — and the maximum `?limite=` accepts. It is named because it now
+ * has two readers (the `.limit()` default and the parameter validation):
  */
-const LIMITE_MAXIMO = 500;
+const MAX_LIMIT = 500;
 
-/** As colunas que a tela lê. Explícitas para o `select *` não vazar coluna nova. */
-const COLUNAS =
+/** The columns the UI reads. Explicit so `select *` does not leak a new column. */
+const COLUMNS =
   "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, demanda_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
 
 /**
- * Com o filtro de funil o `lead` vira INNER JOIN: o PostgREST só filtra pela coluna de um
- * recurso embutido se o embutido for obrigatório;
+ * With the pipeline filter `lead` becomes an INNER JOIN: PostgREST only filters by a column of an
+ * embedded resource if the embedded one is mandatory;
  */
-const COLUNAS_NO_FUNIL = COLUNAS.replace("lead:crm_leads(", "lead:crm_leads!inner(");
+const COLUMNS_WITH_PIPELINE = COLUMNS.replace("lead:crm_leads(", "lead:crm_leads!inner(");
 
-const criacaoSchema = z.object({
+const creationSchema = z.object({
   title: z.string().trim().min(1).max(255),
   description: z.string().max(5000).nullable().optional(),
   due_date: z.string().datetime({ offset: true }).nullable().optional(),
@@ -52,48 +52,48 @@ const criacaoSchema = z.object({
   status: z.enum(SITUACOES_DA_TAREFA).default("pending"),
   lead_id: z.string().uuid().nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
-  // O vínculo com o ASSUNTO do atendimento (#2818): é o que faz a tarefa
-  // criada de dentro da conversa voltar para a tela de quem precisa cumpri-la. …
+  // The link to the request's SUBJECT (#2818): it is what makes a task
+  // created from inside the conversation come back to the screen of whoever must fulfil it. …
   demanda_id: z.string().uuid().nullable().optional(),
   assigned_to: z.string().uuid().nullable().optional(),
   /**
-   * A SÉRIE (#4595). Ausente/nula = tarefa avulsa, exatamente como antes.
-   * `dias` é dia da semana no fuso da ORGANIZAÇÃO e `hora` é hora de parede.
+   * The SERIES (#4595). Absent/null = a one-off task, exactly as before.
+   * `dias` is the weekday in the ORGANIZATION's timezone and `hora` is wall-clock time.
    */
   recurrence: regraDeRecorrenciaSchema.nullable().optional(),
 });
 
-const listaSchema = z.object({
+const listSchema = z.object({
   status: z.enum(SITUACOES_DA_TAREFA).optional(),
   priority: z.enum(PRIORIDADES_DA_TAREFA).optional(),
   lead_id: z.string().uuid().optional(),
   contact_id: z.string().uuid().optional(),
-  /** As tarefas de UMA demanda — a seção "Tarefas desta demanda" do inbox. */
+  /** The tasks of ONE request — the inbox's "Tasks of this request" section. */
   demanda_id: z.string().uuid().optional(),
   due_from: z.string().datetime({ offset: true }).optional(),
   due_to: z.string().datetime({ offset: true }).optional(),
-  /** "abertas" = o que ainda pede ação. É o default da tela. */
+  /** "abertas" = what still needs action. It is the UI default. */
   aberto: z.enum(["true", "false"]).optional(),
   /**
-   * De QUEM é a tarefa: `me` (o usuário da sessão, resolvido aqui), `ninguem`
-   * (sem responsável) ou o id de um membro.
+   * WHOSE task it is: `me` (the session user, resolved here), `ninguem`
+   * (no assignee) or a member's id.
    */
   assigned_to: z.union([z.literal("me"), z.literal("ninguem"), z.string().uuid()]).optional(),
   /**
-   * Só as tarefas de negócios DESTE funil (`crm_leads.pipeline_id`). A tarefa não tem funil
-   * próprio:
+   * Only the tasks of deals in THIS pipeline (`crm_leads.pipeline_id`). The task has no pipeline
+   * of its own:
    */
   pipeline_id: z.string().uuid().optional(),
   /**
-   * Só as tarefas atribuídas a membros DESTE setor (`attendant_sectors`).
-   * Permite que a equipe fiscal, contábil, dp, ti filtre sua respectiva fila.
+   * Only the tasks assigned to members of THIS sector (`attendant_sectors`).
+   * It lets the tax, accounting, HR and IT teams filter their own queue.
    */
   sector_id: z.string().uuid().optional(),
   /**
-   * Teto de linhas desta busca (#4028). Existe porque a visão em QUADRO desenha
-   * todas as colunas de uma vez e pediria a base inteira:
+   * Row cap for this search (#4028). It exists because the BOARD view draws
+   * every column at once and would ask for the whole base:
    */
-  limite: z.coerce.number().int().min(1).max(LIMITE_MAXIMO).optional(),
+  limite: z.coerce.number().int().min(1).max(MAX_LIMIT).optional(),
 });
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -101,56 +101,56 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const parsed = listaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  const parsed = listSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid parameters."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const filtros = parsed.data;
+  const filters = parsed.data;
 
   const supabase = await createClient();
-  // ⚠️ `organization_id` à mão mesmo com RLS ligada: é a regra do CLAUDE.md, e
-  // ela não é redundante — o dia em que esta rota trocar para o admin client …
+  // ⚠️ `organization_id` by hand even with RLS on: it is the CLAUDE.md rule, and
+  // it is not redundant — the day this route switches to the admin client …
   let query = supabase
     .from("crm_tasks")
-    .select(filtros.pipeline_id ? COLUNAS_NO_FUNIL : COLUNAS)
+    .select(filters.pipeline_id ? COLUMNS_WITH_PIPELINE : COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .order("due_date", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: false })
-    .limit(filtros.limite ?? LIMITE_MAXIMO);
+    .limit(filters.limite ?? MAX_LIMIT);
 
-  if (filtros.status) query = query.eq("status", filtros.status);
-  if (filtros.priority) query = query.eq("priority", filtros.priority);
-  if (filtros.lead_id) query = query.eq("lead_id", filtros.lead_id);
-  if (filtros.contact_id) query = query.eq("contact_id", filtros.contact_id);
-  if (filtros.demanda_id) query = query.eq("demanda_id", filtros.demanda_id);
-  if (filtros.due_from) query = query.gte("due_date", filtros.due_from);
-  if (filtros.due_to) query = query.lte("due_date", filtros.due_to);
-  if (filtros.aberto === "true") query = query.in("status", [...SITUACOES_ABERTAS_DA_TAREFA]);
-  if (filtros.assigned_to === "me") query = query.eq("assigned_to", authz.user.id);
-  else if (filtros.assigned_to === "ninguem") query = query.is("assigned_to", null);
-  else if (filtros.assigned_to) query = query.eq("assigned_to", filtros.assigned_to);
-  if (filtros.pipeline_id) query = query.eq("lead.pipeline_id", filtros.pipeline_id);
+  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.priority) query = query.eq("priority", filters.priority);
+  if (filters.lead_id) query = query.eq("lead_id", filters.lead_id);
+  if (filters.contact_id) query = query.eq("contact_id", filters.contact_id);
+  if (filters.demanda_id) query = query.eq("demanda_id", filters.demanda_id);
+  if (filters.due_from) query = query.gte("due_date", filters.due_from);
+  if (filters.due_to) query = query.lte("due_date", filters.due_to);
+  if (filters.aberto === "true") query = query.in("status", [...SITUACOES_ABERTAS_DA_TAREFA]);
+  if (filters.assigned_to === "me") query = query.eq("assigned_to", authz.user.id);
+  else if (filters.assigned_to === "ninguem") query = query.is("assigned_to", null);
+  else if (filters.assigned_to) query = query.eq("assigned_to", filters.assigned_to);
+  if (filters.pipeline_id) query = query.eq("lead.pipeline_id", filters.pipeline_id);
 
-  if (filtros.sector_id) {
-    // Setores é módulo opcional (doc 213): desligado, o filtro não existe —
-    // a mesma resposta das rotas de setor, em vez de filtrar por um dado que a …
-    const desligado = await seSetoresDesligado(requestId);
-    if (desligado) return desligado;
-    const { data: membrosDoSetor, error: erroDoSetor } = await supabase
+  if (filters.sector_id) {
+    // Sectors is an optional module (doc 213): turned off, the filter does not exist —
+    // the same response as the sector routes, instead of filtering by data the …
+    const disabled = await seSetoresDesligado(requestId);
+    if (disabled) return disabled;
+    const { data: sectorMembers, error: sectorError } = await supabase
       .from("attendant_sector_members")
       .select("user_id")
-      .eq("sector_id", filtros.sector_id)
+      .eq("sector_id", filters.sector_id)
       .eq("organization_id", authz.org.orgId);
-    if (erroDoSetor) {
+    if (sectorError) {
       return fail("internal_error", t("Error listing the tasks."), 500, { requestId });
     }
-    const ids = (membrosDoSetor ?? []).map((m: { user_id: string }) => m.user_id);
-    // Setor sem ninguém: nenhuma tarefa é dele.
+    const ids = (sectorMembers ?? []).map((m: { user_id: string }) => m.user_id);
+    // Sector with nobody in it: no task belongs to it.
     if (ids.length === 0) return ok({ tasks: [] as Tarefa[] }, { requestId });
     query = query.in("assigned_to", ids);
   }
@@ -169,12 +169,12 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // `agent` e não `manager`: criar tarefa é o gesto de quem ATENDE, todo dia.
+  // `agent` and not `manager`: creating a task is the gesture of whoever SERVES, every day.
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const parsed = criacaoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = creationSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -183,17 +183,17 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   if (parsed.data.assigned_to) {
-    // A chave estrangeira de `assigned_to` é só para `auth.users`: sem esta conferência, um id de
-    // outra organização (ou de quem saiu da equipe) gravaria sem erro.
-    const veredito = await conferirResponsavel(
+    // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
+    // another organization (or from someone who left the team) would save without error.
+    const verdict = await conferirResponsavel(
       portaDaAplicacao(),
       authz.org.orgId,
       parsed.data.assigned_to,
     );
-    if (veredito === "falha_na_consulta") {
+    if (verdict === "falha_na_consulta") {
       return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
-    if (veredito === "fora_da_equipe") {
+    if (verdict === "fora_da_equipe") {
       return fail("validation_failed", t("The chosen assignee is not on the team."), 422, {
         requestId,
       });
@@ -203,46 +203,46 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   if (parsed.data.demanda_id) {
-    // A chave estrangeira não passa pela RLS: sem esta conferência, a demanda
-    // de outra organização gravaria sem erro. A régua está em `lib/tarefas/demanda.ts`.
-    const veredito = await conferirDemanda(
+    // The foreign key does not go through RLS: without this check, a request from
+    // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
+    const verdict = await conferirDemanda(
       portaDaAplicacao(),
       authz.org.orgId,
       parsed.data.demanda_id,
     );
-    if (veredito === "falha_na_consulta") {
+    if (verdict === "falha_na_consulta") {
       return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
-    if (veredito === "fora_da_organizacao") {
+    if (verdict === "fora_da_organizacao") {
       return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
-    if (veredito === "encerrada") {
+    if (verdict === "encerrada") {
       return fail("state_conflict", t("This request has already been closed. Create the task in a request that's in progress."), 409, {
         requestId,
       });
     }
   }
 
-  // ═══ A SÉRIE QUE SE REPETE (#4595) ═══
+  // ═══ THE REPEATING SERIES (#4595) ═══
   let recurrence: ReturnType<typeof regraParaGravar> | null = null;
   let dueDate = parsed.data.due_date ?? null;
   if (parsed.data.recurrence) {
-    const regra = normalizarRegra(parsed.data.recurrence);
-    if (!regra) {
+    const rule = normalizarRegra(parsed.data.recurrence);
+    if (!rule) {
       return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
         requestId,
       });
     }
-    recurrence = regraParaGravar(regra);
+    recurrence = regraParaGravar(rule);
     if (!dueDate) {
-      const [organizacao] = await portaDaAplicacao().query<{ timezone: string | null }>(
+      const [organization] = await portaDaAplicacao().query<{ timezone: string | null }>(
         "select timezone from organizations where id = $1 limit 1",
         [authz.org.orgId],
       );
-      const proxima = proximaOcorrencia(regra, new Date(), fusoDaOrganizacao(organizacao?.timezone));
-      dueDate = proxima ? proxima.toISOString() : null;
+      const next = proximaOcorrencia(rule, new Date(), fusoDaOrganizacao(organization?.timezone));
+      dueDate = next ? next.toISOString() : null;
     }
   }
 
@@ -255,12 +255,12 @@ export async function POST(req: NextRequest): Promise<Response> {
       organization_id: authz.org.orgId,
       created_by: authz.user.id,
     })
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
 
   if (error) {
-    // 23503 = negócio, contato ou demanda apagado no meio, entre a escolha e a
-    // gravação. A recusa nomeia os campos porque quem lê é quem escolheu na tela.
+    // 23503 = deal, contact or request deleted in between, between the choice and
+    // the save. The refusal names the fields because the reader is the one who chose in the UI.
     if (error.code === "23503") {
       return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
@@ -269,25 +269,25 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  const tarefa = data as unknown as Tarefa;
+  const task = data as unknown as Tarefa;
 
   await audit({
     organizationId: authz.org.orgId,
     actorUserId: authz.user.id,
     action: "crm_task.created",
     resourceType: "crm_tasks",
-    resourceId: tarefa.id,
+    resourceId: task.id,
     requestId,
-    metadata: { due_date: tarefa.due_date, priority: tarefa.priority },
+    metadata: { due_date: task.due_date, priority: task.priority },
   });
 
-  // O laço de retorno: tarefa presa a um negócio aparece na linha do tempo dele.
+  // The return loop: a task attached to a deal shows up on its timeline.
   await registraAtividadeDaTarefa(portaDaAplicacao(), {
     organizationId: authz.org.orgId,
-    tarefa,
+    tarefa: task,
     tipo: "task_created",
     actor: { type: "user", id: authz.user.id },
   });
 
-  return ok({ task: tarefa }, { requestId, status: 201 });
+  return ok({ task: task }, { requestId, status: 201 });
 }

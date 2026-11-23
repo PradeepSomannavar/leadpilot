@@ -23,24 +23,24 @@ vi.mock("@/lib/inbox/atividade-de-comando", () => ({
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN = "22222222-2222-4222-8222-222222222222";
-const ALVO = "33333333-3333-4333-8333-333333333333";
+const TARGET = "33333333-3333-4333-8333-333333333333";
 
-let ultimoUpdate: Record<string, unknown> | null = null;
+let lastUpdate: Record<string, unknown> | null = null;
 let pushApagado: { tabela: string; filtros: Array<[string, unknown]> } | null = null;
 
-function mockAdmin(inscricoesApagadas = 0) {
+function mockAdmin(deletedSubscriptions = 0) {
   pushApagado = null;
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       delete: () => {
-        const filtros: Array<[string, unknown]> = [];
-        pushApagado = { tabela, filtros };
+        const filters: Array<[string, unknown]> = [];
+        pushApagado = { tabela: table, filtros: filters };
         const q = {
           eq: (c: string, v: unknown) => {
-            filtros.push([c, v]);
+            filters.push([c, v]);
             return q;
           },
-          then: (resolve: (r: unknown) => void) => resolve({ count: inscricoesApagadas, error: null }),
+          then: (resolve: (r: unknown) => void) => resolve({ count: deletedSubscriptions, error: null }),
         };
         return q;
       },
@@ -48,16 +48,16 @@ function mockAdmin(inscricoesApagadas = 0) {
   } as never);
 }
 
-interface MockBancoOpts {
+interface MockDbOptions {
   membro: unknown;
   conversasAbertas?: Array<{ id: string; contact_id: string | null }>;
   adminCount?: number;
 }
 
-function mockBanco(opts: MockBancoOpts) {
-  ultimoUpdate = null;
-  const update = vi.fn((valores: Record<string, unknown>) => {
-    ultimoUpdate = valores;
+function mockDb(opts: MockDbOptions) {
+  lastUpdate = null;
+  const update = vi.fn((values: Record<string, unknown>) => {
+    lastUpdate = values;
     return { eq: vi.fn(async () => ({ error: null })) };
   });
 
@@ -99,10 +99,10 @@ function mockBanco(opts: MockBancoOpts) {
   } as never);
 }
 
-function pedido() {
+function request() {
   return new NextRequest("http://localhost/api/v1/team/x/revoke", { method: "POST" });
 }
-const ctx = { params: Promise.resolve({ user_id: ALVO }) };
+const ctx = { params: Promise.resolve({ user_id: TARGET }) };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -116,15 +116,15 @@ beforeEach(() => {
 
 describe("revogar membro", () => {
   it("revoga o membro e carimba revoked_at", async () => {
-    mockBanco({ membro: { id: "m1", user_id: ALVO, role: "agent", revoked_at: null } });
+    mockDb({ membro: { id: "m1", user_id: TARGET, role: "agent", revoked_at: null } });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body.data.user_id).toBe(ALVO);
-    expect(ultimoUpdate).toHaveProperty("revoked_at");
+    expect(body.data.user_id).toBe(TARGET);
+    expect(lastUpdate).toHaveProperty("revoked_at");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "member.revoked",
@@ -134,9 +134,9 @@ describe("revogar membro", () => {
     );
   });
 
-  it("libera e audita conversas abertas atribuídas a quem sai (#1562)", async () => {
-    mockBanco({
-      membro: { id: "m1", user_id: ALVO, role: "agent", revoked_at: null },
+  it("releases and audits open conversations assigned to whoever leaves (#1562)", async () => {
+    mockDb({
+      membro: { id: "m1", user_id: TARGET, role: "agent", revoked_at: null },
       conversasAbertas: [
         { id: "c1", contact_id: "ct1" },
         { id: "c2", contact_id: "ct2" },
@@ -144,7 +144,7 @@ describe("revogar membro", () => {
     });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     expect(res.status).toBe(200);
 
     // Linha do tempo emitida para cada conversa liberada
@@ -164,19 +164,19 @@ describe("revogar membro", () => {
       }),
     );
 
-    // Auditoria de liberação de conversa para cada uma
+    // Conversation release audit for each one
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "conversation.released",
         resourceId: "c1",
-        metadata: { reason: "member_revoked", target_user_id: ALVO },
+        metadata: { reason: "member_revoked", target_user_id: TARGET },
       }),
     );
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "conversation.released",
         resourceId: "c2",
-        metadata: { reason: "member_revoked", target_user_id: ALVO },
+        metadata: { reason: "member_revoked", target_user_id: TARGET },
       }),
     );
 
@@ -185,25 +185,25 @@ describe("revogar membro", () => {
       expect.objectContaining({
         action: "member.revoked",
         metadata: expect.objectContaining({
-          target_user_id: ALVO,
+          target_user_id: TARGET,
           released_conversations_count: 2,
         }),
       }),
     );
   });
 
-  it("revogar apaga as inscrições de push do membro nesta organização, com audit", async () => {
-    mockBanco({ membro: { id: "m1", user_id: ALVO, role: "agent", revoked_at: null } });
+  it("revoking deletes the member's push subscriptions in this organization, with audit", async () => {
+    mockDb({ membro: { id: "m1", user_id: TARGET, role: "agent", revoked_at: null } });
     mockAdmin(2);
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     expect(res.status).toBe(200);
     expect(pushApagado).toEqual({
       tabela: "push_subscriptions",
       filtros: [
         ["organization_id", ORG],
-        ["user_id", ALVO],
+        ["user_id", TARGET],
       ],
     });
     expect(audit).toHaveBeenCalledWith(
@@ -214,36 +214,36 @@ describe("revogar membro", () => {
     );
   });
 
-  it("idempotência: membro já revogado devolve sucesso imediato sem tocar em nada", async () => {
-    mockBanco({ membro: { id: "m1", user_id: ALVO, role: "agent", revoked_at: "2026-09-10T12:00:00Z" } });
+  it("idempotency: an already revoked member returns immediate success without touching anything", async () => {
+    mockDb({ membro: { id: "m1", user_id: TARGET, role: "agent", revoked_at: "2026-09-10T12:00:00Z" } });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data.already_revoked).toBe(true);
-    expect(ultimoUpdate).toBeNull();
+    expect(lastUpdate).toBeNull();
     expect(registrarTrocaDeComando).not.toHaveBeenCalled();
     expect(pushApagado).toBeNull();
   });
 
-  it("não permite revogar a si mesmo", async () => {
+  it("does not allow revoking yourself", async () => {
     const { POST } = await import("./route");
     const selfCtx = { params: Promise.resolve({ user_id: ADMIN }) };
 
-    const res = await POST(pedido(), selfCtx);
+    const res = await POST(request(), selfCtx);
     expect(res.status).toBe(409);
   });
 
-  it("não permite revogar o último admin", async () => {
-    mockBanco({
-      membro: { id: "m1", user_id: ALVO, role: "admin", revoked_at: null },
+  it("does not allow revoking the last admin", async () => {
+    mockDb({
+      membro: { id: "m1", user_id: TARGET, role: "admin", revoked_at: null },
       adminCount: 1,
     });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     expect(res.status).toBe(409);
   });
 });

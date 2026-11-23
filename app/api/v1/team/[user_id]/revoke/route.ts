@@ -27,7 +27,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
   if (targetUserId === authUser.id) {
     return fail("state_conflict", t("You can't revoke your own access."), 409, { requestId });
@@ -65,8 +65,8 @@ export async function POST(
     }
   }
 
-  // Conversas abertas atribuídas a quem está saindo — o trigger do banco desatribui
-  // para a fila e a rota grava a linha do tempo e o audit de liberação de cada uma (#1562).
+  // Open conversations assigned to whoever is leaving — the database trigger unassigns
+  // them to the queue and the route writes the timeline and the release audit of each one (#1562).
   const { data: openConvs } = await supabase
     .from("conversations")
     .select("id, contact_id")
@@ -74,8 +74,8 @@ export async function POST(
     .eq("assigned_to_user_id", targetUserId)
     .in("status", ["open", "pending", "claimed", "ai_handling"]);
 
-  // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
+  // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
+  // that updates "live" (event → `router.refresh`) asks for the old value in …
   invalidarUsuario(targetUserId);
 
   const nowIso = new Date().toISOString();
@@ -85,12 +85,12 @@ export async function POST(
     .eq("id", target.id);
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
-  // #3696: acesso REVOGADO não pode sobreviver ao cache curto.
+  // #3696: REVOKED access must not survive the short cache.
   invalidarUsuario(targetUserId);
 
-  // A inscrição é do membro, e a RLS de `push_subscriptions` só deixa cada um
-  // tocar a própria:
-  const { count: pushRemovidos, error: pushErr } = await createAdminClient()
+  // The subscription belongs to the member, and `push_subscriptions` RLS only lets each one
+  // touch their own:
+  const { count: removedPushSubscriptions, error: pushErr } = await createAdminClient()
     .from("push_subscriptions")
     .delete({ count: "exact" })
     .eq("organization_id", activeOrg.orgId)
@@ -134,7 +134,7 @@ export async function POST(
       target_user_id: targetUserId,
       revoked_role: target.role,
       released_conversations_count: openConvs?.length ?? 0,
-      removed_push_subscriptions_count: pushErr ? null : (pushRemovidos ?? 0),
+      removed_push_subscriptions_count: pushErr ? null : (removedPushSubscriptions ?? 0),
     },
   });
 
