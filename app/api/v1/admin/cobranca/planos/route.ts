@@ -34,20 +34,20 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
-  const corpo = novoPlanoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Invalid plan", 400, { requestId, details: corpo.error.flatten() });
+  const body = novoPlanoSchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Invalid plan", 400, { requestId, details: body.error.flatten() });
   }
   // Migration 9332: Asaas has no currency support and would charge the amount as BRL.
   // When connected, non-BRL plans are rejected here with a clear message, not at checkout.
-  const moeda = corpo.data.moeda ?? "BRL";
+  const moeda = body.data.moeda ?? "BRL";
   if (!MOEDAS_DO_ASAAS.includes(moeda) && (await provedorDaInstalacao()) === "asaas") {
     return fail("validation_failed", "Asaas only charges in reais. For dollars or euros, connect Stripe.", 422, { requestId });
   }
 
   const { data: plano, error } = await admin
     .from("cobranca_planos")
-    .insert({ ...corpo.data, updated_by: adminCtx.user.id })
+    .insert({ ...body.data, updated_by: adminCtx.user.id })
     .select(COLUNAS_DO_PLANO)
     .single();
   if (error?.code === "23505") {
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     resourceType: "cobranca_plano",
     resourceId: plano.id,
     requestId,
-    metadata: { criado: true, ...corpo.data },
+    metadata: { criado: true, ...body.data },
   });
   return ok(plano, { status: 201, requestId });
 }

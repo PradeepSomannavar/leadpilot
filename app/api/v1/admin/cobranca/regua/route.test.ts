@@ -20,8 +20,8 @@ import { EscritaDePlatformAdminNegada } from "@/lib/auth/requirePlatformAdmin";
 
 import { PATCH } from "./route";
 
-const salvar = (corpo: unknown) =>
-  PATCH(new NextRequest("http://localhost/api/v1/admin/cobranca/regua", { method: "PATCH", body: JSON.stringify(corpo), headers: { "content-type": "application/json" } }));
+const save = (requestBody: unknown) =>
+  PATCH(new NextRequest("http://localhost/api/v1/admin/cobranca/regua", { method: "PATCH", body: JSON.stringify(requestBody), headers: { "content-type": "application/json" } }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -32,25 +32,25 @@ beforeEach(() => {
 
 describe("billing dunning schedule", () => {
   it("⭐ saves the grace period and audits the before/after values", async () => {
-    const res = await salvar({ tolerancia_dias: 10 });
+    const res = await save({ tolerancia_dias: 10 });
     expect((await res.json()).data).toEqual({ tolerancia_dias: 10 });
     expect(h.gravar).toHaveBeenCalledWith("COBRANCA_TOLERANCIA_DIAS", "10", { ehSegredo: false, ator: "dono" });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.regua_salva", metadata: { de: 7, para: 10 } }));
   });
 
-  it.each([4, 31, 7.5, "7"])("%j fora de 5 a 30 dias inteiros: 422, nada gravado", async (valor) => {
-    expect((await salvar({ tolerancia_dias: valor })).status).toBe(422);
+  it.each([4, 31, 7.5, "7"])("%j fora de 5 a 30 dias inteiros: 422, nada gravado", async (value) => {
+    expect((await save({ tolerancia_dias: value })).status).toBe(422);
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
   it("setting disabled: 404", async () => {
     h.ligada = false;
-    expect((await salvar({ tolerancia_dias: 10 })).status).toBe(404);
+    expect((await save({ tolerancia_dias: 10 })).status).toBe(404);
   });
 
   it("read-only access: 403", async () => {
     h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only"));
-    expect((await salvar({ tolerancia_dias: 10 })).status).toBe(403);
+    expect((await save({ tolerancia_dias: 10 })).status).toBe(403);
     expect(h.gravar).not.toHaveBeenCalled();
   });
 });
