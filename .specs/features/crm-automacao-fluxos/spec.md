@@ -113,7 +113,7 @@ Follow-up already has a graph + enrollment + `next_eval_at`. Combining the engin
 | AUTOFLUXO-08 | P2: regra nasce/fica pausada | Tasks | In Tasks |
 | AUTOFLUXO-09 | P2: validador de grafo | Tasks | In Tasks |
 | AUTOFLUXO-10 | P2: anti-loop profundidade 1 | Tasks | In Tasks |
-| AUTOFLUXO-11 | P3: vocabulário PT | Tasks | In Tasks |
+| AUTOFLUXO-11 | P3: PT vocabulary | Tasks | In Tasks |
 | AUTOFLUXO-12 | P3: empty state | Tasks | In Tasks |
 
 **Coverage:** 12 total, 12 mapped to tasks.

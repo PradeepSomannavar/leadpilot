@@ -222,7 +222,7 @@ not landed yet, not that the path is wrong.
 ## Step 8 — the PR
 
 - **Title** in the imperative and from the user's perspective (`fix(agenda): a consulta remarcada não
-  some do dia`); use conventional commits. Portuguese is also accepted.
+  some do dia` is a real example); use conventional commits. Portuguese is also accepted.
 - **Body**: what changes for users; `Closes #N`; what you measured (commands and output, including the `test:unit` summary, sabotage, and UI proof); and a **"What I did NOT measure"** section. This separates measurements from reports.
 - **Identity**: `git log --format='%an <%ae>' origin/main..HEAD | sort -u` — if `root@…` or an email that is not yours appears, the work will not show up on your profile. Fix it before pushing (`git config user.email`, `git commit --amend --reset-author` on your commits). Triage also uses this identity as the author when porting your work.
 - **Maintainer edits**: with "Allow edits by maintainers" enabled (check with
@@ -236,8 +236,8 @@ occurred: `references/erros-recorrentes.md`.
 
 ## Never do these things
 
-- `git reset --hard`, `push --force`, `rebase` de commits já publicados, `stash pop` em worktree
-  que não é seu (o stash é compartilhado entre worktrees e importa trabalho alheio).
+- `git reset --hard`, `push --force`, `rebase` of already-published commits, `stash pop` in a worktree
+  that is not yours (the stash is shared between worktrees and imports somebody else's work).
 - Do not edit an already-applied migration; fix it with a new forward migration and another appendix.
 - Do not touch a worktree with uncommitted changes that is not yours.
 - Do not change the product's brand constants, screen titles, or `.env` for "your installation"—

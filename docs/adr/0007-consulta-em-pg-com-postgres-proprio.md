@@ -111,7 +111,7 @@ and become a cross-tenant leak. Therefore, the exit criteria for **every** phase
 proving that a query without an organization filter returns zero rows — the harness already exists
 (`tests/invariants/`, `vitest.db.config.ts`).
 
-## Consequências
+## Consequences
 
 - **Installation operators:** no day-to-day change; Postgres remains the same, and migrated domains
   no longer depend on PostgREST to respond. The three runbook incidents can no longer occur in
