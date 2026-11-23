@@ -1,11 +1,11 @@
-# ADR-0001 — Packaging e distribuição do DeskcommCRM
+# ADR-0001 — DeskcommCRM Packaging and Distribution
 
-- **Status:** aceito
+- **Status:** accepted
 - **Data:** 2026-08-13
 - **Contexto medido em:** `f9abedd0` (`main`)
 - **Lei decorrente:** [`docs/doctrine/packaging.md`](../doctrine/packaging.md)
 
-> **Nota de numeração.** Este é o primeiro ADR como arquivo próprio no repo. Já existe uma
+> **Numbering note.** This is the first ADR as a standalone file in the repo. There is already a
 > sequência `ADR-01`…`ADR-12` **dentro** de `docs/specs/09-spec-frontend-backend-integration.md`,
 > restrita a decisões de frontend e citada por número em outras specs. Os arquivos de
 > `docs/adr/` usam **quatro dígitos** (`ADR-0001`) justamente para não colidir com aquela
@@ -13,34 +13,34 @@
 
 ---
 
-## Contexto
+## Context
 
-O DeskcommCRM é distribuído como self-host: a monetização é a venda da VPS com o sistema
-instalado, e a experiência de quem instala **é** o produto. Isso torna o artefato distribuído —
+DeskcommCRM is distributed as self-hosted software: monetization comes from selling a VPS with the
+system installed, and the installer's experience **is** the product. This makes the distributed artifact —
 imagem, compose, kit — parte do contrato, não detalhe de infraestrutura.
 
-Uma consultoria externa de packaging diagnosticou que "a arquitetura de packaging ainda não
-existe". A investigação do repositório mostrou o contrário: ela existe desde 2026-07-02, com
+An external packaging consultancy concluded that "the packaging architecture does not exist yet."
+Repository investigation showed the opposite: it has existed since 2026-07-02, with
 258 execuções do workflow de publicação e 4 releases. O que faltava não era o pipeline — era a
 **regra** que decide o que entra nele, e um gate que a exerça.
 
-O diagnóstico externo também continha erros materiais, listados em §Erros corrigidos, e não
-enxergou o defeito mais caro, que era o motivo real para escrever esta doutrina.
+The external diagnosis also contained material errors, listed in §Corrected Errors, and missed the
+most costly defect, which was the actual reason for writing this doctrine.
 
-## Decisões
+## Decisions
 
 ### D1 — O namespace é `ghcr.io/melgarafael/*`. Não migramos para uma org.
 
-**Escolhido porque** é o namespace que o CI já publica (`IMAGE_NAME: ${{ github.repository }}`),
+**Chosen because** this is the namespace CI already publishes to (`IMAGE_NAME: ${{ github.repository }}`),
 que o compose já consome, e — decisivo — que está **gravado no `.env` de cada cliente
 instalado**, por `install.sh` e por `update.sh`, como string literal.
 
-Migrar de namespace não é renomear um repositório: é invalidar o `APP_IMAGE` do parque. O
+Changing namespaces is not a repository rename: it invalidates `APP_IMAGE` across the fleet. The
 `update.sh` que já está no disco dessas VPS continuaria montando o namespace antigo
 (a string do namespace está no script que já está no disco dela), e nenhuma receberia a
 mudança que as consertaria — o clássico problema de atualizar o atualizador.
 
-**Custo medido de uma migração futura:** o namespace vive numa constante única
+**Measured cost of a future migration:** the namespace is in one constant
 (`IMG_NS` em `hostgator-setup-kit/_common.sh`), mais o default de cada serviço em
 `docker-compose.prod.yml`, mais `.env.hostgator.example` e os docs — **mais** o `.env` de cada
 instalação viva, que é a parte que nenhum commit alcança. A consistência interna é vigiada por
@@ -52,12 +52,12 @@ primeiro defere ao segundo: numa corrida **interna a um fork** ele não cobra o 
 e contra o upstream cobra como antes. Régua para reconferir antes de citar este parágrafo:
 `grep -rln "ghcr.io/melgarafael" --exclude-dir=node_modules .`
 
-**Reconsideraríamos se:** o projeto ganhar mantenedores com necessidade de publicar sem
+**We would reconsider if:** the project gained maintainers who need to publish without
 credencial pessoal, ou o repositório mudar de dono. Nesse caso a migração é **aditiva**:
 publicar nos dois namespaces por pelo menos uma minor, `update.sh` reescrevendo `APP_IMAGE`
 sozinho, e o namespace antigo mantido até o parque ter migrado — nunca um corte seco.
 
-### D2 — Os packages e a pergunta que cada um responde
+### D2 — Packages and the question each answers
 
 | Package | Pergunta | Status |
 |---|---|---|
@@ -71,21 +71,21 @@ cliente. O ciclo de release é **acoplado** — os três sobem juntos, com a mes
 compartilham o mesmo repositório e a mesma migração de banco; versioná-los independentemente
 criaria matriz de compatibilidade sem consumidor para ela.
 
-### D3 — `deskcomm-worker` é publicado, não fundido na imagem do app
+### D3 — Publish `deskcomm-worker`; do not merge it into the app image
 
 O worker roda TypeScript direto via `tsx` (`workers/agent-worker/main.ts`), enquanto a imagem
 do app é um `.next/standalone` — que não contém `tsx` nem o fonte TS.
 
-**Alternativa descartada:** fundir os dois numa imagem só, com `command:` diferente. Exigiria
+**Rejected alternative:** merge both into one image with different `command:` values. This would require
 compilar o worker (tsup/esbuild) e embutir o bundle no standalone — mudança de código real
 num caminho crítico, para economizar uma imagem. **Publicar o que já existe é a menor mudança
 que resolve**, e o `Dockerfile.worker` continua exatamente como está.
 
-**Reconsideraríamos se:** o tamanho da imagem do worker virar problema operacional real
+**We would reconsider if:** the worker image size became a real operational problem
 (hoje ela carrega devDeps porque `tsx` precisa), ou se aparecer um segundo worker — aí o
 bundle compilado passa a se pagar.
 
-### D4 — `stable` é criado; `latest` não muda de significado
+### D4 — Create `stable`; do not change the meaning of `latest`
 
 `latest` neste projeto aponta para o **topo da `main`**, não para a última release. O nome cria
 uma expectativa que a configuração não cumpre, e instalação fresca herdava isso.
@@ -102,7 +102,7 @@ nome imperfeito a um downgrade automático.
 Então `stable` é criado para nomear a última release, e a instalação de cliente não usa
 nenhum dos dois: usa o número da versão (invariante 3).
 
-### D5 — `pull_policy` passa a acompanhar a mutabilidade da tag
+### D5 — `pull_policy` follows tag mutability
 
 Medido: com `always` e o registry sem responder para aquela referência, o `up -d` falha e o
 contêiner **não sobe**, mesmo com a imagem no disco. Com `missing`, sobe.
@@ -111,7 +111,7 @@ Como a instalação passa a nascer pinada numa tag imutável, `always` deixa de 
 qualquer coisa e passa a acoplar a disponibilidade do CRM do cliente à disponibilidade do
 GHCR. Instalação pinada grava `missing`; canal móvel continua `always`.
 
-### D6 — O que foi deliberadamente recusado
+### D6 — What was deliberately rejected
 
 | Recusado | Por quê | Reconsideraríamos se |
 |---|---|---|
@@ -122,23 +122,23 @@ GHCR. Instalação pinada grava `missing`; canal móvel continua `always`.
 | **Migrar de namespace** | ver D1 | ver D1 |
 | **Trocar `latest` de significado** | ver D4 | nunca sem uma major e um caminho de migração |
 
-## Consequências
+## Consequences
 
-**Ganhamos:** o parque para de rodar código congelado no worker; a versão de cada instalação
+**We gain:** the fleet stops running frozen worker code; each installation's version
 vira nomeável e observável; e a atualização vira ato reversível por uma linha do `.env`.
 
 **Ainda não ganhamos:** o gate da imagem só reprova merge depois que `imagens-ok` entrar na
 branch protection — o que não pode acontecer antes deste trabalho estar na `main`, sob pena de
 travar todos os PRs abertos. Enquanto isso, o job roda em PR e informa, mas não bloqueia.
 
-**Pagamos:** três imagens para publicar em vez de uma (mesmo run do CI, sem custo de
+**We pay:** three images to publish instead of one (same CI run, no process
 processo); e uma regra a mais no DoD.
 
-**Assumimos:** que a imutabilidade das tags de versão é garantia **de processo**, não de
+**We assume:** version-tag immutability is a **process** guarantee, not a
 configuração — o GHCR não a impõe. Se isso virar problema, o conserto é habilitar a proteção
 no registry, não mudar a doutrina.
 
-## Erros corrigidos no diagnóstico externo
+## Errors corrected in the external diagnosis
 
 Registrados porque a consultoria foi feita sem acesso a `.github/workflows/` e ao histórico, e
 porque um diagnóstico errado que sobrevive vira premissa de decisões futuras.
