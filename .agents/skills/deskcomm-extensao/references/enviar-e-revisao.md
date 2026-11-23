@@ -1,75 +1,74 @@
-# Enviar o pacote, e o que a revisão olha
+# Submitting the package, and what review looks at
 
-## Duas coisas diferentes, e só uma precisa de nós
+## Two different things, and only one needs us
 
-**Usar na sua instalação não pede permissão de ninguém.** O pacote é seu, o catálogo pode ser seu, e
-quem administra a instalação admite o catálogo pela tela de Extensões. Uma agência que atende
-clínicas pode ter o próprio catálogo com os próprios pacotes e nunca abrir um PR. O produto é
-open source e a instalação é do cliente — essa é a leitura certa da doutrina, não um desvio dela.
+**Using it on your own installation requires nobody's permission.** The package is yours, the catalog can be yours, and
+whoever administers the installation admits the catalog through the Extensions screen. An agency serving
+clinics can have its own catalog with its own packages and never open a PR. The product is
+open source and the installation belongs to the client — that is the correct reading of the doctrine, not a deviation from it.
 
-**Entrar no catálogo oficial é que passa por nós**, e é o assunto desta página.
+**Joining the official catalog is what goes through us**, and that is the subject of this page.
 
-## Não existe marketplace público, e não prometemos um
+## There is no public marketplace, and we do not promise one
 
-A lei proíbe nominalmente anunciar, antes da prova: SDK, execução isolada de código, marketplace
-público e avaliações (não-negociável 11). Então não há loja, não há contador de downloads, não há
-estrela. O que existe é um catálogo revisado, e é assim que ele funciona hoje:
+The law nominally prohibits advertising, before the proof: SDK, isolated code execution, public
+marketplace, and reviews (non-negotiable 11). So there is no store, no download counter, no
+stars. What exists is a reviewed catalog, and this is how it works today:
 
-> Qualquer criador pode enviar; **validação automática e revisão proporcional ao perfil antecedem a
-> publicação**. Teste verde não é selo, e catálogo alternativo não recebe o selo oficial.
+> Anyone can submit; **automated validation and review proportional to the profile precede
+> publication**. Green tests are not a seal, and an alternative catalog does not receive the official seal.
 
-Duas consequências práticas: **merge não publica** — a publicação é um ato humano, depois da
-revisão —, e **o CI verde não é aceite**, é o piso.
+Two practical consequences: **merging does not publish** — publication is a human act, after
+review — and **green CI is not acceptance**, it is the floor.
 
-## Como enviar
+## How to submit
 
-Por **pull request**, com revisão humana. A mecânica de PR deste repositório não se repete aqui:
-branch a partir de `origin/main`, identidade dos commits, fragmento em `.changes/` quando o que você
-manda muda o que quem opera uma VPS percebe — tudo isso está na skill `deskcomm-contribuir`, e ela
-é o guia a carregar antes de abrir o PR.
+Through a **pull request**, with human review. This repository's PR mechanics are not repeated here:
+branch from `origin/main`, commit identity, a `.changes/` fragment when what you send changes what someone
+operating a VPS perceives — all of that is in the `deskcomm-contribuir` skill, and it
+is the guide to load before opening the PR.
 
-O que é específico de um pacote:
+What is specific to a package:
 
-1. **O arquivo do pacote**, exatamente como validado. Não reformate depois de calcular o digest.
-2. **No corpo do PR**: o que a extensão faz, em duas frases, na voz de quem vai usar; para qual
-   nicho; quais portas ela abre e por quê; e a saída do `.agents/skills/deskcomm-extensao/scripts/validar-pacote.sh` (é a sua
-   medição — cole o comando e o resultado, não a conclusão).
-3. **O destino declarado** (item 18 do Definition of Done): "extensão", com a razão medida pela
-   pergunta-raiz. Se alguma parte do seu trabalho é núcleo, ela vai em **outro** PR.
-4. **O que você não mediu.** Se não subiu a tela, diga. É o campo que separa medição de relato.
+1. **The package file**, exactly as validated. Do not reformat it after calculating the digest.
+2. **In the PR body**: what the extension does, in two sentences, in the voice of whoever will use it; for which
+   niche; which ports it opens and why; and the output of `.agents/skills/deskcomm-extensao/scripts/validar-pacote.sh` (it is your
+   measurement — paste the command and the result, not the conclusion).
+3. **The declared destination** (Definition of Done item 18): "extension", with the reason measured by the
+   root question. If any part of your work is core, it goes in a **different** PR.
+4. **What you did not measure.** If you did not bring up the screen, say so. It is the field that separates measurement from report.
 
-**Onde o arquivo mora no repositório ainda não está decidido** — a ADR-0003 registra isso como
-pergunta em aberto (o conteúdo da loja e quem revisa cada envio). Não invente uma pasta: proponha o
-pacote no PR e deixe a colocação para quem revisa. Se você inventar um caminho, a revisão vai
-movê-lo, e ninguém perde nada com isso.
+**Where the file lives in the repository is not decided yet** — ADR-0003 records this as an
+open question (the store's content and who reviews each submission). Do not invent a folder: propose the
+package in the PR and leave placement to the reviewer. If you invent a path, review will move it, and nobody loses anything from that.
 
-## O que a revisão olha
+## What review looks at
 
-Nesta ordem, porque a primeira pergunta pode encerrar as outras:
+In this order, because the first question can end the others:
 
-1. **É extensão mesmo?** A pergunta-raiz, aplicada ao que o pacote faz. Conteúdo que o núcleo
-   deveria ter por padrão não entra como extensão — entra como conserto do núcleo.
-2. **O pacote é válido e coerente?** Schema, compatibilidade, e a cobertura permissão × capacidade.
-   Isso é automático; chegar com ele vermelho é só atraso.
-3. **O texto diz a verdade?** Um `summary` que sugere integração, envio de mensagem ou leitura de
-   dados descreve uma extensão que não é esta. O pacote mostra texto e abre uma tela existente —
-   nada mais. Esta é a leitura direta do não-negociável 11, aplicada ao seu texto.
-4. **O rótulo do botão corresponde à porta?** "Ver relatório" num botão que abre Conversas é engano,
-   mesmo sem má intenção.
-5. **A identidade é sua?** `publisher` que se parece com uma marca conhecida, ou com a marca da
-   instalação de alguém, é recusado. Autoria afirmada por quem revisou é a propriedade que um
-   catálogo precisa ter — por isso ela mora no catálogo, não no seu pacote.
-6. **O conteúdo justifica uma instalação?** Card genérico ("organize suas tarefas") não justifica.
-   Esta é a única linha subjetiva da lista, e ela é dita na revisão com exemplos, não com nota.
-7. **A versão é nova?** Mesma versão com bytes diferentes é conflito. Correção de vírgula pede
+1. **Is it really an extension?** The root question, applied to what the package does. Content that the core
+   should have by default does not enter as an extension — it enters as a core fix.
+2. **Is the package valid and coherent?** Schema, compatibility, and permission × capability coverage.
+   That is automatic; arriving with it red is just delay.
+3. **Does the text tell the truth?** A `summary` that suggests integration, message sending, or data
+   reading describes an extension that this is not. The package shows text and opens an existing screen —
+   nothing more. This is the direct reading of non-negotiable 11, applied to your text.
+4. **Does the button's label match the port?** "Ver relatório" on a button that opens Conversas is deception,
+   even without ill intent.
+5. **Is the identity yours?** A `publisher` that resembles a known brand, or the brand of someone's
+   installation, is refused. Authorship asserted by whoever reviewed it is the property a
+   catalog needs to have — which is why it lives in the catalog, not in your package.
+6. **Does the content justify an installation?** A generic card ("organize your tasks") does not.
+   This is the only subjective line in the list, and it is stated in review with examples, not with a score.
+7. **Is the version new?** The same version with different bytes is a conflict. Fixing a comma requires
    `1.0.1`.
 
-## Depois de publicado
+## After publication
 
-- **Nenhuma origem desliga, pausa ou altera em silêncio uma extensão numa VPS.** Se o seu pacote
-  tiver um defeito, quem administra a instalação desfaz a última troca ou remove — e catálogo fora
-  do ar, sozinho, não desliga nada. Você não tem botão de kill-switch, e isso é deliberado.
-- **Remover preserva dados.** A configuração das organizações continua guardada, e uma reinstalação
-  traz os vínculos desativados: quem decide ativar é a organização, sempre.
-- **Não há telemetria.** Você não vai receber número de instalações ativas vindo das VPS; qualquer
-  métrica desse tipo pede decisão própria antes, com campos e retenção publicados.
+- **No origin silently disables, pauses, or alters an extension on a VPS.** If your package
+  has a defect, whoever administers the installation undoes the last change or removes it — and a catalog going
+  offline, on its own, disables nothing. You have no kill switch, and that is deliberate.
+- **Removing preserves data.** Organizations' configuration stays stored, and a reinstallation
+  brings the associations back disabled: the organization always decides whether to activate.
+- **There is no telemetry.** You will not receive the number of active installations from the VPSs; any
+  metric of that kind requires its own decision first, with published fields and retention.

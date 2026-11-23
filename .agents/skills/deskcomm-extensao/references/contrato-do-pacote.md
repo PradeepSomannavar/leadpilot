@@ -1,8 +1,8 @@
-# O contrato do pacote, campo a campo
+# The package contract, field by field
 
-O pacote é **um arquivo JSON**. Não há ZIP, pasta, `package.json`, build nem instalação de
-dependência. A autoridade é `lib/extensions/manifest.ts` — este documento é a leitura dele, e
-quando os dois discordarem, o código está certo:
+A package is **one JSON file**. There is no ZIP, folder, `package.json`, build, or dependency
+installation. The authority is `lib/extensions/manifest.ts` — this document is a reading of it, and
+when the two disagree, the code is right:
 
 ```bash
 grep -n "EXTENSION_LIMITS" -A 16 lib/extensions/manifest.ts   # os limites numéricos
@@ -10,70 +10,70 @@ sed -n '/^const manifestSchema/,/^  .strict();/p' lib/extensions/manifest.ts   #
 cat lib/extensions/capacidades.ts                             # portas e permissões
 ```
 
-## O JSON antes dos campos
+## The JSON before the fields
 
-O parser é estrito, e recusa **o pacote inteiro** — nunca um campo:
+The parser is strict, and it rejects **the entire package** — never a single field:
 
-- UTF-8, sem comentários, sem chave repetida no mesmo objeto, sem `__proto__`, `prototype` ou
-  `constructor` como chave.
-- Sem HTML, script, SQL, CSS, expressão ou URL de asset. **Todo texto é renderizado como texto** —
-  escrever `<b>` mostra `<b>` na tela.
-- Sem NUL e sem Unicode malformado.
-- Limites estruturais (`EXTENSION_LIMITS`): profundidade **12**, **20.000** nós, **32**
-  propriedades por objeto, **65.536 bytes** (64 KiB) de pacote.
-- Transporte comprimido é recusado neste perfil.
+- UTF-8, no comments, no duplicate key in the same object, no `__proto__`, `prototype`, or
+  `constructor` as a key.
+- No HTML, script, SQL, CSS, expression, or asset URL. **All text is rendered as text** —
+  writing `<b>` shows `<b>` on the screen.
+- No NUL and no malformed Unicode.
+- Structural limits (`EXTENSION_LIMITS`): depth **12**, **20,000** nodes, **32**
+  properties per object, **65,536 bytes** (64 KiB) per package.
+- Compressed transport is refused in this profile.
 
-## Campos do manifesto
+## Manifest fields
 
-Nenhum campo é opcional, e **chave desconhecida recusa o pacote**. A ordem não importa; a grafia,
-sim.
+No field is optional, and **an unknown key rejects the package**. Order does not matter; spelling
+does.
 
-| Campo | Regra | Observação |
+| Field | Rule | Note |
 |---|---|---|
-| `format_version` | exatamente `1` | é a versão do **formato**, não a sua |
-| `profile` | exatamente `"declarative"` | o único perfil que existe |
-| `publisher` | slug `^[a-z0-9]+(?:-[a-z0-9]+)*$`, 2 a 64 caracteres | quem publica; sem maiúscula, acento ou espaço |
-| `name` | mesmo formato de slug | `publisher` + `name` + `version` é a identidade |
-| `version` | SemVer `x.y.z`, inteiros sem zero à esquerda, até 64 caracteres | sem `-beta`, sem `+build` |
-| `license` | exatamente `"MIT"` | |
-| `host_api` | `{ "min": n, "max": n }`, inteiros positivos, `min <= max` | a janela que **você** garante; veja abaixo |
-| `permissions` | lista não vazia, sem repetição, do vocabulário fechado | é o que a tela mostra a quem vai aceitar |
-| `dependencies` | exatamente `[]` | extensão que depende de extensão não existe |
-| `data` | exatamente `{ "mode": "none" }` | o pacote não guarda dado; é a única opção |
-| `display.title` | texto localizado, até **100** caracteres | aparece na lista e no topo do guia |
-| `display.summary` | texto localizado, até **400** caracteres | |
-| `display.category` | `productivity`, `sales` ou `service` | |
-| `display.icon` | `ListChecks`, `BookOpen` ou `Lightbulb` | a lista é fechada; imagem própria é recusada |
-| `configuration` | `{ "density": "comfortable" \| "compact", "show_description": bool }` | são os **padrões iniciais**; quem administra a organização muda depois |
-| `contributions.crm_cards` | até **4** cards, `id` único entre eles | pode ser lista vazia, e um pacote assim não faz nada |
+| `format_version` | exactly `1` | it is the **format** version, not yours |
+| `profile` | exactly `"declarative"` | the only profile that exists |
+| `publisher` | slug `^[a-z0-9]+(?:-[a-z0-9]+)*$`, 2 to 64 characters | who publishes; no uppercase, accent, or space |
+| `name` | same slug format | `publisher` + `name` + `version` is the identity |
+| `version` | SemVer `x.y.z`, integers without leading zeros, up to 64 characters | no `-beta`, no `+build` |
+| `license` | exactly `"MIT"` | |
+| `host_api` | `{ "min": n, "max": n }`, positive integers, `min <= max` | the window **you** guarantee; see below |
+| `permissions` | non-empty list, no duplicates, from the closed vocabulary | it is what the screen shows to whoever will accept |
+| `dependencies` | exactly `[]` | an extension that depends on an extension does not exist |
+| `data` | exactly `{ "mode": "none" }` | the package stores no data; it is the only option |
+| `display.title` | localized text, up to **100** characters | appears in the list and at the top of the guide |
+| `display.summary` | localized text, up to **400** characters | |
+| `display.category` | `productivity`, `sales`, or `service` | |
+| `display.icon` | `ListChecks`, `BookOpen`, or `Lightbulb` | the list is closed; a custom image is refused |
+| `configuration` | `{ "density": "comfortable" \| "compact", "show_description": bool }` | these are the **initial defaults**; whoever administers the organization changes them later |
+| `contributions.crm_cards` | up to **4** cards, `id` unique among them | it may be an empty list, and such a package does nothing |
 
-### Texto localizado
+### Localized text
 
 ```json
 { "pt-BR": "obrigatório", "es": "opcional" }
 ```
 
-Só estas duas chaves. Sem `en`, sem `pt`, sem `pt_BR`. O texto precisa ter conteúdo depois de
-tirar os espaços, e o limite conta **caracteres** (não bytes). Sem `es`, quem usa o CRM em espanhol
-vê o pt-BR com a marca de que não há tradução.
+Only these two keys. No `en`, no `pt`, no `pt_BR`. The text must have content after
+trimming whitespace, and the limit counts **characters** (not bytes). Without `es`, those who use the CRM in Spanish
+see pt-BR with a marker that there is no translation.
 
-### `host_api` — a janela que você garante
+### `host_api` — the window you guarantee
 
-O host atual é a constante `HOST_API_VERSION` de `lib/extensions/manifest.ts`
-(`grep -n "HOST_API_VERSION =" lib/extensions/manifest.ts`). Um pacote é compatível quando
+The current host is the `HOST_API_VERSION` constant in `lib/extensions/manifest.ts`
+(`grep -n "HOST_API_VERSION =" lib/extensions/manifest.ts`). A package is compatible when
 `min <= host <= max`.
 
-A janela é uma **declaração sua**, não um enfeite: dizer `{"min":1,"max":1}` é dizer "eu garanto
-isto até a versão 1 do contrato", e num host mais novo o pacote fica incompatível — o que está
-correto. Pacotes escritos para o vocabulário de portas múltiplas declaram `min` 2.
+The window is **your declaration**, not decoration: saying `{"min":1,"max":1}` means "I guarantee
+this up to contract version 1", and on a newer host the package becomes incompatible — which is
+correct. Packages written for the multi-port vocabulary declare `min` 2.
 
-Um guia ativo que fica incompatível **não some calado**: a tela avisa e aponta a gestão.
+An active guide that becomes incompatible **does not silently disappear**: the screen warns and points to management.
 
-### `permissions` e `capability` — o par que precisa fechar
+### `permissions` and `capability` — the pair that must add up
 
-O vocabulário está em `lib/extensions/capacidades.ts`, e é fechado nos dois lados:
+The vocabulary is in `lib/extensions/capacidades.ts`, and it is closed on both sides:
 
-| `permissions` (o que você declara) | `capability` (o que o botão do card pede) | Abre |
+| `permissions` (what you declare) | `capability` (what the card's button requests) | Opens |
 |---|---|---|
 | `navigation.tasks` | `tasks.open` | Tarefas |
 | `navigation.inbox` | `inbox.open` | Conversas |
@@ -82,21 +82,21 @@ O vocabulário está em `lib/extensions/capacidades.ts`, e é fechado nos dois l
 | `navigation.agenda` | `agenda.open` | Agenda |
 | `navigation.radar` | `radar.open` | Radar |
 
-**Toda capacidade usada num card tem de estar coberta por uma permissão declarada.** Usar
-`inbox.open` sem declarar `navigation.inbox` é recusado — na instalação, na ativação e na leitura.
-A razão não é burocracia: a lista de permissões é o que a tela mostra **antes** de alguém aceitar a
-extensão, e uma porta usada sem estar declarada esconde exatamente a informação que essa tela
-existe para dar.
+**Every capability used in a card must be covered by a declared permission.** Using
+`inbox.open` without declaring `navigation.inbox` is refused — at installation, activation, and rendering.
+The reason is not bureaucracy: the permission list is what the screen shows **before** someone accepts the
+extension, and a port used without being declared hides exactly the information that screen
+exists to provide.
 
-Declarar uma permissão que nenhum card usa é permitido e é ruído — quem instala lê uma porta a
-mais do que a extensão abre.
+Declaring a permission that no card uses is allowed and is noise — whoever installs reads one more port
+than the extension opens.
 
-**O pacote nunca informa um endereço.** Ele nomeia a porta; o host traduz o nome num destino que é
-constante do código. Não existe campo de URL, nem prefixo, nem "destino customizado" — e não vai
-existir: a ADR-0003 recusa endereço livre "para sempre", porque ele alcançaria as telas onde a
-instalação guarda segredo com todos os testes verdes.
+**The package never supplies an address.** It names the port; the host translates the name into a destination that is
+a constant in the code. There is no URL field, no prefix, no "custom destination" — and there will not
+be one: ADR-0003 refuses free addresses "forever", because it would reach the screens where the
+installation stores secrets with all tests green.
 
-### Um card
+### A card
 
 ```json
 {
@@ -109,15 +109,15 @@ instalação guarda segredo com todos os testes verdes.
 }
 ```
 
-- `id` é **identidade estável entre versões**: é o que a URL do guia carrega. Renomear o `id` na
-  versão 1.1 quebra o link que alguém deixou aberto (`409 extension_card_unavailable`).
-- Até **8** blocos por card. A lista pode ser vazia — o card fica só com título, descrição e botão.
-- O botão é obrigatório: todo card tem uma `action`.
+- `id` is **stable identity across versions**: it is what the guide URL carries. Renaming the `id` in
+  version 1.1 breaks the link someone left open (`409 extension_card_unavailable`).
+- Up to **8** blocks per card. The list may be empty — the card then has only a title, description, and button.
+- The button is mandatory: every card has an `action`.
 
-## A entrada de catálogo
+## The catalog entry
 
-O catálogo é outro arquivo, e é ele que quem administra a instalação admite pela tela. Cada entrada
-repete parte do manifesto e acrescenta o que prova os bytes:
+The catalog is another file, and it is what whoever administers the installation admits through the UI. Each entry
+repeats part of the manifest and adds what proves the bytes:
 
 ```json
 {
@@ -130,17 +130,17 @@ repete parte do manifesto e acrescenta o que prova os bytes:
 }
 ```
 
-A conferência é **byte a byte**, e a lista de permissões é comparada **na ordem**. Reformatar o
-JSON do pacote depois de publicar (um espaço, uma quebra de linha) muda o `sha256` e o download é
-recusado com `extension_digest_mismatch`. Publicar a mesma versão com bytes diferentes é
-`extension_version_conflict` — versão nova pede número novo.
+The check is **byte by byte**, and the permission list is compared **in order**. Reformatting the
+package JSON after publishing (one space, one line break) changes the `sha256` and the download is
+refused with `extension_digest_mismatch`. Publishing the same version with different bytes is
+`extension_version_conflict` — a new version requires a new number.
 
-`.agents/skills/deskcomm-extensao/scripts/validar-pacote.sh` imprime a entrada pronta, com o digest e o tamanho calculados dos bytes
-que você acabou de validar.
+`.agents/skills/deskcomm-extensao/scripts/validar-pacote.sh` prints the ready entry, with the digest and size calculated from the bytes
+you have just validated.
 
-## Tetos que não estão em `EXTENSION_LIMITS`
+## Ceilings that are not in `EXTENSION_LIMITS`
 
-Vivem na migration `0271` e no cliente de download. Os comandos, porque os números envelhecem:
+They live in migration `0271` and in the download client. The commands, because the numbers age:
 
 ```bash
 grep -n ">= 8\|>= 128" supabase/migrations/*_0271_*.sql   # catálogos, preparações, ativas por organização
