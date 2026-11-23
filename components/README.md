@@ -1,13 +1,13 @@
 # components/
 
-Componentes React compartilhados.
+Shared React components.
 
-- `ui/` — primitives do shadcn/ui (instalar via `npx shadcn@latest add <component>`)
-- `<Feature>/` — componentes específicos de domínio (ex: `inbox/ConversationList.tsx`)
+- `ui/` — shadcn/ui primitives (install via `npx shadcn@latest add <component>`)
+- `<Feature>/` — domain-specific components (e.g., `inbox/ConversationList.tsx`)
 
-## Convenções
+## Conventions
 
-- Server Components por default; `"use client"` apenas quando precisa estado/event handler/browser API
-- Props tipadas; `Readonly<{...}>` em props de componentes puros
-- Sem fetching direto em Server Component sem cache configurado (`cache: "no-store"` ou `revalidate`)
-- Estilo via Tailwind + tokens de `app/globals.css`. Sem CSS-in-JS
+- Use Server Components by default; use `"use client"` only for state, event handlers, or browser APIs
+- Type props; use `Readonly<{...}>` for props of pure components
+- Do not fetch directly in a Server Component without configuring caching (`cache: "no-store"` or `revalidate`)
+- Style with Tailwind and tokens from `app/globals.css`. No CSS-in-JS

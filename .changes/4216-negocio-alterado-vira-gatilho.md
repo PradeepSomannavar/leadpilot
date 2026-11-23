@@ -1,13 +1,13 @@
 ---
 impacto: capacidade_nova
 secao: adicionado
-titulo: Automação nova "Quando um negócio for alterado", com condição pelo campo que mudou
+titulo: New "Quando um negócio for alterado" automation with a condition for the changed field
 ---
 
-Até aqui, editar um negócio não disparava nenhuma automação: não havia como montar "quando a data prevista mudar, avise o responsável" ou "quando o valor for preenchido, mova para a próxima etapa".
+Editing a deal previously triggered no automation. You couldn't set up rules such as "notify the assignee when the expected date changes" or "move to the next stage when the amount is filled in."
 
-Agora, em Automações, o gatilho "Quando um negócio for alterado" dispara quando os dados do negócio são editados (mudar de etapa continua sendo o gatilho de etapa). Na condição "Nome do campo alterado · foi alterado", você escolhe numa lista qual campo precisa ter mudado (título, valor, data prevista de fechamento, responsável, tags, campos personalizados e os demais do negócio). Salvar o negócio sem mudar nada não dispara a automação, e a alteração feita por outra automação também não dispara, para uma regra não ficar disparando a si mesma.
+In Automations, the "Quando um negócio for alterado" trigger now fires when deal data is edited (stage changes still use the stage trigger). In the "Nome do campo alterado · foi alterado" condition, choose which field must have changed from a list that includes title, amount, expected close date, assignee, tags, custom fields, and other deal fields. Saving a deal without changes does not fire the automation, and neither do edits made by another automation, so a rule cannot keep triggering itself.
 
-As edições feitas antes da atualização não disparam regra nenhuma.
+Edits made before the update do not trigger any rules.
 
-Contribuição de @webtecnica, a partir da issue #1749 (#4216).
+Contributed by @webtecnica, based on issue #1749 (#4216).
