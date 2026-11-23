@@ -45,7 +45,7 @@ const BODY = {
 type DatabaseError = { code: string; message: string; details?: string; hint?: string | null };
 
 function fakeDatabase(forcedError?: DatabaseError) {
-  const byKey = new Map<string, string>();
+  const porChave = new Map<string, string>();
   const insercoes: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
   let seq = 0;
 
@@ -59,7 +59,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
         response = { data: null, error: forcedError };
       } else {
         const key = `${String(payload.organization_id)}|${String(payload.name)}`;
-        const existing = byKey.get(key);
+        const existing = porChave.get(key);
         if (existing) {
           response = {
             data: null,
@@ -72,7 +72,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
           };
         } else {
           const id = `agente-${++seq}`;
-          byKey.set(key, id);
+          porChave.set(key, id);
           response = { data: { id, ...payload }, error: null };
         }
       }
@@ -81,7 +81,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
     update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
   });
 
-  return { from, insercoes, byKey };
+  return { from, insercoes, porChave };
 }
 
 function request(body: unknown = BODY) {
@@ -115,7 +115,7 @@ describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
     expect(first.status, "o primeiro create tem de passar").toBe(201);
 
     const second = await POST(request());
-    expect(second.status, "nome repetido ? conflito, n?o erro de sistema").toBe(409);
+    expect(second.status, "nome repetido é conflito, não erro de sistema").toBe(409);
 
     const responseBody = await second.json();
     expect(responseBody).toMatchObject({
@@ -126,7 +126,7 @@ describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
     expect(Object.keys(responseBody.error).sort()).toEqual(["code", "message"]);
     // The 409 must not have created a second row.
     expect(database.insercoes.filter((insert) => insert.tabela === "ai_agents")).toHaveLength(2);
-    expect(database.byKey.size).toBe(1);
+    expect(database.porChave.size).toBe(1);
     // And it must not audit a creation that did not happen.
     expect(deps.audit).toHaveBeenCalledTimes(1);
   });
@@ -149,7 +149,7 @@ describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
     expect(neighbor.status, "409 aqui seria pior que o 500: a outra empresa pode ter o mesmo nome").toBe(
       201,
     );
-    expect(database.byKey.size).toBe(2);
+    expect(database.porChave.size).toBe(2);
   });
 
   it("23505 from ANOTHER index does not become 'duplicate name': still 500 internal_error", async () => {
@@ -210,7 +210,7 @@ describe("the index premise", () => {
     const line = baseline
       .split("\n")
       .find((l) => l.includes('ADD CONSTRAINT "ai_agents_name_unique"'));
-    expect(line, "o ?ndice mudou de nome ou sumiu do baseline").toBeDefined();
+    expect(line, "o índice mudou de nome ou sumiu do baseline").toBeDefined();
     expect(line!.replace(/\s+/g, " ")).toContain(
       'UNIQUE ("organization_id", "name")',
     );
