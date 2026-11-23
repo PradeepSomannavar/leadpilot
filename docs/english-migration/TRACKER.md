@@ -93,7 +93,7 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 - [x] W2-PATHS (#16 — 7,223 moves, replay-verified)
 - [x] W2-ROUTES (#15 — 218 routes + 120 external URLs; apply deepest-first)
 - [x] W2-DB-01 (#17 — 14 tables, 210 columns, 156 values, 171 other names; checked with check-db-map.mjs)
-- [ ] W2-DB-02
+- [x] W2-DB-02 (#18 — 9 tables, 138 columns, 192 values, 88 other names)
 - [ ] W2-DB-03
 - [ ] W2-DB-04
 - [ ] W2-DB-05
