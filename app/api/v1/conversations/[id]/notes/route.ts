@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/conversations/[id]/notes — lista notas internas da conversa (nunca vai ao WhatsApp).
- * POST /api/v1/conversations/[id]/notes — cria nota interna (autor = user.id, org de authz).
+ * GET  /api/v1/conversations/[id]/notes — lists internal conversation notes (never sent to WhatsApp).
+ * POST /api/v1/conversations/[id]/notes — creates an internal note (author = user.id, organization from authz).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -22,7 +22,7 @@ import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
-// As três colunas de anexo (migration 0483) entram nos DOIS caminhos:
+// The three attachment columns (migration 0483) are included in BOTH paths:
 const COLS =
   "id, conversation_id, body, created_by_user_id, created_by_name, created_at, media_storage_path, media_mime, media_size_bytes, media_expired_at, media_retention_days";
 
@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversation_notes" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversation_notes" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -86,9 +86,9 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     });
   }
 
-  // `anexo` é o trio que a rota de upload acabou de devolver.
-  const anexo = parsed.data.anexo;
-  if (anexo && !isMediaPathOwnedBy(anexo.storage_path, org.orgId, id)) {
+  // `anexo` is the trio just returned by the upload route.
+  const attachment = parsed.data.anexo;
+  if (attachment && !isMediaPathOwnedBy(attachment.storage_path, org.orgId, id)) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: { anexo: ["attachment outside this conversation."] },
@@ -103,11 +103,11 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       body: parsed.data.body,
       created_by_user_id: user.id,
       created_by_name: user.full_name ?? null,
-      ...(anexo
+      ...(attachment
         ? {
-            media_storage_path: anexo.storage_path,
-            media_mime: anexo.media_mime,
-            media_size_bytes: anexo.media_size_bytes,
+            media_storage_path: attachment.storage_path,
+            media_mime: attachment.media_mime,
+            media_size_bytes: attachment.media_size_bytes,
           }
         : {}),
     })
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     requestId,
     metadata: { conversation_id: id },
   });
-  void emitirMencoesDaNota({
+  void emitNoteMentions({
     organizationId: org.orgId,
     conversationId: id,
     body: parsed.data.body,
@@ -133,29 +133,29 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok(data, { requestId, status: 201 });
 }
 
-async function emitirMencoesDaNota(input: {
+async function emitNoteMentions(input: {
   organizationId: string;
   conversationId: string;
   body: string;
   fromUserId: string;
 }): Promise<void> {
-  // DOIS caminhos, e a ordem deles importa: o ESTRUTURAL (gravado pelo
-  // autocompletar da #2372) carrega o id no corpo, então não depende de …
-  const estruturais = new Set(idsDeMencaoEstrutural(input.body));
-  const textuais = tokensDeMencao(input.body);
-  if (estruturais.size === 0 && textuais.length === 0) return;
+  // TWO paths, and their order matters: STRUCTURAL mentions (saved by the
+  // #2372 autocomplete) carry the ID in the body, so they do not depend on …
+  const structuralMentions = new Set(idsDeMencaoEstrutural(input.body));
+  const textualMentions = tokensDeMencao(input.body);
+  if (structuralMentions.size === 0 && textualMentions.length === 0) return;
   const admin = createAdminClient();
   const { data: members } = await admin
     .from("user_organizations")
     .select("user_id")
     .eq("organization_id", input.organizationId)
     .is("revoked_at", null);
-  const ids = ((members ?? []) as Array<{ user_id: string }>).map((m) => m.user_id).filter((id) => id !== input.fromUserId);
-  // Legível ANTES de cortar: cortar o corpo cru poderia deixar meio token solto
-  // (`…(mencao:2f9c`) e a tela mostraria o escombro dele.
+  const memberIds = ((members ?? []) as Array<{ user_id: string }>).map((member) => member.user_id).filter((memberId) => memberId !== input.fromUserId);
+  // Make it readable BEFORE truncating: cutting the raw body could leave half
+  // a token (`…(mencao:2f9c`) and the UI would show the debris.
   const preview = textoLegivelDeMencao(input.body.trim()).slice(0, 140);
 
-  const emitir = (userId: string) =>
+  const emit = (userId: string) =>
     admin.rpc("emit_event", {
       p_event_type: "user.mentioned",
       p_entity_kind: "conversation_note",
@@ -171,21 +171,30 @@ async function emitirMencoesDaNota(input: {
     });
 
   await Promise.all(
-    ids.map(async (userId) => {
-      // Estrutural: `userId` já veio da membership desta org, então o id no
-      // corpo só pode ser de alguém daqui — sem ida ao auth, sem olhar nome …
-      if (estruturais.has(userId.toLowerCase())) {
-        await emitir(userId);
+    memberIds.map(async (userId) => {
+      // Structural: `userId` came from this organization's membership, so the
+      // ID in the body can only refer to someone here — no auth lookup or name check …
+      if (structuralMentions.has(userId.toLowerCase())) {
+        await emit(userId);
         return;
       }
-      if (textuais.length === 0) return;
-      const { data: userRes } = await admin.auth.admin.getUserById(userId);
-      const u = userRes?.user;
-      if (!u?.email) return;
+      if (textualMentions.length === 0) return;
+      const { data: userResult } = await admin.auth.admin.getUserById(userId);
+      const mentionedUser = userResult?.user;
+      if (!mentionedUser?.email) return;
       const fullName =
-        (typeof u.user_metadata?.full_name === "string" ? u.user_metadata.full_name : null) ?? null;
-      if (!mencaoAtingeUsuario(input.body, { id: userId, email: u.email, full_name: fullName })) return;
-      await emitir(userId);
+        (typeof mentionedUser.user_metadata?.full_name === "string"
+          ? mentionedUser.user_metadata.full_name
+          : null) ?? null;
+      if (
+        !mencaoAtingeUsuario(input.body, {
+          id: userId,
+          email: mentionedUser.email,
+          full_name: fullName,
+        })
+      )
+        return;
+      await emit(userId);
     }),
   );
 }
