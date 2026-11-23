@@ -45,13 +45,13 @@ const BODY = {
 type DatabaseError = { code: string; message: string; details?: string; hint?: string | null };
 
 function fakeDatabase(forcedError?: DatabaseError) {
-  const porChave = new Map<string, string>();
-  const insercoes: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
+  const byKey = new Map<string, string>();
+  const inserts: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
   let seq = 0;
 
   const from = (table: string) => ({
     insert: (payload: Record<string, unknown>) => {
-      insercoes.push({ tabela: table, payload });
+      inserts.push({ tabela: table, payload });
       let response: { data: unknown; error: DatabaseError | null };
       if (table !== "ai_agents") {
         response = { data: { id: `versao-${++seq}` }, error: forcedError ?? null };
@@ -59,7 +59,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
         response = { data: null, error: forcedError };
       } else {
         const key = `${String(payload.organization_id)}|${String(payload.name)}`;
-        const existing = porChave.get(key);
+        const existing = byKey.get(key);
         if (existing) {
           response = {
             data: null,
@@ -72,7 +72,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
           };
         } else {
           const id = `agente-${++seq}`;
-          porChave.set(key, id);
+          byKey.set(key, id);
           response = { data: { id, ...payload }, error: null };
         }
       }
@@ -81,7 +81,7 @@ function fakeDatabase(forcedError?: DatabaseError) {
     update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
   });
 
-  return { from, insercoes, porChave };
+  return { from, insercoes: inserts, porChave: byKey };
 }
 
 function request(body: unknown = BODY) {

@@ -46,7 +46,7 @@ const EXISTING = {
 };
 
 function fakeDatabase(updateError: unknown) {
-  const escritas: Record<string, unknown>[] = [];
+  const writes: Record<string, unknown>[] = [];
   const from = () => ({
     select: () => ({
       eq: () => ({
@@ -54,7 +54,7 @@ function fakeDatabase(updateError: unknown) {
       }),
     }),
     update: (payload: Record<string, unknown>) => {
-      escritas.push(payload);
+      writes.push(payload);
       return {
         eq: () => ({
           eq: () => ({
@@ -66,7 +66,7 @@ function fakeDatabase(updateError: unknown) {
       };
     },
   });
-  return { from, escritas };
+  return { from, escritas: writes };
 }
 
 function request(body: unknown) {
