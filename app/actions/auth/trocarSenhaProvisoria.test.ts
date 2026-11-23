@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** O evento que a action grava — tipo explícito para `mock.calls` não virar tupla vazia. */
-type EventoDeAudit = {
+/** Event written by the action — explicit type so `mock.calls` does not become an empty tuple. */
+type AuditEvent = {
   action: string;
   actorUserId?: string;
   organizationId?: string;
@@ -11,7 +11,7 @@ type EventoDeAudit = {
 const h = vi.hoisted(() => ({
   loadAuthUser: vi.fn(),
   updateUser: vi.fn(),
-  audit: vi.fn(async (_e: EventoDeAudit) => undefined),
+  audit: vi.fn(async (_e: AuditEvent) => undefined),
   invalidar: vi.fn(),
   adminUpdate: vi.fn(),
   limpaErro: null as null | { message: string; code?: string },
@@ -36,15 +36,15 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: () => ({
       update: (payload: Record<string, unknown>) => {
         h.adminUpdate(payload);
-        // Construtor encadeável do PostgREST: qualquer ordem de `.in`/`.eq`
-        // resolve no mesmo resultado, e o `then` é o `await` da action.
-        const passo = {
-          in: () => passo,
-          eq: () => passo,
+        // Chainable PostgREST builder: `.in`/`.eq` in either order resolve to the
+        // same result, and the action's `await` calls `then`.
+        const step = {
+          in: () => step,
+          eq: () => step,
           then: (resolve: (v: { error: unknown }) => unknown) =>
             Promise.resolve({ error: h.limpaErro }).then(resolve),
         };
-        return passo;
+        return step;
       },
     }),
   }),
@@ -54,9 +54,9 @@ import { trocarSenhaProvisoria } from "./trocarSenhaProvisoria";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG = "22222222-2222-4222-8222-222222222222";
-const SENHA_NOVA = "MinhaSenha#2026";
+const NEW_PASSWORD = "MinhaSenha#2026";
 
-function usuarioCom(senhaProvisoria: boolean | undefined, extra: Record<string, unknown> = {}) {
+function userWith(temporaryPassword: boolean | undefined, extra: Record<string, unknown> = {}) {
   return {
     id: USER_ID,
     email: "pessoa@empresa.test",
@@ -70,43 +70,43 @@ function usuarioCom(senhaProvisoria: boolean | undefined, extra: Record<string, 
         organization_name: "Business",
         role: "agent",
         org_status: "active",
-        senha_provisoria: senhaProvisoria,
+        senha_provisoria: temporaryPassword,
       },
     ],
     ...extra,
   };
 }
 
-const entrada = { password: SENHA_NOVA, password_confirm: SENHA_NOVA };
+const entrada = { password: NEW_PASSWORD, password_confirm: NEW_PASSWORD };
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.limpaErro = null;
   h.updateUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null });
-  h.loadAuthUser.mockResolvedValue(usuarioCom(true));
+  h.loadAuthUser.mockResolvedValue(userWith(true));
 });
 
-describe("trocarSenhaProvisoria — o gate do primeiro acesso", () => {
-  it("troca a senha, apaga a marca, derruba o snapshot e leva para /app", async () => {
+describe("trocarSenhaProvisoria — first-access guard", () => {
+  it("changes the password, removes the flag, invalidates the snapshot, and redirects to /app", async () => {
     const res = await trocarSenhaProvisoria(entrada);
 
     expect(res).toBeUndefined(); // redirect encerra o fluxo
-    expect(h.updateUser).toHaveBeenCalledWith({ password: SENHA_NOVA });
+    expect(h.updateUser).toHaveBeenCalledWith({ password: NEW_PASSWORD });
     expect(h.adminUpdate).toHaveBeenCalledWith({ senha_provisoria: false });
     expect(h.invalidar).toHaveBeenCalledWith(USER_ID);
     expect(h.redirect).toHaveBeenCalledWith("/app");
 
-    const evento = h.audit.mock.calls[0]![0];
-    expect(evento.action).toBe("auth.password_change_completed");
-    expect(evento.actorUserId).toBe(USER_ID);
-    expect(evento.metadata).toEqual({ organizacoes: [ORG] });
-    // NUNCA a senha na trilha.
-    expect(JSON.stringify(evento.metadata)).not.toContain(SENHA_NOVA);
-    expect(JSON.stringify(h.log.mock.calls)).not.toContain(SENHA_NOVA);
+    const event = h.audit.mock.calls[0]![0];
+    expect(event.action).toBe("auth.password_change_completed");
+    expect(event.actorUserId).toBe(USER_ID);
+    expect(event.metadata).toEqual({ organizacoes: [ORG] });
+    // NEVER put the password in the audit trail.
+    expect(JSON.stringify(event.metadata)).not.toContain(NEW_PASSWORD);
+    expect(JSON.stringify(h.log.mock.calls)).not.toContain(NEW_PASSWORD);
   });
 
-  it("convidado (sem a marca) não é afetado: nem troca, nem audita", async () => {
-    h.loadAuthUser.mockResolvedValue(usuarioCom(undefined));
+  it("an invited user without the flag is unaffected: no change and no audit", async () => {
+    h.loadAuthUser.mockResolvedValue(userWith(undefined));
     const res = await trocarSenhaProvisoria(entrada);
     expect(res).toMatchObject({ ok: false, error: "not_required" });
     expect(h.updateUser).not.toHaveBeenCalled();
@@ -114,26 +114,26 @@ describe("trocarSenhaProvisoria — o gate do primeiro acesso", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("sem sessão devolve session_expired", async () => {
+  it("returns session_expired without a session", async () => {
     h.loadAuthUser.mockResolvedValue(null);
     const res = await trocarSenhaProvisoria(entrada);
     expect(res).toMatchObject({ ok: false, error: "session_expired" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
-  it("senha fraca é recusada pela régua da recuperação, antes de falar com o GoTrue", async () => {
+  it("rejects a weak password under the recovery rules before calling GoTrue", async () => {
     const res = await trocarSenhaProvisoria({ password: "senhafraca", password_confirm: "senhafraca" });
     expect(res).toMatchObject({ ok: false, error: "validation_error" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
-  it("senhas que não coincidem são recusadas", async () => {
-    const res = await trocarSenhaProvisoria({ password: SENHA_NOVA, password_confirm: `${SENHA_NOVA}1` });
+  it("rejects passwords that do not match", async () => {
+    const res = await trocarSenhaProvisoria({ password: NEW_PASSWORD, password_confirm: `${NEW_PASSWORD}1` });
     expect(res).toMatchObject({ ok: false, error: "validation_error" });
     expect(h.updateUser).not.toHaveBeenCalled();
   });
 
-  it("repetir a senha atual é same_password — e a marca NÃO cai", async () => {
+  it("reusing the current password returns same_password and does NOT clear the flag", async () => {
     h.updateUser.mockResolvedValue({
       data: { user: null },
       error: { message: "New password should be different from the old password." },
@@ -144,19 +144,19 @@ describe("trocarSenhaProvisoria — o gate do primeiro acesso", () => {
     expect(h.invalidar).not.toHaveBeenCalled();
   });
 
-  it("falha do GoTrue audita auth.password_change_failed sem vazar mensagem crua", async () => {
+  it("audits a GoTrue failure as auth.password_change_failed without leaking the raw error", async () => {
     h.updateUser.mockResolvedValue({
       data: { user: null },
-      error: { message: `weird failure for ${SENHA_NOVA}`, code: "unexpected_failure" },
+      error: { message: `weird failure for ${NEW_PASSWORD}`, code: "unexpected_failure" },
     });
     const res = await trocarSenhaProvisoria(entrada);
     expect(res).toMatchObject({ ok: false, error: "update_failed" });
-    const evento = h.audit.mock.calls[0]![0];
-    expect(evento.action).toBe("auth.password_change_failed");
-    expect(JSON.stringify(evento.metadata)).not.toContain(SENHA_NOVA);
+    const event = h.audit.mock.calls[0]![0];
+    expect(event.action).toBe("auth.password_change_failed");
+    expect(JSON.stringify(event.metadata)).not.toContain(NEW_PASSWORD);
   });
 
-  it("falha ao apagar a marca é declarada (não finge sucesso)", async () => {
+  it("reports a failure to clear the flag rather than pretending success", async () => {
     h.limpaErro = { message: "boom", code: "XX000" };
     const res = await trocarSenhaProvisoria(entrada);
     expect(res).toMatchObject({ ok: false, error: "update_failed" });
@@ -165,9 +165,9 @@ describe("trocarSenhaProvisoria — o gate do primeiro acesso", () => {
     expect(h.log).toHaveBeenCalled();
   });
 
-  it("sessão de acompanhamento (suporte) nunca é obrigada a trocar", async () => {
+  it("a support session is never required to change its password", async () => {
     h.loadAuthUser.mockResolvedValue(
-      usuarioCom(true, { support: { status: "active", organization_id: ORG, name: "Business", access_mode: "full" } }),
+      userWith(true, { support: { status: "active", organization_id: ORG, name: "Business", access_mode: "full" } }),
     );
     const res = await trocarSenhaProvisoria(entrada);
     expect(res).toMatchObject({ ok: false, error: "not_required" });

@@ -27,16 +27,16 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { definirExigenciaDeMfa } from "./politicaDeMfa";
 
-function preparar({ temFator, aal }: { temFator: boolean; aal: "aal1" | "aal2" }): void {
+function preparar({ temFator: hasFactor, aal }: { temFator: boolean; aal: "aal1" | "aal2" }): void {
   vi.mocked(loadAuthUser).mockResolvedValue({ id: "eu", is_platform_admin: false } as never);
   vi.mocked(resolveActiveOrg).mockResolvedValue({ orgId: "org", role: "admin" } as never);
   vi.mocked(createClient).mockResolvedValue({
-    // `fn_session_mfa_proven`: nenhum dispositivo confiável reconhece esta sessão.
+    // `fn_session_mfa_proven`: no trusted device recognizes this session.
     rpc: async () => ({ data: false, error: null }),
     auth: {
-      // Os fatores vêm do `getUser()` — a mesma ida ao GoTrue que `loadAuthUser` faz.
+      // Factors come from `getUser()`, the same GoTrue call made by `loadAuthUser`.
       getUser: async () => ({
-        data: { user: { id: "eu", factors: temFator ? [{ id: "f1", factor_type: "totp", status: "verified" }] : [] } },
+        data: { user: { id: "eu", factors: hasFactor ? [{ id: "f1", factor_type: "totp", status: "verified" }] : [] } },
         error: null,
       }),
       mfa: {
@@ -49,9 +49,9 @@ function preparar({ temFator, aal }: { temFator: boolean; aal: "aal1" | "aal2" }
 beforeEach(() => vi.clearAllMocks());
 
 describe("definirExigenciaDeMfa", () => {
-  it.each([true, false])("admin com fator e sessão aal1 NÃO muda a política (exigir=%s)", async (exigir) => {
+  it.each([true, false])("an admin with a factor and an aal1 session cannot change the policy (require=%s)", async (requireMfa) => {
     preparar({ temFator: true, aal: "aal1" });
-    expect(await definirExigenciaDeMfa(exigir)).toEqual({
+    expect(await definirExigenciaDeMfa(requireMfa)).toEqual({
       ok: false,
       erro: "Confirm two-step verification in this session.",
     });
@@ -59,16 +59,16 @@ describe("definirExigenciaDeMfa", () => {
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("admin com fator provado (aal2) muda", async () => {
+  it("an admin with a verified factor (aal2) can change the policy", async () => {
     preparar({ temFator: true, aal: "aal2" });
-    // `true` sobre settings vazias é MUDANÇA (ninguém → administradores): desde
-    // o #2163, regravar o valor atual não escreve nem audita.
+    // `true` on empty settings is a CHANGE (nobody → administrators): since
+    // #2163, resaving the same value neither writes nor audits.
     expect(await definirExigenciaDeMfa(true)).toEqual({ ok: true });
     expect(deps.update).toHaveBeenCalledTimes(1);
   });
 
-  // MFA é opcional: quem não cadastrou fator não tem o que provar.
-  it("admin sem fator muda", async () => {
+  // MFA is optional: users who have not enrolled a factor have nothing to prove.
+  it("an admin without a factor can change the policy", async () => {
     preparar({ temFator: false, aal: "aal1" });
     expect(await definirExigenciaDeMfa(true)).toEqual({ ok: true });
     expect(deps.update).toHaveBeenCalledTimes(1);

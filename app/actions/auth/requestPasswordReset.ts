@@ -19,8 +19,8 @@ export type RequestPasswordResetResult =
     };
 
 /**
- * Pede o e-mail de redefinição de senha. Resposta neutra quanto à existência
- * do e-mail (o GoTrue responde 200 para e-mail desconhecido — não vaza nada) …
+ * Requests the password reset email. The response does not reveal whether the
+ * email exists (GoTrue returns 200 for an unknown email — nothing leaks) …
  */
 export async function requestPasswordReset(
   input: ForgotPasswordInput,
@@ -40,20 +40,20 @@ export async function requestPasswordReset(
   const ip = ipDoCliente(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // Sem teto, este endpoint é uma metralhadora de e-mail contra terceiros e um
-  // oráculo de enumeração de conta. Issue #64.
+  // Without a limit, this endpoint could be used to flood others with email
+  // or to enumerate accounts. Issue #64.
   if (await authRateLimited("reset", parsed.data.email, AUTH_LIMITS.reset)) {
     return { ok: false, error: "rate_limited" };
   }
 
-  // #2755 — decidido ANTES de chamar o GoTrue, sem olhar o que ele responde:
-  // assim a resposta depende só da instalação, nunca do e-mail digitado.
+  // #2755 — decide BEFORE calling GoTrue, without using its response:
+  // the response depends only on the installation, never on the email entered.
   if (await semSmtpNaInstalacao()) return { ok: false, error: "smtp_not_configured" };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    // ?type=recovery sobrevive ao redirect do GoTrue (preserva query string
-    // existente ao anexar `code=`/`token_hash=`) — sem SMTP customizado o …
+    // ?type=recovery survives the GoTrue redirect (the existing query string is
+    // preserved when appending `code=`/`token_hash=`) — without custom SMTP, the …
     redirectTo: `${origin}/auth/confirm?type=recovery`,
   });
 

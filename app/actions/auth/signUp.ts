@@ -26,8 +26,8 @@ import {
   pistasParaGuardar,
 } from "@/lib/auth/perfil-da-empresa-nova";
 
-/** As pistas saneadas, nas chaves que o provisionamento lê. */
-function metadadosDasPistas(pistas: { idioma?: string; fuso?: string } | undefined): Record<string, string> {
+/** Sanitized hints under the keys provisioning reads. */
+function hintMetadata(pistas: { idioma?: string; fuso?: string } | undefined): Record<string, string> {
   const limpas = pistasParaGuardar(pistas ?? {});
   return {
     ...(limpas.idioma ? { [CHAVE_IDIOMA_DO_CADASTRO]: limpas.idioma } : {}),
@@ -39,16 +39,16 @@ export type SignUpResult =
   | {
       ok: true;
       /**
-       * O provedor de auth JÁ abriu a sessão neste `signUp()` — quer dizer,
-       * "Confirm email" está DESLIGADO nele e não vai existir link nenhum para …
+       * The auth provider ALREADY opened the session in this `signUp()` call:
+       * "Confirm email" is OFF, so there will be no link to …
        */
       sessao_ativa: boolean;
     }
   | {
       ok: false;
       /**
-       * `somente_convite`: a instalação está em modo `so_convite` e esta
-       * tentativa não trouxe convite válido.
+       * `somente_convite`: the installation is in `so_convite` mode and this
+       * attempt did not include a valid invitation.
        */
       error:
         | "validation_error"
@@ -61,18 +61,18 @@ export type SignUpResult =
     };
 
 /**
- * Signup self-service: cria o usuário no GoTrue e dispara o e-mail de
- * confirmação.
+ * Self-service sign-up: creates the user in GoTrue and sends the confirmation
+ * email.
  */
 export async function signUp(
   input: SignupInput | SignupComConviteInput,
-  /** Token de convite, quando a conta está sendo criada para ACEITAR um convite. */
+  /** Invitation token when creating an account to ACCEPT an invitation. */
   inviteToken?: string,
-  /** O idioma em que a tela de cadastro foi desenhada e o fuso do navegador. */
+  /** The sign-up screen's language and the browser's time zone. */
   pistas?: { idioma?: string; fuso?: string },
 ): Promise<SignUpResult> {
-  const temConvite = typeof inviteToken === "string" && inviteToken.trim() !== "";
-  const parsed = temConvite
+  const hasInvitation = typeof inviteToken === "string" && inviteToken.trim() !== "";
+  const parsed = hasInvitation
     ? signupComConviteSchema.safeParse(input)
     : signupSchema.safeParse(input);
   if (!parsed.success) {
@@ -89,15 +89,15 @@ export async function signUp(
   const ip = ipDoCliente(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // Criar conta é fluxo raro por pessoa: teto baixo por IP evita fábrica de
-  // organizações (cada signup provisiona tenant). Issue #64.
+  // Account creation is rare per person: a low per-IP limit discourages mass
+  // organization creation (each sign-up provisions a tenant). Issue #64.
   if (await authRateLimited("signup", null, AUTH_LIMITS.signup)) {
     return { ok: false, error: "rate_limited" };
   }
 
-  // Só vira convite se o token verificar E for para este e-mail.
-  let convite: string | null = null;
-  if (temConvite && inviteToken) {
+  // Treat it as an invitation only if the token verifies AND matches this email.
+  let invitation: string | null = null;
+  if (hasInvitation && inviteToken) {
     const payload = verifyInviteToken(inviteToken);
     if (!payload) {
       return { ok: false, error: "validation_error", details: { invite: ["convite_invalido"] } };
@@ -105,12 +105,12 @@ export async function signUp(
     if (payload.email.trim().toLowerCase() !== parsed.data.email.trim().toLowerCase()) {
       return { ok: false, error: "validation_error", details: { invite: ["email_divergente"] } };
     }
-    convite = inviteToken;
+    invitation = inviteToken;
   }
 
-  // A tela também recusa, mas a tela é adulterável: esta action é chamável
-  // direto, e sem esta guarda o modo `so_convite` seria decoração.
-  if (convite === null && (await modoDeCadastro()) === "so_convite") {
+  // The screen rejects this too, but clients can alter it: the action can be
+  // called directly, so this guard is what enforces `so_convite` mode.
+  if (invitation === null && (await modoDeCadastro()) === "so_convite") {
     await audit({
       action: "auth.signup_failed",
       metadata: { email_hash: hashEmail(parsed.data.email), reason: "somente_convite" },
@@ -121,57 +121,57 @@ export async function signUp(
     return { ok: false, error: "somente_convite" };
   }
 
-  const planoEscolhido = !convite && "cobranca_plan_id" in parsed.data ? parsed.data.cobranca_plan_id : undefined;
+  const selectedPlan = !invitation && "cobranca_plan_id" in parsed.data ? parsed.data.cobranca_plan_id : undefined;
   let planoDaContratacao: string | null = null;
-  if (!convite) {
+  if (!invitation) {
     const admin = createAdminClient();
     if (await moduloLigado(admin, "cobranca")) {
-      // Recusa ANTES de criar a conta no GoTrue o que o gatilho da 0679 recusaria
-      // depois — senão o usuário ficaria órfão, sem organização.
-      const planos = await lerPlanosDoCadastro(admin);
-      if (planoEscolhido) {
-        if (!planos?.oferecidos.some((p) => p.id === planoEscolhido)) {
+      // Reject BEFORE creating the GoTrue account what the trigger from 0679 would
+      // reject later — otherwise the user would be left without an organization.
+      const plans = await lerPlanosDoCadastro(admin);
+      if (selectedPlan) {
+        if (!plans?.oferecidos.some((p) => p.id === selectedPlan)) {
           return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_indisponivel"] } };
         }
-      } else if (!planos || cadastroExigeEscolhaDePlano(planos)) {
+      } else if (!plans || cadastroExigeEscolhaDePlano(plans)) {
         return { ok: false, error: "validation_error", details: { cobranca_plan_id: ["plano_obrigatorio"] } };
       }
-      if ("continuar_pagamento" in parsed.data && parsed.data.continuar_pagamento === true && planoEscolhido) {
-        const oferecido = planos?.oferecidos.find((p) => p.id === planoEscolhido);
-        if (oferecido?.trial_dias === 0) planoDaContratacao = oferecido.id;
+      if ("continuar_pagamento" in parsed.data && parsed.data.continuar_pagamento === true && selectedPlan) {
+        const offered = plans?.oferecidos.find((p) => p.id === selectedPlan);
+        if (offered?.trial_dias === 0) planoDaContratacao = offered.id;
       }
     }
   }
 
-  // Com `disable_signup` ligado no GoTrue — é o que fecha `POST /auth/v1/signup`
-  // para quem tem a anon key do navegador, o buraco que esta issue abre — o …
-  if (convite !== null && (await lerConfigPublicaDoGoTrue())?.disable_signup === true) {
-    const criada = await criarContaDeConvite({
+  // With `disable_signup` enabled in GoTrue, `POST /auth/v1/signup` is closed
+  // to holders of the browser anon key, addressing the gap raised in this issue — the …
+  if (invitation !== null && (await lerConfigPublicaDoGoTrue())?.disable_signup === true) {
+    const created = await criarContaDeConvite({
       email: parsed.data.email,
       password: parsed.data.password,
-      inviteToken: convite,
+      inviteToken: invitation,
       fullName: (parsed.data as SignupComConviteInput).full_name,
       emailRedirectTo: `${origin}/auth/confirm?type=signup`,
     });
 
-    if (!criada.ok) {
+    if (!created.ok) {
       await audit({
         action: "auth.signup_failed",
         metadata: {
           email_hash: hashEmail(parsed.data.email),
-          // Mesmos motivos do caminho de baixo, para a trilha continuar
-          // distinguível sem mapa novo:
-          reason: criada.motivo === "conta_ja_existe" ? "conta_ja_existe_com_convite" : criada.motivo,
-          detalhe: criada.detalhe ?? null,
+          // Same reasons as the path below, so the audit trail remains
+          // distinguishable without a new mapping:
+          reason: created.motivo === "conta_ja_existe" ? "conta_ja_existe_com_convite" : created.motivo,
+          detalhe: created.detalhe ?? null,
           via: "admin_convite",
         },
         requestId,
         ip,
         userAgent,
       });
-      if (criada.motivo === "conta_ja_existe") return { ok: false, error: "conta_ja_existe" };
-      if (criada.motivo === "rate_limited") return { ok: false, error: "rate_limited" };
-      if (criada.motivo === "email_de_confirmacao_falhou") return { ok: false, error: "email_indisponivel" };
+      if (created.motivo === "conta_ja_existe") return { ok: false, error: "conta_ja_existe" };
+      if (created.motivo === "rate_limited") return { ok: false, error: "rate_limited" };
+      if (created.motivo === "email_de_confirmacao_falhou") return { ok: false, error: "email_indisponivel" };
       return { ok: false, error: "signup_failed" };
     }
 
@@ -182,7 +182,7 @@ export async function signUp(
       ip,
       userAgent,
     });
-    return { ok: true, sessao_ativa: criada.sessao_ativa };
+    return { ok: true, sessao_ativa: created.sessao_ativa };
   }
 
   const supabase = await createClient();
@@ -190,20 +190,20 @@ export async function signUp(
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      // Ver comentário equivalente em requestPasswordReset.ts: ?type=signup
-      // sobrevive ao redirect do GoTrue e é o que distingue este fluxo do de …
+      // See the corresponding comment in requestPasswordReset.ts: ?type=signup
+      // survives the GoTrue redirect and distinguishes this flow from …
       emailRedirectTo: `${origin}/auth/confirm?type=signup`,
-      // O convite é revalidado no servidor mesmo tendo sido validado ao montar
-      // a tela:
-      data: convite
+      // Validate the invitation again on the server even though it was validated
+      // when the screen loaded:
+      data: invitation
         ? {
-            invite_token: convite,
+            invite_token: invitation,
             full_name: (parsed.data as SignupComConviteInput).full_name,
           }
         : {
             org_name: (parsed.data as SignupInput).org_name,
-            ...(planoEscolhido ? { cobranca_plan_id: planoEscolhido } : {}),
-            ...metadadosDasPistas(pistas),
+            ...(selectedPlan ? { cobranca_plan_id: selectedPlan } : {}),
+            ...hintMetadata(pistas),
           },
     },
   });
@@ -211,10 +211,10 @@ export async function signUp(
   if (error) {
     if (error.status === 429) return { ok: false, error: "rate_limited" };
 
-    // Medido em produção em 2026-09-10: quem foi revogado e recebeu convite
-    // novo chega aqui, porque já tem conta.
-    const jaExiste = /already\s*registered|already\s*exists/i.test(error.message);
-    if (jaExiste && convite !== null) {
+    // Observed in production on 2026-09-10: someone whose access was revoked and who
+    // received a new invitation lands here because they already have an account.
+    const alreadyExists = /already\s*registered|already\s*exists/i.test(error.message);
+    if (alreadyExists && invitation !== null) {
       await audit({
         action: "auth.signup_failed",
         metadata: {
@@ -238,8 +238,8 @@ export async function signUp(
       ip,
       userAgent,
     });
-    // Medido numa VPS v1.85.0: GoTrue sem SMTP devolve 500 "Error sending
-    // confirmation email", e a tela mandava "Tente novamente" — seis vezes na …
+    // Observed on a v1.85.0 VPS: GoTrue without SMTP returns 500 "Error sending
+    // confirmation email", and the screen said "Try again" — six times in …
     if (/error sending/i.test(error.message)) return { ok: false, error: "email_indisponivel" };
     return { ok: false, error: "signup_failed" };
   }
@@ -249,8 +249,8 @@ export async function signUp(
     actorUserId: data.user?.id ?? null,
     metadata: {
       email_hash: hashEmail(parsed.data.email),
-      // identities=[] é resposta ofuscada de conta existente, sem autorização
-      // para registrar intenção em nome daquela pessoa.
+      // identities=[] is the obfuscated response for an existing account; it does
+      // not authorize recording intent on that person's behalf.
       ...(planoDaContratacao && (data.user?.identities?.length ?? 0) > 0
         ? { contratacao: criarIntencaoDeContratacao(data.user!.id, planoDaContratacao) }
         : {}),
@@ -260,7 +260,7 @@ export async function signUp(
     userAgent,
   });
 
-  // `data.session` é o único sinal confiável de que o provedor não vai mandar
-  // e-mail nenhum:
+  // `data.session` is the only reliable sign that the provider will not
+  // send any email:
   return { ok: true, sessao_ativa: data.session !== null };
 }

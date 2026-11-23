@@ -11,7 +11,7 @@ vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async () => undefined),
   isServiceRoleConfigured: () => true,
 }));
-// Os códigos de recuperação só são gravados pelo client de serviço (0755).
+// Only the service client can write recovery codes (0755).
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () => ({
@@ -28,28 +28,28 @@ vi.mock("qrcode", () => ({
 import { confirmMfaEnroll } from "./confirmMfaEnroll";
 import { enrollMfa } from "./enrollMfa";
 
-// ── o provedor, montado por opção ────────────────────────────────────────────
+// ── provider configured per option ──────────────────────────────────────────
 
-type ErroDoProvedor = { name: string; message: string; code: string; status: number };
+type ProviderError = { name: string; message: string; code: string; status: number };
 
-/** Mesma forma do `AuthApiError` do `@supabase/auth-js`. */
-function erro(message: string, code: string): ErroDoProvedor {
+/** Same shape as `AuthApiError` from `@supabase/auth-js`. */
+function error(message: string, code: string): ProviderError {
   return { name: "AuthApiError", message, code, status: 422 };
 }
 
-const FATOR_ANTIGO = { id: "f-antigo", factor_type: "totp", status: "unverified" };
+const OLD_FACTOR = { id: "f-antigo", factor_type: "totp", status: "unverified" };
 
-type Opcoes = {
+type Options = {
   fatores?: Array<{ id: string; factor_type: string; status: string }>;
   segredo?: string;
-  falhaNoUnenroll?: ErroDoProvedor;
-  falhaNoEnroll?: ErroDoProvedor;
-  falhaNoChallenge?: ErroDoProvedor;
-  falhaNoVerify?: ErroDoProvedor;
+  falhaNoUnenroll?: ProviderError;
+  falhaNoEnroll?: ProviderError;
+  falhaNoChallenge?: ProviderError;
+  falhaNoVerify?: ProviderError;
 };
 
-function provedor(opcoes: Opcoes) {
-  const chamadas = {
+function provider(options: Options) {
+  const calls = {
     listFactors: vi.fn(),
     unenroll: vi.fn(),
     enroll: vi.fn(),
@@ -62,16 +62,16 @@ function provedor(opcoes: Opcoes) {
       getUser: async () => ({ data: { user: { id: "eu" } }, error: null }),
       mfa: {
         listFactors: async () => {
-          chamadas.listFactors();
-          return { data: { all: opcoes.fatores ?? [] }, error: null };
+          calls.listFactors();
+          return { data: { all: options.fatores ?? [] }, error: null };
         },
         unenroll: async (args: { factorId: string }) => {
-          chamadas.unenroll(args);
-          return { data: null, error: opcoes.falhaNoUnenroll ?? null };
+          calls.unenroll(args);
+          return { data: null, error: options.falhaNoUnenroll ?? null };
         },
         enroll: async (args: unknown) => {
-          chamadas.enroll(args);
-          if (opcoes.falhaNoEnroll) return { data: null, error: opcoes.falhaNoEnroll };
+          calls.enroll(args);
+          if (options.falhaNoEnroll) return { data: null, error: options.falhaNoEnroll };
           return {
             data: {
               id: "f-novo",
@@ -79,20 +79,20 @@ function provedor(opcoes: Opcoes) {
               totp: {
                 qr_code: "<svg/>",
                 uri: "otpauth://totp/Marca%20de%20Teste:eu?secret=…",
-                secret: opcoes.segredo ?? "SEGREDO-DE-TESTE",
+                secret: options.segredo ?? "SEGREDO-DE-TESTE",
               },
             },
             error: null,
           };
         },
         challenge: async (args: { factorId: string }) => {
-          chamadas.challenge(args);
-          if (opcoes.falhaNoChallenge) return { data: null, error: opcoes.falhaNoChallenge };
+          calls.challenge(args);
+          if (options.falhaNoChallenge) return { data: null, error: options.falhaNoChallenge };
           return { data: { id: "c1" }, error: null };
         },
         verify: async (args: { factorId: string; challengeId: string; code: string }) => {
-          chamadas.verify(args);
-          if (opcoes.falhaNoVerify) return { data: null, error: opcoes.falhaNoVerify };
+          calls.verify(args);
+          if (options.falhaNoVerify) return { data: null, error: options.falhaNoVerify };
           return { data: { access_token: "token" }, error: null };
         },
       },
@@ -100,10 +100,10 @@ function provedor(opcoes: Opcoes) {
     from: () => ({ insert: async () => ({ error: null }) }),
   } as never);
 
-  return chamadas;
+  return calls;
 }
 
-// ── o que o logger escreveu, lido linha por linha ────────────────────────────
+// ── logger output, read line by line ────────────────────────────────────────
 
 let cruas: string[] = [];
 
@@ -119,12 +119,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** As linhas do logger estruturado, já parseadas (ignora o que não for JSON). */
-function linhas(): Array<Record<string, unknown>> {
+/** Parsed structured log lines (ignores non-JSON output). */
+function rows(): Array<Record<string, unknown>> {
   return cruas
-    .map((linha) => {
+    .map((line) => {
       try {
-        return JSON.parse(linha) as Record<string, unknown>;
+        return JSON.parse(line) as Record<string, unknown>;
       } catch {
         return null;
       }
@@ -132,23 +132,23 @@ function linhas(): Array<Record<string, unknown>> {
     .filter((o): o is Record<string, unknown> => o !== null && typeof o.msg === "string");
 }
 
-/** As chaves que o envelope do logger usa, fora o contexto da linha. */
-const CHAVES_DO_ENVELOPE = ["level", "msg", "ts"];
-/** Os únicos campos de contexto que estas actions podem registrar (#3161). */
-const CHAVES_DO_CONTEXTO = ["code", "error", "factor_id"];
+/** Logger envelope keys, excluding the entry's context. */
+const ENVELOPE_KEYS = ["level", "msg", "ts"];
+/** The only context fields these actions may log (#3161). */
+const CONTEXT_KEYS = ["code", "error", "factor_id"];
 
-// ── 1. o cadastro que falha ──────────────────────────────────────────────────
+// ── 1. enrollment failure ───────────────────────────────────────────────────
 
 const MOTIVO_DO_ENROLL = 'A factor with the friendly name "Acesso 2026-10-21" already exists';
 
-describe("enrollMfa — o motivo da falha fica no log do servidor", () => {
-  it("o cadastro que falha registra o motivo do provedor e devolve o mesmo erro de antes", async () => {
-    provedor({ falhaNoEnroll: erro(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict") });
+describe("enrollMfa logs the failure reason on the server", () => {
+  it("failed enrollment logs the provider reason and returns the same error as before", async () => {
+    provider({ falhaNoEnroll: error(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict") });
 
-    const resultado = await enrollMfa();
+    const result = await enrollMfa();
 
-    expect(resultado).toEqual({ ok: false, error: "enroll_failed", message: MOTIVO_DO_ENROLL });
-    expect(linhas()).toEqual([
+    expect(result).toEqual({ ok: false, error: "enroll_failed", message: MOTIVO_DO_ENROLL });
+    expect(rows()).toEqual([
       expect.objectContaining({
         level: "error",
         msg: "[mfa-cadastro] o provedor recusou o cadastro do fator",
@@ -158,19 +158,19 @@ describe("enrollMfa — o motivo da falha fica no log do servidor", () => {
     ]);
   });
 
-  it("o fator não confirmado que não pôde ser removido entra no log, em vez de ser engolido", async () => {
-    const chamadas = provedor({
-      fatores: [FATOR_ANTIGO],
-      falhaNoUnenroll: erro("factor not found", "mfa_factor_not_found"),
+  it("logs an unconfirmed factor removal failure instead of swallowing it", async () => {
+    const calls = provider({
+      fatores: [OLD_FACTOR],
+      falhaNoUnenroll: error("factor not found", "mfa_factor_not_found"),
     });
 
-    const resultado = await enrollMfa();
+    const result = await enrollMfa();
 
-    // O retorno do `unenroll` é lido: ele foi chamado para o fator certo…
-    expect(chamadas.unenroll).toHaveBeenCalledWith({ factorId: "f-antigo" });
-    // …e a falha dele virou linha de log, com o motivo que o "already exists"
-    // seguinte esconderia (o #3156 mostra isso como frase genérica na tela).
-    expect(linhas()).toEqual([
+    // The `unenroll` result is read: it was called for the right factor…
+    expect(calls.unenroll).toHaveBeenCalledWith({ factorId: "f-antigo" });
+    // …and its failure was logged with the reason the later "already exists"
+    // would hide (#3156 shows a generic message on the screen).
+    expect(rows()).toEqual([
       expect.objectContaining({
         level: "error",
         msg: "[mfa-cadastro] o fator não confirmado não pôde ser removido",
@@ -179,32 +179,32 @@ describe("enrollMfa — o motivo da falha fica no log do servidor", () => {
         error: "factor not found",
       }),
     ]);
-    // E o cadastro segue: a remoção do fator velho não é pré-requisito do novo.
-    expect(resultado.ok).toBe(true);
+    // Enrollment continues: removing the old factor is not a prerequisite for the new one.
+    expect(result.ok).toBe(true);
   });
 
-  it("sem falha, o log não ganha linha nenhuma (o log é da falha, não do caminho feliz)", async () => {
-    provedor({ fatores: [] });
+  it("successful enrollment does not add a failure log entry", async () => {
+    provider({ fatores: [] });
 
     expect((await enrollMfa()).ok).toBe(true);
-    expect(linhas()).toEqual([]);
+    expect(rows()).toEqual([]);
   });
 });
 
-// ── 2. a confirmação que falha ───────────────────────────────────────────────
+// ── 2. confirmation failure ─────────────────────────────────────────────────
 
-describe("confirmMfaEnroll — o motivo da falha fica no log do servidor", () => {
-  it("o desafio que falha registra o motivo do provedor", async () => {
-    provedor({ falhaNoChallenge: erro("challenge failed", "mfa_challenge_failed") });
+describe("confirmMfaEnroll logs the failure reason on the server", () => {
+  it("a failed challenge logs the provider reason", async () => {
+    provider({ falhaNoChallenge: error("challenge failed", "mfa_challenge_failed") });
 
-    const resultado = await confirmMfaEnroll("131313", "f-novo");
+    const result = await confirmMfaEnroll("131313", "f-novo");
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       ok: false,
       error: "challenge_failed",
       message: "challenge failed",
     });
-    expect(linhas()).toEqual([
+    expect(rows()).toEqual([
       expect.objectContaining({
         level: "error",
         msg: "[mfa-confirmacao] o provedor recusou o desafio do fator",
@@ -215,17 +215,17 @@ describe("confirmMfaEnroll — o motivo da falha fica no log do servidor", () =>
     ]);
   });
 
-  it("o código recusado registra o motivo do provedor", async () => {
-    provedor({ falhaNoVerify: erro("Invalid TOTP code entered", "mfa_verify_failed") });
+  it("a rejected code logs the provider reason", async () => {
+    provider({ falhaNoVerify: error("Invalid TOTP code entered", "mfa_verify_failed") });
 
-    const resultado = await confirmMfaEnroll("131313", "f-novo");
+    const result = await confirmMfaEnroll("131313", "f-novo");
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       ok: false,
       error: "verify_failed",
       message: "Invalid TOTP code entered",
     });
-    expect(linhas()).toEqual([
+    expect(rows()).toEqual([
       expect.objectContaining({
         level: "error",
         msg: "[mfa-confirmacao] o provedor recusou o código do fator",
@@ -237,84 +237,84 @@ describe("confirmMfaEnroll — o motivo da falha fica no log do servidor", () =>
   });
 });
 
-// ── 3. o CONTROLE: o que não pode aparecer ───────────────────────────────────
+// ── 3. CONTROL: what must not appear ─────────────────────────────────────────
 
 const CODIGO_TOTP = "131313";
-const SEGREDO = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+const SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
-describe("o que NUNCA entra no log", () => {
-  it("CONTROLE: nem o código TOTP nem o segredo aparecem em linha nenhuma", async () => {
-    // 1) O cadastro que dá certo devolve o SEGREDO ao cliente — ele existe, de
-    //    verdade, neste processo. Sem este passo o controle seria vazio.
-    provedor({ fatores: [], segredo: SEGREDO });
-    const cadastro = await enrollMfa();
-    expect(cadastro).toEqual(expect.objectContaining({ ok: true, secret: SEGREDO }));
+describe("what NEVER appears in the log", () => {
+  it("CONTROL: neither the TOTP code nor the secret appears in any entry", async () => {
+    // 1) Successful enrollment returns the SECRET to the client — it really exists
+    //    in this process. Without this step, the control would be vacuous.
+    provider({ fatores: [], segredo: SECRET });
+    const enrollment = await enrollMfa();
+    expect(enrollment).toEqual(expect.objectContaining({ ok: true, secret: SECRET }));
 
-    // 2) As quatro falhas registram, com o segredo vivo e o código passando:
-    provedor({
-      fatores: [FATOR_ANTIGO],
-      falhaNoUnenroll: erro("factor not found", "mfa_factor_not_found"),
-      falhaNoEnroll: erro(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict"),
+    // 2) All four failures log while the secret is live and the code passes through:
+    provider({
+      fatores: [OLD_FACTOR],
+      falhaNoUnenroll: error("factor not found", "mfa_factor_not_found"),
+      falhaNoEnroll: error(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict"),
     });
     expect((await enrollMfa()).ok).toBe(false);
 
-    provedor({ falhaNoChallenge: erro("challenge failed", "mfa_challenge_failed") });
+    provider({ falhaNoChallenge: error("challenge failed", "mfa_challenge_failed") });
     expect((await confirmMfaEnroll(CODIGO_TOTP, "f-novo")).ok).toBe(false);
 
-    const chamadas = provedor({
-      falhaNoVerify: erro("Invalid TOTP code entered", "mfa_verify_failed"),
+    const calls = provider({
+      falhaNoVerify: error("Invalid TOTP code entered", "mfa_verify_failed"),
     });
     expect((await confirmMfaEnroll(CODIGO_TOTP, "f-novo")).ok).toBe(false);
 
-    // O código chegou ao provedor: é o mesmo que passou pela action e sobrou na
-    // memória quando a linha de log foi escrita.
-    expect(chamadas.verify).toHaveBeenCalledWith({
+    // The code reached the provider: it is the same one that went through the action
+    // and remained in memory when the log entry was written.
+    expect(calls.verify).toHaveBeenCalledWith({
       factorId: "f-novo",
       challengeId: "c1",
       code: CODIGO_TOTP,
     });
 
-    const registradas = linhas();
-    expect(registradas).toHaveLength(4);
+    const logged = rows();
+    expect(logged).toHaveLength(4);
 
-    const tudo = cruas.join("\n");
-    expect(tudo).not.toContain(CODIGO_TOTP);
-    expect(tudo).not.toContain(SEGREDO);
+    const all = cruas.join("\n");
+    expect(all).not.toContain(CODIGO_TOTP);
+    expect(all).not.toContain(SECRET);
 
-    // E a forma é FECHADA: nenhuma chave fora do envelope e das três do
-    // contexto. Um segredo só apareceria no log se houvesse campo para ele.
-    for (const linha of registradas) {
-      // O envelope do logger está lá…
-      expect(linha.level).toBe("error");
-      expect(typeof linha.msg).toBe("string");
-      expect(typeof linha.ts).toBe("string");
-      // …e nenhuma chave fora do envelope e das três do contexto.
-      for (const chave of Object.keys(linha)) {
-        expect([...CHAVES_DO_ENVELOPE, ...CHAVES_DO_CONTEXTO]).toContain(chave);
+    // The shape is CLOSED: only envelope keys and the three context keys.
+    // A secret could only appear in the log if there were a field for it.
+    for (const line of logged) {
+      // The logger envelope is present…
+      expect(line.level).toBe("error");
+      expect(typeof line.msg).toBe("string");
+      expect(typeof line.ts).toBe("string");
+      // …with no keys other than the envelope and the three context keys.
+      for (const key of Object.keys(line)) {
+        expect([...ENVELOPE_KEYS, ...CONTEXT_KEYS]).toContain(key);
       }
     }
   });
 });
 
-// ── 4. a tela de hoje não regride ────────────────────────────────────────────
+// ── 4. the existing screen does not regress ─────────────────────────────────
 
-describe("a mensagem que a tela mostra hoje segue igual (#3156 não regride)", () => {
-  it("os três erros continuam devolvendo o mesmo objeto, `message` inclusive", async () => {
-    provedor({ falhaNoEnroll: erro(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict") });
+describe("the current screen message stays unchanged (#3156)", () => {
+  it("all three errors still return the same object, including `message`", async () => {
+    provider({ falhaNoEnroll: error(MOTIVO_DO_ENROLL, "mfa_factor_name_conflict") });
     expect(await enrollMfa()).toEqual({
       ok: false,
       error: "enroll_failed",
       message: MOTIVO_DO_ENROLL,
     });
 
-    provedor({ falhaNoChallenge: erro("challenge failed", "mfa_challenge_failed") });
+    provider({ falhaNoChallenge: error("challenge failed", "mfa_challenge_failed") });
     expect(await confirmMfaEnroll(CODIGO_TOTP, "f-novo")).toEqual({
       ok: false,
       error: "challenge_failed",
       message: "challenge failed",
     });
 
-    provedor({ falhaNoVerify: erro("Invalid TOTP code entered", "mfa_verify_failed") });
+    provider({ falhaNoVerify: error("Invalid TOTP code entered", "mfa_verify_failed") });
     expect(await confirmMfaEnroll(CODIGO_TOTP, "f-novo")).toEqual({
       ok: false,
       error: "verify_failed",

@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({
   updateUser: vi.fn(),
   getAal: vi.fn(),
   signOut: vi.fn(async () => ({ error: null })),
-  /** Vínculos marcados que a sessão enxerga (#3876). */
+  /** Flagged memberships visible to the session (#3876). */
   marcados: [] as Array<{ organization_id: string }>,
   adminUpdate: vi.fn(),
   adminIn: vi.fn(),
@@ -19,10 +19,10 @@ const m = vi.hoisted(() => ({
   logErro: vi.fn(),
 }));
 
-/** Cadeia do PostgREST que se resolve no `await` com o resultado dado. */
-function cadeia(resultado: () => unknown, espioes: Record<string, (...a: unknown[]) => void> = {}) {
+/** PostgREST chain that resolves to the given result when awaited. */
+function chain(result: () => unknown, espioes: Record<string, (...a: unknown[]) => void> = {}) {
   const c: Record<string, unknown> = {
-    then: (ok: (v: unknown) => void) => ok(resultado()),
+    then: (ok: (v: unknown) => void) => ok(result()),
   };
   for (const metodo of ["select", "update", "in", "eq"]) {
     c[metodo] = (...args: unknown[]) => {
@@ -52,14 +52,14 @@ vi.mock("@/lib/supabase/server", () => ({
         mfa: { getAuthenticatorAssuranceLevel: m.getAal },
         signOut: m.signOut,
       },
-      from: () => cadeia(() => ({ data: m.marcados, error: null })),
+      from: () => chain(() => ({ data: m.marcados, error: null })),
     };
   },
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: () =>
-      cadeia(() => ({ data: null, error: m.adminErro }), {
+      chain(() => ({ data: null, error: m.adminErro }), {
         update: m.adminUpdate,
         in: m.adminIn,
         eq: m.adminEq,
@@ -67,19 +67,19 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidarUsuario: m.invalidar }));
-// Recuperação comum, sem acompanhamento: a regra `permanentAccessError` deixa passar.
+// Ordinary recovery, not a support session: `permanentAccessError` lets it through.
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: async () => ({ support: null }) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: m.logErro, warn: vi.fn(), info: vi.fn() } }));
 
 const { updatePassword } = await import("./updatePassword");
 
-/** A mesma frase da mensagem do schema — a chave do dicionário (pt → es). */
-const MENSAGEM = "Password too long: the limit is 72 bytes";
+/** Same sentence as the schema message — the dictionary key (pt → es). */
+const MESSAGE = "Password too long: the limit is 72 bytes";
 
-/** 72 bytes exatos: 4 + 68 caracteres ASCII, um byte cada. */
-const SENHA_72_BYTES = `Aa1!${"b".repeat(68)}`;
-/** 73 bytes: um caractere ASCII acima do teto do bcrypt. */
-const SENHA_73_BYTES = `${SENHA_72_BYTES}b`;
+/** Exactly 72 bytes: 4 + 68 ASCII characters, one byte each. */
+const PASSWORD_72_BYTES = `Aa1!${"b".repeat(68)}`;
+/** 73 bytes: one ASCII character above the bcrypt limit. */
+const PASSWORD_73_BYTES = `${PASSWORD_72_BYTES}b`;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -90,12 +90,12 @@ beforeEach(() => {
   m.adminErro = null;
 });
 
-describe("updatePassword — recuperação desliga a senha provisória (#3876)", () => {
-  const SENHA = "Nova-senha-1";
+describe("updatePassword — recovery clears the temporary password flag (#3876)", () => {
+  const PASSWORD = "Nova-senha-1";
 
-  it("quem tinha a marca sai dela: escrita pelo servidor, só nos vínculos da própria pessoa", async () => {
+  it("clears the flag on the server only for the user's own memberships", async () => {
     m.marcados = [{ organization_id: "org-a" }];
-    await updatePassword({ password: SENHA, password_confirm: SENHA });
+    await updatePassword({ password: PASSWORD, password_confirm: PASSWORD });
 
     expect(m.adminUpdate).toHaveBeenCalledWith({ senha_provisoria: false });
     expect(m.adminIn).toHaveBeenCalledWith("organization_id", ["org-a"]);
@@ -104,45 +104,45 @@ describe("updatePassword — recuperação desliga a senha provisória (#3876)",
     expect(m.redirect).toHaveBeenCalledWith("/login?reset=success");
   });
 
-  it("sem marca, nada é escrito", async () => {
-    await updatePassword({ password: SENHA, password_confirm: SENHA });
+  it("without the flag, writes nothing", async () => {
+    await updatePassword({ password: PASSWORD, password_confirm: PASSWORD });
     expect(m.adminUpdate).not.toHaveBeenCalled();
     expect(m.redirect).toHaveBeenCalledWith("/login?reset=success");
   });
 
-  it("falha ao limpar é registrada e não desfaz a recuperação", async () => {
+  it("logs a clearing failure without undoing recovery", async () => {
     m.marcados = [{ organization_id: "org-a" }];
     m.adminErro = { code: "XX000" };
-    await updatePassword({ password: SENHA, password_confirm: SENHA });
+    await updatePassword({ password: PASSWORD, password_confirm: PASSWORD });
     expect(m.logErro).toHaveBeenCalled();
     expect(m.invalidar).not.toHaveBeenCalled();
     expect(m.redirect).toHaveBeenCalledWith("/login?reset=success");
   });
 
-  it("senha recusada pelo GoTrue não mexe na marca", async () => {
+  it("a password rejected by GoTrue does not change the flag", async () => {
     m.marcados = [{ organization_id: "org-a" }];
     m.updateUser.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-    await updatePassword({ password: SENHA, password_confirm: SENHA });
+    await updatePassword({ password: PASSWORD, password_confirm: PASSWORD });
     expect(m.adminUpdate).not.toHaveBeenCalled();
   });
 });
 
-describe("updatePassword — teto de 72 bytes (issue #4313)", () => {
-  it("recusa 73 bytes no schema, com a mensagem nova, sem chamar o GoTrue", async () => {
-    expect(Buffer.byteLength(SENHA_73_BYTES, "utf8")).toBe(73);
+describe("updatePassword — 72-byte limit (issue #4313)", () => {
+  it("rejects 73 bytes in the schema with the new message and without calling GoTrue", async () => {
+    expect(Buffer.byteLength(PASSWORD_73_BYTES, "utf8")).toBe(73);
 
     const res = await updatePassword({
-      password: SENHA_73_BYTES,
-      password_confirm: SENHA_73_BYTES,
+      password: PASSWORD_73_BYTES,
+      password_confirm: PASSWORD_73_BYTES,
     });
 
     expect(res).toMatchObject({ ok: false, error: "validation_error" });
-    expect(res.details?.password).toContain(MENSAGEM);
+    expect(res.details?.password).toContain(MESSAGE);
     expect(m.createClient).not.toHaveBeenCalled();
     expect(m.updateUser).not.toHaveBeenCalled();
   });
 
-  it("mapeia o erro de senha longa do GoTrue para password_too_long", async () => {
+  it("maps GoTrue's password length error to password_too_long", async () => {
     m.updateUser.mockResolvedValue({
       data: { user: null },
       error: {
@@ -152,18 +152,18 @@ describe("updatePassword — teto de 72 bytes (issue #4313)", () => {
       },
     });
 
-    // 72 bytes passam no schema e chegam ao provedor: é o caminho em que o
-    // GoTrue ainda pode recusar (schema e versão do servidor divergem).
+    // 72 bytes pass schema validation and reach the provider: GoTrue can
+    // still reject them if the schema and server version disagree.
     const res = await updatePassword({
-      password: SENHA_72_BYTES,
-      password_confirm: SENHA_72_BYTES,
+      password: PASSWORD_72_BYTES,
+      password_confirm: PASSWORD_72_BYTES,
     });
 
     expect(res).toEqual({ ok: false, error: "password_too_long" });
-    expect(m.updateUser).toHaveBeenCalledWith({ password: SENHA_72_BYTES });
+    expect(m.updateUser).toHaveBeenCalledWith({ password: PASSWORD_72_BYTES });
   });
 
-  it("same_password continua igual", async () => {
+  it("same_password remains unchanged", async () => {
     m.updateUser.mockResolvedValue({
       data: { user: null },
       error: {
@@ -174,8 +174,8 @@ describe("updatePassword — teto de 72 bytes (issue #4313)", () => {
     });
 
     const res = await updatePassword({
-      password: SENHA_72_BYTES,
-      password_confirm: SENHA_72_BYTES,
+      password: PASSWORD_72_BYTES,
+      password_confirm: PASSWORD_72_BYTES,
     });
 
     expect(res).toEqual({ ok: false, error: "same_password" });
