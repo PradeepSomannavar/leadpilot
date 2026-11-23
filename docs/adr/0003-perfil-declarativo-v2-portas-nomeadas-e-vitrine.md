@@ -1,146 +1,147 @@
-# ADR-0003 — Perfil declarativo v2: portas nomeadas, e o metadado de loja no catálogo
+# ADR-0003 — Declarative Profile v2: Named Entry Points and Catalog Store Metadata
 
-- **Status:** aceito em 2026-09-17 pelo dono do produto (resposta **C** da escolha 4 do
+- **Status:** accepted by the product owner on 2026-09-17 (answer **C** to choice 4 in
   `DEC-007 — Marketplace — quatro escolhas`)
-- **Data:** 2026-09-17
-- **Contexto medido em:** `8ad4e2572` (topo de `origin/main`)
-- **Lei que muda quando aceita:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) — a linha
-  "Pacote JSON estrito com cards de orientação e a capacidade `tasks.open`" da tabela do que existe
-- **Investigações que a sustentam:** [`docs/research/marketplace/`](../research/marketplace/)
+- **Date:** 2026-09-17
+- **Context measured at:** `8ad4e2572` (tip of `origin/main`)
+- **Doctrine changed by acceptance:** [`docs/doctrine/extensoes.md`](../doctrine/extensoes.md) — the row
+  "Strict JSON package with guide cards and the `tasks.open` capability" row in the table of what exists
+- **Supporting research:** [`docs/research/marketplace/`](../research/marketplace/)
 
 ---
 
-## Contexto
+## Context
 
-O perfil declarativo v1 entrou na `main` em 17/09/2026 com o ciclo de vida completo — admissão de
-catálogo, instalação, ativação por organização, configuração, atualização, desfazer, remoção e
-recibos duráveis. O que ele **carrega** é que ficou mínimo, e a medição é direta:
+Declarative profile v1 landed on `main` on 2026-09-17 with a complete lifecycle — catalog admission,
+installation, organization activation, configuration, updates, rollback, removal, and durable
+receipts. What it **carries** is minimal, as direct measurements show:
 
-| Fato | Comando que o produziu |
+| Fact | Command that produced it |
 |---|---|
-| Uma única permissão, declarada como **tupla literal** de um elemento | `grep -n "permissionsSchema" lib/extensions/manifest.ts` → `z.tuple([z.literal("navigation.tasks")])` |
-| Uma única capacidade de ação | `grep -n 'capability' lib/extensions/manifest.ts` → `z.literal("tasks.open")` |
-| Nenhum pacote publicado no repositório | `grep -rl --include='*.json' '"declarative"' . \| wc -l` → `0` |
-| O manifesto não tem campo de autoria, site, etiqueta ou imagem | leitura de `ExtensionManifest`, que é `.strict()` |
+| A single permission, declared as a one-element **literal tuple** | `grep -n "permissionsSchema" lib/extensions/manifest.ts` → `z.tuple([z.literal("navigation.tasks")])` |
+| A single action capability | `grep -n 'capability' lib/extensions/manifest.ts` → `z.literal("tasks.open")` |
+| No package published in the repository | `grep -rl --include='*.json' '"declarative"' . \| wc -l` → `0` |
+| The manifest has no authorship, website, tag, or image field | read `ExtensionManifest`, which is `.strict()` |
 
-A consequência de produto é que **todo pacote é o mesmo pacote com outro texto**: um cartão de
-orientação e um botão que abre Tarefas. Inaugurar uma loja assim contraria o não-negociável 11
-por outro caminho — não por prometer o que não existe, mas por convidar alguém a criar algo que
-não tem como ser diferente do vizinho.
+The product consequence is that **every package is the same package with different text**: a guide
+card and a button that opens Tasks. Launching a catalog this way violates non-negotiable 11 by a
+different route — not by promising something that does not exist, but by inviting people to create
+something that cannot differ from its neighbors.
 
-### O cadeado que não pode ser perdido
+### The safety lock that must not be lost
 
-Hoje o pacote **nunca informa um endereço**. Ele nomeia uma ação, e o servidor traduz esse nome
-num destino constante escrito no código, que a tela ainda reconfere:
+Today the package **never supplies an address**. It names an action, and the server maps that name
+to a constant destination in code, which the screen independently verifies:
 
 - `app/api/v1/extensions/[id]/open/route.ts:44` — `return ok({ href: "/app/tasks" })`
-- `components/extensions/ExtensionGuide.tsx:149` — recusa o que não for exatamente esse valor
+- `components/extensions/ExtensionGuide.tsx:149` — rejects anything other than that exact value
 
-Três testes cobrem esse comportamento (`components/extensions/ExtensionGuide.test.tsx:79,96`,
-`lib/extensions/context-routes.test.ts:168`, `tests/e2e/extensoes-declarativas.spec.ts:840`). Eles
-afirmam **o valor de hoje**, não a regra. Quem ampliasse a capacidade atualizaria os três de
-boa-fé, e a propriedade sumiria sem nenhum vermelho — e a saída preguiçosa (`href.startsWith("/app/")`)
-alcançaria `/app/settings/api-tokens` e `/app/ai/credentials`.
+Three tests cover this behavior (`components/extensions/ExtensionGuide.test.tsx:79,96`,
+`lib/extensions/context-routes.test.ts:168`, `tests/e2e/extensoes-declarativas.spec.ts:840`). They
+assert **today's value**, not the rule. Someone expanding capabilities would update all three in
+good faith, and the property would disappear without a failing test — while the lazy alternative
+(`href.startsWith("/app/")`) would reach `/app/settings/api-tokens` and `/app/ai/credentials`.
 
-### O que o banco impõe
+### What the database enforces
 
-A migration `0271` valida o manifesto **no banco**, e a validação é de conjunto fechado:
+Migration `0271` validates the manifest **in the database**, using a closed set:
 
 ```
 0271:356  not (p_manifest ?& array['format_version',…,'contributions'])
 0271:357  p_manifest - array['format_version',…,'contributions'] <> '{}'::jsonb
 ```
 
-Ou seja: **qualquer chave nova no topo do manifesto exige migration**. O conteúdo de cada chave,
-porém, é validado só no TypeScript. Isso decide o desenho abaixo mais do que qualquer preferência.
+In other words: **every new top-level manifest key requires a migration**. However, the contents of
+each key are validated only in TypeScript. This constraint shapes the design below more than any
+preference.
 
 ---
 
-## Decisões
+## Decisions
 
-### D1 — Capacidade continua sendo um NOME, resolvido por um mapa constante no servidor
+### D1 — A capability remains a NAME, resolved through a constant server-side map
 
-O vocabulário deixa de ter um elemento e passa a ter uma **lista fechada**. O pacote continua
-escolhendo apenas entre nomes que nós publicamos; ele nunca fornece, compõe ou influencia um
-endereço. O mapa `capacidade → destino` é uma constante do código do host, exaustiva por tipo.
+The vocabulary grows from one item into a **closed list**. The package continues to choose only
+from names we publish; it never supplies, composes, or influences an address. The
+`capacidade → destino` map is a host-code constant, exhaustive by type.
 
-Entram as portas de **trabalho do dia**, todas já sujeitas à autorização normal de quem clica:
+The **day-to-day work** entry points are included; each still uses the normal authorization of the
+person who clicks:
 
-| Capacidade | Abre |
+| Capability | Opens |
 |---|---|
-| `tasks.open` | Tarefas (já existia) |
-| `inbox.open` | Conversas |
-| `kanban.open` | Funil |
-| `contacts.open` | Contatos |
-| `agenda.open` | Agenda |
+| `tasks.open` | Tasks (already existed) |
+| `inbox.open` | Conversations |
+| `kanban.open` | Pipeline |
+| `contacts.open` | Contacts |
+| `agenda.open` | Calendar |
 | `radar.open` | Radar |
 
-**Não entram, e a recusa é explícita:** qualquer coisa sob `/app/settings`, as credenciais e
-provedores de IA, os webhooks, as chaves de API e toda a área de administração da instalação.
-A régua é: uma extensão orienta o trabalho, nunca leva alguém para onde se guarda segredo.
+**Explicitly excluded:** anything under `/app/settings`, credentials and
+AI providers, webhooks, API keys, and the entire installation administration area. The rule is:
+an extension guides work; it never takes someone to where secrets are stored.
 
-### D2 — A permissão deixa de ser tupla e vira conjunto declarado, com verificação de cobertura
+### D2 — Permissions become a declared set with coverage validation, not a tuple
 
-`permissions` passa a ser uma lista não vazia, sem repetição, de um enum fechado
-(`navigation.tasks`, `navigation.inbox`, …). A compatibilidade exige que **toda capacidade usada
-nos cartões esteja coberta por uma permissão declarada** — pacote que usa `inbox.open` sem
-declarar `navigation.inbox` é recusado na instalação, na ativação e na leitura.
+`permissions` becomes a non-empty, duplicate-free list from a closed enum
+(`navigation.tasks`, `navigation.inbox`, …). For compatibility, **every capability used in cards
+must be covered by a declared permission** — a package using `inbox.open` without declaring
+`navigation.inbox` is rejected at installation, activation, and rendering.
 
-Isso preserva o princípio do não-negociável 2: a extensão **pede** capacidade, e o que ela pede
-fica legível na tela antes de alguém aceitar.
+This preserves the principle in non-negotiable 2: an extension **requests** capabilities, and its
+requests are visible on screen before anyone accepts.
 
-### D3 — O metadado de loja mora no CATÁLOGO, não no pacote
+### D3 — Store metadata belongs in the CATALOG, not the package
 
-A vitrine precisa mostrar autoria, site do projeto e etiquetas. **Nada disso entra no manifesto**,
-por duas razões que se somam:
+The showcase needs to display authorship, project website, and tags. **None of this belongs in the
+manifest**, for two reasons:
 
-1. A spec v1 recusa URLs no pacote, e essa recusa é boa: um endereço clicável dentro de um pacote
-   de terceiro, renderizado na tela de quem instalou, é uma porta de engano.
-2. O manifesto é validado por conjunto fechado no banco — cada campo novo é uma migration.
+1. Spec v1 rejects URLs in a package, and rightly so: a clickable address in a third-party package
+   rendered on the installer's screen is a deception vector.
+2. The manifest is validated against a closed set in the database — every new field requires a migration.
 
-Então os campos de loja vão para o `CatalogEntry`, que é **o artefato que nós revisamos** antes de
-publicar. O pacote descreve o que ele faz; o catálogo descreve de quem ele é. A autoria passa a
-ser afirmada por quem revisou, não por quem enviou — que é exatamente a propriedade que uma loja
-precisa ter.
+Therefore, store fields belong in `CatalogEntry`, **the artifact we review** before publication.
+The package describes what it does; the catalog describes who it belongs to. Authorship is
+asserted by the reviewer, not the submitter — exactly the property a catalog needs.
 
-Campos novos do `CatalogEntry`: `publisher_label`, `homepage`, `repository`, `tags[]`,
-`published_at`. Eles não atravessam a comparação byte-a-byte entre pacote e catálogo.
+New `CatalogEntry` fields: `publisher_label`, `homepage`, `repository`, `tags[]`, and
+`published_at`. They are not part of the byte-for-byte comparison between the package and catalog.
 
-### D4 — `host_api` sobe para 2, e a janela fechada ganha aviso em vez de silêncio
+### D4 — Bump `host_api` to 2, and show a warning instead of silently rejecting
 
-`HOST_API_VERSION` passa a 2. Pacotes v1 declaram `{min:1,max:1}` e, pela semântica de janela
-declarada pelo autor, tornam-se incompatíveis — o que está **correto**: o autor disse até onde
-garantia.
+`HOST_API_VERSION` becomes 2. V1 packages declare `{min:1,max:1}` and, under the author-declared
+compatibility-window semantics, become incompatible — which is **correct**: the author stated the
+range they guarantee.
 
-O que muda é a saída. Hoje um guia ativo incompatível sai do hub com um registro técnico e nada
-mais (`lib/extensions/service.ts:583-592`). Isso foi deliberado — antes, um guia problemático
-derrubava a lista inteira —, mas quem **usa** a organização só vê o cartão sumir. Passa a existir
-um aviso na própria tela, com o caminho para a gestão. O registro técnico continua.
+The user-facing result changes. Today, an incompatible active guide disappears from the hub with
+only a technical log (`lib/extensions/service.ts:583-592`). This was deliberate — previously, one
+problematic guide could break the entire list — but organization **users** only see the card
+disappear. The screen will now show a warning with a path to management. The technical log remains.
 
-### D5 — O que a ampliação NÃO inclui
+### D5 — What this expansion does NOT include
 
-| Recusado agora | Por quê | Reconsideraríamos se |
+| Rejected now | Why | Reconsider if |
 |---|---|---|
-| **Pacote contribuir instrução ao agente de IA** | o motor de instruções expande referências que caminham pelo conteúdo da sessão; deixar o pacote escolher o caminho é leitura do que não é dele. Duas investigações independentes apontaram o mesmo risco | houver desenho próprio, com escopo de leitura fechado e prova |
-| **Endereço livre, ou qualquer prefixo** | alcançaria segredo com todos os testes verdes | nunca |
-| **Imagem ou captura de tela no pacote** | URL de asset é recusada pela spec, e o ícone da lista fechada resolve a vitrine | houver hospedagem própria de asset revisado |
-| **Tela, tabela, menu ou rota vindos do pacote** | é o marco de módulo nativo, decidido na ADR-0002 e ainda não construído | a ADR-0002 ser implementada |
-| **Contador de download no pacote ou na VPS** | telemetria pede decisão própria (DEC-004 §3); contador grava IP por default | decisão específica, com campos e retenção publicados |
+| **Package-contributed AI agent instructions** | the instruction engine expands references that traverse session content; letting a package choose the path would let it read data it does not own. Two independent investigations found the same risk | if a separate design defines a closed read scope and provides evidence |
+| **Arbitrary addresses or any prefix** | could reach secrets while all tests still pass | never |
+| **Package-provided images or screenshots** | the spec rejects asset URLs, and the closed icon list serves the catalog | if reviewed assets get their own hosting |
+| **Screens, tables, menus, or routes supplied by a package** | this is the native-module milestone, decided in ADR-0002 and not yet implemented | when ADR-0002 is implemented |
+| **Download counter in the package or on the VPS** | telemetry requires its own decision (DEC-004 §3); the counter records IP addresses by default | a specific decision defines and publishes fields and retention |
 
 ---
 
 ## Consequências
 
-- **Quem instala:** vê, antes de aceitar, a lista de portas que a extensão vai usar.
-- **Quem cria:** ganha um vocabulário com o qual dois pacotes podem ser realmente diferentes.
-- **Quem opera:** um pacote da versão anterior não some calado; a tela diz o que houve.
-- **Schema:** nenhuma migration é necessária para D1, D2 e D4 — o banco valida as chaves de topo,
-  e nenhuma chave de topo é criada. D3 não toca o manifesto. **Esta ADR não altera o schema.**
-- **Rede de testes:** entra a guarda que faltava — um teste de **propriedade** afirmando que
-  nenhum valor vindo do manifesto alcança o destino, e que todo destino sai do mapa constante.
+- **Installers:** see which entry points the extension will use before accepting it.
+- **Creators:** get a vocabulary that allows packages to be meaningfully different.
+- **Operators:** a package from an older version no longer disappears silently; the screen explains what happened.
+- **Schema:** no migration is needed for D1, D2, or D4 — the database validates top-level keys,
+  and no top-level keys are added. D3 does not touch the manifest. **This ADR does not change the schema.**
+- **Test suite:** gains the missing guard — a **property test** asserting that no value from the
+  manifest reaches the destination, and every destination comes from the constant map.
 
-## O que esta ADR não decide
+## What this ADR does not decide
 
-- O conteúdo da loja e quem revisa cada envio (escolha 3 do DEC-007, respondida **A**).
-- Onde a página pública mora (escolha 1, respondida **A**; ela vive no repositório do site).
-- O comando do kit (escolha 2, respondida **B**), que é cliente da porta HTTP e não muda o contrato.
+- Catalog content and who reviews each submission (choice 3 in DEC-007, answered **A**).
+- Where the public page lives (choice 1, answered **A**; it lives in the website repository).
+- The kit command (choice 2, answered **B**), which is an HTTP API client and does not change the contract.

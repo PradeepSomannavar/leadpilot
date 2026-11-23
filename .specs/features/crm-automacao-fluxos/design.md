@@ -1,4 +1,4 @@
-# CRM Automações — Fluxos visuais (Design)
+# CRM Automation — Visual Flows (Design)
 
 **Spec:** `.specs/features/crm-automacao-fluxos/spec.md`
 **Status:** Draft
@@ -7,15 +7,15 @@
 
 ## Architecture Overview
 
-Dois produtos, dois relógios:
+Two products, two clocks:
 
-| | Automação CRM | Follow-up |
+| | CRM automation | Follow-up |
 | --- | --- | --- |
-| Relógio | Evento no `event_log` (drain) | `next_eval_at` + cron de enrollment |
-| Persistência | `automation_rules` (+ `graph` em P2) | pointers/versions/enrollments |
-| IA | Não | `followup_turn` |
+| Clock | Event in `event_log` (drain) | `next_eval_at` + enrollment cron |
+| Persistence | `automation_rules` (+ `graph` in P2) | pointers/versions/enrollments |
+| AI | No | `followup_turn` |
 
-O canvas de automação **reusa React Flow e o visual Sage** do builder de follow-up. **Não** reusa `followup_enrollments`, `node-handlers` de wait/classify, nem publish imutável de versão (regra de automação continua mutável com switch; não há lead “em voo” pinado numa versão).
+The automation canvas **reuses React Flow and the Sage visual style** from the follow-up builder. It does **not** reuse `followup_enrollments`, the wait/classify `node-handlers`, or immutable version publishing (automation rules remain mutable via a toggle; no in-flight lead is pinned to a version).
 
 ```mermaid
 flowchart TD
@@ -42,42 +42,42 @@ flowchart TD
   Eng --> Exec
 ```
 
-P1: canvas → `compileGraph` → `trigger_event` + `conditions` + `actions` (colunas atuais). Motor **não abre**.
+P1: canvas → `compileGraph` → `trigger_event` + `conditions` + `actions` (existing columns). The engine **does not change**.
 
-P2: coluna `graph jsonb` (rascunho = verdade quando ramificado). Motor ganha `walkGraph(graph, context)` no lugar do loop linear **somente** se `graph` tem ramificação; senão continua o loop atual (uma função, dois modos).
+P2: `graph jsonb` column (the graph is authoritative for branching). The engine gains `walkGraph(graph, context)` in place of the linear loop **only** when `graph` branches; otherwise the current loop remains (one function, two modes).
 
 ---
 
 ## Code Reuse Analysis
 
-### Existing Components to Leverage
+### Existing components to reuse
 
 | Component | Location | How to Use |
 | --- | --- | --- |
-| Motor + contexto | `lib/automation/engine.ts` `buildContext` | Única hidratação de lead/contact/event |
-| Condições | `lib/automation/conditions.ts` | Mesmo `evaluateConditions` nos nós |
-| Ações | `lib/automation/actions/*` + `register-all.ts` | Nenhum executor novo |
-| Zod regras | `lib/schemas/webhooks.ts` | P1: continua sendo o contrato de API; P2: grafo Zod à parte + compile |
-| Editor linear | `RuleEditor.tsx` | Substituído pelo canvas; forms de ação reusam `ActionConfigForm` |
-| Labels PT | `app/app/webhooks/_components/labels.ts` | Paleta e nós |
-| React Flow mappers | `lib/followup/graph-mappers.ts` | **Padrão**, não o schema de nós do follow-up |
-| Visual nós | `app/app/ai/followups/[id]/_components/nodes/` | Copiar tokens Sage (cores, handles), tipos novos em pasta de webhooks |
-| CRUD + audit | `app/api/v1/automation-rules/` | Estender PATCH body; actions de audit já existem |
-| E2E | `tests/e2e/webhooks.spec.ts` | Estender: abrir canvas em vez do sheet |
-| Invariantes | `tests/invariants/automation-*.test.ts` | P2: caso ramo + fail-closed |
+| Engine + context | `lib/automation/engine.ts` `buildContext` | Single hydration of lead/contact/event |
+| Conditions | `lib/automation/conditions.ts` | Same `evaluateConditions` in nodes |
+| Actions | `lib/automation/actions/*` + `register-all.ts` | No new executors |
+| Rule Zod schemas | `lib/schemas/webhooks.ts` | P1: remains the API contract; P2: separate graph Zod schema + compile |
+| Linear editor | `RuleEditor.tsx` | Replaced by canvas; action forms reuse `ActionConfigForm` |
+| Portuguese labels | `app/app/webhooks/_components/labels.ts` | Palette and nodes |
+| React Flow mappers | `lib/followup/graph-mappers.ts` | **Pattern only**, not the follow-up node schema |
+| Node visuals | `app/app/ai/followups/[id]/_components/nodes/` | Copy Sage tokens (colors, handles); add new types under webhooks |
+| CRUD + audit | `app/api/v1/automation-rules/` | Extend PATCH body; audit actions already exist |
+| E2E | `tests/e2e/webhooks.spec.ts` | Extend to open the canvas instead of the sheet |
+| Invariants | `tests/invariants/automation-*.test.ts` | P2: branching + fail-closed case |
 
-### Integration Points
+### Integration points
 
-| System | Integration Method |
+| System | Integration method |
 | --- | --- |
-| `event_log` drain | Inalterado |
-| Throttle WhatsApp | `postponeUntil` no executor — evento inteiro, não nó |
-| MCP operação | Tools de ligar/listar regra já existem; canvas é UI humana |
-| Follow-up builder | Só CSS/tokens; zero import de `graph-schema` de follow-up |
+| `event_log` drain | Unchanged |
+| WhatsApp throttle | `postponeUntil` in the executor — the whole event, not a node |
+| MCP operations | Tools to enable/list rules already exist; canvas is the human UI |
+| Follow-up builder | CSS/tokens only; no imports from the follow-up `graph-schema` |
 
-### CONCERNS
+### Concerns
 
-Não há `.specs/codebase/CONCERNS.md`. Ponto frágil **CONFIRMADO** no próprio engine: duplicata `entity_kind` lead vs crm_lead — qualquer walk de grafo **reusa** o mesmo filtro, não reimplementa.
+There is no `.specs/codebase/CONCERNS.md`. A fragile point **CONFIRMED** in the engine itself: duplicate `entity_kind` values for lead vs crm_lead — any graph walk **reuses** the same filter; do not reimplement it.
 
 ---
 
@@ -85,17 +85,17 @@ Não há `.specs/codebase/CONCERNS.md`. Ponto frágil **CONFIRMADO** no próprio
 
 ### `lib/automation/graph-schema.ts`
 
-- **Purpose:** Zod do grafo de automação (nós `trigger` \| `condition` \| `action` \| `end`).
+- **Purpose:** Zod schema for the automation graph (nodes `trigger` \| `condition` \| `action` \| `end`).
 - **Location:** `lib/automation/graph-schema.ts` + `graph-schema.test.ts`
 - **Interfaces:**
   - `AutomationGraph` — `{ nodes, edges }`
-  - `validateAutomationGraph(graph): ValidationError[]` — 1 trigger, DAG, caminhos até `end`, tipos de ação ∈ registry
-- **Dependencies:** Zod 4, lista de `type` dos executores
-- **Reuses:** Ideia de `lib/followup` graph-schema; **schema próprio** (sem wait/ai)
+  - `validateAutomationGraph(graph): ValidationError[]` — 1 trigger, DAG, paths to `end`, action types ∈ registry
+- **Dependencies:** Zod 4, executor `type` list
+- **Reuses:** Idea from `lib/followup` graph-schema; **own schema** (no wait/ai)
 
 ### `lib/automation/compile-graph.ts`
 
-- **Purpose:** P1: grafo linear ⇄ colunas v1. P2: detecta ramificação (`isLinear`).
+- **Purpose:** P1: linear graph ⇄ v1 columns. P2: detect branching (`isLinear`).
 - **Interfaces:**
   - `compileLinear(graph): { trigger_event, conditions, actions } | fail`
   - `decompileLinear(rule): AutomationGraph`
@@ -103,34 +103,34 @@ Não há `.specs/codebase/CONCERNS.md`. Ponto frágil **CONFIRMADO** no próprio
 
 ### `lib/automation/walk-graph.ts` (P2)
 
-- **Purpose:** Percorre o DAG no contexto do evento; chama `getAction().execute` na ordem do caminho.
+- **Purpose:** Walk the DAG in the event context; call `getAction().execute` in path order.
 - **Interfaces:** `walkGraph(ctx, graph): ActionResultDetail[]`
 - **Dependencies:** `evaluateConditions`, `getAction`
 - **Reuses:** mesmo `ActionCtx`
 
 ### `AutomationFlowCanvas`
 
-- **Purpose:** Builder na aba Automações.
+- **Purpose:** Builder in the Automations tab.
 - **Location:** `app/app/webhooks/_components/flow/`
-- **Reuses:** `@xyflow/react` (já no bundle do follow-up), `ActionConfigForm`, `TriggerConfig` via labels, dynamic import do canvas (mesmo cuidado de bundle do follow-up)
+- **Reuses:** `@xyflow/react` (already in the follow-up bundle), `ActionConfigForm`, `TriggerConfig` via labels, dynamic import of the canvas (same bundle consideration as follow-up)
 
 ### API
 
-- P1: body do POST/PATCH **inalterado** (colunas). Canvas compile no client **e** revalida no server (não confiar só no client).
-- P2: `graph` opcional no PATCH. Se `graph` ramificado, colunas `conditions`/`actions` viram projeção linear do caminho “sempre” **ou** `[]` + motor lê `graph`. **Escolha:** motor lê `graph` quando `graph.nodes` tem `condition` com 2 saídas; senão lê colunas. Compile no save preenche os dois quando linear (compat listagens/MCP).
+- P1: POST/PATCH body **unchanged** (columns). The canvas compiles on the client **and** revalidates on the server (do not trust the client alone).
+- P2: optional `graph` in PATCH. For a branching `graph`, `conditions`/`actions` columns become a linear projection of the "always" path **or** `[]` and the engine reads `graph`. **Decision:** the engine reads `graph` when `graph.nodes` has a `condition` with 2 exits; otherwise it reads the columns. On save, compilation populates both columns for linear graphs (compatibility with listings/MCP).
 
 ---
 
 ## Data Models
 
-### P1 (sem migration)
+### P1 (no migration)
 
-Colunas atuais. Grafo só na memória da UI.
+Existing columns. The graph exists only in UI memory.
 
 ### P2
 
 ```sql
--- apêndice idempotente baseline + migration nova + MANIFEST
+-- idempotent baseline appendix + new migration + MANIFEST
 alter table public.automation_rules
   add column if not exists graph jsonb;
 ```
@@ -158,21 +158,21 @@ interface AutomationEdge {
 }
 ```
 
-**Relationships:** 1 row `automation_rules` : 1 `graph`. Runs continuam 1:1 com execução da regra no evento. Sem enrollment.
+**Relationships:** 1 `automation_rules` row : 1 `graph`. Runs remain 1:1 with rule execution for an event. No enrollment.
 
-Não há versionamento imutável: editar grafo de regra **ativa** é perigoso. **Decisão:** PATCH em `graph` de regra `is_active=true` exige `is_active: false` no mesmo request **ou** 409 `rule_must_pause_to_edit_graph`. Liga de novo depois. (Alinha com “nasce pausada”.)
+There is no immutable versioning: editing the graph of an **active** rule is risky. **Decision:** PATCH on `graph` for a rule with `is_active=true` requires `is_active: false` in the same request **or** returns 409 `rule_must_pause_to_edit_graph`. Enable it again afterward. (Consistent with "created paused".)
 
 ---
 
 ## Error Handling Strategy
 
-| Error Scenario | Handling | User Impact |
+| Error scenario | Handling | User impact |
 | --- | --- | --- |
-| Grafo não-linear no P1 save | 422 lista por nó | Toast + âncora no canvas |
-| Ramo sem aresta (P2) | run `failed`, sem ações do outro ramo | Atividade mostra erro do nó |
-| Ação falha no meio do caminho | igual v1: continua demais ações **daquele caminho**; status `partial` | Atividade |
-| Postpone WhatsApp | evento volta pending | Run não grava sucesso prematuro |
-| SSRF call_webhook | executor atual | Run failed/partial |
+| Non-linear graph on P1 save | 422 with errors by node | Toast + canvas anchor |
+| Branch has no edge (P2) | run `failed`, no actions from the other branch | Activity shows the node error |
+| Action fails mid-path | As in v1: continue remaining actions **on that path**; status `partial` | Activity |
+| WhatsApp postponement | event returns to pending | Run does not record premature success |
+| SSRF in call_webhook | Existing executor | Run failed/partial |
 
 ---
 
@@ -180,20 +180,20 @@ Não há versionamento imutável: editar grafo de regra **ativa** é perigoso. *
 
 | Decision | Choice | Rationale |
 | --- | --- | --- |
-| Não fundir com follow-up | Dois motores | Relógios diferentes; spec follow-up já proibiu webhook-as-node no MVP daquele produto |
-| P1 sem migration | Compile para colunas | Menor risco; DoD de schema só em P2 |
-| Pause para editar grafo ramificado | 409 se ativa | Evita mudar caminho sob eventos in-flight do drain |
-| Sem cadeia regra→regra | Depth 1 | Escrito na v1; não inventar |
-| Condition só AND dentro do nó | Combinator `"and"` | OU de produto = dois nós / dois ramos, não grupos aninhados (v1 excluiu OU/grupos; ramo é o OU estrutural) |
-| Client + server validate | Zod no PATCH | Borda não confia no canvas |
+| Do not merge with follow-up | Two engines | Different clocks; the follow-up spec already prohibited webhook-as-node in that product's MVP |
+| P1 without migration | Compile to columns | Lower risk; schema DoD applies only in P2 |
+| Pause to edit a branching graph | 409 if active | Prevents changing the path while drain events are in flight |
+| No rule→rule chain | Depth 1 | Specified in v1; do not invent |
+| AND only inside a condition node | Combinator `"and"` | Product OR = two nodes/two branches, not nested groups (v1 excluded OR/groups; branching is the structural OR) |
+| Validate on client + server | Zod in PATCH | The boundary must not trust the canvas |
 
 ---
 
-## Test strategy (substitui TESTING.md ausente)
+## Test strategy (replaces missing TESTING.md)
 
 | Layer | Gate | Parallel-safe |
 | --- | --- | --- |
 | `lib/automation/*.ts` | `pnpm exec vitest run <file>` | Yes |
-| Route automation-rules | unit da rota se existir; senão schema test | Yes |
-| Invariantes RLS / motor | `pnpm test:db` | No (Docker Postgres) |
+| Route automation-rules | Route unit test if one exists; otherwise schema test | Yes |
+| RLS/engine invariants | `pnpm test:db` | No (Docker Postgres) |
 | UI canvas | `pnpm test:e2e` spec webhooks | No |

@@ -1,85 +1,86 @@
 ---
 name: deskcomm-curso
-description: 'Atualizar o curso visual.'
+description: 'Update the visual course.'
 metadata:
   fonte-de-verdade: curso/publicacao.json
   procedimento: docs/runbooks/atualizar-curso.md
 ---
 
-# Manter o curso atual
+# Keep the course up to date
 
-Invocação: `/deskcomm-curso` no Claude Code; `$deskcomm-curso` no Codex, seguido do pedido.
+Invoke with `/deskcomm-curso` in Claude Code or `$deskcomm-curso` in Codex, followed by the request.
 
-Esta skill é a automação com IA: você lê as mudanças, corrige o material e executa os
-capturadores existentes. O planejador só faz a triagem determinística. Não inicie um daemon,
-agendamento pago nem outra CLI de IA para substituir o trabalho desta sessão.
+This skill provides AI-assisted automation: read the changes, update the material, and run the
+existing capture tools. The planner only performs deterministic triage. Do not start a daemon,
+paid schedule, or another AI CLI to replace the work in this session.
 
-Localize o clone do **melgarafael/DeskcommCRM** e leia `CLAUDE.md` e
-[`docs/runbooks/atualizar-curso.md`](../../../docs/runbooks/atualizar-curso.md) no clone antes de
-operar a bancada. A publicação do site vive em outro repositório,
-**melgarafael/deskcomm-site**. Quando instalada globalmente, resolva esses caminhos a partir
-do clone; o diretório global da skill não contém o curso.
+Locate the **melgarafael/DeskcommCRM** clone and read `CLAUDE.md` and
+[`docs/runbooks/atualizar-curso.md`](../../../docs/runbooks/atualizar-curso.md) in the clone before
+operating the capture workstation. The site is published from a separate repository,
+**melgarafael/deskcomm-site**. If this skill is installed globally, resolve these paths from
+the clone; the global skill directory does not contain the course.
 
-## Decisões essenciais
+## Essential decisions
 
-- A base é `commit_fonte` de `curso/publicacao.json`, conferida contra o curso que foi
-  efetivamente publicado. Não use “última tag”, data de imagem ou `package.json` como substituto.
-  O recibo exige também `site_commit` com SHA completo. Se falta esse vínculo ou uma publicação
-  anterior comprovada, faça rodada completa e diga por quê.
-- Compare commits exatos. Alteração local ainda não faz parte de `head`; registre o estado da
-  fonte que o app usa e recalcule o plano depois de correções e merges.
-- O plano oferece **candidatos**, não cobertura exata. Leia o diff inteiro e os arquivos ligados
-  às telas. Mudança compartilhada/API sem mapa pede revisão global. Reduza um recorte só com
-  justificativa pública sustentada pelo código e pela interface observada.
-- Aula em espanhol exige a interface real em espanhol, seletores que existem nessa interface e
-  geometria medida de novo. Nunca reutilize a foto ou as caixas de PT como se fossem ES.
-- Não abra nem mostre `.env*`, chaves ou `curso/saida/contas.json`. Os programas podem carregar a
-  configuração local gerada. Use somente a bancada descartável, dados fictícios e worker parado;
-  não se conecte ao CRM de um cliente para fotografar ou semear.
+- The baseline is `commit_fonte` from `curso/publicacao.json`, checked against the course that
+  was actually published. Do not substitute the "latest tag," image date, or `package.json`.
+  The receipt also requires `site_commit` with a full SHA. If that link or proof of a previous
+  publication is missing, do a full run and explain why.
+- Compare exact commits. Local changes are not part of `head`; record the state of the source
+  used by the app and recalculate the plan after fixes and merges.
+- The plan offers **candidates**, not exact coverage. Read the full diff and files related
+  to the screens. Shared/API changes without a map require a global review. Narrow the scope only
+  with a public justification supported by the code and observed UI.
+- A lesson in Spanish requires the actual Spanish interface, selectors that exist in that
+  interface, and newly measured geometry. Never reuse the Portuguese screenshot or bounding boxes for Spanish.
+- Do not open or display `.env*`, keys, or `curso/saida/contas.json`. Programs may load the
+  generated local configuration. Use only the disposable workstation, fictitious data, and a stopped worker;
+  do not connect to a customer's CRM to take screenshots or seed data.
 
-## Executar a atualização
+## Run the update
 
-1. Confira a fonte publicada e o commit a ensinar. Rode:
+1. Check the published source and the commit to teach. Run:
 
    ```bash
    pnpm exec tsx curso/planejar-atualizacao.ts --head HEAD --saida curso/saida/plano-atualizacao.json
    ```
 
-   `--idioma pt-BR` e `--idioma es` restringem idiomas; sem eles o plano inclui ambos.
-   `--base <ref>` é triagem com **base informada**, nunca prova de publicação, e exige revisão IA.
-   Se der `sem-recaptura`, confira que a base corresponde à publicação; não fotografe nem altere
-   datas/versões para simular uma atualização. Se houver pendências, resolva o alcance antes de
-   capturar só um subconjunto.
+   `--idioma pt-BR` and `--idioma es` restrict the languages; without them the plan includes both.
+   `--base <ref>` performs triage using a **user-supplied baseline**; it is never proof of publication
+   and requires AI review. If it returns `sem-recaptura`, confirm that the baseline matches the
+   publication; do not take screenshots or change dates/versions to simulate an update. If there are
+   pending items, resolve the scope before capturing only a subset.
 
-2. Revise as aulas candidatas, os roteiros das jornadas e o que o aluno faz na tela. Corrija
-   textos, ordem dos passos, seletores e sementes com base no comportamento real. Se aparecer
-   recurso novo, atualize o catálogo; não esconda a novidade porque o mapa anterior não a conhece.
-   Traduza também título, instruções, busca, dicas, rótulos e o conteúdo correspondente no site.
-   ES não pode recorrer silenciosamente ao texto ou às imagens de PT.
-   Prepare também as dependências declaradas da história: a consulta de pedidos, por exemplo,
-   usa uma fonte fictícia real separada, descrita no runbook. Uma tela de erro ou outra conexão
-   não substitui a integração exigida pelo roteiro.
+2. Review candidate lessons, journey scripts, and what the learner does on screen. Update
+   copy, step order, selectors, and seed data based on actual behavior. If a new feature appears,
+   update the catalog; do not hide it because the previous map does not know about it.
+   Also translate the title, instructions, search, tips, labels, and corresponding site content.
+   Spanish must not silently fall back to Portuguese text or images.
+   Also prepare the dependencies declared by the scenario: for example, order lookup uses a
+   separate, real fictitious data source described in the runbook. An error screen or another
+   connection does not replace the integration required by the scenario.
 
-3. Prepare a bancada pelo runbook. Fotografe somente o recorte confirmado, em cada idioma pedido,
-   usando `capturar.ts [modulo] [licao]` e `capturar-jornadas.ts [nicho/jornada]` com
-   `CURSO_IDIOMA` e `CURSO_SAIDA`. Restaure a semente antes de cada aula que muda o estado.
-   Preserve as falhas persistidas: foto antiga existente não conclui uma tentativa nova.
+3. Prepare the workstation using the runbook. Capture only the confirmed scope, in each requested
+   language, using `capturar.ts [modulo] [licao]` and `capturar-jornadas.ts [nicho/jornada]` with
+   `CURSO_IDIOMA` and `CURSO_SAIDA`. Restore the seed before each lesson that changes state.
+   Preserve persisted failures: an existing old screenshot does not complete a new attempt.
 
-4. Monte o curso, verifique manifestos e arquivos, abra o resultado no browser e percorra leitura,
-   simulador e jornadas nos dois idiomas. Confira setas, caixas, cliques, textos, mobile e erros.
-   Em falha, corrija a causa, restaure o estado e repita a aula/jornada inteira afetada. Não apague
-   a pendência à mão nem mude metadados da foto para conseguir montar.
+4. Build the course, verify manifests and files, open the result in a browser, and go through
+   the reading view, simulator, and journeys in both languages. Check arrows, callouts, clicks,
+   copy, mobile layout, and errors. If something fails, fix the cause, restore the state, and repeat
+   the entire affected lesson/journey. Do not manually delete the pending item or change screenshot
+   metadata to get the build to pass.
 
-5. Sincronize o conteúdo canônico e as traduções no `deskcomm-site`. Exporte o conjunto completo
+5. Sync the canonical content and translations to `deskcomm-site`. Export the complete
    concluído com `pnpm exec tsx curso/exportar-capturas.ts --idioma es --saida curso/saida/es --site <clone-do-site>`.
-   O comando valida IDs, procedência, medidas e JPEGs antes da troca, preserva a geometria e não
-   altera o HTML PT. Arquivos alheios, conjunto incompleto ou falhas bloqueiam a exportação.
-   Confira o diff dos assets e do manifesto no site e execute os checks que existem lá.
-   Use PRs e os checks obrigatórios dos dois repositórios; publicar significa também verificar o
-   deploy final pela tela. Só registre a nova publicação depois dessa prova, com SHA da fonte,
-   idiomas concluídos, data real e SHA do site. Não avance o registro durante uma rodada parcial
-   ou falha. Na entrega, informe links, idiomas, o que foi recapturado/reutilizado e pendências
-   concretas; nunca afirme automação, quantidade ou publicação que você não observou.
+   The command validates IDs, provenance, dimensions, and JPEGs before swapping files, preserves
+   geometry, and does not modify the Portuguese HTML. Unrelated files, an incomplete set, or failures
+   block the export. Review the asset and manifest diffs in the site and run its available checks.
+   Use PRs and the required checks in both repositories; publishing also means verifying the final
+   deployment in the UI. Record the new publication only after this proof, with the source SHA,
+   completed languages, actual date, and site SHA. Do not advance the record during a partial or
+   failed run. In the handoff, report links, languages, what was recaptured/reused, and concrete
+   outstanding items; never claim automation, counts, or publication you did not observe.
 
-O runbook detalha os comandos de bancada, o recibo de publicação e a retomada de falhas.
-Os cenários de avaliação estão em [`evals/evals.json`](evals/evals.json).
+The runbook details the workstation commands, publication receipt, and failure recovery.
+Evaluation scenarios are in [`evals/evals.json`](evals/evals.json).
