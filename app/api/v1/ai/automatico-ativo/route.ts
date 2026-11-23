@@ -1,4 +1,4 @@
-/** GET /api/v1/ai/automatico-ativo — existe atendimento automático nesta org? */
+/** GET /api/v1/ai/automatico-ativo — is automated customer service available for this organization? */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -15,8 +15,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const supabase = await createClient();
-  // `head: true` + `count` não serve mais: a régua olha quatro colunas por
-  // linha, e uma contagem no banco não sabe respondê-la sem duplicar a regra em …
+  // `head: true` + `count` no longer works: the rule checks four columns per
+  // row, and a database count cannot answer it without duplicating the rule in …
   const { data, error } = await supabase
     .from("ai_agents")
     .select("kind, is_active, paused_at, published_version_id, archived_at")
