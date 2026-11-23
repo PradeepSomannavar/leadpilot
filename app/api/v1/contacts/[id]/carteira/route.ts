@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/contacts/[id]/carteira — põe/tira o cliente na carteira de um
- * vendedor (issue #2591, regra 1/5).
+ * PATCH /api/v1/contacts/[id]/carteira — adds or removes the customer from a
+ * salesperson's portfolio (issue #2591, rule 1/5).
  */
 import { randomUUID } from "node:crypto";
 
@@ -22,43 +22,43 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.object({
-  /** `null` tira o cliente da carteira (volta ao fluxo normal, sem dono). */
+const bodySchema = z.object({
+  /** `null` removes the customer from the portfolio (returns to the normal flow with no owner). */
   dono_user_id: z.string().uuid().nullable(),
   origem: z.enum(["manual", "importacao", "atribuicao_automatica"]).optional(),
 });
 
 type Ctx = { params: Promise<{ id: string }> };
 
-interface Recusa {
+interface Rejection {
   status: number;
   code: string;
-  /** Mensagem canônica em pt-BR; `traduzir` cuida do idioma da sessão. */
+  /** Canonical message in pt-BR; `traduzir` handles the session language. */
   mensagem: string;
 }
 
-/** Mensagens em pt-BR fixas, traduzidas na resposta — nunca em inglês. */
-function recusaDaFuncao(erro: { code?: string; message?: string } | null): Recusa {
-  const bruto = erro?.message ?? "";
-  if (bruto.includes("carteira_permissao_negada")) {
-    // O papel não opera carteira (o `viewer`; a rota já cobra `agent`+, então
-    // isto é a segunda rede). O Atendente NÃO cai aqui:
+/** Fixed pt-BR messages, translated in the response — never in English. */
+function mapRpcRejection(error: { code?: string; message?: string } | null): Rejection {
+  const rawMessage = error?.message ?? "";
+  if (rawMessage.includes("carteira_permissao_negada")) {
+    // This role cannot manage portfolios (`viewer`; the route already requires
+    // `agent`+, so this is a second safety net). Human agents do NOT reach this branch:
     return {
       status: 403,
       code: "carteira_permissao_negada",
       mensagem: "Your role doesn't allow changing the customer's portfolio.",
     };
   }
-  if (bruto.includes("carteira_fora_da_posse")) {
-    // A função do banco conferiu a posse e recusou — mesma frase da recusa da
-    // rota, para o Atendente não receber duas explicações diferentes para a …
+  if (rawMessage.includes("carteira_fora_da_posse")) {
+    // The database function checked ownership and refused. Use the same message
+    // as the route so the human agent doesn't get two explanations for the …
     return {
       status: 403,
       code: "fora_da_posse",
       mensagem: MENSAGEM_FORA_DA_POSSE,
     };
   }
-  if (bruto.includes("carteira_dono_invalido")) {
+  if (rawMessage.includes("carteira_dono_invalido")) {
     return {
       status: 422,
       code: "carteira_dono_invalido",
@@ -66,14 +66,14 @@ function recusaDaFuncao(erro: { code?: string; message?: string } | null): Recus
         "The owner must be an active member of this company with an agent, manager, or administrator role. Read-only members, and members who left the team, cannot own a portfolio.",
     };
   }
-  if (bruto.includes("carteira_contato_nao_encontrado") || bruto.includes("carteira_contato_de_outra")) {
+  if (rawMessage.includes("carteira_contato_nao_encontrado") || rawMessage.includes("carteira_contato_de_outra")) {
     return {
       status: 404,
       code: "contact_not_found",
       mensagem: "Contact not found in this company.",
     };
   }
-  if (bruto.includes("carteira_origem_invalida") || bruto.includes("carteira_parametro_invalido")) {
+  if (rawMessage.includes("carteira_origem_invalida") || rawMessage.includes("carteira_parametro_invalido")) {
     return {
       status: 422,
       code: "validation_failed",
@@ -93,41 +93,41 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  // Piso de papel: `agent`+. Quem de fato pode mudar ESTE cliente é a régua de
-  // posse abaixo — o papel sozinho não distingue "meu cliente" de "cliente do …
+  // Minimum role: `agent`+. The ownership check below decides who can change THIS
+  // customer; role alone can't tell "my customer" from "the customer of …
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const { id: contactId } = await ctx.params;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const lido = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
-  const dono = lido.data.dono_user_id;
-  const origem = lido.data.origem ?? "manual";
+  const owner = parsed.data.dono_user_id;
+  const source = parsed.data.origem ?? "manual";
 
   const supabase = await createClient();
 
-  // Antes/para o audit (e para dizer se mudou): lido com a sessão, org junto.
-  const { data: contato, error: erroDeLeitura } = await supabase
+  // Previous value for audit and change detection: read using the session and org.
+  const { data: contact, error: readError } = await supabase
     .from("contacts")
     .select("id, carteira_user_id")
     .eq("id", contactId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (erroDeLeitura) {
+  if (readError) {
     return fail("contact_not_found", t("Contact not found in this company."), 404, { requestId });
   }
-  const antes = (contato as { carteira_user_id?: string | null } | null)?.carteira_user_id ?? null;
+  const previousOwner = (contact as { carteira_user_id?: string | null } | null)?.carteira_user_id ?? null;
 
-  // #3746 — A POSSE, aqui e não na tela. `agent` muda a carteira do cliente que
-  // já está na carteira dele, ou a do cliente SEM dono cuja conversa está com …
+  // #3746 — Check OWNERSHIP here, not in the UI. An `agent` can change a customer
+  // in their own portfolio, or an UNOWNED customer whose conversation is with …
   const admin = createAdminClient();
-  const posse = await conferirPosse({
+  const ownership = await conferirPosse({
     acao: "carteira",
     db: admin,
     organizationId: orgId,
@@ -135,30 +135,30 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     papel: authz.org.role,
     contactId,
   });
-  if (!posse.pode) return respostaDaPosse(posse, { traduzir: t, requestId });
+  if (!ownership.pode) return respostaDaPosse(ownership, { traduzir: t, requestId });
 
-  // #3732: quais conversas deste contato estavam em qual número ANTES da troca.
-  const numerosAntes = await conversasDoContato(admin, orgId, contactId);
+  // #3732: the number each conversation for this contact used BEFORE the change.
+  const previousNumbers = await contactConversations(admin, orgId, contactId);
 
   const { error } = await admin.rpc("fn_definir_carteira_do_cliente", {
     p_org: orgId,
     p_actor: authz.user.id,
     p_contact: contactId,
-    p_dono: dono,
-    p_origem: origem,
+    p_dono: owner,
+    p_origem: source,
   });
   if (error) {
-    const recusa = recusaDaFuncao(error);
-    return fail(recusa.code, t(recusa.mensagem), recusa.status, { requestId });
+    const rejection = mapRpcRejection(error);
+    return fail(rejection.code, t(rejection.mensagem), rejection.status, { requestId });
   }
 
-  if (dono !== null) {
-    await registrarNumerosQueMudaram({
+  if (owner !== null) {
+    await recordChangedNumbers({
       supabase,
       admin,
       organizationId: orgId,
       contactId,
-      antes: numerosAntes,
+      antes: previousNumbers,
       ator: { type: "user", id: authz.user.id, role: authz.org.role },
     });
   }
@@ -169,17 +169,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceId: contactId,
     requestId,
     metadata: {
-      antes: antes ?? null,
-      depois: dono ?? null,
-      origem: dono === null ? null : origem,
-      adotados: dono !== null, // a RPC adota, na mesma transação, os negócios abertos sem dono
+      antes: previousOwner ?? null,
+      depois: owner ?? null,
+      origem: owner === null ? null : source,
+      adotados: owner !== null, // The RPC adopts unowned open deals in the same transaction.
     },
   });
 
-  return ok({ contact_id: contactId, carteira_user_id: dono ?? null }, { requestId });
+  return ok({ contact_id: contactId, carteira_user_id: owner ?? null }, { requestId });
 }
 
-/** GET /api/v1/contacts/[id]/carteira — quem é o dono HOJE, para a TELA (#2591). */
+/** GET /api/v1/contacts/[id]/carteira — the CURRENT owner, for the UI (#2591). */
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
 
@@ -187,35 +187,35 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
   const { id: contactId } = await ctx.params;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
-  // Os dois `.eq` (id + organization_id da sessão) são obrigatórios:
-  const { data: contato, error } = await supabase
+  // Both `.eq` checks (id + session organization_id) are required:
+  const { data: contact, error } = await supabase
     .from("contacts")
     .select("carteira_user_id")
     .eq("id", contactId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  if (error || !contato) {
+  if (error || !contact) {
     return fail("contact_not_found", t("Contact not found in this company."), 404, { requestId });
   }
 
-  const dono = (contato as { carteira_user_id?: string | null }).carteira_user_id ?? null;
-  // Falha de leitura do vínculo degrada para "não conta" (a faixa/cartão trata
-  // como dono inativo): nunca é a leitura de tela que estoura a ficha inteira.
+  const owner = (contact as { carteira_user_id?: string | null }).carteira_user_id ?? null;
+  // If the membership read fails, treat it as "doesn't count" (the banner/card
+  // shows an inactive owner), rather than breaking the whole contact record.
   const admin = createAdminClient();
-  let qualificado = false;
-  if (dono) {
+  let qualified = false;
+  if (owner) {
     try {
-      qualificado = await donoQualificado(admin, orgId, dono);
+      qualified = await donoQualificado(admin, orgId, owner);
     } catch {
-      qualificado = false;
+      qualified = false;
     }
   }
 
-  // #3746 — a capacidade, respondida pelo SERVIDOR com a régua do PATCH.
-  const posse = await conferirPosse({
+  // #3746 — The SERVER reports permission using the same rules as PATCH.
+  const ownership = await conferirPosse({
     acao: "carteira",
     db: admin,
     organizationId: orgId,
@@ -225,59 +225,59 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   });
 
   return ok(
-    { contact_id: contactId, dono_user_id: dono, qualificado, pode_alterar: posse.pode },
+    { contact_id: contactId, dono_user_id: owner, qualificado: qualified, pode_alterar: ownership.pode },
     { requestId },
   );
 }
 
-/** O número em que cada conversa do contato está — a foto que a troca compara. */
-interface NumeroDaConversa {
+/** The number each contact conversation uses — the snapshot used for comparison. */
+interface ConversationNumber {
   id: string;
   channel_session_id: string | null;
   assigned_to_user_name: string | null;
 }
 
-/** Leitura pelo cliente ADMIN, filtrada pela organização do cookie: */
-async function conversasDoContato(
+/** Read with the ADMIN client, filtered by the organization from the cookie: */
+async function contactConversations(
   admin: SupabaseClient,
   orgId: string,
   contactId: string,
-): Promise<NumeroDaConversa[]> {
+): Promise<ConversationNumber[]> {
   const { data, error } = await admin
     .from("conversations")
     .select("id, channel_session_id, assigned_to_user_name")
     .eq("organization_id", orgId)
     .eq("contact_id", contactId);
   if (error || !data) return [];
-  return data as NumeroDaConversa[];
+  return data as ConversationNumber[];
 }
 
-/** #3732 — o número que mudou na troca de carteira vira linha na linha do tempo. */
-async function registrarNumerosQueMudaram(p: {
+/** #3732 — a number changed by a portfolio transfer is added to the timeline. */
+async function recordChangedNumbers(p: {
   supabase: SupabaseClient;
   admin: SupabaseClient;
   organizationId: string;
   contactId: string;
-  antes: NumeroDaConversa[];
+  antes: ConversationNumber[];
   ator: Actor;
 }): Promise<void> {
-  const depois = await conversasDoContato(p.admin, p.organizationId, p.contactId);
-  if (depois.length === 0) return;
-  const antesPorId = new Map(p.antes.map((c) => [c.id, c.channel_session_id]));
+  const currentNumbers = await contactConversations(p.admin, p.organizationId, p.contactId);
+  if (currentNumbers.length === 0) return;
+  const previousById = new Map(p.antes.map((c) => [c.id, c.channel_session_id]));
 
-  for (const conversa of depois) {
-    if (!antesPorId.has(conversa.id)) continue;
-    const anterior = antesPorId.get(conversa.id) ?? null;
-    if (anterior === conversa.channel_session_id) continue;
+  for (const conversation of currentNumbers) {
+    if (!previousById.has(conversation.id)) continue;
+    const previousNumber = previousById.get(conversation.id) ?? null;
+    if (previousNumber === conversation.channel_session_id) continue;
     await registrarTrocaDeComando({
       supabase: p.supabase,
       organizationId: p.organizationId,
-      conversationId: conversa.id,
+      conversationId: conversation.id,
       contactId: p.contactId,
       tipo: "conversation_transferred",
       actor: p.ator,
-      motivo: `Continues through ${conversa.assigned_to_user_name?.trim() || "another agent"}'s number`,
-      payload: { numero_anterior: anterior, numero_novo: conversa.channel_session_id },
+      motivo: `Continues through ${conversation.assigned_to_user_name?.trim() || "another agent"}'s number`,
+      payload: { numero_anterior: previousNumber, numero_novo: conversation.channel_session_id },
     });
   }
 }
