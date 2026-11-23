@@ -15,7 +15,7 @@ existing capture tools. The planner only performs deterministic triage. Do not s
 paid schedule, or another AI CLI to replace the work in this session.
 
 Locate the **melgarafael/DeskcommCRM** clone and read `CLAUDE.md` and
-[`docs/runbooks/atualizar-curso.md`](../../../docs/runbooks/atualizar-curso.md) no clone antes de
+[`docs/runbooks/atualizar-curso.md`](../../../docs/runbooks/atualizar-curso.md) in the clone before
 operating the capture workstation. The site is published from a separate repository,
 **melgarafael/deskcomm-site**. If this skill is installed globally, resolve these paths from
 the clone; the global skill directory does not contain the course.
