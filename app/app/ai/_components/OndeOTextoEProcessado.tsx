@@ -8,7 +8,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { NOME_DO_PAIS } from "@/lib/ai/pontos/provedores";
 
 export interface ProvedorComPais {
-  /** Código do catálogo (`PaisDoProvedor`). Tipado como `string` de propósito: */
+  /** Catalog code (`PaisDoProvedor`). Intentionally typed as `string`: */
   pais: string;
   /** Per-provider provenance; `null` = catalog declaration (see the header). */
   fonteDoPais: { url: string; consultadoEm: string } | null;

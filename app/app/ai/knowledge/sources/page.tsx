@@ -11,7 +11,7 @@ import { AcervoClient } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/** O ACERVO DA ORGANIZAÇÃO. */
+/** THE ORGANIZATION'S KNOWLEDGE BASE. */
 export default async function AcervoPage() {
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
