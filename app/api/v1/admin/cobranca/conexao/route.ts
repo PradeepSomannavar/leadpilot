@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/admin/cobranca/conexao — a ÚNICA escritora do provedor e das
- * credenciais da cobrança (spec da cobrança do revendedor §7a, §10).
+ * POST /api/v1/admin/cobranca/conexao — the ONLY writer for the billing provider
+ * and credentials (reseller billing spec §7a, §10).
  */
 import { randomUUID } from "node:crypto";
 
@@ -39,7 +39,7 @@ const corpoSchema = z.strictObject({
   confirmar_publicacao: z.boolean().optional(),
 });
 
-/** Onde mora a credencial de cada provedor (cifrada; a tela vê só os 4 últimos). */
+/** Where each provider credential is stored (encrypted; the screen sees only the last 4). */
 const CREDENCIAIS: Record<ProvedorDeCobranca, { chave: string; segredo: string }> = {
   stripe: { chave: "STRIPE_SECRET_KEY", segredo: "STRIPE_WEBHOOK_SECRET" },
   asaas: { chave: "ASAAS_API_KEY", segredo: "ASAAS_WEBHOOK_TOKEN" },
@@ -83,8 +83,8 @@ export async function POST(req: NextRequest) {
   }
   const { provedor, chave, confirmar_publicacao } = corpo.data;
   const nomes = CREDENCIAIS[provedor];
-  // Chave antiga do Asaas, ainda válida, mas sem a marca do ambiente: não dá para
-  // saber se é sandbox ou produção.
+  // Legacy Asaas key, still valid but without an environment marker: sandbox
+  // and production cannot be distinguished.
   if (provedor === "asaas" && /^\$aact_(?!prod_|hmlg_)/.test(chave)) {
     return fail(
       "chave_recusada",
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
       { requestId, details: { assinaturas_de_producao: pagas } },
     );
   }
-  // Chave de OUTRA conta do mesmo provedor, no mesmo modo de quem já assinou:
+  // Key from a DIFFERENT account at the same provider, in the same mode as existing subscribers:
   const mesmoModo = contagem.get(`${provedor}:${teste.modo}`) ?? 0;
   const clienteConhecido = umCliente.get(`${provedor}:${teste.modo}`);
   if (mesmoModo > 0 && clienteConhecido !== undefined) {
@@ -180,19 +180,19 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return falhaDoProvedor(e, requestId);
   }
-  // Asaas sem a API de avisos: o token já foi sorteado pelo adaptador; o dono o
-  // cadastra à mão com a URL e os eventos que a resposta devolve UMA vez.
+  // Asaas without the webhook API: the adapter generated the token; the owner
+  // registers it manually with the URL and events returned in the response ONCE.
   const { segredo: segredoNovo, automatico, webhook } =
     "segredo" in preparo
       ? { segredo: preparo.segredo, automatico: preparo, webhook: "automatico" as const }
       : { segredo: preparo.manual.segredo, automatico: null, webhook: { manual: preparo.manual } };
 
   const last4Antigo = (await estadoParaTela(nomes.chave, true)).last4;
-  // Lidos ANTES de gravar: na publicação, a chave de teste velha apaga o aviso do modo de teste.
+  // Read BEFORE saving: on publish, the old test key deletes the test-mode webhook.
   const modoAnterior = await modoDoProvedor(provedor);
   const chaveVelha = await chaveDoProvedor(provedor);
   const chaveAnterior = modoAnterior === "teste" && teste.modo === "producao" ? chaveVelha : null;
-  // Lidos ANTES de gravar: se uma gravação falhar, as já feitas voltam ao que eram.
+  // Read BEFORE saving: if a write fails, completed writes are restored.
   const gravacoes = [
     [nomes.chave, chave, true, chaveVelha],
     [nomes.segredo, segredoNovo, true, await segredoDoWebhook(provedor)],
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
     const gravado = await gravarPelaTela(nome, valor, { ehSegredo, ator: ctx.user.id });
     if (!gravado.ok) {
       logger.error("cobranca.conexao_nao_gravada", { chave: nome, motivo: gravado.motivo });
-      // Chave nova com segredo velho leria os avisos da conta errada: desfaz o que já entrou.
+      // A new key with the old secret would read webhooks from the wrong account: undo completed writes.
       let restaurada = true;
       for (const [n, , segredo, antes] of gravadas) {
         const volta = antes === null ? await voltarAoAmbiente(n) : await gravarPelaTela(n, antes, { ehSegredo: segredo, ator: ctx.user.id });
@@ -213,14 +213,14 @@ export async function POST(req: NextRequest) {
           logger.error("cobranca.conexao_nao_restaurada", { chave: n, motivo: volta.motivo });
         }
       }
-      // Se a volta falhou, a credencial MUDOU sem passar pelo caminho feliz: auditar e avisar os donos (o "Se não foi você" do §7a).
+      // If rollback failed, the credential CHANGED outside the happy path: audit it and notify owners (the §7a "If this wasn't you").
       if (!restaurada) {
         void audit({ actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId,
           action: "cobranca.provedor_conectado",
           metadata: { provedor, modo: teste.modo, resultado: "gravacao_incompleta", last4_antigo: last4Antigo, last4_novo: chave.slice(-4) } });
         await avisarTrocaDeChave(admin, { antigo: last4Antigo, novo: chave.slice(-4) });
       }
-      // Com tudo restaurado, o antigo, com o segredo que voltou ao banco, segue valendo: some só o novo.
+      // With everything restored, the old credential and restored secret remain active: remove only the new one.
       await automatico?.desfazer().catch((e: unknown) =>
         logger.warn("cobranca.webhook_novo_nao_desfeito", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
       );
@@ -235,15 +235,15 @@ export async function POST(req: NextRequest) {
     }
     gravadas.push(g);
   }
-  // ponytail: se apagar os antigos falhar, eles ficam (recusados com 401 e
-  // contados na Visão geral) até a próxima conexão, que os apaga.
+  // If deleting old webhooks fails, they remain (rejected with 401 and counted
+  // in Overview) until the next connection removes them.
   if (automatico) {
     await automatico.confirmar().catch((e: unknown) =>
       logger.warn("cobranca.webhook_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
     );
   } else {
-    // Manual: o aviso desta URL que já existia no Asaas (automático de antes, ou
-    // cadastrado à mão) leva o token VELHO e passaria a levar 401 em laço até o …
+    // Manual: an existing Asaas webhook at this URL (previously automatic or
+    // manually registered) uses the OLD token and would loop on 401 until …
     await ad.removerWebhooks(url).catch((e: unknown) =>
       logger.warn("cobranca.webhook_manual_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
     );
@@ -256,7 +256,7 @@ export async function POST(req: NextRequest) {
       );
   }
 
-  // A credencial já mudou: auditar e avisar os donos AQUI, antes de publicar, que pode falhar.
+  // The credential has changed: audit and notify owners HERE, before publishing, which can fail.
   const quem = { actorUserId: ctx.user.id, actingAsPlatformAdmin: true, bypassedRls: true, resourceType: "platform_config", requestId };
   void audit({
     ...quem,
@@ -271,7 +271,7 @@ export async function POST(req: NextRequest) {
       await publicar(admin, provedor, publicacao);
     } catch (e) {
       logger.error("cobranca.publicacao_incompleta", { erro: e instanceof Error ? e.message : "desconhecido" });
-      // As já convertidas mudaram de verdade: o 500 também fica auditado, com quantas foram.
+      // Converted subscriptions really changed: audit the 500 too, including the count.
       void audit({ ...quem, action: "cobranca.modo_publicado", metadata: { provedor, convertidas: publicacao.convertidas, resultado: "publicacao_incompleta" } });
       return fail("internal_error", "The key was connected, but not all test companies went back to the free trial. Connect again to finish.", 500, { requestId });
     }
@@ -279,12 +279,12 @@ export async function POST(req: NextRequest) {
 
   const publicadas = publicacao.convertidas;
   if (publicadas > 0) void audit({ ...quem, action: "cobranca.modo_publicado", metadata: { provedor, convertidas: publicadas } });
-  // No ramo manual o corpo leva o token do aviso em claro, mostrado UMA vez: nada de cache.
+  // In the manual branch, the body contains the webhook token in plaintext, shown ONCE: do not cache.
   return ok({ modo: teste.modo, webhook, publicadas }, { requestId, headers: { "cache-control": "no-store, max-age=0" } });
 }
 
 function falhaDoProvedor(e: unknown, requestId: string) {
-  // O adaptador pode lançar ZodError/TypeError (resposta fora do formato, URL ruim): nunca 500 cru.
+  // The adapter may throw ZodError/TypeError (invalid response shape or URL): never return a raw 500.
   if (!(e instanceof ErroDoProvedor)) {
     logger.error("cobranca.provedor_resposta_inesperada", { erro: e instanceof Error ? e.name : "desconhecido" });
     return fail("provedor_recusou", "The payment provider responded with something unexpected. Check the key and try again.", 502, { requestId });

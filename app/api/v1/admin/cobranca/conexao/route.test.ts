@@ -108,14 +108,14 @@ beforeEach(() => {
   h.gravar.mockResolvedValue({ ok: true });
 });
 
-describe("conexão da cobrança", () => {
-  it("chave desligada: 404 e nada chamado", async () => {
+describe("billing connection", () => {
+  it("setting disabled: 404 and nothing is called", async () => {
     h.ligada = false;
     expect((await conectar()).status).toBe(404);
     expect(h.ad.testarChave).not.toHaveBeenCalled();
   });
 
-  it("⭐ conecta em teste: testa a chave DIGITADA, registra o aviso, grava cifrado e avisa os donos sem a chave", async () => {
+  it("⭐ connects in test mode: tests the ENTERED key, registers the webhook, saves encrypted, and notifies owners without the key", async () => {
     const res = await conectar();
     expect((await res.json()).data).toEqual({ modo: "teste", webhook: "automatico", publicadas: 0 });
     expect(await h.chaveUsada?.()).toBe(CHAVE);
@@ -130,12 +130,12 @@ describe("conexão da cobrança", () => {
     }));
     expect(JSON.stringify(h.audit.mock.calls)).not.toContain(CHAVE);
     expect(h.donos).toHaveBeenCalledWith(expect.anything(), { antigo: "9999", novo: "0001" });
-    // Os endpoints antigos só saem DEPOIS de o segredo novo estar gravado.
+    // Old endpoints are removed only AFTER the new secret is saved.
     expect(h.confirmar).toHaveBeenCalledOnce();
     expect(Math.max(...h.gravar.mock.invocationCallOrder)).toBeLessThan(h.confirmar.mock.invocationCallOrder[0]!);
   });
 
-  it("⭐ chave de produção de OUTRA conta com empresas pagando: 409, nada gravado, webhook intocado e a tentativa auditada", async () => {
+  it("⭐ production key from ANOTHER account with paying companies: 409, nothing saved, webhooks untouched, attempt audited", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     h.ad.clienteExiste.mockResolvedValue(false);
     m.comProvedor = [{ provedor: "stripe", modo: "producao", provedor_cliente_id: "cus_da_conta_atual" }];
@@ -150,25 +150,25 @@ describe("conexão da cobrança", () => {
     }));
   });
 
-  it("a mesma conta (rotação da chave com empresas pagando) passa", async () => {
+  it("the same account (key rotation with paying companies) succeeds", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     m.comProvedor = [{ provedor: "stripe", modo: "producao", provedor_cliente_id: "cus_da_conta_atual" }];
     expect((await conectar()).status).toBe(200);
     expect(h.gravar).toHaveBeenCalledTimes(3);
   });
 
-  it("⭐ gravação falha no meio: o endpoint NOVO é desfeito e o antigo NÃO é apagado (os avisos seguem chegando)", async () => {
+  it("⭐ a write fails midway: the NEW endpoint is removed and the old one is NOT deleted (webhooks keep arriving)", async () => {
     h.gravar.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, motivo: "banco" });
     expect((await conectar()).status).toBe(500);
     expect(h.desfazer).toHaveBeenCalledOnce();
     expect(h.confirmar).not.toHaveBeenCalled();
-    // A chave nova (1ª gravação) não fica no banco: sem anterior, volta ao ambiente; nada auditado nem avisado, nada mudou.
+    // The new key (first write) is not saved: without a previous value, revert to the environment; no audit or notice, nothing changed.
     expect(h.voltar).toHaveBeenCalledWith("STRIPE_SECRET_KEY");
     expect(h.audit).not.toHaveBeenCalled();
     expect(h.donos).not.toHaveBeenCalled();
   });
 
-  it("⭐ gravação falha no meio: a chave nova NÃO fica com o segredo velho (volta ao valor anterior; sem anterior, ao ambiente)", async () => {
+  it("⭐ a write fails midway: the new key is NOT paired with the old secret (restore previous value, or environment if none)", async () => {
     h.chaveAntiga = ["sk", "test", "51HchaveAnterior0001"].join("_");
     h.gravar.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, motivo: "banco" }).mockResolvedValue({ ok: true });
     expect((await conectar()).status).toBe(500);
@@ -179,7 +179,7 @@ describe("conexão da cobrança", () => {
     expect(h.voltar).toHaveBeenCalledWith("STRIPE_SECRET_KEY");
   });
 
-  it("⭐ gravação parcial cuja restauração também falha: a troca fica auditada como incompleta", async () => {
+  it("⭐ partial write whose rollback also fails: the incomplete change is audited", async () => {
     h.gravar.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, motivo: "banco" }).mockResolvedValue({ ok: false, motivo: "banco" });
     h.voltar.mockResolvedValue({ ok: false, motivo: "banco" });
     expect((await conectar()).status).toBe(500);
@@ -191,7 +191,7 @@ describe("conexão da cobrança", () => {
     expect(h.donos).toHaveBeenCalledWith(expect.anything(), { antigo: "9999", novo: "0001" });
   });
 
-  it("⭐ publicar falha depois das gravações: 500, mas a troca de chave já foi auditada e os donos avisados", async () => {
+  it("⭐ publish fails after writes: 500, but the key change was audited and owners notified", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     m.comProvedor = [{ provedor: "stripe", modo: "teste" }];
     m.deTeste = [{ organization_id: "org-1", plano_id: "plano-a" }];
@@ -200,14 +200,14 @@ describe("conexão da cobrança", () => {
     expect(res.status).toBe(500);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.provedor_conectado" }));
     expect(h.donos).toHaveBeenCalledOnce();
-    // A org-1 foi convertida antes de a régua cair: o 500 também deixa rastro, com quantas mudaram.
+    // org-1 was converted before the schedule failed: the 500 is also recorded, with the count changed.
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({
       action: "cobranca.modo_publicado",
       metadata: { provedor: "stripe", convertidas: 1, resultado: "publicacao_incompleta" },
     }));
   });
 
-  it("⭐ publicação (teste → produção) com gravação que falha no meio: a chave de TESTE volta e o aviso do modo de teste NÃO é apagado", async () => {
+  it("⭐ publishing (test → production) with a mid-write failure: restore the TEST key and do NOT delete its webhook", async () => {
     const chaveDeTeste = ["sk", "test", "51HchaveVelhaDeTeste00"].join("_");
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     h.chaveAntiga = chaveDeTeste;
@@ -222,7 +222,7 @@ describe("conexão da cobrança", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ trocar de provedor com assinatura de produção: 409 e nada gravado nem testado", async () => {
+  it("⭐ switching providers with production subscriptions: 409, nothing saved or tested", async () => {
     h.provedorAtual = "asaas";
     m.comProvedor = [{ provedor: "asaas", modo: "producao" }];
     const res = await conectar();
@@ -232,7 +232,7 @@ describe("conexão da cobrança", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
-  it("⭐ chave de teste no lugar da de produção, com empresas pagando: 409 e o webhook não é tocado", async () => {
+  it("⭐ test key instead of production with paying companies: 409 and webhook untouched", async () => {
     m.comProvedor = [{ provedor: "stripe", modo: "producao" }];
     const res = await conectar();
     expect((await erro(res)).code).toBe("provedor_com_assinaturas");
@@ -240,7 +240,7 @@ describe("conexão da cobrança", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
-  it("publicação sem confirmar: 409 com quantas voltam ao teste grátis, e nada muda", async () => {
+  it("publishing without confirmation: 409 with the count returning to the free trial, nothing changes", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     m.comProvedor = [{ provedor: "stripe", modo: "teste" }, { provedor: "stripe", modo: "teste" }];
     const res = await conectar();
@@ -248,7 +248,7 @@ describe("conexão da cobrança", () => {
     expect(h.ad.prepararWebhook).not.toHaveBeenCalled();
   });
 
-  it("publicação confirmada: quem assinou em teste volta ao teste grátis com os dias do plano (D-7)", async () => {
+  it("confirmed publish: test subscribers return to the free trial with the plan's remaining days (D-7)", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     m.comProvedor = [{ provedor: "stripe", modo: "teste" }, { provedor: "stripe", modo: "teste" }];
     m.deTeste = [{ organization_id: "org-1", plano_id: "plano-a" }, { organization_id: "org-2", plano_id: "plano-a" }];
@@ -260,7 +260,7 @@ describe("conexão da cobrança", () => {
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.modo_publicado", metadata: { provedor: "stripe", convertidas: 2 } }));
   });
 
-  it("⭐ publicar apaga, com a chave de TESTE velha, o aviso do modo de teste (senão a Stripe o faria falhar por 3 dias)", async () => {
+  it("⭐ publishing deletes the test-mode webhook using the old TEST key (otherwise Stripe would fail it for 3 days)", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     h.chaveAntiga = ["sk", "test", "51HchaveVelhaDeTeste00"].join("_");
     h.modoAnterior = "teste";
@@ -269,7 +269,7 @@ describe("conexão da cobrança", () => {
     expect(h.ad.removerWebhooks).toHaveBeenCalledWith("https://crm.exemplo.com/api/v1/webhooks/cobranca/stripe");
   });
 
-  it("chave recusada pelo provedor: 422 com o motivo, nada gravado", async () => {
+  it("provider rejects the key: 422 with the reason, nothing saved", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: false, motivo: "sem_permissao" });
     const res = await conectar();
     expect(res.status).toBe(422);
@@ -277,19 +277,19 @@ describe("conexão da cobrança", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
-  it("sem endereço https público: 422 e o provedor nem é chamado", async () => {
+  it("without a public HTTPS address: 422 and the provider is not called", async () => {
     h.url = null;
     expect((await erro(await conectar())).code).toBe("url_publica_invalida");
     expect(h.ad.testarChave).not.toHaveBeenCalled();
   });
 
-  it("sem a chave de cifra do servidor: 503 antes de qualquer chamada ao provedor", async () => {
+  it("without the server encryption key: 503 before any provider call", async () => {
     h.cifraOk = false;
     expect((await conectar()).status).toBe(503);
     expect(h.ad.testarChave).not.toHaveBeenCalled();
   });
 
-  it("provedor fora do ar ao registrar o aviso: 503 e nada gravado", async () => {
+  it("provider unavailable while registering webhook: 503 and nothing saved", async () => {
     const { ErroDoProvedor } = await import("@/lib/cobranca/provedores/contrato");
     h.ad.prepararWebhook.mockRejectedValue(new ErroDoProvedor(503, "api_error", true));
     const res = await conectar();
@@ -297,7 +297,7 @@ describe("conexão da cobrança", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
-  it("adaptador que lança erro fora do contrato (ZodError/TypeError): 502 explicado, nunca 500 cru", async () => {
+  it("adapter throws outside its contract (ZodError/TypeError): explained 502, never raw 500", async () => {
     h.ad.testarChave.mockRejectedValue(new TypeError("Invalid URL"));
     const res = await conectar();
     expect(res.status).toBe(502);
@@ -306,8 +306,8 @@ describe("conexão da cobrança", () => {
   });
 });
 
-describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
-  it("⭐ Asaas com aviso criado pela API: as chaves do Asaas, cifradas, e o resto igual à Stripe", async () => {
+describe("billing connection through Asaas (PR 3b)", () => {
+  it("⭐ Asaas webhook created through the API: Asaas keys are encrypted and the rest matches Stripe", async () => {
     const res = await conectar({ provedor: "asaas", chave: CHAVE_ASAAS });
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ modo: "teste", webhook: "automatico", publicadas: 0 });
@@ -320,11 +320,11 @@ describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
     expect(h.confirmar).toHaveBeenCalledOnce();
   });
 
-  it("⭐ Asaas sem a API de avisos: grava o token cifrado, devolve URL+token+eventos UMA vez, e o token não vai ao audit", async () => {
+  it("⭐ Asaas without the webhook API: saves the encrypted token, returns URL+token+events ONCE, and excludes token from audit", async () => {
     h.ad.prepararWebhook.mockResolvedValue({ manual: { url: URL_ASAAS, segredo: TOKEN_ASAAS, eventos: ["PAYMENT_CONFIRMED", "PAYMENT_OVERDUE"] } });
     const res = await conectar({ provedor: "asaas", chave: CHAVE_ASAAS });
     expect(res.status).toBe(200);
-    // O token vai em claro neste corpo: nenhum cache pode guardá-lo.
+    // The token is plaintext in this response body: no cache may store it.
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect((await res.json()).data).toEqual({
       modo: "teste",
@@ -343,12 +343,12 @@ describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
     expect(JSON.stringify(h.audit.mock.calls)).not.toContain(TOKEN_ASAAS);
     expect(JSON.stringify(h.audit.mock.calls)).not.toContain(CHAVE_ASAAS);
     expect(h.confirmar).not.toHaveBeenCalled();
-    // Os avisos antigos desta URL levariam o token velho (401 em laço): saem, depois de o token novo ser gravado.
+    // Old webhooks at this URL use the old token (looping 401): remove them after saving the new token.
     expect(h.ad.removerWebhooks).toHaveBeenCalledWith(h.url);
     expect(h.ad.removerWebhooks.mock.invocationCallOrder[0]).toBeGreaterThan(h.gravar.mock.invocationCallOrder[1] ?? Infinity);
   });
 
-  it("Asaas manual em que nem apagar os avisos antigos a conta deixa: segue 200 com o passo a passo", async () => {
+  it("manual Asaas when the account will not even delete old webhooks: returns 200 with instructions", async () => {
     h.ad.prepararWebhook.mockResolvedValue({ manual: { url: URL_ASAAS, segredo: TOKEN_ASAAS, eventos: ["PAYMENT_CONFIRMED"] } });
     h.ad.removerWebhooks.mockRejectedValue(new Error("a conta não deixa listar avisos"));
     const res = await conectar({ provedor: "asaas", chave: CHAVE_ASAAS });
@@ -356,7 +356,7 @@ describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
     expect((await res.json()).data.webhook).toEqual({ manual: { url: URL_ASAAS, segredo: TOKEN_ASAAS, eventos: ["PAYMENT_CONFIRMED"] } });
   });
 
-  it("⭐ chave do Asaas no formato antigo (sem _prod_/_hmlg_): 422 que manda gerar outra, sem testar nem gravar", async () => {
+  it("⭐ legacy Asaas key format (without _prod_/_hmlg_): 422 asks for a new key, without testing or saving", async () => {
     const antiga = "$" + ["aact", "YTU5YTE0M2M2N2I4MTliNzk0YTI5N2U5MzdjNWZmNDQ"].join("_");
     const res = await conectar({ provedor: "asaas", chave: antiga });
     expect(res.status).toBe(422);
@@ -367,7 +367,7 @@ describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
     expect(h.gravar).not.toHaveBeenCalled();
   });
 
-  it("⭐ Asaas manual com gravação que falha: 500 explicado, e nada a desfazer no provedor (não há endpoint nosso lá)", async () => {
+  it("⭐ manual Asaas with a failed write: explained 500, nothing to undo at the provider (no endpoint there)", async () => {
     h.ad.prepararWebhook.mockResolvedValue({ manual: { url: URL_ASAAS, segredo: TOKEN_ASAAS, eventos: ["PAYMENT_CONFIRMED"] } });
     h.gravar.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false, motivo: "banco_recusou", detalhe: "x" });
     const res = await conectar({ provedor: "asaas", chave: CHAVE_ASAAS });
@@ -376,7 +376,7 @@ describe("conexão da cobrança pelo Asaas (PR 3b)", () => {
     expect(h.desfazer).not.toHaveBeenCalled();
   });
 
-  it("chave recusada pelo Asaas: a frase fala do Asaas, não da Stripe", async () => {
+  it("Asaas rejects the key: the message names Asaas, not Stripe", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: false, motivo: "chave_invalida" });
     const res = await conectar({ provedor: "asaas", chave: CHAVE_ASAAS });
     expect(res.status).toBe(422);
