@@ -1,6 +1,6 @@
 /**
- * Épico Operação Visível (F3) — GET: propostas do flywheel da org para a tela
- * do agente (pendentes e aplicadas; a UI mostra o diff e o botão de aplicar).
+ * Visible Operations epic (F3) — GET: organization flywheel proposals for the agent
+ * screen (pending and applied; the UI shows the diff and the apply button).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("agent", { requestId, resource: "flywheel_proposals" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { status, limit } = parsed.data;
 
   const admin = createAdminClient();
-  // O agente existe nesta org? (as propostas são org-scoped; a tela é por agente)
+  // Does the agent exist in this organization? (proposals are org-scoped; the screen is per agent)
   const { data: agent } = await admin
     .from("ai_agents")
     .select("id")
