@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH/DELETE /api/v1/pipelines/[id] — renomear, descrever, reordenar, eleger
- * padrão, arquivar e (só no caso limpo) excluir um funil.
+ * PATCH/DELETE /api/v1/pipelines/[id] — rename, describe, reorder, set as
+ * default, archive, and (only when safe) delete a pipeline.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -32,8 +32,8 @@ interface RouteCtx {
 }
 
 /**
- * `depois_de` é o vizinho DE CIMA (`null` = primeiro da lista), não um número de
- * posição:
+ * `depois_de` identifies the neighbor ABOVE (`null` = first in the list), not
+ * a numeric position:
  */
 const bodySchema = z
   .object({
@@ -41,13 +41,13 @@ const bodySchema = z
     description: z.string().max(280).nullable().optional(),
     is_default: z.boolean().optional(),
     /**
-     * ⚠️ `false` É ACEITO AQUI, ao contrário de `is_default: false` — e a
-     * assimetria é deliberada, não descuido.
+     * ⚠️ `false` IS ACCEPTED HERE, unlike `is_default: false` — the
+     * difference is deliberate, not an oversight.
      */
     is_client_pipeline: z.boolean().optional(),
     /**
-     * TIRAR DO ARQUIVO (#979). `true` é aceito pelo schema e recusado pelo
-     * handler, de propósito: quem manda `is_archived:
+     * UNARCHIVING (#979). The schema accepts `true`, but the handler
+     * deliberately rejects `is_archived: true`.
      */
     is_archived: z.boolean().optional(),
     depois_de: z.string().min(1).nullable().optional(),
@@ -55,7 +55,7 @@ const bodySchema = z
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: "Nothing to change." });
 
-type PatchDoFunil = {
+type PipelinePatch = {
   name?: string;
   description?: string | null;
   position?: number;
@@ -71,7 +71,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const { id: pipelineId } = await ctx.params;
@@ -90,82 +90,82 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       details: parsed.error.flatten(),
     });
   }
-  const pedido = parsed.data;
+  const requestedChanges = parsed.data;
 
   const supabase = await createClient();
 
-  let funis: FunilEditavel[];
+  let pipelines: FunilEditavel[];
   try {
-    funis = await lerFunis(supabase, orgId);
+    pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
-  // Funil de outra org morre AQUI, antes de qualquer escrita: `lerFunis` filtra
-  // por `organization_id`, então ele simplesmente não está nesta lista — e a …
-  const alvo = funis.find((f) => f.id === pipelineId);
-  if (!alvo) return fail("not_found", t("Pipeline not found."), 404, { requestId });
+  // A pipeline from another organization is rejected HERE, before any write:
+  // `lerFunis` filters by `organization_id`, so it never appears in this list.
+  const target = pipelines.find((f) => f.id === pipelineId);
+  if (!target) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
-  // ⚠️ ARQUIVAR É DO `DELETE`, NÃO DAQUI — ele conta as dependências antes
-  // (`validarArquivamento`), e este handler não conta nenhuma.
-  if (pedido.is_archived === true) {
+  // ⚠️ ARCHIVING BELONGS TO `DELETE`, NOT HERE — it counts dependencies first
+  // (`validarArquivamento`), whereas this handler does not count any.
+  if (requestedChanges.is_archived === true) {
     return fail(
       "unprocessable_entity",
-      `To archive «${alvo.name}», use the Archive option in the pipeline list — it first checks whether any form or automation still sends deals to it. Here you can only unarchive.`,
+      `To archive «${target.name}», use the Archive option in the pipeline list — it first checks whether any form or automation still sends deals to it. Here you can only unarchive.`,
       422,
       { requestId },
     );
   }
 
-  // ⚠️ ARQUIVADO NÃO SE EDITA — e a guarda fica, mas o MOTIVO escrito aqui era
-  // falso.
-  const soTiraDoArquivo = pedido.is_archived === false && Object.keys(pedido).length === 1;
-  if (alvo.is_archived && !soTiraDoArquivo) {
+  // ⚠️ ARCHIVED PIPELINES CANNOT BE EDITED — the guard stays, but the REASON
+  // previously given here was wrong.
+  const onlyUnarchives = requestedChanges.is_archived === false && Object.keys(requestedChanges).length === 1;
+  if (target.is_archived && !onlyUnarchives) {
     return fail(
       "state_conflict",
-      `The «${alvo.name}» pipeline is archived and is no longer in your list. Unarchive it before editing.`,
+      `The «${target.name}» pipeline is archived and is no longer in your list. Unarchive it before editing.`,
       409,
       { requestId },
     );
   }
 
-  if (pedido.name !== undefined) {
-    const veredito = validarNomeDeFunil(pedido.name, funis, pipelineId);
-    if (!veredito.ok) return fail("unprocessable_entity", veredito.erro, 422, { requestId });
+  if (requestedChanges.name !== undefined) {
+    const validation = validarNomeDeFunil(requestedChanges.name, pipelines, pipelineId);
+    if (!validation.ok) return fail("unprocessable_entity", validation.erro, 422, { requestId });
   }
 
-  // ⚠️ O PADRÃO SE MUDA, NÃO SE APAGA — mesma regra da marcação de ganho nas
-  // etapas.
-  if (pedido.is_default === false) {
+  // ⚠️ THE DEFAULT MOVES; IT IS NOT REMOVED — the same rule as marking a stage
+  // as won.
+  if (requestedChanges.is_default === false) {
     return fail(
       "unprocessable_entity",
-      `«${alvo.name}» is the default pipeline and the organization needs one. Mark ANOTHER pipeline as default — the default moves, it isn't deleted.`,
+      `«${target.name}» is the default pipeline and the organization needs one. Mark ANOTHER pipeline as default — the default moves, it isn't deleted.`,
       422,
       { requestId },
     );
   }
 
-  const patchDoAlvo: PatchDoFunil = {};
-  if (pedido.name !== undefined) patchDoAlvo.name = pedido.name.trim();
-  if (pedido.description !== undefined) {
-    patchDoAlvo.description = pedido.description?.trim() || null;
+  const targetPatch: PipelinePatch = {};
+  if (requestedChanges.name !== undefined) targetPatch.name = requestedChanges.name.trim();
+  if (requestedChanges.description !== undefined) {
+    targetPatch.description = requestedChanges.description?.trim() || null;
   }
 
-  // Tirar do arquivo é update SIMPLES: nenhum índice a disputar (nem o de slug
-  // nem o de padrão são parciais em `is_archived`, então o funil já ocupava o …
-  const tiraDoArquivo = pedido.is_archived === false && alvo.is_archived;
-  if (tiraDoArquivo) {
-    patchDoAlvo.is_archived = false;
+  // Unarchiving is a SIMPLE update: no index entry to claim (neither the slug
+  // nor the default index is partial on `is_archived`, so the pipeline already holds its place).
+  const unarchives = requestedChanges.is_archived === false && target.is_archived;
+  if (unarchives) {
+    targetPatch.is_archived = false;
 
-    // #2559 — TIRAR DO ARQUIVO TAMBÉM CONFERE O NOME. O pedido misto
-    // (desarquivar + renomear) é recusado lá em cima de propósito, então este é …
-    const ocupado = nomeOcupadoPorAtivo(funis, pipelineId);
-    if (ocupado) {
+    // #2559 — UNARCHIVING ALSO CHECKS THE NAME. A combined request
+    // (unarchive + rename) is intentionally rejected above, so check it here.
+    const existingName = nomeOcupadoPorAtivo(pipelines, pipelineId);
+    if (existingName) {
       return fail(
         "state_conflict",
         t("A pipeline named «{nome}» already exists. Rename one of the two before you unarchive this pipeline.").replace(
           "{nome}",
-          ocupado,
+          existingName,
         ),
         409,
         { requestId },
@@ -173,11 +173,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
   }
 
-  if (pedido.depois_de !== undefined) {
-    // Só os ativos compõem a régua: arquivado não ocupa lugar na lista.
-    const ativos = funis.filter((f) => !f.is_archived && f.id !== pipelineId);
-    const i = pedido.depois_de === null ? -1 : ativos.findIndex((f) => f.id === pedido.depois_de);
-    if (pedido.depois_de !== null && i < 0) {
+  if (requestedChanges.depois_de !== undefined) {
+    // Only active pipelines determine the order: archived ones do not take a place in the list.
+    const activePipelines = pipelines.filter((f) => !f.is_archived && f.id !== pipelineId);
+    const i = requestedChanges.depois_de === null ? -1 : activePipelines.findIndex((f) => f.id === requestedChanges.depois_de);
+    if (requestedChanges.depois_de !== null && i < 0) {
       return fail(
         "unprocessable_entity",
         t("The pipeline you chose as a neighbor is no longer in the list. Reload the page."),
@@ -185,10 +185,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
         { requestId },
       );
     }
-    const posicao = posicaoEntre(ativos[i]?.position ?? null, ativos[i + 1]?.position ?? null);
-    // `posicaoEntre` devolve NaN com vizinhos de MESMA posição (lista que precisa
-    // de rebalanceamento). NaN vira `null` no JSON e a coluna é NOT NULL:
-    if (!Number.isFinite(posicao)) {
+    const position = posicaoEntre(activePipelines[i]?.position ?? null, activePipelines[i + 1]?.position ?? null);
+    // `posicaoEntre` returns NaN for neighbors with the SAME position (the list
+    // needs rebalancing). NaN becomes `null` in JSON and the column is NOT NULL:
+    if (!Number.isFinite(position)) {
       return fail(
         "state_conflict",
         t("The pipelines in this list are tied in sort order. Reload the page and move the pipeline somewhere else."),
@@ -196,28 +196,28 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
         { requestId },
       );
     }
-    patchDoAlvo.position = posicao;
+    targetPatch.position = position;
   }
 
-  // Eleger padrão pode exigir DOIS updates (liberar o antigo, ocupar o lugar);
-  const updates: Array<{ pipelineId: string; patch: PatchDoFunil }> =
-    pedido.is_default === true
-      ? updatesDePadrao(funis, pipelineId)
-      : pedido.is_client_pipeline === true
-        ? updatesDeMarcaExclusiva(funis, pipelineId, "is_client_pipeline")
+  // Setting the default may require TWO updates (clear the old one, then claim its place).
+  const updates: Array<{ pipelineId: string; patch: PipelinePatch }> =
+    requestedChanges.is_default === true
+      ? updatesDePadrao(pipelines, pipelineId)
+      : requestedChanges.is_client_pipeline === true
+        ? updatesDeMarcaExclusiva(pipelines, pipelineId, "is_client_pipeline")
         : [];
 
-  // Desligar é update SIMPLES: não há anterior a liberar, e nenhum índice a
-  // disputar. Entra pelo patch do alvo como nome e descrição entram.
-  if (pedido.is_client_pipeline === false) patchDoAlvo.is_client_pipeline = false;
-  if (Object.keys(patchDoAlvo).length > 0) {
+  // Turning it off is a SIMPLE update: no old value to clear and no index entry
+  // to claim. It goes in the target patch, just like name and description.
+  if (requestedChanges.is_client_pipeline === false) targetPatch.is_client_pipeline = false;
+  if (Object.keys(targetPatch).length > 0) {
     const i = updates.findIndex((u) => u.pipelineId === pipelineId);
-    if (i >= 0) updates[i] = { pipelineId, patch: { ...updates[i]!.patch, ...patchDoAlvo } };
-    else updates.push({ pipelineId, patch: patchDoAlvo });
+    if (i >= 0) updates[i] = { pipelineId, patch: { ...updates[i]!.patch, ...targetPatch } };
+    else updates.push({ pipelineId, patch: targetPatch });
   }
 
-  // ⚠️ EM SEQUÊNCIA, NA ORDEM QUE `updatesDePadrao` DEVOLVE.
-  // `uniq_crm_pipelines_org_default` é imediato (não deferível):
+  // ⚠️ SEQUENTIALLY, IN THE ORDER RETURNED BY `updatesDePadrao`.
+  // `uniq_crm_pipelines_org_default` is immediate (not deferrable):
   for (const u of updates) {
     const { error } = await supabase
       .from("crm_pipelines")
@@ -226,23 +226,23 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       .eq("organization_id", orgId);
     if (!error) continue;
 
-    const nome = funis.find((f) => f.id === u.pipelineId)?.name ?? alvo.name;
-    const conflito = conflitoDoBanco(error as { code?: string }, nome, requestId);
-    if (conflito) return conflito;
+    const name = pipelines.find((f) => f.id === u.pipelineId)?.name ?? target.name;
+    const conflict = conflitoDoBanco(error as { code?: string }, name, requestId);
+    if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
 
   if (updates.length > 0) {
     void audit({
-      // Tirar do arquivo tem código PRÓPRIO, espelhando o `pipeline.archived`
-      // que o DELETE emite:
-      action: tiraDoArquivo ? "pipeline.unarchived" : "pipeline.updated",
+      // Unarchiving has its OWN code, mirroring `pipeline.archived`
+      // emitted by DELETE:
+      action: unarchives ? "pipeline.unarchived" : "pipeline.updated",
       actorUserId: authz.user.id,
       organizationId: orgId,
       resourceType: "crm_pipeline",
       resourceId: pipelineId,
       requestId,
-      metadata: { pedido, updates },
+      metadata: { pedido: requestedChanges, updates },
     });
   }
 
@@ -260,22 +260,22 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const { id: pipelineId } = await ctx.params;
-  const definitivo = req.nextUrl.searchParams.get("definitivo") === "1";
+  const permanent = req.nextUrl.searchParams.get("definitivo") === "1";
 
   const supabase = await createClient();
 
-  let funis: FunilEditavel[];
+  let pipelines: FunilEditavel[];
   try {
-    funis = await lerFunis(supabase, orgId);
+    pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
-  const alvo = funis.find((f) => f.id === pipelineId);
-  if (!alvo) return fail("not_found", t("Pipeline not found."), 404, { requestId });
+  const target = pipelines.find((f) => f.id === pipelineId);
+  if (!target) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
   let deps;
   try {
@@ -284,13 +284,13 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
-  const veredito = definitivo
-    ? podeExcluirDeVez(funis, pipelineId, deps)
-    : validarArquivamento(funis, pipelineId, deps);
-  if (!veredito.ok) {
-    // A CONTAGEM VAI EM `details`, não só dentro da frase: a tela mostra "este
-    // funil tem N negócios" sem precisar extrair o número da mensagem com regex …
-    return fail("unprocessable_entity", t(veredito.erro).replace("{nome}", alvo.name), 422, {
+  const validation = permanent
+    ? podeExcluirDeVez(pipelines, pipelineId, deps)
+    : validarArquivamento(pipelines, pipelineId, deps);
+  if (!validation.ok) {
+    // The COUNT GOES IN `details`, not just the message: the UI can say "this
+    // pipeline has N deals" without extracting the number with a regex.
+    return fail("unprocessable_entity", t(validation.erro).replace("{nome}", target.name), 422, {
       requestId,
       details: {
         negocios: deps.negocios,
@@ -300,7 +300,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     });
   }
 
-  const { error } = definitivo
+  const { error } = permanent
     ? await supabase.from("crm_pipelines").delete().eq("id", pipelineId).eq("organization_id", orgId)
     : await supabase
         .from("crm_pipelines")
@@ -309,19 +309,19 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
         .eq("organization_id", orgId);
 
   if (error) {
-    const conflito = conflitoDoBanco(error as { code?: string }, alvo.name, requestId);
-    if (conflito) return conflito;
+    const conflict = conflitoDoBanco(error as { code?: string }, target.name, requestId);
+    if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
 
   void audit({
-    action: definitivo ? "pipeline.deleted" : "pipeline.archived",
+    action: permanent ? "pipeline.deleted" : "pipeline.archived",
     actorUserId: authz.user.id,
     organizationId: orgId,
     resourceType: "crm_pipeline",
     resourceId: pipelineId,
     requestId,
-    metadata: { name: alvo.name, slug: alvo.slug, negocios: deps.negocios },
+    metadata: { name: target.name, slug: target.slug, negocios: deps.negocios },
   });
 
   try {
