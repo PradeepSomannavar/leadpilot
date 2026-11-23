@@ -47,7 +47,7 @@ function relativeTime(iso: string | null, locale: Locale): string {
   return format(d, "dd/MM");
 }
 
-function contactName(row: AdminConversationRow, t: (texto: string) => string): string {
+function contactName(row: AdminConversationRow, t: (text: string) => string): string {
   return row.contacts?.name?.trim() || row.contacts?.phone_number || t("No name");
 }
 
