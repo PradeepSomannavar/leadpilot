@@ -23,21 +23,21 @@ interface RouteCtx {
 
 /**
  * The requested page, an integer ≥ 1 written using digits only. Missing or invalid
- * (`0`, `-3`, `abc`, `2x`) defaults to 1: returning `meta.page:
+ * (`0`, `-3`, `abc`, `2x`) input is reported as `meta.page: 1`.
  */
-function requestedPage(bruto: string | null): number {
-  if (bruto === null || !/^\d+$/.test(bruto.trim())) return 1;
-  const n = Number(bruto.trim());
+function requestedPage(raw: string | null): number {
+  if (raw === null || !/^\d+$/.test(raw.trim())) return 1;
+  const n = Number(raw.trim());
   return Number.isSafeInteger(n) && n >= 1 ? n : 1;
 }
 
 /**
  * The page size, between 1 and `LEADS_POR_PAGINA_MAX`. Missing or invalid values
- * use the default;
+ * use the default.
  */
-function requestedPageSize(bruto: string | null): number {
-  if (bruto === null || !/^\d+$/.test(bruto.trim())) return LEADS_POR_PAGINA;
-  const n = Number(bruto.trim());
+function requestedPageSize(raw: string | null): number {
+  if (raw === null || !/^\d+$/.test(raw.trim())) return LEADS_POR_PAGINA;
+  const n = Number(raw.trim());
   if (!Number.isSafeInteger(n) || n < 1) return LEADS_POR_PAGINA;
   return Math.min(n, LEADS_POR_PAGINA_MAX);
 }
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const params = req.nextUrl.searchParams;
   const page = requestedPage(params.get("page"));
   const pageSize = requestedPageSize(params.get("per_page"));
-  const de = (page - 1) * pageSize;
+  const offset = (page - 1) * pageSize;
 
   const filterResult = lerFiltrosDaLista(params);
   if (!filterResult.ok) {
@@ -102,13 +102,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const { data, error } = await query
     .order("position_in_stage")
-    // O DESEMPATE (`.order("id")`). Sem ele, dois negócios com a MESMA
-    // `position_in_stage` — o lote que gravou a mesma posição em N linhas, ou
-    // duas etapas que compartilham a posição — saem na ordem que o plano
-    // escolher: a página 2 pode repetir um item que já veio na 1 e pular outro.
-    // Com o desempate, a mesma URL devolve sempre as mesmas linhas.
+    // The TIE-BREAKER (`.order("id")`). Without it, two deals with the SAME
+    // `position_in_stage` — a batch that saved the same position in N rows, or
+    // two stages that share a position — come back in whatever order the query plan
+    // picks: page 2 can repeat a row from page 1 and skip another.
+    // With the tie-breaker, the same URL always returns the same rows.
     .order("id")
-    .range(de, de + pageSize);
+    .range(offset, offset + pageSize);
   if (error) {
     return fail("internal_error", error.message, 500, { requestId });
   }
