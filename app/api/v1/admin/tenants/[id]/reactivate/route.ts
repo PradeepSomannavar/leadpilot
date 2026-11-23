@@ -60,7 +60,7 @@ export async function POST(
     return fail("not_found", "Tenant not found", 404, { requestId });
   }
 
-  // `suspended_kind` só significa algo com status='suspended' (operante.ts):
+  // `suspended_kind` only matters when status='suspended' (operante.ts):
   if (org.status === "suspended" && org.suspended_kind === KIND_DE_COBRANCA) {
     return fail(
       "suspensao_de_cobranca",
@@ -75,8 +75,8 @@ export async function POST(
     p_kind_exigido: KIND_EXIGIDO,
     p_ator: adminCtx.user.id,
   });
-  // 40001 = `appointment_notice_busy`: o descarte da fila avisa o Meet com
-  // trava SEM espera (esperar ali, com a linha da org em `for update`, arrisca …
+  // 40001 = `appointment_notice_busy`: clearing the queue notifies Meet with
+  // a NO-WAIT lock; waiting there while holding the org row `for update` is risky.
   if (error?.code === "40001") {
     return fail("retry_later", MENSAGEM_DE_RETENTAR, 409, { requestId });
   }
@@ -99,8 +99,8 @@ export async function POST(
     });
   }
 
-  // #3696: espelho do `suspend` — o `org_status` que cada membro tem em cache
-  // volta a valer agora, não daqui a 30 s.
+  // #3696: mirrors `suspend` — each member's cached `org_status` becomes
+  // current now rather than in 30 seconds.
   invalidarOrg(tenantId);
 
   return ok(resultado.data, { requestId });
