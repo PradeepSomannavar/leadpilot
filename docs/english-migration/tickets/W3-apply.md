@@ -79,6 +79,12 @@ It must report 0 problems and 0 cross-map conflicts.
 - Keep the shared interface settings in sync with `organizations.interface_settings`.
 - Update step names together with the self-host agent (`hostgator-setup-kit`).
 - Handle the replay error prefix rename separately, so historical `transitoria:` rows stay readable.
+
+**Known dependencies** (reported by W2-DB-03):
+- `MetaEtapa:<uuid>` keys in the conversion ledger: rename the prefix in the producers and consumers together, and keep the UUID.
+- LGPD registry rows store table and column names **as data**. Rewrite those rows to the new names.
+- Platform configuration keys must stay `UPPER_SNAKE_CASE` (a CHECK constraint). Update their readers and writers too.
+- Keep the organization interface schema in sync with the team/user maps and the W3-06 route changes.
 1. Merge the five `maps/05-db/*.json` files. Write `tools/english-migration/sql-rename.mjs`:
    - word-boundary rename of identifiers in SQL, outside string literals except `values`
    - derives policy, index and constraint names from the table map

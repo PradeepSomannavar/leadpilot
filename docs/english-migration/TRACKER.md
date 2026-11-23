@@ -5,7 +5,7 @@ Plan: [PLAN.md](PLAN.md) · Rules for agents: [AGENT-BRIEF.md](AGENT-BRIEF.md) �
 
 ## ▶ Resume here (updated 2026-11-23)
 - **Merged:** W2-EXP-01…09, W2-PATHS, W2-ROUTES, W2-DB-01, 02, 04, W2-CONTRACTS (PRs #3–#7, #9–#11, #13, #15–#20) · W1-C01 parts 1–3 (#8, #12, #14: 77 of 503 files, branch `en/W1-C01`).
-- **In progress / not merged:** W2-DB-03, W2-DB-05, W1-C01 (rest).
+- **In progress / not merged:** W2-DB-05, W1-C01 (rest), W1-C02.
 - **Not started yet:** W1-C02…C24, W1-D01…D20, W1-SH, W1-SQL.
 - **Review tools (Claude):** `check-w1.mjs <ID>`, `check-db-map.mjs <maps…>`, `check-contracts-map.mjs`. Path and route maps are checked by replaying them on `git ls-tree` (W3-apply.md notes the apply order).
 - **To restart:** one OpenCode session per ticket, each with the line
@@ -96,7 +96,7 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 - [x] W2-ROUTES (#15 — 218 routes + 120 external URLs; apply deepest-first)
 - [x] W2-DB-01 (#17 — 14 tables, 210 columns, 156 values, 171 other names; checked with check-db-map.mjs)
 - [x] W2-DB-02 (#18 — 9 tables, 138 columns, 192 values, 88 other names)
-- [ ] W2-DB-03
+- [x] W2-DB-03 (#21 — 7 tables, 68 columns, 138 values, 53 other names)
 - [x] W2-DB-04 (#20 — 4 tables, 28 columns, 30 values, 40 other names)
 - [ ] W2-DB-05
 - [x] W2-CONTRACTS (#19 — 522 entries in 9 sections; all names found in their files; the bare `deskcomm-` image prefix entry must only touch image names in W4-BRAND)
