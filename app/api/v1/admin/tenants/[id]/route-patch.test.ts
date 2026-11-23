@@ -39,7 +39,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       const c: Record<string, unknown> = {};
       c.select = () => c;
       c.maybeSingle = async () => ({ data: { id: TENANT, slug: "acme" }, error: null });
-      c.update = (valores: unknown) => (h.updates.push(valores), c);
+      c.update = (values: unknown) => (h.updates.push(values), c);
       c.eq = () => c;
       c.then = (resolve: (v: unknown) => unknown) =>
         Promise.resolve({ error: h.erroNoUpdate }).then(resolve);
@@ -53,7 +53,7 @@ import { PATCH } from "./route";
 
 const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const ctx = { params: Promise.resolve({ id: TENANT }) };
-const CADASTRO = {
+const REGISTRATION = {
   display_name: "Acme",
   legal_name: "Acme Ltda",
   cnpj: "12345678000190",
@@ -64,7 +64,7 @@ const CADASTRO = {
   media_retention_days: 90,
   media_retention_enforced: false,
 };
-const pedido = (body: unknown) =>
+const requestBody = (body: unknown) =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}`, {
     method: "PATCH",
     body: JSON.stringify(body),
@@ -81,41 +81,41 @@ beforeEach(() => {
 });
 
 describe("PATCH /admin/tenants/[id]", () => {
-  it("support_readonly: 403 forbidden_scope, nada gravado", async () => {
+  it("support_readonly: 403 forbidden_scope without writing", async () => {
     h.linhaDoAdmin = admin("support_readonly");
-    const res = await PATCH(pedido(CADASTRO), ctx);
+    const res = await PATCH(requestBody(REGISTRATION), ctx);
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");
     expect(h.updates).toEqual([]);
   });
 
-  it("quem tem fator e está em aal1: 403 mfa_required, nada gravado", async () => {
+  it("user with an enrolled factor at aal1: 403 mfa_required without writing", async () => {
     h.mfaEmDivida.mockResolvedValue(true);
-    const res = await PATCH(pedido(CADASTRO), ctx);
+    const res = await PATCH(requestBody(REGISTRATION), ctx);
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("mfa_required");
     expect(h.updates).toEqual([]);
   });
 
-  it("CNPJ de outra organização (23505): 409 com a frase", async () => {
+  it("CNPJ already used by another organization (23505): 409 with the expected message", async () => {
     h.erroNoUpdate = { code: "23505", message: "duplicate key" };
-    const res = await PATCH(pedido(CADASTRO), ctx);
+    const res = await PATCH(requestBody(REGISTRATION), ctx);
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toBe("This company registration number already belongs to another organization.");
   });
 
-  it("país sem perfil revisado: 400, nada gravado", async () => {
-    const res = await PATCH(pedido({ ...CADASTRO, country: "ZZ" }), ctx);
+  it("country without a reviewed profile: 400 without writing", async () => {
+    const res = await PATCH(requestBody({ ...REGISTRATION, country: "ZZ" }), ctx);
     expect(res.status).toBe(400);
     expect(h.updates).toEqual([]);
   });
 
-  it("sucesso grava e audita org.updated com via platform_admin", async () => {
-    const res = await PATCH(pedido(CADASTRO), ctx);
+  it("success writes and audits org.updated with via platform_admin", async () => {
+    const res = await PATCH(requestBody(REGISTRATION), ctx);
     expect(res.status).toBe(200);
     expect(h.updates).toHaveLength(1);
-    // O interruptor de retenção (0557) vai na gravação compartilhada: sem ele,
-    // Configurações › Empresa deixaria de gravá-lo (achado de @Draven9).
+    // The retention toggle (0557) is part of the shared write; without it,
+    // Settings › Company would stop saving it (reported by @Draven9).
     expect(h.updates[0]).toMatchObject({ media_retention_enforced: false });
     expect(h.audit).toHaveBeenCalledTimes(1);
     expect(h.audit.mock.calls[0]?.[0]).toMatchObject({
