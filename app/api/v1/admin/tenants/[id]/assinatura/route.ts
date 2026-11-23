@@ -1,6 +1,6 @@
 /**
- * /api/v1/admin/tenants/[id]/assinatura — o dono da instalação decide se esta
- * empresa paga, e por qual plano (spec da cobrança do revendedor §7g).
+ * /api/v1/admin/tenants/[id]/assinatura — the installation owner decides
+ * whether this company pays and which plan it uses (reseller billing spec §7g).
  */
 import { type NextRequest, type NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -23,19 +23,19 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const corpoSchema = z.strictObject({ plano_id: z.string().uuid() });
-const DIA_MS = 86_400_000;
-const NASCE_EM: EstadoDaAssinatura = "trial";
-const COLUNAS = "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, prazo_extra_ate";
+const bodySchema = z.strictObject({ plano_id: z.string().uuid() });
+const DAY_MS = 86_400_000;
+const CREATED_AT: EstadoDaAssinatura = "trial";
+const COLUMNS = "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, prazo_extra_ate";
 
-type Rota = { params: Promise<{ id: string }> };
-type Aberta = { admin: SupabaseClient; ator: string; tenantId: string; requestId: string };
+type routeHandler = { params: Promise<{ id: string }> };
+type Open = { admin: SupabaseClient; ator: string; tenantId: string; requestId: string };
 
 /**
- * O portão das três depois do acompanhamento: escrita de platform admin, chave,
- * id.
+ * Shared gate for all three handlers after impersonation: platform-admin
+ * write access, feature flag, and tenant ID.
  */
-async function abrir({ params }: Rota): Promise<Aberta | { resposta: NextResponse<ApiError> }> {
+async function openRoute({ params }: routeHandler): Promise<Open | { resposta: NextResponse<ApiError> }> {
   const { id: tenantId } = await params;
   const requestId = randomUUID();
   let adminCtx: PlatformAdminContext;
@@ -51,7 +51,7 @@ async function abrir({ params }: Rota): Promise<Aberta | { resposta: NextRespons
   return { admin, ator: adminCtx.user.id, tenantId, requestId };
 }
 
-function auditar(a: Aberta, action: "cobranca.plano_trocado" | "cobranca.isencao_definida", metadata: Record<string, unknown>) {
+function auditar(a: Open, action: "cobranca.plano_trocado" | "cobranca.isencao_definida", metadata: Record<string, unknown>) {
   void audit({
     action,
     actorUserId: a.ator,
@@ -65,59 +65,59 @@ function auditar(a: Aberta, action: "cobranca.plano_trocado" | "cobranca.isencao
   });
 }
 
-export async function POST(req: NextRequest, rota: Rota) {
-  const supportDenied = await requireSupportWrite((await rota.params).id);
+export async function POST(req: NextRequest, currentRouteHandler: routeHandler) {
+  const supportDenied = await requireSupportWrite((await currentRouteHandler.params).id);
   if (supportDenied) return supportDenied;
-  const a = await abrir(rota);
+  const a = await openRoute(currentRouteHandler);
   if ("resposta" in a) return a.resposta;
   const { admin, tenantId, requestId } = a;
 
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Enter the plan", 400, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Enter the plan", 400, { requestId, details: body.error.flatten() });
   }
   const org = await lerOrgDoTenant(admin, tenantId);
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
-  const plano = await lerPlano(admin, corpo.data.plano_id);
+  const plano = await lerPlano(admin, body.data.plano_id);
   if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
   if (!plano || plano.arquivado_em !== null) {
     return fail("plano_invalido", "Plan not found or archived.", 422, { requestId });
   }
 
-  const { data: linha, error } = await admin
+  const { data: row, error } = await admin
     .from("cobranca_assinaturas")
     .insert({
       organization_id: tenantId,
       plano_id: plano.id,
-      estado: NASCE_EM,
-      trial_ate: new Date(Date.now() + plano.trial_dias * DIA_MS).toISOString(),
+      estado: CREATED_AT,
+      trial_ate: new Date(Date.now() + plano.trial_dias * DAY_MS).toISOString(),
     })
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
   if (error?.code === "23505") {
     return fail("state_conflict", "This company already has a subscription. Use Change plan.", 409, { requestId });
   }
-  if (error || !linha) return fail("internal_error", "Couldn't assign the plan", 500, { requestId });
+  if (error || !row) return fail("internal_error", "Couldn't assign the plan", 500, { requestId });
 
   auditar(a, "cobranca.plano_trocado", { de: null, para: plano.id, quando: "atribuido" });
-  return ok(linha, { status: 201, requestId });
+  return ok(row, { status: 201, requestId });
 }
 
-export async function PATCH(req: NextRequest, rota: Rota) {
-  const supportDenied = await requireSupportWrite((await rota.params).id);
+export async function PATCH(req: NextRequest, currentRouteHandler: routeHandler) {
+  const supportDenied = await requireSupportWrite((await currentRouteHandler.params).id);
   if (supportDenied) return supportDenied;
-  const a = await abrir(rota);
+  const a = await openRoute(currentRouteHandler);
   if ("resposta" in a) return a.resposta;
   const { admin, tenantId, requestId } = a;
 
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Enter the plan", 400, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Enter the plan", 400, { requestId, details: body.error.flatten() });
   }
-  const r = await trocarPlanoDaOrg(admin, tenantId, corpo.data.plano_id, { origem: "dono" });
+  const r = await trocarPlanoDaOrg(admin, tenantId, body.data.plano_id, { origem: "dono" });
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });
-  if (r.changed) auditar(a, "cobranca.plano_trocado", { de: r.de, para: corpo.data.plano_id, quando: r.quando });
+  if (r.changed) auditar(a, "cobranca.plano_trocado", { de: r.de, para: body.data.plano_id, quando: r.quando });
   return ok(
     r.quando === "agendado"
       ? { changed: r.changed, plano_id: r.planoId, plano_agendado_id: r.planoAgendadoId, vale_a_partir_de: r.valeAPartirDe }
@@ -126,33 +126,33 @@ export async function PATCH(req: NextRequest, rota: Rota) {
   );
 }
 
-export async function DELETE(_req: NextRequest, rota: Rota) {
-  const supportDenied = await requireSupportWrite((await rota.params).id);
+export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandler) {
+  const supportDenied = await requireSupportWrite((await currentRouteHandler.params).id);
   if (supportDenied) return supportDenied;
-  const a = await abrir(rota);
+  const a = await openRoute(currentRouteHandler);
   if ("resposta" in a) return a.resposta;
-  const { admin, ator, tenantId, requestId } = a;
+  const { admin, ator: actor, tenantId, requestId } = a;
 
   const org = await lerOrgDoTenant(admin, tenantId);
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
-  const { data: lida, error: erroDeLeitura } = await admin
+  const { data: readResult, error: readError } = await admin
     .from("cobranca_assinaturas")
     .select("plano_id, provedor, provedor_cliente_id")
     .eq("organization_id", tenantId)
     .maybeSingle();
-  if (erroDeLeitura) return fail("internal_error", "Couldn't read the subscription", 500, { requestId });
-  const linha = lida as { plano_id: string; provedor: ProvedorDeCobranca | null; provedor_cliente_id: string | null } | null;
+  if (readError) return fail("internal_error", "Couldn't read the subscription", 500, { requestId });
+  const row = readResult as { plano_id: string; provedor: ProvedorDeCobranca | null; provedor_cliente_id: string | null } | null;
 
-  let apagada: { plano_id: string } | null = null;
-  if (linha) {
-    // O DELETE só é montado depois da leitura do provedor: recusa não deixa pedido pendurado.
-    let alvo: { provedor: ProvedorDeCobranca; clienteId: string } | null = null; // null = linha sem provedor
-    if (linha.provedor && linha.provedor_cliente_id) {
-      let vivas: number;
+  let deletedRow: { plano_id: string } | null = null;
+  if (row) {
+    // Build the DELETE only after reading the provider, so a rejection leaves no pending request.
+    let target: { provedor: ProvedorDeCobranca; clienteId: string } | null = null; // null = linha sem provedor
+    if (row.provedor && row.provedor_cliente_id) {
+      let activeSubscriptions: number;
       try {
-        vivas = (await adaptador(linha.provedor).lerSituacao({ clienteRef: linha.provedor_cliente_id })).assinaturasVivas;
+        activeSubscriptions = (await adaptador(row.provedor).lerSituacao({ clienteRef: row.provedor_cliente_id })).assinaturasVivas;
       } catch (e) {
         logger.warn("cobranca.isencao_sem_leitura", { organization_id: tenantId, erro: e instanceof Error ? e.message : "desconhecido" });
         return fail(
@@ -162,7 +162,7 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
           { requestId },
         );
       }
-      if (vivas > 0) {
+      if (activeSubscriptions > 0) {
         return fail(
           "assinatura_viva_no_provedor",
           "This company still has an active subscription with the payment provider. Cancel it there before exempting.",
@@ -170,31 +170,31 @@ export async function DELETE(_req: NextRequest, rota: Rota) {
           { requestId },
         );
       }
-      alvo = { provedor: linha.provedor, clienteId: linha.provedor_cliente_id };
+      target = { provedor: row.provedor, clienteId: row.provedor_cliente_id };
     }
     const base = admin.from("cobranca_assinaturas").delete().eq("organization_id", tenantId);
-    const { data, error } = await (alvo ? base.eq("provedor", alvo.provedor).eq("provedor_cliente_id", alvo.clienteId) : base.is("provedor", null))
+    const { data, error } = await (target ? base.eq("provedor", target.provedor).eq("provedor_cliente_id", target.clienteId) : base.is("provedor", null))
       .select("plano_id")
       .maybeSingle();
     if (error) return fail("internal_error", "Couldn't make the company exempt", 500, { requestId });
     if (!data) {
       return fail("state_conflict", "The subscription changed while you were exempting it. Reload and try again.", 409, { requestId });
     }
-    apagada = data as { plano_id: string };
+    deletedRow = data as { plano_id: string };
   }
 
-  // Roda mesmo sem linha: cura a empresa que ficou suspensa por cobrança quando
-  // uma tentativa anterior apagou a linha e caiu antes de reativar.
-  const reativacao = await reativarSeSuspensaPorCobranca(admin, org, ator);
-  if (!reativacao) {
-    // Como no PR 2: a linha já foi apagada, a remoção é mutação bem-sucedida e
-    // audita aqui, senão o plano que a empresa tinha se perde na nova tentativa.
-    if (apagada) auditar(a, "cobranca.isencao_definida", { plano_id: apagada.plano_id, reativada: false });
+  // Run even when the row is missing: recover a company left billing-suspended
+  // when an earlier attempt deleted the row but failed before reactivation.
+  const reactivation = await reativarSeSuspensaPorCobranca(admin, org, actor);
+  if (!reactivation) {
+    // As in PR 2: the row is already deleted, so this successful mutation must
+    // be audited here or the company's former plan is lost on retry.
+    if (deletedRow) auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow.plano_id, reativada: false });
     return fail("internal_error", "The company's reactivation failed. Try again.", 500, { requestId });
   }
-  const changed = !!apagada || reativacao.reativada;
+  const changed = !!deletedRow || reactivation.reativada;
   if (changed) {
-    auditar(a, "cobranca.isencao_definida", { plano_id: apagada?.plano_id ?? null, reativada: reativacao.reativada });
+    auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow?.plano_id ?? null, reativada: reactivation.reativada });
   }
-  return ok({ changed, reativada: reativacao.reativada }, { requestId });
+  return ok({ changed, reativada: reactivation.reativada }, { requestId });
 }

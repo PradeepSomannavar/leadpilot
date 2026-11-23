@@ -20,7 +20,7 @@ export type TrocaSenhaProvisoriaResult = {
   details?: Record<string, unknown>;
 };
 
-/** A troca OBRIGATÓRIA do primeiro acesso (#3876). */
+/** The MANDATORY password change on first access (#3876). */
 export async function trocarSenhaProvisoria(
   input: ResetPasswordInput,
 ): Promise<TrocaSenhaProvisoriaResult> {
@@ -33,17 +33,17 @@ export async function trocarSenhaProvisoria(
     };
   }
 
-  // `loadAuthUser` (e não `supabase.auth.getUser()` direto): a marca vive na
-  // lista de vínculos que ele já resolve, com a MESMA leitura que o gate usa.
+  // Use `loadAuthUser` rather than calling `supabase.auth.getUser()` directly:
+  // it resolves the membership flag using the SAME read as the guard.
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "session_expired" };
-  // Vínculo não se escreve em acompanhamento (`permanentAccessError`, a regra
-  // única); quem acompanha não tem senha provisória nesta organização.
+  // Support sessions cannot write memberships (`permanentAccessError` is the
+  // shared rule); support users have no temporary password in this organization.
   if (permanentAccessError(user.support)) return { ok: false, error: "not_required" };
 
   const orgs = organizacoesComSenhaProvisoria(user);
-  // Já trocou (dois cliques, ou aba velha): não é erro, e não reescreve a
-  // senha de novo — a segunda gravação com o mesmo valor falharia no GoTrue.
+  // Already changed (double click or stale tab): not an error, and do not
+  // write the password again — a second write with the same value would fail in GoTrue.
   if (orgs.length === 0) return { ok: false, error: "not_required" };
 
   const hdrs = await headers();
@@ -69,23 +69,23 @@ export async function trocarSenhaProvisoria(
     return { ok: false, error: "update_failed" };
   }
 
-  // Quem escreve é o service-role: a coluna não tem caminho de escrita para o
-  // usuário comum (ver o cabeçalho de `lib/auth/senha-provisoria.ts`).
+  // The service role writes this because ordinary users have no write path for
+  // the column (see the header of `lib/auth/senha-provisoria.ts`).
   const admin = createAdminClient();
-  const { error: limpaErr } = await admin
+  const { error: clearError } = await admin
     .from("user_organizations")
     .update({ senha_provisoria: false })
     .in("organization_id", orgs)
     .eq("user_id", user.id)
     .eq("senha_provisoria", true);
 
-  if (limpaErr) {
-    // A senha nova JÁ valeu. Deixar a marca de pé tranca a pessoa num laço
-    // (login → troca → mesma senha recusada), então a falha é declarada e …
+  if (clearError) {
+    // The new password is ALREADY valid. Leaving the flag set traps the user in a loop
+    // (login → change → same password rejected), so report the failure and …
     logger.error("trocar-senha: senha trocada, mas a marca do primeiro acesso não caiu", {
       user_id: user.id,
       request_id: requestId,
-      code: limpaErr.code,
+      code: clearError.code,
     });
     return { ok: false, error: "update_failed" };
   }
@@ -93,16 +93,16 @@ export async function trocarSenhaProvisoria(
   await audit({
     action: "auth.password_change_completed",
     actorUserId: user.id,
-    // Sem organização no evento de propósito: a troca destrava TODOS os
-    // vínculos provisórios da pessoa, e escolher um só contaria meia verdade.
+    // The event deliberately omits an organization: the change unlocks ALL of
+    // the user's provisional memberships, and picking one would tell only part of the story.
     metadata: { organizacoes: orgs },
     requestId,
     ip,
     userAgent,
   });
 
-  // O snapshot tem 30 s de validade; sem isto a pessoa volta para a tela de
-  // troca na navegação seguinte.
+  // The snapshot lasts 30 s; without this, the user returns to the password
+  // change screen on the next navigation.
   invalidarUsuario(user.id);
 
   redirect("/app");

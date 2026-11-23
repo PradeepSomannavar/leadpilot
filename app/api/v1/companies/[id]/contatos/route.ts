@@ -23,13 +23,13 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/v1/companies/:id/contatos — cadastra pessoa + contato e liga tudo
- * à empresa numa chamada só. Piso `agent`:
+ * POST /api/v1/companies/:id/contatos — creates a person and a contact and links both
+ * to the company in one call. Minimum role: `agent`.
  */
 export async function POST(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("agent", { requestId, resource: "companies" });
@@ -38,10 +38,10 @@ export async function POST(req: NextRequest, { params }: Ctx): Promise<Response>
 
   try {
     const supabase = await createClient();
-    // O telefone segue a régua do PAÍS da organização, nunca o corpo da requisição.
+    // Apply phone rules for the organization's COUNTRY, never one from the request body.
     const perfil = await perfilDaOrganizacao(supabase, authz.org.orgId);
-    const telefone = contactCreateSchemaDoPais(perfil).shape.phone_number;
-    const body = corpoDoContatoDaEmpresa(telefone).parse(await req.json()) as ContatoDaEmpresaInput;
+    const phone = contactCreateSchemaDoPais(perfil).shape.phone_number;
+    const body = corpoDoContatoDaEmpresa(phone).parse(await req.json()) as ContatoDaEmpresaInput;
     const data = await createCompanyContactHandler(
       supabase,
       ctxFromAuthz(authz, requestId),

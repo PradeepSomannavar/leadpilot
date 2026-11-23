@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const estado = { verificacoes: 0 };
+const state = { verificacoes: 0 };
 
 vi.mock("server-only", () => ({}));
 
 vi.mock("next/headers", () => ({
-  // Jar vazio a cada requisição: o cliente que não devolve o cookie.
+  // Empty jar on every request: the client does not send the cookie back.
   cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }),
   headers: async () => ({
     get: (k: string) => (k === "x-forwarded-for" ? "198.51.100.7" : null),
@@ -24,12 +24,12 @@ vi.mock("@/lib/auth/dispositivo-confiavel", () => ({
   DIAS_DE_CONFIANCA: 30,
 }));
 
-let usuario = "";
+let user = "";
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
-      getUser: async () => ({ data: { user: { id: usuario } }, error: null }),
+      getUser: async () => ({ data: { user: { id: user } }, error: null }),
       updateUser: async () => ({ error: null }),
       signOut: async () => ({ error: null }),
       mfa: {
@@ -41,7 +41,7 @@ vi.mock("@/lib/supabase/server", () => ({
         }),
         challenge: async () => ({ data: { id: "desafio-1" }, error: null }),
         verify: async () => {
-          estado.verificacoes += 1;
+          state.verificacoes += 1;
           return { error: { message: "Invalid TOTP code entered" } };
         },
       },
@@ -49,39 +49,39 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const SENHA = { password: "Nova-senha-1", password_confirm: "Nova-senha-1", mfa_code: "000000" };
+const PASSWORD = { password: "Nova-senha-1", password_confirm: "Nova-senha-1", mfa_code: "000000" };
 
-describe("o limite de falhas do segundo fator", () => {
+describe("second-factor failure limit", () => {
   beforeEach(() => {
     vi.resetModules();
-    estado.verificacoes = 0;
-    usuario = crypto.randomUUID();
+    state.verificacoes = 0;
+    user = crypto.randomUUID();
   });
 
-  it("verifyMfa barra a quarta tentativa sem chegar a conferir o código", async () => {
+  it("verifyMfa blocks the fourth attempt before checking the code", async () => {
     const { verifyMfa } = await import("./verifyMfa");
-    const respostas = [];
-    for (let i = 0; i < 4; i++) respostas.push((await verifyMfa("000000")).error);
+    const responses = [];
+    for (let i = 0; i < 4; i++) responses.push((await verifyMfa("000000")).error);
 
-    expect(respostas).toEqual(["mfa_invalid", "mfa_invalid", "mfa_invalid", "mfa_locked"]);
-    expect(estado.verificacoes).toBe(3);
+    expect(responses).toEqual(["mfa_invalid", "mfa_invalid", "mfa_invalid", "mfa_locked"]);
+    expect(state.verificacoes).toBe(3);
   });
 
-  it("updatePassword barra a quarta tentativa sem chegar a conferir o código", async () => {
+  it("updatePassword blocks the fourth attempt before checking the code", async () => {
     const { updatePassword } = await import("./updatePassword");
-    const respostas = [];
-    for (let i = 0; i < 4; i++) respostas.push((await updatePassword(SENHA)).error);
+    const responses = [];
+    for (let i = 0; i < 4; i++) responses.push((await updatePassword(PASSWORD)).error);
 
-    expect(respostas).toEqual(["mfa_invalid", "mfa_invalid", "mfa_invalid", "mfa_locked"]);
-    expect(estado.verificacoes).toBe(3);
+    expect(responses).toEqual(["mfa_invalid", "mfa_invalid", "mfa_invalid", "mfa_locked"]);
+    expect(state.verificacoes).toBe(3);
   });
 
-  it("as duas telas contam no mesmo balde do usuário", async () => {
+  it("both screens share the same per-user bucket", async () => {
     const { verifyMfa } = await import("./verifyMfa");
     const { updatePassword } = await import("./updatePassword");
     for (let i = 0; i < 3; i++) await verifyMfa("000000");
 
-    expect((await updatePassword(SENHA)).error).toBe("mfa_locked");
-    expect(estado.verificacoes).toBe(3);
+    expect((await updatePassword(PASSWORD)).error).toBe("mfa_locked");
+    expect(state.verificacoes).toBe(3);
   });
 });

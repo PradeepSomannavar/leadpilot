@@ -16,59 +16,59 @@ import { gravarPelaTela, voltarAoAmbiente } from "@/lib/instalacao/config";
 
 export type UpdatePlatformThemeResult = { ok: true } | { ok: false; error: string };
 
-/** Grava (ou apaga) o TEMA DA PLATAFORMA (#3790). */
+/** Saves (or deletes) the PLATFORM THEME (#3790). */
 export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatformThemeResult> {
-  // Permissão ANTES de olhar a entrada: quem não pode gravar recebe a recusa,
-  // nunca as mensagens do validador.
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) {
+  // Check permission BEFORE inspecting input: users who cannot write get the
+  // rejection, never validator messages.
+  const writeCheck = await escritaDeAdminOuRecusa();
+  if (!writeCheck.ok) {
     return {
       ok: false,
       error:
-        escrita.error === "mfa_required"
+        writeCheck.error === "mfa_required"
           ? "Confirm two-step verification."
           : "This action requires full access to the installation.",
     };
   }
-  const { user } = escrita.ctx;
-  const usuarioAtual = await loadAuthUser();
-  if (usuarioAtual?.support) {
+  const { user } = writeCheck.ctx;
+  const currentUser = await loadAuthUser();
+  if (currentUser?.support) {
     return { ok: false, error: "Leave administrative monitoring before changing the brand." };
   }
 
-  // `null` é escolha legítima ("Nenhum") e APAGA a linha; por isso `undefined`
-  // NÃO cai em "Nenhum":
+  // `null` is a valid choice ("None") and DELETES the row; therefore `undefined`
+  // does NOT become "None":
   const parsed = z.union([z.string().min(1).max(200), z.null()]).safeParse(input);
   if (!parsed.success)
     return { ok: false, error: "Choose a theme from the list of installed extensions." };
-  const escolhido = parsed.data;
+  const selected = parsed.data;
 
-  let paleta: string | null = null;
-  if (escolhido !== null) {
-    const conferencia = await conferirTemaDaPlataforma(escolhido);
-    if (!conferencia.ok) {
-      if (conferencia.motivo === "banco_indisponivel") {
+  let palette: string | null = null;
+  if (selected !== null) {
+    const check = await conferirTemaDaPlataforma(selected);
+    if (!check.ok) {
+      if (check.motivo === "banco_indisponivel") {
         return { ok: false, error: "We couldn't check the extension right now. Try again." };
       }
       return {
         ok: false,
         error:
-          conferencia.motivo === "nao_instalada"
+          check.motivo === "nao_instalada"
             ? "That extension is no longer installed in this installation."
             : "The chosen extension doesn't offer a valid theme.",
       };
     }
-    paleta = conferencia.tema.palette;
+    palette = check.tema.palette;
   }
 
-  const resultado =
-    escolhido === null
+  const result =
+    selected === null
       ? await voltarAoAmbiente(CHAVE_TEMA_DA_PLATAFORMA)
-      : await gravarPelaTela(CHAVE_TEMA_DA_PLATAFORMA, escolhido, {
+      : await gravarPelaTela(CHAVE_TEMA_DA_PLATAFORMA, selected, {
           ehSegredo: false,
           ator: user.id,
         });
-  if (!resultado.ok) {
+  if (!result.ok) {
     return { ok: false, error: "We couldn't save the theme to the installation database." };
   }
 
@@ -85,10 +85,10 @@ export async function updatePlatformTheme(input: unknown): Promise<UpdatePlatfor
     actingAsPlatformAdmin: true,
     metadata: {
       fields_changed: ["platform_theme"],
-      // O id da INSTALAÇÃO é o que a operação grava; a paleta é o que a tela
-      // humana consegue conferir depois. Nenhum dos dois é dado de cliente.
-      platform_theme: escolhido === null ? "nenhum" : escolhido,
-      platform_theme_palette: paleta,
+      // The operation saves the INSTALLATION ID; the palette is what a person
+      // can verify on screen afterward. Neither is customer data.
+      platform_theme: selected === null ? "nenhum" : selected,
+      platform_theme_palette: palette,
     },
   });
 

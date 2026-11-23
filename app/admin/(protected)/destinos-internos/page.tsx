@@ -10,8 +10,8 @@ export const metadata = { title: "Internal destinations" };
 export const dynamic = "force-dynamic";
 
 /**
- * A tela onde quem administra a INSTALAÇÃO autoriza endereços da rede interna
- * — decisão 22-d, issue #1004.
+ * The screen where the INSTALLATION administrator authorizes internal network
+ * destinations — decision 22-d, issue #1004.
  */
 export default async function Page() {
   const usuario = await loadAuthUser();

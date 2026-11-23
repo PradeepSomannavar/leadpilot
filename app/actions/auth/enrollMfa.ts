@@ -23,23 +23,23 @@ export async function enrollMfa(): Promise<EnrollMfaResult> {
 
   // Drop any stale unverified TOTP factors (idempotent re-enroll).
   const { data: existing, error: listErr } = await supabase.auth.mfa.listFactors();
-  // Sem a lista não dá para saber se a conta já tem fator: recusa em vez de
-  // tratar como primeiro cadastro.
+  // Without the list, we cannot tell whether the account already has a factor:
+  // reject instead of treating it as first-time enrollment.
   if (listErr) return { ok: false, error: "enroll_failed", message: listErr.message };
 
-  // Quem JÁ tem fator verificado só cadastra outro depois de provar o atual
-  // nesta sessão (`aal2` exato).
-  const temFatorVerificado = existing?.all?.some(
+  // A user who ALREADY has a verified factor can enroll another only after
+  // proving the current one in this session (exactly `aal2`).
+  const hasVerifiedFactor = existing?.all?.some(
     (f) => f.factor_type === "totp" && f.status === "verified",
   );
-  if (temFatorVerificado && (await sessionAal()) !== "aal2") {
+  if (hasVerifiedFactor && (await sessionAal()) !== "aal2") {
     return { ok: false, error: "mfa_required" };
   }
 
   for (const f of existing?.all ?? []) {
     if (f.factor_type === "totp" && f.status === "unverified") {
-      // O retorno era ignorado. Falhar calado aqui deixa o fator antigo de pé, e
-      // o cadastro novo morre no "already exists" do GoTrue — que a tela mostra …
+      // This result was ignored. A silent failure leaves the old factor in place,
+      // and new enrollment fails with GoTrue's "already exists" — which the screen shows …
       const { error: unenrollErr } = await supabase.auth.mfa.unenroll({ factorId: f.id });
       if (unenrollErr) {
         logger.error("[mfa-cadastro] o fator não confirmado não pôde ser removido", {
@@ -51,16 +51,16 @@ export async function enrollMfa(): Promise<EnrollMfaResult> {
     }
   }
 
-  // O `friendlyName` NÃO entra na URI `otpauth://` (medido contra o GoTrue
+  // `friendlyName` is NOT part of the `otpauth://` URI (verified against GoTrue
   // v2.188.1);
-  const marca = await marcaDaSaida(null);
+  const brand = await marcaDaSaida(null);
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: "totp",
     friendlyName: `Acesso ${new Date().toISOString().slice(0, 10)}`,
-    issuer: marca.nome,
+    issuer: brand.nome,
   });
   if (error || !data) {
-    // O motivo do provedor sai da tela (#3156) e precisa ficar em algum lugar:
+    // The provider's reason is hidden from the screen (#3156) but must be recorded somewhere:
     logger.error("[mfa-cadastro] o provedor recusou o cadastro do fator", {
       code: error?.code,
       error: error?.message,

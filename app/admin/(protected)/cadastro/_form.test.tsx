@@ -6,7 +6,7 @@ vi.mock("@/app/actions/settings/updateSignupMode", () => ({ updateSignupMode }))
 
 import { FormularioDeCadastro } from "./_form";
 
-describe("FormularioDeCadastro — recusa de escrita de admin", () => {
+describe("FormularioDeCadastro — rejects admin writes", () => {
   it.each([
     ["forbidden_scope", "Your access to platform administration is read-only."],
     ["mfa_required", "Confirm two-step verification in this session."],
@@ -19,7 +19,7 @@ describe("FormularioDeCadastro — recusa de escrita de admin", () => {
     await waitFor(() => expect(chave).toHaveAttribute("aria-checked", "false"));
   });
 
-  it("falha comum segue com a mensagem genérica", async () => {
+  it("a common failure keeps the generic message", async () => {
     updateSignupMode.mockResolvedValue({ ok: false, error: "write_failed" });
     render(<FormularioDeCadastro modoInicial="aberto" />);
     fireEvent.click(screen.getByRole("switch", { name: "Sign-up by invite only" }));

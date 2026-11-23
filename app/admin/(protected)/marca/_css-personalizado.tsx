@@ -14,7 +14,7 @@ import { useT } from "@/hooks/i18n/useT";
 const EXEMPLO_CLARO = `.text-muted-foreground {\n  color: #52645a;\n}\n\n.rounded-md {\n  border-radius: 12px;\n}`;
 const EXEMPLO_ESCURO = `.nav-grupo-crm .rounded-md:hover {\n  background-color: #1f3a2b;\n}\n\n.card {\n  background-color: #10261a;\n}`;
 
-/** O editor das DUAS folhas de CSS personalizado (#4463). */
+/** Editor for BOTH custom CSS stylesheets (#4463). */
 export function CssPersonalizado({
   gravado,
   gravadoEscuro,

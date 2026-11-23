@@ -1,6 +1,6 @@
 /**
- * Sugestões do contato: sem busca mantém compatibilidade; com busca lê a página do
- * vocabulário curado e em uso, com a sessão e a RLS.
+ * Contact suggestions: preserve compatibility without search; with search, read a page
+ * from the curated and in-use vocabulary using the session and RLS.
  */
 import { randomUUID } from "node:crypto";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";
@@ -14,10 +14,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// ponytail: lê só os 1000 contatos com tag mais recentes (o PostgREST não faz
-// `distinct unnest`); tag rara de contato antigo pode faltar na sugestão.
-const CONTATOS_LIDOS = 1000;
-const TETO_DE_TAGS = 200;
+// ponytail: read only the latest 1000 tagged contacts (PostgREST does not support
+// `distinct unnest`); suggestions can omit a rare tag used by an older contact.
+const CONTACTS_READ = 1000;
+const MAX_TAGS = 200;
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -43,8 +43,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     .neq("tags", "{}")
     .order("updated_at", { ascending: false })
-    .limit(CONTATOS_LIDOS);
-  // A falha SOBE: lista vazia diria "não há tags" em cima de um erro.
+    .limit(CONTACTS_READ);
+  // PROPAGATE the failure: an empty list would report "no tags" despite the error.
   if (error) {
     logger.error("contact-tags: leitura das tags do contato falhou", {
       requestId,
@@ -54,19 +54,19 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail("internal_error", "We couldn't load the tags.", 500, { requestId });
   }
 
-  // NORMALIZADA, com a mesma função que o editor usa ao gravar: o rótulo do
-  // chip tem de dizer exatamente o que o clique grava.
-  const contagem = new Map<string, number>();
-  for (const contato of data ?? []) {
-    for (const crua of contato.tags ?? []) {
+  // NORMALIZED using the same function the editor uses on write: the chip
+  // label must show exactly what clicking it will save.
+  const count = new Map<string, number>();
+  for (const contact of data ?? []) {
+    for (const crua of contact.tags ?? []) {
       const tag = normalizarTag(crua);
       if (tag === "") continue;
-      contagem.set(tag, (contagem.get(tag) ?? 0) + 1);
+      count.set(tag, (count.get(tag) ?? 0) + 1);
     }
   }
-  const tags = [...contagem]
+  const tags = [...count]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))
     .map(([tag]) => tag)
-    .slice(0, TETO_DE_TAGS);
+    .slice(0, MAX_TAGS);
   return ok(tags, { requestId });
 }

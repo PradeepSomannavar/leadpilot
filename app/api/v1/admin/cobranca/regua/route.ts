@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/admin/cobranca/regua — a única escritora de
- * `COBRANCA_TOLERANCIA_DIAS` (spec da cobrança do revendedor §7g, §10, D-5). …
+ * PATCH /api/v1/admin/cobranca/regua — the only writer of
+ * `COBRANCA_TOLERANCIA_DIAS` (reseller billing spec §7g, §10, D-5). …
  */
 import { randomUUID } from "node:crypto";
 
@@ -22,7 +22,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({
+const bodySchema = z.strictObject({
   tolerancia_dias: z.number().int().min(TOLERANCIA_MINIMA_DIAS).max(TOLERANCIA_MAXIMA_DIAS),
 });
 
@@ -37,14 +37,14 @@ export async function PATCH(req: NextRequest) {
     return falhaDaEscritaDePlatformAdmin(err, requestId);
   }
   if (!(await moduloLigado(createAdminClient(), "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "The grace period goes from 5 to 30 days.", 422, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "The grace period goes from 5 to 30 days.", 422, { requestId, details: body.error.flatten() });
   }
-  const para = corpo.data.tolerancia_dias;
+  const next = body.data.tolerancia_dias;
   const de = await toleranciaDias();
-  const gravado = await gravarPelaTela("COBRANCA_TOLERANCIA_DIAS", String(para), { ehSegredo: false, ator: ctx.user.id });
-  if (!gravado.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
+  const saved = await gravarPelaTela("COBRANCA_TOLERANCIA_DIAS", String(next), { ehSegredo: false, ator: ctx.user.id });
+  if (!saved.ok) return fail("internal_error", "Couldn't save the dunning schedule.", 500, { requestId });
   void audit({
     action: "cobranca.regua_salva",
     actorUserId: ctx.user.id,
@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest) {
     bypassedRls: true,
     resourceType: "platform_config",
     requestId,
-    metadata: { de, para },
+    metadata: { de, para: next },
   });
-  return ok({ tolerancia_dias: para }, { requestId });
+  return ok({ tolerancia_dias: next }, { requestId });
 }

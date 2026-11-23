@@ -32,14 +32,14 @@ import { definirLimiteDoPesoDaMemoria } from "./definirLimiteDoPesoDaMemoria";
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const SETTINGS_ATUAL = {
+const CURRENT_SETTINGS = {
   security: { mfa_required: true },
   crm: { cliente_pela_agenda: true },
   memoria_da_ia: { outra: 1 },
 };
 
-function adminQueGrava(settings: Record<string, unknown> = SETTINGS_ATUAL) {
-  const gravado = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
+function adminThatWrites(settings: Record<string, unknown> = CURRENT_SETTINGS) {
+  const saved = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
   const admin = {
     from(table: string) {
       expect(table).toBe("organizations");
@@ -52,24 +52,24 @@ function adminQueGrava(settings: Record<string, unknown> = SETTINGS_ATUAL) {
       };
       b.eq = (_col: string, id: unknown) => {
         if (payload !== null) {
-          gravado.updates.push({ payload, id });
+          saved.updates.push({ payload, id });
           return Promise.resolve({ error: null });
         }
-        gravado.leituras.push(id);
+        saved.leituras.push(id);
         return b;
       };
       b.maybeSingle = async () => ({ data: { settings: structuredClone(settings) }, error: null });
       return b;
     },
   };
-  return { admin, gravado };
+  return { admin, gravado: saved };
 }
 
-let fake: ReturnType<typeof adminQueGrava>;
+let fake: ReturnType<typeof adminThatWrites>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = adminQueGrava();
+  fake = adminThatWrites();
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });
@@ -77,8 +77,8 @@ beforeEach(() => {
   mocks.supportWriteError.mockReturnValue(null);
 });
 
-describe("limiteDoPesoDaMemoria — a leitura", () => {
-  it("ausente, torto ou fora da faixa é o recomendado (1.500)", () => {
+describe("limiteDoPesoDaMemoria — reading", () => {
+  it("missing, malformed, or out of range returns the recommendation (1,500)", () => {
     expect(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA).toBe(1_500);
     for (const settings of [
       null,
@@ -93,7 +93,7 @@ describe("limiteDoPesoDaMemoria — a leitura", () => {
     }
   });
 
-  it("o número que a empresa escolheu vale", () => {
+  it("uses the number selected by the organization", () => {
     expect(limiteDoPesoDaMemoria({ memoria_da_ia: { limite_do_aviso_tokens: 4_000 } })).toBe(4_000);
   });
 });
@@ -105,39 +105,39 @@ describe("definirLimiteDoPesoDaMemoria", () => {
     2_000.5,
     Number.NaN,
     "3000",
-  ])("%s é recusado sem tocar no banco", async (valor) => {
-    expect(await definirLimiteDoPesoDaMemoria(valor as never)).toEqual({ ok: false, erro: "invalido" });
+  ])("%s é recusado sem tocar no banco", async (value) => {
+    expect(await definirLimiteDoPesoDaMemoria(value as never)).toEqual({ ok: false, erro: "invalido" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
-  it.each(["viewer", "agent", "manager"])("%s é recusado", async (role) => {
+  it.each(["viewer", "agent", "manager"])("%s is rejected", async (role) => {
     mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role });
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "sem_permissao" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("acompanhamento somente leitura é recusado", async () => {
+  it("read-only support sessions are rejected", async () => {
     mocks.supportWriteError.mockReturnValue("read-only");
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "somente_leitura" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("sem sessão e sem empresa", async () => {
+  it("without a session or organization", async () => {
     mocks.loadAuthUser.mockResolvedValueOnce(null);
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "sessao" });
     mocks.resolveActiveOrg.mockResolvedValueOnce(null);
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "sem_empresa" });
   });
 
-  it("verificação em duas etapas pendente é recusada", async () => {
+  it("rejects when two-step verification is pending", async () => {
     mocks.mfaEmDivida.mockResolvedValue(true);
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: false, erro: "mfa" });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("o recomendado numa empresa que nunca escolheu: sem escrita e sem audit", async () => {
+  it("a company that never chose gets the recommendation without a write or audit", async () => {
     expect(await definirLimiteDoPesoDaMemoria(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA)).toEqual({
       ok: true,
       valor: LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
@@ -147,7 +147,7 @@ describe("definirLimiteDoPesoDaMemoria", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it("valor novo: grava no org da sessão preservando o resto, audita e revalida", async () => {
+  it("a new value saves to the session org, preserves the rest, audits, and revalidates", async () => {
     expect(await definirLimiteDoPesoDaMemoria(3_000)).toEqual({ ok: true, valor: 3_000, mudou: true });
     expect(fake.gravado.leituras).toEqual([ORG]);
     expect(fake.gravado.updates).toEqual([
@@ -175,8 +175,8 @@ describe("definirLimiteDoPesoDaMemoria", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/app/ai/memory");
   });
 
-  it("voltar ao recomendado depois de escolher outro grava e audita", async () => {
-    fake = adminQueGrava({ memoria_da_ia: { limite_do_aviso_tokens: 3_000 } });
+  it("switching back to the recommendation after another choice saves and audits", async () => {
+    fake = adminThatWrites({ memoria_da_ia: { limite_do_aviso_tokens: 3_000 } });
     mocks.createAdminClient.mockReturnValue(fake.admin);
     expect(await definirLimiteDoPesoDaMemoria(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA)).toEqual({
       ok: true,

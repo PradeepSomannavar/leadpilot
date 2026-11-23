@@ -5,21 +5,21 @@ const deps = vi.hoisted(() => ({
   audit: vi.fn(),
   escrita: vi.fn(),
   revalidar: vi.fn(),
-  /** As linhas que cada tabela devolve, por `.eq("id", …)`/`.eq("organization_id", …)`. */
+  /** Rows returned by each table via `.eq("id", …)`/`.eq("organization_id", …)`. */
   orgs: new Map<string, { id: string; status: string; settings?: unknown }>(),
   bindings: [] as Array<Record<string, unknown>>,
   moldeAtual: null as string | null,
 }));
 
-// A action passa por escritaDeAdminOuRecusa, que chama este helper.
+// The action uses escritaDeAdminOuRecusa, which calls this helper.
 vi.mock("@/lib/auth/requirePlatformAdmin", () => ({ requirePlatformAdminEscrita: () => deps.escrita() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: deps.revalidar }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "platform_settings") {
+    from: (table: string) => {
+      if (table === "platform_settings") {
         return {
           select: () => ({
             eq: () => ({
@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           upsert: deps.upsert,
         };
       }
-      if (tabela === "organizations") {
+      if (table === "organizations") {
         return {
           select: () => ({
             eq: (_c: string, id: string) => ({
@@ -38,10 +38,10 @@ vi.mock("@/lib/supabase/admin", () => ({
           }),
         };
       }
-      if (tabela === "ai_purpose_bindings") {
+      if (table === "ai_purpose_bindings") {
         return { select: () => ({ eq: async () => ({ data: deps.bindings, error: null }) }) };
       }
-      throw new Error(`tabela inesperada: ${tabela}`);
+      throw new Error(`tabela inesperada: ${table}`);
     },
   }),
 }));
@@ -87,8 +87,8 @@ describe("updateMoldeDeIa", () => {
         padrao: { provider: "anthropic", default_model: "claude-sonnet-5" },
       },
     });
-    // Só a coluna do molde (e o autor): as outras escolhas da instalação na
-    // mesma linha não podem ser sobrescritas por esta tela.
+    // Only the template column (and author): other installation choices on the
+    // same row must not be overwritten by this screen.
     expect(deps.upsert).toHaveBeenCalledWith(
       { id: 1, molde_de_ia_org_id: MOLDE, updated_by: "eu" },
       { onConflict: "id" },

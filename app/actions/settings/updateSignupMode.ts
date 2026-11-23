@@ -16,7 +16,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 
 export type UpdateSignupModeResult = { ok: true } | { ok: false; error: string };
 
-/** Fecha (ou reabre) o cadastro desta INSTALAÇÃO. */
+/** Closes (or reopens) sign-up for this INSTALLATION. */
 const entradaSchema = z.object({
   signup_mode: z.enum(MODOS_DE_CADASTRO as unknown as [ModoDeCadastro, ...ModoDeCadastro[]]),
 });
@@ -24,16 +24,16 @@ const entradaSchema = z.object({
 export async function updateSignupMode(
   input: z.infer<typeof entradaSchema>,
 ): Promise<UpdateSignupModeResult> {
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) return escrita;
-  const { user } = escrita.ctx;
+  const writeCheck = await escritaDeAdminOuRecusa();
+  if (!writeCheck.ok) return writeCheck;
+  const { user } = writeCheck.ctx;
 
   const parsed = entradaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
-  // O valor ANTERIOR entra na trilha. Sem ele a linha responde "quem mexeu" mas
-  // não "o que mudou", e uma sequência de salvamentos idênticos fica …
-  const anterior = await modoDeCadastro();
+  // Include the PREVIOUS value in the audit trail. Without it, the entry answers
+  // "who changed it" but not "what changed", and identical consecutive saves become …
+  const previous = await modoDeCadastro();
 
   if (!(await gravarModoDeCadastro(parsed.data.signup_mode, user.id))) {
     return { ok: false, error: "write_failed" };
@@ -44,7 +44,7 @@ export async function updateSignupMode(
     action: "platform.signup_mode_updated",
     actorUserId: user.id,
     resourceType: "platform_settings",
-    metadata: { de: anterior, para: parsed.data.signup_mode },
+    metadata: { de: previous, para: parsed.data.signup_mode },
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),
     userAgent: hdrs.get("user-agent"),

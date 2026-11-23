@@ -102,17 +102,17 @@ export async function GET(
       .from("lgpd_requests")
       .select("*", { count: "exact", head: true })
       .eq("organization_id", id)
-      // `pending` não existe em `lgpd_requests_status_check`
-      // (received/processing/completed/failed/expired), então este contador era
-      // sempre 0 e a tela jurava que o tenant não devia nada à LGPD. Aqui
-      // pendente = TUDO que ainda não fechou, sem recorte de prazo. O KPI de
-      // plataforma (`app/api/v1/admin/dashboard/kpis/route.ts`) parte do mesmo
-      // "não fechado" mas soma só o que vence nos próximos 5 dias — os dois
-      // números divergem de propósito: este é o total do tenant, aquele é a
-      // fila de SLA da plataforma.
+      // `pending` is not allowed by `lgpd_requests_status_check`
+      // (received/processing/completed/failed/expired), so this count was
+      // always 0 and the screen claimed the tenant had no LGPD obligations.
+      // Here, pending means EVERYTHING not yet closed, regardless of deadline.
+      // The platform KPI (`app/api/v1/admin/dashboard/kpis/route.ts`) uses the
+      // same "not closed" set but counts only requests due within five days.
+      // The numbers intentionally differ: this is the tenant total; that is
+      // the platform SLA queue.
       .not("status", "in", "(completed,failed)"),
-    // `llm_calls` e não `ai_invocations`: a migration 0130 deixou a segunda sem
-    // nenhum escritor (`lib/ai/log-invocation.ts` passou a gravar na primeira). …
+    // Use `llm_calls`, not `ai_invocations`: migration 0130 left the latter
+    // without a writer (`lib/ai/log-invocation.ts` now writes to the former).
     admin
       .from("llm_calls")
       .select("*", { count: "exact", head: true })
@@ -127,8 +127,8 @@ export async function GET(
       .eq("organization_id", id),
     admin
       .from("tenant_integrations")
-      // `connected_at` não existe: a linha passa a existir quando a integração
-      // é conectada, então `created_at` é essa mesma data com o nome real.
+      // `connected_at` does not exist: the row is created when the integration
+      // is connected, so `created_at` represents that same date.
       .select("id, provider, status, created_at")
       .eq("organization_id", id)
       .eq("provider", "nuvemshop")
@@ -153,8 +153,8 @@ export async function GET(
 
   const integrations = {
     nuvemshop_status: nuvemshopIntegration?.status ?? null,
-    // Nome de SAÍDA preservado: é o que TenantOverview já lê. Só a coluna de
-    // origem estava errada.
+    // Preserve the OUTPUT name because TenantOverview already reads it. Only
+    // the source column was wrong.
     nuvemshop_connected_at: nuvemshopIntegration?.created_at ?? null,
   };
 
@@ -219,12 +219,12 @@ export async function PATCH(
   if (orgError) return fail("internal_error", orgError.message, 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
-  const gravado = await gravarDadosCadastrais(admin, id, parsed.data);
-  if (!gravado.ok) {
-    if (gravado.erro === "cnpj_em_uso") {
+  const savedData = await gravarDadosCadastrais(admin, id, parsed.data);
+  if (!savedData.ok) {
+    if (savedData.erro === "cnpj_em_uso") {
       return fail("state_conflict", "This company registration number already belongs to another organization.", 409, { requestId });
     }
-    return fail("validation_failed", gravado.erro, 400, { requestId });
+    return fail("validation_failed", savedData.erro, 400, { requestId });
   }
 
   void audit({
@@ -239,8 +239,8 @@ export async function PATCH(
     metadata: { fields_changed: Object.keys(parsed.data), via: "platform_admin" },
   });
 
-  // Mesmo evento da edição pela tela do tenant: quem consome `org.updated`
-  // não precisa saber quem editou.
+  // Use the same event as edits from the tenant screen: consumers of
+  // `org.updated` do not need to know who made the change.
   void admin
     .rpc("emit_event", {
       p_event_type: "org.updated",

@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/admin/cobranca/planos/[id] — editar, marcar como plano do
- * cadastro, arquivar e desarquivar (spec da cobrança do revendedor §2.2, §7g).
+ * PATCH /api/v1/admin/cobranca/planos/[id] — edit, mark as the sign-up plan,
+ * archive, or unarchive (reseller billing spec §2.2, §7g).
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -18,7 +18,7 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { COLUNAS_DO_PLANO, edicaoDoPlanoSchema } from "@/lib/schemas/cobranca-plano";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-interface PlanoAtual {
+interface CurrentPlan {
   id: string;
   preco_cents: number;
   intervalo: string;
@@ -39,32 +39,32 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const admin = createAdminClient();
   const { id } = await params;
-  // O id entra no filtro `.or()` abaixo como TEXTO: só uuid passa daqui.
+  // The ID enters the `.or()` filter below as TEXT: only UUIDs pass this point.
   if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
     return fail("not_found", "Plan not found", 404, { requestId });
   }
 
-  const corpo = edicaoDoPlanoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Invalid plan edit", 400, { requestId, details: corpo.error.flatten() });
+  const body = edicaoDoPlanoSchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Invalid plan edit", 400, { requestId, details: body.error.flatten() });
   }
 
-  const { data: lido, error: erroDeLeitura } = await admin
+  const { data: readResult, error: readError } = await admin
     .from("cobranca_planos")
     .select("id, preco_cents, intervalo, arquivado_em")
     .eq("id", id)
     .maybeSingle();
-  if (erroDeLeitura) return fail("internal_error", "Couldn't read the plan", 500, { requestId });
-  const atual = lido as PlanoAtual | null;
-  if (!atual) return fail("not_found", "Plan not found", 404, { requestId });
+  if (readError) return fail("internal_error", "Couldn't read the plan", 500, { requestId });
+  const current = readResult as CurrentPlan | null;
+  if (!current) return fail("not_found", "Plan not found", 404, { requestId });
 
-  const { arquivado, ...campos } = corpo.data;
-  const mudaACobranca =
-    (campos.preco_cents !== undefined && campos.preco_cents !== Number(atual.preco_cents)) ||
-    (campos.intervalo !== undefined && campos.intervalo !== atual.intervalo);
-  if (mudaACobranca) {
-    // ponytail: conferido na rota, sem gatilho. Uma atribuição que entre entre
-    // esta contagem e o UPDATE passa; gatilho em cobranca_planos se isso aparecer.
+  const { arquivado: archived, ...fields } = body.data;
+  const changesBilling =
+    (fields.preco_cents !== undefined && fields.preco_cents !== Number(current.preco_cents)) ||
+    (fields.intervalo !== undefined && fields.intervalo !== current.intervalo);
+  if (changesBilling) {
+    // Checked in the route, without a trigger. An assignment inserted between
+    // this count and the UPDATE can pass; add a cobranca_planos trigger if this occurs.
     const { count, error } = await admin
       .from("cobranca_assinaturas")
       .select("organization_id", { count: "exact", head: true })
@@ -80,12 +80,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
   }
 
-  const agora = new Date().toISOString();
-  const arquivadoEm =
-    arquivado === undefined ? {} : { arquivado_em: arquivado ? (atual.arquivado_em ?? agora) : null };
+  const now = new Date().toISOString();
+  const archivedAt =
+    archived === undefined ? {} : { arquivado_em: archived ? (current.arquivado_em ?? now) : null };
   const { data: plano, error } = await admin
     .from("cobranca_planos")
-    .update({ ...campos, ...arquivadoEm, updated_at: agora, updated_by: adminCtx.user.id })
+    .update({ ...fields, ...archivedAt, updated_at: now, updated_by: adminCtx.user.id })
     .eq("id", id)
     .select(COLUNAS_DO_PLANO)
     .single();
@@ -94,7 +94,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (error || !plano) return fail("internal_error", "Couldn't save the plan", 500, { requestId });
 
-  const arquivou = arquivado === true && atual.arquivado_em === null;
+  const arquivou = archived === true && current.arquivado_em === null;
   void audit({
     action: arquivou ? "cobranca.plano_arquivado" : "cobranca.plano_salvo",
     actorUserId: adminCtx.user.id,
@@ -103,7 +103,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     resourceType: "cobranca_plano",
     resourceId: id,
     requestId,
-    metadata: { ...corpo.data },
+    metadata: { ...body.data },
   });
   return ok(plano, { requestId });
 }

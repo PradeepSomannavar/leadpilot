@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/admin/tenants/[id]/assinatura/checkout — "Gerar link de
- * pagamento" (spec da cobrança do revendedor §7g, D-15).
+ * POST /api/v1/admin/tenants/[id]/assinatura/checkout — "Generate payment link"
+ * (reseller billing spec §7g, D-15).
  */
 import { randomUUID } from "node:crypto";
 
@@ -22,13 +22,13 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const corpoSchema = z.strictObject({
-  /** CPF ou CNPJ de quem paga, com ou sem máscara. Vai direto ao provedor e NÃO é guardado (spec §2.3, LGPD). */
+const bodySchema = z.strictObject({
+  /** Payer's CPF or CNPJ, with or without formatting. Sent directly to the provider and NOT stored (spec §2.3, LGPD). */
   documento: z.string().max(32).optional(),
 });
 
-/** As frases do núcleo falam com a empresa ("fale com quem administra o sistema"); estas falam com o dono. */
-const FRASE_DO_DONO: Record<string, string> = {
+/** Core messages address the company ("contact your system administrator"); these address the owner. */
+const OWNER_MESSAGES: Record<string, string> = {
   not_found: "This company is exempt: assign a plan before generating the link.",
   provedor_nao_conectado: "Connect the payment provider in Billing › Connection before generating the link.",
   sem_link_de_pagamento: "The company already has a subscription, but there's no open charge right now. It needs to update the card in Plan and billing.",
@@ -52,18 +52,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return fail("not_found", "Not found", 404, { requestId });
   }
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  const idempotencyKey = chaveDaRequisicao(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!body.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: body.error.flatten() });
 
   let email: string | null;
   try {
     email = await emailDoAdminDaEmpresa(admin, tenantId);
   } catch (e) {
-    // A mensagem leva só o código do PostgREST/Auth, nunca o endereço (`lib/cobranca/emails.ts`).
+    // The message carries only the PostgREST/Auth error code, never the email address (`lib/cobranca/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no link do dono", {
       requestId,
       organizationId: tenantId,
@@ -74,9 +74,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const r = await gerarLinkDePagamento(admin, {
     orgId: tenantId,
-    documentoBruto: corpo.data.documento,
+    documentoBruto: body.data.documento,
     email,
-    chaveIdempotencia: chave ?? randomUUID(),
+    chaveIdempotencia: idempotencyKey ?? randomUUID(),
     urlDeVolta: urlDoPainelDaEmpresa(),
     actorUserId: adminCtx.user.id,
     requestId,
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (r.ok) return ok({ url: r.url }, { requestId });
   const vivo = (r.details as { link_de_pagamento?: unknown } | undefined)?.link_de_pagamento;
   if (r.code === "pagamento_em_andamento" && typeof vivo === "string") return ok({ url: vivo }, { requestId });
-  return fail(r.code, FRASE_DO_DONO[r.code] ?? r.message, r.status, {
+  return fail(r.code, OWNER_MESSAGES[r.code] ?? r.message, r.status, {
     requestId,
     ...(r.details === undefined ? {} : { details: r.details }),
     ...(r.headers === undefined ? {} : { headers: r.headers }),

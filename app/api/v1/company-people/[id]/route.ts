@@ -21,8 +21,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("agent", { requestId, resource: "company_people" });
@@ -46,13 +46,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response
 }
 
 /**
- * DELETE /api/v1/company-people/:id — desfaz o vínculo pessoa ↔ empresa
+ * DELETE /api/v1/company-people/:id — removes the person ↔ company link
  * (issue #3198).
  */
 export async function DELETE(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("manager", { requestId, resource: "company_people" });

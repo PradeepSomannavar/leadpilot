@@ -101,8 +101,8 @@ export async function useRecoveryCode(
     for (const f of factors?.factors ?? []) {
       await admin.auth.admin.mfa.deleteFactor({ userId: targetUser.id, id: f.id });
     }
-    // O banco já não aceita confiança de fator removido; apagar as linhas é
-    // para a lista de Segurança não mostrar dispositivo morto quando o fator voltar.
+    // The database already rejects trust for a removed factor; deleting the rows
+    // keeps Security from showing stale devices when the factor is re-enrolled.
     await esquecerDispositivosConfiaveis(targetUser.id);
   } catch (err) {
     console.error("[useRecoveryCode] failed to delete factors", err);
@@ -125,8 +125,8 @@ export async function useRecoveryCode(
 
   // 6) Redirect to /login fresh — user logs in normally and re-enrolls MFA.
   const params = new URLSearchParams({ recovery_used: "1" });
-  // Sanitiza aqui também: este `next` volta para /login e de lá alimenta o
-  // redirect de signInWithPassword — carregar destino externo por este caminho …
+  // Sanitize here too: this `next` goes back to /login and then feeds the
+  // signInWithPassword redirect — carrying an external destination through this path …
   const destino = safeNext(next, "");
   if (destino) params.set("next", destino);
   redirect(`/login?${params.toString()}`);

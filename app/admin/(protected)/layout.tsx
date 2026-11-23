@@ -8,10 +8,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export default async function ProtectedAdminLayout({ children }: { children: ReactNode }) {
   const { user } = await requirePlatformAdmin();
-  // Mesmo padrão de `app/app/layout.tsx`: o idioma envolve a árvore inteira e
-  // recebe o código PRONTO.
+  // Same pattern as `app/app/layout.tsx`: the language provider wraps the entire
+  // tree and receives the READY value.
   const locale = (user.user_metadata?.locale as string | undefined) ?? null;
-  // Duas leituras da INSTALAÇÃO, em paralelo, no layout:
+  // Two parallel reads for the INSTALLATION in the layout:
   const [modulos, semSmtp] = await Promise.all([
     modulosLigados(createAdminClient()),
     instalacaoSemSmtp(),

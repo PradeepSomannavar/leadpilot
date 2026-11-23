@@ -11,8 +11,8 @@ import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/rec
 import type { ModoDeCadastro } from "@/lib/auth/politica-de-cadastro";
 
 /**
- * O interruptor salva na hora, sem botão de confirmar. É reversível com um
- * clique, e o registro de quem trocou (e de qual valor para qual) fica na …
+ * The toggle saves immediately, without a confirmation button. It can be
+ * reversed with one click, and the record of who changed it (and from what to what) stays …
  */
 export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadastro }) {
   const t = useT();
@@ -23,8 +23,8 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
   function trocar(novo: ModoDeCadastro) {
     const anterior = modo;
     setErro(null);
-    // Otimista, e com volta explícita no erro: sem a volta, uma falha de
-    // gravação deixaria a tela dizendo "fechado" com o cadastro aberto — o …
+    // Optimistic, with an explicit rollback on error: without rollback, a write
+    // failure would leave the screen saying "closed" while sign-up remained open — …
     setModo(novo);
     startTransition(async () => {
       const r = await updateSignupMode({ signup_mode: novo });

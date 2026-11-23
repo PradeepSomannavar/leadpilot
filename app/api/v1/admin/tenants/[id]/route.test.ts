@@ -27,7 +27,7 @@ const ORG = {
   settings: {},
 };
 
-/** Linhas de lgpd_requests com status do vocabulário real do CHECK. */
+/** lgpd_requests rows using statuses from the actual CHECK constraint. */
 const LGPD_ROWS = [
   { status: "received" },
   { status: "processing" },
@@ -40,16 +40,16 @@ type Filtro =
   | { kind: "not_in"; col: string; vals: string[] };
 
 function lgpdBuilder() {
-  const filtros: Filtro[] = [];
+  const filters: Filtro[] = [];
   const builder = {
     select: () => builder,
     eq: (col: string, val: unknown) => {
-      filtros.push({ kind: "eq", col, val });
+      filters.push({ kind: "eq", col, val });
       return builder;
     },
     not: (col: string, op: string, list: string) => {
       if (op !== "in") throw new Error(`operador não simulado: ${op}`);
-      filtros.push({
+      filters.push({
         kind: "not_in",
         col,
         vals: list.replace(/^\(|\)$/g, "").split(","),
@@ -58,7 +58,7 @@ function lgpdBuilder() {
     },
     then(resolve: (v: { count: number; error: null }) => unknown) {
       const count = LGPD_ROWS.filter((row) =>
-        filtros.every((f) => {
+        filters.every((f) => {
           if (f.col === "organization_id") return true;
           if (f.kind === "eq") return row.status === f.val;
           return !f.vals.includes(row.status);
@@ -98,7 +98,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/admin/tenants/[id]", () => {
-  it("conta como pendente o que o banco realmente grava (received/processing)", async () => {
+  it("counts the statuses actually stored by the database (received/processing) as pending", async () => {
     const { GET } = await import("./route");
     const res = await GET(
       new NextRequest(`http://localhost/api/v1/admin/tenants/${ORG_ID}`),

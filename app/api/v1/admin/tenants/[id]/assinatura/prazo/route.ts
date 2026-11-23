@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/admin/tenants/[id]/assinatura/prazo — "Dar prazo até DD/MM"
- * (spec da cobrança do revendedor §7g, D-6).
+ * POST /api/v1/admin/tenants/[id]/assinatura/prazo — "Extend the deadline to DD/MM"
+ * (reseller billing spec §7g, D-6).
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -18,8 +18,8 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const corpoSchema = z.strictObject({ ate: z.string().datetime({ offset: true }) });
-const PRAZO_MAXIMO_MS = 60 * 86_400_000;
+const bodySchema = z.strictObject({ ate: z.string().datetime({ offset: true }) });
+const MAX_EXTENSION_MS = 60 * 86_400_000;
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: tenantId } = await params;
@@ -39,13 +39,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return fail("not_found", "Not found", 404, { requestId });
   }
 
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Enter the due date", 400, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Enter the due date", 400, { requestId, details: body.error.flatten() });
   }
   const agora = Date.now();
-  const ate = new Date(corpo.data.ate);
-  if (ate.getTime() <= agora || ate.getTime() > agora + PRAZO_MAXIMO_MS) {
+  const deadline = new Date(body.data.ate);
+  if (deadline.getTime() <= agora || deadline.getTime() > agora + MAX_EXTENSION_MS) {
     return fail("validation_failed", "The deadline must be between now and 60 days.", 422, { requestId });
   }
 
@@ -53,19 +53,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (org === "erro") return fail("internal_error", "Couldn't read the company", 500, { requestId });
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
-  const { data: linha, error } = await admin
+  const { data: subscriptionRow, error } = await admin
     .from("cobranca_assinaturas")
-    .update({ prazo_extra_ate: ate.toISOString(), updated_at: new Date(agora).toISOString() })
+    .update({ prazo_extra_ate: deadline.toISOString(), updated_at: new Date(agora).toISOString() })
     .eq("organization_id", tenantId)
     .select("organization_id")
     .maybeSingle();
   if (error) return fail("internal_error", "Couldn't save the due date", 500, { requestId });
-  if (!linha) {
+  if (!subscriptionRow) {
     return fail("not_found", "This company has no subscription (it's exempt): there's nothing to extend.", 404, { requestId });
   }
 
-  const reativacao = await reativarSeSuspensaPorCobranca(admin, org, adminCtx.user.id);
-  // O prazo já foi gravado: a mutação audita mesmo quando a reativação falha.
+  const reactivation = await reativarSeSuspensaPorCobranca(admin, org, adminCtx.user.id);
+  // The deadline has already been saved, so audit the change even if reactivation fails.
   void audit({
     action: "cobranca.prazo_concedido",
     actorUserId: adminCtx.user.id,
@@ -75,10 +75,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     resourceType: "cobranca_assinatura",
     resourceId: tenantId,
     requestId,
-    metadata: { ate: ate.toISOString(), reativada: reativacao?.reativada ?? false },
+    metadata: { ate: deadline.toISOString(), reativada: reactivation?.reativada ?? false },
   });
-  if (!reativacao) {
+  if (!reactivation) {
     return fail("internal_error", "The due date was saved, but reactivation failed. Try again.", 500, { requestId });
   }
-  return ok({ prazo_extra_ate: ate.toISOString(), reativada: reativacao.reativada }, { requestId });
+  return ok({ prazo_extra_ate: deadline.toISOString(), reativada: reactivation.reativada }, { requestId });
 }

@@ -1,6 +1,6 @@
 /**
- * O NÚCLEO da listagem de tenants — a ÚNICA resposta para a pergunta "quais
- * instalações existem, filtradas assim" (issue #2777).
+ * The CORE tenant listing — the SINGLE source for answering "which
+ * installations exist with these filters" (issue #2777).
  */
 import { z } from "zod";
 
@@ -44,21 +44,21 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// A leitura
+// The read
 
 export interface PaginaDeTenants {
   page: AdminTenantRow[];
   has_more: boolean;
   nextCursor: string | null;
-  /** O erro do PostgREST, quando houver — quem chama decide o status. */
+  /** The PostgREST error, if any; the caller decides the status code. */
   error: { message: string } | null;
 }
 
 export async function listarTenants(
   admin: ReturnType<typeof createAdminClient>,
-  filtros: FiltrosDeTenants,
+  filters: FiltrosDeTenants,
 ): Promise<PaginaDeTenants> {
-  const { q, status, cursor, limit } = filtros;
+  const { q, status, cursor, limit } = filters;
   const cursorPayload = cursor ? decodeCursor(cursor) : null;
 
   let query = admin
@@ -84,7 +84,7 @@ export async function listarTenants(
     .limit(limit + 1);
 
   if (status === "onboarding") {
-    // Estado derivado: ativo no banco, onboarding ainda não concluído.
+    // Derived state: active in the database, but onboarding is incomplete.
     query = query.eq("status", "active").is("onboarded_at", null);
   } else if (status) {
     query = query.eq("status", status);
