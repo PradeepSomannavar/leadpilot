@@ -51,9 +51,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   const admin = createAdminClient();
 
-  // O retorno vale UMA vez: o nonce do `state` é queimado ANTES da troca, na
-  // mesma tabela e pela mesma razão do callback do Google Agenda …
-  const { error: erroDoNonce } = state.userId
+  // The callback is single-use: consume the `state` nonce BEFORE the exchange,
+  // in the same table and for the same reason as the Google Calendar callback …
+  const { error: nonceError } = state.userId
     ? await admin.from("calendar_oauth_nonces").insert({
         nonce: state.nonce,
         organization_id: state.orgId,
@@ -61,11 +61,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         expira_em: new Date(state.expMs).toISOString(),
       })
     : { error: { code: "sem_pessoa" } };
-  if (erroDoNonce) {
+  if (nonceError) {
     await audit({
       action: "nuvemshop.oauth_failed",
       organizationId: state.orgId,
-      metadata: { reason: erroDoNonce.code === "23505" ? "state_reused" : "nonce_unavailable" },
+      metadata: { reason: nonceError.code === "23505" ? "state_reused" : "nonce_unavailable" },
     });
     return redirectTo(`/app/integrations/nuvemshop?error=invalid_state`, req);
   }
@@ -161,8 +161,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     .eq("organization_id", state.orgId)
     .eq("provider", "nuvemshop");
 
-  // CARGA INICIAL DO CATÁLOGO. Sem ela, a loja recém-conectada só ganhava
-  // material quando alguém editasse um produto — e o acervo do agente ficava …
+  // INITIAL CATALOG LOAD. Without it, a newly connected store only got
+  // catalog content when someone edited a product — and the agent's collection stayed …
   const { error: backfillErr } = await admin.rpc("emit_event", {
     p_event_type: "nuvemshop.product_synced",
     p_entity_kind: "nuvemshop_integration",
@@ -172,8 +172,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     p_organization_id: state.orgId,
   });
   if (backfillErr) {
-    // Não derruba a conexão: ela está feita, e o catálogo pode ser
-    // sincronizado depois. O que não pode é a falha passar em silêncio.
+    // Keep the established connection: the catalog can be synced later.
+    // What matters is that the failure does not go unnoticed.
     console.error("[nuvemshop.callback] carga inicial não enfileirada", backfillErr.message);
   }
 

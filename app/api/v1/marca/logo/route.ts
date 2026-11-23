@@ -1,6 +1,6 @@
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** O logo da marca — subir do computador, sem colar URL. */
+/** Brand logo — upload from the computer instead of pasting a URL. */
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -32,42 +32,42 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /**
- * ALLOWLIST, e é o primeiro passo por isso: o escopo decide o PREFIXO no
+ * ALLOWLIST first because the scope determines the PREFIX in
  * storage.
  */
-const escopoSchema = z.enum(["instalacao", "organizacao"]);
-type Escopo = z.infer<typeof escopoSchema>;
-const temaSchema = z.enum(["claro", "escuro"]).default("claro");
-type TemaDoLogo = z.infer<typeof temaSchema>;
-/** Qual arquivo da marca: o logo (por tema) ou o ícone da aba (migration 0443). */
-const pecaSchema = z.enum(["logo", "icone"]).default("logo");
-type PecaDaMarca = z.infer<typeof pecaSchema>;
-/** O que se está trocando: a peça e, para o logo, o tema. */
-type Alvo = { readonly peca: PecaDaMarca; readonly tema: TemaDoLogo };
-const campoDoLogo = ({ peca, tema }: Alvo) =>
-  peca === "icone" ? "favicon_path" : tema === "escuro" ? "logo_dark_path" : "logo_path";
+const scopeSchema = z.enum(["instalacao", "organizacao"]);
+type Scope = z.infer<typeof scopeSchema>;
+const themeSchema = z.enum(["claro", "escuro"]).default("claro");
+type LogoTheme = z.infer<typeof themeSchema>;
+/** Which brand asset: the logo (per theme) or the tab icon (migration 0443). */
+const assetSchema = z.enum(["logo", "icone"]).default("logo");
+type BrandAsset = z.infer<typeof assetSchema>;
+/** What is being replaced: the asset and, for logos, its theme. */
+type AssetTarget = { readonly peca: BrandAsset; readonly tema: LogoTheme };
+const logoField = ({ peca: asset, tema: theme }: AssetTarget) =>
+  asset === "icone" ? "favicon_path" : theme === "escuro" ? "logo_dark_path" : "logo_path";
 
-/** Lê `peca` e `tema` juntos e recusa o ícone fora da instalação. */
-function lerAlvo(
-  escopo: Escopo,
-  peca: unknown,
-  tema: unknown,
-): { alvo: Alvo } | { mensagem: string } {
-  const pecaLida = pecaSchema.safeParse(peca ?? undefined);
-  if (!pecaLida.success) return { mensagem: "Invalid 'peca' field." };
-  const temaLido = temaSchema.safeParse(tema ?? undefined);
-  if (!temaLido.success) return { mensagem: "Invalid 'tema' field." };
-  if (pecaLida.data === "icone" && escopo !== "instalacao") {
+/** Reads `peca` and `tema` together and rejects the icon outside installation scope. */
+function parseTarget(
+  scope: Scope,
+  asset: unknown,
+  theme: unknown,
+): { alvo: AssetTarget } | { mensagem: string } {
+  const parsedAsset = assetSchema.safeParse(asset ?? undefined);
+  if (!parsedAsset.success) return { mensagem: "Invalid 'peca' field." };
+  const parsedTheme = themeSchema.safeParse(theme ?? undefined);
+  if (!parsedTheme.success) return { mensagem: "Invalid 'tema' field." };
+  if (parsedAsset.data === "icone" && scope !== "instalacao") {
     return { mensagem: "The tab icon belongs to the installation, not to an organization." };
   }
-  return { alvo: { peca: pecaLida.data, tema: temaLido.data } };
+  return { alvo: { peca: parsedAsset.data, tema: parsedTheme.data } };
 }
 
-/** 10 trocas de logo por pessoa a cada 5 min. */
-const TETO_POR_USUARIO = 10;
-const JANELA_SEGUNDOS = 300;
+/** 10 logo changes per person every 5 min. */
+const LIMIT_PER_USER = 10;
+const WINDOW_SECONDS = 300;
 
-type Contexto =
+type BrandingContext =
   | { readonly escopo: "instalacao"; readonly userId: string; readonly prefixo: string }
   | {
       readonly escopo: "organizacao";
@@ -76,21 +76,21 @@ type Contexto =
       readonly prefixo: string;
     };
 
-type Recusa = { readonly codigo: string; readonly mensagem: string; readonly status: number };
+type Denial = { readonly codigo: string; readonly mensagem: string; readonly status: number };
 
 /**
- * O gate, por escopo. Devolve o contexto JÁ com o prefixo montado de fonte
- * confiável — assim nenhum caminho abaixo tem a oportunidade de montá-lo do body.
+ * The guard for each scope. Returns the context with the prefix ALREADY built
+ * from a trusted source so no path below can build it from the request body.
  */
-async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recusa: Recusa }> {
+async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | { recusa: Denial }> {
   const user = await loadAuthUser();
   if (!user) {
     return { recusa: { codigo: "unauthenticated", mensagem: "Log in.", status: 401 } };
   }
 
-  if (escopo === "instalacao") {
-    // `requirePlatformAdminEscrita` confere linha ativa, scope `full` e MFA da
-    // sessão. Ele REDIRECIONA quem não é platform admin;
+  if (scope === "instalacao") {
+    // `requirePlatformAdminEscrita` checks the active row, `full` scope, and session
+    // MFA. It REDIRECTS anyone who is not a platform admin;
     try {
       await requirePlatformAdminEscrita();
     } catch (err) {
@@ -105,11 +105,11 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
         },
       };
     }
-    return { ctx: { escopo, userId: user.id, prefixo: PREFIXO_DA_INSTALACAO } };
+    return { ctx: { escopo: scope, userId: user.id, prefixo: PREFIXO_DA_INSTALACAO } };
   }
 
-  const ativa = await orgAtivaDaApi(user);
-  if (!ativa.ok) {
+  const activeContext = await orgAtivaDaApi(user);
+  if (!activeContext.ok) {
     return {
       recusa: {
         codigo: "org_suspended",
@@ -118,7 +118,7 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
       },
     };
   }
-  const org = ativa.org;
+  const org = activeContext.org;
   if (!org) {
     return {
       recusa: { codigo: "forbidden_tenant", mensagem: "No active organization.", status: 403 },
@@ -133,8 +133,8 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
       },
     };
   }
-  // DEPOIS do papel, de propósito — mesma ordem de `updateMarcaDaOrganizacao.ts`:
-  // quem nem tem o papel recebe `forbidden_role`, que é a verdade sobre ele.
+  // Deliberately AFTER the role check, as in `updateMarcaDaOrganizacao.ts`:
+  // callers who lack the role get `forbidden_role`, which describes their actual denial.
   if (await mfaEmDivida()) {
     return {
       recusa: {
@@ -145,40 +145,40 @@ async function abrirContexto(escopo: Escopo): Promise<{ ctx: Contexto } | { recu
     };
   }
   return {
-    ctx: { escopo, userId: user.id, orgId: org.orgId, prefixo: prefixoDaOrganizacao(org.orgId) },
+    ctx: { escopo: scope, userId: user.id, orgId: org.orgId, prefixo: prefixoDaOrganizacao(org.orgId) },
   };
 }
 
-/** O caminho HOJE gravado, lido do BANCO. Nunca do cliente. */
-async function caminhoGravado(ctx: Contexto, alvo: Alvo): Promise<string | null> {
-  const campo = campoDoLogo(alvo);
+/** The CURRENTLY stored path, read from the DATABASE, never from the client. */
+async function storedPath(ctx: BrandingContext, target: AssetTarget): Promise<string | null> {
+  const field = logoField(target);
   const admin = createAdminClient();
   if (ctx.escopo === "instalacao") {
-    const { data } = await admin.from("platform_branding").select(campo).eq("id", 1).maybeSingle();
-    return (data as Record<string, string | null> | null)?.[campo] ?? null;
+    const { data } = await admin.from("platform_branding").select(field).eq("id", 1).maybeSingle();
+    return (data as Record<string, string | null> | null)?.[field] ?? null;
   }
   const { data } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", ctx.orgId)
     .maybeSingle();
-  // `lerAlvo` já recusou o ícone fora da instalação: aqui o campo é de logo.
-  if (campo === "favicon_path") return null;
-  return marcaDaOrganizacaoDeSettings(data?.settings ?? null)?.[campo] ?? null;
+  // `parseTarget` already rejected icons outside installation scope: this field is for a logo.
+  if (field === "favicon_path") return null;
+  return marcaDaOrganizacaoDeSettings(data?.settings ?? null)?.[field] ?? null;
 }
 
-/** Grava o ponteiro. `null` apaga. */
-async function gravarCaminho(
-  ctx: Contexto,
-  caminho: string | null,
-  alvo: Alvo,
-): Promise<Recusa | null> {
+/** Stores the pointer. `null` clears it. */
+async function savePath(
+  ctx: BrandingContext,
+  filePath: string | null,
+  target: AssetTarget,
+): Promise<Denial | null> {
   const admin = createAdminClient();
   if (ctx.escopo === "instalacao") {
     const { error } = await admin
       .from("platform_branding")
       .upsert(
-        { id: 1, [campoDoLogo(alvo)]: caminho, seeded_from_env: false },
+        { id: 1, [logoField(target)]: filePath, seeded_from_env: false },
         { onConflict: "id" },
       );
     if (error) {
@@ -188,20 +188,20 @@ async function gravarCaminho(
       });
       return { codigo: "internal_error", mensagem: "Error saving the logo.", status: 500 };
     }
-    // A troca aparece no próximo render sem esperar o TTL de 30s do memo.
+    // The change appears on the next render without waiting for the memo's 30s TTL.
     invalidarMarcaDaInstalacao();
     return null;
   }
 
   const { data, error } = await admin.rpc("fn_definir_logo_por_tema_da_organizacao", {
-    p_tema: alvo.tema,
+    p_tema: target.tema,
     p_org: ctx.orgId,
     p_actor: ctx.userId,
-    p_path: caminho,
+    p_path: filePath,
   });
   if (error) {
-    // Os dois códigos que a função levanta de propósito. `42501` é papel — e
-    // chegar aqui significa que o snapshot de membership do gate acima estava …
+    // The two codes the function raises deliberately. `42501` means a role denial —
+    // reaching here means the membership snapshot used by the guard above was …
     if (error.code === "42501") {
       return {
         codigo: "forbidden_role",
@@ -223,52 +223,52 @@ async function gravarCaminho(
     });
     return { codigo: "internal_error", mensagem: "Error saving the logo.", status: 500 };
   }
-  // A CATRACA DA ISSUE #144: `data` é o `row_count`. 0 significa que a
-  // organização não casou o filtro, e sem esta linha a tela diria "salvo".
+  // THE GUARD FROM ISSUE #144: `data` is the `row_count`. 0 means the
+  // organization did not match the filter; without this line the UI would say "saved".
   if (data !== 1) {
     return { codigo: "internal_error", mensagem: "The logo wasn't saved.", status: 500 };
   }
   return null;
 }
 
-/** Apaga o arquivo anterior — e só se ele estiver DENTRO do prefixo de quem pediu. */
-async function apagarAnterior(ctx: Contexto, anterior: string | null): Promise<void> {
-  if (!anterior) return;
-  if (!podeApagar(anterior, ctx.prefixo)) {
+/** Deletes the previous file only if it is WITHIN the caller's prefix. */
+async function deletePrevious(ctx: BrandingContext, previousPath: string | null): Promise<void> {
+  if (!previousPath) return;
+  if (!podeApagar(previousPath, ctx.prefixo)) {
     logger.error("[marca/logo] recusei apagar arquivo fora do escopo de quem pediu", {
       escopo: ctx.escopo,
       prefixo_esperado: ctx.prefixo,
-      // O caminho INTEIRO, e não só o prefixo: sem ele o registro guarda a
-      // mensagem e descarta o dono do erro — completo por fora, indiagnosticável …
-      caminho_recusado: anterior,
+      // The ENTIRE path, not just the prefix: without it, the log keeps the
+      // message but drops what caused it — apparently complete yet impossible to diagnose …
+      caminho_recusado: previousPath,
     });
     return;
   }
-  const { error } = await createAdminClient().storage.from(BUCKET_DE_LOGOS).remove([anterior]);
+  const { error } = await createAdminClient().storage.from(BUCKET_DE_LOGOS).remove([previousPath]);
   if (error) {
     logger.warn("[marca/logo] arquivo anterior ficou órfão", {
       detalhe: error.message,
-      caminho: anterior,
+      caminho: previousPath,
     });
   }
 }
 
-async function registrarAuditoria(
-  ctx: Contexto,
+async function recordAudit(
+  ctx: BrandingContext,
   req: NextRequest,
   requestId: string,
-  acao: "definido" | "removido",
-  alvo: Alvo,
+  action: "definido" | "removido",
+  target: AssetTarget,
 ): Promise<void> {
   const ip = ipDoCliente(req.headers);
   const userAgent = req.headers.get("user-agent") ?? null;
-  // FORMA, nunca IDENTIDADE — mesma disciplina de `resolve.ts`. O caminho do
-  // arquivo não entra: a trilha é lida por quem opera a plataforma inteira.
+  // FORMAT, never IDENTITY — same rule as `resolve.ts`. Omit the file path:
+  // the audit trail is read by operators of the entire platform.
   const metadata = {
-    fields_changed: [campoDoLogo(alvo)],
-    logo_definido: acao === "definido",
-    tema: alvo.tema,
-    peca: alvo.peca,
+    fields_changed: [logoField(target)],
+    logo_definido: action === "definido",
+    tema: target.tema,
+    peca: target.peca,
   };
 
   if (ctx.escopo === "instalacao") {
@@ -276,8 +276,8 @@ async function registrarAuditoria(
       action: "platform_branding.updated",
       actorUserId: ctx.userId,
       resourceType: "platform_branding",
-      // `null`, e NÃO `"1"`: `api_audit_log.resource_id` é `uuid` e a chave
-      // natural do singleton faria o INSERT do audit estourar com 22P02 — em …
+      // `null`, NOT `"1"`: `api_audit_log.resource_id` is a `uuid`, and the
+      // singleton's natural key would make the audit INSERT fail with 22P02 — …
       resourceId: null,
       requestId,
       ip,
@@ -306,38 +306,38 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // Lido antes da sessão (o escopo escolhe o contexto), então o teto vem antes
-  // de tudo: 64 KB de folga para o envelope sobre o teto do logo.
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_LOGO + 64 * 1024, {
+  // Read before the session (scope selects the context), so cap it before
+  // anything else: 64 KB of headroom for the envelope above the logo limit.
+  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_LOGO + 64 * 1024, {
     requestId,
     acimaDoTeto:
       "The logo needs to be up to 512 KB. A larger file goes entirely to the browser on every page.",
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
-  const escopoLido = escopoSchema.safeParse(form?.get("escopo"));
-  if (!escopoLido.success) {
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
+  const parsedScope = scopeSchema.safeParse(form?.get("escopo"));
+  if (!parsedScope.success) {
     return fail("validation_failed", "Invalid 'scope' field.", 422, { requestId });
   }
 
-  const lido = lerAlvo(escopoLido.data, form?.get("peca"), form?.get("tema"));
-  if ("mensagem" in lido) return fail("validation_failed", lido.mensagem, 422, { requestId });
-  const alvo = lido.alvo;
-  const aberto = await abrirContexto(escopoLido.data);
-  if ("recusa" in aberto) {
-    return fail(aberto.recusa.codigo, aberto.recusa.mensagem, aberto.recusa.status, { requestId });
+  const parsedTarget = parseTarget(parsedScope.data, form?.get("peca"), form?.get("tema"));
+  if ("mensagem" in parsedTarget) return fail("validation_failed", parsedTarget.mensagem, 422, { requestId });
+  const target = parsedTarget.alvo;
+  const resolvedContext = await resolveContext(parsedScope.data);
+  if ("recusa" in resolvedContext) {
+    return fail(resolvedContext.recusa.codigo, resolvedContext.recusa.mensagem, resolvedContext.recusa.status, { requestId });
   }
-  const ctx = aberto.ctx;
+  const ctx = resolvedContext.ctx;
 
-  const limite = await checkRateLimit(
+  const rateLimit = await checkRateLimit(
     `marca-logo:${ctx.userId}`,
-    TETO_POR_USUARIO,
-    JANELA_SEGUNDOS,
+    LIMIT_PER_USER,
+    WINDOW_SECONDS,
   );
-  if (!limite.allowed) {
+  if (!rateLimit.allowed) {
     return fail("rate_limited", "Too many logo changes in a row. Try again in a few minutes.", 429, {
       requestId,
-      headers: { "Retry-After": String(JANELA_SEGUNDOS) },
+      headers: { "Retry-After": String(WINDOW_SECONDS) },
     });
   }
 
@@ -365,83 +365,83 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const tipo = farejarTipo(bytes);
-  if (!tipo) {
+  const fileType = farejarTipo(bytes);
+  if (!fileType) {
     return fail("unsupported_media_type", "The logo must be PNG or JPG.", 415, {
       requestId,
-      // O que o cliente DISSE que mandou entra aqui e em lugar nenhum da decisão:
+      // What the client CLAIMED to send goes here and nowhere in the decision:
       details: { content_type_declarado: file.type || null },
     });
   }
 
-  const anterior = await caminhoGravado(ctx, alvo);
-  const caminho = caminhoNovoDoLogo(ctx.prefixo, extensaoDe(tipo));
+  const previousPath = await storedPath(ctx, target);
+  const filePath = caminhoNovoDoLogo(ctx.prefixo, extensaoDe(fileType));
 
-  const { error: erroUp } = await createAdminClient()
+  const { error: uploadError } = await createAdminClient()
     .storage.from(BUCKET_DE_LOGOS)
-    .upload(caminho, bytes, { contentType: tipo, upsert: false });
-  if (erroUp) {
-    logger.error("[marca/logo] upload falhou", { detalhe: erroUp.message, requestId });
+    .upload(filePath, bytes, { contentType: fileType, upsert: false });
+  if (uploadError) {
+    logger.error("[marca/logo] upload falhou", { detalhe: uploadError.message, requestId });
     return fail("internal_error", "Error uploading the logo.", 500, { requestId });
   }
 
-  const recusa = await gravarCaminho(ctx, caminho, alvo);
-  if (recusa) {
-    // A gravação falhou DEPOIS do upload: o arquivo novo é que vira órfão, não o
-    // antigo.
-    void createAdminClient().storage.from(BUCKET_DE_LOGOS).remove([caminho]);
-    return fail(recusa.codigo, recusa.mensagem, recusa.status, { requestId });
+  const denial = await savePath(ctx, filePath, target);
+  if (denial) {
+    // The write failed AFTER the upload: the new file becomes orphaned, not
+    // the old one.
+    void createAdminClient().storage.from(BUCKET_DE_LOGOS).remove([filePath]);
+    return fail(denial.codigo, denial.mensagem, denial.status, { requestId });
   }
 
-  await apagarAnterior(ctx, anterior);
-  await registrarAuditoria(ctx, req, requestId, "definido", alvo);
+  await deletePrevious(ctx, previousPath);
+  await recordAudit(ctx, req, requestId, "definido", target);
 
   return ok(
-    { logo_path: caminho, logo_url: urlPublicaDoLogo(caminho, baseDoStorage()) },
+    { logo_path: filePath, logo_url: urlPublicaDoLogo(filePath, baseDoStorage()) },
     { requestId },
   );
 }
 
-/** Remove o logo desta camada — e o produto volta a mostrar o da camada de baixo. */
+/** Removes the logo at this layer so the product falls back to the layer below. */
 export async function DELETE(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
 
-  const escopoLido = escopoSchema.safeParse(new URL(req.url).searchParams.get("escopo"));
-  if (!escopoLido.success) {
+  const parsedScope = scopeSchema.safeParse(new URL(req.url).searchParams.get("escopo"));
+  if (!parsedScope.success) {
     return fail("validation_failed", "Invalid 'escopo' parameter.", 422, { requestId });
   }
 
-  const busca = new URL(req.url).searchParams;
-  const lido = lerAlvo(escopoLido.data, busca.get("peca"), busca.get("tema"));
-  if ("mensagem" in lido) return fail("validation_failed", lido.mensagem, 422, { requestId });
-  const alvo = lido.alvo;
-  const aberto = await abrirContexto(escopoLido.data);
-  if ("recusa" in aberto) {
-    return fail(aberto.recusa.codigo, aberto.recusa.mensagem, aberto.recusa.status, { requestId });
+  const searchParams = new URL(req.url).searchParams;
+  const parsedTarget = parseTarget(parsedScope.data, searchParams.get("peca"), searchParams.get("tema"));
+  if ("mensagem" in parsedTarget) return fail("validation_failed", parsedTarget.mensagem, 422, { requestId });
+  const target = parsedTarget.alvo;
+  const resolvedContext = await resolveContext(parsedScope.data);
+  if ("recusa" in resolvedContext) {
+    return fail(resolvedContext.recusa.codigo, resolvedContext.recusa.mensagem, resolvedContext.recusa.status, { requestId });
   }
-  const ctx = aberto.ctx;
+  const ctx = resolvedContext.ctx;
 
-  const limite = await checkRateLimit(
+  const rateLimit = await checkRateLimit(
     `marca-logo:${ctx.userId}`,
-    TETO_POR_USUARIO,
-    JANELA_SEGUNDOS,
+    LIMIT_PER_USER,
+    WINDOW_SECONDS,
   );
-  if (!limite.allowed) {
+  if (!rateLimit.allowed) {
     return fail("rate_limited", "Too many logo changes in a row. Try again in a few minutes.", 429, {
       requestId,
-      headers: { "Retry-After": String(JANELA_SEGUNDOS) },
+      headers: { "Retry-After": String(WINDOW_SECONDS) },
     });
   }
 
-  const anterior = await caminhoGravado(ctx, alvo);
-  const recusa = await gravarCaminho(ctx, null, alvo);
-  if (recusa) return fail(recusa.codigo, recusa.mensagem, recusa.status, { requestId });
+  const previousPath = await storedPath(ctx, target);
+  const denial = await savePath(ctx, null, target);
+  if (denial) return fail(denial.codigo, denial.mensagem, denial.status, { requestId });
 
-  await apagarAnterior(ctx, anterior);
-  await registrarAuditoria(ctx, req, requestId, "removido", alvo);
+  await deletePrevious(ctx, previousPath);
+  await recordAudit(ctx, req, requestId, "removido", target);
 
   return ok({ logo_path: null, logo_url: null }, { requestId });
 }

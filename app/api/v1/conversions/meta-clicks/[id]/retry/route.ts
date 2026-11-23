@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Reprocessa uma oportunidade CTWA sem exigir ou fabricar card CRM. */
+/** Reprocesses a CTWA opportunity without requiring or creating a CRM card. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
   const parsed = z.object({ id: z.uuid() }).safeParse(await ctx.params);

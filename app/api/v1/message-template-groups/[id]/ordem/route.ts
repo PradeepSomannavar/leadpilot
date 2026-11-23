@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PUT /api/v1/message-template-groups/[id]/ordem — a REORDENAÇÃO dos grupos
- * (#3245): põe o grupo `id` logo DEPOIS do vizinho que a tela manda.
+ * PUT /api/v1/message-template-groups/[id]/ordem — REORDERS groups
+ * (#3245): puts group `id` immediately AFTER the neighbor specified by the UI.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -22,7 +22,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-interface Linha {
+interface GroupRow {
   id: string;
   ordem: number;
 }
@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -45,58 +45,58 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const { depois_de } = parsed.data;
+  const { depois_de: afterGroupId } = parsed.data;
 
   const supabase = await createClient();
-  const { data: lista, error: erroLista } = await supabase
+  const { data: list, error: listError } = await supabase
     .from("message_template_groups")
     .select("id, ordem")
     .eq("organization_id", org.orgId)
     .order("ordem", { ascending: true })
     .order("name", { ascending: true })
     .order("id", { ascending: true });
-  if (erroLista) {
+  if (listError) {
     logger.error("[message-template-groups/ordem] falha ao listar", {
-      detalhe: erroLista.message,
+      detalhe: listError.message,
       requestId,
     });
     return fail("internal_error", "Error reordering the group.", 500, { requestId });
   }
-  const atual = (lista ?? []) as Linha[];
+  const current = (list ?? []) as GroupRow[];
 
-  if (!atual.some((linha) => linha.id === id)) {
+  if (!current.some((row) => row.id === id)) {
     return fail("not_found", t("Group not found."), 404, { requestId });
   }
-  if (depois_de !== null && !atual.some((linha) => linha.id === depois_de)) {
+  if (afterGroupId !== null && !current.some((row) => row.id === afterGroupId)) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: { depois_de: [t("Group that doesn't belong to this organization.")] },
     });
   }
 
-  // As vizinhas são contadas SEM o grupo arrastado: se ele mesmo se contasse,
-  // soltar sobre si deslocaria o índice em um.
-  const semAlvo = atual.filter((linha) => linha.id !== id);
-  let anterior: number | null;
-  let proxima: number | null;
-  let indice: number;
-  if (depois_de === null) {
-    anterior = null;
-    proxima = semAlvo[0]?.ordem ?? null;
-    indice = 0;
+  // Count neighbors WITHOUT the dragged group: including it would shift the
+  // index by one when dropping it on itself.
+  const withoutTarget = current.filter((row) => row.id !== id);
+  let previousPosition: number | null;
+  let nextPosition: number | null;
+  let index: number;
+  if (afterGroupId === null) {
+    previousPosition = null;
+    nextPosition = withoutTarget[0]?.ordem ?? null;
+    index = 0;
   } else {
-    const i = semAlvo.findIndex((linha) => linha.id === depois_de);
-    anterior = semAlvo[i]!.ordem;
-    proxima = semAlvo[i + 1]?.ordem ?? null;
-    indice = i + 1;
+    const i = withoutTarget.findIndex((row) => row.id === afterGroupId);
+    previousPosition = withoutTarget[i]!.ordem;
+    nextPosition = withoutTarget[i + 1]?.ordem ?? null;
+    index = i + 1;
   }
 
-  const nova = posicaoEntre(anterior, proxima);
+  const newPosition = posicaoEntre(previousPosition, nextPosition);
 
-  if (nova !== null) {
+  if (newPosition !== null) {
     const { data, error } = await supabase
       .from("message_template_groups")
-      .update({ ordem: nova })
+      .update({ ordem: newPosition })
       .eq("id", id)
       .eq("organization_id", org.orgId)
       .select(COLS)
@@ -108,13 +108,13 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       });
       return fail("internal_error", "Error reordering the group.", 500, { requestId });
     }
-    return finalizar(data, false);
+    return finalize(data, false);
   }
 
-  // Sem posição representável: renumera a lista visível na ordem pedida.
-  const ids = semAlvo.map((linha) => linha.id);
-  ids.splice(indice, 0, id);
-  let atualizado: Record<string, unknown> | null = null;
+  // No representable position: renumber the visible list in the requested order.
+  const ids = withoutTarget.map((row) => row.id);
+  ids.splice(index, 0, id);
+  let updated: Record<string, unknown> | null = null;
   for (let i = 0; i < ids.length; i++) {
     const { data, error } = await supabase
       .from("message_template_groups")
@@ -130,13 +130,13 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       });
       return fail("internal_error", "Error reordering the group.", 500, { requestId });
     }
-    if (ids[i] === id) atualizado = data as Record<string, unknown>;
+    if (ids[i] === id) updated = data as Record<string, unknown>;
   }
-  if (!atualizado) return fail("not_found", t("Group not found."), 404, { requestId });
-  return finalizar(atualizado, true);
+  if (!updated) return fail("not_found", t("Group not found."), 404, { requestId });
+  return finalize(updated, true);
 
-  /** Registra o efeito e devolve o grupo já na posição final. */
-  function finalizar(grupo: Record<string, unknown>, renumerada: boolean): Response {
+  /** Records the effect and returns the group in its final position. */
+  function finalize(group: Record<string, unknown>, renumbered: boolean): Response {
     void audit({
       action: "template_group.reordered",
       actorUserId: user.id,
@@ -144,8 +144,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       resourceType: "message_template_group",
       resourceId: id,
       requestId,
-      metadata: { depois_de, ordem: grupo.ordem, renumerada },
+      metadata: { depois_de: afterGroupId, ordem: group.ordem, renumerada: renumbered },
     });
-    return ok(grupo, { requestId });
+    return ok(group, { requestId });
   }
 }

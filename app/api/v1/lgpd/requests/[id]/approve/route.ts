@@ -35,7 +35,7 @@ export async function POST(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   // Idempotency-Key is required
@@ -159,16 +159,16 @@ export async function POST(
     // Non-blocking — worker can recover via cron
   }
 
-  // O atestado tem de declarar QUEM executou, de QUAL IP e QUANDO, e esta rota
-  // é o único ponto que vê os três:
+  // The certificate must state WHO ran the action, from WHICH IP, and WHEN;
+  // this route is the only place that sees all three:
   const perfil = await perfilDaOrganizacao(admin, orgId);
-  const geraAtestado = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
+  const shouldGenerateCertificate = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
   const evidenciaDaExecucao = {
     origem: "aprovacao_manual" as const,
     executor: {
       user_id: authUser.id,
-      // `full_name` pode não existir (conta criada por convite sem nome): o
-      // documento imprime o endereço, que é o que identifica quem executou.
+      // `full_name` may be missing (an invitation created the account without a name):
+      // the document prints the address, which identifies who ran the action.
       nome: authUser.full_name ?? authUser.email,
       email: authUser.email,
       papel:
@@ -186,7 +186,7 @@ export async function POST(
     .update({
       status: "processing",
       updated_at: new Date().toISOString(),
-      ...(geraAtestado
+      ...(shouldGenerateCertificate
         ? {
             request_payload: {
               ...(typeof request.request_payload === "object" && request.request_payload !== null

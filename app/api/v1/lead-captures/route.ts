@@ -1,4 +1,4 @@
-/** GET /api/v1/lead-captures — o histórico de leads captados por formulário. */
+/** GET /api/v1/lead-captures — history of leads captured through forms. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -14,7 +14,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, received_at, source_name, webhook_source_id, lead_id, contact_id, outcome, reject_reason, " +
   "captured_name, captured_phone, captured_email, fields, utm, remote_ip, user_agent, origin";
 
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: "leitura",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   let query = supabase
     .from("webhook_lead_captures")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", activeOrg.orgId)
     .order("received_at", { ascending: false })
     .order("id", { ascending: false })
@@ -53,12 +53,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (q.from) query = query.gte("received_at", q.from);
   if (q.to) query = query.lte("received_at", q.to);
   if (q.q) {
-    // Busca no que a pessoa reconhece: nome, telefone, e-mail. `%` e `,` são
-    // escapados porque o PostgREST separa os ramos do `or` por vírgula — um …
-    const termo = q.q.replace(/[%,()]/g, " ").trim();
-    if (termo) {
+    // Search fields people recognize: name, phone number, and email. Escape `%`
+    // and `,` because PostgREST separates `or` branches with commas — a …
+    const term = q.q.replace(/[%,()]/g, " ").trim();
+    if (term) {
       query = query.or(
-        `captured_name.ilike.%${termo}%,captured_phone.ilike.%${termo}%,captured_email.ilike.%${termo}%`,
+        `captured_name.ilike.%${term}%,captured_phone.ilike.%${term}%,captured_email.ilike.%${term}%`,
       );
     }
   }

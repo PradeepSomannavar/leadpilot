@@ -1,4 +1,4 @@
-/** CONTRATOS DE HONORÁRIOS — o modelo de cobrança do caso (fixo, êxito ou misto). */
+/** FEE AGREEMENTS — the case's billing model (fixed, success-based, or mixed). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -12,14 +12,14 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const MODULO_NAO_INSTALADO =
+const MODULE_NOT_INSTALLED =
   "The fees module isn't installed on this installation. Ask the administrator to install it in Installation settings › Modules.";
 
-function moduloNaoInstalado(error: { code?: string } | null): boolean {
+function moduleNotInstalled(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
 }
 
-const criarSchema = z
+const createSchema = z
   .object({
     lead_id: z.string().uuid().nullish(),
     modelo: z.enum(["fixo", "exito", "misto"]),
@@ -55,8 +55,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const { data, error } = await q;
   if (error) {
-    if (moduloNaoInstalado(error)) {
-      return fail("module_not_installed", MODULO_NAO_INSTALADO, 409, { requestId });
+    if (moduleNotInstalled(error)) {
+      return fail("module_not_installed", MODULE_NOT_INSTALLED, 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -72,21 +72,21 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "honorarios_contratos" });
   if (!authz.ok) return authz.response;
 
-  const lido = criarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsedBody = createSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsedBody.success) {
+    return fail("validation_failed", parsedBody.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
 
-  // A FK de `lead_id` é conferida pelo dono da tabela, por cima da RLS:
-  if (lido.data.lead_id) {
+  // The table owner checks the `lead_id` foreign key, bypassing RLS:
+  if (parsedBody.data.lead_id) {
     const { data: lead } = await supabase
       .from("crm_leads")
       .select("id")
-      .eq("id", lido.data.lead_id)
+      .eq("id", parsedBody.data.lead_id)
       .eq("organization_id", authz.org.orgId)
       .maybeSingle();
     if (!lead) {
@@ -100,18 +100,18 @@ export async function POST(req: NextRequest): Promise<Response> {
     .from("honorarios_contratos")
     .insert({
       organization_id: authz.org.orgId,
-      lead_id: lido.data.lead_id ?? null,
-      modelo: lido.data.modelo,
-      valor_fixo_cents: lido.data.valor_fixo_cents ?? null,
-      percentual_exito: lido.data.percentual_exito ?? null,
-      repasse_advogado_pct: lido.data.repasse_advogado_pct ?? null,
+      lead_id: parsedBody.data.lead_id ?? null,
+      modelo: parsedBody.data.modelo,
+      valor_fixo_cents: parsedBody.data.valor_fixo_cents ?? null,
+      percentual_exito: parsedBody.data.percentual_exito ?? null,
+      repasse_advogado_pct: parsedBody.data.repasse_advogado_pct ?? null,
     })
     .select("id, lead_id, modelo, valor_fixo_cents, percentual_exito, repasse_advogado_pct")
     .single();
 
   if (error) {
-    if (moduloNaoInstalado(error)) {
-      return fail("module_not_installed", MODULO_NAO_INSTALADO, 409, { requestId });
+    if (moduleNotInstalled(error)) {
+      return fail("module_not_installed", MODULE_NOT_INSTALLED, 409, { requestId });
     }
     if (error.code === "23503") {
       return fail("validation_failed", "Invalid lead for this organization.", 422, {

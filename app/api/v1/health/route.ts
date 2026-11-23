@@ -1,4 +1,4 @@
-/** GET /api/v1/health — Supabase, Redis e WAHA respondem? */
+/** GET /api/v1/health — are Supabase, Redis, and WAHA responding? */
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -13,8 +13,8 @@ export const runtime = "nodejs";
 
 type CheckStatus = "ok" | "degraded" | "down";
 
-/** Por que o check não passou. `credencial_recusada` é o 401/403 — chegamos lá, e fomos barrados. */
-type MotivoDeFalha =
+/** Why the check failed. `credencial_recusada` means 401/403: the service replied but denied access. */
+type FailureReason =
   | FalhaDeAlcance
   | "credencial_recusada"
   | "resposta_inesperada"
@@ -26,8 +26,8 @@ type Check = {
   status: CheckStatus;
   latency_ms: number;
   error?: string;
-  reason?: MotivoDeFalha;
-  /** Protocolo + host + porta que tentamos. Só com `?verbose=1` autenticado. */
+  reason?: FailureReason;
+  /** Protocol, host, and port we tried. Only with authenticated `?verbose=1`. */
   target?: string;
 };
 
@@ -42,16 +42,16 @@ async function withTimeout<T>(p: Promise<T>, ms = TIMEOUT_MS): Promise<T> {
   ]);
 }
 
-/** Chegamos ao serviço, ele respondeu, e a resposta não serve. */
-function motivoDoStatusHttp(status: number): MotivoDeFalha {
+/** The service was reachable and replied, but the response is not usable. */
+function reasonForHttpStatus(status: number): FailureReason {
   return status === 401 || status === 403 ? "credencial_recusada" : "resposta_inesperada";
 }
 
-/** O que respondeu no `200` é do PostgREST? */
-function corpoDoPostgrest(corpo: string): boolean {
-  if (!corpo) return true;
+/** Did the `200` response come from PostgREST? */
+function isPostgrestBody(body: string): boolean {
+  if (!body) return true;
   try {
-    JSON.parse(corpo);
+    JSON.parse(body);
     return true;
   } catch {
     return false;
@@ -60,52 +60,52 @@ function corpoDoPostgrest(corpo: string): boolean {
 
 async function checkSupabase(): Promise<Check> {
   const t0 = Date.now();
-  // A sonda pergunta ao MESMO endereço que o app usa para falar com o banco, e
-  // não ao público:
+  // The probe uses the SAME address the app uses to reach the database,
+  // not the public address:
   const url = urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL);
   try {
-    // Ping leve via REST com anon key — não precisa de service_role pra health check.
-    // Se chegar 200 (JSON) ou 401/403, conexão e API key estão OK.
+    // Lightweight REST ping with the anon key — no service_role needed for a health check.
+    // A 200 (JSON) or 401/403 means the connection and API key are OK.
     const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const res = await withTimeout(
       fetch(`${url}/rest/v1/organizations?select=id&limit=1`, {
         headers: {
           apikey: key,
           Authorization: `Bearer ${key}`,
-          // O SCHEMA VAI EXPLÍCITO, como o resto do app faz.
+          // SEND THE SCHEMA EXPLICITLY, just as the rest of the app does.
           "Accept-Profile": "public",
         },
         cache: "no-store",
-        // O REDIRECT NÃO É SEGUIDO, e é o que separa "o banco respondeu" de
-        // "quem respondeu foi outra coisa".
+        // DO NOT FOLLOW REDIRECTS: this distinguishes "the database responded"
+        // from "something else responded."
         redirect: "manual",
       }),
     );
-    // 3xx: quem respondeu no endereço do banco não foi o PostgREST — foi um
-    // proxy que nos manda para outro lugar (a tela de login, no caso medido). …
+    // 3xx: PostgREST did not answer at the database address — a proxy sent us
+    // elsewhere (to the login page in the observed case). …
     if (res.status >= 300 && res.status < 400) {
-      const destino = res.headers.get("location");
+      const destination = res.headers.get("location");
       return {
         status: "down",
         latency_ms: Date.now() - t0,
-        error: destino ? `redirect_${res.status}: ${destino}` : `redirect_${res.status}`,
+        error: destination ? `redirect_${res.status}: ${destination}` : `redirect_${res.status}`,
         reason: "resposta_inesperada",
         target: alvoDe(url),
       };
     }
-    // 401/403 (auth ok mas RLS bloqueia anon) → chegamos ao PostgREST, conexão OK
+    // 401/403 (auth OK but RLS denies anon) → PostgREST reached, connection OK
     if (res.status === 401 || res.status === 403) {
       return { status: "ok", latency_ms: Date.now() - t0, target: alvoDe(url) };
     }
-    // Lê o corpo UMA vez: ele é o que distingue "o projeto Supabase caiu" de
-    // "lentidão genérica". Sem abrir conexão nova nem retry:
-    const leitura = withTimeout(res.text());
-    const corpo = (res.status === 200 ? await leitura : await leitura.catch(() => "")).trim();
-    const projetoIndisponivel =
+    // Read the body ONCE: it distinguishes Supabase project downtime from
+    // generic slowness. Do not open a new connection or retry:
+    const bodyRead = withTimeout(res.text());
+    const body = (res.status === 200 ? await bodyRead : await bodyRead.catch(() => "")).trim();
+    const isProjectUnavailable =
       res.status === 522 ||
-      /PGRST002/i.test(corpo) ||
-      (res.status >= 500 && /schema cache/i.test(corpo));
-    if (projetoIndisponivel) {
+      /PGRST002/i.test(body) ||
+      (res.status >= 500 && /schema cache/i.test(body));
+    if (isProjectUnavailable) {
       return {
         status: "down",
         latency_ms: Date.now() - t0,
@@ -114,10 +114,10 @@ async function checkSupabase(): Promise<Check> {
         target: alvoDe(url),
       };
     }
-    // 200 (lista vazia por RLS) → conexão OK, mas só se o que voltou FOR do
-    // PostgREST.
+    // 200 (empty list due to RLS) → connection OK, but only if the response
+    // actually came from PostgREST.
     if (res.status === 200) {
-      if (corpoDoPostgrest(corpo)) {
+      if (isPostgrestBody(body)) {
         return { status: "ok", latency_ms: Date.now() - t0, target: alvoDe(url) };
       }
       return {
@@ -132,7 +132,7 @@ async function checkSupabase(): Promise<Check> {
       status: "down",
       latency_ms: Date.now() - t0,
       error: `http_${res.status}`,
-      reason: motivoDoStatusHttp(res.status),
+      reason: reasonForHttpStatus(res.status),
       target: alvoDe(url),
     };
   } catch (e) {
@@ -152,8 +152,8 @@ async function checkRedis(): Promise<Check> {
   const token = env.UPSTASH_REDIS_REST_TOKEN;
 
   /**
-   * A FORMA do valor vem antes da ida à rede, e o motivo é o que quem opera faz
-   * a seguir.
+   * Check the value's FORMAT before making a network request; the reason tells
+   * the operator what to do next.
    */
   const config = validarConfigRedisRest(url, token);
   if (!config.ok) {
@@ -169,8 +169,8 @@ async function checkRedis(): Promise<Check> {
     };
   }
   try {
-    // Protocolo REST do Upstash (compatível com serverless-redis-http): comando no
-    // corpo via POST na raiz. NÃO existe GET /ping — daria 404 no SRH self-host.
+    // Upstash REST protocol (compatible with serverless-redis-http): command in
+    // the body of a POST to the root. No GET /ping — self-hosted SRH would return 404.
     const res = await withTimeout(
       fetch(url, {
         method: "POST",
@@ -184,7 +184,7 @@ async function checkRedis(): Promise<Check> {
         status: "down",
         latency_ms: Date.now() - t0,
         error: `http_${res.status}`,
-        reason: motivoDoStatusHttp(res.status),
+        reason: reasonForHttpStatus(res.status),
         target: alvoDe(url),
       };
     }
@@ -207,8 +207,8 @@ async function checkWaha(): Promise<Check> {
     return { status: "degraded", latency_ms: 0, error: "not_configured", reason: "nao_configurado" };
   }
   try {
-    // /api/sessions valida conectividade E autenticação num tiro só. O WAHA Core não
-    // expõe /api/health (daria 404 mesmo autenticado).
+    // /api/sessions checks connectivity AND authentication together. WAHA Core does not
+    // expose /api/health (it would return 404 even when authenticated).
     const res = await withTimeout(
       fetch(`${base.replace(/\/$/, "")}/api/sessions`, {
         headers: env.WAHA_API_KEY ? { "X-Api-Key": env.WAHA_API_KEY } : {},
@@ -220,7 +220,7 @@ async function checkWaha(): Promise<Check> {
         status: "down",
         latency_ms: Date.now() - t0,
         error: `http_${res.status}`,
-        reason: motivoDoStatusHttp(res.status),
+        reason: reasonForHttpStatus(res.status),
         target: alvoDe(base),
       };
     }
@@ -237,27 +237,27 @@ async function checkWaha(): Promise<Check> {
 }
 
 /**
- * O segredo interno dos crons também abre o modo verboso. Mesmo contrato de
+ * The internal cron secret also enables verbose mode. Same contract as
  * `/api/v1/system/agent`:
  */
-function segredoInternoConfere(req: NextRequest): boolean {
+function matchesInternalSecret(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
-  const fornecido = bearer || (req.headers.get("x-cron-secret")?.trim() ?? "");
-  if (!fornecido) return false;
-  const aceitos = [env.INTERNAL_CRON_SECRET, env.INTERNAL_SECRET].filter(Boolean);
-  return aceitos.some((esperado) => {
-    const a = Buffer.from(fornecido);
-    const b = Buffer.from(esperado);
-    // timingSafeEqual LANÇA se os tamanhos diferirem.
+  const provided = bearer || (req.headers.get("x-cron-secret")?.trim() ?? "");
+  if (!provided) return false;
+  const accepted = [env.INTERNAL_CRON_SECRET, env.INTERNAL_SECRET].filter(Boolean);
+  return accepted.some((expected) => {
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expected);
+    // timingSafeEqual THROWS when the lengths differ.
     return a.length === b.length && timingSafeEqual(a, b);
   });
 }
 
-/** Sem o segredo, o endereço não sai — nem pelo `target`, nem pelo `error`. */
-function semAlvo(check: Check): Check {
-  const { target: _oculto, error, ...resto } = check;
-  return error === undefined ? resto : { ...resto, error: "erro_ao_consultar" };
+/** Without the secret, do not expose the address through either `target` or `error`. */
+function withoutTarget(check: Check): Check {
+  const { target: _hidden, error, ...rest } = check;
+  return error === undefined ? rest : { ...rest, error: "erro_ao_consultar" };
 }
 
 export async function GET(req: NextRequest) {
@@ -267,9 +267,9 @@ export async function GET(req: NextRequest) {
     checkWaha(),
   ]);
 
-  const verboso = req.nextUrl.searchParams.get("verbose") === "1" && segredoInternoConfere(req);
-  const filtrar = verboso ? (c: Check) => c : semAlvo;
-  const checks = { supabase: filtrar(supabase), redis: filtrar(redis), waha: filtrar(waha) };
+  const verbose = req.nextUrl.searchParams.get("verbose") === "1" && matchesInternalSecret(req);
+  const filterCheck = verbose ? (c: Check) => c : withoutTarget;
+  const checks = { supabase: filterCheck(supabase), redis: filterCheck(redis), waha: filterCheck(waha) };
 
   const anyDown = Object.values(checks).some((c) => c.status === "down");
   const anyDegraded = Object.values(checks).some((c) => c.status === "degraded");
@@ -285,8 +285,8 @@ export async function GET(req: NextRequest) {
     {
       data: {
         status,
-        // APP_VERSION é injetada no build da imagem (ARG no Dockerfile) e vale
-        // "1.2.3" numa release, ou o SHA curto fora de tag.
+        // APP_VERSION is injected at image build time (ARG in the Dockerfile):
+        // "1.2.3" for a release, or the short SHA for an untagged build.
         version: process.env.APP_VERSION || "desconhecido",
         timestamp: new Date().toISOString(),
         checks,
