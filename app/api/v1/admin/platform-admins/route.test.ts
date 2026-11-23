@@ -33,7 +33,7 @@ type AuthErrorStub = { message: string; status?: number; code?: string };
 interface Cfg {
   rows?: unknown[];
   rowsError?: { message: string } | null;
-  /** id → usuário do Auth, ou o erro que o GoTrue devolve para aquele id. */
+  /** ID → Auth user, or the GoTrue error for that ID. */
   auth?: Record<string, { email: string } | { error: AuthErrorStub }>;
 }
 
@@ -89,7 +89,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/admin/platform-admins", () => {
-  it("devolve { data: [...] } sem aninhar o envelope dentro de si mesmo", async () => {
+  it("returns { data: [...] } without nesting the envelope inside itself", async () => {
     const { stub } = makeAdminStub({
       rows: [paRow(ADMIN_ID, GRANTER_ID)],
       auth: {
@@ -115,11 +115,11 @@ describe("GET /api/v1/admin/platform-admins", () => {
     });
   });
 
-  it("GoTrue indisponível → 503, não uma lista de admins sem e-mail", async () => {
+  it("GoTrue unavailable → 503, not a list of admins with missing email addresses", async () => {
     const { stub } = makeAdminStub({
       rows: [paRow(ADMIN_ID, null)],
       auth: {
-        // AuthRetryableFetchError: sem status 404 e sem code user_not_found.
+        // AuthRetryableFetchError: no 404 status and no user_not_found code.
         [ADMIN_ID]: { error: { message: "Failed to fetch", status: 504 } },
       },
     });
@@ -134,10 +134,10 @@ describe("GET /api/v1/admin/platform-admins", () => {
     expect(body).not.toHaveProperty("data");
   });
 
-  it("grant órfão (404 user_not_found) mantém a linha com e-mail null", async () => {
+  it("an orphaned grant (404 user_not_found) retains the row with a null email", async () => {
     const { stub } = makeAdminStub({
       rows: [paRow(ADMIN_ID, GRANTER_ID)],
-      // GRANTER_ID ausente do mapa → o dublê responde 404/user_not_found.
+      // GRANTER_ID is missing from the map → the stub returns 404/user_not_found.
       auth: { [ADMIN_ID]: { email: "admin@example.com" } },
     });
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
