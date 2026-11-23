@@ -22,7 +22,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (texto: string) => texto }));
+vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (text: string) => text }));
 
 import { GET } from "./route";
 

@@ -21,7 +21,7 @@ import { pedirSatisfacaoAoEncerrar } from "@/lib/atendimento/satisfacao";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
@@ -31,7 +31,7 @@ interface RouteCtx {
  */
 export type DesfechoDaDevolucao = { ok: true } | { ok: false; motivo: string };
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     ? null
     : assignee !== null && assignee !== user.id && !roleAtLeast(authz.org.role, "manager")
       ? { ok: false, motivo: "conversa_de_outro_atendente" }
-      : await devolverAntesDeFechar({
+      : await returnBeforeClosing({
           supabase,
           conversationId: id,
           organizationId: visible.organization_id,
@@ -144,7 +144,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
  * Performs the return through the shared function and maps its outcome to the
  * response body.
  */
-async function devolverAntesDeFechar(deps: {
+async function returnBeforeClosing(deps: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   conversationId: string;
   organizationId: string;

@@ -90,8 +90,8 @@ beforeEach(() => {
 
 describe("GET /api/v1/conversations/[id]/reply-address", () => {
   it("profile without extras → primary route, has_extras false", async () => {
-    const { cliente } = fakeSupabase({ principal: { phone_number: "+5511999998888" }, extras: [] });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    const { cliente: client } = fakeSupabase({ principal: { phone_number: "+5511999998888" }, extras: [] });
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { GET } = await import("./route");
 
     const response = await GET(makeRequest(), ROUTE_CONTEXT);
@@ -108,17 +108,17 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
 
   it("last inbound @c.us from a number no longer on the profile → primary, without exposing the unlinked number", async () => {
     vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("5521977776666@c.us");
-    const { cliente } = fakeSupabase({
+    const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888" },
       extras: [{ phone_number: "+5515999998888", wa_lid: null }],
     });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { GET } = await import("./route");
 
     const res = await GET(makeRequest(), ROUTE_CONTEXT);
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const body = (await res.json()) as { data: Record<string, unknown> };
 
-    expect(corpo.data).toEqual({
+    expect(body.data).toEqual({
       phone_number: "+5511999998888",
       via: "principal",
       has_extras: true,
@@ -128,17 +128,17 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
 
   it("last inbound @c.us → +digits, via ultima_recebida", async () => {
     vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("5515999998888@c.us");
-    const { cliente } = fakeSupabase({
+    const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888" },
       extras: [{ phone_number: "+5515999998888", wa_lid: null }],
     });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { GET } = await import("./route");
 
     const res = await GET(makeRequest(), ROUTE_CONTEXT);
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const body = (await res.json()) as { data: Record<string, unknown> };
 
-    expect(corpo.data).toEqual({
+    expect(body.data).toEqual({
       phone_number: "+5515999998888",
       via: "ultima_recebida",
       has_extras: true,
@@ -148,47 +148,47 @@ describe("GET /api/v1/conversations/[id]/reply-address", () => {
 
   it("@lid belonging to an extra → the extra's number", async () => {
     vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("777666555444@lid");
-    const { cliente } = fakeSupabase({
+    const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888", wa_lid: "111222333444" },
       extras: [{ phone_number: "+5515988887777", wa_lid: "777666555444" }],
     });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { GET } = await import("./route");
 
     const res = await GET(makeRequest(), ROUTE_CONTEXT);
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const body = (await res.json()) as { data: Record<string, unknown> };
 
-    expect(corpo.data.phone_number).toBe("+5515988887777");
-    expect(corpo.data.via).toBe("ultima_recebida");
+    expect(body.data.phone_number).toBe("+5515988887777");
+    expect(body.data.via).toBe("ultima_recebida");
   });
 
   it("spec 21, D10: same 404 as sibling endpoints, with no phone number in the response", async () => {
     vi.mocked(enderecoDaUltimaRecebida).mockResolvedValue("5511999998888@c.us");
-    const { cliente } = fakeSupabase({
+    const { cliente: client } = fakeSupabase({
       principal: { phone_number: "+5511999998888", is_personal: true },
       extras: [{ phone_number: "+5521977776666", wa_lid: null }],
     });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { GET } = await import("./route");
 
     const res = await GET(makeRequest(), ROUTE_CONTEXT);
-    const corpo = await res.text();
+    const body = await res.text();
 
     expect(res.status).toBe(404);
-    expect(corpo).toContain("not_found");
-    expect(corpo).not.toContain("5511999998888");
-    expect(corpo).not.toContain("5521977776666");
+    expect(body).toContain("not_found");
+    expect(body).not.toContain("5511999998888");
+    expect(body).not.toContain("5521977776666");
   });
 
   it("all queries filter by the session's organization", async () => {
-    const { cliente, filtros } = fakeSupabase({ principal: { phone_number: "+5511999998888" }, extras: [] });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    const { cliente: client, filtros: filters } = fakeSupabase({ principal: { phone_number: "+5511999998888" }, extras: [] });
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { GET } = await import("./route");
 
     await GET(makeRequest(), ROUTE_CONTEXT);
 
-    for (const tabela of ["conversations", "contacts", "contact_phones"]) {
-      expect(filtros).toContainEqual({ tabela, coluna: "organization_id", valor: ORG });
+    for (const table of ["conversations", "contacts", "contact_phones"]) {
+      expect(filters).toContainEqual({ tabela: table, coluna: "organization_id", valor: ORG });
     }
   });
 });

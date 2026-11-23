@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/conversations/[id]/mark-read — zera unread_count_for_assignee. */
+/** POST /api/v1/conversations/[id]/mark-read — resets unread_count_for_assignee. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -12,11 +12,11 @@ import { markConversationReadHandler } from "../../_handler";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -28,7 +28,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (!authz.ok) return authz.response;
 
   try {
-    const conv = await markConversationReadHandler(
+    const conversation = await markConversationReadHandler(
       supabase,
       {
         organization_id: authz.org.orgId,
@@ -38,11 +38,11 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       },
       id,
     );
-    return ok(conv, { requestId });
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, { requestId });
+    return ok(conversation, { requestId });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, { requestId });
     }
-    throw err;
+    throw error;
   }
 }

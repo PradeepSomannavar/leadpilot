@@ -44,8 +44,8 @@ function mockClient(row: Row | null) {
   };
   const client = {
     from: () => base,
-    rpc: async (nome: string) => {
-      state.rpc.push(nome);
+    rpc: async (name: string) => {
+      state.rpc.push(name);
       return { data: null, error: null };
     },
   };

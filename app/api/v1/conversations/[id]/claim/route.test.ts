@@ -92,16 +92,16 @@ function fakeClient(state: State) {
         }
         return { data: rows().find(matches) ?? null, error: null };
       },
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) =>
-        Promise.resolve({ data: rows().filter(matches), error: null }).then(comOk, comErro),
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows().filter(matches), error: null }).then(onSuccess, onError),
     };
     return q;
   }
   return {
     from: builder,
-    rpc: async (nome: string, params: Row) => {
-      state.rpcs.push({ nome, params });
-      if (nome === "fn_conversation_assign") {
+    rpc: async (name: string, params: Row) => {
+      state.rpcs.push({ nome: name, params });
+      if (name === "fn_conversation_assign") {
         return {
           data: [
             {

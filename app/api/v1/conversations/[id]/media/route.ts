@@ -100,11 +100,11 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
 
   const storagePath = `${activeOrg.orgId}/${conversationId}/out-${randomUUID()}.${extFromMime(finalMime)}`;
   const admin = createAdminClient();
-  const { error: upErr } = await admin.storage
+  const { error: uploadError } = await admin.storage
     .from("whatsapp-media")
     .upload(storagePath, buffer, { contentType: finalMime, upsert: false });
-  if (upErr) {
-    console.error("[conversations.media] upload failed", upErr.message);
+  if (uploadError) {
+    console.error("[conversations.media] upload failed", uploadError.message);
     return fail("internal_error", t("Error uploading the file."), 500, { requestId });
   }
 
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
       storage_path: storagePath,
       // The filename chosen by the user (#4457). The path above is intentionally random;
       media_filename: nomeDeArquivoLimpo(file.name),
-      // O mime e o tamanho do arquivo QUE FOI GUARDADO, não os que chegaram.
+      // The mime and size of the file that WAS STORED, not the ones that arrived.
       media_mime: finalMime,
       media_size_bytes: buffer.length,
       kind: verdict.kind,

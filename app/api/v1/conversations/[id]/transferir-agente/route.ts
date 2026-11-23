@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/conversations/[id]/transferir-agente — passa a conversa de um
- * agente de IA para outro, no MESMO número (#3770).
+ * POST /api/v1/conversations/[id]/transferir-agente — moves the conversation from
+ * one AI agent to another, on the SAME number (#3770).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,22 +21,22 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Só o destino vem do corpo. O motivo é FIXO: quem chama esta rota é uma
-// pessoa (`pedido_do_operador`);
-const corpoSchema = z
+// Only the destination comes from the body. The reason is FIXED: whoever calls
+// this route is a person (`pedido_do_operador`);
+const bodySchema = z
   .object({
     agente_id: z.string().uuid(),
   })
   .strict();
 
-/** Recusa da ação → status HTTP. Recusa não é falha: cada uma tem o seu. */
-const STATUS_DA_RECUSA: Record<CodigoDeRecusaDaTransferencia, number> = {
+/** Action refusal → HTTP status. A refusal is not a failure: each one has its own. */
+const REFUSAL_STATUS: Record<CodigoDeRecusaDaTransferencia, number> = {
   conversa_nao_encontrada: 404,
   agente_inexistente: 422,
   sem_roteador: 409,
@@ -48,16 +48,16 @@ const STATUS_DA_RECUSA: Record<CodigoDeRecusaDaTransferencia, number> = {
   ja_esta_no_agente: 409,
 };
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  // Autorização ANTES de validar o id: quem não pode transferir recebe 403, e
-  // não descobre nada pelo formato do id.
+  // Authorization BEFORE validating the id: whoever cannot transfer gets 403,
+  // and learns nothing from the id's shape.
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
   const { id } = await ctx.params;
@@ -65,9 +65,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
-  let corpo: z.infer<typeof corpoSchema>;
+  let body: z.infer<typeof bodySchema>;
   try {
-    corpo = corpoSchema.parse(await req.json());
+    body = bodySchema.parse(await req.json());
   } catch {
     return fail(
       "invalid_request",
@@ -79,32 +79,32 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Client do REQUEST, nunca admin: quem não enxerga a conversa não a transfere.
-  const { data: conversa, error: convErr } = await supabase
+  // The REQUEST client, never admin: whoever cannot see the conversation cannot transfer it.
+  const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", conversationError.message, 500, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  let resultado;
+  let result;
   try {
-    resultado = await transferirAgenteDaConversa(getRequestPool(), {
+    result = await transferirAgenteDaConversa(getRequestPool(), {
       organizationId: org.orgId,
       conversationId: id,
-      agenteDestinoId: corpo.agente_id,
+      agenteDestinoId: body.agente_id,
       motivo: "pedido_do_operador",
       solicitadoPor: user.id,
     });
-  } catch (err) {
-    if (err instanceof TransferenciaDeAgenteRecusada) {
-      const status = STATUS_DA_RECUSA[err.codigo];
-      return fail(err.codigo, t(err.message), status, { requestId });
+  } catch (error) {
+    if (error instanceof TransferenciaDeAgenteRecusada) {
+      const status = REFUSAL_STATUS[error.codigo];
+      return fail(error.codigo, t(error.message), status, { requestId });
     }
-    // `getRequestPool` sem SUPABASE_DB_URL é instalação sem caminho para o
-    // banco do motor:
+    // `getRequestPool` without SUPABASE_DB_URL is an installation with no path to
+    // the engine database:
     if (process.env.SUPABASE_DB_URL === undefined || process.env.SUPABASE_DB_URL === "") {
       return fail(
         "unavailable",
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         { requestId },
       );
     }
-    throw err;
+    throw error;
   }
 
   await audit({
@@ -124,19 +124,19 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceId: id,
     requestId,
     metadata: {
-      agente_anterior_id: resultado.agenteAnteriorId,
-      agente_id: resultado.agenteDestinoId,
+      agente_anterior_id: result.agenteAnteriorId,
+      agente_id: result.agenteDestinoId,
       motivo: "pedido_do_operador",
-      router_id: resultado.routerId,
+      router_id: result.routerId,
     },
   });
 
   return ok(
     {
-      agente_anterior_id: resultado.agenteAnteriorId,
-      agente_id: resultado.agenteDestinoId,
-      intent_name: resultado.intentName,
-      router_id: resultado.routerId,
+      agente_anterior_id: result.agenteAnteriorId,
+      agente_id: result.agenteDestinoId,
+      intent_name: result.intentName,
+      router_id: result.routerId,
     },
     { requestId },
   );

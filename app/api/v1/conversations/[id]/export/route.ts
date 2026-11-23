@@ -143,8 +143,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
     channel: (conversation.channel as string | null) ?? null,
     status: (conversation.status as string | null) ?? null,
     created_at: (conversation.created_at as string | null) ?? null,
-    contato: (contact.data as ConversaParaPdf["contato"]) ?? null,
-  };
+    contato: (contact.data as ConversaParaPdf["contato"]) ?? null,  };
 
   const pdf = await montarPdfDaConversa(supabase, authz.org.orgId, conversationForPdf, messages, {
     t,

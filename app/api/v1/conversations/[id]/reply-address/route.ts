@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   };
   const provider = conversation.channel_sessions?.provider ?? null;
 
-  let principal: { phone_number: string | null; lid: string | null } = { phone_number: null, lid: null };
+  let primary: { phone_number: string | null; lid: string | null } = { phone_number: null, lid: null };
   let extras: Array<{ phone_number: string; wa_lid: string | null }> = [];
   if (conversation.contact_id) {
     const { data: contactProfile, error: profileError } = await supabase
@@ -71,7 +71,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
       return fail("not_found", "Conversation not found.", 404, { requestId });
     }
     if (contactProfile) {
-      principal = { phone_number: contactProfile.phone_number ?? null, lid: contactProfile.wa_lid ?? null };
+      primary = { phone_number: contactProfile.phone_number ?? null, lid: contactProfile.wa_lid ?? null };
     }
     const { data: extraRows, error: extrasError } = await supabase
       .from("contact_phones")
@@ -94,7 +94,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
     contactId: conversation.contact_id,
   });
 
-  let phoneNumber = principal.phone_number;
+  let phoneNumber = primary.phone_number;
   let via: Via = "principal";
 
   const match = chat ? CHAT_INDIVIDUAL.exec(chat) : null;
@@ -104,7 +104,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
       // Only use a number still on the profile: after "Make primary", a
       // merge, or removal of an extra, the last message may have come from a number that …
       const matchingPhone = mesmoTelefoneNaLista(
-        [principal.phone_number, ...extras.map((e) => e.phone_number)],
+        [primary.phone_number, ...extras.map((e) => e.phone_number)],
         `+${digits}`,
       );
       if (matchingPhone) {
@@ -117,8 +117,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
       if (matchingExtra) {
         phoneNumber = matchingExtra.phone_number;
         via = "ultima_recebida";
-      } else if (principal.lid === digits && principal.phone_number) {
-        phoneNumber = principal.phone_number;
+      } else if (primary.lid === digits && primary.phone_number) {
+        phoneNumber = primary.phone_number;
         via = "ultima_recebida";
       }
     }

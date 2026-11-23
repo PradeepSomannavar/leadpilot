@@ -13,11 +13,11 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -34,17 +34,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   let input;
   try {
     input = await validateRequest(claimConversationSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
-  const { conversation: conv, error } = await assumirConversaComEfeitos(supabase, {
+  const { conversation, error } = await assumirConversaComEfeitos(supabase, {
     organizationId: authz.org.orgId,
     conversationId: id,
     actor: { type: "user", id: user.id, role: authz.org.role },
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     expectedAssignee: input.expected_assignee,
   });
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!conv) return fail("state_conflict", t("Another agent already took it."), 409, { requestId });
+  if (!conversation) return fail("state_conflict", t("Another agent already took it."), 409, { requestId });
 
-  return ok(conv, { requestId });
+  return ok(conversation, { requestId });
 }

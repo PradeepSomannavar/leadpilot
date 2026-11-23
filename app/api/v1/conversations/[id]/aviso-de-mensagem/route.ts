@@ -21,11 +21,11 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-interface RouteParams {
+interface RouteParameters {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function GET(_req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const requestId = randomUUID();
   // viewer+: every member receives real-time messages, so every member must
   // be able to check whether to notify them.
@@ -59,11 +59,11 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     const session = conversation.channel_sessions;
     const channel = channelBrand(Array.isArray(session) ? session[0] : session);
     return ok({ avisar: notify, conteudo: mode, canal: channel }, { requestId });
-  } catch (err) {
+  } catch (error) {
     logger.error("[aviso-de-mensagem] leitura falhou", {
       conversation_id: id,
       organization_id: org.orgId,
-      error: err instanceof Error ? err.message : String(err),
+      error: error instanceof Error ? error.message : String(error),
       requestId,
     });
     return fail("internal_error", t("Couldn't decide the message's notification."), 500, { requestId });

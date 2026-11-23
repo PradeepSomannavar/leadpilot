@@ -23,7 +23,7 @@ const { validateBearerToken } = await import("@/lib/mcp/auth");
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CONV_ID = "33333333-3333-4333-8333-333333333333";
-const CAMINHO = `/api/v1/conversations/${CONV_ID}/media`;
+const PATH = `/api/v1/conversations/${CONV_ID}/media`;
 
 /** Fake client: the conversation is missing, so the route returns 404 if it passes the limit. */
 function clientWithoutConversation() {
@@ -36,7 +36,7 @@ let admin: ReturnType<typeof clientSemConversa>;
 let session: ReturnType<typeof clientWithoutConversation>;
 
 function postReq(headers?: HeadersInit): NextRequest {
-  return new NextRequest(`http://localhost${CAMINHO}`, { method: "POST", headers });
+  return new NextRequest(`http://localhost${PATH}`, { method: "POST", headers });
 }
 const ctx = { params: Promise.resolve({ id: CONV_ID }) };
 
@@ -61,7 +61,7 @@ beforeEach(() => {
 
 describe("POST /api/v1/conversations/[id]/media — Bearer write limit", () => {
   it("is in PUBLIC_PATHS: Bearer reaches the handler and this is the only limit", () => {
-    expect(isPublicPath(CAMINHO)).toBe(true);
+    expect(isPublicPath(PATH)).toBe(true);
   });
 
   it("returns 429 with Retry-After above the token limit without querying the conversation", async () => {

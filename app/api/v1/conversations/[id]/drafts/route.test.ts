@@ -81,12 +81,12 @@ function fakeClient(conversations: Row[]) {
       },
       // The TERMINAL receipt is written by a directly awaited UPDATE without
       // `maybeSingle`: `then` applies the patch to the matching row.
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) => {
         if (patch) {
           for (const row of rows().filter(matches)) Object.assign(row, patch);
           patch = null;
         }
-        return Promise.resolve({ data: null, error: null }).then(comOk, comErro);
+        return Promise.resolve({ data: null, error: null }).then(onSuccess, onError);
       },
     };
     return q;

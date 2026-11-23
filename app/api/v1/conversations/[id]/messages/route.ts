@@ -29,9 +29,9 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
 
   const {
     data: { user },
-    error: authErr,
+    error: authError,
   } = await supabase.auth.getUser();
-  if (authErr || !user) {
+  if (authError || !user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
 
