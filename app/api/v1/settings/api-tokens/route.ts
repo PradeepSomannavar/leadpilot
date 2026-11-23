@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/settings/api-tokens — list tokens for the active org (no plaintext).
- * POST /api/v1/settings/api-tokens — create token. Plaintext returned UMA VEZ.
+ * POST /api/v1/settings/api-tokens — create token. Plaintext is returned ONCE.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

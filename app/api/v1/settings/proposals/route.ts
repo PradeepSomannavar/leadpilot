@@ -40,7 +40,7 @@ export async function GET(): Promise<Response> {
   const { data } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
   const savedProposals = (data?.settings as Record<string, unknown> | null)?.proposals as Record<string, unknown> | null;
   // N2 — the `followup_dias` default also applies to organizations that saved
-  // the object BEFORE the setting existed (the `??` below would only cover `proposals` …
+  // the object BEFORE the setting existed (the `??` below would only cover `proposals` itself).
   const proposals = {
     followup_dias: 3,
     avisar_no_whatsapp: true,
@@ -68,7 +68,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const { data: existingValue } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
   const existingSettings = (existingValue?.settings as Record<string, unknown> | null) ?? {};
   // N2 — shallow merge into stored `proposals` rather than replacing it blindly:
-  // the old UI still sends only its usual 3 fields;
+  // the old UI still sends only its usual three fields.
   const currentProposals = (existingSettings.proposals as Record<string, unknown> | null) ?? {};
   const mergedSettings = { ...existingSettings, proposals: { ...currentProposals, ...parsed.data } };
 

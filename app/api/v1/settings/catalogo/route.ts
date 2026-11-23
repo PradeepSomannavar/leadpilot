@@ -1,6 +1,6 @@
 /**
  * PATCH /api/v1/settings/catalogo — toggles the organization's AI catalog
- * presentation (`settings.catalogo.apresentacao`) and the field …
+ * presentation (`settings.catalogo.apresentacao`) and its capacity field.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
