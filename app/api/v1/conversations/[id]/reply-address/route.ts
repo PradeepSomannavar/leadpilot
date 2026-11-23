@@ -1,4 +1,4 @@
-/** GET /api/v1/conversations/[id]/reply-address — para qual número a resposta sai (Spec 31, B4). */
+/** GET /api/v1/conversations/[id]/reply-address — which number replies are sent from (Spec 31, B4). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -11,15 +11,15 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-type Context = { params: Promise<{ id: string }> };
+type RouteContext = { params: Promise<{ id: string }> };
 
 type Via = "ultima_recebida" | "principal";
 
-/** `<digitos>@c.us`, `<digitos>@s.whatsapp.net` ou `<digitos>@lid`: o que o helper devolve. */
+/** `<digits>@c.us`, `<digits>@s.whatsapp.net` or `<digits>@lid`: what the helper returns. */
 const CHAT_INDIVIDUAL = /^([0-9]+)@(c\.us|s\.whatsapp\.net|lid)$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
+export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
@@ -33,91 +33,91 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
 
   const supabase = await createClient();
 
-  const { data: bruta, error: errConversa } = await supabase
+  const { data: rawConversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id, contact_id, is_group, channel_sessions:channel_session_id(provider)")
     .eq("organization_id", organizationId)
     .eq("id", id)
     .maybeSingle();
-  if (errConversa) {
+  if (conversationError) {
     return fail("internal_error", "Couldn't read the conversation.", 500, { requestId });
   }
-  if (!bruta) {
+  if (!rawConversation) {
     return fail("not_found", "Conversation not found.", 404, { requestId });
   }
 
-  const conversa = bruta as unknown as {
+  const conversation = rawConversation as unknown as {
     id: string;
     contact_id: string | null;
     is_group: boolean | null;
     channel_sessions: { provider: string } | null;
   };
-  const provider = conversa.channel_sessions?.provider ?? null;
+  const provider = conversation.channel_sessions?.provider ?? null;
 
   let principal: { phone_number: string | null; lid: string | null } = { phone_number: null, lid: null };
   let extras: Array<{ phone_number: string; wa_lid: string | null }> = [];
-  if (conversa.contact_id) {
-    const { data: ficha, error: errFicha } = await supabase
+  if (conversation.contact_id) {
+    const { data: contactProfile, error: profileError } = await supabase
       .from("contacts")
       .select("phone_number, wa_lid, is_personal")
       .eq("organization_id", organizationId)
-      .eq("id", conversa.contact_id)
+      .eq("id", conversation.contact_id)
       .maybeSingle();
-    if (errFicha) {
+    if (profileError) {
       return fail("internal_error", "Couldn't read the profile.", 500, { requestId });
     }
-    // Mesma resposta das portas irmãs da conversa (spec 21, D10).
-    if (ehContatoPessoal(ficha)) {
+    // Same response as the sibling conversation endpoints (spec 21, D10).
+    if (ehContatoPessoal(contactProfile)) {
       return fail("not_found", "Conversation not found.", 404, { requestId });
     }
-    if (ficha) {
-      principal = { phone_number: ficha.phone_number ?? null, lid: ficha.wa_lid ?? null };
+    if (contactProfile) {
+      principal = { phone_number: contactProfile.phone_number ?? null, lid: contactProfile.wa_lid ?? null };
     }
-    const { data: linhas, error: errExtras } = await supabase
+    const { data: extraRows, error: extrasError } = await supabase
       .from("contact_phones")
       .select("phone_number, wa_lid")
       .eq("organization_id", organizationId)
-      .eq("contact_id", conversa.contact_id);
-    if (errExtras) {
+      .eq("contact_id", conversation.contact_id);
+    if (extrasError) {
       return fail("internal_error", "Couldn't read the profile's phone numbers.", 500, { requestId });
     }
-    extras = (linhas ?? []) as Array<{ phone_number: string; wa_lid: string | null }>;
+    extras = (extraRows ?? []) as Array<{ phone_number: string; wa_lid: string | null }>;
   }
   const hasExtras = extras.length > 0;
 
-  // Sem extra (ou grupo, ou outro canal) o helper devolve null e a resposta é a de sempre.
+  // Without an extra (or for a group or another channel), the helper returns null and the usual response applies.
   const chat = await enderecoDaUltimaRecebida(supabase, {
     provider,
-    isGroup: conversa.is_group,
+    isGroup: conversation.is_group,
     organizationId,
-    conversationId: conversa.id,
-    contactId: conversa.contact_id,
+    conversationId: conversation.id,
+    contactId: conversation.contact_id,
   });
 
   let phoneNumber = principal.phone_number;
   let via: Via = "principal";
 
-  const casado = chat ? CHAT_INDIVIDUAL.exec(chat) : null;
-  if (casado) {
-    const digitos = casado[1];
-    if (casado[2] !== "lid") {
-      // Só vale o número que a ficha AINDA tem: logo depois de "Tornar principal", de uma
-      // fusão ou da remoção de um extra, a última mensagem pode ter vindo de um número que já …
-      const dono = mesmoTelefoneNaLista(
+  const match = chat ? CHAT_INDIVIDUAL.exec(chat) : null;
+  if (match) {
+    const digits = match[1];
+    if (match[2] !== "lid") {
+      // Only use a number still on the profile: after "Make primary", a
+      // merge, or removal of an extra, the last message may have come from a number that …
+      const matchingPhone = mesmoTelefoneNaLista(
         [principal.phone_number, ...extras.map((e) => e.phone_number)],
-        `+${digitos}`,
+        `+${digits}`,
       );
-      if (dono) {
-        phoneNumber = dono;
+      if (matchingPhone) {
+        phoneNumber = matchingPhone;
         via = "ultima_recebida";
       }
     } else {
-      // `@lid`: o número é o do extra com esse identificador, ou o principal da ficha.
-      const doExtra = extras.find((e) => e.wa_lid === digitos);
-      if (doExtra) {
-        phoneNumber = doExtra.phone_number;
+      // `@lid`: use the number for this identifier from an extra, or the profile's primary number.
+      const matchingExtra = extras.find((extra) => extra.wa_lid === digits);
+      if (matchingExtra) {
+        phoneNumber = matchingExtra.phone_number;
         via = "ultima_recebida";
-      } else if (principal.lid === digitos && principal.phone_number) {
+      } else if (principal.lid === digits && principal.phone_number) {
         phoneNumber = principal.phone_number;
         via = "ultima_recebida";
       }
