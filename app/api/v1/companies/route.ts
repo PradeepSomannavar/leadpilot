@@ -19,8 +19,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const authz = await requireRole("viewer", { requestId, resource: "companies" });
   if (!authz.ok) return authz.response;
 
@@ -38,8 +38,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("agent", { requestId, resource: "companies" });
