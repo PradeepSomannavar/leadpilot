@@ -1,6 +1,6 @@
 /**
- * GET/PUT /api/v1/agenda/aviso — a configuração do aviso de agendamento no
- * WhatsApp do dono (migration 0753).
+ * GET/PUT /api/v1/agenda/aviso — the owner's appointment notification
+ * configuration on WhatsApp (migration 0753).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -21,13 +21,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const RECURSO = "config_aviso_de_agendamento";
+const RESOURCE = "config_aviso_de_agendamento";
 
 /**
- * Com `usa_numero_do_aviso_de_caso`, conexão e número não são enviados (e são
- * ignorados pelo RPC);
+ * When `usa_numero_do_aviso_de_caso` is enabled, connection and number are
+ * not sent (and are ignored by the RPC);
  */
-const corpo = z
+const body = z
   .object({
     usa_numero_do_aviso_de_caso: z.boolean(),
     channel_session_id: z.string().uuid().nullable().optional(),
@@ -37,7 +37,7 @@ const corpo = z
       .regex(/^\+[1-9][0-9]{7,14}$/)
       .nullable()
       .optional(),
-    /** Um grupo da mesma conexão, destino EXTRA; `null` tira o grupo. */
+    /** A group from the same connection, an ADDITIONAL destination; `null` removes it. */
     grupo: z
       .string()
       .trim()
@@ -46,11 +46,11 @@ const corpo = z
       .optional(),
     ligado: z.boolean(),
     /**
-     * Também lembrar antes de cada horário (migration 9326). Ausente = não
-     * mexe na escolha salva — o formulário antigo continua valendo.
+     * Also send a reminder before each appointment (migration 9326). Missing =
+     * keep the saved setting unchanged — the old form remains compatible.
      */
     lembrar_antes: z.boolean().optional(),
-    /** `true` = "eu sei que este número é um cliente meu, e quero mesmo assim". */
+    /** `true` = "I know this number belongs to my customer, and I still want to proceed." */
     confirma_contato: z.boolean().optional(),
   })
   .strict()
@@ -58,8 +58,8 @@ const corpo = z
     message: "channel_session_id and phone are required without the case notification number",
   });
 
-/** O que cada exceção do RPC vira no wire. Os nomes são contrato da 0753. */
-const RECUSAS_DO_RPC = {
+/** How each RPC exception maps to the wire format. Names are part of the 0753 contract. */
+const RPC_REJECTIONS = {
   aviso_de_agendamento_forbidden: {
     code: "forbidden_role",
     status: 403 as const,
@@ -111,7 +111,7 @@ const RECUSAS_DO_RPC = {
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const authz = await requireRole("admin", { requestId, resource: RECURSO });
+  const authz = await requireRole("admin", { requestId, resource: RESOURCE });
   if (!authz.ok) return authz.response;
 
   const db = await createClient();
@@ -119,15 +119,14 @@ export async function GET(_req: NextRequest): Promise<Response> {
 }
 
 export async function PUT(req: NextRequest): Promise<Response> {
-  // PRIMEIRO passo: acompanhamento somente-leitura não muda para onde vão os
-  // avisos do cliente.
+  // FIRST step: read-only support cannot change where customer notifications go.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const authz = await requireRole("admin", { requestId, resource: RECURSO });
+  const authz = await requireRole("admin", { requestId, resource: RESOURCE });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -135,43 +134,44 @@ export async function PUT(req: NextRequest): Promise<Response> {
   } catch {
     return fail("invalid_request", t("Invalid body."), 400, { requestId });
   }
-  const parsed = corpo.safeParse(bruto);
+  const parsed = body.safeParse(bruto);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
-  const dados = parsed.data;
+  const requestData = parsed.data;
 
-  // Client de SESSÃO: o RPC lê `auth.uid()` para saber quem escreve.
+  // SESSION client: the RPC reads `auth.uid()` to identify the writer.
   const db = await createClient();
 
-  // O RPC confere só o formato do grupo; que ele é desta conexão, só o canal
-  // sabe — a mesma lista que a tela mostra (`lib/agenda/grupo-do-aviso-de-agendamento.ts`).
-  if (dados.grupo) {
-    const antes = await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId);
-    const conexao = dados.usa_numero_do_aviso_de_caso
-      ? (antes.aviso_de_caso?.channel_session_id ?? null)
-      : (dados.channel_session_id ?? null);
-    const conferencia = await confereGrupoDaConexao(criarDepsDeGrupos(createAdminClient()), {
+  // The RPC checks only the group's format. Only the channel can verify that
+  // it belongs to this connection — using the same list shown by the screen
+  // (`lib/agenda/grupo-do-aviso-de-agendamento.ts`).
+  if (requestData.grupo) {
+    const before = await lerEstadoDaTelaDoAvisoDeAgendamento(db, authz.org.orgId);
+    const connection = requestData.usa_numero_do_aviso_de_caso
+      ? (before.aviso_de_caso?.channel_session_id ?? null)
+      : (requestData.channel_session_id ?? null);
+    const verification = await confereGrupoDaConexao(criarDepsDeGrupos(createAdminClient()), {
       organizationId: authz.org.orgId,
-      channelSessionId: conexao,
-      grupo: dados.grupo,
-      grupoAtual: antes.config?.grupo ?? null,
-      // A conexão EFETIVA de quando o grupo foi salvo: com o número do aviso
-      // de caso, é a conexão dele, não a coluna (que fica nula).
-      conexaoAtual: antes.config
-        ? antes.config.usa_numero_do_aviso_de_caso
-          ? (antes.aviso_de_caso?.channel_session_id ?? null)
-          : antes.config.channel_session_id
+      channelSessionId: connection,
+      grupo: requestData.grupo,
+      grupoAtual: before.config?.grupo ?? null,
+      // The EFFECTIVE connection used when the group was saved: when using the
+      // case-notification number, it is that connection, not this null column.
+      conexaoAtual: before.config
+        ? before.config.usa_numero_do_aviso_de_caso
+          ? (before.aviso_de_caso?.channel_session_id ?? null)
+          : before.config.channel_session_id
         : null,
     });
-    if (conferencia === "fora_da_conexao") {
-      const recusa = RECUSAS_DO_RPC.aviso_de_agendamento_grupo_invalido;
+    if (verification === "fora_da_conexao") {
+      const recusa = RPC_REJECTIONS.aviso_de_agendamento_grupo_invalido;
       return fail(recusa.code, t(recusa.frase), recusa.status, { requestId });
     }
-    if (conferencia === "sem_resposta") {
+    if (verification === "sem_resposta") {
       return fail(
         "channel_unavailable",
         t("This connection's WhatsApp didn't respond, and the group couldn't be checked. Try again."),
@@ -184,61 +184,61 @@ export async function PUT(req: NextRequest): Promise<Response> {
     "fn_definir_aviso_de_agendamento" as never,
     {
       p_org: authz.org.orgId,
-      p_usa_numero_do_aviso_de_caso: dados.usa_numero_do_aviso_de_caso,
-      p_channel: dados.usa_numero_do_aviso_de_caso ? null : (dados.channel_session_id ?? null),
-      p_telefone: dados.usa_numero_do_aviso_de_caso ? null : (dados.telefone ?? null),
-      p_ligado: dados.ligado,
-      p_confirma_contato: dados.confirma_contato ?? false,
-      p_grupo: dados.grupo ?? null,
+      p_usa_numero_do_aviso_de_caso: requestData.usa_numero_do_aviso_de_caso,
+      p_channel: requestData.usa_numero_do_aviso_de_caso ? null : (requestData.channel_session_id ?? null),
+      p_telefone: requestData.usa_numero_do_aviso_de_caso ? null : (requestData.telefone ?? null),
+      p_ligado: requestData.ligado,
+      p_confirma_contato: requestData.confirma_contato ?? false,
+      p_grupo: requestData.grupo ?? null,
     } as never,
   );
 
   if (error) {
-    const recusa = Object.entries(RECUSAS_DO_RPC).find(([nome]) => (error.message ?? "").includes(nome))?.[1];
+    const recusa = Object.entries(RPC_REJECTIONS).find(([name]) => (error.message ?? "").includes(name))?.[1];
     if (recusa) return fail(recusa.code, t(recusa.frase), recusa.status, { requestId });
     return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
   }
 
   limparCacheDoNumeroInterno();
-  const resultado = (data ?? {}) as { trocou_numero?: boolean; antes_ligado?: boolean };
+  const result = (data ?? {}) as { trocou_numero?: boolean; antes_ligado?: boolean };
 
-  // O lembrete antes do horário é uma segunda porta (9326), depois da primeira:
-  // a linha de configuração já existe aqui.
-  let antesLembrava: boolean | null = null;
-  if (dados.lembrar_antes !== undefined) {
-    const lembrete = await db.rpc(
+  // The pre-appointment reminder is a second setting (9326), applied after the
+  // first: the configuration row already exists here.
+  let previouslyReminded: boolean | null = null;
+  if (requestData.lembrar_antes !== undefined) {
+    const reminder = await db.rpc(
       "fn_definir_lembrete_do_aviso_de_agendamento" as never,
-      { p_org: authz.org.orgId, p_lembrar: dados.lembrar_antes } as never,
+      { p_org: authz.org.orgId, p_lembrar: requestData.lembrar_antes } as never,
     );
-    if (lembrete.error) {
-      const recusa = Object.entries(RECUSAS_DO_RPC).find(([nome]) =>
-        (lembrete.error?.message ?? "").includes(nome),
+    if (reminder.error) {
+      const recusa = Object.entries(RPC_REJECTIONS).find(([name]) =>
+        (reminder.error?.message ?? "").includes(name),
       )?.[1];
       if (recusa) return fail(recusa.code, t(recusa.frase), recusa.status, { requestId });
       return fail("internal_error", t("We couldn't save the alert."), 500, { requestId });
     }
-    antesLembrava = Boolean(lembrete.data);
+    previouslyReminded = Boolean(reminder.data);
   }
 
-  // O número entra MASCARADO: `api_audit_log` é append-only e a cascata de
-  // LGPD não o alcança.
+  // Store the number MASKED: `api_audit_log` is append-only and is not covered
+  // by the LGPD cascade.
   void audit({
     action: "agenda.aviso_whatsapp_configurado",
     organizationId: authz.org.orgId,
     actorUserId: authz.user.id,
-    resourceType: RECURSO,
+    resourceType: RESOURCE,
     resourceId: authz.org.orgId,
     metadata: {
-      usa_numero_do_aviso_de_caso: dados.usa_numero_do_aviso_de_caso,
-      destino_mascarado: dados.usa_numero_do_aviso_de_caso || !dados.telefone ? null : mascara(dados.telefone),
-      canal: dados.usa_numero_do_aviso_de_caso ? null : (dados.channel_session_id ?? null),
-      trocou_numero: Boolean(resultado.trocou_numero),
-      antes_ligado: Boolean(resultado.antes_ligado),
-      depois_ligado: dados.ligado,
-      confirmou_contato: dados.confirma_contato ?? false,
-      com_grupo: Boolean(dados.grupo),
-      ...(dados.lembrar_antes !== undefined
-        ? { antes_lembrava: antesLembrava, depois_lembra: dados.lembrar_antes }
+      usa_numero_do_aviso_de_caso: requestData.usa_numero_do_aviso_de_caso,
+      destino_mascarado: requestData.usa_numero_do_aviso_de_caso || !requestData.telefone ? null : mascara(requestData.telefone),
+      canal: requestData.usa_numero_do_aviso_de_caso ? null : (requestData.channel_session_id ?? null),
+      trocou_numero: Boolean(result.trocou_numero),
+      antes_ligado: Boolean(result.antes_ligado),
+      depois_ligado: requestData.ligado,
+      confirmou_contato: requestData.confirma_contato ?? false,
+      com_grupo: Boolean(requestData.grupo),
+      ...(requestData.lembrar_antes !== undefined
+        ? { antes_lembrava: previouslyReminded, depois_lembra: requestData.lembrar_antes }
         : {}),
     },
   });
