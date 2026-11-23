@@ -1,6 +1,6 @@
 "use server";
 
-/** GRAVAR A ESCOLHA DA CAMADA "DATAS DOS NEGÓCIOS" (#4436, item 1). */
+/** SAVE THE "DEAL DATES" LAYER PREFERENCE (#4436, item 1). */
 import { invalidarUsuario } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { CHAVE_DA_CAMADA, type EscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
@@ -10,8 +10,8 @@ import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es) — a mesma régua das outras
- * actions de configuração.
+ * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
+ * settings actions.
  */
 export type ErroDaEscolhaDaCamada = "sessao" | "somente_leitura" | "validacao" | "falha";
 
@@ -33,8 +33,8 @@ export async function definirCamadaDatasDosNegocios(
   const { error } = await supabase.auth.updateUser({
     data: { [CHAVE_DA_CAMADA]: parsed.data },
   });
-  // #3696: o `getUser` vai para o cache curto; outra aba (ou o próximo render do
-  // RSC da Agenda) leria o metadata velho e a camada voltaria desligada.
+  // #3696: `getUser` is briefly cached; another tab (or the next render of the
+  // Calendar RSC) would read stale metadata and turn the layer off again.
   invalidarUsuario(user.id);
   if (error) {
     logger.error("[camada-datas] updateUser falhou", {
@@ -44,7 +44,7 @@ export async function definirCamadaDatasDosNegocios(
     return { ok: false, erro: "falha" };
   }
 
-  // Sem `revalidatePath`: a Agenda é `force-dynamic` e o próximo carregamento lê
-  // o metadata invalidado acima. Não há página cacheada com esta escolha dentro.
+  // No `revalidatePath`: Calendar is `force-dynamic`, and the next load reads the
+  // metadata invalidated above. No cached page contains this preference.
   return { ok: true, escolha: parsed.data };
 }

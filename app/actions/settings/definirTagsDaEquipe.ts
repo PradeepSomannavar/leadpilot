@@ -1,6 +1,6 @@
 "use server";
 
-/** GRAVA A LISTA DE ETIQUETAS DE CONTATO DA EQUIPE (#3534). */
+/** SAVES THE TEAM CONTACT TAG LIST (#3534). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -12,7 +12,7 @@ import { supportWriteError } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Teto da lista — o mesmo da lista interna. */
+/** List cap — the same as for the internal list. */
 const MAX_TAGS = 50;
 
 const entradaSchema = z.object({
@@ -44,12 +44,12 @@ export async function definirTagsDaEquipe(
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  // Mesmo piso da tela de Tags.
+  // Same minimum as the Tags screen.
   if (ROLE_RANK[org.role] < ROLE_RANK.manager) return { ok: false, error: "forbidden_role" };
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-  // Normaliza na escrita pela MESMA régua do banco: duplicata e caixa mista não
-  // entram, e a lista lida bate byte a byte com a lista gravada.
+  // Normalize on write using the SAME rule as the database: no duplicates or mixed
+  // case, and the list read back matches the saved list byte for byte.
   const tags = normalizarTags(entrada.data.tags);
 
   const admin = createAdminClient();
@@ -91,8 +91,8 @@ export async function definirTagsDaEquipe(
     metadata: { tags, quantidade: tags.length },
   });
 
-  // A tela lê a lista do settings no render do servidor: sem revalidar, a
-  // mudança só apareceria no próximo recarregamento completo.
+  // The screen reads the list from settings during server render: without revalidation,
+  // the change would only appear on the next full reload.
   revalidatePath("/app/settings/tags");
   return { ok: true, tags };
 }

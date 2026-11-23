@@ -1,6 +1,6 @@
 "use server";
 
-/** Liga e desliga "Enviar vendas pelo canal da conversa" (doc 76, PR #1819). */
+/** Toggles "Send sales through the conversation channel" (doc 76, PR #1819). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -27,7 +27,7 @@ export async function definirVendaPeloCanal(enable: boolean): Promise<ResultadoV
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
   const org = await resolveActiveOrg(user);
   if (!org) return { ok: false, error: "forbidden_tenant" };
-  // Mesmo gate da tela e das outras actions de Conversões.
+  // Same guard as the screen and the other Conversion actions.
   if (!podeAdministrarEmpresa(user, org)) {
     return { ok: false, error: "forbidden_role" };
   }

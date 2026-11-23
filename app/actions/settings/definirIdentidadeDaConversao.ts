@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * Grava a identidade da Meta que a recusa do #2098 pedia: o ID da Página e o
- * ID da conta do WhatsApp Business, os dois em `organizations.settings.conversions` …
+ * Saves the Meta identity requested by the rejection in #2098: the Page ID and
+ * WhatsApp Business account ID, both in `organizations.settings.conversions` …
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -27,7 +27,7 @@ export type ResultadoIdentidadeDaConversao =
         | "erro_ao_gravar";
     };
 
-/** Id da Meta: `FORMA_DO_ID_META` (de 5 a 64 dígitos), ou vazio para apagar. */
+/** Meta ID: `FORMA_DO_ID_META` (5 to 64 digits), or empty to clear it. */
 const idMeta = z
   .string()
   .trim()

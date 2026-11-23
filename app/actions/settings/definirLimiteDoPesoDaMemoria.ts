@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * O limite em tokens acima do qual a tela Memória da IA avisa que a memória
- * pesa, para a EMPRESA inteira (`settings.memoria_da_ia.limite_do_aviso_tokens` …
+ * The token limit above which the AI Memory screen warns about memory size
+ * for the entire COMPANY (`settings.memoria_da_ia.limite_do_aviso_tokens` …
  */
 import { revalidatePath } from "next/cache";
 

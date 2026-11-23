@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * LIGAR E DESLIGAR "ATENDENTES PODEM MEXER NA AGENDA DOS COLEGAS" — a opção da
+ * TOGGLE "AGENTS CAN EDIT THEIR COLLEAGUES' CALENDARS" — the setting from
  * migration 0343 (issue #978).
  */
 import { revalidatePath } from "next/cache";
@@ -23,8 +23,8 @@ const resultSchema = z.object({
 export type ResultadoAgendaDosColegas = z.infer<typeof resultSchema>;
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es). Uma frase pronta aqui
- * chegaria em português a quem usa o produto em espanhol.
+ * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
+ * would reach people using the product in Spanish in Portuguese.
  */
 export type ErroAgendaDosColegas =
   | "sessao"
@@ -61,12 +61,12 @@ export async function definirAgendaDosColegas(
 
   if (error) {
     if (error.code === "42501") {
-      // A função recusa com `mfa_required` quando o fator existe mas a sessão
-      // não o comprovou — é o mesmo contrato que a action de clientes lê.
+      // The function rejects with `mfa_required` when a factor exists but the session
+      // has not proved it — the same contract the customer action reads.
       return { ok: false, erro: error.message.includes("mfa_required") ? "mfa" : "sem_permissao" };
     }
-    // A escrita é um UPDATE de uma linha em `organizations`: a única disputa
-    // possível é com outra escrita da mesma linha, e ela é serializada pelo …
+    // This writes a single row in `organizations` with UPDATE: the only possible
+    // conflict is another write to the same row, which is serialized by …
     if (error.code === "55P03" || error.code === "40P01" || error.code === "40001") {
       return { ok: false, erro: "tente_de_novo" };
     }
@@ -97,8 +97,8 @@ export async function definirAgendaDosColegas(
     });
   }
 
-  // O layout monta o `ActiveOrg` que as telas leem; sem invalidar, a mudança só
-  // apareceria no próximo recarregamento completo.
+  // The layout builds the `ActiveOrg` read by these screens; without invalidation, the change
+  // would only appear on the next full reload.
   revalidatePath("/app", "layout");
   return { ok: true, ...result.data };
 }

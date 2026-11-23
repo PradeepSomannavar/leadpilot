@@ -25,7 +25,7 @@ import { atualizarBloqueioAteAssumir, atualizarInterfaceDaEmpresa } from "./atua
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function adminCom(gravado: unknown) {
+function mockAdminWith(saved: unknown) {
   const updates: unknown[] = [];
   const admin = {
     from(table: string) {
@@ -43,7 +43,7 @@ function adminCom(gravado: unknown) {
         updates.push(payload);
         return Promise.resolve({ error: null });
       };
-      b.maybeSingle = async () => ({ data: { interface_settings: structuredClone(gravado) }, error: null });
+      b.maybeSingle = async () => ({ data: { interface_settings: structuredClone(saved) }, error: null });
       return b;
     },
     rpc: () => Promise.resolve({ error: null }),
@@ -60,13 +60,13 @@ beforeEach(() => {
 
 describe("atualizarInterfaceDaEmpresa (Menu card)", () => {
   it("changing the menu preserves the saved lock", async () => {
-    const updates = adminCom({ preset: "completa", bloquearAteAssumir: true });
+    const updates = mockAdminWith({ preset: "completa", bloquearAteAssumir: true });
     expect(await atualizarInterfaceDaEmpresa({ preset: "simplificada" })).toEqual({ ok: true });
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada", bloquearAteAssumir: true } }]);
   });
 
   it("a stale `true` from mount does not re-enable a lock disabled later", async () => {
-    const updates = adminCom({ preset: "completa" });
+    const updates = mockAdminWith({ preset: "completa" });
     await atualizarInterfaceDaEmpresa({ preset: "simplificada", bloquearAteAssumir: true });
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
   });
@@ -74,7 +74,7 @@ describe("atualizarInterfaceDaEmpresa (Menu card)", () => {
 
 describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
   it("enabling the lock preserves destinations saved after mount", async () => {
-    const updates = adminCom({ preset: "completa", destinos: ["/app/inbox"] });
+    const updates = mockAdminWith({ preset: "completa", destinos: ["/app/inbox"] });
     expect(await atualizarBloqueioAteAssumir(true)).toEqual({ ok: true });
     expect(updates).toEqual([
       { interface_settings: { preset: "completa", destinos: ["/app/inbox"], bloquearAteAssumir: true } },
@@ -82,7 +82,7 @@ describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
   });
 
   it("disabling the lock removes the key and leaves the menu unchanged", async () => {
-    const updates = adminCom({ preset: "simplificada", bloquearAteAssumir: true });
+    const updates = mockAdminWith({ preset: "simplificada", bloquearAteAssumir: true });
     await atualizarBloqueioAteAssumir(false);
     expect(updates).toEqual([{ interface_settings: { preset: "simplificada" } }]);
   });
@@ -95,7 +95,7 @@ describe("atualizarBloqueioAteAssumir (Inbox card)", () => {
 
 describe("two keys sharing one field (#3012 × #3179)", () => {
   it("enabling the lock in the Inbox card does not clear purchase fields", async () => {
-    const updates = adminCom({ preset: "completa", compras_campos: ["destino"] });
+    const updates = mockAdminWith({ preset: "completa", compras_campos: ["destino"] });
     await atualizarBloqueioAteAssumir(true);
     expect(updates).toEqual([
       { interface_settings: { preset: "completa", compras_campos: ["destino"], bloquearAteAssumir: true } },
@@ -103,7 +103,7 @@ describe("two keys sharing one field (#3012 × #3179)", () => {
   });
 
   it("saving purchase fields in the Menu card does not clear the lock", async () => {
-    const updates = adminCom({ preset: "completa", bloquearAteAssumir: true });
+    const updates = mockAdminWith({ preset: "completa", bloquearAteAssumir: true });
     await atualizarInterfaceDaEmpresa({ preset: "completa", compras_campos: ["destino", "hospedagem"] });
     expect(updates).toEqual([
       {

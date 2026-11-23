@@ -37,8 +37,8 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
   const { error } = await supabase.auth.updateUser({
     data: {
       full_name: parsed.data.full_name ?? null,
-      // `null` é o que faz a cadeia seguir para a organização: o resolvedor
-      // de idioma lê a preferência primeiro e só cai na empresa se ela faltar.
+      // `null` makes the lookup fall back to the organization: the language resolver
+      // reads the preference first and only falls back to the company if it is absent.
       locale: parsed.data.locale === SEM_PREFERENCIA_DE_IDIOMA ? null : parsed.data.locale,
       timezone: parsed.data.timezone,
       avatar_url: parsed.data.avatar_url ?? null,
@@ -47,8 +47,8 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
   // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
   invalidarUsuario(authUser.id);
   if (error) {
-    // #3747: `auth.updateUser` devolve erro SEM `code` — o mapeador reconhece a
-    // sessão vencida pelo texto e o resto cai na genérica. O cru vai para o log.
+    // #3747: `auth.updateUser` returns an error WITHOUT `code` — the mapper detects an
+    // expired session from the text and uses a generic message otherwise. The raw error goes to the log.
     return respostaParaOperador(error, {
       contexto: "[perfil] failed to save the user's details",
       idioma: authUser.idioma,

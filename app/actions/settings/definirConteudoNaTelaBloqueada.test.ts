@@ -25,14 +25,14 @@ import { definirConteudoNaTelaBloqueada } from "./definirConteudoNaTelaBloqueada
 const USER = { id: "00000000-0000-4000-8000-000000000001", support: null };
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const SETTINGS_ATUAL = {
+const CURRENT_SETTINGS = {
   security: { mfa_required: true },
   routing: { mode: "round_robin" },
   notificacoes: { outra: 1 },
 };
 
-function adminQueGrava() {
-  const gravado = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
+function mockWritingAdmin() {
+  const saved = { updates: [] as Array<{ payload: unknown; id: unknown }>, leituras: [] as unknown[] };
   const admin = {
     from(table: string) {
       expect(table).toBe("organizations");
@@ -45,24 +45,24 @@ function adminQueGrava() {
       };
       b.eq = (_col: string, id: unknown) => {
         if (payload !== null) {
-          gravado.updates.push({ payload, id });
+          saved.updates.push({ payload, id });
           return Promise.resolve({ error: null });
         }
-        gravado.leituras.push(id);
+        saved.leituras.push(id);
         return b;
       };
-      b.maybeSingle = async () => ({ data: { settings: structuredClone(SETTINGS_ATUAL) }, error: null });
+      b.maybeSingle = async () => ({ data: { settings: structuredClone(CURRENT_SETTINGS) }, error: null });
       return b;
     },
   };
-  return { admin, gravado };
+  return { admin, gravado: saved };
 }
 
-let fake: ReturnType<typeof adminQueGrava>;
+let fake: ReturnType<typeof mockWritingAdmin>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = adminQueGrava();
+  fake = mockWritingAdmin();
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue(USER);
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });

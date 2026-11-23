@@ -1,6 +1,6 @@
 "use server";
 
-/** GRAVAR A PREFERÊNCIA DE LEMBRETE DE TAREFA (#2529) — a metade que o cron lê. */
+/** SAVE THE TASK REMINDER PREFERENCE (#2529) — the half read by the cron job. */
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
@@ -17,8 +17,8 @@ import {
 } from "@/lib/tarefas/preferencia-de-lembrete";
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es) — a mesma régua das outras
- * actions de configuração.
+ * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
+ * settings actions.
  */
 export type ErroDaPreferenciaDeLembrete =
   | "sessao"
@@ -33,8 +33,8 @@ export type RespostaDaPreferenciaDeLembrete =
 export async function updateTaskReminderPrefs(
   input: PreferenciaDeLembrete,
 ): Promise<RespostaDaPreferenciaDeLembrete> {
-  // Server Action é endpoint público: o tipo do parâmetro não chega ao
-  // servidor, e o número de WhatsApp é texto que vai parar num envio.
+  // A Server Action is a public endpoint: the parameter type does not reach the
+  // server, and the WhatsApp number is text that will be used to send a message.
   const parsed = preferenciaDeLembreteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, erro: "validacao" };
 
@@ -62,8 +62,8 @@ export async function updateTaskReminderPrefs(
     organizationId: null,
     resourceType: "user",
     resourceId: authUser.id,
-    // O NÚMERO não entra no audit: é dado de contato da pessoa, e o audit é
-    // histórico legível por quem administra a instalação.
+    // The NUMBER stays out of the audit log: it is personal contact data, and
+    // installation admins can read the audit history.
     metadata: {
       task_due: parsed.data.task_due,
       task_overdue: parsed.data.task_overdue,
@@ -74,11 +74,11 @@ export async function updateTaskReminderPrefs(
   });
 
   revalidatePath("/app/settings/notifications");
-  // `input` passou pela schema (mesmo objeto, campo a campo):
+  // `input` passed schema validation (same object, field by field):
   return { ok: true, preferencia: input };
 }
 
-/** O que a tela mostra ao abrir — a preferência gravada, já normalizada. */
+/** What the screen shows on open — the saved preference, already normalized. */
 export async function carregarTaskReminderPrefs(): Promise<{
   ok: boolean;
   preferencia: ReturnType<typeof lerPreferenciaDeLembrete>;

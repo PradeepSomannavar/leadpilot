@@ -24,7 +24,7 @@ import { definirOuvidoriaDaEmpresa } from "./definir-ouvidoria";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function adminQueGrava() {
+function mockWritingAdmin() {
   const updates: unknown[] = [];
   const admin = {
     from(table: string) {
@@ -50,11 +50,11 @@ function adminQueGrava() {
   return { admin, updates };
 }
 
-let fake: ReturnType<typeof adminQueGrava>;
+let fake: ReturnType<typeof mockWritingAdmin>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = adminQueGrava();
+  fake = mockWritingAdmin();
   mocks.createAdminClient.mockReturnValue(fake.admin);
   mocks.loadAuthUser.mockResolvedValue({ id: "00000000-0000-4000-8000-000000000001", support: null });
   mocks.resolveActiveOrg.mockResolvedValue({ orgId: ORG, role: "admin" });

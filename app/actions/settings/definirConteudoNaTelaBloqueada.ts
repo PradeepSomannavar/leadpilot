@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * O que os avisos do celular mostram com a tela bloqueada, para a EMPRESA
- * inteira (`settings.notificacoes.conteudo_na_tela_bloqueada`;
+ * What phone notifications display on the lock screen for the ENTIRE
+ * COMPANY (`settings.notificacoes.conteudo_na_tela_bloqueada`;
  */
 import { revalidatePath } from "next/cache";
 

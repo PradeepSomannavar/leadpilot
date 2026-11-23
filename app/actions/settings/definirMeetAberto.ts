@@ -1,6 +1,6 @@
 "use server";
 
-/** LIGAR E DESLIGAR "GOOGLE MEET JÁ COM ACESSO ABERTO" (#2063, migration 0648). */
+/** TOGGLE "GOOGLE MEET WITH OPEN ACCESS BY DEFAULT" (#2063, migration 0648). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -20,8 +20,8 @@ const resultSchema = z.object({
 export type ResultadoMeetAberto = z.infer<typeof resultSchema>;
 
 /**
- * Códigos, e não frases: a tela traduz (pt-BR/es). Uma frase pronta aqui
- * chegaria em português a quem usa o produto em espanhol.
+ * Codes, not sentences: the screen translates them (pt-BR/es). A sentence written here
+ * would reach people using the product in Spanish in Portuguese.
  */
 export type ErroMeetAberto =
   | "sessao"
@@ -56,12 +56,12 @@ export async function definirMeetAberto(isEnabled: boolean): Promise<RespostaMee
 
   if (error) {
     if (error.code === "42501") {
-      // A função recusa com `mfa_required` quando o fator existe mas a sessão
-      // não o comprovou — é o mesmo contrato das duas irmãs.
+      // The function rejects with `mfa_required` when a factor exists but the session
+      // has not proved it — the same contract as the two related actions.
       return { ok: false, erro: error.message.includes("mfa_required") ? "mfa" : "sem_permissao" };
     }
-    // Escrita em `organizations`: a única disputa possível é com outra escrita
-    // da mesma linha, serializada pelo Postgres.
+    // Writes to `organizations` can only conflict with another write to the
+    // same row, which Postgres serializes.
     if (error.code === "55P03" || error.code === "40P01" || error.code === "40001") {
       return { ok: false, erro: "tente_de_novo" };
     }
@@ -92,8 +92,8 @@ export async function definirMeetAberto(isEnabled: boolean): Promise<RespostaMee
     });
   }
 
-  // O layout monta o `ActiveOrg` que as telas leem; sem invalidar, a mudança só
-  // apareceria no próximo recarregamento completo.
+  // The layout builds the `ActiveOrg` read by these screens; without invalidation, the change
+  // would only appear on the next full reload.
   revalidatePath("/app", "layout");
   return { ok: true, ...result.data };
 }

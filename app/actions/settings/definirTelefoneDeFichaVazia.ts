@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * LIGAR E DESLIGAR "TELEFONE INFORMADO PELO CLIENTE ENTRA SOZINHO NA FICHA
- * VAZIA" — a opção por organização da issue #2593.
+ * TOGGLE "AUTOFILL AN EMPTY CONTACT RECORD WITH THE CUSTOMER'S PHONE NUMBER"
+ * — the per-organization setting from issue #2593.
  */
 
 import { revalidatePath } from "next/cache";
@@ -71,14 +71,14 @@ export async function definirTelefoneDeFichaVazia(
     organizationId: org.orgId,
     resourceType: "organization",
     resourceId: org.orgId,
-    // O `crm` anterior NÃO vai para o metadata: ele carrega as outras chaves de
-    // CRM da organização, e audit é lido por quem audita, não por quem opera a …
+    // Do NOT include the previous `crm` in metadata: it contains the organization's
+    // other CRM keys, and auditors read the trail, not people using the …
     metadata: { ligado: entrada.data },
   });
 
   revalidatePath("/app/settings/atendimento");
-  // O layout monta o `ActiveOrg`; sem invalidar, a mudança só apareceria no
-  // próximo recarregamento completo — a mesma razão das outras duas actions.
+  // The layout builds `ActiveOrg`; without invalidation, the change would appear
+  // only on the next full reload — for the same reason as the other two actions.
   revalidatePath("/app", "layout");
 
   return { ok: true, ligado: entrada.data };
