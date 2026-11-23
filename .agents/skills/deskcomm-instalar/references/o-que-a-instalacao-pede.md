@@ -1,79 +1,79 @@
-# O que a instalação pede — na ordem, e o que acontece se pular
+# What the installation asks — in order, and what happens if you skip it
 
-Fonte: a lista `FIELDS` e os validadores de `hostgator-setup-kit/install.sh` (v1.17.0). O
-instalador mostra uma tela de conferência numerada antes de gravar; para corrigir um valor, digite
-o número dele. `voltar` refaz a pergunta anterior. Interrompeu? Rode de novo: ele retoma do
-`.env.partial` (o token do Supabase nunca é guardado ali).
+Source: the `FIELDS` list and validators in `hostgator-setup-kit/install.sh` (v1.17.0). The
+installer shows a numbered review screen before writing; to fix a value, type
+its number. `voltar` redoes the previous question. Interrupted? Run it again: it resumes from
+`.env.partial` (the Supabase token is never stored there).
 
-## Pergunta prévia: qual IA atende
+## Preliminary question: which AI handles service
 
-Menu `[1] OpenRouter · [2] Anthropic (Enter) · [3] OpenAI`. Decide **qual** chave será pedida — só
-a do provedor escolhido. No modo `--yes`, sem escolha, o padrão é Anthropic.
+Menu `[1] OpenRouter · [2] Anthropic (Enter) · [3] OpenAI`. Decides **which** key will be requested — only
+the chosen provider's. In `--yes` mode, with no choice, the default is Anthropic.
 
-## Obrigatórios
+## Required
 
-| campo | o que é, em português | como o instalador valida |
+| field | what it is, in plain language | how the installer validates it |
 |---|---|---|
-| `DOMAIN` | o endereço do CRM, ex. `crm.suaempresa.com.br` — só o domínio, sem `https://` nem barra | tem ponto, sem esquema, sem caminho |
-| `ACME_EMAIL` | e-mail que recebe avisos do certificado (SSL) | formato de e-mail |
-| `APP_IMAGE` | a versão que vai rodar — **deixe o padrão** (última versão publicada com as três imagens) | cascata: versão → `stable` → build local → `latest` |
-| `NEXT_PUBLIC_SUPABASE_URL` | Project URL do Supabase (Settings › API) | chamada real a `/auth/v1/health` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key (Settings › API) | lê o papel dentro da chave e testa |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — **secreta** | idem, contra a admin API |
-| `SUPABASE_DB_URL` | connection string **Session pooler, modo URI** (Settings › Database) — secreta | recusa `[YOUR-PASSWORD]`, recusa host `db.<ref>.supabase.co` (Direct, só IPv6), confere que é o mesmo projeto da URL, e **abre uma conexão de verdade** |
-| `OWNER_EMAIL` | e-mail do primeiro admin (o dono) | formato |
-| `OWNER_PASSWORD` | senha do dono — secreta | mínimo 8 caracteres |
+| `DOMAIN` | the CRM's address, e.g. `crm.suaempresa.com.br` — the domain only, without `https://` or a trailing slash | has a dot, no scheme, no path |
+| `ACME_EMAIL` | the e-mail that receives certificate (SSL) notices | e-mail format |
+| `APP_IMAGE` | the version that will run — **leave the default** (latest published version with all three images) | cascade: version → `stable` → local build → `latest` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL (Settings › API) | real call to `/auth/v1/health` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key (Settings › API) | reads the role inside the key and tests it |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — **secret** | same, against the admin API |
+| `SUPABASE_DB_URL` | connection string **Session pooler, URI mode** (Settings › Database) — secret | rejects `[YOUR-PASSWORD]`, rejects the host `db.<ref>.supabase.co` (Direct, IPv6-only), verifies it is the same project as the URL, and **opens a real connection** |
+| `OWNER_EMAIL` | e-mail of the first admin (the owner) | format |
+| `OWNER_PASSWORD` | the owner's password — secret | minimum 8 characters |
 
-Se o token do Supabase for informado e as 4 credenciais estiverem vazias, o instalador **cria o
-projeto** e preenche as quatro sozinho (`hostgator-setup-kit/supabase-provision.sh`).
+If the Supabase token is provided and the 4 credentials are empty, the installer **creates the
+project** and fills in all four itself (`hostgator-setup-kit/supabase-provision.sh`).
 
-## Opcionais — e o que acontece se pular (Enter)
+## Optional — and what happens if you skip them (Enter)
 
-| campo | se pular |
+| field | if skipped |
 |---|---|
-| `SUPABASE_ACCESS_TOKEN` (token pessoal, **não fica salvo**) | projeto criado à mão (4 cópias); os e-mails de acesso saem no modelo em inglês do Supabase e o **Site URL fica `localhost:3000`** — "esqueci minha senha", confirmação de cadastro e aceite de convite chegam com link quebrado até alguém configurar Authentication › URL Configuration (`Site URL = https://DOMÍNIO`, `Redirect = https://DOMÍNIO/auth/confirm`). O instalador imprime essa pendência no fim; `hostgator-setup-kit/marca-emails.sh` resolve depois, com o token |
-| **chave do provedor escolhido** (`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` ou `OPENAI_API_KEY`) | o agente **não responde** até alguém cadastrar a chave em **IA › Credenciais** — cifrada no banco, sem mexer no `.env` e sem reiniciar. A tela final da instalação lembra o caminho. Quem digita uma chave tem ela validada na hora (prefixo + chamada real ao provedor: uma chave sem crédito passa; "recusada" é 401) |
-| `OPENAI_API_KEY` extra (quando a IA não é OpenAI) | o agente **não ouve áudio** nem indexa/consulta a base de conhecimento até alguém cadastrar a chave da OpenAI em IA › Credenciais (não precisa mexer no `.env`) |
-| `APP_NAME` (padrão `DeskcommCRM`) | é a **semente** do nome; depois muda em Configurações › Marca |
-| `APP_LOCALE` (1 = Português, 2 = Español) | grava o idioma da organização |
-| `APP_ACCENT_HEX` (ex. `#7a5cd6`) | a cor do produto (verde) na tela e nos e-mails |
-| `SUPPORT_EMAIL` | a tela de "conta suspensa" fica sem endereço de contato |
-| `RESEND_API_KEY` + `RESEND_FROM_EMAIL` | envio de e-mail **desligado**: o convite mostra o link de aceite na própria tela; o export de LGPD fica pendente. O remetente precisa ser de um domínio **verificado** na Resend, senão toda tentativa falha com mensagem opaca |
-| Telemetria (`s/N`, padrão **não enviar**) | só erros, com CPF/telefone/e-mail redigidos, sem replay. `--yes` → não envia. Copiando o `.env` do exemplo a pergunta não aparece e sai **ligada** (issue #668) — escreva `SENTRY_DSN=off` |
+| `SUPABASE_ACCESS_TOKEN` (personal token, **not saved**) | project created by hand (4 screenshots); access e-mails go out with Supabase's English template and the **Site URL stays `localhost:3000`** — "forgot my password", signup confirmation, and invite acceptance arrive with a broken link until someone configures Authentication › URL Configuration (`Site URL = https://DOMÍNIO`, `Redirect = https://DOMÍNIO/auth/confirm`). The installer prints this pending item at the end; `hostgator-setup-kit/marca-emails.sh` fixes it later, with the token |
+| **the chosen provider's key** (`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, or `OPENAI_API_KEY`) | the agent **does not reply** until someone registers the key under **IA › Credenciais** — encrypted in the database, without touching `.env` and without restarting. The final installation screen reminds you of the path. Anyone who types a key has it validated immediately (prefix + real call to the provider: a key without credit passes; "refused" means 401) |
+| extra `OPENAI_API_KEY` (when the AI is not OpenAI) | the agent **does not hear audio** and does not index or query the knowledge base until someone registers the OpenAI key under IA › Credenciais (no need to touch `.env`) |
+| `APP_NAME` (default `DeskcommCRM`) | it is the **seed** for the name; change it later under Configurações › Marca |
+| `APP_LOCALE` (1 = Português, 2 = Español) | stores the organization's language |
+| `APP_ACCENT_HEX` (e.g. `#7a5cd6`) | the product color (green) in the UI and in e-mails |
+| `SUPPORT_EMAIL` | the "account suspended" screen has no contact address |
+| `RESEND_API_KEY` + `RESEND_FROM_EMAIL` | e-mail sending **disabled**: the invite shows the acceptance link on the screen itself; the LGPD export stays pending. The sender must come from a domain **verified** in Resend, otherwise every attempt fails with an opaque message |
+| Telemetry (`s/N`, default **do not send**) | errors only, with CPF/phone/e-mail redacted, no replay. `--yes` → does not send. When copying the `.env` from the example the question does not appear and it goes out **enabled** (issue #668) — write `SENTRY_DSN=off` |
 
-## O que o instalador gera sozinho (não peça)
+## What the installer generates itself (do not ask)
 
-`INTERNAL_SECRET`, `INTERNAL_CRON_SECRET`, chaves de cifra (CPF, credenciais de IA, WAHA próprio,
-Nuvemshop), `IMPERSONATE_COOKIE_SECRET`, `LGPD_SIGNING_KEY`, segredo e chave do WAHA (com o hash
-SHA-512 que o contêiner exige), token do Redis e o par VAPID dos avisos com o app fechado (uma vez só;
-nunca troque — trocar desliga os avisos de todo aparelho inscrito). Vazios mas preservados: Google
-Calendar, `APP_LOGO_URL`, gateway de IA.
+`INTERNAL_SECRET`, `INTERNAL_CRON_SECRET`, encryption keys (CPF, AI credentials, self-hosted WAHA,
+Nuvemshop), `IMPERSONATE_COOKIE_SECRET`, `LGPD_SIGNING_KEY`, the WAHA secret and key (with the SHA-512
+hash the container requires), the Redis token, and the VAPID pair for notifications with the app closed (only once;
+never change it — changing it disables notifications on every subscribed device). Empty but preserved: Google
+Calendar, `APP_LOGO_URL`, AI gateway.
 
-## Google Calendar e o "Meet com acesso aberto" (issue #2063)
+## Google Calendar and "Meet with open access" (issue #2063)
 
-No self-host quem conecta a agenda é o próprio operador, com o app OAuth **dele**. A agenda
-funciona sem mais nada; o que precisa de passo extra é a opção **"Google Meet com acesso
-aberto"** (Configurações › Tipos de agendamento), e ela pede duas coisas no projeto Google Cloud
-da organização:
+In self-host, the person who connects the calendar is the operator themselves, with **their own** OAuth app. The
+calendar works with nothing else; what needs an extra step is the **"Google Meet with open
+access"** option (Configurações › Tipos de agendamento), and it requires two things in the organization's
+Google Cloud project:
 
-1. **Meet API habilitada** — `spaces.create` é da API do Meet, não do Calendar.
-2. **Escopo `meetings.space.created` na tela de consentimento** — só ele faz o Google conceder a
-   permissão de criar espaços. Com a opção já ligada, um **reconectar** da agenda (Agenda ›
-   Conectar Google) já pede o escopo sozinho: a tela de consentimento só concede o que estiver
-   escrito nela.
+1. **Meet API enabled** — `spaces.create` belongs to the Meet API, not Calendar.
+2. **`meetings.space.created` scope on the consent screen** — only it makes Google grant the
+   permission to create spaces. With the option already enabled, **reconnecting** the calendar (Agenda ›
+   Conectar Google) already requests the scope itself: the consent screen only grants what is
+   written on it.
 
-Sem as duas, o Google recusa a criação do espaço aberto e a reunião nasce com o Meet "confiável"
-do Calendar — o link que pede para participar. Nunca sem link: é a escolha declarada do produto
-(#2089). A mesma frase aparece ao lado do interruptor, de quem está configurando.
+Without both, Google refuses to create the open space and the meeting is created with Calendar's "trusted"
+Meet — the link that asks to join. Never without a link: that is the product's declared choice
+(#2089). The same sentence appears next to the switch, for whoever is configuring it.
 
-## As quatro fases que ele imprime
+## The four phases it prints
 
-1. **Preparar o servidor** — ferramentas, Docker (instala se faltar), portas 80/443 livres (teste
-   real de bind), RAM (avisa abaixo de ~3,5 GB, não bloqueia).
-2. **Informações** — proxy da hospedagem (detecta Traefik; em modo host pede confirmação), token e
-   provisionamento, a entrevista acima, conferência.
-3. **Banco e domínio** — DNS (espera junto), extensões (`vector`, `citext`, `pg_trgm`), o
-   `baseline.sql` (o schema inteiro, idempotente), e-mails de acesso (com token), o dono.
-4. **Subir** — puxa as imagens da versão, sobe os 7 contêineres, confere `/api/v1/health`, instala
-   o cron das automações (sem ele, follow-ups e automações **nunca rodam**) e o cron do agente de
-   atualização pela tela.
+1. **Prepare the server** — tools, Docker (installed if missing), ports 80/443 free (real
+   bind test), RAM (warns below ~3.5 GB, does not block).
+2. **Information** — hosting proxy (detects Traefik; in host mode asks for confirmation), token and
+   provisioning, the interview above, review.
+3. **Database and domain** — DNS (waits along with you), extensions (`vector`, `citext`, `pg_trgm`), the
+   `baseline.sql` (the entire schema, idempotent), access e-mails (with token), the owner.
+4. **Bring up** — pulls the version's images, starts the 7 containers, checks `/api/v1/health`, installs
+   the automation cron (without it, follow-ups and automations **never run**) and the in-UI
+   update agent cron.
