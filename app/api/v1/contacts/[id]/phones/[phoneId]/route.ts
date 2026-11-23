@@ -1,6 +1,6 @@
 /**
- * PATCH  /api/v1/contacts/[id]/phones/[phoneId] — tipo, WhatsApp e rótulo do extra (Spec 31, B2).
- * DELETE /api/v1/contacts/[id]/phones/[phoneId] — remove o extra.
+ * PATCH  /api/v1/contacts/[id]/phones/[phoneId] — type, WhatsApp, and label for the extra number (Spec 31, B2).
+ * DELETE /api/v1/contacts/[id]/phones/[phoneId] — removes the extra number.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
