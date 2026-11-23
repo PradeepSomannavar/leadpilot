@@ -15,7 +15,7 @@ import { GET } from "./route";
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER = "11111111-1111-4111-8111-111111111111";
 
-function pedido(url = "http://localhost/api/v1/agenda/painel-do-dia?dia=2026-11-08") {
+function request(url = "http://localhost/api/v1/agenda/painel-do-dia?dia=2026-11-08") {
   return new NextRequest(url);
 }
 
@@ -41,17 +41,17 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
     });
   });
 
-  it("(e) responde 200 com o id de requisição e chama a leitura com o dia e o fuso DA ORGANIZAÇÃO", async () => {
-    const resposta = await GET(pedido());
+  it("(e) returns 200 with the request ID and calls the reader with the day and ORGANIZATION timezone", async () => {
+    const response = await GET(request());
 
-    expect(resposta.status).toBe(200);
-    expect(resposta.headers.get("X-Request-Id")).toMatch(
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Request-Id")).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
 
-    const corpo = (await resposta.json()) as { data: { dia: string; vazio: boolean; totais: { percentual: null } } };
-    expect(corpo.data).toMatchObject({ dia: "2026-11-08", vazio: true });
-    expect(corpo.data.totais.percentual).toBeNull();
+    const responseBody = (await response.json()) as { data: { dia: string; vazio: boolean; totais: { percentual: null } } };
+    expect(responseBody.data).toMatchObject({ dia: "2026-11-08", vazio: true });
+    expect(responseBody.data.totais.percentual).toBeNull();
 
     expect(vi.mocked(lerPainelDoDia)).toHaveBeenCalledWith(
       expect.anything(),
@@ -61,31 +61,31 @@ describe("GET /api/v1/agenda/painel-do-dia", () => {
     );
   });
 
-  it("sem `dia`, o padrão é hoje no fuso da organização", async () => {
-    const resposta = await GET(pedido("http://localhost/api/v1/agenda/painel-do-dia"));
-    expect(resposta.status).toBe(200);
-    const dia = vi.mocked(lerPainelDoDia).mock.calls[0]?.[2] ?? "";
-    expect(dia).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  it("without `dia`, defaults to today in the organization's timezone", async () => {
+    const response = await GET(request("http://localhost/api/v1/agenda/painel-do-dia"));
+    expect(response.status).toBe(200);
+    const day = vi.mocked(lerPainelDoDia).mock.calls[0]?.[2] ?? "";
+    expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(vi.mocked(lerPainelDoDia).mock.calls[0]?.[3]).toBe("America/Sao_Paulo");
   });
 
-  it("dia malformado é 422 e não consulta nada", async () => {
-    const resposta = await GET(pedido("http://localhost/api/v1/agenda/painel-do-dia?dia=08/11/2026"));
-    expect(resposta.status).toBe(422);
-    const corpo = (await resposta.json()) as { error: { code: string } };
-    expect(corpo.error.code).toBe("validation_failed");
+  it("a malformed day returns 422 and performs no query", async () => {
+    const response = await GET(request("http://localhost/api/v1/agenda/painel-do-dia?dia=08/11/2026"));
+    expect(response.status).toBe(422);
+    const responseBody = (await response.json()) as { error: { code: string } };
+    expect(responseBody.error.code).toBe("validation_failed");
     expect(vi.mocked(lerPainelDoDia)).not.toHaveBeenCalled();
   });
 
-  it("quando requireRole recusa, a resposta é a dele — sem segunda régua", async () => {
-    const negado = new Response(JSON.stringify({ error: { code: "forbidden", message: "sem acesso" } }), {
+  it("when requireRole rejects, returns its response — no second authorization check", async () => {
+    const denied = new Response(JSON.stringify({ error: { code: "forbidden", message: "sem acesso" } }), {
       status: 403,
       headers: { "content-type": "application/json" },
     });
-    vi.mocked(requireRole).mockResolvedValue({ ok: false, response: negado } as never);
+    vi.mocked(requireRole).mockResolvedValue({ ok: false, response: denied } as never);
 
-    const resposta = await GET(pedido());
-    expect(resposta.status).toBe(403);
+    const response = await GET(request());
+    expect(response.status).toBe(403);
     expect(vi.mocked(createClient)).not.toHaveBeenCalled();
     expect(vi.mocked(lerPainelDoDia)).not.toHaveBeenCalled();
   });

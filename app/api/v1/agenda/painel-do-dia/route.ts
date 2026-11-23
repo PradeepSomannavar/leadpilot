@@ -1,4 +1,4 @@
-/** GET /api/v1/agenda/painel-do-dia?dia=YYYY-MM-DD — o painel do dia, SÓ LEITURA. */
+/** GET /api/v1/agenda/painel-do-dia?dia=YYYY-MM-DD — the daily dashboard, READ ONLY. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -14,7 +14,7 @@ import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
-const consultaSchema = z.object({
+const querySchema = z.object({
   dia: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "The day is a date in the YYYY-MM-DD format." })
@@ -25,9 +25,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const parsed = consultaSchema.safeParse({
+  const parsed = querySchema.safeParse({
     dia: req.nextUrl.searchParams.get("dia") ?? undefined,
   });
   if (!parsed.success) {
@@ -37,17 +37,17 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  // O fuso da ORGANIZAÇÃO é a régua do dia. `fusoUtilizavel` nunca lança:
-  const fuso = fusoUtilizavel(authz.org.timezone);
-  const dia = parsed.data.dia ?? diaDeHojeNoFuso(new Date(), fuso);
+  // The ORGANIZATION timezone defines the day. `fusoUtilizavel` never throws:
+  const timezone = fusoUtilizavel(authz.org.timezone);
+  const day = parsed.data.dia ?? diaDeHojeNoFuso(new Date(), timezone);
 
   const supabase = await createClient();
   try {
-    const painel = await lerPainelDoDia(supabase, authz.org.orgId, dia, fuso);
-    return ok(painel, { requestId });
-  } catch (erro) {
+    const dashboard = await lerPainelDoDia(supabase, authz.org.orgId, day, timezone);
+    return ok(dashboard, { requestId });
+  } catch (queryError) {
     return fail("internal_error", t("Couldn't read the day's dashboard right now."), 500, {
-      details: { motivo: erro instanceof Error ? erro.message : String(erro) },
+      details: { motivo: queryError instanceof Error ? queryError.message : String(queryError) },
       requestId,
     });
   }
