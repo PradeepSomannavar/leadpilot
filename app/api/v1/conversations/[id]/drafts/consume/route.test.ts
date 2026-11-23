@@ -20,13 +20,13 @@ import {
 
 import { POST } from "./route";
 
-const { SESSAO_NO_TOKEN } = vi.hoisted(() => ({
+const { SESSAO_NO_TOKEN: SESSION_NO_TOKEN } = vi.hoisted(() => ({
   SESSAO_NO_TOKEN: "cliente de sessão usado no ramo do token",
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(() => {
-    throw new Error(SESSAO_NO_TOKEN);
+    throw new Error(SESSION_NO_TOKEN);
   }),
 }));
 vi.mock("@/lib/auth/server", async () => {
@@ -34,7 +34,7 @@ vi.mock("@/lib/auth/server", async () => {
   return {
     ...actual,
     loadAuthUser: () => {
-      throw new Error(SESSAO_NO_TOKEN);
+      throw new Error(SESSION_NO_TOKEN);
     },
   };
 });
@@ -102,15 +102,15 @@ function findRow(database: Fake, id: string): Record<string, unknown> | undefine
 function setToken(
   organizationId: string,
   tokenId: string,
-  opcoes: { role?: Role; scopes?: string[] } = {},
+  options: { role?: Role; scopes?: string[] } = {},
 ): void {
-  const role = opcoes.role ?? "agent";
+  const role = options.role ?? "agent";
   vi.mocked(validateBearerToken).mockResolvedValue({
     organizationId,
     role,
     actor: { type: "api_token", id: tokenId, role },
     apiTokenId: tokenId,
-    scopes: opcoes.scopes ?? ["mcp:write"],
+    scopes: options.scopes ?? ["mcp:write"],
   });
 }
 
@@ -308,7 +308,7 @@ describe("POST /api/v1/conversations/[id]/drafts/consume — browser session", (
     expect(checkRateLimit).not.toHaveBeenCalled();
 
     // The write used the SESSION client with the person as author; the admin client was untouched.
-    const row = session.linhas.conversation_drafts?.find((linha) => linha.id === DRAFT_A);
+    const row = session.linhas.conversation_drafts?.find((draftRow) => draftRow.id === DRAFT_A);
     expect(typeof row?.consumed_at).toBe("string");
     expect(row?.consumed_by_user_id).toBe(USER_ID);
     expect(
