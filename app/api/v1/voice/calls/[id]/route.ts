@@ -1,4 +1,4 @@
-/** DELETE /api/v1/voice/calls/[id] — encerra uma chamada ativa (§5.3). */
+/** DELETE /api/v1/voice/calls/[id] — ends an active call (§5.3). */
 import { randomUUID } from "node:crypto";
 
 import { noContent, fail } from "@/lib/api/wrappers";
@@ -16,10 +16,10 @@ export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  // Acompanhamento administrativo somente-leitura não liga, não atende, não
-  // desliga e não pareia: o efeito é do tenant, não de quem observa.
-  const suporteNegado = await requireSupportWrite();
-  if (suporteNegado) return suporteNegado;
+  // Read-only administrative oversight does not call, answer,
+  // end or pair: the effect belongs to the tenant, not to the observer.
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const { id } = await params;
@@ -35,7 +35,7 @@ export async function DELETE(
   const call = await resolveVoiceCall(supabase, activeOrg.orgId, id);
   if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
-  // SÓ QUEM ESTÁ NA LINHA DESLIGA.
+  // ONLY WHOEVER IS ON THE LINE HANGS UP.
   if (!podeEncerrar(call, user.id)) {
     return fail(
       "voice_call_not_yours",
@@ -45,7 +45,7 @@ export async function DELETE(
     );
   }
 
-  // LIGAÇÃO QUE JÁ ACABOU NÃO SE ENCERRA DE NOVO.
+  // A CALL THAT IS ALREADY OVER IS NOT ENDED AGAIN.
   if (call.status === "ended") {
     logger.info("voz: pedido de encerrar ligação já encerrada", {
       request_id: requestId,

@@ -1,4 +1,4 @@
-/** DELETE /api/v1/voice/sessions — desconecta a chamada de voz desta organização. */
+/** DELETE /api/v1/voice/sessions — disconnects this organization's voice calling. */
 import { randomUUID } from "node:crypto";
 
 import { fail, ok } from "@/lib/api/wrappers";
@@ -25,13 +25,13 @@ export async function DELETE(): Promise<Response> {
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
   const wacalls = getWacallsClient();
   if (!wacalls) {
-    // 503, e não "arquiva assim mesmo": sem o serviço não há como derrubar o
-    // vínculo, e marcar a linha como desconectada aqui diria à tela que o …
+    // 503, and not "archive it anyway": without the service there is no way to drop the
+    // link, and marking the row as disconnected here would tell the UI that the …
     return fail(
       "voice_indisponivel_na_instalacao",
       t(
@@ -44,21 +44,21 @@ export async function DELETE(): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const resultado = await despareaVoz(supabase, wacalls, org.orgId);
+    const result = await despareaVoz(supabase, wacalls, org.orgId);
 
-    if (resultado.desapareado) {
+    if (result.desapareado) {
       void audit({
         action: "voice.session_unpaired",
         actorUserId: user.id,
         organizationId: org.orgId,
         resourceType: "channel_session",
-        resourceId: resultado.channelSessionId,
+        resourceId: result.channelSessionId,
         requestId,
         metadata: { origem: "rota" },
       });
     }
 
-    return ok(resultado, { requestId });
+    return ok(result, { requestId });
   } catch (err) {
     logger.error("wacalls: desparear falhou", {
       request_id: requestId,

@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/voice/sessions/pair — inicia (ou reinicia) o pareamento de
- * chamada de voz WhatsApp da organização.
+ * POST /api/v1/voice/sessions/pair — starts (or restarts) the organization's
+ * WhatsApp voice call pairing.
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -23,18 +23,18 @@ import { nomeDaSessaoDeVoz } from "@/lib/wacalls/nome-da-sessao";
 export const dynamic = "force-dynamic";
 
 /**
- * O corpo não tem campos: `prepare_only`, da versão anterior, foi embora junto
- * com o passo que ele servia.
+ * The body has no fields: `prepare_only`, from the previous version, left together
+ * with the step it served.
  */
-const PareamentoSchema = z.object({});
+const PairingSchema = z.object({});
 
-/** Apaga a sessão que nunca pareou, tolerando que o WaCalls já não a conheça: */
-/** O WaCalls conta como pareada a sessão com JID mesmo quando `paired` ainda não subiu. */
-function pareadaNoWacalls(sessao: WacallsSessionInfo): boolean {
-  return sessao.paired || !!sessao.jid;
+/** Deletes the session that never paired, tolerating that WaCalls no longer knows it: */
+/** WaCalls counts a session with a JID as paired even when `paired` has not come up yet. */
+function pairedInWacalls(session: WacallsSessionInfo): boolean {
+  return session.paired || !!session.jid;
 }
 
-async function descartarSessaoNaoPareada(wacalls: WacallsClient, sessionId: string): Promise<void> {
+async function discardUnpairedSession(wacalls: WacallsClient, sessionId: string): Promise<void> {
   try {
     await wacalls.deleteSession(sessionId);
   } catch (err) {
@@ -44,10 +44,10 @@ async function descartarSessaoNaoPareada(wacalls: WacallsClient, sessionId: stri
 }
 
 export async function POST(request: Request): Promise<Response> {
-  // Acompanhamento administrativo somente-leitura não liga, não atende, não
-  // desliga e não pareia: o efeito é do tenant, não de quem observa.
-  const suporteNegado = await requireSupportWrite();
-  if (suporteNegado) return suporteNegado;
+  // Read-only administrative oversight does not call, answer,
+  // end or pair: the effect belongs to the tenant, not to the observer.
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
 
@@ -60,9 +60,9 @@ export async function POST(request: Request): Promise<Response> {
   const { user, org: activeOrg } = authz;
 
   try {
-    const texto = await request.text();
-    const corpo = PareamentoSchema.safeParse(texto ? JSON.parse(texto) : {});
-    if (!corpo.success) {
+    const text = await request.text();
+    const body = PairingSchema.safeParse(text ? JSON.parse(text) : {});
+    if (!body.success) {
       return fail("invalid_request", "Invalid pairing options.", 400, { requestId });
     }
   } catch {
@@ -81,13 +81,13 @@ export async function POST(request: Request): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ⚠️ O CONSENTIMENTO É EXIGIDO AQUI, e este é o lugar certo: parear é o ato
-  // que CRIA a exposição — a partir dele existe um segundo aparelho vinculado …
-  const vozDesligada = await exigirVozLigada(supabase, activeOrg.orgId, {
+  // ⚠️ CONSENT IS REQUIRED HERE, and this is the right place: pairing is the act
+  // that CREATES the exposure — from it on there is a second linked device …
+  const voiceDisabledResponse = await exigirVozLigada(supabase, activeOrg.orgId, {
     requestId,
     instalacaoOferece: true,
   });
-  if (vozDesligada) return vozDesligada;
+  if (voiceDisabledResponse) return voiceDisabledResponse;
 
   const { data: existingRaw } = await supabase
     .from("channel_sessions")
@@ -103,37 +103,37 @@ export async function POST(request: Request): Promise<Response> {
   } | null;
 
   if (existing?.wacalls_paired_at) {
-    // Re-parear por cima de um aparelho vinculado é exatamente o `/pair` que
-    // este arquivo existe para não chamar.
-    return jaPareada(requestId);
+    // Re-pairing over a linked device is exactly the `/pair` this file
+    // exists not to call.
+    return alreadyPaired(requestId);
   }
 
-  const nome = nomeDaSessaoDeVoz(activeOrg.orgId);
-  // A sessão criada NESTA requisição, enquanto o banco ainda não a conhece.
-  let criadaSemRegistro: string | null = null;
+  const sessionName = nomeDaSessaoDeVoz(activeOrg.orgId);
+  // The session created in THIS request, while the database does not know it yet.
+  let createdUnrecorded: string | null = null;
 
   try {
     let channelSessionId = existing?.id ?? null;
 
-    // Falha aqui é 502 e NADA é apagado: sem saber o estado do WaCalls, apagar
-    // pode deslogar um aparelho vinculado.
+    // A failure here is 502 and NOTHING is deleted: without knowing WaCalls' state, deleting
+    // may log out a linked device.
     const noWacalls = await wacalls.listSessions();
 
-    const pareada = noWacalls.find(
+    const pairedSession = noWacalls.find(
       (s) =>
-        pareadaNoWacalls(s) &&
-        (s.id === existing?.wacalls_session_id || s.name === nome),
+        pairedInWacalls(s) &&
+        (s.id === existing?.wacalls_session_id || s.name === sessionName),
     );
-    if (pareada) {
-      // O banco estava atrasado. Grava o que o WaCalls já sabe e devolve 409 —
-      // a tela recarrega o estado e passa a dizer "pareado".
-      const agora = new Date().toISOString();
+    if (pairedSession) {
+      // The database was behind. It saves what WaCalls already knows and returns 409 —
+      // the UI reloads the state and starts saying "paired".
+      const nowIso = new Date().toISOString();
       const vinculo = {
-        wacalls_session_id: pareada.id,
-        wacalls_paired_at: agora,
-        wacalls_jid: pareada.jid || null,
+        wacalls_session_id: pairedSession.id,
+        wacalls_paired_at: nowIso,
+        wacalls_jid: pairedSession.jid || null,
         status: "WORKING",
-        last_status_change_at: agora,
+        last_status_change_at: nowIso,
       };
       const { error: recErr } = channelSessionId
         ? await supabase
@@ -152,20 +152,20 @@ export async function POST(request: Request): Promise<Response> {
         request_id: requestId,
         organization_id: activeOrg.orgId,
       });
-      return jaPareada(requestId);
+      return alreadyPaired(requestId);
     }
 
-    const descartadas: string[] = [];
+    const discarded: string[] = [];
     for (const s of noWacalls) {
-      const minha = s.id === existing?.wacalls_session_id || s.name === nome;
-      if (!minha) continue;
-      await descartarSessaoNaoPareada(wacalls, s.id);
-      descartadas.push(s.id);
+      const isOurs = s.id === existing?.wacalls_session_id || s.name === sessionName;
+      if (!isOurs) continue;
+      await discardUnpairedSession(wacalls, s.id);
+      discarded.push(s.id);
     }
 
-    const created = await wacalls.createSession(nome);
+    const created = await wacalls.createSession(sessionName);
     const wacallsSessionId = created.id;
-    criadaSemRegistro = wacallsSessionId;
+    createdUnrecorded = wacallsSessionId;
 
     if (channelSessionId) {
       const { error: updErr } = await supabase
@@ -175,8 +175,8 @@ export async function POST(request: Request): Promise<Response> {
         .eq("organization_id", activeOrg.orgId);
       if (updErr) throw new Error(`channel_sessions update: ${updErr.message}`);
     } else {
-      // webhook_path_token/webhook_secret_encrypted são NOT NULL na tabela
-      // mas não fazem sentido pra este provider — o WaCalls empurra estado …
+      // webhook_path_token/webhook_secret_encrypted are NOT NULL in the table
+      // but make no sense for this provider — WaCalls pushes state …
       const { data: inserted, error: insertErr } = await supabase
         .from("channel_sessions")
         .insert({
@@ -192,7 +192,7 @@ export async function POST(request: Request): Promise<Response> {
         throw new Error(`channel_sessions insert: ${insertErr?.message}`);
       channelSessionId = (inserted as { id: string }).id;
     }
-    criadaSemRegistro = null;
+    createdUnrecorded = null;
 
     void audit({
       action: "voice.session_pair_started",
@@ -201,7 +201,7 @@ export async function POST(request: Request): Promise<Response> {
       resourceType: "channel_session",
       resourceId: channelSessionId,
       requestId,
-      metadata: { wacalls_session_id: wacallsSessionId, descartadas },
+      metadata: { wacalls_session_id: wacallsSessionId, descartadas: discarded },
     });
 
     return ok({ channelSessionId, wacallsSessionId }, { requestId });
@@ -211,14 +211,14 @@ export async function POST(request: Request): Promise<Response> {
       organization_id: activeOrg.orgId,
       error: err instanceof Error ? err.message : String(err),
     });
-    if (criadaSemRegistro) {
-      // Sessão recém-criada, sem QR lido ainda (a resposta nem chegou à tela):
-      // apagá-la não desloga ninguém.
-      await descartarSessaoNaoPareada(wacalls, criadaSemRegistro).catch((erroAoDesfazer: unknown) => {
+    if (createdUnrecorded) {
+      // A newly created session, with no QR read yet (the response did not even reach the UI):
+      // deleting it logs nobody out.
+      await discardUnpairedSession(wacalls, createdUnrecorded).catch((undoError: unknown) => {
         logger.error("wacalls: sessão criada sem registro não pôde ser desfeita", {
           request_id: requestId,
           organization_id: activeOrg.orgId,
-          error: erroAoDesfazer instanceof Error ? erroAoDesfazer.message : String(erroAoDesfazer),
+          error: undoError instanceof Error ? undoError.message : String(undoError),
         });
       });
     }
@@ -226,7 +226,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-function jaPareada(requestId: string): Response {
+function alreadyPaired(requestId: string): Response {
   return fail(
     "voice_already_paired",
     "Voice calling is already paired. Disconnect the number before pairing another.",

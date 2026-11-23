@@ -1,4 +1,4 @@
-/** POST /api/v1/voice/calls — inicia chamada de voz outbound (§5.1 da spec). */
+/** POST /api/v1/voice/calls — starts an outbound voice call (spec §5.1). */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -18,17 +18,17 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({ contactId: z.string().uuid() });
 
 /**
- * As colunas que o painel (`VoiceCallRow`, `hooks/voice/useVoiceCallSession.ts`)
- * lê.
+ * The columns the panel (`VoiceCallRow`, `hooks/voice/useVoiceCallSession.ts`)
+ * reads.
  */
-const COLUNAS_DO_PAINEL =
+const PANEL_COLUMNS =
   "id, contact_id, direction, peer_phone, status, end_reason, started_at, answered_at, owner_user_id, created_by";
 
 export async function POST(req: Request): Promise<Response> {
-  // Acompanhamento administrativo somente-leitura não liga, não atende, não
-  // desliga e não pareia: o efeito é do tenant, não de quem observa.
-  const suporteNegado = await requireSupportWrite();
-  if (suporteNegado) return suporteNegado;
+  // Read-only administrative oversight does not call, answer,
+  // end or pair: the effect belongs to the tenant, not to the observer.
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
 
@@ -48,13 +48,13 @@ export async function POST(req: Request): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Segundo portão do mesmo consentimento. Não é redundante com o do
-  // pareamento:
-  const vozDesligada = await exigirVozLigada(supabase, activeOrg.orgId, {
+  // Second gate of the same consent. It is not redundant with the pairing
+  // one:
+  const voiceDisabledResponse = await exigirVozLigada(supabase, activeOrg.orgId, {
     requestId,
     instalacaoOferece: true,
   });
-  if (vozDesligada) return vozDesligada;
+  if (voiceDisabledResponse) return voiceDisabledResponse;
 
   const session = await resolveWacallsSession(supabase, activeOrg.orgId);
   if (!session) {
@@ -82,17 +82,17 @@ export async function POST(req: Request): Promise<Response> {
   } | null;
   if (!contact) return fail("not_found", "Contact not found.", 404, { requestId });
 
-  // QUEM PEDIU PARA NÃO SER INCOMODADO NÃO RECEBE LIGAÇÃO.
+  // WHOEVER ASKED NOT TO BE BOTHERED DOES NOT GET A CALL.
   if (contact.is_blocked) {
     return fail("forbidden", "Contact blocked support.", 403, { requestId });
   }
-  // Contato pessoal (spec 21): nada sai para ele, nem ligação — a mesma recusa
-  // que o envio de mensagem dá.
+  // Personal contact (spec 21): nothing goes out to them, not even a call — the same refusal
+  // that sending a message gives.
   if (contact.is_personal) {
     return fail("forbidden", "Contact marked as personal.", 403, { requestId });
   }
-  // Contato anonimizado não tem mais telefone real guardado, e o que sobrou não
-  // é dele.
+  // An anonymized contact no longer has a real phone stored, and what is left is
+  // not theirs.
   if (contact.is_anonymized) {
     return fail("contact_anonymized", "An anonymized contact can't be called.", 422, {
       requestId,
@@ -103,8 +103,8 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    // O cadastro guarda o celular COM o nono dígito; o WhatsApp pode tê-lo
-    // registrado SEM.
+    // The record stores the mobile number WITH the ninth digit; WhatsApp may have it
+    // registered WITHOUT it.
     const destino = await resolverNumeroDiscavel(supabase, activeOrg.orgId, contact.phone_number);
     if (destino.fonte === "cadastro") {
       logger.warn("wacalls: número discado sem confirmação do WhatsApp", {
@@ -126,16 +126,16 @@ export async function POST(req: Request): Promise<Response> {
         peer_phone: contact.phone_number,
         status: "starting",
         created_by: user.id,
-        // Quem discou já está na linha: o dono nasce aqui, e não espera o SSE
-        // devolver o `owner`.
+        // Whoever dialed is already on the line: the owner is born here, and does not wait for the SSE
+        // to return the `owner`.
         owner_user_id: user.id,
       })
-      .select(COLUNAS_DO_PAINEL)
+      .select(PANEL_COLUMNS)
       .single();
 
-    let linha = inserted as ({ id: string; status: string } & Record<string, unknown>) | null;
+    let row = inserted as ({ id: string; status: string } & Record<string, unknown>) | null;
     if (insertErr?.code === "23505") {
-      // A PONTE DE EVENTOS CHEGOU PRIMEIRO — e ela chega primeiro SEMPRE.
+      // THE EVENT BRIDGE ARRIVED FIRST — and it always arrives first.
       const { data: reconciliada, error: reconcErr } = await supabase
         .from("voice_calls")
         .update({
@@ -147,13 +147,13 @@ export async function POST(req: Request): Promise<Response> {
         })
         .eq("organization_id", activeOrg.orgId)
         .eq("wacalls_call_id", call.callId)
-        .select(COLUNAS_DO_PAINEL)
+        .select(PANEL_COLUMNS)
         .single();
       if (reconcErr || !reconciliada) {
         throw new Error(`voice_calls reconcile: ${reconcErr?.message}`);
       }
-      linha = reconciliada as { id: string; status: string } & Record<string, unknown>;
-    } else if (insertErr || !linha) {
+      row = reconciliada as { id: string; status: string } & Record<string, unknown>;
+    } else if (insertErr || !row) {
       throw new Error(`voice_calls insert: ${insertErr?.message}`);
     }
 
@@ -162,12 +162,12 @@ export async function POST(req: Request): Promise<Response> {
       actorUserId: user.id,
       organizationId: activeOrg.orgId,
       resourceType: "voice_call",
-      resourceId: linha.id,
+      resourceId: row.id,
       requestId,
       metadata: { contact_id: contact.id, direction: "outbound" },
     });
 
-    return ok({ ...linha, callId: call.callId }, { requestId, status: 201 });
+    return ok({ ...row, callId: call.callId }, { requestId, status: 201 });
   } catch (err) {
     logger.error("wacalls: chamada outbound falhou", {
       request_id: requestId,
@@ -175,8 +175,8 @@ export async function POST(req: Request): Promise<Response> {
       contact_id: contact.id,
       error: err instanceof Error ? err.message : String(err),
     });
-    // Socket do WhatsApp caído — ver o cabeçalho de `wacallsSemConexao` para o
-    // que isso É (queda de rede passageira) e para o que já NÃO É (o cliente …
+    // WhatsApp socket down — see the `wacallsSemConexao` header for what
+    // that IS (a passing network drop) and for what it is NOT anymore (the client …
     if (wacallsSemConexao(err)) {
       return fail("wacalls_not_connected", wacallsFriendlyError(err), 503, {
         requestId,

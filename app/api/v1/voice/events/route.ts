@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/voice/events — relay SSE do pareamento de chamada de voz pro
- * navegador (spec §4.2/§5.1). Escopo único:
+ * GET /api/v1/voice/events — SSE relay of the voice call pairing to the
+ * browser (spec §4.2/§5.1). Single scope:
  */
 import { randomUUID } from "node:crypto";
 
@@ -37,12 +37,12 @@ export async function GET(): Promise<Response> {
 
   const supabase = await createClient();
   const session = await resolveWacallsSession(supabase, activeOrg.orgId);
-  // Sem sessão ainda não é erro: é o primeiro pareamento, e a stream precisa
-  // estar aberta antes de a sessão existir. O nome fecha a lacuna.
-  const nossas = new Set<string>(session ? [session.wacallsSessionId] : []);
-  const nome = nomeDaSessaoDeVoz(activeOrg.orgId);
-  // A sessão cujo QR está na tela agora. "Venceu" só vale para ELA:
-  let sessaoDoQrNaTela: string | null = null;
+  // No session yet is not an error: it is the first pairing, and the stream must
+  // be open before the session exists. The name closes the gap.
+  const ours = new Set<string>(session ? [session.wacallsSessionId] : []);
+  const sessionName = nomeDaSessaoDeVoz(activeOrg.orgId);
+  // The session whose QR is on screen now. "Expired" only applies to IT:
+  let qrSessionOnScreen: string | null = null;
 
   const upstream = await fetch(`${env.WACALLS_API_BASE_URL}/api/events`, {
     headers: {
@@ -60,8 +60,8 @@ export async function GET(): Promise<Response> {
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
       let buf = "";
-      // Sem este primeiro byte, os headers desta resposta ficam retidos pelo
-      // Next até o corpo produzir ALGO — e o corpo só produz algo quando um …
+      // Without this first byte, this response's headers are held by
+      // Next until the body produces SOMETHING — and the body only produces something when an …
       controller.enqueue(encoder.encode(": conectado\n\n"));
       try {
         while (true) {
@@ -81,16 +81,16 @@ export async function GET(): Promise<Response> {
               continue;
             }
             if (ev["type"] === "session-list") {
-              const lista = Array.isArray(ev["sessions"])
+              const list = Array.isArray(ev["sessions"])
                 ? (ev["sessions"] as Array<Record<string, unknown>>)
                 : [];
-              for (const s of lista) {
-                if (s["name"] === nome && typeof s["id"] === "string") nossas.add(s["id"]);
+              for (const s of list) {
+                if (s["name"] === sessionName && typeof s["id"] === "string") ours.add(s["id"]);
               }
               continue;
             }
             if (ev["type"] !== "auth-state") continue;
-            if (typeof ev["sessionId"] !== "string" || !nossas.has(ev["sessionId"])) continue;
+            if (typeof ev["sessionId"] !== "string" || !ours.has(ev["sessionId"])) continue;
             const paired = ev["paired"] === true;
             const qr = typeof ev["qr"] === "string" ? ev["qr"] : null;
             if (paired) {
@@ -102,12 +102,12 @@ export async function GET(): Promise<Response> {
             if (qr) {
               const dataUrl = await QRCode.toDataURL(qr, { margin: 1, width: 320 });
               controller.enqueue(encoder.encode(sseLine({ type: "qr", dataUrl })));
-              sessaoDoQrNaTela = ev["sessionId"];
+              qrSessionOnScreen = ev["sessionId"];
               continue;
             }
-            // O whatsmeow encerrou o canal de QR sem leitura (`startPairing`,
-            // caso "timeout" → `setAuth(logged_out)`).
-            if (ev["state"] === "logged_out" && ev["sessionId"] === sessaoDoQrNaTela) {
+            // whatsmeow closed the QR channel without a read (`startPairing`,
+            // "timeout" case → `setAuth(logged_out)`).
+            if (ev["state"] === "logged_out" && ev["sessionId"] === qrSessionOnScreen) {
               controller.enqueue(encoder.encode(sseLine({ type: "expired" })));
               controller.close();
               reader.cancel().catch(() => {});
@@ -117,18 +117,18 @@ export async function GET(): Promise<Response> {
         }
         controller.close();
       } catch {
-        // Erro no meio do laço (um QR que não codifica, um enqueue sobre
-        // stream já fechada) fecha a ponta do navegador — e precisa fechar a de …
+        // An error in the middle of the loop (a QR that does not encode, an enqueue on
+        // an already closed stream) closes the browser end — and must close the …
         reader.cancel().catch(() => {});
         try {
           controller.close();
         } catch {
-          // stream já fechada — nada a fazer
+          // stream already closed — nothing to do
         }
       }
     },
     cancel() {
-      // O body está travado pelo reader; só ele consegue cancelar a conexão.
+      // The body is locked by the reader; only it can cancel the connection.
       reader.cancel().catch(() => {});
     },
   });
