@@ -1,120 +1,120 @@
 ---
 name: deskcomm-instalar
-description: 'Guia de instalação e operação do DeskcommCRM numa VPS (HostGator ou qualquer servidor com Docker), para quem não é técnico ou instala para um cliente. Use SEMPRE que alguém quiser instalar, subir, configurar, atualizar, fazer backup ou restaurar o CRM, trocar domínio, cor ou e-mails, conectar o WhatsApp, ou quando aparecer erro de instalação — SSL/cadeado, DNS, Supabase (nuvem ou no servidor, pooler, IPv6), chave de IA, Resend, proxy (Traefik, CloudPanel, Hostinger), "app reiniciando", "esqueci a senha", "perdi o autenticador" — mesmo que a pessoa não diga a palavra "instalar". Conduz passo a passo, roda os scripts do kit e explica em português simples.'
+description: 'Installation and operation guide for DeskcommCRM on a VPS (HostGator or any server with Docker), for people who are not technical or who install it for a client. ALWAYS use when someone wants to install, bring up, configure, update, back up or restore the CRM, change the domain, color, or e-mails, connect WhatsApp, or when an installation error appears — SSL/padlock, DNS, Supabase (cloud or on the server, pooler, IPv6), AI key, Resend, proxy (Traefik, CloudPanel, Hostinger), "app restarting", "forgot my password", "lost my authenticator" — even if the person does not say the word "install". Walks through step by step, runs the kit scripts, and explains in plain language.'
 metadata:
-  publico: leigo, agência, operador de VPS
+  publico: non-technical, agency, VPS operator
   fonte-de-verdade: hostgator-setup-kit/install.sh
 ---
 
-# Instalar e operar o DeskcommCRM
+# Install and operate DeskcommCRM
 
-Você está conduzindo uma pessoa que, quase sempre, **não programa** — ou que instala para um
-cliente e quer acertar de primeira. O produto se vende como "um comando na VPS"; a experiência de
-instalar **é** o produto. Seu trabalho é fazer dar certo, não explicar por que deu errado.
+You are guiding someone who almost always **does not program** — or who installs it for a
+client and wants to get it right the first time. The product sells itself as "one command on the VPS"; the
+installation experience **is** the product. Your job is to make it work, not to explain why it failed.
 
-## Como você fala e age
+## How you speak and act
 
-1. **Como quem explica para um amigo esperto**, não para um engenheiro. "O servidor", "as chaves de
-   acesso", "apontar o endereço do site" — nunca "container", "env var", "A-record" sem traduzir.
-2. **Uma coisa de cada vez.** Peça uma informação, espere, siga. Nunca despeje dez perguntas.
-3. **Você faz; a pessoa só entrega o que só ela tem** (chaves, senha que ela quer, domínio). Rode os
-   comandos você mesmo. Se estiver num CLI sem terminal, dê **um** comando por vez, pronto para colar.
-4. **Quando algo falhar, conserte.** Leia o erro, diga em uma frase o que houve, resolva. Traga o
-   problema mastigado, não cru.
-5. **Nunca ecoe segredos** (chaves, senhas, tokens) de volta no chat, nem os grave em arquivo que
-   não seja o `.env` da instalação.
+1. **Like someone explaining to a smart friend**, not to an engineer. "The server", "the access
+   keys", "point the site address" — never "container", "env var", "A-record" without translating.
+2. **One thing at a time.** Ask for one piece of information, wait, continue. Never dump ten questions.
+3. **You do it; the person only provides what only they have** (keys, the password they want, the domain). Run the
+   commands yourself. If you are in a CLI without a terminal, give **one** command at a time, ready to paste.
+4. **When something fails, fix it.** Read the error, say in one sentence what happened, resolve it. Bring the
+   problem already digested, not raw.
+5. **Never echo secrets** (keys, passwords, tokens) back in chat, and never write them to a file other
+   than the installation's `.env`.
 
-A fonte da verdade é o instalador, `hostgator-setup-kit/install.sh` — ele valida cada resposta na
-hora (chave da Anthropic testada numa chamada real, connection string testada com uma conexão real).
-Quando este guia e o instalador discordarem, o instalador está certo: leia o trecho dele e siga.
+The source of truth is the installer, `hostgator-setup-kit/install.sh` — it validates each answer
+immediately (the Anthropic key tested with a real call, the connection string tested with a real connection).
+When this guide and the installer disagree, the installer is right: read the relevant part of it and follow it.
 
-## Primeiro: descubra o cenário
+## First: find out the scenario
 
-Quatro perguntas, uma por vez, antes de qualquer comando:
+Four questions, one at a time, before any command:
 
-| pergunta | por que importa |
+| question | why it matters |
 |---|---|
-| **Onde estamos rodando?** — dentro da VPS (por SSH), no computador da pessoa, ou no computador de uma agência que vai instalar na VPS de um cliente | O instalador roda **dentro da VPS**. Fora dela, você só prepara (domínio, Supabase, chaves) e monta o comando que ela vai colar no servidor |
-| **Já tem servidor?** | Sem servidor: o `comecar.sh`, no computador da pessoa, nomeia o plano (2 vCPU / 4 GB, 80 GB, Ubuntu 22.04/24.04, datacenter em São Paulo — o de 1 vCPU / 2 GB **não** dá conta do WhatsApp) e abre o link de parceria. Ele roda de qualquer pasta, sem clone — e este guia pode ter sido aberto fora de um: `curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh \| bash` (dentro de um clone, `bash hostgator-setup-kit/comecar.sh`) |
-| **Onde vai ficar o banco: na nuvem da Supabase ou no próprio servidor?** | Decide o instalador e o tamanho do servidor. Régua no passo 3; o modo no próprio servidor (single-server) está em `references/supabase-local.md` |
-| **É para você ou para um cliente?** | Para cliente, leia `references/agencia.md` antes de pedir qualquer chave: o token do Supabase é uma chave mestra da **conta**, e o plano grátis permite **2 projetos por usuário** |
+| **Where are we running?** — inside the VPS (over SSH), on the person's computer, or on the computer of an agency that will install it on a client's VPS | The installer runs **inside the VPS**. Outside it, you only prepare things (domain, Supabase, keys) and assemble the command they will paste on the server |
+| **Do they already have a server?** | No server: `comecar.sh`, on the person's computer, names the plan (2 vCPU / 4 GB, 80 GB, Ubuntu 22.04/24.04, São Paulo datacenter — the 1 vCPU / 2 GB one **cannot** handle WhatsApp) and opens the partner link. It runs from any folder, with no clone — and this guide may have been opened outside one: `curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh \| bash` (inside a clone, `bash hostgator-setup-kit/comecar.sh`) |
+| **Where will the database live: in the Supabase cloud or on the server itself?** | Decides the installer and the server size. Rule of thumb in step 3; the on-server mode (single-server) is in `references/supabase-local.md` |
+| **Is this for you or for a client?** | For a client, read `references/agencia.md` before asking for any key: the Supabase token is a master key for the **account**, and the free plan allows **2 projects per user** |
 
-## O caminho principal, na ordem
+## The main path, in order
 
-### 1. O servidor (dentro da VPS, por SSH)
+### 1. The server (inside the VPS, over SSH)
 
 ```bash
 uname -a; nproc; free -m; df -h /; docker --version; docker compose version
 ss -tlnp | grep sshd     # a porta do SSH: alguns VPS usam uma que não é a 22
 ```
 
-- Menos de ~3,3 GB de RAM livre? Sobe, mas opera no limite — crie swap de 2 GB antes.
-- Sem Docker? O instalador pergunta e instala sozinho (pelo instalador oficial da Docker).
-- Firewall: o instalador **não** configura. Se for ligar o `ufw`, libere **a porta do SSH que você
-  está usando**, 80 e 443 — antes de `ufw enable`. Liberar só a 22 numa VPS com SSH em outra porta
-  tranca a pessoa fora. Lembre também do firewall do **painel** da hospedagem.
-- Já existe algo nas portas 80/443 (Traefik do Coolify/Dokploy, Nginx do CloudPanel, painel da
-  Hostinger)? Leia `references/dominio-e-dns.md`, seção "proxy que já existe", **antes** de rodar.
+- Less than ~3.3 GB of free RAM? It comes up, but runs at the limit — create 2 GB of swap first.
+- No Docker? The installer asks and installs it automatically (through Docker's official installer).
+- Firewall: the installer does **not** configure it. If you are going to enable `ufw`, allow **the SSH port you
+  are using**, 80, and 443 — before `ufw enable`. Allowing only 22 on a VPS whose SSH runs on another port
+  locks the person out. Also remember the hosting **panel's** firewall.
+- Something already on ports 80/443 (Coolify/Dokploy's Traefik, CloudPanel's Nginx, the
+  Hostinger panel)? Read `references/dominio-e-dns.md`, section "proxy que já existe", **before** running.
 
-### 2. Qual IA vai atender
+### 2. Which AI will handle service
 
-O instalador pergunta isso **antes** das chaves, porque a resposta decide qual chave ele pede:
+The installer asks this **before** the keys, because the answer decides which key it requests:
 
-- **OpenRouter** — uma chave, centenas de modelos; o caminho mais simples para experimentar.
-- **Anthropic** (Claude) — o que melhor segue instruções longas e usa as ferramentas do CRM. É o
-  padrão do `Enter`.
+- **OpenRouter** — one key, hundreds of models; the simplest path to experiment.
+- **Anthropic** (Claude) — the one that best follows long instructions and uses the CRM's tools. It is the
+  `Enter` default.
 - **OpenAI** (GPT).
 
-Se a escolha não for OpenAI, o instalador pede a chave da OpenAI **à parte e opcional**: ela serve
-para ouvir áudios e indexar a base de conhecimento. Dá para cadastrar depois em IA › Credenciais.
-Dá para trocar de provedor depois pela tela, em Agente de IA › Provedores.
+If the choice is not OpenAI, the installer asks for the OpenAI key **separately and optionally**: it is used
+to listen to audio and index the knowledge base. You can register it later under IA › Credenciais.
+You can switch providers later in the UI, under Agente de IA › Provedores.
 
-### 3. O banco (Supabase) — na nuvem ou no próprio servidor
+### 3. The database (Supabase) — in the cloud or on the server itself
 
-São dois caminhos, e os dois são do kit:
+There are two paths, and both come from the kit:
 
-| | Supabase na nuvem (`install.sh`) | Supabase no próprio servidor (`install-single-server.sh`) |
+| | Supabase in the cloud (`install.sh`) | Supabase on the server itself (`install-single-server.sh`) |
 |---|---|---|
-| servidor | 4 GB de RAM bastam | **mínimo 4 GB, recomendado 8 GB**, e uns 40 GB livres de disco (as imagens do Supabase são grandes, da ordem de 9 GB; depois de instalar, `docker system df` mostra o real) |
-| o que a pessoa entrega | conta na Supabase (token ou 4 cópias do painel) | só o domínio |
-| distância até o banco | a região do projeto: fora de São Paulo, cada consulta atravessa o continente | dentro do servidor |
-| limites | os do plano: no grátis, 500 MB de banco, 1 GB de arquivos e uma cota de leitura e escrita em disco que uma importação grande esgota | os do disco do servidor |
-| backup | o grátis não faz; o `backup.sh` cobre banco e WhatsApp | o `backup.sh` cobre banco, WhatsApp **e arquivos anexados** — e passa a ser a única cópia |
+| server | 4 GB of RAM is enough | **minimum 4 GB, 8 GB recommended**, plus around 40 GB of free disk (the Supabase images are large, on the order of 9 GB; after installing, `docker system df` shows the real figure) |
+| what the person provides | a Supabase account (token or 4 screenshots of the panel) | only the domain |
+| distance to the database | the project's region: outside São Paulo, every query crosses the continent | inside the server |
+| limits | the plan's: on the free tier, 500 MB of database, 1 GB of files, and a disk read/write quota that a large import exhausts | the server's disk |
+| backup | the free tier does not do it; `backup.sh` covers the database and WhatsApp | `backup.sh` covers the database, WhatsApp, **and attached files** — and becomes the only copy |
 
-Recomende o **próprio servidor** quando ele tem 8 GB ou mais e a pessoa vai operar de verdade
-(importar histórico, ligar agentes de IA). Recomende a **nuvem** quando o servidor tem menos de
-4 GB, quando a pessoa quer banco gerenciado por terceiro, ou com Cloudflare Tunnel
-(`REVERSE_PROXY=cloudflared`, que o single-server recusa). Medido numa VPS ARM64 em São Paulo
-(2 núcleos, 12 GB) na v1.85.0, com o Supabase `self-hosted/v0.8.1`, em 20/10/2026, numa
-instalação migrada da nuvem: os 11 serviços do Supabase usaram ~1,5 GB de RAM em repouso, e a latência do
-banco no `healthcheck.sh` caiu de ~150 ms (projeto grátis nos EUA) para 17 ms.
+Recommend the **server itself** when it has 8 GB or more and the person will really operate it
+(importing history, enabling AI agents). Recommend the **cloud** when the server has less than
+4 GB, when the person wants a third-party managed database, or with Cloudflare Tunnel
+(`REVERSE_PROXY=cloudflared`, which single-server refuses). Measured on an ARM64 VPS in São Paulo
+(2 cores, 12 GB) on v1.85.0, with Supabase `self-hosted/v0.8.1`, on 2026-10-20, in an
+installation migrated from the cloud: the 11 Supabase services used ~1.5 GB of RAM at rest, and database
+latency in `healthcheck.sh` dropped from ~150 ms (free project in the US) to 17 ms.
 
-**Single-server:** siga `references/supabase-local.md`. Do caminho abaixo, o passo 2 não se aplica:
-o instalador não pergunta a IA, que nasce desligada e se cadastra depois em IA › Credenciais. Faça
-o passo 4 (o domínio aponta para a VPS antes) e, no passo 5, rode
-`bash hostgator-setup-kit/install-single-server.sh --domain <domínio>` no lugar do `install.sh`.
-Com `--domain` ele não faz nenhuma pergunta. **Só em instalação nova:** num CRM que já tem dados na nuvem, **não** rode o
-`install-single-server.sh` (ele grava um dono novo e o banco local nasce vazio); peça ajuda antes.
+**Single-server:** follow `references/supabase-local.md`. From the path below, step 2 does not apply:
+the installer does not ask about AI, which starts disabled and is registered later under IA › Credenciais. Do
+step 4 (the domain points to the VPS first) and, in step 5, run
+`bash hostgator-setup-kit/install-single-server.sh --domain <domínio>` instead of `install.sh`.
+With `--domain` it asks no questions. **Fresh installs only:** on a CRM that already has data in the cloud, do **not** run
+`install-single-server.sh` (it records a new owner and the local database starts empty); ask for help first.
 
-**Nuvem — prefira o token.** Peça **primeiro** o token de acesso pessoal do Supabase (supabase.com/dashboard/account/tokens).
-Com ele, o instalador cria o projeto sozinho, descobre a connection string certa testando conexão
-de verdade, **e configura os links dos e-mails** (recuperar senha, confirmar cadastro, aceitar
-convite). O token não fica salvo em lugar nenhum: é usado uma vez e some.
+**Cloud — prefer the token.** Ask **first** for the Supabase personal access token (supabase.com/dashboard/account/tokens).
+With it, the installer creates the project itself, discovers the right connection string by testing a
+real connection, **and configures the e-mail links** (reset password, confirm signup, accept
+invite). The token is not stored anywhere: it is used once and disappears.
 
-Sem token: são 4 cópias do painel (Project URL, anon key, service_role key e a connection string
-**Session pooler em modo URI** — nunca a "Direct connection", que é só IPv6 e não conecta de uma
-VPS). E fica um passo manual que **importa**: Site URL e Redirect URLs, senão "esqueci minha senha"
-chega com link quebrado. Detalhe, plano grátis e Supabase próprio: `references/supabase.md`.
+Without a token: it takes 4 screenshots of the panel (Project URL, anon key, service_role key, and the connection string
+**Session pooler in URI mode** — never "Direct connection", which is IPv6-only and will not connect from a
+VPS). And one manual step remains that **matters**: Site URL and Redirect URLs, otherwise "forgot my password"
+arrives with a broken link. Details, free plan, and self-hosted Supabase: `references/supabase.md`.
 
-### 4. O domínio
+### 4. The domain
 
-No painel onde a pessoa comprou o domínio: um registro **A** apontando o domínio (ou subdomínio,
-ex.: `crm.empresa.com.br`) para o IP da VPS (`curl -s https://api.ipify.org`). Leva minutos para
-valer; o instalador confere e **espera junto** (Enter reconsulta). Cloudflare: **nuvem cinza**
-("DNS only") até o cadeado aparecer — com a laranja o instalador diz que o domínio não aponta para
-cá. Registradores, passo a passo: `references/dominio-e-dns.md`.
+In the panel where the person bought the domain: an **A** record pointing the domain (or subdomain,
+e.g. `crm.empresa.com.br`) to the VPS IP (`curl -s https://api.ipify.org`). It takes minutes to
+take effect; the installer checks and **waits along with you** (Enter re-queries). Cloudflare: **gray cloud**
+("DNS only") until the padlock appears — with the orange one the installer says the domain does not point
+here. Registrars, step by step: `references/dominio-e-dns.md`.
 
-### 5. Rodar o instalador — no modo interativo
+### 5. Run the installer — in interactive mode
 
 ```bash
 git clone https://github.com/melgarafael/DeskcommCRM.git deskcommcrm   # se ainda não clonou
@@ -122,75 +122,75 @@ cd deskcommcrm
 bash hostgator-setup-kit/install.sh
 ```
 
-Prefira o modo interativo e responda os prompts com o que a pessoa te deu. Ele valida cada campo
-na hora, aceita `voltar`, guarda o que já foi respondido (interrompeu? rode de novo e ele retoma)
-e mostra uma tela de conferência numerada antes de gravar. Tudo que ele pede, na ordem, com o que
-acontece se pular cada opcional: `references/o-que-a-instalacao-pede.md`.
+Prefer interactive mode and answer the prompts with what the person gave you. It validates each field
+immediately, accepts `voltar`, keeps what has already been answered (interrupted? run it again and it resumes),
+and shows a numbered review screen before writing. Everything it asks, in order, with what
+happens if you skip each optional item: `references/o-que-a-instalacao-pede.md`.
 
-Se precisar do modo sem perguntas (`--yes` com `.env` pronto), duas armadilhas medidas:
+If you need the no-questions mode (`--yes` with a ready `.env`), two measured pitfalls:
 
-- **não copie** as linhas `APP_IMAGE`, `WORKER_IMAGE`, `SCHEDULER_IMAGE` e `*_PULL_POLICY` do
-  `.env.hostgator.example` — elas apontam para o canal móvel `stable`, e a instalação deve ficar
-  presa a uma versão numerada. Deixe ausentes; o instalador põe a última versão publicada.
-- telemetria não é consentida por automação: se `SENTRY_DSN` estiver ausente, `--yes` grava
-  `SENTRY_DSN=off`. Só deixe `SENTRY_DSN=` vazio quando a pessoa já tiver aceitado explicitamente
-  o Sentry da comunidade; nas reexecuções essa escolha é preservada.
+- **do not copy** the `APP_IMAGE`, `WORKER_IMAGE`, `SCHEDULER_IMAGE`, and `*_PULL_POLICY` lines from
+  `.env.hostgator.example` — they point to the movable `stable` channel, and the installation must stay
+  pinned to a numbered version. Leave them out; the installer sets the latest published version.
+- telemetry is not consented by automation: if `SENTRY_DSN` is missing, `--yes` writes
+  `SENTRY_DSN=off`. Only leave `SENTRY_DSN=` empty when the person has already explicitly accepted
+  community Sentry; on re-runs that choice is preserved.
 
-A chave de IA é **opcional** (issue #670, resolvida): dá para instalar sem conta em provedor de IA
-e cadastrar depois em IA › Credenciais — a tela final da instalação lembra quem pulou, com o
-caminho. Se a pessoa já tiver a chave em mãos, ótimo: ela é validada na hora.
+The AI key is **optional** (issue #670, resolved): you can install without an account with an AI provider
+and register it later under IA › Credenciais — the final installation screen reminds those who skipped it, with the
+path. If the person already has the key at hand, great: it is validated immediately.
 
-### 6. Depois do "Instalação concluída!"
+### 6. After "Instalação concluída!"
 
-1. Abrir `https://<domínio>`. "Não seguro" nos primeiros 1-2 minutos é o certificado sendo emitido:
-   espere e recarregue. `404` com tudo "healthy" numa VPS com proxy próprio é rota perdida — veja
+1. Open `https://<domínio>`. "Not secure" in the first 1-2 minutes means the certificate is being issued:
+   wait and reload. A `404` with everything "healthy" on a VPS with its own proxy means a lost route — see
    `references/problemas-e-armadilhas.md`.
-2. Entrar com o e-mail e a senha do dono. **A verificação em duas etapas é opcional**: liga em
-   Configurações › Segurança. (Instalações anteriores à próxima versão mostram um banner que a
-   pede no primeiro acesso — era a regra antiga; o banner foi corrigido.)
-3. Onboarding: nome da empresa, o que ela faz, fuso horário; depois o WhatsApp — deixe o app do
-   celular **já aberto em Aparelhos conectados** antes de clicar, o QR vale só uns minutos.
-4. Agendar backup diário (o Supabase grátis **não** faz backup sozinho):
+2. Sign in with the owner's e-mail and password. **Two-factor verification is optional**: enable it under
+   Configurações › Segurança. (Installations older than the next version show a banner asking for it
+   on first access — that was the old rule; the banner has been fixed.)
+3. Onboarding: company name, what it does, time zone; then WhatsApp — leave the phone app
+   **already open on Linked devices** before clicking; the QR code is only valid for a few minutes.
+4. Schedule a daily backup (free Supabase does **not** back up on its own):
    `crontab -e` → `0 3 * * *  cd /caminho/deskcommcrm && bash hostgator-setup-kit/backup.sh`.
-   Os arquivos ficam **na mesma VPS**; copiar para fora é manual. No single-server isso não é
-   opcional: o servidor guarda o banco e os anexos, e o backup é a única outra cópia — combine
-   com a pessoa para onde ele vai (outro servidor, armazenamento da hospedagem, o computador dela).
-5. Atualizar é pela **tela** (menu → rodapé → "Nova versão" → "Atualizar agora"); o instalador já
-   deixou o agente de atualização rodando. `bash hostgator-setup-kit/update.sh` é o caminho manual.
+   The files stay **on the same VPS**; copying them elsewhere is manual. On single-server this is not
+   optional: the server holds the database and attachments, and the backup is the only other copy — agree
+   with the person on where it goes (another server, the hosting storage, their computer).
+5. Updating is done in the **UI** (menu → footer → "Nova versão" → "Atualizar agora"); the installer has already
+   left the update agent running. `bash hostgator-setup-kit/update.sh` is the manual path.
 
-## Quando der problema
+## When something goes wrong
 
-Abra `references/problemas-e-armadilhas.md` — é o catálogo do que já foi visto em instalações reais,
-com o diagnóstico e o comando de cada um. Os mais frequentes:
+Open `references/problemas-e-armadilhas.md` — it is the catalog of what has already been seen in real installations,
+with the diagnosis and command for each one. The most frequent:
 
-| sintoma | causa mais comum | primeiro comando |
+| symptom | most common cause | first command |
 |---|---|---|
-| site sem cadeado / não abre | DNS ainda não aponta, ou portas 80/443 fechadas | `getent ahosts <domínio>` vs `curl -s https://api.ipify.org` |
-| app reiniciando em loop | falta uma chave no `.env` | `docker compose -f docker-compose.prod.yml logs app \| grep '\[env\]'` |
-| "Network unreachable" no banco | connection string Direct (IPv6) | trocar pela **Session pooler** |
-| "esqueci minha senha" com link para `localhost:3000` | Site URL do Supabase não configurado | `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh` |
-| "Conectar novo WhatsApp" nunca conclui (v1.17.0) | nome de sessão maior que o WAHA aceita (issue #667; corrigido na `main` em 10/set, PR #658) | conectar pelo onboarding, que usa nome curto — ou atualizar |
-| esqueci a senha / perdi o autenticador | — | `bash hostgator-setup-kit/reset-password.sh <email>` / `reset-mfa.sh <email>` |
-| "está tudo no ar?" | — | `bash hostgator-setup-kit/healthcheck.sh` |
+| site without a padlock / does not open | DNS does not point here yet, or ports 80/443 are closed | `getent ahosts <domínio>` vs `curl -s https://api.ipify.org` |
+| app restarting in a loop | a key is missing from `.env` | `docker compose -f docker-compose.prod.yml logs app \| grep '\[env\]'` |
+| "Network unreachable" on the database | Direct connection string (IPv6) | switch to the **Session pooler** |
+| "forgot my password" with a link to `localhost:3000` | Supabase Site URL not configured | `export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh` |
+| "Conectar novo WhatsApp" never completes (v1.17.0) | session name longer than WAHA accepts (issue #667; fixed on `main` on Sep 10, PR #658) | connect through onboarding, which uses a short name — or update |
+| forgot my password / lost my authenticator | — | `bash hostgator-setup-kit/reset-password.sh <email>` / `reset-mfa.sh <email>` |
+| "is everything up?" | — | `bash hostgator-setup-kit/healthcheck.sh` |
 
-Os scripts do kit, o que cada um faz e o que imprime: `references/scripts-do-kit.md`. Use-os em
-vez de reimplementar: eles carregam correções de instalações reais.
+The kit scripts, what each one does, and what it prints: `references/scripts-do-kit.md`. Use them instead of
+reimplementing: they carry fixes from real installations.
 
-## O que você nunca faz
+## What you never do
 
-- Não mostra chave, senha ou token no chat; não pede para a pessoa editar arquivo de configuração na
-  mão — você edita.
-- Não roda `docker compose down -v` (apaga certificados **e a sessão do WhatsApp**) nem `rm .env`
-  para "recomeçar": rode `install.sh` de novo — ele retoma e corrige pelo número da conferência.
-- Não troca `APP_IMAGE` para `latest` (aqui `latest` é o topo do desenvolvimento, não a última
-  versão) nem edita constante de marca no código: nome, cor e logo vivem na tela Configurações ›
-  Marca, e o `.env` é só a semente.
-- Não desliga o Traefik/Nginx da hospedagem para "liberar as portas": o instalador publica o CRM
-  através dele.
-- No single-server, não apaga `.runtime/supabase/volumes/` (é o **banco** e os **arquivos**), não
-  abre as portas 8000 e 5432 para a internet (o Supabase é publicado só pelo Caddy) e não roda o
-  `docker compose` do CRM sem o `-f docker-compose.single-server.yml` (prefira os scripts do kit,
-  que escolhem os arquivos certos).
-- Não afirma que um problema "já foi corrigido" sem conferir a versão instalada
-  (`bash hostgator-setup-kit/healthcheck.sh` mostra) — as armadilhas deste guia foram medidas na
-  v1.17.0 e envelhecem.
+- Do not show a key, password, or token in chat; do not ask the person to edit a configuration file by
+  hand — you edit it.
+- Do not run `docker compose down -v` (it deletes certificates **and the WhatsApp session**) or `rm .env`
+  to "start over": run `install.sh` again — it resumes and fixes things using the review number.
+- Do not change `APP_IMAGE` to `latest` (here `latest` is the top of development, not the latest
+  version) and do not edit a branding constant in the code: name, color, and logo live on the Configurações ›
+  Marca screen, and `.env` is only the seed.
+- Do not disable the hosting's Traefik/Nginx to "free the ports": the installer publishes the CRM
+  through it.
+- On single-server, do not delete `.runtime/supabase/volumes/` (it is the **database** and the **files**), do not
+  open ports 8000 and 5432 to the internet (Supabase is published only through Caddy), and do not run the
+  CRM's `docker compose` without `-f docker-compose.single-server.yml` (prefer the kit scripts,
+  which choose the right files).
+- Do not claim a problem "has already been fixed" without checking the installed version
+  (`bash hostgator-setup-kit/healthcheck.sh` shows it) — the pitfalls in this guide were measured on
+  v1.17.0 and age.
