@@ -26,13 +26,13 @@ import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/v1/imports — lista lotes da org.
- * POST /api/v1/imports — upload CSV/XLSX + processa companies/people/contacts.
+ * GET /api/v1/imports — lists the organization's batches.
+ * POST /api/v1/imports — uploads CSV/XLSX and processes companies/people/contacts.
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabledResponse = await seModuloB2bDesligado(requestId);
+  if (moduleDisabledResponse) return moduleDisabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "imports" });
   if (!authz.ok) return authz.response;
 
@@ -55,29 +55,29 @@ export async function GET(req: NextRequest): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabledResponse = await seModuloB2bDesligado(requestId);
+  if (moduleDisabledResponse) return moduleDisabledResponse;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("manager", { requestId, resource: "imports" });
   if (!authz.ok) return authz.response;
 
-  // 64 KB de folga para o envelope multipart e o campo `mapping`.
-  const corpo = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
+  // 64 KB of headroom for the multipart envelope and the `mapping` field.
+  const requestBody = await lerCorpoComTeto(req, IMPORT_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: "File too large.",
   });
-  if (!corpo.ok) return corpo.response;
+  if (!requestBody.ok) return requestBody.response;
 
   try {
-    const form = await corpo.corpo.formData();
+    const form = await requestBody.corpo.formData();
     const file = form.get("file");
     if (!(file instanceof File)) {
       return fail("validation_failed", "Send the file in the 'file' field.", 422, { requestId });
     }
-    const nome = file.name ?? "import.csv";
-    if (!isCsvFilename(nome) && !isXlsxFilename(nome)) {
+    const name = file.name ?? "import.csv";
+    if (!isCsvFilename(name) && !isXlsxFilename(name)) {
       return fail(
         "validation_failed",
         "Unsupported format — upload a .csv or .xlsx.",
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     const bytes = await file.arrayBuffer();
-    const parsed = await parseImportFile(bytes, nome);
+    const parsed = await parseImportFile(bytes, name);
     if (!parsed.ok) {
       return fail("validation_failed", parsed.error, 422, { requestId });
     }
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .insert({
         organization_id: authz.org.orgId,
         kind: "companies_people",
-        filename: nome,
+        filename: name,
         status: "pending",
         total_rows: parsed.sheet.rows.length,
         column_mapping: mapping,

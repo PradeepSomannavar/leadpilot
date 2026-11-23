@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/mcp-oauth/iniciar/<state> — o LINK CURTO que o agente envia ao
- * contato para ele autorizar o acesso à conta dele num servidor MCP externo …
+ * GET /api/v1/mcp-oauth/iniciar/<state> — SHORT LINK the agent sends so the
+ * contact can authorize access to their account on an external MCP server …
  */
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -13,13 +13,13 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-const TETO_POR_IP = 30;
-const JANELA_SEGUNDOS = 60;
+const LIMIT_PER_IP = 30;
+const WINDOW_SECONDS = 60;
 
-function pagina(status: number, desfecho: Parameters<typeof paginaDoDesfecho>[0], req: NextRequest): NextResponse {
-  // #4107: a página de desfecho também é resposta sob /api/ e leva o id.
+function renderPage(status: number, outcome: Parameters<typeof paginaDoDesfecho>[0], req: NextRequest): NextResponse {
+  // #4107: the outcome page is also a response under /api/ and carries the ID.
   return comIdDaRequisicao(
-    new NextResponse(paginaDoDesfecho(desfecho), {
+    new NextResponse(paginaDoDesfecho(outcome), {
       status,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
@@ -31,25 +31,25 @@ function pagina(status: number, desfecho: Parameters<typeof paginaDoDesfecho>[0]
   );
 }
 
-export async function GET(req: NextRequest, contexto: { params: Promise<{ state: string }> }): Promise<NextResponse> {
+export async function GET(req: NextRequest, context: { params: Promise<{ state: string }> }): Promise<NextResponse> {
   const ip = ipDoCliente(req.headers) ?? "sem-ip";
-  const limite = await checkRateLimit(`mcp-oauth-iniciar:${ip}`, TETO_POR_IP, JANELA_SEGUNDOS);
-  if (!limite.allowed) {
-    return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(JANELA_SEGUNDOS) } }), req);
+  const rateLimit = await checkRateLimit(`mcp-oauth-iniciar:${ip}`, LIMIT_PER_IP, WINDOW_SECONDS);
+  if (!rateLimit.allowed) {
+    return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
   }
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "mcp_por_agente"))) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), req);
-  const { state } = await contexto.params;
-  const desfecho = await iniciarAutorizacao(admin, state);
-  if (!desfecho.ok) {
-    return pagina(
-      desfecho.motivo === "pedido_invalido" ? 410 : 503,
-      desfecho.motivo === "pedido_invalido" ? "pedido_invalido_inicio" : "servidor_indisponivel",
+  const { state } = await context.params;
+  const outcome = await iniciarAutorizacao(admin, state);
+  if (!outcome.ok) {
+    return renderPage(
+      outcome.motivo === "pedido_invalido" ? 410 : 503,
+      outcome.motivo === "pedido_invalido" ? "pedido_invalido_inicio" : "servidor_indisponivel",
       req,
     );
   }
   return comIdDaRequisicao(new NextResponse(null, {
     status: 302,
-    headers: { Location: desfecho.destino, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+    headers: { Location: outcome.destino, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   }), req);
 }

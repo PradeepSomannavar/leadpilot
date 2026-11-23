@@ -27,7 +27,7 @@ export async function GET(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const { id } = await params;
@@ -51,8 +51,8 @@ export async function GET(
 
   // collectExportData — read-only, never writes
   const payload = await collectExportData({
-      // O piso do encarregado é resolvido AQUI e injetado: o coletor de LGPD
-      // não consulta configuração, para a coleta sem identificador continuar …
+      // Resolve the data protection officer fallback HERE and inject it: the LGPD
+      // collector does not look up settings, so collection without an identifier still …
       dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
     organizationId: orgId,
     requestId: id,
@@ -98,8 +98,8 @@ export async function GET(
       ...m,
       // Mask message body if it contains likely PII patterns — keep structural info
       body: m.body ? "[masked]" : null,
-      // A transcrição/OCR da mídia é o mesmo conteúdo do titular em outra forma:
-      // mascara pela mesma régua do `body`, senão o spread acima a entrega crua.
+      // Media transcripts and OCR are the same data subject content in another form:
+      // mask them like `body`, or the spread above would return them raw.
       media_derived_text: m.media_derived_text ? "[masked]" : null,
     })),
     leads: payload.leads.slice(0, SAMPLE_LIMIT),

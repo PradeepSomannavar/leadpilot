@@ -11,8 +11,8 @@ export const maxDuration = 30;
 const bodySchema = z.object({ modulo: z.string().min(1).max(40) });
 
 /**
- * Instala um módulo NA INSTÂNCIA (ADR-0002, D3) — administrador da instalação, nunca por
- * organização. Corpo e cabeçalho seguem o mesmo contrato das extensões:
+ * Installs a module ON THE INSTANCE (ADR-0002, D3) — by the installation admin, never per
+ * organization. The request body and header follow the same contract as extensions:
  */
 export async function POST(request: Request): Promise<Response> {
   try {

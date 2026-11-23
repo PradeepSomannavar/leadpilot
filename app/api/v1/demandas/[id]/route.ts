@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** PATCH /api/v1/demandas/[id] — marca o PRÓXIMO PASSO de uma demanda aberta. */
+/** PATCH /api/v1/demandas/[id] — sets the NEXT STEP for an open request. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -12,18 +12,18 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const passoSchema = z.object({
+const stepSchema = z.object({
   proximo_passo: z.string().trim().min(3).max(500),
-  /** ISO 8601 absoluto. Ausente é legítimo: nem todo passo tem hora marcada. */
+  /** Absolute ISO 8601. Optional: not every step is scheduled. */
   proximo_passo_em: z.string().datetime({ offset: true }).nullish(),
 });
 
-const encerrarSchema = z.object({
+const closeSchema = z.object({
   action: z.literal("encerrar"),
   expected_revision: z.number().int().positive(),
   desfecho: z.enum(["resolvida", "convertida", "nao_procede", "encerrada_pelo_cliente", "perdida", "expirada_sem_resposta"]),
 });
-const patchSchema = z.union([encerrarSchema, passoSchema]);
+const patchSchema = z.union([closeSchema, stepSchema]);
 
 export async function PATCH(
   req: NextRequest,
@@ -37,16 +37,16 @@ export async function PATCH(
 
   const authz = await requireRole("agent", { requestId, resource: "demandas" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { org: activeOrg, user } = authz;
 
-  let corpo: unknown;
+  let requestBody: unknown;
   try {
-    corpo = await req.json();
+    requestBody = await req.json();
   } catch {
     return fail("validation_failed", t("Invalid body."), 422, { requestId });
   }
-  const parsed = patchSchema.safeParse(corpo);
+  const parsed = patchSchema.safeParse(requestBody);
   if (!parsed.success) {
     return fail(
       "validation_failed",
@@ -63,18 +63,18 @@ export async function PATCH(
       p_org: activeOrg.orgId, p_demanda: id, p_expected: parsed.data.expected_revision,
       p_desfecho: parsed.data.desfecho, p_actor: user.id,
     });
-    // PT409: revisão obsoleta (migration 0654). 40001: banco anterior à 0654.
-    const conflito = error?.code === "PT409" || error?.code === "40001";
-    if (error) return fail(conflito ? "conflict" : error.code === "P0002" ? "not_found" : "internal_error",
-      conflito ? "This request changed. Refresh before closing it." : error.message,
-      conflito ? 409 : error.code === "P0002" ? 404 : 500, { requestId });
+    // PT409: stale revision (migration 0654). 40001: database predates 0654.
+    const conflict = error?.code === "PT409" || error?.code === "40001";
+    if (error) return fail(conflict ? "conflict" : error.code === "P0002" ? "not_found" : "internal_error",
+      conflict ? "This request changed. Refresh before closing it." : error.message,
+      conflict ? 409 : error.code === "P0002" ? 404 : 500, { requestId });
     void audit({ action: "demanda.encerrada", actorUserId: user.id, organizationId: activeOrg.orgId,
       resourceType: "demanda", resourceId: id, requestId, metadata: { desfecho: parsed.data.desfecho } });
     return ok(data, { requestId });
   }
 
-  // Service role bypassa RLS: o `organization_id` vem do CONTEXTO autenticado e
-  // é filtro explícito no update, nunca do corpo.
+  // Service role bypasses RLS: `organization_id` comes from the authenticated
+  // CONTEXT, never the body, and explicitly filters the update.
   const { data, error } = await admin
     .from("demandas")
     .update({
@@ -89,8 +89,8 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  // Zero linhas é indistinguível de sucesso no PostgREST — o bug conhecido de
-  // `organizations` engana exatamente assim.
+  // PostgREST treats zero rows like success — this is exactly how the known
+  // `organizations` bug gives a false positive.
   if (!data) {
     return fail("not_found", t("Case not found, or already closed."), 404, { requestId });
   }

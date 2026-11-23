@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/mcp-oauth/callback/<servidor_id> — a volta do authorization
- * server de um servidor MCP externo `oauth_por_contato` (migration 9095).
+ * GET /api/v1/mcp-oauth/callback/<servidor_id> — callback from the authorization
+ * server for an external `oauth_por_contato` MCP server (migration 9095).
  */
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -13,8 +13,8 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-const TETO_POR_IP = 30;
-const JANELA_SEGUNDOS = 60;
+const LIMIT_PER_IP = 30;
+const WINDOW_SECONDS = 60;
 
 const STATUS = {
   autorizado: 200,
@@ -24,25 +24,25 @@ const STATUS = {
   troca_falhou: 502,
 } as const;
 
-export async function GET(req: NextRequest, contexto: { params: Promise<{ servidor: string }> }): Promise<NextResponse> {
+export async function GET(req: NextRequest, context: { params: Promise<{ servidor: string }> }): Promise<NextResponse> {
   const ip = ipDoCliente(req.headers) ?? "sem-ip";
-  const limite = await checkRateLimit(`mcp-oauth-callback:${ip}`, TETO_POR_IP, JANELA_SEGUNDOS);
-  if (!limite.allowed) {
-    return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(JANELA_SEGUNDOS) } }), req);
+  const rateLimit = await checkRateLimit(`mcp-oauth-callback:${ip}`, LIMIT_PER_IP, WINDOW_SECONDS);
+  if (!rateLimit.allowed) {
+    return comIdDaRequisicao(new NextResponse(null, { status: 429, headers: { "Retry-After": String(WINDOW_SECONDS) } }), req);
   }
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "mcp_por_agente"))) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), req);
   const p = req.nextUrl.searchParams;
-  const { servidor } = await contexto.params;
-  const desfecho = await processarRetorno(admin, {
-    servidor,
+  const { servidor: server } = await context.params;
+  const outcome = await processarRetorno(admin, {
+    servidor: server,
     iss: p.get("iss"),
     state: p.get("state"),
     code: p.get("code"),
     error: p.get("error"),
   });
-  return comIdDaRequisicao(new NextResponse(paginaDoDesfecho(desfecho), {
-    status: STATUS[desfecho],
+  return comIdDaRequisicao(new NextResponse(paginaDoDesfecho(outcome), {
+    status: STATUS[outcome],
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",

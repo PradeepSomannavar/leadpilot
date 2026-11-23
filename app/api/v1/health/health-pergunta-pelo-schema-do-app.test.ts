@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const URL_DO_PROJETO = "https://projeto-do-cliente.supabase.co";
+const PROJECT_URL = "https://projeto-do-cliente.supabase.co";
 
 vi.mock("@/lib/env", () => ({
   env: {
-    NEXT_PUBLIC_SUPABASE_URL: URL_DO_PROJETO,
+    NEXT_PUBLIC_SUPABASE_URL: PROJECT_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "chave-anon-de-teste",
     SUPABASE_SERVICE_ROLE_KEY: "chave-de-teste",
     UPSTASH_REDIS_REST_URL: "https://redis-de-teste.exemplo",
@@ -15,51 +15,51 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
-function pedido(): NextRequest {
+function makeRequest(): NextRequest {
   return new NextRequest("https://crm.exemplo.com.br/api/v1/health");
 }
 
-/** Cabeçalhos com que o ping do Supabase saiu, ou null se ele não saiu. */
-function cabecalhosDoPingDoBanco(chamadas: Parameters<typeof fetch>[]): Headers | null {
-  for (const [entrada, init] of chamadas) {
-    const alvo = typeof entrada === "string" ? entrada : String(entrada);
-    if (alvo.startsWith(URL_DO_PROJETO)) return new Headers(init?.headers);
+/** Headers sent with the Supabase ping, or null if no ping was sent. */
+function databasePingHeaders(calls: Parameters<typeof fetch>[]): Headers | null {
+  for (const [input, init] of calls) {
+    const target = typeof input === "string" ? input : String(input);
+    if (target.startsWith(PROJECT_URL)) return new Headers(init?.headers);
   }
   return null;
 }
 
-describe("GET /api/v1/health — o ping do banco declara o schema", () => {
+describe("GET /api/v1/health — the database ping declares its schema", () => {
   beforeEach(() => vi.resetModules());
   afterEach(() => vi.unstubAllGlobals());
 
-  it("manda Accept-Profile: public, o mesmo schema que o supabase-js do app usa", async () => {
-    const chamadas: Parameters<typeof fetch>[] = [];
+  it("sends Accept-Profile: public, the same schema the app's supabase-js uses", async () => {
+    const calls: Parameters<typeof fetch>[] = [];
     vi.stubGlobal("fetch", (...args: Parameters<typeof fetch>) => {
-      chamadas.push(args);
+      calls.push(args);
       return Promise.resolve(new Response("[]", { status: 200 }));
     });
 
     const { GET } = await import("./route");
-    await GET(pedido());
+    await GET(makeRequest());
 
-    const headers = cabecalhosDoPingDoBanco(chamadas);
+    const headers = databasePingHeaders(calls);
     expect(headers, "o ping do Supabase não chegou a sair").not.toBeNull();
-    // Sem esta linha o PostgREST resolve no schema default do PROJETO, que não
-    // é escolha do CRM. É esta asserção que falha quando o cabeçalho some.
+    // Without that header PostgREST uses the PROJECT's default schema, which
+    // the CRM does not choose. This assertion fails if the header is missing.
     expect(headers?.get("Accept-Profile")).toBe("public");
   });
 
-  it("não declara o banco caído quando é o schema default do projeto que é outro", async () => {
-    // O 404 exato que um projeto com outro schema à frente devolve. Antes do
-    // conserto, ESTE corpo chegava com o app inteiro funcionando ao lado.
-    vi.stubGlobal("fetch", (entrada: string | URL | Request, init?: RequestInit) => {
-      const alvo = typeof entrada === "string" ? entrada : String(entrada);
-      if (!alvo.startsWith(URL_DO_PROJETO)) {
+  it("does not report the database down when the project has a different default schema", async () => {
+    // The exact 404 from a project with a different schema first. Before the
+    // fix, THIS body came back even as the rest of the app worked.
+    vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
+      const target = typeof input === "string" ? input : String(input);
+      if (!target.startsWith(PROJECT_URL)) {
         return Promise.resolve(new Response("{}", { status: 200 }));
       }
-      const pediuPublic = new Headers(init?.headers).get("Accept-Profile") === "public";
+      const requestedPublic = new Headers(init?.headers).get("Accept-Profile") === "public";
       return Promise.resolve(
-        pediuPublic
+        requestedPublic
           ? new Response("[]", { status: 200 })
           : new Response(
               JSON.stringify({
@@ -72,7 +72,7 @@ describe("GET /api/v1/health — o ping do banco declara o schema", () => {
     });
 
     const { GET } = await import("./route");
-    const { data } = await (await GET(pedido())).json();
+    const { data } = await (await GET(makeRequest())).json();
 
     expect(data.checks.supabase.status).toBe("ok");
   });

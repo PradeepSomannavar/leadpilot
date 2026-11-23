@@ -1,4 +1,4 @@
-/** PATCH /api/v1/phone-numbers/[id] — edita um número já cadastrado. */
+/** PATCH /api/v1/phone-numbers/[id] — edits a registered number. */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -13,18 +13,18 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// Ver nota em ../route.ts: o embed de agent não infere bem tipo em
-// update().select() -- a resposta do PATCH devolve só colunas próprias.
+// See the note in ../route.ts: the agent embed types do not infer well in
+// update().select() -- PATCH returns only the number's own columns.
 const MUTATION_COLUMNS =
   "id, number, label, routing_mode, default_ai_agent_id, is_active, created_at";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role:
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Guard the administrative support side EFFECT BEFORE RBAC and the service
+  // role client:
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "phone_numbers" });
