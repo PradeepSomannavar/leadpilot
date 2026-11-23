@@ -101,5 +101,16 @@
   "dublê (teste)": "test double",
   "provisionadora": "provisioner",
   "semear (dados de teste)": "seed",
-  "sonda (avaliação)": "probe"
+  "sonda (avaliação)": "probe",
+  "caso vivo": "live case",
+  "catraca (verificação)": "gate",
+  "dossiê": "dossier",
+  "fio (de conversa ou execução)": "thread",
+  "folha personalizada (CSS)": "custom stylesheet",
+  "laço (Sistema Vivo)": "loop",
+  "motivo de parada": "stop reason",
+  "porta de token": "token entry point",
+  "prova em par": "paired verification",
+  "sistema vivo": "living system",
+  "texto retido": "withheld text"
 }
