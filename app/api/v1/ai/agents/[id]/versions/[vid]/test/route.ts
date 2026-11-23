@@ -28,38 +28,38 @@ export const dynamic = "force-dynamic";
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * A frase que a tela diz quando a falha é do PROVEDOR (chave recusada, modelo
- * fora de `enabled_models`, cota, endereço próprio sem chave) — ou quando não …
+ * The message shown when the failure is from the PROVIDER (rejected key, model
+ * outside `enabled_models`, quota, own endpoint without a key) — or when …
  */
-const MENSAGEM_GENERICA =
+const GENERIC_MESSAGE =
   "We couldn't run the test. Check the agent's model, credential and materials.";
 
 /**
- * Código de wire da falha de banco. Declarado em `lib/api/errors.ts`: `fail()`
- * aceita qualquer string, então só é contrato se estiver na lista.
+ * Wire code for a database failure. Declared in `lib/api/errors.ts`: `fail()`
+ * accepts any string, so it is only a contract if it is in the list.
  */
-const MENSAGEM_BANCO_CODIGO = "preview_banco_indisponivel";
+const DATABASE_FAILURE_CODE = "preview_banco_indisponivel";
 
 /**
- * A frase para quando o banco não atendeu. Ela precisa NEGAR a orientação da
- * genérica ("não é modelo nem credencial"), senão quem lê refaz o que já fez …
+ * The message for when the database did not respond. It must CONTRADICT the
+ * generic guidance ("not the model or credential"), or readers repeat what they …
  */
-const MENSAGEM_BANCO =
+const DATABASE_FAILURE_MESSAGE =
   "We couldn't run the test: the database didn't respond (unavailable or timed out). The agent's model and credential have nothing to do with this failure — try again in a moment. The exact reason is in the app log, under [ai.test].";
 
 type Ctx = { params: Promise<{ id: string; vid: string }> };
 
-/** Fecha a linha do run — e RECLAMA se não conseguir. */
-async function atualizarRun(
+/** Closes the run row — and REPORTS if it cannot. */
+async function updateRun(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
   runId: string,
   requestId: string,
-  campos: Record<string, unknown>,
+  fields: Record<string, unknown>,
 ): Promise<void> {
   const { error } = await admin
     .from("ai_agent_runs")
-    .update(campos)
+    .update(fields)
     .eq("organization_id", organizationId)
     .eq("id", runId);
   if (error) {
@@ -67,7 +67,7 @@ async function atualizarRun(
       request_id: requestId,
       run_id: runId,
       organization_id: organizationId,
-      status_pretendido: campos.status,
+      status_pretendido: fields.status,
       error: error.message,
     });
   }
@@ -91,11 +91,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents_test", requestId);
-  if (teto) return teto;
+  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents_test", requestId);
+  if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let raw: unknown;
@@ -105,21 +105,21 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   /**
-   * #4424 — o histórico do teste é recusado ANTES de qualquer trabalho, com uma
-   * frase legível e 400 (o corpo está semanticamente errado, não malformado em …
+   * #4424 — test history is rejected BEFORE any work, with a readable message
+   * and 400 (the body is semantically wrong, not malformed in …
    */
-  const historicoPedido = (raw as { history?: unknown } | null)?.history;
-  if (Array.isArray(historicoPedido)) {
-    const caracteres = historicoPedido.reduce<number>((total, m) => {
-      const corpo =
+  const requestedHistory = (raw as { history?: unknown } | null)?.history;
+  if (Array.isArray(requestedHistory)) {
+    const characterCount = requestedHistory.reduce<number>((total, m) => {
+      const messageBody =
         m && typeof m === "object" && "body" in m && typeof m.body === "string"
           ? m.body.trim().length
           : 0;
-      return total + corpo;
+      return total + messageBody;
     }, 0);
     if (
-      historicoPedido.length > LIMITE_DO_HISTORICO_EM_MENSAGENS ||
-      caracteres > LIMITE_DO_HISTORICO_EM_CARACTERES
+      requestedHistory.length > LIMITE_DO_HISTORICO_EM_MENSAGENS ||
+      characterCount > LIMITE_DO_HISTORICO_EM_CARACTERES
     ) {
       return fail(
         "invalid_request",
@@ -141,8 +141,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // #2237 — esta rota só precisa saber que a versão existe (na org e no
-  // agente certos) e qual é o canal dela.
+  // #2237 — this route only needs to know that the version exists (in the right
+  // organization and agent) and which channel it uses.
   const { data: version } = await admin
     .from("ai_agent_versions")
     .select(
@@ -170,8 +170,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       outbound_message_id: null,
       status: "running",
       is_dry_run: true,
-      // #4426: a PERGUNTA entra no nascimento da linha. É o que a aba
-      // "Execuções" não tinha:
+      // #4426: the QUESTION is stored when the row is created. The "Runs" tab
+      // did not have this before:
       input_text: perguntaDoTeste(parsed.data.sample_message),
       started_at: startedAt.toISOString(),
     })
@@ -197,73 +197,71 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       channelId: version.channel_session_id,
     });
     const finalText = result.candidates.map((c) => c.body).join("\n\n");
-    // #2490 — mídia pendente é teste REPROVADO, mesmo com candidato na mão:
-    const midiaPendente =
+    // #2490 — pending media means the test FAILED, even when a candidate is available:
+    const hasPendingMedia =
       result.midia.some((m) => m.falha !== undefined) ||
-      // #4129 — o material da empresa entra na MESMA régua: dry-run com arquivo
-      // não preparado é teste reprovado, nunca "aprovado com pendência".
+      // #4129 — company materials use the SAME rule: a dry run with an unprepared
+      // file fails the test; it is never "approved with pending work."
       result.materiais.some((m) => m.falha !== undefined);
     resultPayload = {
       run_id: runRow.id,
-      status: result.candidates.length && !midiaPendente ? "ok" : "blocked",
+      status: result.candidates.length && !hasPendingMedia ? "ok" : "blocked",
       latency_ms: Date.now() - startedAt.getTime(),
       final_text: finalText,
       tool_calls: result.proposals,
       ...result,
-      // #4424 — o `erro` de cada ferramenta é texto livre do coletor; a tela
-      // recebe o mesmo vocabulário fechado do leitor do traço (`codigo()`).
+      // #4424 — each tool's `erro` is free text from the collector; the screen
+      // receives the same closed vocabulary as the trace reader (`codigo()`).
       ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: codigo(f.erro) })),
       stub: process.env.INTERNAL_AGENT_RUN_STUB === "true",
       guardrails: avaliarRespostaDeTeste(finalText, result.midia),
     };
-    // ⚠️ `completed`, não `"ok"`. O CHECK da coluna aceita
-    // pending|running|completed|failed|aborted|handoff — `"ok"` é o vocabulário …
-    await atualizarRun(admin, organizationId, runRow.id, requestId, {
+    // ⚠️ `completed`, not `"ok"`. The column CHECK accepts
+    // pending|running|completed|failed|aborted|handoff — `"ok"` is the vocabulary …
+    await updateRun(admin, organizationId, runRow.id, requestId, {
       status: "completed",
       completed_at: new Date().toISOString(),
       latency_ms: Date.now() - startedAt.getTime(),
-      // #4426: a RESPOSTA final, o MESMO texto que o painel mostrou ao vivo.
-      // Antes ela só existia no corpo da resposta HTTP:
+      // #4426: the final ANSWER, the SAME text the panel showed live.
+      // Before, it existed only in the HTTP response body:
       output_text: respostaDoTeste(finalText),
       // `steps_count`, `tokens_in`, `tokens_out` e `cost_cents` seguem em zero
-      // de propósito:
+      // intentionally:
       tool_calls: JSON.parse(JSON.stringify(result.proposals)),
     });
   } catch (err) {
-    // ⚠️ Este `catch` era vazio, e engolir o erro aqui é o que tornava o
-    // problema INDIAGNOSTICÁVEL:
-    const mensagem = err instanceof Error ? err.message : String(err);
+    // ⚠️ This `catch` used to be empty, and swallowing the error here made the
+    // problem IMPOSSIBLE TO DIAGNOSE:
+    const message = err instanceof Error ? err.message : String(err);
     logger.error("[ai.test] o teste do agente falhou", {
       request_id: requestId,
       run_id: runRow.id,
       agent_id: id,
       version_id: vid,
       organization_id: organizationId,
-      error: mensagem,
+      error: message,
     });
-    const falhaDoBanco = ehFalhaDoBanco(err);
-    await atualizarRun(admin, organizationId, runRow.id, requestId, {
+    const isDatabaseFailure = ehFalhaDoBanco(err);
+    await updateRun(admin, organizationId, runRow.id, requestId, {
       status: "failed",
       completed_at: new Date().toISOString(),
       latency_ms: Date.now() - startedAt.getTime(),
-      // O código guardado diz a NATUREZA da falha para quem for diagnosticar
-      // depois;
-      error_code: falhaDoBanco ? "preview_banco_indisponivel" : "preview_failed",
-      // Guardado na linha para quem for diagnosticar depois. A tela NUNCA lê
-      // este texto:
-      error_message: mensagem.slice(0, 2000),
+      // The stored code tells the NATURE of the failure for later diagnosis;
+      error_code: isDatabaseFailure ? "preview_banco_indisponivel" : "preview_failed",
+      // Stored in the row for later diagnosis. The screen NEVER reads this text:
+      error_message: message.slice(0, 2000),
     });
     if (err instanceof LlmConteudoBloqueadoError) {
-      // Recusa nossa, com texto próprio e sem detalhe interno — não é caso de
-      // banco nem de credencial, e a frase já é a explicação.
+      // Our rejection, with its own message and no internal details — this is
+      // neither a database nor credential issue, and the message explains it.
       return fail("preview_failed", err.message, 422, { requestId });
     }
-    if (falhaDoBanco) {
-      // 502, não 422: não há nada para a pessoa corrigir na configuração do
-      // agente — a dependência é que não atendeu.
-      return fail(MENSAGEM_BANCO_CODIGO, t(MENSAGEM_BANCO), 502, { requestId });
+    if (isDatabaseFailure) {
+      // 502, not 422: there is nothing to fix in the agent configuration —
+      // the dependency did not respond.
+      return fail(DATABASE_FAILURE_CODE, t(DATABASE_FAILURE_MESSAGE), 502, { requestId });
     }
-    return fail("preview_failed", t(MENSAGEM_GENERICA), 422, { requestId });
+    return fail("preview_failed", t(GENERIC_MESSAGE), 422, { requestId });
   }
 
   void audit({
