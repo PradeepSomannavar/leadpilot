@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "agenda",
   });
   if (!authz.ok) return authz.response;
-  const orgId = authz.org.orgId; // fonte confiável (cookie validado)
+  const orgId = authz.org.orgId; // trusted source (validated cookie)
 
   const client = isServiceRoleConfigured() ? createAdminClient() : await createClient();
   const { data: rows, error } = await client
