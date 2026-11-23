@@ -34,12 +34,12 @@ import { requireRole } from "@/lib/auth/require-role";
 import { prepararCandidatos } from "@/lib/prospecting/preparo";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
-const CAMPANHA = "22222222-2222-4222-8222-222222222222";
-const CANDIDATO = "33333333-3333-4333-8333-333333333333";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
-const AGENTE = "55555555-5555-4555-8555-555555555555";
+const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
+const CANDIDATE = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
+const AGENT = "55555555-5555-4555-8555-555555555555";
 const CONFIG = {
-  agent_id: AGENTE,
+  agent_id: AGENT,
   channel_session_id: "66666666-6666-4666-8666-666666666666",
   pipeline_id: "77777777-7777-4777-8777-777777777777",
   stage_id: "88888888-8888-4888-8888-888888888888",
@@ -64,7 +64,7 @@ const SITE_OK = {
   provisorio: false,
   tentativas: 0,
 };
-const DADOS = {
+const DATA = {
   name: "Clínica Vitta",
   category: "Estética",
   address: "Rua X",
@@ -88,15 +88,15 @@ beforeEach(() => {
   deps.enriquecer.mockResolvedValue({ enriquecidos: 0, classes: {} });
 });
 
-async function viaRota(dados: Record<string, unknown>, contactId: string | null) {
+async function throughRoute(data: Record<string, unknown>, contactId: string | null) {
   deps.pool.mockReturnValue({
     query: async (sql: string) =>
       sql.includes("from prospecting_candidates")
         ? {
             rows: [
               {
-                id: CANDIDATO,
-                data: dados,
+                id: CANDIDATE,
+                data: data,
                 status: "queued",
                 contact_id: contactId,
                 config: CONFIG,
@@ -110,25 +110,25 @@ async function viaRota(dados: Record<string, unknown>, contactId: string | null)
     new NextRequest("http://localhost/api/v1/prospecting", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "prever_abordagem", id: CAMPANHA, candidate_id: CANDIDATO }),
+      body: JSON.stringify({ action: "prever_abordagem", id: CAMPAIGN, candidate_id: CANDIDATE }),
     }),
   );
   expect(res.status).toBe(200);
   return deps.generate.mock.calls.at(-1)![2];
 }
 
-async function viaPreparo(dados: Record<string, unknown>, contactId: string | null) {
+async function throughPreparation(data: Record<string, unknown>, contactId: string | null) {
   const client = {
     query: vi.fn(async (sql: string, params: unknown[] = []) => {
       if (sql.includes("pg_try_advisory_lock")) return { rows: [{ locked: true }] };
       if (sql.includes("from prospecting_campaigns"))
-        return { rows: [{ id: CAMPANHA, config: CONFIG, search: SEARCH }] };
+        return { rows: [{ id: CAMPAIGN, config: CONFIG, search: SEARCH }] };
       if (sql.startsWith("select") && sql.includes("from prospecting_candidates"))
         return {
           rows: [
             {
-              id: CANDIDATO,
-              data: dados,
+              id: CANDIDATE,
+              data: data,
               status: "queued",
               selected: true,
               contact_id: contactId,
@@ -146,46 +146,46 @@ async function viaPreparo(dados: Record<string, unknown>, contactId: string | nu
   return deps.generate.mock.calls.at(-1)![2];
 }
 
-describe("prova em par: rota (clique) × preparo (tick)", () => {
+describe("paired proof: route (click) × preparation (tick)", () => {
   it.each([
-    ["candidato sem contato", null],
-    ["candidato com contato", CONTATO],
-  ])("%s: o modelo recebe exatamente os mesmos argumentos", async (_nome, contactId) => {
-    const rota = await viaRota(DADOS, contactId);
+    ["candidate without contact", null],
+    ["candidate with contact", CONTACT],
+  ])("%s: the model receives exactly the same arguments", async (_name, contactId) => {
+    const route = await throughRoute(DATA, contactId);
     deps.generate.mockClear();
-    const preparo = await viaPreparo(DADOS, contactId);
-    expect(preparo).toEqual(rota);
-    // Garantia de que o `toEqual` não passou por vazio: os campos que importam existem.
-    const args = preparo as { instrucao: string; dados: Record<string, string>; leadId: unknown };
+    const preparation = await throughPreparation(DATA, contactId);
+    expect(preparation).toEqual(route);
+    // Ensure `toEqual` did not pass on empty values: the important fields exist.
+    const args = preparation as { instrucao: string; dados: Record<string, string>; leadId: unknown };
     expect(args.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
     expect(args.dados["Audit"]).toContain("verificado em 10/10/2026");
     expect(args.leadId).toBe(contactId);
   });
 
-  it("sem site (derivado): mesmos argumentos nos dois lados", async () => {
-    const semSite = { ...DADOS, website: null, site: null };
-    const rota = await viaRota(semSite, null);
+  it("without a site (derived): same arguments on both sides", async () => {
+    const withoutSite = { ...DATA, website: null, site: null };
+    const route = await throughRoute(withoutSite, null);
     deps.generate.mockClear();
-    expect(await viaPreparo(semSite, null)).toEqual(rota);
+    expect(await throughPreparation(withoutSite, null)).toEqual(route);
   });
 
-  it("nenhum dos dois lados manda 'Rascunho de abordagem' — a prévia gera do zero", async () => {
-    const comPrevia = {
-      ...DADOS,
+  it("neither side sends 'Outreach draft' — the preview is generated from scratch", async () => {
+    const withPreview = {
+      ...DATA,
       previa: {
         texto: "RASCUNHO-ANTIGO",
         baseada_em: `site-ok@${SITE_OK.verificado_em}`,
         gerada_em: "2026-10-10T00:00:00.000Z",
-        agente_id: AGENTE,
+        agente_id: AGENT,
       },
     };
-    const rota = (await viaRota(comPrevia, null)) as { dados: Record<string, string> };
-    expect(rota.dados["Rascunho de abordagem"]).toBeUndefined();
-    // O preparo só olha candidato SEM prévia; para medir o lado dele com os mesmos
-    // dados, tira-se a prévia (o argumento ao modelo não depende dela).
+    const route = (await throughRoute(withPreview, null)) as { dados: Record<string, string> };
+    expect(route.dados["Rascunho de abordagem"]).toBeUndefined();
+    // Preparation only considers candidates WITHOUT a preview. To test it with
+    // the same data, remove the preview (the model argument does not depend on it).
     deps.generate.mockClear();
-    const preparo = (await viaPreparo(DADOS, null)) as { dados: Record<string, string> };
-    expect(preparo.dados["Rascunho de abordagem"]).toBeUndefined();
-    expect(JSON.stringify(preparo)).not.toContain("RASCUNHO-ANTIGO");
+    const preparation = (await throughPreparation(DATA, null)) as { dados: Record<string, string> };
+    expect(preparation.dados["Rascunho de abordagem"]).toBeUndefined();
+    expect(JSON.stringify(preparation)).not.toContain("RASCUNHO-ANTIGO");
   });
 });
