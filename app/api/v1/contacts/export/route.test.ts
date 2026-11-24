@@ -82,7 +82,7 @@ async function callRoute(query = ""): Promise<Response> {
   return GET(new NextRequest(`${BASE_URL}${query}`));
 }
 
-/** Linhas de DADOS do CSV (fora o cabeçalho e o BOM). */
+/** DATA rows of the CSV (outside the header and the BOM). */
 function csvRows(csv: string): string[] {
   return csv.replace(/^\uFEFF/, "").trimEnd().split("\n").slice(1);
 }

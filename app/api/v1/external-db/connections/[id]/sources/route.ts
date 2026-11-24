@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/external-db/connections/:id/sources (qualquer autenticado)
+ * GET /api/v1/external-db/connections/:id/sources (any authenticated user)
  * PUT /api/v1/external-db/connections/:id/sources (admin)
  */
 import { randomUUID } from "node:crypto";
@@ -23,13 +23,13 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { data, error } = await createAdminClient()
     .from("external_db_connections")
@@ -41,11 +41,11 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", "Error reading the sources.", 500, { requestId });
   if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  // Lista corrompida volta VAZIA: o que o assistente enxerga nesse caso é nada,
-  // e a tela deve mostrar o mesmo (falha fechada).
-  const lida = lerFontesDoBanco(data.sources);
+  // A corrupted list comes back EMPTY: what the assistant sees in that case is nothing,
+  // and the screen must show the same (fail closed).
+  const loaded = lerFontesDoBanco(data.sources);
   return ok(
-    { source_mode: data.source_mode as string, sources: lida.ok ? lida.fontes : [] },
+    { source_mode: data.source_mode as string, sources: loaded.ok ? loaded.fontes : [] },
     { requestId },
   );
 }
@@ -55,17 +55,17 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
-  if (!limite.allowed) {
+  const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
+  if (!limit.allowed) {
     return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
@@ -87,7 +87,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const { source_mode, sources } = parsed.data;
 
-  const { data: atualizado, error } = await createAdminClient()
+  const { data: updated, error } = await createAdminClient()
     .from("external_db_connections")
     .update({ source_mode, sources })
     .eq("organization_id", activeOrg.orgId)
@@ -96,7 +96,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", "Error saving the sources.", 500, { requestId });
-  if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
+  if (!updated) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   await audit({
     action: "external_db_sources.updated",
@@ -108,5 +108,5 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     metadata: { source_mode, fontes: sources.length },
   });
 
-  return ok({ source_mode: atualizado.source_mode as string, sources }, { requestId });
+  return ok({ source_mode: updated.source_mode as string, sources }, { requestId });
 }

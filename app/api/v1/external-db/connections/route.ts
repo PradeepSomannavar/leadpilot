@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/external-db/connections — lista as conexões da org ativa.
- * POST /api/v1/external-db/connections — cria uma conexão (admin).
+ * GET  /api/v1/external-db/connections — lists the active org's connections.
+ * POST /api/v1/external-db/connections — creates a connection (admin).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,20 +21,20 @@ import { seModuloDesligado } from "../_falha";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS_SEGURAS =
+const SAFE_COLUMNS =
   "id, organization_id, label, host, port, database_name, username, ssl_mode, enabled, max_rows, max_filters, max_response_bytes, customer_key_column, customer_key_kind, last_tested_at, last_test_ok, last_test_error, created_by, created_at, updated_at, source_mode, sources_count, db_type, last_test_aviso";
 
 /**
- * As escritas (insert/update) voltam da TABELA BASE, que não tem as colunas calculadas da view
- * (`sources_count` só existe em `external_db_connections_safe`).
+ * Writes (insert/update) come back from the BASE TABLE, which lacks the view's computed columns
+ * (`sources_count` exists only in `external_db_connections_safe`).
  */
-const COLUNAS_DA_TABELA =
+const TABLE_COLUMNS =
   "id, organization_id, label, host, port, database_name, username, ssl_mode, enabled, max_rows, max_filters, max_response_bytes, customer_key_column, customer_key_kind, last_tested_at, last_test_ok, last_test_error, created_by, created_at, updated_at, source_mode, db_type, last_test_aviso";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
   const { org: activeOrg } = authz;
@@ -42,7 +42,7 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("external_db_connections_safe")
-    .select(COLUNAS_SEGURAS)
+    .select(SAFE_COLUMNS)
     .eq("organization_id", activeOrg.orgId)
     .order("label", { ascending: true });
 
@@ -57,15 +57,15 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
-  if (!limite.allowed) {
+  const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
+  if (!limit.allowed) {
     return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
@@ -87,16 +87,16 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const input = parsed.data;
 
-  const alvo = await validarHostDeBanco(input.host);
-  if (!alvo.ok) {
-    const dns = alvo.motivo === "dns_falhou" || alvo.motivo === "dns_vazio";
+  const target = await validarHostDeBanco(input.host);
+  if (!target.ok) {
+    const dns = target.motivo === "dns_falhou" || target.motivo === "dns_vazio";
     return fail(
       dns ? "validation_failed" : "external_db_destino_bloqueado",
       dns
         ? t("Couldn't resolve the given address. Check the host.")
         : t("The given address isn't a destination allowed by the network policy."),
       422,
-      { requestId, details: { motivo: alvo.motivo } },
+      { requestId, details: { motivo: target.motivo } },
     );
   }
 
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       customer_key_kind: input.customer_key_kind,
       created_by: authUser.id,
     })
-    .select(COLUNAS_DA_TABELA)
+    .select(TABLE_COLUMNS)
     .single();
 
   if (error || !created) {

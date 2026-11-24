@@ -16,29 +16,29 @@ export const dynamic = "force-dynamic";
 
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  // Chave PRÓPRIA (cada chamada vai AO VIVO ao banco do cliente), mais estreita
-  // que a da grade: o catálogo completo é a leitura mais cara.
-  const limite = await checkRateLimit(`external-db:catalog:${activeOrg.orgId}`, 30, 60);
-  if (!limite.allowed) {
+  // Its OWN key (every call goes LIVE to the customer's database), narrower
+  // than the grid's: the full catalog is the most expensive read.
+  const limit = await checkRateLimit(`external-db:catalog:${activeOrg.orgId}`, 30, 60);
+  if (!limit.allowed) {
     return fail("rate_limited", t("Too many queries in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
 
-  const acesso = await abrirAcesso(createAdminClient(), activeOrg.orgId, id);
-  if (!acesso.ok) return respostaDeAcesso(acesso.motivo, { requestId, idioma: authUser.idioma });
+  const access = await abrirAcesso(createAdminClient(), activeOrg.orgId, id);
+  if (!access.ok) return respostaDeAcesso(access.motivo, { requestId, idioma: authUser.idioma });
 
   try {
-    const tabelas = await acesso.dialeto.catalogoCompleto();
+    const tables = await access.dialeto.catalogoCompleto();
 
     await audit({
       action: "external_db_connection.read",
@@ -47,10 +47,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       resourceType: "external_db_connection",
       resourceId: id,
       requestId,
-      metadata: { escopo: "catalogo_completo", tabelas: tabelas.length },
+      metadata: { escopo: "catalogo_completo", tabelas: tables.length },
     });
 
-    return ok({ tabelas }, { requestId });
+    return ok({ tabelas: tables }, { requestId });
   } catch {
     return fail(
       "upstream_unavailable",

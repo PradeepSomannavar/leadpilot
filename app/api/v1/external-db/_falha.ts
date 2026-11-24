@@ -1,4 +1,4 @@
-/** A tradução de uma falha de acesso ao banco externo para uma resposta HTTP. */
+/** The translation of an external database access failure into an HTTP response. */
 import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
@@ -9,8 +9,8 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * O banco externo é MÓDULO OPCIONAL da instalação, desligado por padrão (doc 37,
- * `lib/instalacao/modulos.ts`). Desligado, nenhuma rota dele existe:
+ * The external database is an OPTIONAL MODULE of the installation, off by default (doc 37,
+ * `lib/instalacao/modulos.ts`). When off, none of its routes exist:
  */
 export async function seModuloDesligado(requestId: string): Promise<NextResponse<ApiError> | null> {
   if (await moduloLigado(createAdminClient(), "banco_externo")) return null;
@@ -21,7 +21,7 @@ export function respostaDeAcesso(
   motivo: MotivoAcesso,
   { requestId, idioma }: { requestId: string; idioma?: Idioma },
 ): NextResponse<ApiError> {
-  const t = (texto: string) => (idioma ? traduzir(texto, idioma) : texto);
+  const t = (text: string) => (idioma ? traduzir(text, idioma) : text);
 
   switch (motivo) {
     case "modulo_desligado":

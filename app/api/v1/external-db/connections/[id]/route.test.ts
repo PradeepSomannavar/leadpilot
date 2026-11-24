@@ -29,11 +29,11 @@ import { PATCH } from "./route";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ID = "c-1";
 
-const selecionadas: string[] = [];
+const selected: string[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  selecionadas.length = 0;
+  selected.length = 0;
   deps.modulo.mockResolvedValue(true);
   deps.support.mockResolvedValue(null);
   deps.rate.mockResolvedValue({ allowed: true });
@@ -46,14 +46,14 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/external-db/connections/:id", () => {
-  it("a escrita volta da TABELA BASE: o select do update não pede a coluna calculada sources_count", async () => {
+  it("the write comes back from the BASE TABLE: the update's select doesn't ask for the computed sources_count column", async () => {
     deps.admin.mockReturnValue({
       from: () => ({
         update: (patch: Record<string, unknown>) => ({
           eq: () => ({
             eq: () => ({
-              select: (colunas: string) => {
-                selecionadas.push(colunas);
+              select: (columns: string) => {
+                selected.push(columns);
                 return { maybeSingle: async () => ({ data: { id: ID, ...patch }, error: null }) };
               },
             }),
@@ -72,10 +72,10 @@ describe("PATCH /api/v1/external-db/connections/:id", () => {
     );
 
     expect(res.status).toBe(200);
-    // Sem isto, pedir sources_count na tabela base quebrava com 42703 e a rota devolvia 500.
-    expect(selecionadas.join(",")).not.toContain("sources_count");
-    expect(selecionadas.join(",")).toContain("id");
-    expect(selecionadas.join(",")).toContain("source_mode");
-    expect(selecionadas.join(",")).toContain("db_type");
+    // Without this, asking for sources_count on the base table broke with 42703 and the route returned 500.
+    expect(selected.join(",")).not.toContain("sources_count");
+    expect(selected.join(",")).toContain("id");
+    expect(selected.join(",")).toContain("source_mode");
+    expect(selected.join(",")).toContain("db_type");
   });
 });
