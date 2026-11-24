@@ -1,4 +1,4 @@
-/** IA › Acompanhar o agente › **Aviso no WhatsApp** (`/app/ai/cases/avisos`). */
+/** AI › Agent monitoring › **WhatsApp alert** (`/app/ai/cases/avisos`). */
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -18,16 +18,16 @@ export default async function AvisoDeCasoPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  // O MESMO gate da rota (`requireRole("admin")`) e da RLS de
+  // Same gate as the route (`requireRole("admin")`) and RLS on
   // `config_aviso_de_caso`.
   if (!(user.is_platform_admin && !user.support) && ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {
     redirect("/403");
   }
   const idioma = user.idioma;
-  // A MESMA régua que o handoff e o handler aplicam: ausente = ligado.
+  // Same rule as the handoff and handler: missing means enabled.
   const supabase = await createClient();
   const { data } = await supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle();
-  const transferencias = avisoDeTransferenciaLigado(data?.settings);
+  const handoffs = avisoDeTransferenciaLigado(data?.settings);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -43,7 +43,7 @@ export default async function AvisoDeCasoPage() {
         </p>
       </header>
       <AvisoNoWhatsApp />
-      <AvisoDeTransferencia ligada={transferencias} />
+      <AvisoDeTransferencia ligada={handoffs} />
     </div>
   );
 }

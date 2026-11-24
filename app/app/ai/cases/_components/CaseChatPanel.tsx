@@ -1,5 +1,5 @@
 "use client";
-/** "CONVERSAR SOBRE O CASO" — a consulta interna da equipe à IA que o abriu. */
+/** "DISCUSS THE CASE" — the team's internal query to the AI that opened it. */
 import { useId, useState, type ReactNode } from "react";
 import { format, type Locale } from "date-fns";
 
@@ -15,132 +15,134 @@ import { ApiError } from "@/lib/api/types";
 import { ChatCircle, PaperPlaneTilt, Warning } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-/** A rota exige 3 caracteres; o botão respeita o mesmo piso. */
-const MINIMO_DA_PERGUNTA = 3;
+/** The route requires 3 characters; the button enforces the same minimum. */
+const MIN_QUESTION_LENGTH = 3;
 
-/** As perguntas prontas PREENCHEM o campo — nunca enviam. */
-const SUGESTOES = [
+/** Suggested questions FILL the field and never send it. */
+const SUGGESTIONS = [
   "Why didn't the AI resolve this on its own?",
   "What has the client already tried?",
   "What changes if I close this now?",
 ];
 
-/** Por que quem responde não é o agente que abriu o caso. */
-const MOTIVO_DA_PERSONA = {
+/** Why the respondent is not the agent that opened the case. */
+const PERSONA_REASON = {
   sem_agente: "the agent was removed",
   arquivado: "the agent was archived",
   pausado: "the agent is paused",
   despublicado: "the agent has no published version",
 } as const;
 
-type MotivoConhecido = keyof typeof MOTIVO_DA_PERSONA;
+type KnownReason = keyof typeof PERSONA_REASON;
 
-function ehMotivoConhecido(motivo: string | null): motivo is MotivoConhecido {
-  return motivo !== null && motivo in MOTIVO_DA_PERSONA;
+function isKnownReason(reason: string | null): reason is KnownReason {
+  return reason !== null && reason in PERSONA_REASON;
 }
 
 export function CaseChatPanel({ caseId }: { caseId: string }) {
   const t = useT();
   const locale = useLocaleDeData();
-  const { data, isLoading, error: erroDaConsulta } = useCaseChat(caseId);
+  const { data, isLoading, error: queryError } = useCaseChat(caseId);
   const ask = useAskCase();
-  const [pergunta, setPergunta] = useState("");
-  const campoId = useId();
-  const avisoId = useId();
+  const [question, setQuestion] = useState("");
+  const fieldId = useId();
+  const noticeId = useId();
 
-  // A rota funde três recusas num 404 de propósito (um 403 confirmaria que o
-  // caso existe).
-  if (erroDaConsulta instanceof ApiError && erroDaConsulta.status === 404) {
+  // The route deliberately merges three refusals into one 404 (a 403 would
+  // confirm that the case exists).
+  if (queryError instanceof ApiError && queryError.status === 404) {
     return (
-      <Moldura t={t}>
+      <PanelFrame t={t}>
         <p className="text-sm text-muted-foreground">
           {t(
             "This conversation belongs to someone else. Ask them, or an admin, if you need to follow up.",
           )}
         </p>
-      </Moldura>
+      </PanelFrame>
     );
   }
 
-  if (erroDaConsulta) {
-    // Falha de leitura: sem saber o estado do contato nem se há chave de IA, a
-    // tela não oferece o campo. Fechado na AÇÃO, aberto na INFORMAÇÃO.
+  if (queryError) {
+    // Read failure: without knowing the contact's state or whether an AI key
+    // exists, the screen does not offer the field. Closed to ACTION, open to
+    // INFORMATION.
     return (
-      <Moldura t={t}>
+      <PanelFrame t={t}>
         <p className="text-sm text-muted-foreground">
           {t("Couldn't open the case conversation right now.")}
         </p>
-      </Moldura>
+      </PanelFrame>
     );
   }
 
   if (isLoading || !data) {
     return (
-      <Moldura t={t}>
+      <PanelFrame t={t}>
         <Skeleton className="h-16 w-full" />
-      </Moldura>
+      </PanelFrame>
     );
   }
 
-  const { mensagens, persona, estado } = data;
-  const anonimizado = estado.contato_anonimizado === true;
-  const semIa = estado.ia_configurada === false;
-  const podePerguntar = !anonimizado && !semIa;
-  const podeEnviar = podePerguntar && pergunta.trim().length >= MINIMO_DA_PERGUNTA && !ask.isPending;
+  const { mensagens: messages, persona, estado: state } = data;
+  const anonymized = state.contato_anonimizado === true;
+  const missingAi = state.ia_configurada === false;
+  const canAsk = !anonymized && !missingAi;
+  const canSend = canAsk && question.trim().length >= MIN_QUESTION_LENGTH && !ask.isPending;
 
-  function enviar() {
-    if (!podeEnviar) return;
+  function sendQuestion() {
+    if (!canSend) return;
     ask.mutate(
-      { id: caseId, pergunta: pergunta.trim() },
-      { onSuccess: () => setPergunta("") },
+      { id: caseId, pergunta: question.trim() },
+      { onSuccess: () => setQuestion("") },
     );
   }
 
-  const nomeDaIa =
+  const aiName =
     persona?.fonte === "agente_do_caso" && persona.nome
       ? persona.nome
       : t("Organization assistant");
 
   return (
-    <Moldura t={t}>
+    <PanelFrame t={t}>
       {persona !== null && persona.fonte !== "agente_do_caso" ? (
-        <Faixa tom="neutro">
+        <Banner tone="neutral">
           {t("The AI that opened this case is no longer active.")}{" "}
-          {ehMotivoConhecido(persona.motivo) ? (
-            <>({t(MOTIVO_DA_PERSONA[persona.motivo])}){" "}</>
+          {isKnownReason(persona.motivo) ? (
+            <>({t(PERSONA_REASON[persona.motivo])}){" "}</>
           ) : null}
           {t(
             "Whoever responds here is the organization's default assistant — it doesn't have that agent's instructions.",
           )}
-        </Faixa>
+        </Banner>
       ) : null}
 
-      {estado.caso_obsoleto === true ? (
-        <Faixa tom="aviso">
+      {state.caso_obsoleto === true ? (
+        <Banner tone="warning">
           {t(
             "The conversation that originated this case has already been closed and reopened. The conversation below may not be the one that generated the case.",
           )}
-        </Faixa>
+        </Banner>
       ) : null}
 
-      {/* `null` é DESCONHECIDO, nunca `false`: o GET degrada assim quando o
-          banco não responde, e afirmar "está tudo certo" seria inventar. */}
-      {estado.caso_obsoleto === null ? (
+      {/* `null` means UNKNOWN, never `false`: the GET falls back to this when
+          the database does not respond. Claiming everything is fine would
+          make something up. */}
+      {state.caso_obsoleto === null ? (
         <p className="text-xs text-muted-foreground">
           {t("Couldn't check whether the conversation changed.")}
         </p>
       ) : null}
 
-      {estado.contato_bloqueado === true ? (
-        <Faixa tom="neutro">
+      {state.contato_bloqueado === true ? (
+        <Banner tone="neutral">
           {t(
             "This contact asked not to receive messages. You can review the case here, but nothing can be sent to them.",
           )}
-        </Faixa>
+        </Banner>
       ) : null}
 
-      {/* `tabIndex` porque a área ROLA: sem ele, quem navega por teclado não
-          alcança o histórico de um caso com muitas perguntas. */}
+      {/* This area scrolls, so it needs `tabIndex`; otherwise keyboard users
+          cannot reach the history of a case with many questions. */}
       <div
         role="log"
         tabIndex={0}
@@ -148,18 +150,18 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         aria-relevant="additions"
         className="flex max-h-[22rem] flex-col gap-3 overflow-y-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-soft"
       >
-        {mensagens.length === 0 && !ask.isPending ? (
+      {messages.length === 0 && !ask.isPending ? (
           <div className="flex flex-col gap-2 py-2">
             <p className="text-sm font-medium">{t("Ask before deciding.")}</p>
-            {podePerguntar ? (
+            {canAsk ? (
               <div className="flex flex-wrap gap-2">
-                {SUGESTOES.map((s) => (
+                {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
                     type="button"
-                    // `t(s)`, não `s`: quem lê em espanhol clicaria num botão em
-                    // espanhol e veria o campo preencher em português.
-                    onClick={() => setPergunta(t(s))}
+                    // `t(s)`, not `s`: a Spanish reader would click a button in
+                    // Spanish and see the field fill in Portuguese.
+                    onClick={() => setQuestion(t(s))}
                     className="rounded-sm border border-border px-3 py-1.5 text-left text-xs text-text transition-colors hover:border-accent hover:text-accent"
                   >
                     {t(s)}
@@ -170,20 +172,21 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
           </div>
         ) : null}
 
-        {mensagens.map((m) => (
-          <Bolha key={m.id} mensagem={m} nomeDaIa={nomeDaIa} locale={locale} t={t} />
+        {messages.map((message) => (
+          <MessageBubble key={message.id} message={message} aiName={aiName} locale={locale} t={t} />
         ))}
 
-        {ask.isPending ? <Pensando t={t} /> : null}
+        {ask.isPending ? <Thinking t={t} /> : null}
       </div>
 
-      {/* F3 (#1869): os trechos do acervo ligados à última pergunta. Não são
-          a fonte da resposta — o modelo não os recebe —, e o texto diz isso.
-          Eles voltam no POST (a thread periódica lê só o banco, que não guarda
-          a lista — sem migração). Ainda no ar na troca de mensagens; somem num
-          recarregamento completo da página, e sem elas a resposta segue
-          legível. `length > 0` é a régua: sem acervo não há botão. `?.` porque o
-          replay do mesmo `turn_id` volta sem `citacoes`. */}
+      {/* F3 (#1869): library excerpts related to the latest question. They are
+          not the source of the answer—the model does not receive them—and the
+          label makes that clear. They come back in the POST response (polling
+          reads only the database, which does not store the list, avoiding a
+          migration). They remain visible while switching messages, but
+          disappear on a full page reload; the answer remains readable.
+          `length > 0` is the threshold: no excerpts, no button. Use `?.`
+          because replaying the same `turn_id` returns no `citacoes`. */}
       {ask.data?.citacoes?.length ? (
         <div className="flex items-center gap-2">
           <CitationButton citations={ask.data.citacoes ?? []} messageId={ask.data.turn_id} />
@@ -193,9 +196,9 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         </div>
       ) : null}
 
-      {ask.error ? <ErroDaPergunta erro={ask.error} t={t} /> : null}
+      {ask.error ? <QuestionError error={ask.error} t={t} /> : null}
 
-      {anonimizado ? (
+      {anonymized ? (
         <p className="text-sm text-muted-foreground">
           {t(
             "This contact was anonymized at their request. The AI doesn't answer about cases with an anonymized contact.",
@@ -203,10 +206,10 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         </p>
       ) : null}
 
-      {/* Sem chave de IA, um campo que sempre termina em bolha vermelha é pior
-          que campo nenhum: gasta o clique e não diz onde configurar. É o estado
-          de TODA instalação recém-feita. */}
-      {semIa ? (
+      {/* Without an AI key, a field that always ends in a red error bubble is
+          worse than no field: it wastes a click without saying where to
+          configure one. This is the state of every fresh installation. */}
+      {missingAi ? (
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-muted-foreground">
             {t(
@@ -219,23 +222,23 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         </div>
       ) : null}
 
-      {podePerguntar ? (
+      {canAsk ? (
         <div className="flex flex-col gap-2">
-          <label htmlFor={campoId} className="text-xs font-medium text-muted-foreground">
+          <label htmlFor={fieldId} className="text-xs font-medium text-muted-foreground">
             {t("Your question for the AI")}
           </label>
           <Textarea
-            id={campoId}
+            id={fieldId}
             data-testid="case-chat-campo"
-            aria-describedby={avisoId}
-            value={pergunta}
-            onChange={(e) => setPergunta(e.target.value)}
-            onKeyDown={(e) => {
-              // A pergunta costuma ter duas frases: `Enter` sozinho quebra
-              // linha.
-              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault();
-                enviar();
+            aria-describedby={noticeId}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(event) => {
+              // A question often has two sentences, so `Enter` alone adds a
+              // line break.
+              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault();
+                sendQuestion();
               }
             }}
             placeholder={t("Ask the AI about this case…")}
@@ -245,7 +248,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
             <p className="text-xs text-muted-foreground">
               {t("Ctrl + Enter sends. Enter adds a line break.")}
             </p>
-            <Button data-testid="case-chat-enviar" disabled={!podeEnviar} onClick={enviar}>
+            <Button data-testid="case-chat-enviar" disabled={!canSend} onClick={sendQuestion}>
               <PaperPlaneTilt aria-hidden />
               {ask.isPending ? t("Asking…") : t("Ask")}
             </Button>
@@ -253,17 +256,17 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         </div>
       ) : null}
 
-      {/* A thread atualiza por consulta periódica, não por push. Sem esta
-          linha, dois atendentes no mesmo caso acham que o outro não perguntou. */}
-      <p id={avisoId} className="text-xs text-muted-foreground">
+      {/* A thread refreshes by polling, not by push. Without this line, two
+          attendants on the same case think the other has not asked yet. */}
+      <p id={noticeId} className="text-xs text-muted-foreground">
         {t("Your colleagues' questions appear here within a few seconds.")}
       </p>
-    </Moldura>
+    </PanelFrame>
   );
 }
 
-/** A casca do painel — mesma gramática visual do `CaseReplyPanel` vizinho. */
-function Moldura({ t, children }: { t: (s: string) => string; children: ReactNode }) {
+/** Panel shell, matching the visual grammar of the adjacent `CaseReplyPanel`. */
+function PanelFrame({ t, children }: { t: (s: string) => string; children: ReactNode }) {
   return (
     <section
       data-testid="case-chat"
@@ -273,8 +276,9 @@ function Moldura({ t, children }: { t: (s: string) => string; children: ReactNod
         <ChatCircle weight="duotone" aria-hidden className="size-4 text-accent" />
         <h3 className="text-sm font-semibold">{t("Discuss the case")}</h3>
       </div>
-      {/* O antídoto do modo de falha "a IA já avisou o cliente". Permanente de
-          propósito: um aviso que some é um aviso que ninguém lê. */}
+      {/* Prevent the failure mode "the AI already notified the customer."
+          Keep this notice persistent: a notice that disappears is a notice
+          nobody reads. */}
       <p className="text-xs text-muted-foreground">
         {t(
           "Internal conversation. The client doesn't see any of this, and the AI here doesn't send messages or change the case.",
@@ -285,15 +289,15 @@ function Moldura({ t, children }: { t: (s: string) => string; children: ReactNod
   );
 }
 
-/** A espera, do lado da IA — pontos + a frase. */
-function Pensando({ t }: { t: (s: string) => string }) {
+/** AI-side pending state: dots and a message. */
+function Thinking({ t }: { t: (s: string) => string }) {
   return (
     <div className="flex items-center gap-2 self-start rounded-sm border-l-2 border-accent bg-accent-soft px-3 py-2">
       <span aria-hidden className="flex items-center gap-1">
-        {[0, 150, 300].map((atraso) => (
+        {[0, 150, 300].map((delay) => (
           <span
-            key={atraso}
-            style={{ animationDelay: `${atraso}ms` }}
+            key={delay}
+            style={{ animationDelay: `${delay}ms` }}
             className="size-1.5 animate-pulse rounded-full bg-accent motion-reduce:animate-none"
           />
         ))}
@@ -303,12 +307,12 @@ function Pensando({ t }: { t: (s: string) => string }) {
   );
 }
 
-function Faixa({ tom, children }: { tom: "neutro" | "aviso"; children: ReactNode }) {
+function Banner({ tone, children }: { tone: "neutral" | "warning"; children: ReactNode }) {
   return (
     <p
       className={cn(
         "rounded-sm px-3 py-2 text-xs",
-        tom === "aviso" ? "bg-warning-bg text-text" : "bg-accent-soft text-text",
+        tone === "warning" ? "bg-warning-bg text-text" : "bg-accent-soft text-text",
       )}
     >
       {children}
@@ -316,57 +320,58 @@ function Faixa({ tom, children }: { tom: "neutro" | "aviso"; children: ReactNode
   );
 }
 
-function Bolha({
-  mensagem,
-  nomeDaIa,
+function MessageBubble({
+  message,
+  aiName,
   locale,
   t,
 }: {
-  mensagem: CaseChatMessage;
-  nomeDaIa: string;
+  message: CaseChatMessage;
+  aiName: string;
   locale: Locale;
   t: (s: string) => string;
 }) {
-  const daIa = mensagem.author_kind === "ai";
-  const falhou = mensagem.body === null && mensagem.error_code !== null;
+  const isAi = message.author_kind === "ai";
+  const failed = message.body === null && message.error_code !== null;
 
   return (
     <div
       className={cn(
         "flex flex-col gap-1 rounded-sm px-3 py-2",
-        falhou
+        failed
           ? "border border-destructive/40"
-          : daIa
+          : isAi
             ? "border-l-2 border-accent bg-accent-soft"
             : "self-end border border-border bg-surface-elevated",
       )}
     >
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        {falhou ? <Warning aria-hidden className="size-3 text-destructive" /> : null}
-        {/* O nome do agente vem do banco e NÃO passa por t(): traduzir o nome
-            que o operador cadastrou seria reescrever o dado dele. */}
-        <span>{daIa ? nomeDaIa : t("Team question")}</span>
-        <time dateTime={mensagem.created_at} className="font-mono">
-          {format(new Date(mensagem.created_at), "HH:mm", { locale })}
+        {failed ? <Warning aria-hidden className="size-3 text-destructive" /> : null}
+        {/* The agent name comes from the database and does NOT go through
+            `t()`: translating the name an operator entered would rewrite
+            their data. */}
+        <span>{isAi ? aiName : t("Team question")}</span>
+        <time dateTime={message.created_at} className="font-mono">
+          {format(new Date(message.created_at), "HH:mm", { locale })}
         </time>
       </div>
-      <Corpo mensagem={mensagem} t={t} />
+      <MessageBody message={message} t={t} />
     </div>
   );
 }
 
-function Corpo({ mensagem, t }: { mensagem: CaseChatMessage; t: (s: string) => string }) {
-  if (mensagem.body !== null) {
-    // Texto, nunca marcação — ver o cabeçalho deste arquivo.
-    return <p className="whitespace-pre-wrap text-sm">{mensagem.body}</p>;
+function MessageBody({ message, t }: { message: CaseChatMessage; t: (s: string) => string }) {
+  if (message.body !== null) {
+    // Plain text, never markup—see this file's header.
+    return <p className="whitespace-pre-wrap text-sm">{message.body}</p>;
   }
-  if (mensagem.error_code !== null) {
-    // A FRASE do motivo, nunca o código: `llm_not_configured` não é informação
-    // para quem ia decidir o caso, é um enum.
-    return <p className="text-sm">{t(fraseDaFalha(mensagem.error_code))}</p>;
+  if (message.error_code !== null) {
+    // Show the reason as a sentence, never the code: `llm_not_configured` is
+    // an enum, not useful information for someone deciding the case.
+    return <p className="text-sm">{t(fraseDaFalha(message.error_code))}</p>;
   }
-  if (mensagem.redacted_at !== null) {
-    // A cascata de LGPD zerou o corpo. Bolha vazia pareceria defeito.
+  if (message.redacted_at !== null) {
+    // The LGPD cascade cleared the body. An empty bubble would look like a bug.
     return (
       <p className="text-sm text-muted-foreground">{t("Message deleted at the contact's request.")}</p>
     );
@@ -374,27 +379,27 @@ function Corpo({ mensagem, t }: { mensagem: CaseChatMessage; t: (s: string) => s
   return null;
 }
 
-function ErroDaPergunta({ erro, t }: { erro: unknown; t: (s: string) => string }) {
-  const daApi = erro instanceof ApiError ? erro : null;
-  // O 429 da rota fala com quem opera ("Muitas perguntas seguidas"); aqui a
-  // frase fala com quem PERGUNTOU, e diz quando voltar.
-  const texto =
-    daApi === null
+function QuestionError({ error, t }: { error: unknown; t: (s: string) => string }) {
+  const apiError = error instanceof ApiError ? error : null;
+  // The route's 429 addresses the operator ("Too many questions"); this
+  // message addresses the person who asked and tells them when to try again.
+  const text =
+    apiError === null
       ? t(fraseDaFalha(null))
-      : daApi.code === "rate_limited"
+      : apiError.code === "rate_limited"
         ? t("You've asked too many questions in a row. Try again in a minute.")
-        : // A rota já traduziu para o idioma da organização, e ela tem contexto
-          // que nenhuma frase genérica daqui teria.
-          daApi.message;
+        : // The route already translated this into the organization's
+          // language and has context no generic message here could provide.
+          apiError.message;
 
   return (
     <div className="flex flex-col gap-1 rounded-sm border border-destructive/40 px-3 py-2">
-      <p className="text-sm">{texto}</p>
-      {daApi !== null && daApi.code !== "rate_limited" ? (
-        // O identificador é ANEXO, não a mensagem: quem lê não sabe o que é um
-        // uuid, mas quem instalou o sistema sabe o que fazer com ele.
+      <p className="text-sm">{text}</p>
+      {apiError !== null && apiError.code !== "rate_limited" ? (
+        // Keep the identifier as an attachment, not the message: readers may
+        // not know what a UUID is, but the installer knows what to do with it.
         <p className="text-xs text-muted-foreground">
-          <code className="font-mono">{daApi.requestId}</code>
+          <code className="font-mono">{apiError.requestId}</code>
         </p>
       ) : null}
     </div>

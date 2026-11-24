@@ -1,5 +1,5 @@
 "use client";
-/** OS AVISOS DA TELA — o invariante 6 do Sistema Vivo virando frase. */
+/** Screen alerts: the Living System's sixth invariant expressed as copy. */
 import Link from "next/link";
 import { format } from "date-fns";
 
@@ -8,7 +8,7 @@ import { useT } from "@/hooks/i18n/useT";
 import type { AvisoDaTela, CodigoDoEstadoDoAviso } from "@/lib/escalacao/estado-do-aviso";
 import { ArrowSquareOut, Info, Warning, WarningOctagon } from "@/lib/ui/icons";
 
-const TITULO_DO_ESTADO = {
+const STATE_TITLE = {
   sem_conexao: "You haven't connected any number yet",
   so_canal_oficial: "Your current numbers can't be used to notify the team",
   oficial_sem_modelo: "Choose the approved template that carries the alert",
@@ -23,7 +23,7 @@ const TITULO_DO_ESTADO = {
   descarte_acontecendo: "Replies to this number are ignored on purpose",
 } as const satisfies Record<CodigoDoEstadoDoAviso, string>;
 
-const CORPO_DO_ESTADO = {
+const STATE_BODY = {
   sem_conexao:
     "Connect a WhatsApp by scanning the QR code on the Connections screen. Alerts will go out through it.",
   so_canal_oficial:
@@ -50,15 +50,15 @@ const CORPO_DO_ESTADO = {
     "Whoever replies to that number doesn't become a conversation, doesn't become a contact, and doesn't reach the CRM. That's how this feature works.",
 } as const satisfies Record<CodigoDoEstadoDoAviso, string>;
 
-/** O descarte com a opção "Responder casos por este WhatsApp" ligada. */
-const DESCARTE_COM_COMANDOS = {
+/** The ignore behavior when "Reply to cases through this WhatsApp" is enabled. */
+const IGNORE_WITH_COMMANDS = {
   titulo: "Regular messages from this number are ignored",
   corpo:
     "To guide the AI without talking to the customer directly, reply to the alert with RESPONDER, the case ID and your guidance. Use PERGUNTAR, the case ID and the question to ask the AI to clarify something with the customer. Other messages from this number are ignored.",
 } as const;
 
-/** Para onde o leigo vai resolver cada estado. Ausente = resolve nesta tela. */
-const LINK_DO_ESTADO: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
+/** Where an operator can resolve each state. Missing means it is resolved here. */
+const STATE_LINK: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
   sem_conexao: "/app/connections",
   so_canal_oficial: "/app/connections",
   oficial_sem_modelo: "/app/connections",
@@ -67,7 +67,7 @@ const LINK_DO_ESTADO: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
   agente_assistido: "/app/ai/agents",
 };
 
-const ROTULO_DO_LINK: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
+const LINK_LABEL: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
   sem_conexao: "Go to Connections",
   so_canal_oficial: "Go to Connections",
   oficial_sem_modelo: "Go to Connections",
@@ -76,80 +76,80 @@ const ROTULO_DO_LINK: Partial<Record<CodigoDoEstadoDoAviso, string>> = {
   agente_assistido: "Go to assistants",
 };
 
-function numero(valor: unknown): number | null {
-  return typeof valor === "number" && Number.isFinite(valor) ? valor : null;
+function numero(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function AlertasDoAviso({ avisos }: { avisos: AvisoDaTela[] }) {
+export function AlertasDoAviso({ avisos: alerts }: { avisos: AvisoDaTela[] }) {
   const t = useT();
   const locale = useLocaleDeData();
 
-  if (avisos.length === 0) return null;
+  if (alerts.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-3" data-testid="alertas-do-aviso">
-      {avisos.map((aviso) => {
-        const href = LINK_DO_ESTADO[aviso.codigo];
-        const rotulo = ROTULO_DO_LINK[aviso.codigo];
-        const comandos = aviso.codigo === "descarte_acontecendo" && aviso.dados?.comandos === 1;
-        const Icone = aviso.bloqueia
+      {alerts.map((notice) => {
+        const href = STATE_LINK[notice.codigo];
+        const label = LINK_LABEL[notice.codigo];
+        const commands = notice.codigo === "descarte_acontecendo" && notice.dados?.comandos === 1;
+        const Icon = notice.bloqueia
           ? WarningOctagon
-          : aviso.codigo === "aquecimento" || aviso.codigo === "descarte_acontecendo"
+          : notice.codigo === "aquecimento" || notice.codigo === "descarte_acontecendo"
             ? Info
             : Warning;
         return (
           <div
-            key={aviso.codigo}
-            data-testid={`alerta-${aviso.codigo}`}
-            data-bloqueia={aviso.bloqueia ? "sim" : "nao"}
+            key={notice.codigo}
+            data-testid={`alerta-${notice.codigo}`}
+            data-bloqueia={notice.bloqueia ? "sim" : "nao"}
             className={`flex items-start gap-3 rounded-lg border p-3 ${
-              aviso.bloqueia
+              notice.bloqueia
                 ? "border-destructive/40 bg-destructive/5"
                 : "border-border bg-muted/40"
             }`}
           >
-            <Icone className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" weight="duotone" />
+            <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" weight="duotone" />
             <div className="space-y-1">
               <p className="text-sm font-medium">
-                {t(comandos ? DESCARTE_COM_COMANDOS.titulo : TITULO_DO_ESTADO[aviso.codigo])}
+                {t(commands ? IGNORE_WITH_COMMANDS.titulo : STATE_TITLE[notice.codigo])}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t(comandos ? DESCARTE_COM_COMANDOS.corpo : CORPO_DO_ESTADO[aviso.codigo])}
+                {t(commands ? IGNORE_WITH_COMMANDS.corpo : STATE_BODY[notice.codigo])}
               </p>
 
-              {aviso.codigo === "aquecimento" ? (
+              {notice.codigo === "aquecimento" ? (
                 <p className="text-xs font-medium" data-testid="aquecimento-de-hoje">
-                  {t("Today")}: {numero(aviso.dados?.enviadosHoje) ?? 0} /{" "}
-                  {numero(aviso.dados?.teto) ?? 0} {t("messages on this number")}
-                  {typeof aviso.dados?.fimEm === "string" ? (
+                  {t("Today")}: {numero(notice.dados?.enviadosHoje) ?? 0} /{" "}
+                  {numero(notice.dados?.teto) ?? 0} {t("messages on this number")}
+                  {typeof notice.dados?.fimEm === "string" ? (
                     <>
                       {" · "}
                       {t("warming up until")}{" "}
-                      {format(new Date(aviso.dados.fimEm), "dd/MM", { locale })}
+                      {format(new Date(notice.dados.fimEm), "dd/MM", { locale })}
                     </>
                   ) : null}
                 </p>
               ) : null}
 
-              {aviso.codigo === "descarte_acontecendo" ? (
+              {notice.codigo === "descarte_acontecendo" ? (
                 <p className="text-xs font-medium" data-testid="descarte-de-hoje">
-                  {numero(aviso.dados?.ignoradas) ?? 0} {t("messages have already been ignored")}
-                  {typeof aviso.dados?.ultimaEm === "string" ? (
+                  {numero(notice.dados?.ignoradas) ?? 0} {t("messages have already been ignored")}
+                  {typeof notice.dados?.ultimaEm === "string" ? (
                     <>
                       {" · "}
                       {t("the last one on")}{" "}
-                      {format(new Date(aviso.dados.ultimaEm), "MM/dd 'at' HH:mm", { locale })}
+                      {format(new Date(notice.dados.ultimaEm), "MM/dd 'at' HH:mm", { locale })}
                     </>
                   ) : null}
                 </p>
               ) : null}
 
-              {href && rotulo ? (
+              {href && label ? (
                 <Link
                   href={href}
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  {t(rotulo)}
+                  {t(label)}
                   <ArrowSquareOut className="h-3 w-3" />
                 </Link>
               ) : null}
