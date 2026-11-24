@@ -29,33 +29,33 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   const rawBody = await req.text();
-  // Isto era `JSON.parse(rawBody) as WahaEnvelope`: um cast, que não checa nada
-  // em tempo de execução.
-  const roteamento = lerRoteamentoWahaPorToken(rawBody);
-  if (!roteamento.ok) {
-    if (roteamento.motivo === "json_invalido") {
+  // This used to be `JSON.parse(rawBody) as WahaEnvelope`: a cast, which checks nothing
+  // at runtime.
+  const routing = lerRoteamentoWahaPorToken(rawBody);
+  if (!routing.ok) {
+    if (routing.motivo === "json_invalido") {
       return fail("invalid_request", "invalid_json", 400, { requestId });
     }
-    // `warn`, não `error`: esta recusa acontece ANTES do gate de assinatura, e
-    // esta rota é pública de propósito (`Caddyfile`), então qualquer um que …
+    // `warn`, not `error`: this refusal happens BEFORE the signature gate, and
+    // this route is public on purpose (`Caddyfile`), so anyone who …
     logger.warn("[waha.webhook] payload fora do contrato do canal", {
       request_id: requestId,
       estagio: "roteamento",
-      campos: roteamento.campos,
+      campos: routing.campos,
     });
     return fail("validation_failed", "payload outside the channel contract", 400, {
       requestId,
-      details: { campos: roteamento.campos },
+      details: { campos: routing.campos },
     });
   }
-  // Nome deliberado: isto ainda NÃO é o envelope conferido. É o que o estágio
-  // 1 garante — evento e id —, e só.
-  const roteado = roteamento.envelope;
+  // Deliberate name: this is still NOT the checked envelope. It is what stage
+  // 1 guarantees — event and id —, and nothing more.
+  const roteado = routing.envelope;
 
   const admin = createAdminClient();
 
-  // Canal ARQUIVADO não ingere: o usuário mandou excluí-lo e a sessão já foi
-  // removida do WAHA.
+  // An ARCHIVED channel does not ingest: the user asked for it to be deleted and the session
+  // was already removed from WAHA.
   const base = () =>
     admin
       .from("channel_sessions")
@@ -63,43 +63,43 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         "id, organization_id, waha_session_name, webhook_secret_encrypted, status, is_warmup_complete, warmup_started_at",
       )
       .eq("webhook_path_token", token);
-  // Memória de 30 s por processo: conexão + segredo decifrado. Ver
-  // lib/waha/sessao-do-webhook.ts — eram 2 chamadas ao banco por evento.
-  const chaveDaSessao = `token:${token}`;
-  const lida = await sessaoDoWebhook(
-    chaveDaSessao,
+  // 30 s memory per process: connection + decrypted secret. See
+  // lib/waha/sessao-do-webhook.ts — it used to be 2 database calls per event.
+  const sessionCacheKey = `token:${token}`;
+  const cached = await sessaoDoWebhook(
+    sessionCacheKey,
     () =>
       queryTolerantToMissingArchived(
         () => base().is(ARCHIVED_AT, null).maybeSingle(),
         () => base().maybeSingle(),
       ),
     async (ciphertext) => {
-      // Erro do RPC LANÇA (falha passageira, não guardada); `null` é "não há credencial".
+      // An RPC error THROWS (a passing failure, not cached); `null` is "no credential".
       const dec = await admin.rpc("fn_decrypt_oauth", { ciphertext });
       if (dec.error) throw new Error(dec.error.message);
       return typeof dec.data === "string" ? dec.data : null;
     },
   );
 
-  if (!lida.ok) {
-    return fail("internal_error", lida.erro, 500, { requestId });
+  if (!cached.ok) {
+    return fail("internal_error", cached.erro, 500, { requestId });
   }
-  const session = lida.valor?.session ?? null;
+  const session = cached.valor?.session ?? null;
   if (!session) {
     return fail("not_found", "unknown webhook token", 404, { requestId });
   }
 
-  // Autenticação fail-closed — regras e o porquê em lib/waha/webhook-auth.ts.
+  // Fail-closed authentication — rules and the why in lib/waha/webhook-auth.ts.
   const sigHeader = req.headers.get("x-webhook-hmac") ?? req.headers.get("X-Webhook-Hmac");
-  const sessionSecret = lida.valor?.segredo ?? null;
+  const sessionSecret = cached.valor?.segredo ?? null;
 
-  // O portão lê a exigência de assinatura da MEMÓRIA do processo, de forma
-  // síncrona.
+  // The gate reads the signature requirement from the process MEMORY,
+  // synchronously.
   await carregarComportamentoDaInstalacao();
   const auth = authenticateWahaWebhook({ rawBody, signatureHeader: sigHeader, sessionSecret });
   if (!auth.ok) {
-    // Segredo pode ter sido trocado: o próximo evento relê do banco.
-    esquecerSessaoDoWebhook(chaveDaSessao);
+    // The secret may have been rotated: the next event rereads it from the database.
+    esquecerSessaoDoWebhook(sessionCacheKey);
     await audit({
       action: "webhook.hmac_invalid",
       organizationId: session.organization_id,
@@ -124,11 +124,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     if (key.toLowerCase() === "cookie") return;
     headersJson[key] = value;
   });
-  // Estágio 2: o resto do contrato. Conferido ANTES do INSERT para a linha já
-  // nascer com o desfecho — o corpo cru é arquivado nos dois casos.
+  // Stage 2: the rest of the contract. Checked BEFORE the INSERT so the row is
+  // born with the outcome — the raw body is archived in both cases.
   const contrato = conferirContratoWaha(roteado);
 
-  const { data: arquivo } = await admin.from("webhook_events_log").insert({
+  const { data: archiveRow } = await admin.from("webhook_events_log").insert({
     organization_id: session.organization_id,
     channel_session_id: session.id,
     provider: "waha",
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     event_type: eventType,
     external_id: externalId,
     status: contrato.ok ? "received" : "error",
-    // Só os NOMES dos campos: o valor recusado é dado de cliente.
+    // Only the field NAMES: the refused value is customer data.
     error_message: contrato.ok ? null : `${contrato.motivo}: ${contrato.campos.join(", ")}`,
     attempts: 0,
   }).select("id").maybeSingle();
@@ -159,16 +159,16 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     });
   }
 
-  // Falha TRANSITÓRIA do banco não pode virar 200: o WAHA riscaria o evento
-  // achando que entregou, e a mensagem do cliente sumiria (medido:
-  const desfecho = await processarEventoWaha(
+  // A TRANSIENT database failure must not become 200: WAHA would strike the event
+  // believing it delivered, and the customer's message would vanish (measured:
+  const outcome = await processarEventoWaha(
     admin,
     session,
     contrato.envelope,
     requestId,
-    (arquivo as { id?: string } | null)?.id ?? null,
+    (archiveRow as { id?: string } | null)?.id ?? null,
   );
-  if (desfecho === "tentar_de_novo") {
+  if (outcome === "tentar_de_novo") {
     return fail("upstream_unavailable", "database unavailable — redeliver the event", 503, {
       requestId,
       headers: { "Retry-After": String(REENTREGA_EM_SEGUNDOS) },
