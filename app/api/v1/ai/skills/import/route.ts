@@ -23,23 +23,23 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_skills" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   // `parseSkillPackage`'s ≤5MB check is authoritative (defense in depth); this
   // keeps the body itself under the multipart envelope, with or without Content-Length.
   const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6MB: teto do envelope multipart (5MB skill + overhead)
-  const corpo = await lerCorpoComTeto(req, MAX_UPLOAD_BYTES, {
+  const body = await lerCorpoComTeto(req, MAX_UPLOAD_BYTES, {
     requestId,
     idioma: authz.user.idioma,
     codigo: "skill_upload_too_large",
     acimaDoTeto: t("The uploaded file is too large (max. 5 MB per skill)."),
   });
-  if (!corpo.ok) return corpo.response;
+  if (!body.ok) return body.response;
 
   let formData: FormData;
   try {
-    formData = await corpo.corpo.formData();
+    formData = await body.corpo.formData();
   } catch {
     return fail("invalid_request", t("Failed to process multipart/form-data."), 400, { requestId });
   }

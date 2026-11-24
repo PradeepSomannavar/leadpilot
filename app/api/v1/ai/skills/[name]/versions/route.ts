@@ -19,7 +19,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "ai_skills" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const { name: rawName } = await ctx.params;
@@ -48,14 +48,14 @@ export async function GET(
     return fail("internal_error", "Error loading the skill's history.", 500, { requestId });
   }
 
-  const atualId = pointer?.version_id ?? null;
+  const currentId = pointer?.version_id ?? null;
   return ok(
     {
       versions: (versions ?? []).map((v) => ({
         id: v.id,
         created_at: v.created_at,
         forked_from_version_id: v.forked_from_version_id,
-        atual: v.id === atualId,
+        atual: v.id === currentId,
       })),
     },
     { requestId },
