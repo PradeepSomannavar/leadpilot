@@ -30,23 +30,23 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const admin = createAdminClient();
-  const { data: proposta } = await admin
+  const { data: proposal } = await admin
     .from("crm_proposals")
     .select("id, status, template_slug, secoes_editadas")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
-  if ((proposta as { status: string }).status !== "rascunho") {
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if ((proposal as { status: string }).status !== "rascunho") {
     return fail("proposal_context_stale", t("You can only change the template of a draft proposal."), 409, { requestId });
   }
 
@@ -60,15 +60,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok({ template_slug: null }, { requestId });
   }
 
-  const modelo = await resolverModelo(admin, authz.org.orgId, parsed.data.template_slug);
-  if (!modelo) return fail("validation_failed", t("Template not found."), 422, { requestId });
+  const template = await resolverModelo(admin, authz.org.orgId, parsed.data.template_slug);
+  if (!template) return fail("validation_failed", t("Template not found."), 422, { requestId });
 
   // §6.1 of the 21/09 spec: changing the template on an active draft loses
   // manually edited text, so require explicit confirmation.
-  const atual = proposta as { template_slug: string | null; secoes_editadas: unknown };
-  const trocaDeModelo = atual.template_slug !== null && atual.template_slug !== modelo.slug;
-  const temReescrita = Object.keys(lerSecoesEditadas(atual.secoes_editadas)).length > 0;
-  if (trocaDeModelo && temReescrita && parsed.data.descartar_reescritas !== true) {
+  const current = proposal as { template_slug: string | null; secoes_editadas: unknown };
+  const templateChange = current.template_slug !== null && current.template_slug !== template.slug;
+  const hasRewritten = Object.keys(lerSecoesEditadas(current.secoes_editadas)).length > 0;
+  if (templateChange && hasRewritten && parsed.data.descartar_reescritas !== true) {
     return fail(
       "proposal_context_stale",
       t("This proposal has sections rewritten by hand. Confirm discarding them to change the template."),
@@ -80,10 +80,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { error } = await admin
     .from("crm_proposals")
     .update({
-      template_slug: modelo.slug,
-      template_version: modelo.version,
+      template_slug: template.slug,
+      template_version: template.version,
       template_slug_sugerido: null,
-      ...(trocaDeModelo ? { secoes_editadas: null } : {}),
+      ...(templateChange ? { secoes_editadas: null } : {}),
     })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id);
@@ -98,8 +98,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "crm_proposals",
     resourceId: id,
     requestId,
-    metadata: { template_slug: modelo.slug, template_version: modelo.version, descartou_reescritas: trocaDeModelo && temReescrita },
+    metadata: { template_slug: template.slug, template_version: template.version, descartou_reescritas: templateChange && hasRewritten },
   });
 
-  return ok({ template_slug: modelo.slug, template_version: modelo.version }, { requestId });
+  return ok({ template_slug: template.slug, template_version: template.version }, { requestId });
 }

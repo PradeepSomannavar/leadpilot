@@ -61,7 +61,7 @@ const rollback = z.object({
 
 const body = z.discriminatedUnion("kind", [heartbeat, runProgress, runResult, rollback]);
 
-/** As três colunas da rodada do banco, numa escrita própria e best-effort. */
+/** The database round's three columns, in its own best-effort write. */
 async function saveDatabaseRound(
   db: ReturnType<typeof createAdminClient>,
   payload: {

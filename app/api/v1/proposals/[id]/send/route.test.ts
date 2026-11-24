@@ -514,7 +514,7 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     expect(res.status).toBe(200);
     expect(world.propostaEnviada?.status).toBe("rascunho");
     expect(world.propostaEnviada?.ultima_falha_envio).toBe("canal desconectado");
-    expect(world.propostaEnviada?.numero).toBe(42); // retido, não devolvido
+    expect(world.propostaEnviada?.numero).toBe(42); // held, not returned
     expect(world.leadValueCentsDepois).toBeNull();
   });
 

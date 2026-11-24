@@ -13,7 +13,7 @@ import { executarTickDoRelogio } from "@/lib/relogio/executar";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Comparação em TEMPO CONSTANTE, e não `includes()`. */
+/** CONSTANT-TIME comparison, and not `includes()`. */
 function bearerValido(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
@@ -28,8 +28,8 @@ function bearerValido(req: NextRequest): boolean {
 }
 
 /**
- * Via `requireRole`, e não a comparação manual de antes: ganha o gate de MFA
- * de graça — uma sessão admin `aal1` não deve conseguir disparar manualmente …
+ * Through `requireRole`, and not the manual comparison of before: it gains the MFA gate
+ * for free — an `aal1` admin session must not be able to trigger manually …
  */
 async function adminSession(requestId: string): Promise<boolean> {
   const authz = await requireRole("admin", {
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 }
 
-/** Alguns crons externos só sabem GET. Mesmo trabalho do POST. */
+/** Some external crons only know GET. Same work as the POST. */
 export async function GET(req: NextRequest): Promise<Response> {
   return POST(req);
 }

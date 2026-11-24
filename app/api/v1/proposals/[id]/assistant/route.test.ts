@@ -126,7 +126,7 @@ function buildAssistantWorld(opts: AssistantWorldOptions = {}) {
       const body = await res.clone().json();
       return { status: res.status, body };
     },
-    propostaFoiEscrita: () => false, // a rota de gerar não escreve
+    propostaFoiEscrita: () => false, // the generate route does not write
     get gerarMudancasChamado() {
       return generateChangesCalled;
     },

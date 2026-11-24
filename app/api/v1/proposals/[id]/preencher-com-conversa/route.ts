@@ -20,7 +20,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
-const LIMITE_DE_MENSAGENS = 60;
+const MESSAGE_LIMIT = 60;
 
 export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -29,56 +29,56 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
-  const { data: proposta } = await admin
+  const { data: proposal } = await admin
     .from("crm_proposals")
     .select("*")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
-  const p = proposta as PropostaParaDocumento & { status: string; conversation_id: string | null; contact_id: string | null };
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  const p = proposal as PropostaParaDocumento & { status: string; conversation_id: string | null; contact_id: string | null };
   if (p.status !== "rascunho") {
     return fail("proposal_context_stale", t("You can only fill in the document of a proposal that's in draft."), 409, { requestId });
   }
 
-  const { data: contato } = p.contact_id
+  const { data: contact } = p.contact_id
     ? await admin.from("contacts").select("name, display_name").eq("organization_id", authz.org.orgId).eq("id", p.contact_id).maybeSingle()
     : { data: null };
 
-  const documento = await montarDocumentoDaProposta(admin, authz.org.orgId, p, contato as ContatoParaDocumento | null);
-  const camposDeBriefing = (documento?.camposFaltando ?? []).filter((c) => c.onde === "briefing");
+  const document = await montarDocumentoDaProposta(admin, authz.org.orgId, p, contact as ContatoParaDocumento | null);
+  const briefingFields = (document?.camposFaltando ?? []).filter((c) => c.onde === "briefing");
 
   // Nothing to suggest: do not query messages or call the AI (saves budget
   // and avoids an unnecessary round trip when only the deadline/payment is missing).
-  if (camposDeBriefing.length === 0 || !p.conversation_id) {
+  if (briefingFields.length === 0 || !p.conversation_id) {
     return ok({ disponivel: true, motivo: null, sugestoes: [] }, { requestId });
   }
 
-  const { data: mensagens } = await admin
+  const { data: messages } = await admin
     .from("messages")
     .select("direction, body")
     .eq("organization_id", authz.org.orgId)
     .eq("conversation_id", p.conversation_id)
     .in("direction", ["inbound", "outbound"])
     .order("sent_at", { ascending: false })
-    .limit(LIMITE_DE_MENSAGENS);
-  const transcricao = montarTranscricao(((mensagens ?? []) as Array<{ direction: string; body: string | null }>).slice().reverse());
+    .limit(MESSAGE_LIMIT);
+  const transcricao = montarTranscricao(((messages ?? []) as Array<{ direction: string; body: string | null }>).slice().reverse());
 
   try {
-    const sugestoes = await sugerirValoresDaConversa({
-      campos: camposDeBriefing.map((c) => ({ caminho: c.caminho, rotulo: c.rotulo })),
+    const suggestions = await sugerirValoresDaConversa({
+      campos: briefingFields.map((c) => ({ caminho: c.caminho, rotulo: c.rotulo })),
       transcricao,
       pool: getSkillsPool(),
       cfg: llmEdgeConfigFromEnv(env),
       tenantId: authz.org.orgId,
     });
-    return ok({ disponivel: true, motivo: null, sugestoes }, { requestId });
+    return ok({ disponivel: true, motivo: null, sugestoes: suggestions }, { requestId });
   } catch (err) {
     if (
       err instanceof LlmBudgetExceededError ||

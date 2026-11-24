@@ -13,8 +13,8 @@ import { loadCredential, CredentialUnavailableError } from "@/lib/ai/credentials
 export const dynamic = "force-dynamic";
 
 /**
- * `listSelectableChannels` é a fonte única (já exclui arquivado) e LANÇA em
- * erro de banco de propósito:
+ * `listSelectableChannels` is the single source (it already excludes archived) and it THROWS on
+ * a database error on purpose:
  */
 export async function contarCanaisDaOrg(orgId: string) {
   try {
@@ -43,15 +43,15 @@ export async function GET(req: NextRequest) {
   const wantsProof = req.nextUrl.searchParams.get("provar") === "1";
   if (!wantsProof) return ok(snapshot);
 
-  // A partir daqui custa dinheiro: uma geração real de um token. Nunca sai de
-  // graça num GET que a tela chama sozinha.
+  // From here on it costs money: a real token generation. It never goes out for
+  // free in a GET that the screen calls on its own.
   const proofAuthz = await requireRole("admin", { resource: "system_instalacao_provar" });
   if (!proofAuthz.ok) return proofAuthz.response;
 
   const { origemDaChave: keySource, modeloCurado: curatedModel, provedor: provider, chaveEmVerificacao: keyUnderVerification } = snapshot.inteligencia;
   if (keySource === "nenhuma" || !curatedModel) {
-    // "Ainda conferindo" e "não tem" pedem frases OPOSTAS: a primeira é esperar,
-    // a segunda é cadastrar.
+  // "Still checking" and "there is none" call for OPPOSITE sentences: the first is to wait,
+  // the second is to register.
     const stillChecking = keySource === "nenhuma" && keyUnderVerification;
     return ok({
       ...snapshot,
@@ -67,16 +67,16 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // As DUAS origens são testáveis, e a da org precisa ser: quem cola a chave no
-  // wizard é exatamente quem mais precisa saber se ela funciona — antes era o …
+  // BOTH origins are testable, and the org's must be: whoever pastes the key into the
+  // wizard is exactly whoever most needs to know whether it works — before it was the …
   let apiKey = "";
   const daOrg = snapshot.inteligencia.chaveDaOrg;
   if (daOrg) {
     try {
       apiKey = (await loadCredential(daOrg.id, org.orgId)).apiKey;
     } catch (err) {
-      // ⚠️ "AINDA NÃO VALIDADA" NÃO É "NÃO DEU CERTO", e colapsar as duas manda a
-      // pessoa desconfiar de uma chave que está certa.
+  // ⚠️ "NOT VALIDATED YET" IS NOT "IT DID NOT WORK", and collapsing the two makes the
+  // person distrust a key that is correct.
       const reason = err instanceof CredentialUnavailableError ? err.reason : "erro";
       return ok({
         ...snapshot,
