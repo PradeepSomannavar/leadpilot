@@ -15,15 +15,15 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
-let fontes: Array<Record<string, unknown>>;
-let filtrosDaLeitura: Array<[string, unknown]>;
-let emitidos: Array<Record<string, unknown>>;
+let sources: Array<Record<string, unknown>>;
+let readFilters: Array<[string, unknown]>;
+let emitted: Array<Record<string, unknown>>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  filtrosDaLeitura = [];
-  emitidos = [];
-  fontes = [
+  readFilters = [];
+  emitted = [];
+  sources = [
     { id: "ks-pronta", agent_id: null, source_type: "faq", last_index_status: "success" },
     { id: "ks-falhou", agent_id: null, source_type: "documento", last_index_status: "failed" },
   ];
@@ -35,35 +35,35 @@ beforeEach(() => {
     org: { orgId: ORG_ID, role: "manager" },
   } as never);
 
-  const leitura = {
-    select: () => leitura,
+  const read = {
+    select: () => read,
     eq: (col: string, v: unknown) => {
-      filtrosDaLeitura.push([col, v]);
-      return leitura;
+      readFilters.push([col, v]);
+      return read;
     },
-    neq: () => Promise.resolve({ data: fontes, error: null }),
+    neq: () => Promise.resolve({ data: sources, error: null }),
   };
-  vi.mocked(createClient).mockResolvedValue({ from: () => leitura } as never);
+  vi.mocked(createClient).mockResolvedValue({ from: () => read } as never);
 
-  const escrita = { eq: () => escrita, neq: () => Promise.resolve({ error: null }) };
+  const write = { eq: () => write, neq: () => Promise.resolve({ error: null }) };
   vi.mocked(createAdminClient).mockReturnValue({
-    from: () => ({ update: () => escrita }),
+    from: () => ({ update: () => write }),
     rpc: (_fn: string, args: Record<string, unknown>) => {
-      emitidos.push(args);
+      emitted.push(args);
       return Promise.resolve({ error: null });
     },
   } as never);
 });
 
 describe("POST /api/v1/ai/knowledge/reindex-all", () => {
-  it("exige manager e lê só a organização da sessão", async () => {
+  it("requires manager and reads only the session's organization", async () => {
     const { POST } = await import("./route");
     await POST();
     expect(requireRole).toHaveBeenCalledWith("manager", expect.objectContaining({ resource: "ai_knowledge" }));
-    expect(filtrosDaLeitura).toContainEqual(["organization_id", ORG_ID]);
+    expect(readFilters).toContainEqual(["organization_id", ORG_ID]);
   });
 
-  it("papel insuficiente: devolve a recusa e não emite nada", async () => {
+  it("insufficient role: returns the refusal and emits nothing", async () => {
     vi.mocked(requireRole).mockResolvedValueOnce({
       ok: false,
       response: new Response(null, { status: 403 }),
@@ -71,16 +71,16 @@ describe("POST /api/v1/ai/knowledge/reindex-all", () => {
     const { POST } = await import("./route");
     const res = await POST();
     expect(res.status).toBe(403);
-    expect(emitidos).toHaveLength(0);
+    expect(emitted).toHaveLength(0);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("o que não está pronto vai primeiro, e a mutação é auditada com as contagens", async () => {
+  it("what isn't ready goes first, and the mutation is audited with the counts", async () => {
     const { POST } = await import("./route");
     const res = await POST();
     expect(res.status).toBe(200);
-    expect(emitidos.map((e) => e["p_entity_id"])).toEqual(["ks-falhou", "ks-pronta"]);
-    expect(emitidos.every((e) => e["p_organization_id"] === ORG_ID)).toBe(true);
+    expect(emitted.map((e) => e["p_entity_id"])).toEqual(["ks-falhou", "ks-pronta"]);
+    expect(emitted.every((e) => e["p_organization_id"] === ORG_ID)).toBe(true);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "ai.knowledge_reindex_all",
@@ -91,8 +91,8 @@ describe("POST /api/v1/ai/knowledge/reindex-all", () => {
     );
   });
 
-  it("sem material: nada mudou, e não há auditoria", async () => {
-    fontes = [];
+  it("no material: nothing changed, and there's no audit", async () => {
+    sources = [];
     const { POST } = await import("./route");
     const res = await POST();
     const body = (await res.json()) as { data: { total: number } };

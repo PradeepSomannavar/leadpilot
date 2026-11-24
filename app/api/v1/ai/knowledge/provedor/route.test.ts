@@ -21,48 +21,48 @@ vi.mock("@/lib/ai/embeddings/chave", () => ({
   resolverChaveDeEmbedding: vi.fn(),
   familiaDaBase: vi.fn(),
   FamiliaDaBaseIlegivelError: class FamiliaDaBaseIlegivelError extends Error {},
-  // Cópia da função pura: o módulo real puxa env e banco no import.
+  // Copy of the pure function: the real module pulls env and database on import.
   provedorDaBase: (c: { provedor: string }) => (c.provedor === "google" ? "google" : "openai"),
 }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
-let settingsNoBanco: Record<string, unknown> | null;
+let settingsInDb: Record<string, unknown> | null;
 let updates: Array<{ valores: Record<string, unknown>; filtros: Array<[string, unknown]> }>;
-let linhasGravadas: number;
+let writtenRows: number;
 
-function pedido(corpo: unknown): Request {
+function request(body: unknown): Request {
   return new Request("http://x/api/v1/ai/knowledge/provedor", {
     method: "PUT",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-async function chamar(corpo: unknown): Promise<Response> {
+async function callRoute(body: unknown): Promise<Response> {
   const { PUT } = await import("./route");
-  return PUT(pedido(corpo) as never);
+  return PUT(request(body) as never);
 }
 
-/** Qual família tem chave: o resolvedor restrito a ela responde, ou não. */
-function chavesDisponiveis(...familias: Array<"openai" | "google">) {
+/** Which family has a key: the resolver restricted to it answers, or not. */
+function availableKeys(...families: Array<"openai" | "google">) {
   vi.mocked(resolverChaveDeEmbedding).mockImplementation((async (
     _org: string,
-    _ponto: string,
-    opcoes?: { familia?: "openai" | "google" | null },
+    _point: string,
+    options?: { familia?: "openai" | "google" | null },
   ) => {
-    const f = opcoes?.familia;
-    if (f) return familias.includes(f) ? { provedor: f } : null;
-    return familias[0] ? { provedor: familias[0] } : null;
+    const f = options?.familia;
+    if (f) return families.includes(f) ? { provedor: f } : null;
+    return families[0] ? { provedor: families[0] } : null;
   }) as never);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  settingsNoBanco = { branding: { name: "Clínica X" }, base_de_conhecimento: { outro: 1 } };
+  settingsInDb = { branding: { name: "Clínica X" }, base_de_conhecimento: { outro: 1 } };
   updates = [];
-  linhasGravadas = 1;
+  writtenRows = 1;
 
   vi.mocked(requireSupportWrite).mockResolvedValue(null as never);
   vi.mocked(requireRole).mockResolvedValue({
@@ -76,28 +76,28 @@ beforeEach(() => {
     prioridade2: 3,
     emitidos: 3,
   });
-  // Hoje: base indexada com a OpenAI, e as duas famílias têm chave.
+  // Today: base indexed with OpenAI, and both families have a key.
   vi.mocked(familiaDaBase).mockResolvedValue({ familia: "openai", origem: "indice" });
-  chavesDisponiveis("openai", "google");
+  availableKeys("openai", "google");
 
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela !== "organizations") throw new Error(`tabela não dublada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "organizations") throw new Error(`tabela não dublada: ${table}`);
       const q = {
         select: () => q,
         eq: () => q,
         maybeSingle: async () => ({
-          data: settingsNoBanco === null ? null : { settings: settingsNoBanco },
+          data: settingsInDb === null ? null : { settings: settingsInDb },
           error: null,
         }),
-        update: (valores: Record<string, unknown>) => {
-          const filtros: Array<[string, unknown]> = [];
-          updates.push({ valores, filtros });
+        update: (values: Record<string, unknown>) => {
+          const filters: Array<[string, unknown]> = [];
+          updates.push({ valores: values, filtros: filters });
           const u = {
-            eq: (c: string, v: unknown) => (filtros.push([c, v]), u),
+            eq: (c: string, v: unknown) => (filters.push([c, v]), u),
             select: () => u,
             maybeSingle: async () => ({
-              data: linhasGravadas ? { id: ORG_ID } : null,
+              data: writtenRows ? { id: ORG_ID } : null,
               error: null,
             }),
           };
@@ -110,12 +110,12 @@ beforeEach(() => {
 });
 
 describe("PUT /api/v1/ai/knowledge/provedor", () => {
-  it("exige admin e recusa quem não é", async () => {
+  it("requires admin and refuses whoever isn't", async () => {
     vi.mocked(requireRole).mockResolvedValueOnce({
       ok: false,
       response: new Response(null, { status: 403 }),
     } as never);
-    const r = await chamar({ provedor: "google" });
+    const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(403);
     expect(requireRole).toHaveBeenCalledWith(
       "admin",
@@ -125,14 +125,14 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
     expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
   });
 
-  it("corpo fora do contrato: 422, e organização no corpo é recusada (strict)", async () => {
-    expect((await chamar({ provedor: "anthropic" })).status).toBe(422);
-    expect((await chamar({ provedor: "google", organization_id: "outra" })).status).toBe(422);
+  it("body outside the contract: 422, and organization in the body is refused (strict)", async () => {
+    expect((await callRoute({ provedor: "anthropic" })).status).toBe(422);
+    expect((await callRoute({ provedor: "google", organization_id: "outra" })).status).toBe(422);
     expect(updates).toHaveLength(0);
   });
 
-  it("para o Google: GRAVA a família da organização da sessão, em merge, refaz a base e audita", async () => {
-    const r = await chamar({ provedor: "google" });
+  it("for Google: WRITES the session organization's family, as a merge, redoes the base and audits", async () => {
+    const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(200);
 
     expect(updates).toHaveLength(1);
@@ -155,17 +155,17 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
     );
   });
 
-  it("para o Google sem chave do Google validada: 422 e nada muda", async () => {
-    chavesDisponiveis("openai");
-    const r = await chamar({ provedor: "google" });
+  it("for Google without a validated Google key: 422 and nothing changes", async () => {
+    availableKeys("openai");
+    const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(422);
     expect(updates).toHaveLength(0);
     expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("pedir o provedor que já vale não grava, não refaz a base nem audita", async () => {
-    const r = await chamar({ provedor: "openai" });
+  it("asking for the provider already in force writes nothing, doesn't redo the base and doesn't audit", async () => {
+    const r = await callRoute({ provedor: "openai" });
     expect(r.status).toBe(200);
     expect(((await r.json()) as { data: { mudou: boolean } }).data.mudou).toBe(false);
     expect(updates).toHaveLength(0);
@@ -173,17 +173,17 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("sem base nem escolha, o provedor atual é o da escada", async () => {
+  it("with no base and no choice, the current provider is the ladder's", async () => {
     vi.mocked(familiaDaBase).mockResolvedValue(null);
-    chavesDisponiveis("google");
-    const r = await chamar({ provedor: "google" });
+    availableKeys("google");
+    const r = await callRoute({ provedor: "google" });
     expect(((await r.json()) as { data: { mudou: boolean } }).data.mudou).toBe(false);
     expect(updates).toHaveLength(0);
   });
 
-  it("de volta para a OpenAI: grava a família openai e refaz a base", async () => {
+  it("back to OpenAI: writes the openai family and redoes the base", async () => {
     vi.mocked(familiaDaBase).mockResolvedValue({ familia: "google", origem: "escolha" });
-    const r = await chamar({ provedor: "openai" });
+    const r = await callRoute({ provedor: "openai" });
     expect(r.status).toBe(200);
     expect(updates[0]!.valores).toMatchObject({
       settings: { base_de_conhecimento: { familia: "openai" } },
@@ -191,44 +191,44 @@ describe("PUT /api/v1/ai/knowledge/provedor", () => {
     expect(enfileirarTodosOsMateriais).toHaveBeenCalledTimes(1);
   });
 
-  it("de volta para a OpenAI sem nenhuma chave OpenAI: 422 e a escolha do Google fica", async () => {
+  it("back to OpenAI with no OpenAI key: 422 and the Google choice stays", async () => {
     vi.mocked(familiaDaBase).mockResolvedValue({ familia: "google", origem: "escolha" });
-    chavesDisponiveis("google");
-    const r = await chamar({ provedor: "openai" });
+    availableKeys("google");
+    const r = await callRoute({ provedor: "openai" });
     expect(r.status).toBe(422);
     expect(updates).toHaveLength(0);
     expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
   });
 
-  it("escrita que casa zero linhas é 500, não 'trocado'", async () => {
-    linhasGravadas = 0;
-    const r = await chamar({ provedor: "google" });
+  it("a write that matches zero rows is 500, not 'switched'", async () => {
+    writtenRows = 0;
+    const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(500);
     expect(enfileirarTodosOsMateriais).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("organização não lida: não grava settings em branco por cima de tudo", async () => {
-    settingsNoBanco = null;
-    const r = await chamar({ provedor: "google" });
+  it("organization not read: doesn't write blank settings over everything", async () => {
+    settingsInDb = null;
+    const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(500);
     expect(updates).toHaveLength(0);
   });
 
-  it("a troca vale mesmo se a fila falhar — e a resposta diz que a base não começou a ser refeita", async () => {
+  it("the switch holds even if the queue fails — and the answer says the base hasn't started being redone", async () => {
     vi.mocked(enfileirarTodosOsMateriais).mockRejectedValueOnce(
       new Error("listar_materiais_falhou"),
     );
-    const r = await chamar({ provedor: "google" });
+    const r = await callRoute({ provedor: "google" });
     expect(r.status).toBe(200);
     expect(((await r.json()) as { data: { fila: unknown } }).data.fila).toBeNull();
     expect(updates).toHaveLength(1);
   });
 
-  it("a família não pôde ser lida: 503, sem gravar, sem refazer a base", async () => {
+  it("the family couldn't be read: 503, no write, no redoing the base", async () => {
     vi.mocked(familiaDaBase).mockRejectedValue(new FamiliaDaBaseIlegivelError(ORG_ID, "banco fora"));
 
-    const res = await chamar({ provedor: "google" });
+    const res = await callRoute({ provedor: "google" });
 
     expect(res.status).toBe(503);
     expect((await res.json()).error.code).toBe("upstream_unavailable");

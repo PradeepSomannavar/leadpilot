@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** PUT /api/v1/ai/knowledge/provedor — quem prepara a base: OpenAI ou Google. */
+/** PUT /api/v1/ai/knowledge/provedor — who prepares the base: OpenAI or Google. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -21,7 +21,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.object({ provedor: z.enum(["openai", "google"]) }).strict();
+const bodySchema = z.object({ provedor: z.enum(["openai", "google"]) }).strict();
 
 export async function PUT(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -31,7 +31,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const authz = await requireRole("admin", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
   const { org, user } = authz;
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
 
   let raw: unknown;
   try {
@@ -39,21 +39,21 @@ export async function PUT(req: NextRequest): Promise<Response> {
   } catch {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
-  const parsed = corpoSchema.safeParse(raw);
+  const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
-  const { provedor } = parsed.data;
+  const { provedor: provider } = parsed.data;
 
-  let familia: Awaited<ReturnType<typeof familiaDaBase>>;
+  let family: Awaited<ReturnType<typeof familiaDaBase>>;
   try {
-    familia = await familiaDaBase(org.orgId);
+    family = await familiaDaBase(org.orgId);
   } catch (err) {
     if (!(err instanceof FamiliaDaBaseIlegivelError)) throw err;
-    // Sem saber de onde a base parte, a troca não decide nada nem grava nada.
+    // Without knowing where the base starts, the switch decides nothing and writes nothing.
     return fail(
       "upstream_unavailable",
       t("I couldn't confirm right now which provider prepares the knowledge base. Try again shortly."),
@@ -61,21 +61,21 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  const semFamilia = familia
+  const noFamily = family
     ? null
     : await resolverChaveDeEmbedding(org.orgId, "embedding_indexar", { familia: null });
-  const provedorAnterior = familia?.familia ?? (semFamilia ? provedorDaBase(semFamilia) : null);
-  if (provedorAnterior === provedor) {
-    return ok({ provedor, mudou: false, fila: null }, { requestId });
+  const previousProvider = family?.familia ?? (noFamily ? provedorDaBase(noFamily) : null);
+  if (previousProvider === provider) {
+    return ok({ provedor: provider, mudou: false, fila: null }, { requestId });
   }
 
-  const destino = await resolverChaveDeEmbedding(org.orgId, "embedding_indexar", {
-    familia: provedor,
+  const destination = await resolverChaveDeEmbedding(org.orgId, "embedding_indexar", {
+    familia: provider,
   });
-  if (!destino) {
+  if (!destination) {
     return fail(
       "sem_chave_do_provedor",
-      provedor === "google"
+      provider === "google"
         ? t("Register and validate a Google key in AI › Credentials before switching.")
         : t(
             "Register and validate an OpenAI or OpenRouter key in AI › Credentials before switching.",
@@ -86,42 +86,42 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const { data: orgAtual } = await admin
+  const { data: currentOrg } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
-  const settingsAtuais = ((orgAtual as { settings?: Record<string, unknown> } | null)?.settings ??
+  const currentSettings = ((currentOrg as { settings?: Record<string, unknown> } | null)?.settings ??
     {}) as Record<string, unknown>;
-  const baseAtual = (settingsAtuais.base_de_conhecimento ?? {}) as Record<string, unknown>;
-  const { data: gravado, error: escritaErr } = orgAtual
+  const currentBase = (currentSettings.base_de_conhecimento ?? {}) as Record<string, unknown>;
+  const { data: stored, error: writeError } = currentOrg
     ? await admin
         .from("organizations")
         .update({
           settings: {
-            ...settingsAtuais,
-            base_de_conhecimento: { ...baseAtual, familia: provedor },
+            ...currentSettings,
+            base_de_conhecimento: { ...currentBase, familia: provider },
           },
         })
         .eq("id", org.orgId)
         .select("id")
         .maybeSingle()
     : { data: null, error: null };
-  // Leitura vazia não pode virar `settings` novo em branco (apagaria marca, MFA
-  // e o resto), e zero linhas na escrita volta como SUCESSO no PostgREST:
-  if (escritaErr || !gravado) {
+  // An empty read cannot become a new blank `settings` (it would erase branding, MFA
+  // and the rest), and zero rows on the write comes back as SUCCESS from PostgREST:
+  if (writeError || !stored) {
     logger.error("[ai-knowledge-provedor] falha ao gravar a escolha", {
-      error: escritaErr?.message ?? "nenhuma_linha",
+      error: writeError?.message ?? "nenhuma_linha",
       requestId,
     });
     return fail("internal_error", t("Could not switch the provider."), 500, { requestId });
   }
 
-  // A troca já valeu; a fila é o que refaz a base. Se ela falhar, o botão
-  // "Preparar tudo de novo" da mesma tela é o caminho de volta — e a resposta …
-  let fila = null;
+  // The switch already took effect; the queue is what redoes the base. If it fails, the button
+  // "Prepare everything again" on the same screen is the way back — and the answer …
+  let queue = null;
   try {
-    fila = await enfileirarTodosOsMateriais({
+    queue = await enfileirarTodosOsMateriais({
       leitura: await createClient(),
       admin,
       organizationId: org.orgId,
@@ -142,8 +142,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: org.orgId,
     requestId,
-    metadata: { de: provedorAnterior, para: provedor, fila },
+    metadata: { de: previousProvider, para: provider, fila: queue },
   });
 
-  return ok({ provedor, mudou: true, fila }, { requestId });
+  return ok({ provedor: provider, mudou: true, fila: queue }, { requestId });
 }

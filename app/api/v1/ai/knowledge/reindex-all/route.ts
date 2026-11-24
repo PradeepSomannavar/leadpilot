@@ -21,11 +21,11 @@ export async function POST(): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { org, user } = authz;
 
-  // RLS via cliente user-scoped; o filtro de organização é explícito e a fonte
-  // é a sessão — nunca o corpo.
-  let fila;
+  // RLS via the user-scoped client; the organization filter is explicit and the source
+  // is the session — never the body.
+  let queue;
   try {
-    fila = await enfileirarTodosOsMateriais({
+    queue = await enfileirarTodosOsMateriais({
       leitura: await createClient(),
       admin: createAdminClient(),
       organizationId: org.orgId,
@@ -40,16 +40,16 @@ export async function POST(): Promise<Response> {
     return fail("internal_error", "Error listing the materials.", 500, { requestId });
   }
 
-  if (fila.total > 0) {
+  if (queue.total > 0) {
     void audit({
       action: "ai.knowledge_reindex_all",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "ai_knowledge_source",
       requestId,
-      metadata: { ...fila },
+      metadata: { ...queue },
     });
   }
 
-  return ok(fila, { requestId });
+  return ok(queue, { requestId });
 }

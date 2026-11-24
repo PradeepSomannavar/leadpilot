@@ -1,4 +1,4 @@
-/** GET /api/v1/ai/knowledge/chave — a base de conhecimento consegue indexar? */
+/** GET /api/v1/ai/knowledge/chave — can the knowledge base index? */
 
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
@@ -15,13 +15,13 @@ export async function GET(): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { org: activeOrg } = authz;
 
-  const estado = await montarEstadoDaChave(await createClient(), activeOrg.orgId);
+  const state = await montarEstadoDaChave(await createClient(), activeOrg.orgId);
 
   return ok(
     {
-      ...estado,
-      // Compatibilidade com clientes da rota anterior.
-      credenciais_openai: estado.credenciais_embedding.filter((c) => c.provider === "openai"),
+      ...state,
+      // Compatibility with clients of the previous route.
+      credenciais_openai: state.credenciais_embedding.filter((c) => c.provider === "openai"),
     },
     { requestId },
   );
