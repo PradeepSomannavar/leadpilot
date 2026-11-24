@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/ai/followup-flows/:id/duplicate — clona o ponteiro (manager+). */
+/** POST /api/v1/ai/followup-flows/:id/duplicate — clones the pointer (manager+). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -32,53 +32,53 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
-  const { data: origem, error: fetchErr } = await supabase
+  const { data: source, error: fetchErr } = await supabase
     .from("followup_flow_pointers")
     .select(SOURCE_COLUMNS)
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!origem) return fail("not_found", t("Flow not found."), 404, { requestId });
+  if (!source) return fail("not_found", t("Flow not found."), 404, { requestId });
 
-  const { data: nomes, error: nomesErr } = await supabase
+  const { data: existingNames, error: namesError } = await supabase
     .from("followup_flow_pointers")
     .select("name")
     .eq("organization_id", activeOrg.orgId);
-  if (nomesErr) return fail("internal_error", nomesErr.message, 500, { requestId });
+  if (namesError) return fail("internal_error", namesError.message, 500, { requestId });
 
   const draft_graph = await rascunhoDoFluxo(
     supabase,
-    origem as { draft_graph: unknown; active_version_id: string | null },
+    source as { draft_graph: unknown; active_version_id: string | null },
     activeOrg.orgId,
   );
 
-  const nome = nomeDaCopia(
-    String(origem.name),
-    (nomes ?? []).map((r) => String((r as { name: string }).name)),
+  const copyName = nomeDaCopia(
+    String(source.name),
+    (existingNames ?? []).map((r) => String((r as { name: string }).name)),
   );
 
-  const { data: copia, error: insErr } = await supabase
+  const { data: copy, error: insErr } = await supabase
     .from("followup_flow_pointers")
     .insert({
       organization_id: activeOrg.orgId,
-      name: nome,
+      name: copyName,
       status: "draft",
       draft_graph,
-      trigger_config: origem.trigger_config,
-      handoff_policy: origem.handoff_policy,
-      // #3974 — a opção do fluxo viaja com a cópia; duplicar não pode voltar ao default sem avisar.
-      send_when_assigned: origem.send_when_assigned === true,
-      surface: origem.surface ?? "followup",
+      trigger_config: source.trigger_config,
+      handoff_policy: source.handoff_policy,
+      // #3974 — the flow's option travels with the copy; duplicating can't silently fall back to the default.
+      send_when_assigned: source.send_when_assigned === true,
+      surface: source.surface ?? "followup",
     })
     .select("*")
     .single();
 
-  if (insErr || !copia) {
+  if (insErr || !copy) {
     if (insErr?.code === "23505") {
       return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
@@ -92,10 +92,10 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     actorUserId: user.id,
     organizationId: activeOrg.orgId,
     resourceType: "followup_flow_pointer",
-    resourceId: copia.id,
+    resourceId: copy.id,
     requestId,
-    metadata: { source_pointer_id: id, name: nome },
+    metadata: { source_pointer_id: id, name: copyName },
   });
 
-  return ok(copia, { requestId, status: 201 });
+  return ok(copy, { requestId, status: 201 });
 }

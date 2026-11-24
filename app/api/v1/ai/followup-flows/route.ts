@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/ai/followup-flows — lista pointers da org ativa (any member).
- * POST /api/v1/ai/followup-flows — cria draft (manager+).
+ * GET /api/v1/ai/followup-flows — lists the active org's pointers (any member).
+ * POST /api/v1/ai/followup-flows — creates a draft (manager+).
  */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const LIST_COLUMNS = "id, name, status, active_version_id, handoff_policy, updated_at";
 
 /**
- * `?surface=atendimento` lista os roteiros de atendimento (a tela deles chega no
+ * `?surface=atendimento` lists the service scripts (their screen arrives in
  * PR 3).
  */
 export async function GET(req?: NextRequest): Promise<Response> {
@@ -33,12 +33,12 @@ export async function GET(req?: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { organizationId, supabase } = authz;
 
-  const querRoteiros = req?.nextUrl.searchParams.get("surface") === "atendimento";
+  const wantsServiceScripts = req?.nextUrl.searchParams.get("surface") === "atendimento";
   const base = supabase
     .from("followup_flow_pointers")
     .select(LIST_COLUMNS)
     .eq("organization_id", organizationId);
-  const { data, error } = await (querRoteiros
+  const { data, error } = await (wantsServiceScripts
     ? base.eq("surface", "atendimento")
     : base.neq("surface", "atendimento")
   ).order("updated_at", { ascending: false });
@@ -58,11 +58,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
-  if (teto) return teto;
+  const cap = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
+  if (cap) return cap;
 
   let raw: unknown;
   try {
@@ -79,8 +79,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Roteiro de atendimento é módulo opcional da instalação (doc 64): desligado,
-  // a porta não existe — 404, a mesma resposta do banco externo desligado.
+  // The service script is an optional installation module (doc 64): when off,
+  // the door doesn't exist — 404, the same response as the external database being off.
   if (
     parsed.data.surface === "atendimento" &&
     !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))

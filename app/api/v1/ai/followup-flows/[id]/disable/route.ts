@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/:id/disable — status='disabled' (manager+).
- * No-op ok (200, sem novo audit) se já estava disabled.
+ * No-op ok (200, no new audit) if it was already disabled.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -30,7 +30,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();

@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/ai/followup-flows/modelos-aprovados — os modelos aprovados do canal
- * que um passo de fluxo consegue enviar sozinho (viewer+, como a leitura do fluxo).
+ * GET /api/v1/ai/followup-flows/modelos-aprovados — the channel's approved templates
+ * that a flow step can send on its own (viewer+, like reading the flow).
  */
 import { randomUUID } from "node:crypto";
 

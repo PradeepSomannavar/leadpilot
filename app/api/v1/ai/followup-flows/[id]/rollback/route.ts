@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/:id/rollback  body: { version_id }
- * Aponta o pointer pra uma version já existente (manager+), sem criar uma …
+ * Points the pointer to an existing version (manager+), without creating a …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown;

@@ -12,14 +12,14 @@ vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: deps.modulo }));
 
 import { POST } from "./route";
 
-const comoQuem = (idioma: "pt-BR" | "es") =>
+const authenticateAs = (locale: "pt-BR" | "es") =>
   deps.role.mockResolvedValue({
     ok: true,
-    user: { id: "u1", idioma },
+    user: { id: "u1", idioma: locale },
     org: { orgId: "11111111-1111-4111-8111-111111111111", role: "manager" },
   });
 
-const importar = async (file: unknown) =>
+const importFlow = async (file: unknown) =>
   POST(
     await pedidoComTamanho("http://localhost/api/v1/ai/followup-flows/import", {
       method: "POST",
@@ -28,45 +28,45 @@ const importar = async (file: unknown) =>
     }),
   );
 
-const ARQUIVO_SEM_GRAFO = { format: "followup_flow", version: 1, flow: { name: "X" } };
+const FILE_WITHOUT_GRAPH = { format: "followup_flow", version: 1, flow: { name: "X" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
   deps.support.mockResolvedValue(null);
 });
 
-describe("POST /followup-flows/import — problemas no idioma de quem importa", () => {
+describe("POST /followup-flows/import — problems in the importer's language", () => {
   it.each([
     ["pt-BR", 'flow.graph: Entrada inválida: esperava um objeto, recebeu um valor "undefined"'],
     ["es", "flow.graph: Entrada inválida: se esperaba objeto, recibido indefinido"],
-  ] as const)("%s", async (idioma, linha) => {
-    comoQuem(idioma);
-    const res = await importar(ARQUIVO_SEM_GRAFO);
+  ] as const)("%s", async (locale, line) => {
+    authenticateAs(locale);
+    const res = await importFlow(FILE_WITHOUT_GRAPH);
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; details: { problemas: string[] } } };
-    expect(corpo.error.code).toBe("invalid_flow_file");
-    expect(corpo.error.details.problemas).toEqual([linha]);
+    const payload = (await res.json()) as { error: { code: string; details: { problemas: string[] } } };
+    expect(payload.error.code).toBe("invalid_flow_file");
+    expect(payload.error.details.problemas).toEqual([line]);
     expect(deps.client).not.toHaveBeenCalled();
     expect(deps.admin).not.toHaveBeenCalled();
   });
 });
 
-describe("POST /followup-flows/import — o corpo do pedido também lê no idioma de quem importa", () => {
+describe("POST /followup-flows/import — the request body also reads in the importer's language", () => {
   it.each([
     ["pt-BR", "name: Entrada inválida: esperava um texto, recebeu um número"],
     ["es", "name: Entrada inválida: se esperaba texto, recibido número"],
-  ] as const)("%s", async (idioma, linha) => {
-    comoQuem(idioma);
+  ] as const)("%s", async (locale, line) => {
+    authenticateAs(locale);
     const res = await POST(
       await pedidoComTamanho("http://localhost/api/v1/ai/followup-flows/import", {
         method: "POST",
-        body: JSON.stringify({ file: ARQUIVO_SEM_GRAFO, name: 5 }),
+        body: JSON.stringify({ file: FILE_WITHOUT_GRAPH, name: 5 }),
         headers: { "content-type": "application/json" },
       }),
     );
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; details: { problemas: string[] } } };
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.details.problemas).toEqual([linha]);
+    const payload = (await res.json()) as { error: { code: string; details: { problemas: string[] } } };
+    expect(payload.error.code).toBe("validation_failed");
+    expect(payload.error.details.problemas).toEqual([line]);
   });
 });
