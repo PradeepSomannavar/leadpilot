@@ -2,7 +2,7 @@
 
 **Slug:** `crm-automacao-fluxos`
 **Status:** Draft (pending approval)
-**Data:** 2026-08-22
+**Date:** 2026-08-22
 **Written baseline (CONFIRMED):** `docs/superpowers/specs/2026-07-17-webhooks-design.md` (v1 approved and implemented), `lib/automation/engine.ts`, `app/app/webhooks/_components/RuleEditor.tsx`, follow-up in `docs/superpowers/specs/2026-07-21-followup-system-design.md`
 
 ---
@@ -104,15 +104,15 @@ Follow-up already has a graph + enrollment + `next_eval_at`. Combining the engin
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
 | AUTOFLUXO-01 | P1: canvas 1:1 | Tasks | In Tasks |
-| AUTOFLUXO-02 | P1: compile ⇄ colunas v1 | Tasks | In Tasks |
-| AUTOFLUXO-03 | P1: round-trip regra antiga | Tasks | In Tasks |
-| AUTOFLUXO-04 | P1: motor inalterado no linear | Tasks | In Tasks |
+| AUTOFLUXO-02 | P1: compile ⇄ v1 columns | Tasks | In Tasks |
+| AUTOFLUXO-03 | P1: round-trip old rule | Tasks | In Tasks |
+| AUTOFLUXO-04 | P1: engine unchanged on linear | Tasks | In Tasks |
 | AUTOFLUXO-05 | P1: RBAC manager+ | Tasks | In Tasks |
-| AUTOFLUXO-06 | P2: arestas true/false | Tasks | In Tasks |
-| AUTOFLUXO-07 | P2: fail-closed sem aresta | Tasks | In Tasks |
-| AUTOFLUXO-08 | P2: regra nasce/fica pausada | Tasks | In Tasks |
-| AUTOFLUXO-09 | P2: validador de grafo | Tasks | In Tasks |
-| AUTOFLUXO-10 | P2: anti-loop profundidade 1 | Tasks | In Tasks |
+| AUTOFLUXO-06 | P2: true/false edges | Tasks | In Tasks |
+| AUTOFLUXO-07 | P2: fail-closed without edge | Tasks | In Tasks |
+| AUTOFLUXO-08 | P2: rule starts/stays paused | Tasks | In Tasks |
+| AUTOFLUXO-09 | P2: graph validator | Tasks | In Tasks |
+| AUTOFLUXO-10 | P2: anti-loop depth 1 | Tasks | In Tasks |
 | AUTOFLUXO-11 | P3: PT vocabulary | Tasks | In Tasks |
 | AUTOFLUXO-12 | P3: empty state | Tasks | In Tasks |
 
