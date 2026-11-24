@@ -19,7 +19,7 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["accept", "dismiss"]),
-  /** WHICH proposal was on screen. See the ?? in the header. */
+  /** WHICH proposal was on screen. See the `?` in the header. */
   proposal_id: z.string().uuid(),
 });
 
