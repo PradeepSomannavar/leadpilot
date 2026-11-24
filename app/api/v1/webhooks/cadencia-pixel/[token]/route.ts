@@ -1,4 +1,4 @@
-/** GET /api/v1/webhooks/cadencia-pixel/:token — o pixel de rastreio de abertura. */
+/** GET /api/v1/webhooks/cadencia-pixel/:token — the open tracking pixel. */
 import type { NextRequest } from "next/server";
 
 import { cadenciasLigadas } from "@/lib/cadencias/modulo";
@@ -9,20 +9,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-// GIF transparente 1x1, o menor payload que todo cliente de e-mail reconhece.
+// 1x1 transparent GIF, the smallest payload every email client recognizes.
 const PIXEL_GIF = Buffer.from(
   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBTAA7",
   "base64",
 );
 
-function respostaDoPixel(): Response {
+function pixelResponse(): Response {
   return new Response(PIXEL_GIF, {
     status: 200,
     headers: {
       "Content-Type": "image/gif",
       "Content-Length": String(PIXEL_GIF.length),
-      // Todo cliente de e-mail deve buscar de novo a cada abertura — um cache
-      // de dias esconderia a 2ª, 3ª... abertura do MESMO destinatário.
+      // Every email client must fetch again on each open — a cache
+      // of days would hide the 2nd, 3rd... open by the SAME recipient.
       "Cache-Control": "no-store, max-age=0",
     },
   });
@@ -33,38 +33,38 @@ export async function GET(
   ctx: { params: Promise<{ token: string }> },
 ): Promise<Response> {
   const { token } = await ctx.params;
-  if (await tokenFailureLimited(token)) return respostaDoPixel();
+  if (await tokenFailureLimited(token)) return pixelResponse();
   const payload = verifyCadenciaLink(token, "abertura");
-  if (!payload) { await registrarFalhaDeToken(token); return respostaDoPixel(); }
+  if (!payload) { await registrarFalhaDeToken(token); return pixelResponse(); }
 
   const admin = createAdminClient();
   try {
-    if (!(await cadenciasLigadas(admin, payload.organization_id))) return respostaDoPixel();
-    const { data: inscricao, error: leituraErro } = await admin.from("email_cadence_enrollments")
+    if (!(await cadenciasLigadas(admin, payload.organization_id))) return pixelResponse();
+    const { data: enrollment, error: readError } = await admin.from("email_cadence_enrollments")
       .select("id, rastreio_consentido").eq("id", payload.enrollment_id)
       .eq("organization_id", payload.organization_id).maybeSingle();
-    if (leituraErro || inscricao?.rastreio_consentido !== true) return respostaDoPixel();
-    const { error: rpcErro } = await admin.rpc("fn_cadencia_registrar_abertura", {
+    if (readError || enrollment?.rastreio_consentido !== true) return pixelResponse();
+    const { error: rpcError } = await admin.rpc("fn_cadencia_registrar_abertura", {
       p_enrollment_id: payload.enrollment_id,
       p_organization_id: payload.organization_id,
       p_passo_id: payload.passo_id,
     });
-    if (rpcErro) {
+    if (rpcError) {
       logger.error("[cadencia-pixel] incremento falhou", {
         codigo: "cadencia_open_write_failed",
         enrollment_id: payload.enrollment_id,
       });
-      return respostaDoPixel();
+      return pixelResponse();
     }
 
-    // A RPC grava contagem e evento na mesma transação, só com consentimento atual.
+    // The RPC records the count and the event in the same transaction, only with current consent.
   } catch {
-    // Falha aqui NUNCA pode aparecer pro cliente de e-mail — o pixel é
-    // invisível por natureza. O log é a única rede.
+    // A failure here must NEVER show up for the email client — the pixel is
+    // invisible by nature. The log is the only net.
     logger.error("[cadencia-pixel] falhou", {
       codigo: "cadencia_public_handler_failed",
     });
   }
 
-  return respostaDoPixel();
+  return pixelResponse();
 }

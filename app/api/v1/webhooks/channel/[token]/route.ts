@@ -1,4 +1,4 @@
-/** POST /api/v1/webhooks/channel/[token] — entrada por token, para qualquer canal. */
+/** POST /api/v1/webhooks/channel/[token] — entry by token, for any channel. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -20,8 +20,8 @@ export async function POST(
   const requestId = randomUUID();
   const { token } = await ctx.params;
 
-  // Token curto nunca foi emitido por nós. 404 e não 401: quem varre URLs não
-  // precisa saber que a rota existe.
+  // A short token was never issued by us. 404 and not 401: whoever scans URLs does not
+  // need to know the route exists.
   if (!token || token.length < 8) {
     return fail("not_found", "unknown webhook token", 404, { requestId });
   }
@@ -44,7 +44,7 @@ export async function POST(
         .maybeSingle(),
   );
 
-  const sessao = data as {
+  const session = data as {
     id: string;
     organization_id: string;
     provider: string;
@@ -54,23 +54,23 @@ export async function POST(
     archived_at?: string | null;
   } | null;
 
-  if (!sessao) return fail("not_found", "unknown webhook token", 404, { requestId });
+  if (!session) return fail("not_found", "unknown webhook token", 404, { requestId });
 
-  // Canal arquivado não ingere: o usuário mandou excluí-lo, e aceitar evento em
-  // voo ressuscitaria a conversa no inbox com o operador sem poder responder.
-  if (sessao.archived_at) {
+  // An archived channel does not ingest: the user asked for it to be deleted, and accepting an event
+  // in flight would resurrect the conversation in the inbox with the operator unable to answer.
+  if (session.archived_at) {
     return ok({ status: "ignored", reason: "canal_arquivado" }, { requestId });
   }
 
-  if (!acceptsInboundWebhook(sessao.provider)) {
+  if (!acceptsInboundWebhook(session.provider)) {
     return fail("invalid_request", "provider_mismatch", 400, { requestId });
   }
 
-  const cifrado = sessao.webhook_secret_encrypted;
-  const secret = cifrado ? await decryptWebhookSecret(admin, cifrado as string) : null;
+  const encrypted = session.webhook_secret_encrypted;
+  const secret = encrypted ? await decryptWebhookSecret(admin, encrypted as string) : null;
 
   return processarEntradaDoCanal(admin, {
-    sessao,
+    sessao: session,
     rawBody,
     headers: req.headers,
     secret,

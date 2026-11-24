@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/webhooks/canal-da-instalacao — a entrada do webhook ÚNICO da
- * instalação, por onde chegam os eventos de TODOS os números conectados com um …
+ * POST /api/v1/webhooks/canal-da-instalacao — the entry of the installation's SINGLE
+ * webhook, through which the events of ALL connected numbers arrive with one …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -24,8 +24,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     entrada = await resolverEntradaDaInstalacao(admin, rawBody, req.headers);
   } catch (err) {
-    // A rota é pública (quem autentica é a assinatura): o detalhe do erro fica
-    // no log, e quem chamou recebe só que falhou.
+    // The route is public (the signature is what authenticates): the error detail stays
+    // in the log, and the caller only receives that it failed.
     logger.error("[webhook-da-instalacao] busca da conexão falhou", {
       request_id: requestId,
       detail: err instanceof Error ? err.message : String(err),
