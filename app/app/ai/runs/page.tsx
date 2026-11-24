@@ -7,7 +7,7 @@ import { ExecucoesDeIa } from "./_components/ExecucoesDeIa";
 
 export const dynamic = "force-dynamic";
 
-/** O que a IA fez — e por que falhou quando falhou. */
+/** What the AI did and why any runs failed. */
 export default async function ExecucoesPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
