@@ -15,26 +15,26 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/** O que o `baseline.sql` semeia para openai — o catálogo "já existente". */
+/** What `baseline.sql` seeds for openai — the "already existing" catalog. */
 const CATALOGO_SEMEADO = ["gpt-5.4-mini"];
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
-/** O que já vive em `settings` e não pode sumir quando o padrão é gravado. */
-const SETTINGS_EXISTENTES = {
+/** What already lives in `settings` and can't disappear when the default is written. */
+const EXISTING_SETTINGS = {
   branding: { app_name: "THOTH CRM", accent_hex: "#506d48" },
   security: { mfa_required: false },
   llm: { provider: "anthropic", default_model: "claude-sonnet-5" },
 };
 
-interface EstadoDoBanco {
+interface DatabaseState {
   atualizacao: Record<string, unknown> | null;
   catalogo: string[];
 }
 
-function stubDoBanco(estado: EstadoDoBanco) {
+function stubDatabase(state: DatabaseState) {
   return {
-    from(tabela: string) {
-      if (tabela === "organizations") {
+    from(table: string) {
+      if (table === "organizations") {
         return {
           select() {
             return this;
@@ -43,49 +43,49 @@ function stubDoBanco(estado: EstadoDoBanco) {
             return this;
           },
           update(payload: Record<string, unknown>) {
-            estado.atualizacao = payload;
+            state.atualizacao = payload;
             return this;
           },
           maybeSingle() {
             return Promise.resolve({
-              data: estado.atualizacao
-                ? { settings: estado.atualizacao.settings }
-                : { settings: SETTINGS_EXISTENTES },
+              data: state.atualizacao
+                ? { settings: state.atualizacao.settings }
+                : { settings: EXISTING_SETTINGS },
               error: null,
             });
           },
         };
       }
-      if (tabela === "ai_models") {
-        const filtros: Record<string, string> = {};
+      if (table === "ai_models") {
+        const filters: Record<string, string> = {};
         return {
           select() {
             return this;
           },
-          eq(coluna: string, valor: string) {
-            filtros[coluna] = valor;
+          eq(column: string, value: string) {
+            filters[column] = value;
             return this;
           },
           limit() {
             return this;
           },
           maybeSingle() {
-            const alvo = filtros.model_id;
-            const achado =
-              alvo === undefined ? estado.catalogo[0] : estado.catalogo.find((m) => m === alvo);
+            const target = filters.model_id;
+            const found =
+              target === undefined ? state.catalogo[0] : state.catalogo.find((m) => m === target);
             return Promise.resolve({
-              data: achado === undefined ? null : { model_id: achado },
+              data: found === undefined ? null : { model_id: found },
               error: null,
             });
           },
         };
       }
-      throw new Error(`tabela inesperada: ${tabela}`);
+      throw new Error(`tabela inesperada: ${table}`);
     },
   };
 }
 
-function autorizadoComoAdmin() {
+function authorizedAsAdmin() {
   const user: AuthUser = {
     id: USER_ID,
     email: "dono@example.com",
@@ -101,110 +101,110 @@ function autorizadoComoAdmin() {
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
 }
 
-function requisicao(corpo: unknown) {
+function request(body: unknown) {
   return new NextRequest("http://localhost/api/v1/ai/providers", {
     method: "PATCH",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-describe("PATCH /api/v1/ai/providers — padrão da organização", () => {
-  let estado: EstadoDoBanco;
-  let estadoDeSessao: EstadoDoBanco;
+describe("PATCH /api/v1/ai/providers — organization default", () => {
+  let state: DatabaseState;
+  let sessionState: DatabaseState;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    estado = { atualizacao: null, catalogo: CATALOGO_SEMEADO };
-    estadoDeSessao = { atualizacao: null, catalogo: CATALOGO_SEMEADO };
+    state = { atualizacao: null, catalogo: CATALOGO_SEMEADO };
+    sessionState = { atualizacao: null, catalogo: CATALOGO_SEMEADO };
     vi.mocked(requireSupportWrite).mockResolvedValue(null);
     vi.mocked(createClient).mockResolvedValue(
-      stubDoBanco(estadoDeSessao) as unknown as Awaited<ReturnType<typeof createClient>>,
+      stubDatabase(sessionState) as unknown as Awaited<ReturnType<typeof createClient>>,
     );
-    // Dublê SEPARADO de propósito: é `estado` (o do admin) que as asserções
-    // leem, então uma escrita pelo cliente de sessão aparece como ausência.
+    // SEPARATE double on purpose: it's `state` (the admin's) that the assertions
+    // read, so a write through the session client shows up as absence.
     vi.mocked(createAdminClient).mockReturnValue(
-      stubDoBanco(estado) as unknown as ReturnType<typeof createAdminClient>,
+      stubDatabase(state) as unknown as ReturnType<typeof createAdminClient>,
     );
-    autorizadoComoAdmin();
+    authorizedAsAdmin();
   });
 
-  it("grava o padrão SEM apagar as outras chaves de settings", async () => {
+  it("writes the default WITHOUT deleting the other settings keys", async () => {
     const { PATCH } = await import("./route");
-    const res = await PATCH(requisicao({ provider: "openai", default_model: "gpt-5.4-mini" }));
+    const res = await PATCH(request({ provider: "openai", default_model: "gpt-5.4-mini" }));
 
     expect(res.status).toBe(200);
 
-    const settings = (estado.atualizacao?.settings ?? {}) as Record<string, unknown>;
-    // O que mudou:
+    const settings = (state.atualizacao?.settings ?? {}) as Record<string, unknown>;
+    // What changed:
     expect(settings.llm).toEqual({ provider: "openai", default_model: "gpt-5.4-mini" });
-    // O que NÃO podia ser tocado:
-    expect(settings.branding).toEqual(SETTINGS_EXISTENTES.branding);
-    expect(settings.security).toEqual(SETTINGS_EXISTENTES.security);
+    // What COULDN'T be touched:
+    expect(settings.branding).toEqual(EXISTING_SETTINGS.branding);
+    expect(settings.security).toEqual(EXISTING_SETTINGS.security);
   });
 
-  it("escreve pelo CLIENTE ADMIN, não pelo de sessão", async () => {
-    // A RLS de `organizations` só deixa escrever platform admin: pelo cliente
-    // de sessão isto casaria zero linhas e o PostgREST devolveria sucesso.
+  it("writes through the ADMIN CLIENT, not the session one", async () => {
+    // The RLS of `organizations` only lets platform admins write: through the session
+    // client this would match zero rows and PostgREST would return success.
     const { PATCH } = await import("./route");
-    await PATCH(requisicao({ provider: "openai", default_model: "gpt-5.4-mini" }));
+    await PATCH(request({ provider: "openai", default_model: "gpt-5.4-mini" }));
 
-    expect(estado.atualizacao, "o cliente admin não gravou").not.toBeNull();
+    expect(state.atualizacao, "o cliente admin não gravou").not.toBeNull();
     expect(
-      estadoDeSessao.atualizacao,
+      sessionState.atualizacao,
       "o cliente de SESSÃO gravou — com a RLS real isto casaria zero linhas e " +
         "voltaria como sucesso, com a tela dizendo 'salvo'",
     ).toBeNull();
   });
 
-  it("recusa provedor que esta instalação não suporta", async () => {
+  it("refuses a provider this installation doesn't support", async () => {
     const { PATCH } = await import("./route");
-    const res = await PATCH(requisicao({ provider: "foobar", default_model: "qualquer" }));
+    const res = await PATCH(request({ provider: "foobar", default_model: "qualquer" }));
 
     expect(res.status).toBe(422);
-    expect(estado.atualizacao).toBeNull();
+    expect(state.atualizacao).toBeNull();
   });
 
-  it("recusa modelo que não está no catálogo do provedor", async () => {
-    estadoDeSessao.catalogo = ["gpt-5.4-mini"];
+  it("refuses a model that isn't in the provider's catalog", async () => {
+    sessionState.catalogo = ["gpt-5.4-mini"];
     const { PATCH } = await import("./route");
-    const res = await PATCH(requisicao({ provider: "openai", default_model: "modelo-que-nao-existe" }));
+    const res = await PATCH(request({ provider: "openai", default_model: "modelo-que-nao-existe" }));
 
     expect(res.status).toBe(404);
-    expect(estado.atualizacao).toBeNull();
+    expect(state.atualizacao).toBeNull();
   });
 
-  it("grava — com aviso — quando o catálogo do provedor ainda não sincronizou", async () => {
-    estadoDeSessao.catalogo = [];
-    const modelo = "meta-llama/llama-3.3-70b-instruct";
+  it("writes — with a warning — when the provider's catalog hasn't synced yet", async () => {
+    sessionState.catalogo = [];
+    const model = "meta-llama/llama-3.3-70b-instruct";
     const { PATCH } = await import("./route");
-    const res = await PATCH(requisicao({ provider: "openrouter", default_model: modelo }));
+    const res = await PATCH(request({ provider: "openrouter", default_model: model }));
 
     expect(res.status).toBe(200);
 
-    const settings = (estado.atualizacao?.settings ?? {}) as Record<string, unknown>;
-    expect(settings.llm).toEqual({ provider: "openrouter", default_model: modelo });
+    const settings = (state.atualizacao?.settings ?? {}) as Record<string, unknown>;
+    expect(settings.llm).toEqual({ provider: "openrouter", default_model: model });
 
     const json = (await res.json()) as { data: { avisos: string[] } };
     expect(json.data.avisos).toHaveLength(1);
     expect(json.data.avisos[0]).toContain("openrouter");
-    expect(json.data.avisos[0]).toContain(modelo);
+    expect(json.data.avisos[0]).toContain(model);
   });
 
-  it("não avisa quando o modelo está no catálogo do provedor", async () => {
-    // O aviso não pode virar ruído na instalação sadia: com o catálogo
-    // sincronizado, gravar um modelo conhecido não rende aviso nenhum.
+  it("doesn't warn when the model is in the provider's catalog", async () => {
+    // The warning can't become noise in a healthy installation: with the catalog
+    // synced, writing a known model yields no warning at all.
     const { PATCH } = await import("./route");
-    const res = await PATCH(requisicao({ provider: "openai", default_model: "gpt-5.4-mini" }));
+    const res = await PATCH(request({ provider: "openai", default_model: "gpt-5.4-mini" }));
 
     expect(res.status).toBe(200);
     const json = (await res.json()) as { data: { avisos: string[] } };
     expect(json.data.avisos).toEqual([]);
   });
 
-  it("exige papel admin — a troca do padrão muda todo ponto herdado", async () => {
+  it("requires the admin role — swapping the default changes every inherited point", async () => {
     const { PATCH } = await import("./route");
-    await PATCH(requisicao({ provider: "openai", default_model: "gpt-5.4-mini" }));
+    await PATCH(request({ provider: "openai", default_model: "gpt-5.4-mini" }));
 
     expect(vi.mocked(requireRole)).toHaveBeenCalledWith(
       "admin",

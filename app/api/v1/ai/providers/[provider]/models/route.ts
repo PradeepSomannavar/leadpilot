@@ -15,8 +15,8 @@ import { ehVarianteEmLote } from "@/lib/ai/catalogo/variante-em-lote";
 
 export const dynamic = "force-dynamic";
 
-// A lista única (`lib/ai/pontos/provedores.ts`) — não uma quarta cópia. Esta
-// rota alimenta o seletor de modelos;
+// The single list (`lib/ai/pontos/provedores.ts`) — not a fourth copy. This
+// route feeds the model selector;
 
 const MODEL_COLUMNS =
   "id, provider, model_id, display_name, description, context_window, input_price_per_million_cents, output_price_per_million_cents, supports_tools, is_default_for_provider, deprecated_at, released_at";
@@ -28,8 +28,8 @@ export async function GET(
   const requestId = randomUUID();
   const { provider } = await ctx.params;
 
-  // Gestor para cima, como a irmã `GET /api/v1/ai/providers` e a tela que usa
-  // esta rota (o editor do agente).
+  // Manager and up, like its sibling `GET /api/v1/ai/providers` and the screen that
+  // uses this route (the agent editor).
   const authz = await requireRole("manager", { requestId, resource: "ai_providers" });
   if (!authz.ok) return authz.response;
   const activeOrg = authz.org;
@@ -38,23 +38,23 @@ export async function GET(
     return fail("not_found", "Unknown provider.", 404, { requestId });
   }
 
-  // O catálogo da assinatura é por CONTA, não global como `ai_models`.
+  // The subscription catalog is per ACCOUNT, not global like `ai_models`.
   if (provider === PROVEDOR_POR_ASSINATURA) {
     let models: ModeloDaAssinatura[] | null;
     try {
       models = await listarModelosDaAssinatura(activeOrg.orgId);
-    } catch (erro) {
-      // A conta ESTÁ conectada e a listagem falhou (#2602): dizer "Conecte a
-      // assinatura" aqui seria mentir para o operador — o editor mostrava uma …
-      const motivo =
-        erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : "erro_inesperado";
+    } catch (error) {
+      // The account IS connected and the listing failed (#2602): saying "Connect the
+      // subscription" here would lie to the operator — the editor showed a …
+      const reason =
+        error instanceof FalhaAoListarModelosDaAssinatura ? error.motivo : "erro_inesperado";
       return fail(
         "internal_error",
-        `Couldn't list the models of the ChatGPT subscription (${motivo}). The account is still connected; try again or reconnect it in AI › Credentials.`,
+        `Couldn't list the models of the ChatGPT subscription (${reason}). The account is still connected; try again or reconnect it in AI › Credentials.`,
         502,
-        // O motivo também viaja estruturado: o seletor de modelo do editor o
-        // mostra ao lado do texto traduzido, sem recortar esta frase em pt-BR.
-        { requestId, details: { motivo } },
+        // The reason also travels structured: the editor's model selector
+        // shows it next to the translated text, without trimming this pt-BR sentence.
+        { requestId, details: { motivo: reason } },
       );
     }
     if (!models) {
@@ -76,7 +76,7 @@ export async function GET(
     return fail("internal_error", "Error listing models.", 500, { requestId });
   }
 
-  // UM MODELO DE BUSCA NÃO É UM ATENDENTE.
+  // A SEARCH MODEL IS NOT AN ATTENDANT.
   const models = (data ?? []).filter(
     (m) => m.supports_tools === true && !ehVarianteEmLote(m.model_id),
   );

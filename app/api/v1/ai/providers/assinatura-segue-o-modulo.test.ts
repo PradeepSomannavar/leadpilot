@@ -3,8 +3,8 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 
-const banco = vi.hoisted(() => ({
-  /** `ligado` / `desligado` / `erro` — o estado de `platform_config` visto pelo admin. */
+const database = vi.hoisted(() => ({
+  /** `ligado` / `desligado` / `erro` — the state of `platform_config` as seen by the admin. */
   modulo: "desligado" as "ligado" | "desligado" | "erro",
   credenciais: [] as Array<Record<string, unknown>>,
   gravacoes: [] as Array<{ tabela: string; payload: unknown }>,
@@ -14,19 +14,19 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-function cadeia(tabela: string, dados: unknown, unico: unknown) {
+function chain(table: string, data: unknown, single: unknown) {
   const chain: Record<string, unknown> = {
-    maybeSingle: async () => ({ data: unico, error: null }),
+    maybeSingle: async () => ({ data: single, error: null }),
     upsert: (payload: unknown) => {
-      banco.gravacoes.push({ tabela, payload });
+      database.gravacoes.push({ tabela: table, payload });
       return chain;
     },
     update: (payload: unknown) => {
-      banco.gravacoes.push({ tabela, payload });
+      database.gravacoes.push({ tabela: table, payload });
       return chain;
     },
-    then: (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
-      Promise.resolve({ data: dados, error: null }).then(ok, erro),
+    then: (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
+      Promise.resolve({ data: data, error: null }).then(ok, error),
   };
   for (const m of ["select", "eq", "in", "is", "not", "order", "limit"]) chain[m] = () => chain;
   return chain;
@@ -34,73 +34,73 @@ function cadeia(tabela: string, dados: unknown, unico: unknown) {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "platform_config") {
-        if (banco.modulo === "erro") throw new Error("banco fora do ar");
-        return cadeia(tabela, [{ chave: "MODULO_LOGIN_CODEX", valor: banco.modulo }], null);
+    from: (table: string) => {
+      if (table === "platform_config") {
+        if (database.modulo === "erro") throw new Error("banco fora do ar");
+        return chain(table, [{ chave: "MODULO_LOGIN_CODEX", valor: database.modulo }], null);
       }
-      if (tabela === "modulos_instalados") return cadeia(tabela, [], null);
-      // `organizations` — o PATCH do padrão.
-      return cadeia(tabela, [], { settings: {} });
+      if (table === "modulos_instalados") return chain(table, [], null);
+      // `organizations` — the default's PATCH.
+      return chain(table, [], { settings: {} });
     },
   }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => {
-      if (tabela === "ai_provider_credentials") return cadeia(tabela, banco.credenciais, null);
-      if (tabela === "ai_models") {
-        return cadeia(tabela, [], { model_id: "gpt-5.5", supports_tools: true, supports_vision: false });
+    from: (table: string) => {
+      if (table === "ai_provider_credentials") return chain(table, database.credenciais, null);
+      if (table === "ai_models") {
+        return chain(table, [], { model_id: "gpt-5.5", supports_tools: true, supports_vision: false });
       }
-      if (tabela === "ai_purpose_bindings") {
-        return cadeia(tabela, [], {
+      if (table === "ai_purpose_bindings") {
+        return chain(table, [], {
           id: "33333333-3333-4333-8333-333333333333",
           purpose: "stage_classifier",
           provider: "openai-assinatura",
           model_id: "gpt-5.5",
         });
       }
-      return cadeia(tabela, [], null);
+      return chain(table, [], null);
     },
   }),
 }));
 
 import { GET, PATCH, PUT } from "@/app/api/v1/ai/providers/route";
 
-const ASSINATURA = "openai-assinatura";
+const SUBSCRIPTION = "openai-assinatura";
 
-function requisicao(metodo: "PUT" | "PATCH", corpo: unknown) {
+function request(method: "PUT" | "PATCH", body: unknown) {
   return new NextRequest("http://localhost/api/v1/ai/providers", {
-    method: metodo,
-    body: JSON.stringify(corpo),
+    method: method,
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-async function painel() {
+async function panel() {
   const res = await GET();
   expect(res.status).toBe(200);
-  const corpo = (await res.json()) as {
+  const body = (await res.json()) as {
     data: { provedores: Array<{ id: string }>; credenciais: Array<{ provider: string }> };
   };
   return {
-    provedores: corpo.data.provedores.map((p) => p.id),
-    credenciais: corpo.data.credenciais.map((c) => c.provider),
+    provedores: body.data.provedores.map((p) => p.id),
+    credenciais: body.data.credenciais.map((c) => c.provider),
   };
 }
 
-const putDaAssinatura = () =>
-  PUT(requisicao("PUT", { purpose: "stage_classifier", provider: ASSINATURA, model_id: "gpt-5.5" }));
-const patchDaAssinatura = () =>
-  PATCH(requisicao("PATCH", { provider: ASSINATURA, default_model: "gpt-5.5" }));
+const putSubscription = () =>
+  PUT(request("PUT", { purpose: "stage_classifier", provider: SUBSCRIPTION, model_id: "gpt-5.5" }));
+const patchSubscription = () =>
+  PATCH(request("PATCH", { provider: SUBSCRIPTION, default_model: "gpt-5.5" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  banco.gravacoes = [];
-  banco.credenciais = [
+  database.gravacoes = [];
+  database.credenciais = [
     { id: "c1", provider: "anthropic", label: "a", api_key_last4: "c0de", validated_at: "2026-10-01T00:00:00Z", is_active: true },
-    { id: "c2", provider: ASSINATURA, label: "login", api_key_last4: "c0de", validated_at: "2026-10-01T00:00:00Z", is_active: true },
+    { id: "c2", provider: SUBSCRIPTION, label: "login", api_key_last4: "c0de", validated_at: "2026-10-01T00:00:00Z", is_active: true },
   ];
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
@@ -109,56 +109,56 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
 });
 
-describe.each(["desligado", "erro"] as const)("módulo login_codex %s", (estado) => {
+describe.each(["desligado", "erro"] as const)("módulo login_codex %s", (state) => {
   beforeEach(() => {
-    banco.modulo = estado;
+    database.modulo = state;
   });
 
-  it("GET não oferece a assinatura nem mostra a linha do login", async () => {
-    const { provedores, credenciais } = await painel();
-    expect(provedores).not.toContain(ASSINATURA);
-    // Os demais continuam: o filtro tira só a assinatura.
-    expect(provedores).toContain("anthropic");
-    expect(provedores).toContain("openai");
-    expect(credenciais).toEqual(["anthropic"]);
+  it("GET doesn't offer the subscription or show the login row", async () => {
+    const { provedores: providers, credenciais: credentials } = await panel();
+    expect(providers).not.toContain(SUBSCRIPTION);
+    // The others remain: the filter removes only the subscription.
+    expect(providers).toContain("anthropic");
+    expect(providers).toContain("openai");
+    expect(credentials).toEqual(["anthropic"]);
   });
 
-  it("PUT com a assinatura responde 422 e não grava", async () => {
-    const res = await putDaAssinatura();
+  it("PUT with the subscription responds 422 and doesn't write", async () => {
+    const res = await putSubscription();
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("provedor_desligado");
-    expect(corpo.error.message).toMatch(/ChatGPT subscription/i);
-    expect(banco.gravacoes).toEqual([]);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("provedor_desligado");
+    expect(body.error.message).toMatch(/ChatGPT subscription/i);
+    expect(database.gravacoes).toEqual([]);
   });
 
-  it("PATCH do padrão com a assinatura responde 422 e não grava", async () => {
-    const res = await patchDaAssinatura();
+  it("PATCH of the default with the subscription responds 422 and doesn't write", async () => {
+    const res = await patchSubscription();
     expect(res.status).toBe(422);
-    expect(banco.gravacoes).toEqual([]);
+    expect(database.gravacoes).toEqual([]);
   });
 });
 
-describe("módulo login_codex ligado — igual a antes", () => {
+describe("login_codex module on — same as before", () => {
   beforeEach(() => {
-    banco.modulo = "ligado";
+    database.modulo = "ligado";
   });
 
-  it("GET oferece a assinatura e mostra a linha do login", async () => {
-    const { provedores, credenciais } = await painel();
-    expect(provedores).toContain(ASSINATURA);
-    expect(credenciais).toEqual(["anthropic", ASSINATURA]);
+  it("GET offers the subscription and shows the login row", async () => {
+    const { provedores: providers, credenciais: credentials } = await panel();
+    expect(providers).toContain(SUBSCRIPTION);
+    expect(credentials).toEqual(["anthropic", SUBSCRIPTION]);
   });
 
-  it("PUT com a assinatura grava", async () => {
-    const res = await putDaAssinatura();
+  it("PUT with the subscription writes", async () => {
+    const res = await putSubscription();
     expect(res.status).toBe(200);
-    expect(banco.gravacoes.map((g) => g.tabela)).toEqual(["ai_purpose_bindings"]);
+    expect(database.gravacoes.map((g) => g.tabela)).toEqual(["ai_purpose_bindings"]);
   });
 
-  it("PATCH do padrão com a assinatura grava", async () => {
-    const res = await patchDaAssinatura();
+  it("PATCH of the default with the subscription writes", async () => {
+    const res = await patchSubscription();
     expect(res.status).toBe(200);
-    expect(banco.gravacoes.map((g) => g.tabela)).toEqual(["organizations"]);
+    expect(database.gravacoes.map((g) => g.tabela)).toEqual(["organizations"]);
   });
 });
