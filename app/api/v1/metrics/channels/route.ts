@@ -1,4 +1,4 @@
-/** GET /api/v1/metrics/channels — o RELATÓRIO POR CANAL (issue #2390). */
+/** GET /api/v1/metrics/channels — the REPORT BY CHANNEL (issue #2390). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -12,13 +12,13 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-const MS_POR_DIA = 24 * 60 * 60 * 1000;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
- * Quantos dias a janela pode cobrir. O teto limita o que o relatório AFIRMA,
- * não o custo.
+ * How many days the window can cover. The ceiling limits what the report CLAIMS,
+ * not the cost.
  */
-const DIAS_MAXIMOS = 90;
+const MAX_DAYS = 90;
 
 const querySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
@@ -33,10 +33,10 @@ interface MetricsPayload {
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // Piso `agent`: a RLS é quem separa "as suas" da "da organização".
+  // `agent` floor: RLS is what separates "your own" from "the organization's".
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -62,15 +62,15 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  // O teto é declarado, não aplicado por baixo: a rota recusa a janela que não
-  // pode medir em vez de devolver um total que mente sobre o corte.
-  const dias = Math.ceil((to.getTime() - from.getTime()) / MS_POR_DIA);
-  if (dias > DIAS_MAXIMOS) {
+  // The ceiling is declared, not applied under the hood: the route refuses the window it
+  // can't measure instead of returning a total that lies about the cut.
+  const days = Math.ceil((to.getTime() - from.getTime()) / MS_PER_DAY);
+  if (days > MAX_DAYS) {
     return fail(
       "validation_failed",
       t("Window of {dias} days: the channel report covers at most {maximo} days.")
-        .replace("{dias}", String(dias))
-        .replace("{maximo}", String(DIAS_MAXIMOS)),
+        .replace("{dias}", String(days))
+        .replace("{maximo}", String(MAX_DAYS)),
       422,
       { requestId },
     );
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     {
       window: { from: from.toISOString(), to: to.toISOString() },
       owner_user_id: parsed.data.owner_user_id ?? null,
-      // `montarLinhas` preserva `null` na média (null ≠ 0) e ordena por volume.
+      // `montarLinhas` preserves `null` in the average (null ≠ 0) and sorts by volume.
       channels: montarLinhas(metrics.channels),
     },
     { requestId },
