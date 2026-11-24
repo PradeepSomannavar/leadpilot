@@ -69,6 +69,6 @@ The menu and code take precedence over this file; to see subsequent changes, use
 
 - **First-class requests** — Created on intake, shown on the panel, and tracked by Radar for a next step. Where: Atendimento → Radar → painel. _(since 1.2.0)_
 
-### Outros
+### Other
 
 - **System on mobile** — The bar becomes a drawer, and buttons gain touch targets without horizontal scrolling. _(since 1.4.0)_

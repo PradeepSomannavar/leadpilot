@@ -124,14 +124,14 @@ The menu and code take precedence over this file; to see subsequent changes, use
 - **Close a calendar day** — Close a day under Configurações without creating a fake appointment. Where: Organização → Tipos de agendamento → fechar dia. _(since 1.22.0)_
 - **Appointment reminder** — A type gains a reminder with a delay in minutes, and the list shows who has it enabled. In 1.79.0, a reminder is no longer marked as sent when the channel cannot deliver it: outside the 24-hour window it tries another channel and, if none is available, retries in the next run. Where: Organização → Tipos de agendamento → aviso. _(since 1.18.0)_
 
-### Outros
+### Other
 
 - **Update screen links to the log** — Below the conflict summary, the screen points to the server's .update.log file. _(since 1.63.0)_
 - **Update button moved to the top** — Atualizar agora now appears above the O que muda list on the screen. _(since 1.45.0)_
 - **Conflicts counted on screen** — The update screen counts database migrations and points to .update.log when a conflict occurs. _(since 1.35.0)_
 - **Update through the UI** — The owner sees the version in the footer and can update with a backup and estimated duration. _(since 1.1.0)_
 
-### Tela de entrada (fora do menu)
+### Entry screen (outside the menu)
 
 - **Show password and strength** — Login and registration let users reveal the password; registration shows its strength without changing the rules. _(since 1.62.0)_
 - **Login logo up to 80 px high** — The brand logo on access screens respects the file's height up to 80 px. _(since 1.61.0)_

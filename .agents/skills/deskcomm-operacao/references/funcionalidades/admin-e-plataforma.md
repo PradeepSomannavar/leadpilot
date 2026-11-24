@@ -61,41 +61,41 @@ The menu and code take precedence over this file; to see subsequent changes, use
 
 - **Agent visible per customer** — Uso gains a column, and each customer gains an Agente tab showing version and model. _(since 1.24.0)_
 
-### Administração → acompanhar organização
+### Administração → following an organization
 
 - **Edit a record and delete a tenant in the UI** — The platform admin edits the record, corrects the login email (the change notifies the company's Central and the old address), and deletes the tenant. Deletion is allowed only for a tenant suspended by an administrator (never for nonpayment) with no active subscription; it requires a reason and confirmation, is audited, and checks the subscription with the billing provider at that moment. If the provider does not respond, nothing is deleted and the operation can be retried. Requires full platform access and two-step verification. Where: Administração → Tenants → painel do tenant. _(since 1.79.0)_
 - **Time-limited impersonation** — Administration opens the company with real identity, read or edit access, and a banner. _(since 1.17.0)_
 
-### Administração → criar organização
+### Administração → creating an organization
 
 - **Company creation includes everything** — A new company comes with an admin, a copyable invitation, and an idempotency receipt. _(since 1.17.0)_
 
-### Atualização → página de manutenção
+### Atualização → maintenance page
 
 - **Update notice** — During an update, Estamos atualizando appears and the screen returns automatically. _(since 1.39.0)_
 
-### Docs: runbook do painel
+### Docs: dashboard runbook
 
 - **Dashboard installation walkthrough** — Official documentation covers installation when the dashboard uses the required ports. _(since 1.4.0)_
 
-### Guias (.agents/skills)
+### Guides (.agents/skills)
 
 - **Guides in AI CLIs** — Five guides load automatically in Codex, Cursor, and similar tools. _(since 1.19.0)_
 
-### Guias: scripts/instalar-guias.sh
+### Guides: scripts/instalar-guias.sh
 
 - **Guides outside the clone** — One command connects the guides to CLIs; run it again to update them and remove old guides. _(since 1.30.0)_
 
-### Imagens publicadas (ghcr)
+### Published images (ghcr)
 
 - **Published ready-to-run image** — The VPS downloads and runs the image without compiling anything on the machine. _(since 1.0.0)_
 
-### Kit de instalação
+### Installation kit
 
 - **ARM64 VPS installation** — The installer supports ARM64 with native images; nothing is compiled on the VPS. _(since 1.65.0)_
 - **Spanish-language installer** — install.sh asks for a language and writes DESKCOMM_IDIOMA_CLI to .env. _(since 1.52.0)_
 
-### Kit: agente de atualização
+### Kit: update agent
 
 - **Agent automatically pinned** — The update agent pins an untagged version within minutes without manual intervention. _(since 1.4.0)_
 
@@ -117,11 +117,11 @@ The menu and code take precedence over this file; to see subsequent changes, use
 - **VPS database behind Coolify** — An installation with its database on the VPS now works behind Coolify's proxy, with a measured walkthrough in `docs/saas/coolify.md`. Installations that do not use the new variables are unchanged. _(since 1.79.0)_
 - **One-command installation** — The script starts the app, WhatsApp, and database, with diagnostics included. _(since 1.0.0)_
 
-### Kit: install.sh pergunta IA
+### Kit: install.sh asks about AI
 
 - **Installer asks about AI** — It asks for the provider and validates the key immediately instead of failing later. _(since 1.2.0)_
 
-### Kit: scripts de operação
+### Kit: operations scripts
 
 - **Eight maintenance routines** — Install, update, backup, restore, password, MFA, health, and help. _(since 1.0.0)_
 
@@ -133,34 +133,34 @@ The menu and code take precedence over this file; to see subsequent changes, use
 
 - **Install with Supabase** — An optional mode installs the database on the VPS using a script and backs up attachments. _(since 1.43.0)_
 
-### Kit: update.sh e restore.sh
+### Kit: update.sh and restore.sh
 
 - **Progress and safe backup** — Navigation shows progress; update stops if there is no backup, and restore brings back sessions. _(since 1.23.0)_
 
-### Kit: update.sh fixa versão
+### Kit: update.sh pins the version
 
 - **Update pins the published version** — The script rejects earlier versions, records the image, and does not require a standalone Compose file. _(since 1.1.0)_
 
-### Moldes /email-templates + GoTrue
+### Templates /email-templates + GoTrue
 
 - **Email templates with your Supabase** — The app serves branded templates; the kit configures and checks GoTrue. _(since 1.19.0)_
 
-### Primeiro acesso → montar funcionário
+### Primeiro acesso → setting up the employee
 
 - **First access sets everything up** — Six steps cover the employee, business type, key test, and a test conversation. _(since 1.4.0)_
 
-### Primeiro acesso → telefone
+### Primeiro acesso → phone
 
 - **First access asks before setup** — The phone step offers a code, official account, or partner before creation. _(since 1.4.1)_
 
-### Rotina data-retention
+### data-retention routine
 
 - **Database cleans itself** — Events, queues, and audit data are purged automatically, with safeguards and without touching ownership. _(since 1.4.0)_
 
-### Rotinas agendadas (event_log)
+### Scheduled routines (event_log)
 
 - **Queue without HTTP from the database** — Events wait in a table for a scheduled routine to drain them. _(since 1.0.0)_
 
-### Outros
+### Other
 
 - **Public home page** — The URL opens without login and displays branding, privacy, and terms; the domain responds with status 200. _(since 1.77.0)_
