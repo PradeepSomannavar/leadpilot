@@ -98,8 +98,8 @@ function fakeDb(seed: Record<string, Row[]>) {
         let updated: Row | null = null;
         for (const row of matches()) {
           Object.assign(row, patch);
-          // O banco fecha pelo trigger `fn_crm_lead_close_on_stage`: quem manda o
-          // desfecho é a ETAPA, não um campo `status` no patch.
+                    // The database closes through trigger `fn_crm_lead_close_on_stage`: the
+                    // outcome is determined by the STAGE, not a `status` field in the patch.
           const etapa = (tables.crm_stages ?? []).find((candidate) => candidate.id === row.stage_id);
           if (etapa?.is_won === true) {
             row.status = "won";
@@ -148,8 +148,8 @@ function fakeDb(seed: Record<string, Row[]>) {
       },
       maybeSingle: async () => resolveOne(false),
       single: async () => resolveOne(true),
-      // `await` direto no builder é select de LISTA — e é assim que `encerraDemanda`
-      // aplica o update (sem `.select()`), então o update precisa valer aqui também.
+            // Direct `await` on the builder is a LIST select — and that's how `encerraDemanda`
+            // applies the update (without `.select()`), so the update must work here too.
       then: async (resolve: (value: unknown) => unknown) =>
         resolve(
           operation === "select" ? { data: selectRows(), error: null } : resolveOne(false),
@@ -206,7 +206,7 @@ function seed() {
 }
 
 let db: ReturnType<typeof fakeDb>;
-/** O que o cliente de serviço escreveu (tabela:método), e se o UPDATE do vínculo falha. */
+/** What the service client wrote (table:method), and whether the link UPDATE fails. */
 let escritasDoServidor: string[] = [];
 let falhaNoVinculo = false;
 
@@ -255,7 +255,7 @@ describe("GET /api/v1/leads/[id]/clone", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    // As etapas NÃO arquivadas do destino vêm junto (#3643), na ordem do quadro.
+        // The destination's unarchived stages come along (#3643), in board order.
     expect(body.data.pipelines).toEqual([
       {
         id: P2,
@@ -340,8 +340,8 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(clone.title).toBe("Orçamento da loja");
     expect(clone.value_cents).toBe(150000);
     expect(clone.status).toBe("open");
-    // `external_id` identifica o pedido de ORIGEM: repetir o valor colidiria com
-    // uniq_crm_leads_org_source_external e derrubaria o clone.
+        // `external_id` identifies the SOURCE request: repeating its value would collide with
+        // uniq_crm_leads_org_source_external and break the clone.
     expect(clone.external_id).toBeNull();
 
     const origem = (db.tables.crm_leads ?? []).find((row) => row.id === LEAD_ID) as Row;
@@ -402,7 +402,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     const body = await response.json();
 
     expect(response.status).toBe(201);
-    // A policy `crm_leads_insert` continua decidindo a criação: o INSERT é da sessão.
+        // The `crm_leads_insert` policy still decides creation: the INSERT uses the session.
     expect(espiao.inseridos).toHaveLength(1);
     expect(espiao.comVinculo).toEqual([]);
     expect(escritasDoServidor.filter((e) => e === "crm_leads:insert")).toEqual([]);
@@ -685,8 +685,8 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.details.faltando).toEqual([
       { chave: "concorrente", rotulo: "Concorrente", tipo: "text" },
     ]);
-    // NENHUMA escrita: o negócio não pode nascer no destino para a exigência
-    // ser cobrada só na próxima escrita.
+        // NO writes: the deal can't be born in the destination only to have the requirement
+        // enforced on the next write.
     expect(db.tables.crm_leads).toHaveLength(1);
     const origemIntocada = (db.tables.crm_leads ?? [])[0] as Row;
     expect(origemIntocada.status).toBe("open");
@@ -721,8 +721,8 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     const response = await POST(cloneRequest({ pipeline_id: P2, stage_id: S2_B }), params);
 
     expect(response.status).toBe(201);
-    // O negócio nasceu no destino — e sem anexo nenhum, que é o único estado
-    // possível neste instante.
+        // The deal was born in the destination — with no attachments, the only state
+        // possible at this point.
     const clone = (db.tables.crm_leads ?? []).find((linha) => linha.pipeline_id === P2) as Row;
     expect(clone?.stage_id).toBe(S2_B);
   });
