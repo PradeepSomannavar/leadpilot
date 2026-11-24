@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/leads/[id]/conversas-e-ligacoes — as conversas e as ligações de
- * TODOS os números do cliente (#3669, fatia 1 de LEITURA).
+ * GET /api/v1/leads/[id]/conversas-e-ligacoes — conversations and calls from
+ * ALL of the customer's numbers (#3669, read slice 1).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -15,22 +15,22 @@ import { ALVO_DE_CONTATO, VINCULO_DE_CONTATO } from "../contatos-relacionados/ro
 
 export const dynamic = "force-dynamic";
 
-/** Quantas conversas e quantas ligações, no TOTAL da lista (não por contato). */
+/** Total conversations and calls across the list (not per contact). */
 export const LIMITE_PADRAO = 50;
 export const TETO_DO_LIMITE = 100;
 
-/** Uma pessoa do negócio e o número por onde ela fala. */
+/** A person on the deal and the number they use to talk. */
 export interface NumeroDoNegocio {
   contact_id: string;
   nome: string | null;
-  /** Ausente quando anonimizado: a cascata LGPD já redigiu o número. */
+  /** Absent when anonymized: the LGPD cascade already redacted the number. */
   telefone?: string;
   papel: "principal" | "relacionado";
-  /** Texto livre do vínculo ("comprador", "fixo da loja"); `null` no principal. */
+  /** Free-form link text ("buyer", "store landline"); `null` for the primary contact. */
   papel_do_vinculo: string | null;
 }
 
-/** Uma conversa de um dos números — o atalho que a vendedora procura. */
+/** A conversation from one of the numbers — the shortcut the salesperson needs. */
 export interface ConversaDoNumero {
   id: string;
   contact_id: string;
@@ -39,14 +39,14 @@ export interface ConversaDoNumero {
   nao_lidas: number;
 }
 
-/** Uma ligação de um dos números. */
+/** A call from one of the numbers. */
 export interface LigacaoDoNumero {
   id: string;
   contact_id: string;
   direcao: "inbound" | "outbound";
-  /** Houve `answered_at`: a chamada foi atendida (o "perdida" do upstream). */
+  /** `answered_at` exists: the call was answered (upstream's "missed" status). */
   atendida: boolean;
-  /** Ainda tocando/conectada — a lista mostra o estado, não esconde a linha. */
+  /** Still ringing/connected — the list shows the state, it doesn't hide the row. */
   em_andamento: boolean;
   comecou_em: string;
   duracao_ms: number | null;
@@ -72,7 +72,7 @@ interface LinhaDeContato {
   is_anonymized: boolean;
 }
 
-/** `metadata.papel` é texto livre, com teto de 40 (a mesma régua do POST). */
+/** `metadata.papel` is free text, capped at 40 (same rule as POST). */
 function papelDo(metadata: unknown): string | null {
   const bruto = (metadata as { papel?: unknown } | null | undefined)?.papel;
   return typeof bruto === "string" && bruto.trim() !== "" ? bruto.trim() : null;
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const limite = limiteDaQuery(new URL(req.url).searchParams.get("limit"));
 
-  // 1/5 — O NEGÓCIO, pela RLS do caller. É esta linha que prova a org.
+  // 1/5 — THE DEAL, through the caller's RLS. This row proves the organization.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, organization_id, contact_id")
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     contact_id: string | null;
   };
 
-  // 2/5 — As "Pessoas relacionadas" (#1506/#3083), com filtro de org explícito.
+  // 2/5 — Related people (#1506/#3083), with an explicit organization filter.
   const { data: links, error: linksErr } = await supabase
     .from("crm_lead_links")
     .select("target_id, metadata")
@@ -122,16 +122,16 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .eq("target_kind", ALVO_DE_CONTATO)
     .eq("link_kind", VINCULO_DE_CONTATO)
-    // Ordem explícita: sem ela, a lista da tela ficaria por conta da ordem
-    // física da tabela.
+    // Explicit ordering: otherwise the screen's list would depend on the table's
+    // physical order.
     .order("created_at", { ascending: true });
   if (linksErr) return fail("internal_error", linksErr.message, 500, { requestId });
 
   const vinculos = (links ?? []) as unknown as { target_id: string; metadata: unknown }[];
   const alvos = [...new Set([...(principalId ? [principalId] : []), ...vinculos.map((l) => l.target_id)])];
 
-  // Sem contato nenhum o negócio não tem número — e sem número não há conversa
-  // nem ligação para consultar. Resposta vazia, e não 404: o negócio existe.
+  // With no contact, the deal has no number — and without a number there is no conversation
+  // or call to look up. Empty response, not 404: the deal exists.
   if (alvos.length === 0) {
     return ok<NumerosDoNegocio>({ numeros: [], conversas: [], ligacoes: [] }, {
       requestId,
@@ -139,7 +139,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  // 3/5 — As pessoas, todas de uma vez.
+  // 3/5 — All people at once.
   const { data: contatos, error: contatosErr } = await supabase
     .from("contacts")
     .select("id, organization_id, name, display_name, phone_number, is_anonymized")
@@ -155,8 +155,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const empurrar = (contactId: string, papel: "principal" | "relacionado", papelDoVinculo: string | null) => {
     if (vistos.has(contactId)) return;
     const contato = porId.get(contactId);
-    // Alvo apagado (ou de outra organização, o link forjado): sem linha de
-    // contato não entra — e sem entrar não vai para `.in()` de conversa nenhuma.
+    // Deleted target (or another organization's forged link): without a contact row it isn't included
+    // — and without inclusion, its id never goes into any conversation `.in()`.
     if (!contato || contato.organization_id !== orgId) return;
     vistos.add(contactId);
     const anonimizado = contato.is_anonymized === true;
@@ -169,7 +169,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   };
 
-  // O principal primeiro: é o número do card, e a tela abre por ele.
+  // Primary contact first: that's the card's number, and the screen opens on it.
   if (principalId) empurrar(principalId, "principal", null);
   for (const vinculo of vinculos) {
     empurrar(vinculo.target_id, "relacionado", papelDo(vinculo.metadata));
@@ -183,8 +183,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  // 4/5 — TODAS as conversas dos números, numa consulta. `limite + 1` para
-  // saber se há mais sem um `count(*)` (que pagaria a tabela inteira).
+  // 4/5 — ALL conversations for the numbers, in one query. `limit + 1` to
+  // tell whether more exist without a `count(*)` (which would scan the whole table).
   const { data: conversasBrutas, error: conversasErr } = await supabase
     .from("conversations")
     .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee")
@@ -194,7 +194,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .limit(limite + 1);
   if (conversasErr) return fail("internal_error", conversasErr.message, 500, { requestId });
 
-  // 5/5 — TODAS as ligações dos números, também numa consulta.
+  // 5/5 — ALL calls for the numbers, also in one query.
   const { data: ligacoesBrutas, error: ligacoesErr } = await supabase
     .from("voice_calls")
     .select("id, contact_id, direction, status, started_at, answered_at, duration_ms, end_reason")
@@ -247,8 +247,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       requestId,
       meta: {
         limite,
-        // O limite é do TOTAL: `limite` conversas e `limite` ligações, não
-        // `limite` por pessoa.
+        // The cap applies to the TOTAL: `limit` conversations and `limit` calls, not
+        // `limit` per person.
         tem_mais_conversas: conversasTodas.length > limite,
         tem_mais_ligacoes: ligacoesTodas.length > limite,
       },

@@ -45,8 +45,8 @@ vi.mock("@/lib/supabase/server", () => ({
         const r = resposta();
         if (r.error || !Array.isArray(r.data)) return r;
         const linhas = [...(r.data as Linha[])];
-        // O banco ordena de verdade: sem isto, `order()` seria decoração e o
-        // teste de ordenação passaria com a ordem de inserção do fixture.
+        // The database really sorts: without this, `order()` would be decoration and the
+        // ordering test would pass using fixture insertion order.
         for (const [coluna, opcoes] of ordens) {
           const asc = opcoes.ascending !== false;
           linhas.sort((a, b) => {
@@ -181,7 +181,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
-  it("⭐ a conversa e a ligação do 2º número aparecem junto com as do principal", async () => {
+    it("⭐ the conversation and call for the 2nd number appear alongside the primary's", async () => {
     const { status, corpo } = await pergunta();
 
     expect(status).toBe(200);
@@ -189,25 +189,25 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
       [estado.principal, "principal"],
       [estado.segundo, "relacionado"],
     ]);
-    // A pessoa relacionada vem com nome, telefone próprio e o papel do vínculo.
+    // The related person has their own name, phone and link role.
     expect(corpo.data!.numeros[1]).toMatchObject({
       nome: "Comprador",
       telefone: "+5511988887777",
       papel_do_vinculo: "comprador",
     });
 
-    // O defeito de hoje, como asserção: a conversa do segundo número tem de
-    // estar aqui, e não só a do `crm_leads.contact_id`.
+    // Today's bug, stated as an assertion: the second number's conversation must be
+    // here, not only the one for `crm_leads.contact_id`.
     expect(corpo.data!.conversas.map((c) => c.id)).toEqual(["conv-segundo", "conv-principal"]);
     expect(corpo.data!.conversas[0]).toMatchObject({ contact_id: estado.segundo, nao_lidas: 3 });
 
-    // E a ligação do segundo número, com o estado que a tela vai pintar:
-    // não atendida (sem `answered_at`), encerrada.
+    // And the second number's call, with the state the screen will render:
+    // unanswered (no `answered_at`), ended.
     const doSegundo = corpo.data!.ligacoes.find((l) => l.contact_id === estado.segundo)!;
     expect(doSegundo).toMatchObject({ atendida: false, em_andamento: false });
   });
 
-  it("⭐ SEM pessoa relacionada: exatamente o que o negócio mostrava — só o principal", async () => {
+    it("⭐ no related person: exactly what the deal showed before — primary only", async () => {
     estado.links = [];
     estado.contatos = [contato(estado.principal, "Dono da loja")];
     estado.conversas = [conversa("conv-principal", estado.principal, "2026-11-01T10:00:00.000Z")];
@@ -221,10 +221,10 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     expect(corpo.data!.ligacoes.map((l) => l.id)).toEqual(["call-principal"]);
   });
 
-  it("⭐ contato de OUTRA organização (link forjado) não entra nem vira id na consulta", async () => {
+    it("⭐ a contact from ANOTHER organization (forged link) is excluded and never queried by id", async () => {
     estado.links = [
       { target_id: estado.segundo, metadata: { papel: "comprador" } },
-      // `crm_lead_links.target_id` não é FK: este vínculo pode existir no banco.
+      // `crm_lead_links.target_id` isn't an FK: this link can exist in the database.
       { target_id: estado.intruso, metadata: { papel: "dono" } },
     ];
     estado.contatos = [
@@ -240,8 +240,8 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     const idsConsultados = estado.filtros.filter(
       (f) => f.metodo === "in" && f.coluna === "contact_id",
     );
-    // Uma consulta para conversas e uma para ligações — e nenhuma delas leva o
-    // id da outra organização.
+    // One query for conversations and one for calls — neither includes the
+    // other organization's id.
     expect(idsConsultados.length).toBe(2);
     for (const filtro of idsConsultados) {
       expect(filtro.valor).toEqual([estado.principal, estado.segundo]);
@@ -249,9 +249,9 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     }
   });
 
-  it("⭐ o limite é do TOTAL da lista, não por contato", async () => {
-    // Duas pessoas, três conversas e três ligações: com limite 2, a resposta
-    // traz DUAS de cada — e não duas por pessoa.
+    it("⭐ the cap applies to the TOTAL list, not per contact", async () => {
+    // Two people, three conversations and three calls: with limit 2, the response
+    // returns TWO of each — not two per person.
     estado.conversas = [
       conversa("c1", estado.segundo, "2026-11-03T10:00:00.000Z"),
       conversa("c2", estado.segundo, "2026-11-02T10:00:00.000Z"),
@@ -268,15 +268,15 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     expect(corpo.meta).toMatchObject({ limite: 2, tem_mais_conversas: true, tem_mais_ligacoes: true });
     expect(corpo.data!.conversas.map((c) => c.id)).toEqual(["c1", "c2"]);
     expect(corpo.data!.ligacoes.map((l) => l.id)).toEqual(["l1", "l2"]);
-    // `limite + 1` em cada consulta: é assim que "tem mais" é sabido sem
-    // `count(*)` — e UMA consulta por tabela, não uma por pessoa.
+    // `limit + 1` in each query: that's how we know "has more" without
+    // `count(*)` — and ONE query per table, not one per person.
     expect(estado.limites).toEqual([
       { tabela: "conversations", n: 3 },
       { tabela: "voice_calls", n: 3 },
     ]);
   });
 
-  it("⭐ sem N+1: cinco consultas fixas, com todos os números de uma vez", async () => {
+    it("⭐ no N+1: five fixed queries, with all numbers at once", async () => {
     await pergunta();
 
     expect(estado.tabelas).toEqual([
@@ -288,7 +288,7 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     ]);
     const sobreConversas = estado.filtros.filter((f) => f.tabela === "conversations");
     expect(sobreConversas.filter((f) => f.metodo === "in")).toHaveLength(1);
-    // Filtro de organização EXPLÍCITO, além da RLS (doutrina multi-tenancy).
+    // Explicit organization filter, in addition to RLS (multi-tenancy doctrine).
     for (const tabela of ["crm_lead_links", "contacts", "conversations", "voice_calls"]) {
       expect(
         estado.filtros.some(
@@ -299,7 +299,7 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     }
   });
 
-  it("⭐ quem não vê o negócio não vê os números dele: 404 e nenhuma leitura de conversa", async () => {
+    it("whoever can't see the deal can't see its numbers: 404 and no conversation reads", async () => {
     estado.lead = null; // a RLS do caller não devolve a linha
 
     const { status, corpo } = await pergunta();
@@ -309,7 +309,7 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     expect(estado.tabelas).toEqual(["crm_leads"]);
   });
 
-  it("negócio sem contato nenhum: resposta vazia, sem consultar conversa", async () => {
+    it("deal with no contacts: empty response, without querying conversations", async () => {
     estado.lead = { id: estado.leadId, organization_id: estado.orgId, contact_id: null };
     estado.links = [];
 
@@ -320,7 +320,7 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     expect(estado.tabelas).not.toContain("conversations");
   });
 
-  it("falha ao ler as conversas é 500, não lista vazia (erro ≠ silêncio)", async () => {
+    it("conversation read failure is 500, not an empty list (error ≠ silence)", async () => {
     estado.erros.conversations = { message: "boom" };
 
     const { status, corpo } = await pergunta();
@@ -329,7 +329,7 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
     expect(corpo.error?.code).toBe("internal_error");
   });
 
-  it("a pessoa anonimizada não expõe o telefone, e continua na lista", async () => {
+    it("an anonymized person doesn't expose the phone and remains in the list", async () => {
     estado.contatos = [
       contato(estado.principal, "Dono da loja"),
       contato(estado.segundo, "Comprador", { is_anonymized: true, phone_number: "+5511988887777" }),
