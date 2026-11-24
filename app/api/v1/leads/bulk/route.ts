@@ -35,8 +35,8 @@ export const dynamic = "force-dynamic";
 
 const MAX_BULK = 50;
 
-/** Uma linha do retorno de `fn_mover_leads_em_lote` (migration 0209). */
-interface LeadMovidoEmLote {
+/** One row returned by `fn_mover_leads_em_lote` (migration 0209). */
+interface BulkMovedLead {
   lead_id: string;
   from_stage_id: string;
   pipeline_id: string;
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const supabase = await createClient();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
@@ -72,18 +72,18 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("bulk_too_large", `${t("Maximum")} ${MAX_BULK} ${t("leads per batch.")}`, 422, { requestId });
   }
 
-  // G3-04: assign é reatribuição de dono em lote → piso ≥manager (spec 04 §6.5,
-  // INB-03). Gate por-action:
+  // G3-04: assign is bulk owner reassignment → minimum ≥manager (spec 04 §6.5,
+  // INB-03). Per-action gate:
   if (input.action === "assign") {
     const mgr = await requireRole("manager", { requestId, resource: "crm_leads" });
     if (!mgr.ok) return mgr.response;
 
-    // Novo dono tem que ser membro ativo agent+ da MESMA org (org de fonte
-    // confiável = authz, nunca body).
+    // The new owner must be an active agent+ member of the SAME org (trusted
+    // source = authz, never the body).
     const ownerId = input.params.owner_user_id;
     if (ownerId !== null) {
-      // INB-09 nota 1: fail-closed. A validação de membership só roda com service
-      // role (a RLS de user_organizations não mostra membership alheio a um …
+      // INB-09 note 1: fail-closed. Membership validation only runs with the service
+      // role (RLS on user_organizations doesn't show another member's …
       if (!isServiceRoleConfigured()) {
         return fail(
           "owner_validation_unavailable",
@@ -112,10 +112,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
   }
 
-  // INB-09 nota 2: org de fonte confiável = org ativa do cookie (authz), NUNCA
-  // inferida do 1º lead.
+  // INB-09 note 2: trusted org source = active cookie org (authz), NEVER
+  // inferred from the first lead.
   const organizationId = authz.org.orgId;
-  // `lost_reason` entra no select por causa da decisão de perda (issue #917):
+  // `lost_reason` is included in the select for the loss decision (issue #917):
   const { data: scoped } = await supabase
     .from("crm_leads")
     .select(
@@ -141,181 +141,181 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   switch (input.action) {
     case "move": {
-      // O lote fecha N negócios de uma vez e a função do banco é uma transação só
-      // ("move todos ou não move nenhum"):
-      const { data: etapaDeDestino, error: etapaErr } = await supabase
+      // The batch closes N deals at once, and the database function is one transaction
+      // ("move all or none"):
+      const { data: destinationStage, error: etapaErr } = await supabase
         .from("crm_stages")
         .select("id, name, is_lost, is_won")
         .eq("id", input.params.stage_id)
         .maybeSingle();
       if (etapaErr) return fail("internal_error", etapaErr.message, 500, { requestId });
-      if (!etapaDeDestino) {
+      if (!destinationStage) {
         return fail("not_found", t("Stage not found."), 404, { requestId });
       }
 
-      const motivoDoLote = input.params.lost_reason ?? null;
+      const batchReason = input.params.lost_reason ?? null;
       let recusaDoMotivo: { codigo: string; mensagem: string } | null = null;
-      const leadsSemMotivo: string[] = [];
-      for (const linha of visible) {
-        const veredito = decideMotivoDaPerda({
-          etapaDeDestino,
-          motivo: motivoDoLote,
-          motivoAtual: linha.lost_reason ?? null,
+      const leadsWithoutReason: string[] = [];
+      for (const row of visible) {
+        const verdict = decideMotivoDaPerda({
+          etapaDeDestino: destinationStage,
+          motivo: batchReason,
+          motivoAtual: row.lost_reason ?? null,
           idioma: user.idioma,
         });
-        if (!veredito.ok) {
-          recusaDoMotivo ??= { codigo: veredito.codigo, mensagem: veredito.mensagem };
-          leadsSemMotivo.push(linha.id);
+        if (!verdict.ok) {
+          recusaDoMotivo ??= { codigo: verdict.codigo, mensagem: verdict.mensagem };
+          leadsWithoutReason.push(row.id);
         }
       }
       if (recusaDoMotivo) {
         return fail(recusaDoMotivo.codigo, recusaDoMotivo.mensagem, 422, {
           requestId,
-          details: { lead_ids: leadsSemMotivo },
+          details: { lead_ids: leadsWithoutReason },
         });
       }
 
-      // A função 0209 move o lote numa transação só, sem olhar `status`: para um
-      // funil `novo_negocio` isso reabriria os cards encerrados do lote.
-      const settingsPorFunil = new Map<string, unknown>();
-      for (const linha of visible) {
-        const funilId = (linha as { pipeline_id?: string | null }).pipeline_id ?? "";
-        if (!settingsPorFunil.has(funilId)) {
-          settingsPorFunil.set(funilId, await settingsDoFunil(supabase, funilId || null));
+      // Function 0209 moves the batch in one transaction without checking `status`: for a
+      // `novo_negocio` pipeline this would reopen the batch's closed cards.
+      const settingsByPipeline = new Map<string, unknown>();
+      for (const row of visible) {
+        const pipelineId = (row as { pipeline_id?: string | null }).pipeline_id ?? "";
+        if (!settingsByPipeline.has(pipelineId)) {
+          settingsByPipeline.set(pipelineId, await settingsDoFunil(supabase, pipelineId || null));
         }
       }
       let recusaDeReabertura: { codigo: string; mensagem: string } | null = null;
-      const reabertosNoLote: string[] = [];
-      for (const linha of visible) {
-        const veredito = recusaReabertura({
-          modo: modoDeReabertura(settingsPorFunil.get(linha.pipeline_id ?? "")),
-          statusAtual: linha.status,
-          etapaDestino: etapaDeDestino,
+      const reopenedInBatch: string[] = [];
+      for (const row of visible) {
+        const verdict = recusaReabertura({
+          modo: modoDeReabertura(settingsByPipeline.get(row.pipeline_id ?? "")),
+          statusAtual: row.status,
+          etapaDestino: destinationStage,
           idioma: user.idioma,
         });
-        if (veredito) {
-          recusaDeReabertura ??= veredito;
-          reabertosNoLote.push(linha.id);
+        if (verdict) {
+          recusaDeReabertura ??= verdict;
+          reopenedInBatch.push(row.id);
         }
       }
       if (recusaDeReabertura) {
         return fail(recusaDeReabertura.codigo, recusaDeReabertura.mensagem, 409, {
           requestId,
-          details: { lead_ids: reabertosNoLote, use: "/api/v1/leads/{id}/retomar" },
+          details: { lead_ids: reopenedInBatch, use: "/api/v1/leads/{id}/retomar" },
         });
       }
 
-      // A mesma régua dos caminhos individuais, aqui por CARD: quem não passa
-      // é LISTADO, nunca movido em silêncio — e como `fn_mover_leads_em_lote` é …
-      const leadIdsSemCampos: string[] = [];
-      const faltandoPorCard: Record<string, { chave: string; rotulo: string }[]> = {};
-      for (const linha of visible) {
-        const funilId = (linha as { pipeline_id?: string | null }).pipeline_id ?? null;
-        const settingsDaLinha = settingsPorFunil.get(funilId ?? "") ?? null;
-        const veredito = validaCamposExigidos({
-          lead: linha as unknown as Record<string, unknown>,
-          settingsDoFunil: settingsDaLinha,
-          // ponytail: uma ida ao banco por card, e só em funil com campo de arquivo exigível.
-          camposComAnexo: await camposComAnexo(supabase, settingsDaLinha, organizationId, linha.id),
+      // Same rule as individual paths, here PER CARD: a card that fails is LISTED,
+      // never moved silently — and since `fn_mover_leads_em_lote` is …
+      const leadIdsMissingFields: string[] = [];
+      const missingByLead: Record<string, { chave: string; rotulo: string }[]> = {};
+      for (const row of visible) {
+        const pipelineId = (row as { pipeline_id?: string | null }).pipeline_id ?? null;
+        const rowSettings = settingsByPipeline.get(pipelineId ?? "") ?? null;
+        const verdict = validaCamposExigidos({
+          lead: row as unknown as Record<string, unknown>,
+          settingsDoFunil: rowSettings,
+          // ponytail: one database call per card, only in pipelines with a required file field.
+          camposComAnexo: await camposComAnexo(supabase, rowSettings, organizationId, row.id),
           destino: {
-            stageId: etapaDeDestino.id,
-            desfecho: etapaDeDestino.is_won
+            stageId: destinationStage.id,
+            desfecho: destinationStage.is_won
               ? "won"
-              : etapaDeDestino.is_lost
+              : destinationStage.is_lost
                 ? "lost"
                 : null,
           },
-          motivoDeGanho: (linha as { won_reason?: string | null }).won_reason ?? null,
+          motivoDeGanho: (row as { won_reason?: string | null }).won_reason ?? null,
         });
-        if (veredito.faltando.length > 0) {
-          leadIdsSemCampos.push(linha.id);
-          faltandoPorCard[linha.id] = veredito.faltando;
+        if (verdict.faltando.length > 0) {
+          leadIdsMissingFields.push(row.id);
+          missingByLead[row.id] = verdict.faltando;
         }
       }
-      if (leadIdsSemCampos.length > 0) {
+      if (leadIdsMissingFields.length > 0) {
         const recusa = recusaDeCamposObrigatorios(
-          Object.values(faltandoPorCard).flat(),
+          Object.values(missingByLead).flat(),
           user.idioma,
         );
         return fail(recusa.codigo, recusa.mensagem, 422, {
           requestId,
-          details: { lead_ids: leadIdsSemCampos, faltando: faltandoPorCard },
+          details: { lead_ids: leadIdsMissingFields, faltando: missingByLead },
         });
       }
 
-      // Migration 0209: quem posiciona é o banco. Escrever aqui um
-      // `position_in_stage` escalar para N linhas dava a TODOS os cards do lote …
+      // Migration 0209: the database positions cards. Writing one scalar
+      // `position_in_stage` for N rows would give EVERY card …
       const { data, error } = await supabase.rpc("fn_mover_leads_em_lote", {
         p_organization_id: organizationId,
         p_lead_ids: visibleIds,
         p_stage_id: input.params.stage_id,
-        p_lost_reason: (motivoDoLote ?? "").trim() || null,
+        p_lost_reason: (batchReason ?? "").trim() || null,
       });
       if (error) {
-        // Rede de segurança (#917): a recusa do banco por motivo da perda (o
-        // motivo veio, mas não é do vocabulário deste funil) vira recusa de …
-        const recusaDoBanco = recusaDeMotivoDaPerdaPeloBanco(error, user.idioma);
-        if (recusaDoBanco) {
-          return fail(recusaDoBanco.codigo, recusaDoBanco.mensagem, 422, { requestId });
+        // Safety net (#917): a database refusal for a loss reason (the
+        // reason was supplied but isn't in this pipeline's vocabulary) becomes a business refusal …
+        const databaseRefusal = recusaDeMotivoDaPerdaPeloBanco(error, user.idioma);
+        if (databaseRefusal) {
+          return fail(databaseRefusal.codigo, databaseRefusal.mensagem, 422, { requestId });
         }
         return fail("internal_error", error.message, 500, { requestId });
       }
-      const movidosNoBanco = (data ?? []) as LeadMovidoEmLote[];
-      updatedCount = movidosNoBanco.length;
+      const movedByDatabase = (data ?? []) as BulkMovedLead[];
+      updatedCount = movedByDatabase.length;
 
-      // Per-lead lead.stage_changed so the automation engine (which only
+      // Per-lead `lead.stage_changed` so the automation engine (which only
       // consumes per-entity events) fires for bulk moves too — mirrors …
-      const movidos = movidosNoBanco.filter((r) => r.from_stage_id !== input.params.stage_id);
+      const moved = movedByDatabase.filter((r) => r.from_stage_id !== input.params.stage_id);
 
-      // Wave 3 (CORE 2): mover 30 cards de uma vez é 30 mudanças de estado —
-      // cada uma entra no barramento, senão o lote inteiro fica invisível na …
-      const nomesEstagio = new Map<string, string>();
+      // Wave 3 (CORE 2): moving 30 cards at once is 30 state changes —
+      // each enters the bus, otherwise the entire batch is invisible …
+      const stageNames = new Map<string, string>();
       const { data: stageRows } = await supabase
         .from("crm_stages")
         .select("id, name")
         .eq("organization_id", organizationId)
-        .in("id", [input.params.stage_id, ...movidos.map((r) => r.from_stage_id)]);
+        .in("id", [input.params.stage_id, ...moved.map((r) => r.from_stage_id)]);
       for (const s of (stageRows ?? []) as Array<{ id: string; name: string }>) {
-        nomesEstagio.set(s.id, s.name);
+        stageNames.set(s.id, s.name);
       }
 
-      // A `/lose` grava `demand_closed` "Perdido — <motivo>" e um `lead.lost`
-      // por lead.
+      // `/lose` writes `demand_closed` "Lost — <reason>" and one `lead.lost`
+      // per lead.
       const statusDoCard = new Map(visible.map((l) => [l.id, l.status]));
       const motivoDoCard = new Map(visible.map((l) => [l.id, l.lost_reason ?? null]));
-      // Perda NOVA é a que a etapa de destino fecha AGORA: etapa de perda e card
-      // que não estava perdido. Quem já estava perdido só troca de etapa.
-      const ehPerdaNova = (row: LeadMovidoEmLote) =>
-        etapaDePerda(etapaDeDestino) && statusDoCard.get(row.lead_id) !== "lost";
-      // O motivo que a linha cita é o que FICOU na coluna: o do lote quando ele
-      // veio, senão o que o card já tinha (card reaberto que se perde de novo …
-      const motivoQueFicou = (row: LeadMovidoEmLote) =>
-        (motivoDoLote ?? "").trim() || (motivoDoCard.get(row.lead_id) ?? "").trim();
+      // A NEW loss is when the destination stage closes the deal NOW: loss stage and card
+      // that wasn't already lost. A previously lost card only changes stage.
+      const isNewLoss = (row: BulkMovedLead) =>
+        etapaDePerda(destinationStage) && statusDoCard.get(row.lead_id) !== "lost";
+      // The reason cited in the row is what STAYED in the column: the batch reason if
+      // supplied, otherwise the card's existing reason (a reopened card lost again …
+      const retainedReason = (row: BulkMovedLead) =>
+        (batchReason ?? "").trim() || (motivoDoCard.get(row.lead_id) ?? "").trim();
 
       await Promise.all(
-        movidos.map(async (row) => {
-          const perdaNova = ehPerdaNova(row);
-          const motivo = perdaNova ? motivoQueFicou(row) : "";
+        moved.map(async (row) => {
+          const newLoss = isNewLoss(row);
+          const motivo = newLoss ? retainedReason(row) : "";
           const r = await emitLeadActivity(supabase, {
             organizationId,
             leadId: row.lead_id,
-            // ⚠️ O TIPO SEGUE `stage_changed`, e isso é decisão declarada, não
-            // esquecimento:
+            // ⚠️ THE TYPE REMAINS `stage_changed`; this is a declared decision, not
+            // an oversight:
             type: "stage_changed",
             sourceModule: "crm",
             sourceId: row.lead_id,
             actor: { type: "user", id: user.id },
             reason:
-              perdaNova && motivo.length > 0
+              newLoss && motivo.length > 0
                 ? razaoDaPerdaNaTimeline(motivo)
                 : stageChangeReason(
-                    nomesEstagio.get(row.from_stage_id) ?? null,
-                    nomesEstagio.get(input.params.stage_id) ?? null,
+                    stageNames.get(row.from_stage_id) ?? null,
+                    stageNames.get(input.params.stage_id) ?? null,
                   ),
             payload: {
-              // O desfecho só viaja quando ESTE card fechou agora — é o mesmo
-              // `desfecho` que a `/lose` põe no payload da linha dela, e é o …
-              ...(perdaNova ? { desfecho: "lost" } : {}),
+              // The outcome travels only when THIS card closed now — it's the same
+              // `desfecho` that `/lose` puts in its row payload, and …
+              ...(newLoss ? { desfecho: "lost" } : {}),
               from_stage_id: row.from_stage_id,
               to_stage_id: input.params.stage_id,
               pipeline_id: row.pipeline_id,
@@ -323,8 +323,8 @@ export async function POST(req: NextRequest): Promise<Response> {
             },
           });
           if (!r.ok) {
-            // O bulk é o pior caso dos três: N leads movidos, e uma falha de
-            // atividade some junto com as outras N-1 que deram certo.
+            // Bulk is the worst case of the three: N leads moved, and one activity failure
+            // disappears alongside the other N-1 successful ones.
             await registraFalhaDeAtividade(supabase, {
               organizationId,
               leadId: row.lead_id,
@@ -334,8 +334,8 @@ export async function POST(req: NextRequest): Promise<Response> {
               requestId,
             });
           }
-          if (perdaNova) {
-            // A auditoria da PERDA, por lead (#2887), como a `/lose` faz
+          if (newLoss) {
+            // Loss audit, per lead (#2887), as `/lose` does
             // (`encerraDemanda`):
             await audit({
               action: "lead.lost",
@@ -355,7 +355,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         }),
       );
       await Promise.all(
-        movidos.map((row) =>
+        moved.map((row) =>
           supabase
             .rpc("emit_event", {
               p_event_type: "lead.stage_changed",
@@ -377,8 +377,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       break;
     }
     case "assign": {
-      // 0070: o trio de posse vem do helper compartilhado. Escrever só
-      // owner_user_id aqui quebrava de dois jeitos:
+      // 0070: the ownership trio comes from the shared helper. Writing only
+      // owner_user_id broke in two ways:
       const owner = resolveOwnerPatch({ owner_user_id: input.params.owner_user_id });
       if (!owner.ok || !owner.patch) {
         return fail(
@@ -421,7 +421,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         if (error) return fail("internal_error", error.message, 500, { requestId });
         updatedCount += 1;
 
-        // Per-lead lead.tag_added (only-when-added), same contract as
+        // Per-lead `lead.tag_added` (only-when-added), same contract as
         // updateLeadHandler, so the automation engine fires for bulk tags too.
         const addedTags = add.filter((t) => !current.includes(t));
         if (addedTags.length) {
@@ -481,8 +481,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (error) console.error("[lead.bulk] emit_event failed", error.message);
     });
 
-  // Assign audita com action agregada dedicada (spec 04 §6.5); as demais ações
-  // mantêm o code genérico. Uma única entrada por chamada, com a contagem.
+  // Assign uses a dedicated aggregate audit action (spec 04 §6.5); other actions
+  // keep the generic code. One entry per call, with the count.
   await audit({
     action: input.action === "assign" ? "leads.bulk_assigned" : "lead.bulk_action",
     actorUserId: user.id,

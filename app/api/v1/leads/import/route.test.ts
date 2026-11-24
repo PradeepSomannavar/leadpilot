@@ -1,23 +1,23 @@
 // @vitest-environment node
 //
-// O CONTATO DA LINHA 1 NÃO SOBRA QUANDO A IMPORTAÇÃO CAI (#2297, caminho 3) ──
+// THE CONTACT FROM ROW 1 MUST NOT REMAIN WHEN IMPORT FAILS (#2297, path 3) ──
 //
-// A ordem da rota é a defeituosa: o contato é criado ANTES do
-// `createLeadHandler` da mesma linha, e uma recusa da régua (422) — ou uma
-// etapa de outra organização (404) — derruba a importação INTEIRA logo depois.
-// Sem desfazimento, a pessoa ficava com um contato órfão no cadastro que
-// ninguém pediu e que nenhum negócio aponta.
+// The route's order is the bug: the contact is created BEFORE
+// `createLeadHandler` for the same row, and a rule refusal (422) — or a
+// stage from another organization (404) — then fails the ENTIRE import.
+// Without rollback, an orphan contact remained in the directory that
+// nobody asked for and no deal points to.
 //
-// O que estes casos provam:
-//   1. o 422 derruba a importação E o contato criado nesta requisição é
-//      devolvido ao banco (o `delete` sai com o id certo);
-//   2. a importação que PASSA não apaga nada (controle: o desfazimento é só do
-//      caminho fatal);
-//   3. contato que JÁ está em `crm_leads` nunca entra no `delete` — o corte por
-//      referência protege o card que já nasceu.
+// What these cases prove:
+//   1. the 422 fails the import AND the contact created in this request is
+//      returned to the database (`delete` uses the correct id);
+//   2. a SUCCESSFUL import doesn't delete anything (control: rollback is only for the
+//      fatal path);
+//   3. a contact ALREADY in `crm_leads` is never sent to `delete` — the reference
+//      check protects the card that already exists.
 //
-// Sabotagem esperada: tirar a chamada `desfazContatosCriados` do `catch` deixa
-// o caso 1 vermelho (nenhuma remoção) e os controles verdes.
+// Expected sabotage: remove the `desfazContatosCriados` call from `catch` and
+// case 1 turns red (no removal) while the controls stay green.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
@@ -46,56 +46,56 @@ const LEAD_NOVO = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
 const PLANILHA = "nome,telefone\nMaria Silva,11999998888\n";
 
-function supabaseFake({ contatosComNegocio = [] as string[] } = {}) {
-  const inseridos: Record<string, unknown>[] = [];
+function supabaseFake({ contatosComNegocio: contactsWithDeals = [] as string[] } = {}) {
+  const insertedRows: Record<string, unknown>[] = [];
   const remocoes: { tabela: string; ids: string[] }[] = [];
 
-  const from = (tabela: string) => {
-    const cadeia: Record<string, unknown> = {};
-    let apagando = false;
-    let idsSelecionados: string[] = [];
+  const from = (table: string) => {
+    const chain: Record<string, unknown> = {};
+    let deleting = false;
+    let selectedIds: string[] = [];
 
-    cadeia.select = () => cadeia;
-    cadeia.eq = () => cadeia;
-    cadeia.limit = () => cadeia;
-    cadeia.order = () => cadeia;
-    cadeia.in = (_coluna: string, ids: string[]) => {
-      idsSelecionados = ids;
-      return cadeia;
+    chain.select = () => chain;
+    chain.eq = () => chain;
+    chain.limit = () => chain;
+    chain.order = () => chain;
+    chain.in = (_coluna: string, ids: string[]) => {
+      selectedIds = ids;
+      return chain;
     };
-    cadeia.insert = (linha: Record<string, unknown>) => {
-      inseridos.push({ tabela, linha });
-      return cadeia;
+    chain.insert = (row: Record<string, unknown>) => {
+      insertedRows.push({ tabela: table, linha: row });
+      return chain;
     };
-    cadeia.delete = () => {
-      apagando = true;
-      return cadeia;
+    chain.delete = () => {
+      deleting = true;
+      return chain;
     };
-    cadeia.maybeSingle = async () => ({ data: null, error: null });
-    cadeia.single = async () => ({ data: { id: CONTATO_NOVO }, error: null });
-    // A cadeia postgrest é await-ável (o `await` de `.in()` final).
-    cadeia.then = (ok: (valor: unknown) => void) => {
-      if (apagando && tabela === "contacts") {
-        remocoes.push({ tabela, ids: idsSelecionados });
+    chain.maybeSingle = async () => ({ data: null, error: null });
+    chain.single = async () => ({ data: { id: CONTATO_NOVO }, error: null });
+    // The PostgREST chain is awaitable (the final `.in()` is awaited).
+    chain.then = (ok: (value: unknown) => void) => {
+      if (deleting && table === "contacts") {
+        remocoes.push({ tabela: table, ids: selectedIds });
         ok({ error: null });
         return;
       }
-      if (tabela === "crm_leads") {
+      if (table === "crm_leads") {
         ok({
-          data: contatosComNegocio.map((contact_id) => ({ contact_id })),
+          data: contactsWithDeals.map((contact_id) => ({ contact_id })),
           error: null,
         });
         return;
       }
       ok({ data: null, error: null });
     };
-    return cadeia;
+    return chain;
   };
 
-  return { cliente: { from } as never, inseridos, remocoes };
+  return { cliente: { from } as never, inseridos: insertedRows, remocoes };
 }
 
-function pedido(): Promise<NextRequest> {
+function request(): Promise<NextRequest> {
   const form = new FormData();
   form.append("file", new File([PLANILHA], "leads.csv", { type: "text/csv" }));
   form.append("pipeline_id", FUNIL);
@@ -103,7 +103,7 @@ function pedido(): Promise<NextRequest> {
   return pedidoComTamanho("http://localhost/api/v1/leads/import", { method: "POST", body: form });
 }
 
-async function importar(entrada: {
+async function importFile(entrada: {
   recusa?: ApiError;
   contatosComNegocio?: string[];
 }) {
@@ -120,7 +120,7 @@ async function importar(entrada: {
   });
 
   const { POST } = await import("./route");
-  const res = await POST(await pedido());
+  const res = await POST(await request());
   return { status: res.status, corpo: (await res.json()) as Record<string, unknown>, fake };
 }
 
@@ -128,9 +128,9 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("POST /api/v1/leads/import — a recusa não deixa resto (#2297)", () => {
-  it("422 da régua derruba a importação e o contato criado na linha 1 é devolvido", async () => {
-    const { status, fake } = await importar({
+describe("POST /api/v1/leads/import — refusal leaves no residue (#2297)", () => {
+    it("422 from the rule fails the import and returns the contact created in row 1", async () => {
+    const { status, fake } = await importFile({
       recusa: new ApiError(
         422,
         "required_fields_missing",
@@ -141,22 +141,22 @@ describe("POST /api/v1/leads/import — a recusa não deixa resto (#2297)", () =
     });
 
     expect(status).toBe(422);
-    // O contato NASCEU (é a ordem defeituosa)…
+    // The contact WAS CREATED (that's the faulty order)…
     expect(fake.inseridos.filter((i) => i.tabela === "contacts")).toHaveLength(1);
-    // …e morre junto com a importação: é ele que não pode sobrar.
+    // …and is removed along with the import: it must not remain.
     expect(fake.remocoes).toEqual([{ tabela: "contacts", ids: [CONTATO_NOVO] }]);
   });
 
-  it("a importação que PASSA não apaga nada (controle)", async () => {
-    const { status, corpo, fake } = await importar({});
+    it("a successful import deletes nothing (control)", async () => {
+    const { status, corpo: body, fake } = await importFile({});
 
     expect(status).toBe(200);
-    expect((corpo.data as Record<string, unknown>).criados).toBe(1);
+    expect((body.data as Record<string, unknown>).criados).toBe(1);
     expect(fake.remocoes).toEqual([]);
   });
 
-  it("contato que JÁ está em `crm_leads` não entra no `delete`", async () => {
-    const { status, fake } = await importar({
+    it("a contact ALREADY in `crm_leads` is never sent to `delete`", async () => {
+    const { status, fake } = await importFile({
       recusa: new ApiError(404, "not_found", undefined, "req-1", "Stage not found."),
       contatosComNegocio: [CONTATO_NOVO],
     });
