@@ -32,10 +32,10 @@ export async function POST(
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
-  // Body é opcional; se vier, valida.
+  // Body is optional; if it comes, validate it.
   if (req.headers.get("content-length") && req.headers.get("content-length") !== "0") {
     let raw: unknown;
     try {
@@ -75,8 +75,8 @@ export async function POST(
 
   const admin = createAdminClient();
 
-  // Limpa apenas o erro anterior — `last_index_status` não tem estado
-  // legítimo para "pending", então NÃO escrevemos nele.
+  // Clears only the previous error — `last_index_status` has no state
+  // legitimate for "pending", so we DON'T write to it.
   const { error: clearErr } = await admin
     .from("ai_knowledge_sources")
     .update({ last_index_error: null })
@@ -105,7 +105,7 @@ export async function POST(
     console.warn("[ai-knowledge-reindex] emit_event failed (non-blocking):", emitErr.message);
   }
 
-  // Reindexar não muda o conteúdo, mas muda quando o agente passa a saber dele.
+  // Reindexing doesn't change the content, but changes when the agent starts knowing about it.
   void audit({
     action: "ai.knowledge_source_reindexed",
     actorUserId: authz.user.id,

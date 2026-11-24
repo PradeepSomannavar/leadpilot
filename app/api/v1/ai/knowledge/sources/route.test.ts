@@ -12,7 +12,7 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// `orgAtivaDaApi` REAL (sobre o `orgAtivaSemPortao` mockado): é ela que decide o 403 da org suspensa.
+// The REAL `orgAtivaDaApi` (over the mocked `orgAtivaSemPortao`): it's what decides the 403 for a suspended org.
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
@@ -69,7 +69,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/ai/knowledge/sources", () => {
-  it("body.data é a lista, não um envelope com outra lista dentro", async () => {
+  it("body.data is the list, not an envelope with another list inside", async () => {
     vi.mocked(createClient).mockResolvedValue(
       makeSupabaseStub([SOURCE]) as never,
     );
@@ -83,8 +83,8 @@ describe("GET /api/v1/ai/knowledge/sources", () => {
     const body = (await res.json()) as { data: Array<{ agent_id: string }> };
     expect(Array.isArray(body.data)).toBe(true);
     expect(body.data).not.toHaveProperty("data");
-    // É exatamente o que o hook faz com a resposta: se o corpo vier aninhado,
-    // isto estoura com "filter is not a function".
+    // It's exactly what the hook does with the answer: if the body comes nested,
+    // this blows up with "filter is not a function".
     expect(() => body.data.filter((s) => s.agent_id === AGENT_ID)).not.toThrow();
     expect(body.data.filter((s) => s.agent_id === AGENT_ID)).toHaveLength(1);
   });

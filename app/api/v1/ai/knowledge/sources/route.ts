@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/ai/knowledge/sources — os materiais da organização
- * POST /api/v1/ai/knowledge/sources — cadastra um material
+ * GET  /api/v1/ai/knowledge/sources — the organization's materials
+ * POST /api/v1/ai/knowledge/sources — registers a material
  */
 
 import { randomUUID } from "node:crypto";
@@ -35,9 +35,9 @@ const faqItemSchema = z.object({
   locale: z.string().optional().default("pt-BR"),
 });
 
-/** O tipo chega como texto livre e é CANONIZADO na borda. */
+/** The kind arrives as free text and is CANONIZED at the edge. */
 const createSourceSchema = z.object({
-  /** Opcional desde a 0181: o material é da organização. */
+  /** Optional since 0181: the material belongs to the organization. */
   agent_id: z.string().uuid().optional(),
   source_type: z.string().min(1),
   name: z.string().trim().min(2).max(120),
@@ -46,7 +46,7 @@ const createSourceSchema = z.object({
   source_metadata: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
-const SELECT_COLUNAS =
+const SELECT_COLUMNS =
   "id, agent_id, organization_id, source_type, name, status, last_index_status, " +
   "last_index_error, last_indexed_at, chunks_count, is_active, source_metadata, " +
   "active_kb_version_id, ingested_at, created_at, updated_at";
@@ -60,9 +60,9 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (!authUser) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const active = await orgAtivaDaApi(authUser, requestId);
+  if (!active.ok) return active.response;
+  const activeOrg = active.org;
   if (!activeOrg) {
     return fail("forbidden", "No active organization.", 403, { requestId });
   }
@@ -70,7 +70,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("ai_knowledge_sources")
-    .select(SELECT_COLUNAS)
+    .select(SELECT_COLUMNS)
     .eq("organization_id", activeOrg.orgId)
     .order("created_at", { ascending: false });
 
@@ -79,8 +79,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail("internal_error", "Error listing the materials.", 500, { requestId });
   }
 
-  // `ok()` já embrulha em `{ data }`. Com `{ data: data ?? [] }` o corpo saía
-  // `{ data: { data: [...] } }` e o hook fazia `.filter` sobre o envelope.
+  // `ok()` already wraps in `{ data }`. With `{ data: data ?? [] }` the body came out
+  // `{ data: { data: [...] } }` and the hook did `.filter` over the envelope.
   return ok(data ?? [], { requestId });
 }
 
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   let rawBody: unknown;
@@ -113,8 +113,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const input = parsed.data;
-  const tipo = canonizarTipoDeFonte(input.source_type);
-  if (tipo === null) {
+  const kind = canonizarTipoDeFonte(input.source_type);
+  if (kind === null) {
     return fail(
       "validation_failed",
       `Tipo de material desconhecido: "${input.source_type}". Use faq, documento, conversas ou catalogo.`,
@@ -123,14 +123,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Conteúdo mandado para um tipo que esta rota não ingere era ACEITO e
-  // descartado em silêncio:
-  const temConteudo =
+  // Content sent for a kind this route doesn't ingest used to be ACCEPTED and
+  // dropped in silence:
+  const hasContent =
     (input.items?.length ?? 0) > 0 || (input.markdown_blob?.trim().length ?? 0) > 0;
-  if (temConteudo && !aceitaTextoColado(tipo)) {
+  if (hasContent && !aceitaTextoColado(kind)) {
     return fail(
       "unprocessable_entity",
-      `${rotuloDoTipo(tipo).toLowerCase()} material doesn't accept pasted content — it's filled automatically.`,
+      `${rotuloDoTipo(kind).toLowerCase()} material doesn't accept pasted content — it's filled automatically.`,
       422,
       { requestId },
     );
@@ -138,18 +138,18 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // `agent_id` é HISTÓRICO. Continua validado — mandar o id de um agente de
-  // outra organização tem de doer — mas não decide mais quem lê o material.
+  // `agent_id` is HISTORICAL. It stays validated — sending the id of an agent from
+  // another organization has to hurt — but it no longer decides who reads the material.
   if (input.agent_id) {
-    const { data: agent, error: agentErr } = await supabase
+    const { data: agent, error: agentError } = await supabase
       .from("ai_agents")
       .select("id")
       .eq("id", input.agent_id)
       .eq("organization_id", activeOrg.orgId)
       .maybeSingle();
 
-    if (agentErr) {
-      console.error("[ai-knowledge-sources] validação do agente falhou:", agentErr.message);
+    if (agentError) {
+      console.error("[ai-knowledge-sources] validação do agente falhou:", agentError.message);
       return fail("internal_error", "Error validating agent_id.", 500, { requestId });
     }
     if (!agent) {
@@ -159,13 +159,13 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   let faqItems: Array<{ question: string; answer: string; tags: string[]; locale: string }> = [];
 
-  if (ePerguntaEResposta(tipo)) {
+  if (ePerguntaEResposta(kind)) {
     if (input.items && input.items.length > 0) {
-      faqItems = input.items.map((it) => ({
-        question: it.question,
-        answer: it.answer,
-        tags: it.tags,
-        locale: it.locale,
+      faqItems = input.items.map((item) => ({
+        question: item.question,
+        answer: item.answer,
+        tags: item.tags,
+        locale: item.locale,
       }));
     } else if (input.markdown_blob) {
       faqItems = parseFaqMarkdown(input.markdown_blob);
@@ -182,7 +182,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         requestId,
       });
     }
-  } else if (tipo === "documento" && !input.markdown_blob?.trim()) {
+  } else if (kind === "documento" && !input.markdown_blob?.trim()) {
     return fail(
       "invalid_request",
       "Paste the document's text, or upload the file at /api/v1/ai/knowledge/sources/upload.",
@@ -193,29 +193,29 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // TEXTO COLADO DE DOCUMENTO VIRA ARQUIVO.
+  // PASTED DOCUMENT TEXT BECOMES A FILE.
   let metadata: Record<string, unknown> = { ...(input.source_metadata ?? {}) };
-  if (tipo === "documento" && input.markdown_blob) {
+  if (kind === "documento" && input.markdown_blob) {
     const blobPath = `${activeOrg.orgId}/${randomUUID()}.md`;
-    const { error: upErr } = await admin.storage
+    const { error: uploadError } = await admin.storage
       .from(BUCKET_DE_CONHECIMENTO)
       .upload(blobPath, Buffer.from(input.markdown_blob, "utf8"), {
         contentType: "text/markdown",
         upsert: false,
       });
-    if (upErr) {
-      console.error("[ai-knowledge-sources] guardar o texto falhou:", upErr.message);
+    if (uploadError) {
+      console.error("[ai-knowledge-sources] guardar o texto falhou:", uploadError.message);
       return fail("internal_error", t("Error saving the material's content."), 500, { requestId });
     }
     metadata = { ...metadata, blob_path: blobPath, ext: "md", origem: "texto_colado" };
   }
 
-  const { data: ks, error: ksErr } = await admin
+  const { data: ks, error: sourceError } = await admin
     .from("ai_knowledge_sources")
     .insert({
       organization_id: activeOrg.orgId,
       agent_id: input.agent_id ?? null,
-      source_type: tipo,
+      source_type: kind,
       name: input.name,
       status: "ready",
       is_active: true,
@@ -225,10 +225,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select("id")
     .single();
 
-  if (ksErr || !ks) {
-    // `ai_knowledge_sources_nome_unico_por_org`: dois materiais ativos não podem
-    // ter o mesmo nome — é por ele que a pessoa os distingue na tela e no …
-    if (ksErr?.code === "23505") {
+  if (sourceError || !ks) {
+    // `ai_knowledge_sources_nome_unico_por_org`: two active materials can't
+    // share a name — it's how the person tells them apart on the screen and in the …
+    if (sourceError?.code === "23505") {
       return fail(
         "knowledge_source_name_in_use",
         `There's already a material named "${input.name}". Choose another name.`,
@@ -236,7 +236,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    console.error("[ai-knowledge-sources] insert falhou:", ksErr?.message);
+    console.error("[ai-knowledge-sources] insert falhou:", sourceError?.message);
     return fail("internal_error", "Error creating the material.", 500, { requestId });
   }
 
@@ -254,36 +254,36 @@ export async function POST(req: NextRequest): Promise<Response> {
       position: idx,
     }));
 
-    const { error: itemsErr } = await admin.from("ai_faq_items").insert(rows);
+    const { error: itemsError } = await admin.from("ai_faq_items").insert(rows);
 
-    if (itemsErr) {
-      // Fonte sem item nenhum é fonte vazia: melhor desfazer do que deixar uma
-      // linha que promete conteúdo e nunca vai indexar nada.
+    if (itemsError) {
+      // A source with no item is an empty source: better to undo than to leave a
+      // row that promises content and will never index anything.
       await admin.from("ai_knowledge_sources").delete().eq("organization_id", activeOrg.orgId).eq("id", ksId);
-      console.error("[ai-knowledge-sources] insert dos itens falhou:", itemsErr.message);
+      console.error("[ai-knowledge-sources] insert dos itens falhou:", itemsError.message);
       return fail("internal_error", t("Error recording the material's content."), 500, { requestId });
     }
     itemsCount = rows.length;
   }
 
-  const { error: emitErr } = await admin.rpc("emit_event" as never, {
+  const { error: emitError } = await admin.rpc("emit_event" as never, {
     p_event_type: "knowledge_source.updated",
     p_entity_kind: "ai_knowledge_source",
     p_entity_id: ksId,
     p_payload: {
       knowledge_source_id: ksId,
       agent_id: input.agent_id ?? null,
-      source_type: tipo,
+      source_type: kind,
     },
     p_organization_id: activeOrg.orgId,
   } as never);
 
-  if (emitErr) {
-    console.warn("[ai-knowledge-sources] emit_event falhou (não bloqueia):", emitErr.message);
+  if (emitError) {
+    console.warn("[ai-knowledge-sources] emit_event falhou (não bloqueia):", emitError.message);
   }
 
-  // Quem pôs este material no acervo? A trilha responde — com tipo e contagem,
-  // nunca com o texto (a tabela é append-only e a cascata da LGPD não a alcança).
+  // Who put this material in the library? The trail answers — with kind and count,
+  // never with the text (the table is append-only and the LGPD cascade doesn't reach it).
   void audit({
     action: "ai.knowledge_source_created",
     actorUserId: authz.user.id,
@@ -291,15 +291,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "ai_knowledge_source",
     resourceId: ksId,
     requestId,
-    metadata: { source_type: tipo, items_count: itemsCount },
+    metadata: { source_type: kind, items_count: itemsCount },
   });
 
-  // A resposta DIZ se a indexação vai acontecer. Sem isto a tela prometia
-  // "começa em instantes" para uma organização sem chave de embedding, e o …
-  const temChave = await temChaveDeEmbedding(activeOrg.orgId);
+  // The answer SAYS whether indexing will happen. Without it the screen promised
+  // "starts in moments" to an organization with no embedding key, and the …
+  const hasKey = await temChaveDeEmbedding(activeOrg.orgId);
 
   return ok(
-    { id: ksId, items_count: itemsCount, indexacao_habilitada: temChave },
+    { id: ksId, items_count: itemsCount, indexacao_habilitada: hasKey },
     { status: 201, requestId },
   );
 }

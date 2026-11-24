@@ -21,7 +21,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const TAMANHO_MAXIMO = 20 * 1024 * 1024; // 20 MB
+const MAX_SIZE = 20 * 1024 * 1024; // 20 MB
 
 const nameSchema = z.string().trim().min(2).max(120);
 const agentIdSchema = z.string().uuid();
@@ -34,20 +34,20 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  // 1 MB de folga para o envelope multipart e os campos de texto.
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO + 1_048_576, {
+  // 1 MB of slack for the multipart envelope and the text fields.
+  const body = await lerCorpoComTeto(req, MAX_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is larger than 20 MB."),
   });
-  if (!corpo.ok) return corpo.response;
+  if (!body.ok) return body.response;
 
   let formData: FormData;
   try {
-    formData = await corpo.corpo.formData();
+    formData = await body.corpo.formData();
   } catch {
     return fail("invalid_request", t("Failed to process the file upload."), 400, { requestId });
   }
@@ -69,8 +69,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const name = nameParsed.data;
 
-  // `agent_id` virou HISTÓRICO na 0181 e passou a ser opcional: o material é da
-  // organização.
+  // `agent_id` became HISTORICAL in 0181 and turned optional: the material belongs to the
+  // organization.
   let agentId: string | null = null;
   if (agentIdRaw !== null && String(agentIdRaw).length > 0) {
     const agentIdParsed = agentIdSchema.safeParse(agentIdRaw);
@@ -94,15 +94,15 @@ export async function POST(req: NextRequest): Promise<Response> {
     agentId = agentIdParsed.data;
   }
 
-  if (file.size > TAMANHO_MAXIMO) {
+  if (file.size > MAX_SIZE) {
     return fail("payload_too_large", "The file is larger than 20 MB.", 413, { requestId });
   }
 
   const ext = resolverExtensao(file.name, file.type);
   if (!ext) {
     const extBruta = file.name.split(".").pop()?.toLowerCase() ?? "";
-    // Mesma instrução de `extrairTextoDoArquivo` — Excel tem caminho de saída
-    // próprio (exportar como CSV), a genérica não ensina isso.
+    // Same instruction as `extrairTextoDoArquivo` — Excel has its own exit
+    // path (export as CSV), the generic one doesn't teach that.
     if (extBruta === "xlsx" || extBruta === "xls") {
       return fail(
         "unsupported_media_type",
@@ -126,8 +126,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   const blobPath = `${activeOrg.orgId}/${blobId}.${ext}`;
   const fileBuffer = Buffer.from(await file.arrayBuffer());
 
-  // O MIME vai pela EXTENSÃO resolvida, não pelo que o browser mandou.
-  const MIME_POR_EXTENSAO = {
+  // The MIME goes by the RESOLVED extension, not by what the browser sent.
+  const MIME_BY_EXTENSION = {
     pdf: "application/pdf",
     md: "text/markdown",
     txt: "text/plain",
@@ -136,21 +136,21 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const { error: uploadErr } = await admin.storage
     .from(BUCKET_DE_CONHECIMENTO)
-    .upload(blobPath, fileBuffer, { contentType: MIME_POR_EXTENSAO[ext], upsert: false });
+    .upload(blobPath, fileBuffer, { contentType: MIME_BY_EXTENSION[ext], upsert: false });
 
   if (uploadErr) {
     console.error("[conhecimento-upload] upload falhou:", uploadErr.message);
     return fail("internal_error", "Error storing the file.", 500, { requestId });
   }
 
-  // Recusar o ilegível ENQUANTO a pessoa olha para a tela. Descobrir isso só
-  // quando o worker rodar transformaria um erro corrigível num silêncio.
+  // Refuse the unreadable WHILE the person is looking at the screen. Finding it out only
+  // when the worker runs would turn a fixable error into silence.
   try {
     await extrairTextoDoArquivo(blobPath, ext);
   } catch (err) {
     await admin.storage.from(BUCKET_DE_CONHECIMENTO).remove([blobPath]);
     if (err instanceof ErroDeExtracao) {
-      // A resposta leva só a chave; a causa só sobrevive neste log.
+      // The answer carries only the key; the cause only survives in this log.
       if (err.detalhe) console.warn("[conhecimento-upload] extração recusada:", err.detalhe);
       return fail("unprocessable_entity", t(err.message), 422, { requestId });
     }
@@ -208,8 +208,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     console.warn("[conhecimento-upload] emit_event falhou (não bloqueia):", emitErr.message);
   }
 
-  // Mesmo código da criação em JSON: para a trilha a pergunta é "quem pôs este
-  // material no acervo", não por qual das duas portas ele entrou.
+  // Same code as JSON creation: for the trail the question is "who put this
+  // material in the library", not through which of the two doors it came in.
   void audit({
     action: "ai.knowledge_source_created",
     actorUserId: authUser.id,
@@ -220,10 +220,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     metadata: { source_type: "documento", ext, size_bytes: file.size },
   });
 
-  const temChave = await temChaveDeEmbedding(activeOrg.orgId);
+  const hasKey = await temChaveDeEmbedding(activeOrg.orgId);
 
   return ok(
-    { id: ksId, blob_path: blobPath, indexacao_habilitada: temChave },
+    { id: ksId, blob_path: blobPath, indexacao_habilitada: hasKey },
     { status: 201, requestId },
   );
 }

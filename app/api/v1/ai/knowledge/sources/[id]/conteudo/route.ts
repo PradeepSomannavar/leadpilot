@@ -19,7 +19,7 @@ export async function GET(
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
   const leitura = await lerConteudoDoMaterial(supabase, {
@@ -28,8 +28,8 @@ export async function GET(
   });
 
   if (!leitura.ok) {
-    // "não existe nesta organização" e "o banco falhou" são diagnósticos
-    // opostos:
+    // "doesn't exist in this organization" and "the database failed" are opposite
+    // diagnoses:
     if (leitura.falha === "nao_encontrado") {
       return fail("not_found", t("Material not found."), 404, { requestId });
     }
