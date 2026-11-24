@@ -57,7 +57,7 @@ Follow-up already has a graph + enrollment + `next_eval_at`. Combining the engin
 
 ### P2: Deterministic branching
 
-**User Story:** As a manager, I want a condition node with two exits (sim/não) so that I don't have to duplicate a rule for the other case.
+**User Story:** As a manager, I want a condition node with two exits (yes/no) so that I don't have to duplicate a rule for the other case.
 
 **Why P2:** The first behavior the linear model **cannot** express. Requires a persisted `graph`.
 
