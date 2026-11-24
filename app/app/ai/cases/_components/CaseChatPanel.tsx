@@ -326,8 +326,8 @@ function MessageBubble({
   locale,
   t,
 }: {
-  message: CaseChatMessage;
-  aiName: string;
+  mensagem: CaseChatMessage;
+  nomeDaIa: string;
   locale: Locale;
   t: (s: string) => string;
 }) {
