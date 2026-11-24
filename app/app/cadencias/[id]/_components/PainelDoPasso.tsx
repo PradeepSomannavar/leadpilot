@@ -45,8 +45,8 @@ interface Props {
 
 export function PainelDoPasso(props: Props) {
   const t = useT();
-  const { passo, numero, erros, onFechar, onExcluir, somenteLeitura } = props;
-  const v = VISUAL_DO_PASSO[passo.tipo];
+  const { passo: step, numero: stepNumber, erros: errors, onFechar: onClose, onExcluir: onDelete, somenteLeitura: readOnly } = props;
+  const v = VISUAL_DO_PASSO[step.tipo];
   const Icon = v.icon;
 
   return (
@@ -57,11 +57,11 @@ export function PainelDoPasso(props: Props) {
       <header className={cn("flex items-center gap-2 border-b px-4 py-3", v.cabecalho)}>
         <Icon size={18} aria-hidden />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {numero}. {t(v.rotulo)}
+          {stepNumber}. {t(v.rotulo)}
         </h2>
         <button
           type="button"
-          onClick={onFechar}
+          onClick={onClose}
           aria-label={t("Close")}
           className="rounded-sm p-1 hover:bg-black/5"
         >
@@ -70,19 +70,19 @@ export function PainelDoPasso(props: Props) {
       </header>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-4">
-        {erros.length > 0 && (
+        {errors.length > 0 && (
           <div className="flex gap-2 rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error-fg">
             <Warning size={16} aria-hidden className="mt-0.5 shrink-0" />
             <ul className="space-y-0.5">
-              {erros.map((e) => (
+              {errors.map((e) => (
                 <li key={e}>{traduzirProblemaDoPasso(e, t)}</li>
               ))}
             </ul>
           </div>
         )}
-        <fieldset disabled={somenteLeitura} className="space-y-5">
-          {passo.tipo === "email" && <FormEmail {...props} passo={passo} />}
-          {passo.tipo === "espera" && (
+        <fieldset disabled={readOnly} className="space-y-5">
+          {step.tipo === "email" && <FormEmail {...props} passo={step} />}
+          {step.tipo === "espera" && (
             <div className="space-y-2">
               <Label htmlFor="dias-uteis">{t("Wait how many business days?")}</Label>
               <Input
@@ -90,8 +90,8 @@ export function PainelDoPasso(props: Props) {
                 type="number"
                 min={1}
                 max={60}
-                value={passo.diasUteis}
-                onChange={(e) => props.onMudar({ ...passo, diasUteis: Number(e.target.value) })}
+                value={step.diasUteis}
+                onChange={(e) => props.onMudar({ ...step, diasUteis: Number(e.target.value) })}
                 className="w-32"
               />
               <p className="text-xs text-text-muted">
@@ -99,20 +99,20 @@ export function PainelDoPasso(props: Props) {
               </p>
             </div>
           )}
-          {passo.tipo === "ramo" && <FormRamo {...props} passo={passo} />}
-          {passo.tipo === "whatsapp" && <FormWhatsapp {...props} passo={passo} />}
-          {passo.tipo === "tarefa" && (
+          {step.tipo === "ramo" && <BranchForm {...props} passo={step} />}
+          {step.tipo === "whatsapp" && <FormWhatsapp {...props} passo={step} />}
+          {step.tipo === "tarefa" && (
             <>
               <div className="space-y-2">
                 <Label htmlFor="titulo-tarefa">{t("Task title")}</Label>
                 <Input
                   id="titulo-tarefa"
-                  value={passo.titulo}
+                  value={step.titulo}
                   placeholder={t("E.g.: Call the lead")}
-                  onChange={(e) => props.onMudar({ ...passo, titulo: e.target.value })}
+                  onChange={(e) => props.onMudar({ ...step, titulo: e.target.value })}
                 />
-                <ChipsDeVariavel
-                  onEscolher={(chave) => props.onMudar({ ...passo, titulo: `${passo.titulo}{{${chave}}}` })}
+                <VariableChips
+                  onEscolher={(key) => props.onMudar({ ...step, titulo: `${step.titulo}{{${key}}}` })}
                 />
               </div>
               <div className="space-y-2">
@@ -122,8 +122,8 @@ export function PainelDoPasso(props: Props) {
                   type="number"
                   min={0}
                   max={30}
-                  value={passo.prazoDias}
-                  onChange={(e) => props.onMudar({ ...passo, prazoDias: Number(e.target.value) })}
+                  value={step.prazoDias}
+                  onChange={(e) => props.onMudar({ ...step, prazoDias: Number(e.target.value) })}
                   className="w-32"
                 />
                 <p className="text-xs text-text-muted">
@@ -135,19 +135,19 @@ export function PainelDoPasso(props: Props) {
         </fieldset>
       </div>
 
-      {!somenteLeitura && (
+      {!readOnly && (
         <footer className="flex justify-between border-t border-border px-4 py-3">
-          <Button variant="ghost" className="text-error-fg" onClick={onExcluir}>
+          <Button variant="ghost" className="text-error-fg" onClick={onDelete}>
             <Trash size={14} aria-hidden className="mr-2" /> {t("Delete step")}
           </Button>
-          <Button onClick={onFechar}>{t("Finish")}</Button>
+          <Button onClick={onClose}>{t("Finish")}</Button>
         </footer>
       )}
     </aside>
   );
 }
 
-function ChipsDeVariavel({ onEscolher }: { onEscolher: (chave: string) => void }) {
+function VariableChips({ onEscolher: onChoose }: { onEscolher: (key: string) => void }) {
   const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -156,7 +156,7 @@ function ChipsDeVariavel({ onEscolher }: { onEscolher: (chave: string) => void }
         <button
           key={v.chave}
           type="button"
-          onClick={() => onEscolher(v.chave)}
+          onClick={() => onChoose(v.chave)}
           title={`{{${v.chave}}}`}
           className="rounded-full border border-border bg-surface-elevated px-2 py-0.5 text-xs text-text hover:border-accent hover:text-accent disabled:opacity-50"
         >
@@ -167,17 +167,17 @@ function ChipsDeVariavel({ onEscolher }: { onEscolher: (chave: string) => void }
   );
 }
 
-/** Insere o texto na posição do cursor, e devolve o cursor para depois dele. */
-function inserirNoCursor(
+/** Insert text at the cursor and move the cursor after the insertion. */
+function insertAtCursor(
   el: HTMLTextAreaElement | HTMLInputElement | null,
-  atual: string,
+  current: string,
   trecho: string,
-  aplicar: (novo: string) => void,
+  apply: (newValue: string) => void,
 ) {
-  if (!el) return aplicar(atual + trecho);
-  const ini = el.selectionStart ?? atual.length;
-  const fim = el.selectionEnd ?? atual.length;
-  aplicar(atual.slice(0, ini) + trecho + atual.slice(fim));
+  if (!el) return apply(current + trecho);
+  const ini = el.selectionStart ?? current.length;
+  const end = el.selectionEnd ?? current.length;
+  apply(current.slice(0, ini) + trecho + current.slice(end));
   requestAnimationFrame(() => {
     el.focus();
     el.setSelectionRange(ini + trecho.length, ini + trecho.length);
@@ -185,24 +185,24 @@ function inserirNoCursor(
 }
 
 function FormEmail({
-  passo,
-  podeResponderNaMesmaConversa,
-  onMudar,
+  passo: step,
+  podeResponderNaMesmaConversa: canReplyInSameConversation,
+  onMudar: onChange,
 }: Props & { passo: PassoEmail }) {
   const t = useT();
-  const assuntoRef = useRef<HTMLInputElement>(null);
-  const corpoRef = useRef<HTMLTextAreaElement>(null);
-  const ultimoFoco = useRef<"assunto" | "corpo">("corpo");
-  const desconhecidas = variaveisDesconhecidas(`${passo.assunto}\n${passo.corpo}`);
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const lastFocused = useRef<"assunto" | "corpo">("corpo");
+  const desconhecidas = variaveisDesconhecidas(`${step.assunto}\n${step.corpo}`);
 
-  const inserir = (chave: string) => {
-    const trecho = `{{${chave}}}`;
-    if (ultimoFoco.current === "assunto" && !passo.mesmaConversa) {
-      inserirNoCursor(assuntoRef.current, passo.assunto, trecho, (assunto) =>
-        onMudar({ ...passo, assunto }),
+  const insert = (key: string) => {
+    const trecho = `{{${key}}}`;
+    if (lastFocused.current === "assunto" && !step.mesmaConversa) {
+      insertAtCursor(subjectRef.current, step.assunto, trecho, (subject) =>
+        onChange({ ...step, assunto: subject }),
       );
     } else {
-      inserirNoCursor(corpoRef.current, passo.corpo, trecho, (corpo) => onMudar({ ...passo, corpo }));
+      insertAtCursor(bodyRef.current, step.corpo, trecho, (body) => onChange({ ...step, corpo: body }));
     }
   };
 
@@ -219,16 +219,16 @@ function FormEmail({
         <div>
           <Label htmlFor="mesma-conversa">{t("Reply in the same thread")}</Label>
           <p className="text-xs text-text-muted">
-            {podeResponderNaMesmaConversa
+            {canReplyInSameConversation
               ? t("Adds the Re: prefix to the previous subject. Threading depends on the email client.")
               : t("Available from the second email in the path.")}
           </p>
         </div>
         <Switch
           id="mesma-conversa"
-          checked={passo.mesmaConversa}
-          disabled={!podeResponderNaMesmaConversa}
-          onCheckedChange={(mesmaConversa) => onMudar({ ...passo, mesmaConversa })}
+          checked={step.mesmaConversa}
+          disabled={!canReplyInSameConversation}
+          onCheckedChange={(sameConversation) => onChange({ ...step, mesmaConversa: sameConversation })}
         />
       </div>
 
@@ -236,12 +236,12 @@ function FormEmail({
         <Label htmlFor="assunto">{t("Subject")}</Label>
         <Input
           id="assunto"
-          ref={assuntoRef}
-          value={passo.mesmaConversa ? "" : passo.assunto}
-          disabled={passo.mesmaConversa}
-          placeholder={passo.mesmaConversa ? t("Re: previous email subject") : t("E.g.: {{primeiro_nome}}, an idea for you")}
-          onFocus={() => (ultimoFoco.current = "assunto")}
-          onChange={(e) => onMudar({ ...passo, assunto: e.target.value })}
+          ref={subjectRef}
+          value={step.mesmaConversa ? "" : step.assunto}
+          disabled={step.mesmaConversa}
+          placeholder={step.mesmaConversa ? t("Re: previous email subject") : t("E.g.: {{primeiro_nome}}, an idea for you")}
+          onFocus={() => (lastFocused.current = "assunto")}
+          onChange={(e) => onChange({ ...step, assunto: e.target.value })}
         />
       </div>
 
@@ -249,15 +249,15 @@ function FormEmail({
         <Label htmlFor="corpo">{t("Message")}</Label>
         <Textarea
           id="corpo"
-          ref={corpoRef}
+          ref={bodyRef}
           rows={10}
-          value={passo.corpo}
+          value={step.corpo}
           placeholder={t("Hi {{primeiro_nome}}, ...")}
-          onFocus={() => (ultimoFoco.current = "corpo")}
-          onChange={(e) => onMudar({ ...passo, corpo: e.target.value })}
+          onFocus={() => (lastFocused.current = "corpo")}
+          onChange={(e) => onChange({ ...step, corpo: e.target.value })}
           className="font-[inherit] leading-relaxed"
         />
-        <ChipsDeVariavel onEscolher={inserir} />
+        <VariableChips onEscolher={insert} />
         {desconhecidas.length > 0 && (
           <p className="flex items-center gap-1 text-xs text-warning-fg">
             <Warning size={12} aria-hidden />
@@ -272,10 +272,10 @@ function FormEmail({
         </p>
         <div className="rounded-md border border-border bg-bg p-3 text-sm" data-testid="previa-email">
           <p className="border-b border-border pb-2 font-medium">
-            {passo.mesmaConversa ? t("Re: previous email subject") : renderizarExemplo(passo.assunto) || t("No subject")}
+            {step.mesmaConversa ? t("Re: previous email subject") : renderizarExemplo(step.assunto) || t("No subject")}
           </p>
           <p className="whitespace-pre-wrap pt-2 text-text">
-            {renderizarExemplo(passo.corpo) || <span className="text-text-muted">{t("Empty message")}</span>}
+            {renderizarExemplo(step.corpo) || <span className="text-text-muted">{t("Empty message")}</span>}
           </p>
           <p className="mt-3 border-t border-dashed border-border pt-2 text-xs text-text-muted">
             {t("Don't want to receive these emails anymore? Unsubscribe")}
@@ -289,19 +289,19 @@ function FormEmail({
   );
 }
 
-function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
+function BranchForm({ passo: step, onMudar: onChange }: Props & { passo: PassoRamo }) {
   const t = useT();
-  const c = passo.condicao;
-  const mudar = (condicao: CondicaoDoRamo) => onMudar({ ...passo, condicao });
+  const c = step.condicao;
+  const change = (condition: CondicaoDoRamo) => onChange({ ...step, condicao: condition });
   return (
     <>
       <div className="space-y-2">
         <Label>{t("Check whether the lead...")}</Label>
         <Select
           value={c.tipo}
-          onValueChange={(tipo) => {
-            if (tipo === "abriu") mudar({ tipo, vezes: 2, dentroDeDias: c.dentroDeDias });
-            else mudar({ tipo: tipo as "clicou" | "respondeu", dentroDeDias: c.dentroDeDias });
+          onValueChange={(stepType) => {
+            if (stepType === "abriu") change({ tipo: stepType, vezes: 2, dentroDeDias: c.dentroDeDias });
+            else change({ tipo: stepType as "clicou" | "respondeu", dentroDeDias: c.dentroDeDias });
           }}
         >
           <SelectTrigger data-testid="condicao-tipo">
@@ -323,7 +323,7 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
             min={1}
             max={20}
             value={c.vezes}
-            onChange={(e) => mudar({ ...c, vezes: Number(e.target.value) })}
+            onChange={(e) => change({ ...c, vezes: Number(e.target.value) })}
             className="w-32"
           />
           <p className="text-xs text-text-muted">
@@ -339,7 +339,7 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
           min={1}
           max={30}
           value={c.dentroDeDias}
-          onChange={(e) => mudar({ ...c, dentroDeDias: Number(e.target.value) })}
+          onChange={(e) => change({ ...c, dentroDeDias: Number(e.target.value) })}
           className="w-32"
         />
         <p className="text-xs text-text-muted">
@@ -350,7 +350,7 @@ function FormRamo({ passo, onMudar }: Props & { passo: PassoRamo }) {
   );
 }
 
-function FormWhatsapp({ passo, onMudar }: Props & { passo: PassoWhatsapp }) {
+function FormWhatsapp({ passo: step, onMudar: onChange }: Props & { passo: PassoWhatsapp }) {
   const t = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   return (
@@ -367,13 +367,13 @@ function FormWhatsapp({ passo, onMudar }: Props & { passo: PassoWhatsapp }) {
           id="mensagem-wpp"
           ref={ref}
           rows={6}
-          value={passo.mensagem}
-          onChange={(e) => onMudar({ ...passo, mensagem: e.target.value })}
+          value={step.mensagem}
+          onChange={(e) => onChange({ ...step, mensagem: e.target.value })}
         />
-        <ChipsDeVariavel
-          onEscolher={(chave) =>
-            inserirNoCursor(ref.current, passo.mensagem, `{{${chave}}}`, (mensagem) =>
-              onMudar({ ...passo, mensagem }),
+        <VariableChips
+          onEscolher={(key) =>
+            insertAtCursor(ref.current, step.mensagem, `{{${key}}}`, (message) =>
+              onChange({ ...step, mensagem: message }),
             )
           }
         />
@@ -381,10 +381,10 @@ function FormWhatsapp({ passo, onMudar }: Props & { passo: PassoWhatsapp }) {
           {t("Only runs if the lead has a phone number. Without a phone number, the step is skipped and the lead continues down the path.")}
         </p>
       </div>
-      {passo.mensagem.trim() && (
+      {step.mensagem.trim() && (
         <div className="rounded-lg bg-success-bg/60 p-3">
           <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-surface px-3 py-2 text-sm shadow-xs">
-            {renderizarExemplo(passo.mensagem)}
+            {renderizarExemplo(step.mensagem)}
           </p>
         </div>
       )}

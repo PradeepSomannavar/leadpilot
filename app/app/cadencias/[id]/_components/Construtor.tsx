@@ -29,24 +29,24 @@ import { AbaConfiguracoes } from "./AbaConfiguracoes";
 import { CanvasDoFluxo } from "./CanvasDoFluxo";
 import { PainelDoPasso } from "./PainelDoPasso";
 
-type Aba = "fluxo" | "configuracoes" | "atividade";
+type Tab = "fluxo" | "configuracoes" | "atividade";
 
 export function Construtor({ id }: { id: string }) {
   const t = useT();
-  const { cadencia, salvar, carregando, mudandoStatus } = useCadencia(id);
-  const [aba, setAba] = useState<Aba>("fluxo");
-  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const { cadencia: cadence, salvar: save, carregando: loading, mudandoStatus: changingStatus } = useCadencia(id);
+  const [tab, setTab] = useState<Tab>("fluxo");
+  const [selected, setSelected] = useState<string | null>(null);
 
-  const numeros = useMemo(() => numerarPassos(cadencia?.passos ?? []), [cadencia?.passos]);
-  const erros = useMemo(
-    () => validarPassos(cadencia?.passos ?? []) as Map<string, string[]>,
-    [cadencia?.passos],
+  const stepNumbers = useMemo(() => numerarPassos(cadence?.passos ?? []), [cadence?.passos]);
+  const errors = useMemo(
+    () => validarPassos(cadence?.passos ?? []) as Map<string, string[]>,
+    [cadence?.passos],
   );
 
-  if (carregando) {
+  if (loading) {
     return <Skeleton className="m-6 h-[600px]" />;
   }
-  if (!cadencia) {
+  if (!cadence) {
     return (
       <Card className="m-6 p-8 text-center">
         <p className="text-sm text-text-muted">{t("Sequence not found.")}</p>
@@ -57,36 +57,36 @@ export function Construtor({ id }: { id: string }) {
     );
   }
 
-  const ativa = cadencia.status === "ativa";
-  // Cadência no ar não se edita pelo canvas: mudar um passo com lead no meio
-  // do caminho é decisão que o backend vai tratar (versão nova). Pausa primeiro.
-  const somenteLeitura = ativa || mudandoStatus;
-  const passoAberto = selecionado ? encontrarPasso(cadencia.passos, selecionado) : null;
-  const mudar = (patch: Partial<Cadencia>) => salvar({ ...cadencia, ...patch });
+  const active = cadence.status === "ativa";
+  // Pause a live cadence before editing it on the canvas. Changing a step while a
+  // lead is partway through requires backend handling (a new version).
+  const readOnly = active || changingStatus;
+  const openStep = selected ? encontrarPasso(cadence.passos, selected) : null;
+  const change = (patch: Partial<Cadencia>) => save({ ...cadence, ...patch });
 
-  const ativar = async () => {
-    const gerais = problemasParaAtivar(cadencia, t);
-    if (gerais.length > 0 || erros.size > 0) {
-      const primeiro = gerais[0] ?? t("Some steps have problems — they are marked in red.");
-      toast.error(primeiro);
-      if (gerais.length === 0) setAba("fluxo");
+  const activate = async () => {
+    const generalIssues = problemasParaAtivar(cadence, t);
+    if (generalIssues.length > 0 || errors.size > 0) {
+      const firstIssue = generalIssues[0] ?? t("Some steps have problems — they are marked in red.");
+      toast.error(firstIssue);
+      if (generalIssues.length === 0) setTab("fluxo");
       return;
     }
-    const salvo = await mudar({ status: "ativa" });
-    if (!salvo) return;
-    setSelecionado(null);
+    const saved = await change({ status: "ativa" });
+    if (!saved) return;
+    setSelected(null);
     toast.success(t("Sequence activated."));
   };
 
-  const abas: { id: Aba; rotulo: string }[] = [
+  const tabs: { id: Tab; rotulo: string }[] = [
     { id: "fluxo", rotulo: t("Flow") },
     { id: "configuracoes", rotulo: t("Settings") },
     { id: "atividade", rotulo: t("Enrollments and activity") },
   ];
 
   return (
-    // Altura presa à janela (menos a barra do app): só o canvas rola, e o zoom e
-    // as abas ficam sempre à vista, como no construtor da HubSpot.
+    // Match the viewport height minus the app bar. Only the canvas scrolls, so
+    // zoom controls and tabs stay visible, as in the HubSpot builder.
     <div
       className="flex h-[calc(100dvh-8rem)] min-h-[560px] flex-col overflow-hidden rounded-md border border-border"
       data-testid="construtor-cadencia"
@@ -103,48 +103,48 @@ export function Construtor({ id }: { id: string }) {
         </span>
         <input
           aria-label={t("Sequence name")}
-          value={cadencia.nome}
-          disabled={somenteLeitura}
-          onChange={(e) => mudar({ nome: e.target.value })}
+          value={cadence.nome}
+          disabled={readOnly}
+          onChange={(e) => change({ nome: e.target.value })}
           className="min-w-40 flex-1 rounded-sm bg-transparent px-1.5 py-1 text-sm font-semibold outline-hidden hover:bg-surface-elevated focus:bg-surface-elevated"
           data-testid="nome-cadencia"
         />
         <span className="text-xs text-text-muted">
           {t("The sequence is")}{" "}
-          <strong className={cn(ativa ? "text-success" : "text-text")}>
-            {ativa ? t("ACTIVE") : cadencia.status === "pausada" ? t("PAUSED") : t("INACTIVE")}
+          <strong className={cn(active ? "text-success" : "text-text")}>
+            {active ? t("ACTIVE") : cadence.status === "pausada" ? t("PAUSED") : t("INACTIVE")}
           </strong>
         </span>
-        {ativa ? (
+        {active ? (
           <Button
             size="sm"
             variant="secondary"
-            disabled={mudandoStatus}
+            disabled={changingStatus}
             onClick={async () => {
-              if (!(await mudar({ status: "pausada" }))) return;
+              if (!(await change({ status: "pausada" }))) return;
               toast(t("Sequence paused. No new email goes out until you activate it again."));
             }}
           >
             <Pause size={14} aria-hidden className="mr-1.5" /> {t("Pause")}
           </Button>
         ) : (
-          <Button size="sm" disabled={mudandoStatus} onClick={ativar} data-testid="ativar-cadencia">
+          <Button size="sm" disabled={changingStatus} onClick={activate} data-testid="ativar-cadencia">
             <Play size={14} aria-hidden className="mr-1.5" /> {t("Review and activate")}
           </Button>
         )}
       </header>
 
       <nav className="flex items-center justify-center gap-1 border-b border-border bg-surface" role="tablist">
-        {abas.map((a) => (
+        {tabs.map((a) => (
           <button
             key={a.id}
             type="button"
             role="tab"
-            aria-selected={aba === a.id}
-            onClick={() => setAba(a.id)}
+            aria-selected={tab === a.id}
+            onClick={() => setTab(a.id)}
             className={cn(
               "border-b-2 px-5 py-3 text-sm font-medium transition-colors",
-              aba === a.id
+              tab === a.id
                 ? "border-accent text-text"
                 : "border-transparent text-text-muted hover:text-text",
             )}
@@ -154,63 +154,63 @@ export function Construtor({ id }: { id: string }) {
         ))}
       </nav>
 
-      {ativa && aba !== "atividade" && (
+      {active && tab !== "atividade" && (
         <div className="border-b border-warning/30 bg-warning-bg px-4 py-2 text-center text-xs text-warning-fg">
           {t("The sequence is live. To edit the steps or settings, pause it first.")}
         </div>
       )}
 
       <div className="flex min-h-0 flex-1">
-        {aba === "fluxo" && (
+        {tab === "fluxo" && (
           <>
             <CanvasDoFluxo
-              passos={cadencia.passos}
-              configuracao={cadencia.configuracao}
-              numeros={numeros}
-              erros={erros}
-              selecionado={selecionado}
-              somenteLeitura={somenteLeitura}
-              onSelecionar={setSelecionado}
-              onAbrirConfiguracoes={() => setAba("configuracoes")}
-              onInserir={(ponto, tipo) => {
-                const novo = passoVazio(tipo);
-                mudar({ passos: inserirPasso(cadencia.passos, ponto, novo) });
-                setSelecionado(novo.id);
+              passos={cadence.passos}
+              configuracao={cadence.configuracao}
+              numeros={stepNumbers}
+              erros={errors}
+              selecionado={selected}
+              somenteLeitura={readOnly}
+              onSelecionar={setSelected}
+              onAbrirConfiguracoes={() => setTab("configuracoes")}
+              onInserir={(insertionPoint, stepType) => {
+                const newStep = passoVazio(stepType);
+                change({ passos: inserirPasso(cadence.passos, insertionPoint, newStep) });
+                setSelected(newStep.id);
               }}
-              onDuplicar={(pid) => mudar({ passos: duplicarPasso(cadencia.passos, pid) })}
+              onDuplicar={(pid) => change({ passos: duplicarPasso(cadence.passos, pid) })}
               onExcluir={(pid) => {
-                mudar({ passos: removerPasso(cadencia.passos, pid) });
-                if (selecionado === pid) setSelecionado(null);
+                change({ passos: removerPasso(cadence.passos, pid) });
+                if (selected === pid) setSelected(null);
               }}
             />
-            {passoAberto && (
+            {openStep && (
               <PainelDoPasso
-                key={passoAberto.id}
-                passo={passoAberto}
-                numero={numeros.get(passoAberto.id) ?? 0}
-                erros={erros.get(passoAberto.id) ?? []}
-                podeResponderNaMesmaConversa={haEmailAntes(cadencia.passos, passoAberto.id)}
-                somenteLeitura={somenteLeitura}
-                onMudar={(p) => mudar({ passos: atualizarPasso(cadencia.passos, p.id, p) })}
+                key={openStep.id}
+                passo={openStep}
+                numero={stepNumbers.get(openStep.id) ?? 0}
+                erros={errors.get(openStep.id) ?? []}
+                podeResponderNaMesmaConversa={haEmailAntes(cadence.passos, openStep.id)}
+                somenteLeitura={readOnly}
+                onMudar={(p) => change({ passos: atualizarPasso(cadence.passos, p.id, p) })}
                 onExcluir={() => {
-                  mudar({ passos: removerPasso(cadencia.passos, passoAberto.id) });
-                  setSelecionado(null);
+                  change({ passos: removerPasso(cadence.passos, openStep.id) });
+                  setSelected(null);
                 }}
-                onFechar={() => setSelecionado(null)}
+                onFechar={() => setSelected(null)}
               />
             )}
           </>
         )}
-        {aba === "configuracoes" && (
+        {tab === "configuracoes" && (
           <div className="flex-1">
             <AbaConfiguracoes
-              configuracao={cadencia.configuracao}
-              somenteLeitura={somenteLeitura}
-              onMudar={(configuracao) => mudar({ configuracao })}
+              configuracao={cadence.configuracao}
+              somenteLeitura={readOnly}
+              onMudar={(settings) => change({ configuracao: settings })}
             />
           </div>
         )}
-        {aba === "atividade" && <Atividade id={id} ativa={ativa} />}
+        {tab === "atividade" && <Atividade id={id} ativa={active} />}
       </div>
     </div>
   );

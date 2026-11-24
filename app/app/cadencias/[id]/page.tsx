@@ -15,7 +15,7 @@ export default async function CadenciaPage({ params }: { params: Promise<{ id: s
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  // Montar cadência é decisão de quem gere a prospecção, como os follow-ups.
+  // Building a cadence is a decision for whoever manages prospecting, like the follow-ups.
   if (ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) redirect("/403");
 
   if (!(await cadenciasLigadas(createAdminClient(), activeOrg.orgId))) notFound();

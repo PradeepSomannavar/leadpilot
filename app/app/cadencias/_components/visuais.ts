@@ -13,7 +13,7 @@ export interface VisualDoPasso {
   rotulo: string;
   descricao: string;
   icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
-  /** Faixa do cabeçalho do card — a cor é o que diferencia o tipo de relance. */
+  /** Card header band — the color is what tells the type apart at a glance. */
   cabecalho: string;
   chip: string;
 }
@@ -58,25 +58,25 @@ export const VISUAL_DO_PASSO: Record<TipoDePasso, VisualDoPasso> = {
 
 export const ORDEM_DOS_TIPOS: TipoDePasso[] = ["email", "espera", "ramo", "tarefa"];
 
-type T = (texto: string) => string;
+type T = (text: string) => string;
 
-export function plural(n: number, um: string, varios: string): string {
-  return n === 1 ? um : varios;
+export function plural(n: number, singular: string, multiple: string): string {
+  return n === 1 ? singular : multiple;
 }
 
 export function descreverCondicao(c: CondicaoDoRamo, t: T): string {
-  const prazo = `${t("within")} ${c.dentroDeDias} ${t(plural(c.dentroDeDias, "dia", "dias"))}`;
+  const deadline = `${t("within")} ${c.dentroDeDias} ${t(plural(c.dentroDeDias, "dia", "dias"))}`;
   switch (c.tipo) {
     case "abriu":
-      return `${t("Opened the previous email")} ${c.vezes}+ ${t(plural(c.vezes, "vez", "vezes"))} ${prazo}`;
+      return `${t("Opened the previous email")} ${c.vezes}+ ${t(plural(c.vezes, "vez", "vezes"))} ${deadline}`;
     case "clicou":
-      return `${t("Clicked a link in the previous email")} ${prazo}`;
+      return `${t("Clicked a link in the previous email")} ${deadline}`;
     case "respondeu":
-      return `${t("Replied to the email")} ${prazo}`;
+      return `${t("Replied to the email")} ${deadline}`;
   }
 }
 
-/** A linha de resumo que aparece dentro do card. */
+/** The summary line that appears inside the card. */
 export function resumirPasso(p: Passo, t: T): string {
   switch (p.tipo) {
     case "email":
