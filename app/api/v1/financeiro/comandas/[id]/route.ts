@@ -1,4 +1,4 @@
-/** Uma comanda: ler, dar desconto, cancelar. */
+/** One tab: read, give a discount, cancel. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -18,8 +18,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe.
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const authz = await requireRole("viewer", { requestId, resource: "financeiro" });
@@ -29,7 +29,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sales")
-    // Literal único — ver a nota em `comandas/route.ts`.
+    // Single literal — see the note in `comandas/route.ts`.
     .select(
       "id, number, status, contact_id, attendant_user_id, appointment_id, discount_cents, total_cents, currency, payment_method_id, notes, finalized_at, cancelled_at, cancel_reason, reversed_at, reverse_reason, created_at, sale_items(id, description, quantity, unit_price_cents, discount_cents, total_cents, commission_percent, attendant_user_id, event_type_id, created_at)",
     )
@@ -39,15 +39,15 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!data) return fail("not_found", "Tab not found.", 404, { requestId });
 
-  const itens = (data.sale_items ?? []) as Array<{ total_cents: number }>;
-  const soma = itens.reduce((acc, i) => acc + Number(i.total_cents), 0);
+  const items = (data.sale_items ?? []) as Array<{ total_cents: number }>;
+  const sum = items.reduce((acc, i) => acc + Number(i.total_cents), 0);
   return ok(
     {
       ...data,
-      items_total_cents: soma,
+      items_total_cents: sum,
       total_cents:
         data.status === "open"
-          ? Math.max(soma - Number(data.discount_cents ?? 0), 0)
+          ? Math.max(sum - Number(data.discount_cents ?? 0), 0)
           : data.total_cents,
     },
     { requestId },
@@ -56,8 +56,8 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
 export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe.
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -66,9 +66,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = alterarComandaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsed = alterarComandaSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -76,17 +76,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  const { data: atual } = await supabase
+  const { data: current } = await supabase
     .from("sales")
     .select("id, status, number")
     .eq("id", id)
     .maybeSingle();
-  if (!atual) return fail("not_found", "Tab not found.", 404, { requestId });
+  if (!current) return fail("not_found", "Tab not found.", 404, { requestId });
 
-  if (atual.status !== "open") {
+  if (current.status !== "open") {
     return fail(
       "conflict",
-      atual.status === "finalized"
+      current.status === "finalized"
         ? "Tab already closed. To undo it, use the reversal."
         : "A canceled tab can't be changed.",
       409,
@@ -94,31 +94,31 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   }
 
-  const mudanca: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (lido.data.discount_cents !== undefined) mudanca.discount_cents = lido.data.discount_cents;
-  if (lido.data.notes !== undefined) mudanca.notes = lido.data.notes;
-  if (lido.data.cancel) {
-    mudanca.status = "cancelled";
-    mudanca.cancelled_at = new Date().toISOString();
+  const change: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (parsed.data.discount_cents !== undefined) change.discount_cents = parsed.data.discount_cents;
+  if (parsed.data.notes !== undefined) change.notes = parsed.data.notes;
+  if (parsed.data.cancel) {
+    change.status = "cancelled";
+    change.cancelled_at = new Date().toISOString();
   }
 
-  const { error } = await supabase.from("sales").update(mudanca).eq("id", id);
+  const { error } = await supabase.from("sales").update(change).eq("id", id);
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  // ⚠️ NUNCA espalhe o corpo lido aqui. `lib/audit` grava `metadata` CRU em
-  // `api_audit_log`, sem sanitizador, com retenção de anos — e a cascata de …
+  // ⚠️ NEVER spread the parsed body here. `lib/audit` writes `metadata` RAW into
+  // `api_audit_log`, with no sanitizer, with years of retention — and the cascade of …
   await audit({
-    action: lido.data.cancel ? "comanda.cancelada" : "comanda.alterada",
+    action: parsed.data.cancel ? "comanda.cancelada" : "comanda.alterada",
     resourceType: "sale",
     resourceId: id,
     requestId,
     metadata: {
-      number: atual.number,
-      alterou_notes: lido.data.notes !== undefined,
-      discount_cents: lido.data.discount_cents ?? null,
-      cancelada: lido.data.cancel === true,
+      number: current.number,
+      alterou_notes: parsed.data.notes !== undefined,
+      discount_cents: parsed.data.discount_cents ?? null,
+      cancelada: parsed.data.cancel === true,
     },
   });
 
-  return ok({ id, status: lido.data.cancel ? "cancelled" : "open" }, { requestId });
+  return ok({ id, status: parsed.data.cancel ? "cancelled" : "open" }, { requestId });
 }

@@ -1,4 +1,4 @@
-/** FATURAR EM LOTE os atendimentos que ficaram sem comanda. */
+/** BILL IN BATCH the appointments that were left without a tab. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -17,18 +17,18 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Teto do lote. Acima disso a requisição estoura antes de terminar. */
-const TETO_DO_LOTE = 50;
+/** Batch ceiling. Above that the request times out before finishing. */
+const BATCH_CEILING = 50;
 
-const corpoSchema = z.object({
-  appointment_ids: z.array(z.string().uuid()).min(1).max(TETO_DO_LOTE),
+const bodySchema = z.object({
+  appointment_ids: z.array(z.string().uuid()).min(1).max(BATCH_CEILING),
   payment_method_id: z.string().uuid(),
 });
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe.
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -37,9 +37,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -47,80 +47,80 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   const org = authz.org.orgId;
 
-  const { data: agendamentos, error } = await supabase
+  const { data: appointments, error } = await supabase
     .from("calendar_appointments")
     .select(
       "id, title, contact_id, event_type_id, owner_user_id, status, calendar_event_types(name, default_price_cents)",
     )
-    .in("id", lido.data.appointment_ids)
+    .in("id", parsed.data.appointment_ids)
     .in("status", ["confirmed", "completed"]);
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  let faturados = 0;
-  const pulados: Record<string, number> = {};
-  const pular = (motivo: string) => {
-    pulados[motivo] = (pulados[motivo] ?? 0) + 1;
+  let billed = 0;
+  const skipped: Record<string, number> = {};
+  const skip = (motivo: string) => {
+    skipped[motivo] = (skipped[motivo] ?? 0) + 1;
   };
-  const numeros: number[] = [];
+  const numbers: number[] = [];
 
-  // A MOEDA VEM DA ORGANIZAÇÃO, lida UMA vez para o lote inteiro — cada linha
-  // nasce na mesma unidade que a organização declarou.
-  const moeda = await moedaDaOrganizacao(supabase, org);
+  // THE CURRENCY COMES FROM THE ORGANIZATION, read ONCE for the whole batch — every row
+  // is born in the same unit the organization declared.
+  const currency = await moedaDaOrganizacao(supabase, org);
 
-  for (const ag of agendamentos ?? []) {
-    const tipo = Array.isArray(ag.calendar_event_types)
+  for (const ag of appointments ?? []) {
+    const eventType = Array.isArray(ag.calendar_event_types)
       ? ag.calendar_event_types[0]
       : ag.calendar_event_types;
-    const preco = tipo?.default_price_cents ?? null;
+    const price = eventType?.default_price_cents ?? null;
 
-    if (preco === null) {
-      // O tipo não diz quanto custa. Inventar um número aqui é o pior desfecho
-      // possível: ninguém confere o que já foi cobrado.
-      pular("sem_preco");
+    if (price === null) {
+      // The type doesn't say how much it costs. Inventing a number here is the worst possible
+      // outcome: nobody checks what has already been charged.
+      skip("sem_preco");
       continue;
     }
 
-    // 1. a comanda. O índice único da 0243 garante uma por atendimento mesmo com
-    // dois lotes simultâneos; aqui o conflito vira "já faturado", não erro.
-    const { data: numero } = await supabase.rpc("fn_proximo_numero_de_comanda", { p_org: org });
-    const { data: comanda, error: erroComanda } = await supabase
+    // 1. the tab. The unique index from 0243 guarantees one per appointment even with
+    // two simultaneous batches; here the conflict becomes "already billed", not an error.
+    const { data: number } = await supabase.rpc("fn_proximo_numero_de_comanda", { p_org: org });
+    const { data: tab, error: tabError } = await supabase
       .from("sales")
       .insert({
         organization_id: org,
-        number: numero as number,
+        number: number as number,
         contact_id: ag.contact_id,
         appointment_id: ag.id,
         attendant_user_id: authz.user.id,
         created_by_user_id: authz.user.id,
-        currency: moeda,
+        currency: currency,
       })
       .select("id, number")
       .single();
 
-    if (erroComanda) {
-      if (erroComanda.code === "23505") pular("ja_faturado");
+    if (tabError) {
+      if (tabError.code === "23505") skip("ja_faturado");
       else {
-        pular("erro_ao_abrir");
+        skip("erro_ao_abrir");
         logger.error("[faturar-lote] abrir comanda falhou", {
           appointment_id: ag.id,
-          error: erroComanda.message,
+          error: tabError.message,
           requestId,
         });
       }
       continue;
     }
 
-    // 2. o item, com o preço do catálogo e a descrição congelada. Atendente e
-    // percentual entram aqui:
-    const { error: erroItem } = await supabase.from("sale_items").insert({
+    // 2. the item, with the catalog price and the frozen description. Attendant and
+    // percentage go in here:
+    const { error: itemError } = await supabase.from("sale_items").insert({
       organization_id: org,
-      sale_id: comanda.id,
+      sale_id: tab.id,
       event_type_id: ag.event_type_id,
-      description: tipo?.name ?? ag.title,
+      description: eventType?.name ?? ag.title,
       quantity: 1,
-      unit_price_cents: preco,
-      total_cents: preco,
+      unit_price_cents: price,
+      total_cents: price,
       attendant_user_id: ag.owner_user_id,
       commission_percent: await percentualDoItem(supabase, org, {
         attendantUserId: ag.owner_user_id,
@@ -128,59 +128,59 @@ export async function POST(req: NextRequest): Promise<Response> {
       }),
     });
 
-    if (erroItem) {
-      // A comanda fica ABERTA, e é o desfecho certo: ela aparece na lista do
-      // balcão para alguém terminar à mão.
-      pular("erro_no_item");
+    if (itemError) {
+      // The tab stays OPEN, and that's the right outcome: it shows up in the counter
+      // list for someone to finish by hand.
+      skip("erro_no_item");
       logger.error("[faturar-lote] item falhou", {
-        sale_id: comanda.id,
-        error: erroItem.message,
+        sale_id: tab.id,
+        error: itemError.message,
         requestId,
       });
       continue;
     }
 
-    // 3. a finalização — as seis coisas numa transação, no banco.
-    const { error: erroFinal } = await supabase.rpc("fn_finalizar_comanda", {
+    // 3. the closing — the six things in one transaction, in the database.
+    const { error: finalError } = await supabase.rpc("fn_finalizar_comanda", {
       p_org: org,
-      p_sale: comanda.id,
-      p_payment_method: lido.data.payment_method_id,
+      p_sale: tab.id,
+      p_payment_method: parsed.data.payment_method_id,
       p_loyalty_points: 0,
     });
 
-    if (erroFinal) {
-      pular(
-        erroFinal.message.includes("forma_sem_conta")
+    if (finalError) {
+      skip(
+        finalError.message.includes("forma_sem_conta")
           ? "forma_sem_conta"
-          : erroFinal.message.includes("forma_de_pagamento_invalida")
+          : finalError.message.includes("forma_de_pagamento_invalida")
             ? "forma_invalida"
             : "erro_ao_finalizar",
       );
       logger.error("[faturar-lote] finalizar falhou", {
-        sale_id: comanda.id,
-        error: erroFinal.message,
+        sale_id: tab.id,
+        error: finalError.message,
         requestId,
       });
       continue;
     }
 
-    faturados += 1;
-    numeros.push(comanda.number as number);
+    billed += 1;
+    numbers.push(tab.number as number);
   }
 
-  if (faturados > 0) {
+  if (billed > 0) {
     await audit({
       action: "comanda.faturada_em_lote",
       resourceType: "sale",
       requestId,
       metadata: {
-        faturados,
-        pulados,
-        numeros,
-        payment_method_id: lido.data.payment_method_id,
+        faturados: billed,
+        pulados: skipped,
+        numeros: numbers,
+        payment_method_id: parsed.data.payment_method_id,
       },
     });
   }
 
-  return ok({ faturados, pulados, numeros }, { requestId });
+  return ok({ faturados: billed, pulados: skipped, numeros: numbers }, { requestId });
 }

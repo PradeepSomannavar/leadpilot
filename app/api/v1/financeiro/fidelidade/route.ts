@@ -1,4 +1,4 @@
-/** A FIDELIDADE — saldo e extrato de um cliente. */
+/** LOYALTY — a customer's balance and statement. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -14,13 +14,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const LIMITE_DO_EXTRATO = 100;
+const STATEMENT_LIMIT = 100;
 
-const movimentoSchema = z.object({
+const movementSchema = z.object({
   contact_id: z.string().uuid(),
   /**
-   * Assinado: ganhar é positivo, resgatar é negativo. Zero é recusado porque um
-   * movimento que não move nada só polui o extrato que explica o saldo.
+   * Signed: earning is positive, redeeming is negative. Zero is refused because a
+   * movement that moves nothing only pollutes the statement that explains the balance.
    */
   points: z.number().int().min(-100_000).max(100_000).refine((v) => v !== 0, {
     message: "The movement must add or subtract some points.",
@@ -30,8 +30,8 @@ const movimentoSchema = z.object({
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 — `loyalty_ledger` é tabela do módulo `financeiro`: sem ele instalado a
-  // rota não existe (404), mesmo molde das rotas de comandas.
+  // #1907 — `loyalty_ledger` is a table of the `financeiro` module: without it installed the
+  // route doesn't exist (404), same shape as the tab routes.
   if (!(await moduloLigado(createAdminClient(), "financeiro"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
@@ -45,27 +45,27 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  const { data: saldo, error: erroSaldo } = await supabase.rpc("fn_saldo_de_fidelidade", {
+  const { data: balance, error: balanceError } = await supabase.rpc("fn_saldo_de_fidelidade", {
     p_org: authz.org.orgId,
     p_contact: contactId,
   });
-  if (erroSaldo) return fail("internal_error", erroSaldo.message, 500, { requestId });
+  if (balanceError) return fail("internal_error", balanceError.message, 500, { requestId });
 
-  const { data: extrato, error } = await supabase
+  const { data: statement, error } = await supabase
     .from("loyalty_ledger")
     .select("id, points, reason, sale_id, created_at")
     .eq("contact_id", contactId)
     .order("created_at", { ascending: false })
-    .limit(LIMITE_DO_EXTRATO);
+    .limit(STATEMENT_LIMIT);
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok({ contact_id: contactId, saldo: saldo ?? 0, extrato: extrato ?? [] }, { requestId });
+  return ok({ contact_id: contactId, saldo: balance ?? 0, extrato: statement ?? [] }, { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 — `loyalty_ledger` é tabela do módulo `financeiro`: sem ele instalado a
-  // rota não existe (404), mesmo molde das rotas de comandas.
+  // #1907 — `loyalty_ledger` is a table of the `financeiro` module: without it installed the
+  // route doesn't exist (404), same shape as the tab routes.
   if (!(await moduloLigado(createAdminClient(), "financeiro"))) {
     return fail("not_found", "Not found", 404, { requestId });
   }
@@ -75,9 +75,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = movimentoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsed = movementSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -87,9 +87,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     .from("loyalty_ledger")
     .insert({
       organization_id: authz.org.orgId,
-      contact_id: lido.data.contact_id,
-      points: lido.data.points,
-      reason: lido.data.reason,
+      contact_id: parsed.data.contact_id,
+      points: parsed.data.points,
+      reason: parsed.data.reason,
       created_by_user_id: authz.user.id,
     })
     .select("id, points, reason, created_at")
@@ -102,17 +102,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  // ⚠️ O MOTIVO NÃO ENTRA NO AUDIT, e aqui a linha é ainda mais direta que no
-  // estorno:
+  // ⚠️ THE REASON DOES NOT GO INTO THE AUDIT, and here the line is even more direct than in
+  // the reversal:
   await audit({
-    action: lido.data.points > 0 ? "fidelidade.ponto_dado" : "fidelidade.ponto_resgatado",
+    action: parsed.data.points > 0 ? "fidelidade.ponto_dado" : "fidelidade.ponto_resgatado",
     resourceType: "contact",
-    resourceId: lido.data.contact_id,
+    resourceId: parsed.data.contact_id,
     requestId,
     metadata: {
-      points: lido.data.points,
+      points: parsed.data.points,
       motivo_informado: true,
-      motivo_chars: lido.data.reason.length,
+      motivo_chars: parsed.data.reason.length,
     },
   });
 
