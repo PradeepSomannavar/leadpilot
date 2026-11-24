@@ -8,39 +8,39 @@ import { PAPEL_MINIMO_DA_LISTA } from "@/lib/agenda/lista-de-pessoas";
 import { ROLE_RANK } from "@/lib/auth/types";
 
 vi.mock("@/hooks/i18n/useT", () => {
-  const traduzir = (texto: string) => texto;
-  return { useT: () => Object.assign(traduzir, { t: traduzir }) };
+  const translate = (text: string) => text;
+  return { useT: () => Object.assign(translate, { t: translate }) };
 });
 
 afterEach(cleanup);
 
 const ANA: Pessoa = { id: "ana", nome: "Ana Prado", trilha: 1 };
 const BRUNO: Pessoa = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
-const EQUIPE = [ANA, BRUNO];
+const TEAM = [ANA, BRUNO];
 
-describe("FiltroDePessoas — 'todos' é o padrão", () => {
-  it("nasce em 'todos': nenhum botão pressionado e nenhum 'Todos' para voltar", () => {
-    render(<FiltroDePessoas pessoas={EQUIPE} isolada={null} onIsolar={vi.fn()} />);
+describe("FiltroDePessoas — 'All' is the default", () => {
+  it("starts on 'All' without a pressed button or an 'All' button to return to it", () => {
+    render(<FiltroDePessoas pessoas={TEAM} isolada={null} onIsolar={vi.fn()} />);
 
     expect(screen.getByTestId("filtro-de-pessoas").getAttribute("data-isolada")).toBe("todos");
     expect(screen.getByTestId("botao-pessoa-ana").getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByTestId("botao-pessoa-bruno").getAttribute("aria-pressed")).toBe("false");
-    // Só faz sentido oferecer "Todos" quando há alguém isolado.
+    // Offer "All" only when a staff member is selected.
     expect(screen.queryByTestId("botao-todos")).toBeNull();
   });
 
-  it("clicar numa pessoa pede ISOLAR aquela pessoa", async () => {
+  it("selects a staff member when their button is clicked", async () => {
     const onIsolar = vi.fn();
-    render(<FiltroDePessoas pessoas={EQUIPE} isolada={null} onIsolar={onIsolar} />);
+    render(<FiltroDePessoas pessoas={TEAM} isolada={null} onIsolar={onIsolar} />);
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
 
     expect(onIsolar).toHaveBeenCalledWith("ana");
   });
 
-  it("com uma pessoa isolada, ela aparece pressionada e 'Todos' volta à lista cheia", async () => {
+  it("marks the selected person's button as pressed and restores the full list with 'All'", async () => {
     const onIsolar = vi.fn();
-    render(<FiltroDePessoas pessoas={EQUIPE} isolada={ANA.id} onIsolar={onIsolar} />);
+    render(<FiltroDePessoas pessoas={TEAM} isolada={ANA.id} onIsolar={onIsolar} />);
 
     expect(screen.getByTestId("filtro-de-pessoas").getAttribute("data-isolada")).toBe("ana");
     expect(screen.getByTestId("botao-pessoa-ana").getAttribute("aria-pressed")).toBe("true");
@@ -50,27 +50,27 @@ describe("FiltroDePessoas — 'todos' é o padrão", () => {
     expect(onIsolar).toHaveBeenCalledWith(null);
   });
 
-  it("clicar de novo na pessoa isolada também volta para 'todos'", async () => {
+  it("also returns to 'All' when the selected person is clicked again", async () => {
     const onIsolar = vi.fn();
-    render(<FiltroDePessoas pessoas={EQUIPE} isolada={ANA.id} onIsolar={onIsolar} />);
+    render(<FiltroDePessoas pessoas={TEAM} isolada={ANA.id} onIsolar={onIsolar} />);
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
     expect(onIsolar).toHaveBeenCalledWith(null);
   });
 });
 
-describe("FiltroDePessoas — quando a opção NÃO deve existir", () => {
-  it("lista vazia (o 403 de /api/v1/agenda/pessoas): nenhum filtro na tela", () => {
+describe("FiltroDePessoas — when the filter is hidden", () => {
+  it("hides the filter on an empty list (a 403 from /api/v1/agenda/pessoas)", () => {
     render(<FiltroDePessoas pessoas={[]} isolada={null} onIsolar={vi.fn()} />);
     expect(screen.queryByTestId("filtro-de-pessoas")).toBeNull();
   });
 
-  it("equipe de uma pessoa: filtrar não é escolher — o componente não desenha", () => {
+  it("hides the filter for a team of one because there is nothing to choose between", () => {
     render(<FiltroDePessoas pessoas={[ANA]} isolada={null} onIsolar={vi.fn()} />);
     expect(screen.queryByTestId("filtro-de-pessoas")).toBeNull();
   });
 
-  it("viewer está ABAIXO do piso da lista: o 403 é o que esconde a opção", () => {
+  it("hides the filter when the staff endpoint returns 403 for a viewer", () => {
     expect(ROLE_RANK.viewer).toBeLessThan(ROLE_RANK[PAPEL_MINIMO_DA_LISTA]);
     expect(PAPEL_MINIMO_DA_LISTA).toBe("agent");
   });

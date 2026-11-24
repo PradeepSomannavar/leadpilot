@@ -8,31 +8,31 @@ import { useRouter } from "next/navigation";
 
 import { GoogleLogo } from "@/lib/ui/icons";
 
-/** O cartão da agenda conectada — e o caso que importa é o de quem NÃO tem. */
+/** Google Calendar connection card, including the case where no calendar is connected. */
 export function CartaoDaConexaoGoogle({
-  configurado,
-  falta,
-  contaConectada,
-  enderecoDeRetorno,
-  linkDeConfiguracao,
+  configurado: configured,
+  falta: missingSettings,
+  contaConectada: connectedAccount,
+  enderecoDeRetorno: redirectUri,
+  linkDeConfiguracao: settingsLink,
 }: {
   configurado: boolean;
   /**
-   * Para onde mandar quem PODE resolver — a tela do app OAuth no admin da
-   * plataforma. Só vem preenchido para quem administra a INSTALAÇÃO:
+   * Link to the OAuth app screen in the platform admin area for those who can
+   * fix the configuration. Provided only to installation administrators.
    */
   linkDeConfiguracao?: string;
-  /** O que falta, PELO NOME — para a tela dizer em vez de só esconder o botão. */
+  /** Names of the missing settings, so the screen can explain why the button is hidden. */
   falta: string[];
   contaConectada?: string | null;
-  /** O endereço EXATO que o Google exige registrado. Ver o bloco no JSX. */
+  /** The exact redirect URI Google requires. See the JSX block below. */
   enderecoDeRetorno?: string;
 }) {
   const t = useT();
   const router = useRouter();
-  const [desconectando, setDesconectando] = React.useState(false);
+  const [disconnecting, setDisconnecting] = React.useState(false);
 
-  if (!configurado) {
+  if (!configured) {
     return (
       <div
         data-testid="google-nao-configurado"
@@ -40,26 +40,25 @@ export function CartaoDaConexaoGoogle({
       >
         <p className="text-sm font-medium text-text">{t("Syncing with Google isn't available yet")}</p>
         {/*
-          DUAS FRASES, porque são duas pessoas.
-          
-          Quem administra a instalação PODE resolver, e para essa pessoa nomear
-          variáveis de ambiente é pior que inútil: elas não são mais o caminho —
-          a credencial se cadastra pela tela desde a migration 0201. Para quem
-          não administra, o texto continua o de antes: dizer o que falta sem
-          oferecer uma porta que dá em `notFound()`.
+          Two messages for two different audiences.
+
+          Installation administrators can fix this. Listing environment
+          variables would mislead them: credentials have been registered
+          through the UI since migration 0201. For other users, keep explaining
+          what is missing without linking to a screen that calls `notFound()`.
         */}
-        {linkDeConfiguracao ? (
+        {settingsLink ? (
           <p className="mt-1 text-xs leading-4 text-text-muted">
             {t("This installation's Google app still needs to be registered. It takes a minute and you can do it right here.")}
           </p>
         ) : (
           <p className="mt-1 text-xs leading-4 text-text-muted">
             {t("This installation doesn't have Google credentials set up — this isn't anything you did. Whoever installed the system needs to configure")}
-            {falta.length > 0 ? (
+            {missingSettings.length > 0 ? (
               <>
                 {" "}
                 <span data-testid="o-que-falta" className="font-mono text-[11px]">
-                  {falta.join(` ${t("and")} `)}
+                  {missingSettings.join(` ${t("and")} `)}
                 </span>
               </>
             ) : (
@@ -67,30 +66,30 @@ export function CartaoDaConexaoGoogle({
             )}
           </p>
         )}
-        {linkDeConfiguracao ? (
+        {settingsLink ? (
           <a
-            href={linkDeConfiguracao}
+            href={settingsLink}
             data-testid="ir-configurar-google"
             className="mt-2 inline-block text-xs font-medium text-accent underline underline-offset-2 hover:text-accent-strong"
           >
             {t("Register your Google credentials")}
           </a>
         ) : null}
-        {enderecoDeRetorno ? (
+        {redirectUri ? (
           <p className="mt-2 text-xs leading-4 text-text-muted">
-            {/* ⚠️ ESTE BLOCO EXISTE PORQUE A AUSÊNCIA DELE JÁ CUSTOU UMA SESSÃO.
-                O Google compara o endereço de retorno BYTE A BYTE, e recusa com
-                `redirect_uri_mismatch` — um erro que aponta para o Google e não
-                para a divergência. Quem cria a credencial no console registra o
-                endereço do app (`http://.../`) e não o da ROTA, porque nada no
-                produto dizia qual é. Agora diz, e dá para copiar. */}
+            {/* ⚠️ Omitting this block has already cost a troubleshooting session.
+                Google compares the redirect URI byte for byte and returns
+                `redirect_uri_mismatch`, which points attention at Google rather
+                than the differing address. With no guidance, administrators entered
+                the app address (`http://.../`) instead of the route. The exact URI
+                is now visible and can be copied. */}
             {t("And, in the Google console, register this redirect address —")}{" "}
             <span className="font-medium">{t("exactly like this")}</span>:{" "}
             <code
               data-testid="endereco-de-retorno"
               className="select-all break-all font-mono text-[11px] text-text"
             >
-              {enderecoDeRetorno}
+              {redirectUri}
             </code>
           </p>
         ) : null}
@@ -101,7 +100,7 @@ export function CartaoDaConexaoGoogle({
     );
   }
 
-  if (contaConectada) {
+  if (connectedAccount) {
     return (
       <div
         data-testid="google-conectado"
@@ -110,27 +109,27 @@ export function CartaoDaConexaoGoogle({
         <GoogleLogo size={16} weight="bold" className="shrink-0 text-text-muted" aria-hidden />
         <p className="min-w-0 flex-1 truncate text-sm">
           <span className="text-text-muted">{t("Calendar connected:")} </span>
-          <span className="font-medium">{contaConectada}</span>
+          <span className="font-medium">{connectedAccount}</span>
         </p>
         <a href="/app/settings/tenant/agenda" className="text-xs underline">{t("Configure your calendars")}</a>
         <Button
           variant="outline"
           size="sm"
           data-testid="desconectar-google"
-          disabled={desconectando}
+          disabled={disconnecting}
           onClick={() => {
-            setDesconectando(true);
+            setDisconnecting(true);
             void fetch("/api/v1/agenda/google/desconectar", { method: "DELETE" })
               .then(async (r) => {
                 if (!r.ok) throw new Error(await r.text());
-                // `refresh` e não estado local: quem sabe se a conexão saiu é o
-                // servidor.
+                // Use `refresh`, not local state: the server knows whether
+                // the connection has been removed.
                 router.refresh();
               })
-              .catch(() => setDesconectando(false));
+              .catch(() => setDisconnecting(false));
           }}
         >
-          {desconectando ? t("Disconnecting…") : t("Disconnect")}
+          {disconnecting ? t("Disconnecting…") : t("Disconnect")}
         </Button>
       </div>
     );
