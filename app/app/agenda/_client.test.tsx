@@ -6,16 +6,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { AgendaClient } from "@/app/app/agenda/_client";
 import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   pessoas: [] as Array<{ id: string; nome: string; trilha: number }>,
-  /** Argumento de cada render de `useHorariosLivres` — `null` = painel fechado. */
+  /** Argument passed to `useHorariosLivres` on each render; `null` means the panel is closed. */
   consultas: [] as Array<Record<string, unknown> | null>,
-  marcar: null as null | ((corpo: Record<string, unknown>) => void),
+  marcar: null as null | ((body: Record<string, unknown>) => void),
 }));
 
 beforeAll(() => {
-  // A tela pergunta a largura num efeito; sem `matchMedia` o render morre com
-  // "window.matchMedia is not a function", que não é o que este teste mede.
+  // The screen checks the width in an effect. Without `matchMedia`, rendering
+  // fails with "window.matchMedia is not a function" before the test can run.
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({
@@ -32,8 +32,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  estado.consultas = [];
-  estado.pessoas = [];
+  state.consultas = [];
+  state.pessoas = [];
 });
 
 afterEach(cleanup);
@@ -51,15 +51,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/app/agenda",
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
-// `EntradaDaAgenda` pergunta a permissão de rota ao provider; sem ele o render
-// inteiro morre em "must be used inside <AuthProvider>", que não é o que se mede.
+// `EntradaDaAgenda` asks the provider about route permissions. Without it, the
+// whole render fails with "must be used inside <AuthProvider>".
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useAuth: () => ({ user: { id: "u-eu" }, activeOrg: { id: "o1", role: "agent" } }),
-  // O painel abre com o campo de cliente, e `NewContactDialog` lê o país da org.
+  // The panel opens with the customer field, and `NewContactDialog` reads the organization's country.
   useActiveOrg: () => ({ id: "o1", role: "agent", country: "BR" }),
 }));
 
@@ -69,18 +69,18 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
 });
 
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
-  // `undefined` = o hook ainda não trouxe nada, e a tela cai na PRIMEIRA pintura
-  // do servidor (`agendamentosIniciais`) — que é o caminho que este teste mede.
+  // `undefined` means the hook has not returned data yet. The screen falls
+  // back to the first server render (`agendamentosIniciais`), as tested here.
   useAgendamentos: () => ({ data: undefined, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
-  usePessoasDaAgenda: () => ({ data: estado.pessoas, isError: false, isLoading: false }),
+  usePessoasDaAgenda: () => ({ data: state.pessoas, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: (filtro: Record<string, unknown> | null) => {
-    estado.consultas.push(filtro);
+  useHorariosLivres: (filter: Record<string, unknown> | null) => {
+    state.consultas.push(filter);
     return {
       data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
       isError: false,
@@ -91,8 +91,8 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   useMarcarAgendamento: () => ({
-    mutateAsync: async (corpo: Record<string, unknown>) => {
-      estado.marcar?.(corpo);
+    mutateAsync: async (body: Record<string, unknown>) => {
+      state.marcar?.(body);
       return { data: { id: "novo" } };
     },
     isPending: false,
@@ -115,11 +115,11 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-/** Stub do painel: imprime a pessoa resolvida e oferece o confirmar. */
+/** Panel stub: displays the resolved calendar owner and provides a confirm button. */
 vi.mock("@/components/agenda/PainelDeMarcacao", () => ({
   PainelDeMarcacao: (props: {
     responsavel: Pessoa;
-    onConfirmar?: (instante: string, duracao: number) => Promise<unknown>;
+    onConfirmar?: (timestamp: string, duration: number) => Promise<unknown>;
   }) => (
     <div data-testid="painel-stub">
       <span data-testid="painel-responsavel">{props.responsavel.nome}</span>
@@ -139,20 +139,20 @@ vi.mock("@/components/agenda/PainelDeMarcacao", () => ({
 const ANA: Pessoa = { id: "ana", nome: "Ana Prado", trilha: 1 };
 const BRUNO: Pessoa = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
 
-const TIPOS = [
+const EVENT_TYPES = [
   {
     id: "tipo-1",
     nome: "Consultation",
     duracaoMin: 30,
-    // O dono do tipo é o Bruno: sem isolamento, é ele que o painel mostra e é
-    // na agenda dele que o POST cai (o comportamento de antes).
+    // Bruno owns this event type. Without a filter, the panel shows him and
+    // the POST books on his calendar, as before.
     donoId: BRUNO.id,
     localKind: null,
     localDetalhes: null,
   },
 ];
 
-const AGENDAMENTOS: Agendamento[] = [
+const APPOINTMENTS: Agendamento[] = [
   {
     id: "a1",
     titulo: "Retorno — Ana",
@@ -173,21 +173,21 @@ const AGENDAMENTOS: Agendamento[] = [
   },
 ];
 
-function montar({
-  pessoas = [ANA, BRUNO],
-  agendamentos = AGENDAMENTOS,
-  podeMarcar = true,
+function renderCalendar({
+  pessoas: people = [ANA, BRUNO],
+  agendamentos: appointments = APPOINTMENTS,
+  podeMarcar: canBook = true,
 }: {
   pessoas?: Pessoa[];
   agendamentos?: Agendamento[];
   podeMarcar?: boolean;
 } = {}) {
-  estado.pessoas = pessoas.map((p) => ({ id: p.id, nome: p.nome, trilha: p.trilha }));
-  const cliente = new QueryClient({
+  state.pessoas = people.map((p) => ({ id: p.id, nome: p.nome, trilha: p.trilha }));
+  const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={queryClient}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
@@ -195,25 +195,25 @@ function montar({
         usuarioId="u-eu"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        tiposIniciais={TIPOS}
-        agendamentosIniciais={agendamentos}
-        podeMarcar={podeMarcar}
+        tiposIniciais={EVENT_TYPES}
+        agendamentosIniciais={appointments}
+        podeMarcar={canBook}
       />
     </QueryClientProvider>,
   );
 }
 
-describe("Agenda por profissional — a lista filtrada", () => {
-  it("nasce em 'todos': os compromissos dos dois profissionais aparecem", () => {
-    montar();
+describe("Calendar by staff member — filtered list", () => {
+  it("starts on 'All' and shows appointments for both staff members", () => {
+    renderCalendar();
 
     expect(screen.getByTestId("filtro-de-pessoas").getAttribute("data-isolada")).toBe("todos");
     expect(screen.getByTestId("agendamento-a1")).toBeTruthy();
     expect(screen.getByTestId("agendamento-b1")).toBeTruthy();
   });
 
-  it("escolher a Ana mostra só os compromissos dela", async () => {
-    montar();
+  it("shows only Ana's appointments when she is selected", async () => {
+    renderCalendar();
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
 
@@ -222,8 +222,8 @@ describe("Agenda por profissional — a lista filtrada", () => {
     expect(screen.queryByTestId("agendamento-b1")).toBeNull();
   });
 
-  it("'Todos' devolve a lista completa", async () => {
-    montar();
+  it("restores the full list when 'All' is selected", async () => {
+    renderCalendar();
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
     expect(screen.queryByTestId("agendamento-b1")).toBeNull();
@@ -235,8 +235,8 @@ describe("Agenda por profissional — a lista filtrada", () => {
     expect(screen.getByTestId("agendamento-b1")).toBeTruthy();
   });
 
-  it("isolar quem não tem compromisso na janela esvazia a grade, e 'Todos' a repõe", async () => {
-    montar({ agendamentos: [AGENDAMENTOS[1]!] });
+  it("shows an empty grid for staff with no appointments in the range and restores it with 'All'", async () => {
+    renderCalendar({ agendamentos: [APPOINTMENTS[1]!] });
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
     expect(screen.queryByTestId("agendamento-b1")).toBeNull();
@@ -246,9 +246,9 @@ describe("Agenda por profissional — a lista filtrada", () => {
   });
 });
 
-describe("Agenda por profissional — a permissão é a da área", () => {
-  it("sem a lista da equipe, a opção não existe e a grade inteira segue visível", () => {
-    montar({ pessoas: [], podeMarcar: false });
+describe("Calendar by staff member — permissions", () => {
+  it("hides the filter and keeps the full grid visible without a team list", () => {
+    renderCalendar({ pessoas: [], podeMarcar: false });
 
     expect(screen.queryByTestId("filtro-de-pessoas")).toBeNull();
     expect(screen.getByTestId("tela-agenda")).toBeTruthy();
@@ -257,36 +257,36 @@ describe("Agenda por profissional — a permissão é a da área", () => {
   });
 });
 
-describe("Agenda por profissional — o filtro manda no painel, nos horários e no POST", () => {
-  it("sem ninguém isolado, o painel é o dono do TIPO e a consulta não manda dono", async () => {
-    montar();
+describe("Calendar by staff member — the filter controls the panel, slots, and POST", () => {
+  it("shows the event type owner and omits the owner from the query when nobody is selected", async () => {
+    renderCalendar();
 
     await userEvent.click(screen.getByTestId("novo-agendamento"));
 
     expect(screen.getByTestId("painel-responsavel").textContent).toBe("Bruno Lima");
-    const ultima = estado.consultas[estado.consultas.length - 1];
-    expect(ultima).not.toBeNull();
-    // Omitir o dono é o contrato atual: quem resolve é a rota, pela MESMA regra
-    // do motor (`_handler.ts:96`). Regressão aqui é o 422 medido em #3709.
-    expect(ultima!.owner_user_id).toBeUndefined();
+    const lastQuery = state.consultas[state.consultas.length - 1];
+    expect(lastQuery).not.toBeNull();
+    // Omit the owner as required by the current contract. The route resolves it
+    // using the engine's rule (`_handler.ts:96`). The regression in #3709 was a 422.
+    expect(lastQuery!.owner_user_id).toBeUndefined();
   });
 
-  it("isolando a Ana, o painel, a grade, os horários livres e o agendamento vão para a Ana", async () => {
+  it("uses Ana for the panel, calendar grid, available slots, and booking when selected", async () => {
     const corpos: Array<Record<string, unknown>> = [];
-    estado.marcar = (corpo) => corpos.push(corpo);
+    state.marcar = (body) => corpos.push(body);
 
-    montar();
+    renderCalendar();
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
 
-    // A partir daqui só interessa o que a tela pergunta DEPOIS de isolar.
-    estado.consultas = [];
+    // From here, check only requests made after selecting a staff member.
+    state.consultas = [];
     await userEvent.click(screen.getByTestId("novo-agendamento"));
 
     expect(screen.getByTestId("painel-responsavel").textContent).toBe("Ana Prado");
 
-    const abertas = estado.consultas.filter((c) => c !== null);
-    expect(abertas.length).toBeGreaterThanOrEqual(2);
-    expect(abertas.every((c) => c!.owner_user_id === ANA.id)).toBe(true);
+    const openQueries = state.consultas.filter((c) => c !== null);
+    expect(openQueries.length).toBeGreaterThanOrEqual(2);
+    expect(openQueries.every((c) => c!.owner_user_id === ANA.id)).toBe(true);
 
     await userEvent.click(screen.getByTestId("painel-confirmar"));
 
