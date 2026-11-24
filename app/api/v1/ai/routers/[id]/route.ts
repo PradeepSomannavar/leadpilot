@@ -29,13 +29,13 @@ const patchRouterSchema = z.object({
   is_active: z.boolean().optional(),
   fallback_agent_id: z.string().uuid().nullable().optional(),
   /**
-   * #4340 — mover o roteador INTEIRO (intenções, destinos, reserva) para o
-   * número novo. O corpo é o mesmo do formulário;
+   * #4340 — move the ENTIRE router (intents, destinations, reserve) to the
+   * new number. The body is the same as the form's;
    */
   channel_session_id: z.string().uuid().optional(),
   /**
-   * #4363 — a frase que o CLIENTE lê quando o roteador troca de agente
-   * automaticamente.
+   * #4363 — the sentence the CUSTOMER reads when the router switches agents
+   * automatically.
    */
   passagem_ao_cliente: z.string().max(1200).nullable().optional(),
   config: z
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
   const admin = createAdminClient();
@@ -120,11 +120,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
-  if (teto) return teto;
+  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let rawBody: unknown;
@@ -145,18 +145,18 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const admin = createAdminClient();
 
-  // #4340 — a troca de número vem PRIMEIRO e tem régua própria. Ela não é um
-  // campo do formulário:
-  let mudancaDeNumero: { de: string; para: string; movido: boolean } | null = null;
+  // #4340 — the number change comes FIRST and has its own rule. It isn't a
+  // form field:
+  let numberChange: { de: string; para: string; movido: boolean } | null = null;
   if (patch.channel_session_id !== undefined) {
-    const resultado = await moverRoteadorParaNumero(admin, {
+    const result = await moverRoteadorParaNumero(admin, {
       organizationId,
       routerId: id,
       novoChannelSessionId: patch.channel_session_id,
       quemMoveu: { userId: authUserId, apiTokenId: authz.apiTokenId ?? null, requestId },
     });
-    if (!resultado.ok) {
-      switch (resultado.code) {
+    if (!result.ok) {
+      switch (result.code) {
         case "router_not_found":
           return fail("not_found", t("Router not found."), 404, { requestId });
         case "numero_atual_ainda_ativo":
@@ -180,7 +180,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
           });
       }
     }
-    mudancaDeNumero = resultado;
+    numberChange = result;
   }
 
   const { data: existing, error: loadErr } = await admin
@@ -201,9 +201,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (patch.is_active !== undefined) update.is_active = patch.is_active;
   if (patch.fallback_agent_id !== undefined) update.fallback_agent_id = patch.fallback_agent_id;
   if (patch.passagem_ao_cliente !== undefined) {
-    // `""` e espaço em branco são DESLIGADO, não uma mensagem vazia:
-    const frase = patch.passagem_ao_cliente?.trim() ?? "";
-    update.passagem_ao_cliente = frase === "" ? null : frase;
+    // `""` and whitespace are OFF, not an empty message:
+    const phrase = patch.passagem_ao_cliente?.trim() ?? "";
+    update.passagem_ao_cliente = phrase === "" ? null : phrase;
   }
   if (patch.config !== undefined) {
     const currentConfig = (existing.config ?? {}) as Record<string, unknown>;
@@ -249,9 +249,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (Object.keys(update).length === 0) {
-    // Só a troca de número veio no corpo: a linha já foi gravada (e auditada)
+    // Only the number change came in the body: the row was already written (and audited)
     // por `moverRoteadorParaNumero`.
-    return ok({ id, ...(mudancaDeNumero ?? {}) }, { requestId });
+    return ok({ id, ...(numberChange ?? {}) }, { requestId });
   }
 
   const { error: updErr } = await admin
@@ -302,11 +302,11 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
-  if (teto) return teto;
+  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   const admin = createAdminClient();
@@ -324,12 +324,12 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
-  const { error: delErr } = await admin
+  const { error: deleteError } = await admin
     .from("ai_routers")
     .delete()
     .eq("id", id)
     .eq("organization_id", organizationId);
-  if (delErr) {
+  if (deleteError) {
     return fail("internal_error", "Error removing router.", 500, { requestId });
   }
 

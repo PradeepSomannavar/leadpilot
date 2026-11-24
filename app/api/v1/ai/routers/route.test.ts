@@ -55,9 +55,9 @@ interface AdminCfg {
   membersSelect?: { data?: unknown[] | null; error?: unknown };
   insertResult?: { data?: unknown; error?: unknown };
   sessionFound?: boolean;
-  /** Banco sem a migration 0106: a consulta COM `archived_at` volta 42703. */
+  /** Database without migration 0106: the query WITH `archived_at` returns 42703. */
   sessionSemColunaArchived?: boolean;
-  /** Falha real da consulta (não é coluna ausente) — não pode virar 404. */
+  /** Real query failure (not a missing column) — it can't become a 404. */
   sessionError?: { code?: string; message?: string };
 }
 
@@ -65,7 +65,7 @@ function makeAdminStub(cfg: AdminCfg) {
   return {
     from(table: string) {
       if (table === "channel_sessions") {
-        let usouIs = false;
+        let usedIs = false;
         const builder = {
           select() {
             return builder;
@@ -75,14 +75,14 @@ function makeAdminStub(cfg: AdminCfg) {
             return builder;
           },
           is() {
-            usouIs = true;
+            usedIs = true;
             return builder;
           },
           maybeSingle() {
             if (cfg.sessionError) {
               return Promise.resolve({ data: null, error: cfg.sessionError });
             }
-            if (cfg.sessionSemColunaArchived && usouIs) {
+            if (cfg.sessionSemColunaArchived && usedIs) {
               return Promise.resolve({
                 data: null,
                 error: {
@@ -185,7 +185,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/ai/routers", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("no auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -195,7 +195,7 @@ describe("GET /api/v1/ai/routers", () => {
     expect(res.status).toBe(401);
   });
 
-  it("lista routers da org com member_count agregado", async () => {
+  it("lists the org's routers with an aggregated member_count", async () => {
     mockAuthzOk("agent");
     const routerRow = {
       id: "r1",
@@ -219,7 +219,7 @@ describe("GET /api/v1/ai/routers", () => {
     expect(body.data.routers).toEqual([{ ...routerRow, member_count: 2 }]);
   });
 
-  it("erro ao listar routers → 500 internal_error", async () => {
+  it("error listing routers → 500 internal_error", async () => {
     mockAuthzOk("agent");
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ routersSelect: { data: null, error: { message: "boom" } } }) as never,
@@ -231,7 +231,7 @@ describe("GET /api/v1/ai/routers", () => {
 });
 
 describe("POST /api/v1/ai/routers", () => {
-  it("roteador novo começa com oito mensagens; valor fora de 0–16 é recusado", async () => {
+  it("a new router starts with eight messages; a value outside 0–16 is refused", async () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ insertResult: { data: { id: "new-router-1" }, error: null } }) as never);
     const { POST } = await import("./route");
@@ -242,7 +242,7 @@ describe("POST /api/v1/ai/routers", () => {
       config: { context_message_count: 17 } }))).status).toBe(422);
     expect(lastInserted).toBeNull();
   });
-  it("cria router; organization_id vem de requireRole mesmo que o body mande outro", async () => {
+  it("creates a router; organization_id comes from requireRole even if the body sends another", async () => {
     mockAuthzOk("admin");
     const admin = makeAdminStub({ insertResult: { data: { id: "new-router-1" }, error: null } });
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
@@ -267,7 +267,7 @@ describe("POST /api/v1/ai/routers", () => {
     void inserted;
   });
 
-  it("body inválido (name vazio) → 422 validation_failed", async () => {
+  it("invalid body (empty name) → 422 validation_failed", async () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({}) as never);
 
@@ -279,7 +279,7 @@ describe("POST /api/v1/ai/routers", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("channel_session_id de outra org → 404 channel_session_not_found (não 201, não 409)", async () => {
+  it("channel_session_id from another org → 404 channel_session_not_found (not 201, not 409)", async () => {
     mockAuthzOk("admin");
     const admin = makeAdminStub({ sessionFound: false, insertResult: { data: { id: "new-router-1" }, error: null } });
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
@@ -293,7 +293,7 @@ describe("POST /api/v1/ai/routers", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("banco sem a coluna archived_at (42703) → refaz sem o filtro e CRIA, em vez de 404", async () => {
+  it("database without the archived_at column (42703) → retries without the filter and CREATES, instead of 404", async () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -310,7 +310,7 @@ describe("POST /api/v1/ai/routers", () => {
     expect(body.data).toEqual({ id: "new-router-1" });
   });
 
-  it("falha real da consulta → 500, nunca 404 (não afirmar ausência que não foi verificada)", async () => {
+  it("real query failure → 500, never 404 (don't claim an absence that wasn't verified)", async () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -328,7 +328,7 @@ describe("POST /api/v1/ai/routers", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("channel_session já tem router ativo (23505) → 409 tratado, não 500 cru", async () => {
+  it("channel_session already has an active router (23505) → handled 409, not a raw 500", async () => {
     mockAuthzOk("admin");
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ insertResult: { data: null, error: { code: "23505", message: "duplicate" } } }) as never,
@@ -343,8 +343,8 @@ describe("POST /api/v1/ai/routers", () => {
   });
 });
 
-describe("auth dual dos routers", () => {
-  it("Bearer válido com config:read lista somente a organização do token", async () => {
+describe("router auth dual", () => {
+  it("valid Bearer with config:read lists only the token's organization", async () => {
     dualDeps.validateBearerToken.mockResolvedValue(token(["config:read"]) as never);
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({}) as never);
 
@@ -365,7 +365,7 @@ describe("auth dual dos routers", () => {
     });
   });
 
-  it("Bearer válido com config:write cria na organização do token e audita o token", async () => {
+  it("valid Bearer with config:write creates in the token's organization and audits the token", async () => {
     dualDeps.validateBearerToken.mockResolvedValue(token(["config:write"]) as never);
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ insertResult: { data: { id: "new-router-token" }, error: null } }) as never,
@@ -394,7 +394,7 @@ describe("auth dual dos routers", () => {
     );
   });
 
-  it("scope insuficiente responde 403 antes de consultar o banco", async () => {
+  it("insufficient scope responds 403 before querying the database", async () => {
     dualDeps.validateBearerToken.mockResolvedValue(token(["config:read"]) as never);
     const { POST } = await import("./route");
 
@@ -406,7 +406,7 @@ describe("auth dual dos routers", () => {
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  // #2194: token já emitido não ganha poder na atualização — nem a lista, que
+  // #2194: an already-issued token gains no power on update — not even the list, which
   // expõe channel_session_id e fallback_agent_id.
   it.each([
     { nome: "mcp:read de admin", scopes: ["mcp:read"], role: "admin" as const },
@@ -433,7 +433,7 @@ describe("auth dual dos routers", () => {
     expect(requireRole).not.toHaveBeenCalled();
   });
 
-  it("escrita por Bearer respeita o teto antes de qualquer efeito", async () => {
+  it("Bearer write respects the cap before any effect", async () => {
     dualDeps.validateBearerToken.mockResolvedValue(token(["config:write"]) as never);
     dualDeps.checkRateLimit.mockResolvedValueOnce({ allowed: false });
     const { POST } = await import("./route");
@@ -448,7 +448,7 @@ describe("auth dual dos routers", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

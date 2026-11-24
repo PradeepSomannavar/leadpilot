@@ -30,7 +30,7 @@ beforeEach(() => {
   deps.support.mockResolvedValue(null);
 });
 
-describe("contrato de autorização dual das sete operações de routers", () => {
+describe("dual authorization contract of the seven router operations", () => {
   it.each([
     {
       nome: "GET coleção",
@@ -95,14 +95,14 @@ describe("contrato de autorização dual das sete operações de routers", () =>
       scope: "config:write",
       tokenRole: "admin",
     },
-  ])("$nome preserva o papel e exige $scope com token de admin", async ({ chamar, path, method, role, scope, tokenRole }) => {
+  ])("$nome keeps the role and requires $scope with an admin token", async ({ chamar: call, path, method, role, scope, tokenRole }) => {
     deps.resolveAuthDual.mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 401 }),
     });
     const request = req(path, method);
 
-    const response = await chamar(request);
+    const response = await call(request);
 
     expect(response.status).toBe(401);
     expect(deps.resolveAuthDual).toHaveBeenCalledWith(
@@ -147,7 +147,7 @@ describe("contrato de autorização dual das sete operações de routers", () =>
       method: "POST",
       recurso: "ai_routers_test",
     },
-  ])("$nome aplica o teto do token antes do efeito", async ({ chamar, path, method, recurso }) => {
+  ])("$nome applies the token cap before the effect", async ({ chamar: call, path, method, recurso: resource }) => {
     const authz = {
       ok: true,
       organizationId: "22222222-2222-4222-8222-222222222222",
@@ -161,12 +161,12 @@ describe("contrato de autorização dual das sete operações de routers", () =>
     deps.tetoDeEscritaDoToken.mockResolvedValue(new Response(null, { status: 429 }));
     const request = req(path, method);
 
-    const response = await chamar(request);
+    const response = await call(request);
 
     expect(response.status).toBe(429);
     expect(deps.tetoDeEscritaDoToken).toHaveBeenCalledWith(
       authz,
-      recurso,
+      resource,
       expect.any(String),
     );
   });

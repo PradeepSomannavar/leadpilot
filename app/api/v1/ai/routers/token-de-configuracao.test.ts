@@ -29,8 +29,8 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const ROUTER_ID = "11111111-1111-4111-8111-111111111111";
 const ctx = { params: Promise.resolve({ id: ROUTER_ID }) };
 
-/** O papel do token sai do escopo `role:*`; aqui ele vai explícito ao lado. */
-function comToken(scopes: string[], role: Role) {
+/** The token's role comes from the `role:*` scope; here it goes explicitly alongside. */
+function withToken(scopes: string[], role: Role) {
   deps.validateBearerToken.mockResolvedValue({
     organizationId: ORG_ID,
     role,
@@ -48,14 +48,14 @@ function bearer(path: string, method: string, body?: unknown) {
   });
 }
 
-/** Só o que o DELETE consulta: achar o router da org e apagá-lo. */
-function bancoDoDelete() {
-  const filtro = {
-    eq: () => filtro,
+/** Only what DELETE queries: find the org's router and delete it. */
+function deleteDb() {
+  const filter = {
+    eq: () => filter,
     maybeSingle: async () => ({ data: { id: ROUTER_ID }, error: null }),
     then: (resolve: (v: { error: null }) => unknown) => resolve({ error: null }),
   };
-  return { from: () => ({ select: () => filtro, delete: () => filtro }) };
+  return { from: () => ({ select: () => filter, delete: () => filter }) };
 }
 
 beforeEach(() => {
@@ -88,45 +88,45 @@ const PORTAS = [
   },
 ];
 
-const TOKENS_QUE_JA_EXISTEM = [
+const TOKENS_THAT_ALREADY_EXIST = [
   ["mcp:write", "role:admin"],
   ["mcp:read", "mcp:write", "role:admin"],
 ];
 
-describe("roteador por token exige a permissão de configurar a IA (#2194)", () => {
-  it.each(PORTAS.flatMap((p) => TOKENS_QUE_JA_EXISTEM.map((scopes) => ({ ...p, scopes }))))(
-    "$nome: token já emitido $scopes recebe 403",
-    async ({ chamar, scopes }) => {
-      comToken(scopes, "admin");
+describe("token-based router requires permission to configure AI (#2194)", () => {
+  it.each(PORTAS.flatMap((p) => TOKENS_THAT_ALREADY_EXIST.map((scopes) => ({ ...p, scopes }))))(
+    "$nome: an already-issued token $scopes receives 403",
+    async ({ chamar: call, scopes }) => {
+      withToken(scopes, "admin");
 
-      const res = await chamar();
+      const res = await call();
 
       expect(res.status).toBe(403);
       expect(createAdminClient).not.toHaveBeenCalled();
     },
   );
 
-  it.each(PORTAS)("$nome: permissão de configurar sem role:admin recebe 403", async ({ chamar, leitura }) => {
-    comToken([leitura ? "config:read" : "config:write", "role:manager"], "manager");
+  it.each(PORTAS)("$nome: permissão de configurar sem role:admin recebe 403", async ({ chamar: call, leitura }) => {
+    withToken([leitura ? "config:read" : "config:write", "role:manager"], "manager");
 
-    const res = await chamar();
-
-    expect(res.status).toBe(403);
-    expect(createAdminClient).not.toHaveBeenCalled();
-  });
-
-  it.each(PORTAS.filter((p) => !p.leitura))("$nome: config:read + role:admin não escreve (403)", async ({ chamar }) => {
-    comToken(["config:read", "role:admin"], "admin");
-
-    const res = await chamar();
+    const res = await call();
 
     expect(res.status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("token NOVO com config:write + role:admin apaga o roteador (200)", async () => {
-    comToken(["config:write", "role:admin"], "admin");
-    vi.mocked(createAdminClient).mockReturnValue(bancoDoDelete() as never);
+  it.each(PORTAS.filter((p) => !p.leitura))("$nome: config:read + role:admin não escreve (403)", async ({ chamar: call }) => {
+    withToken(["config:read", "role:admin"], "admin");
+
+    const res = await call();
+
+    expect(res.status).toBe(403);
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("a NEW token with config:write + role:admin deletes the router (200)", async () => {
+    withToken(["config:write", "role:admin"], "admin");
+    vi.mocked(createAdminClient).mockReturnValue(deleteDb() as never);
 
     const res = await deleteRouter(bearer(`/${ROUTER_ID}`, "DELETE"), ctx);
 

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/ai/routers — lista routers da org (agent+), com member_count.
- * POST /api/v1/ai/routers — cria router (admin), audit `ai.router_created`.
+ * GET  /api/v1/ai/routers — lists the org's routers (agent+), with member_count.
+ * POST /api/v1/ai/routers — creates a router (admin), audit `ai.router_created`.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     requestId,
     resource: "ai_routers",
     role: "agent",
-    // Roteador é configuração de IA (decide qual agente responde):
+    // A router is AI configuration (it decides which agent answers):
     scope: "config:read",
     tokenRole: "admin",
   });
@@ -89,11 +89,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
-  if (teto) return teto;
+  const cap = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
+  if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let rawBody: unknown;
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // Arquivado não é destino válido — a linha só sobrevive por causa das FKs.
+  // Archived isn't a valid destination — the row only survives because of the FKs.
   const base = () =>
     admin
       .from("channel_sessions")
