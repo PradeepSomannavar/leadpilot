@@ -131,8 +131,8 @@ function recordingDb(opts: DbOpts = {}) {
 const argDe = (calls: Array<{ metodo: string; args: unknown[] }>, metodo: string) =>
   calls.filter((c) => c.metodo === metodo).map((c) => c.args);
 
-describe("GET /board — a leitura dos negócios não corta calado (#4321)", () => {
-  it("⭐ (a) a consulta montada filtra pela organização e pede colunas EXPLÍCITAS", async () => {
+describe("GET /board — deal reads are not silently truncated (#4321)", () => {
+  it("⭐ (a) filters the query by organization and selects explicit columns", async () => {
     const record = recordingDb({ leads: [fullLine("n1", 10)] });
 
     const { status } = await readBoard();
@@ -171,7 +171,7 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
     expect(argDe(calls, "select")[0]?.[1]).toEqual({ count: "exact" });
   });
 
-  it("⭐ (b) 1.200 negócios voltam TODOS, na ordem position_in_stage, id", async () => {
+  it("⭐ (b) returns all 1,200 deals, ordered by position_in_stage and id", async () => {
     const rows = Array.from({ length: 1200 }, (_, i) =>
       fullLine(`n${String(i).padStart(4, "0")}`, (i % 37) * 10),
     );
@@ -195,7 +195,7 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
     expect(body.data?.truncado).toBeUndefined();
   });
 
-  it("⭐ (c) o funil pequeno responde EXATAMENTE o que respondia antes", async () => {
+  it("⭐ (c) preserves the exact response for a small pipeline", async () => {
     const rows = Array.from({ length: 10 }, (_, i) => fullLine(`n${i}`, (i + 1) * 10));
     fakeDb({ leads: rows });
 
@@ -211,7 +211,7 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
     expect(headers.get("X-Quadro-Truncado")).toBeNull();
   });
 
-  it("⭐ (d) fim que não dá para provar AVISA em vez de silêncio", async () => {
+  it("⭐ (d) warns when the end of the results cannot be verified", async () => {
     const rows = Array.from({ length: 5200 }, (_, i) =>
       fullLine(`n${String(i).padStart(4, "0")}`, i),
     );
@@ -226,7 +226,7 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
     expect(body.data?.leads).toHaveLength(5000);
   });
 
-  it("⭐ (e) negócio de OUTRA organização não aparece no quadro", async () => {
+  it("⭐ (e) excludes deals from another organization", async () => {
     fakeDb({
       leads: [
         fullLine("da-casa-1", 10),

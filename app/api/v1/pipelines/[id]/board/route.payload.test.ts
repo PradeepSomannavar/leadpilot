@@ -87,8 +87,8 @@ async function readBoard() {
   return body.data?.leads ?? [];
 }
 
-describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
-  it("⭐ QUANTO VALE — o valor único, a mensalidade e a moeda chegam ao card", async () => {
+describe("GET /board — card payload (part 1 of #3945)", () => {
+  it("⭐ DEAL VALUE — includes the one-time amount, monthly fee, and currency", async () => {
     build();
 
     const [lead] = await readBoard();
@@ -99,7 +99,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     expect(lead!.currency).toBe("BRL");
   });
 
-  it("⭐ O QUE ELE DISSE — a prévia E o quando da última mensagem", async () => {
+  it("⭐ LAST MESSAGE — includes both a preview and the timestamp", async () => {
     build();
 
     const [lead] = await readBoard();
@@ -110,7 +110,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     expect(conversation.last_message_at).toBe(CONVERSATION.last_message_at);
   });
 
-  it("⭐ QUEM TOCA — o dono humano chega com tipo e id (o nome é resolvido pela tela)", async () => {
+  it("⭐ OWNER — includes the human owner's type and ID so the UI can resolve the name", async () => {
     build();
 
     const [lead] = await readBoard();
@@ -118,7 +118,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     expect(lead!.owner_user_id).toBe("u-marcos");
   });
 
-  it("⭐ HÁ QUANTO TEMPO NA ETAPA — o carimbo de ENTRADA, não a última atividade", async () => {
+  it("⭐ TIME IN STAGE — includes the stage entry timestamp, not the last activity", async () => {
     build();
 
     const [lead] = await readBoard();
@@ -127,7 +127,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     expect(lead!.stage_changed_at).toBe(IN_THE_STAGE);
   });
 
-  it("⭐ o responsável que é AGENTE chega com nome e versão — o humano chega com o id e a tela resolve o nome", async () => {
+  it("⭐ includes an AI agent's name and version, but only the human owner's ID for the UI to resolve", async () => {
     build([
       negocio("l-ia", STAGE, {
         contact_id: null,
@@ -144,7 +144,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     expect(lead!.owner_agent_id).toBe("a-1");
   });
 
-  it("⭐ NÃO VAZA conversa de outra empresa: a do mesmo contato na outra org fica fora", async () => {
+  it("⭐ excludes another organization's conversation with the same contact", async () => {
     build();
 
     const [lead] = await readBoard();
@@ -157,7 +157,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
     expect(OUTSIDE_CONVERSATION.last_message_preview).toContain("SEGREDO");
   });
 
-  it("⭐ o custo NÃO cresce com o número de cards: 2 e 12 negócios fazem as MESMAS consultas", async () => {
+  it("⭐ keeps the query count constant: 2 and 12 deals issue the same queries", async () => {
     const two = Array.from({ length: 2 }, (_, i) =>
       negocio(`l-${i}`, STAGE, {
         contact_id: `c-${i}`,

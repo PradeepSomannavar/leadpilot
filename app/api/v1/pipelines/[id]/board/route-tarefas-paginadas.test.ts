@@ -114,8 +114,8 @@ function recordingDb(opts: DbOpts = {}) {
 const badge = (lead: Record<string, unknown>): number | undefined =>
   (lead.tarefas as { abertas?: number } | undefined)?.abertas;
 
-describe("GET /board — o selo de tarefas não corta em 1.000 (#4321)", () => {
-  it("⭐ (a) 100 negócios × 12 tarefas abertas: TODOS os cards têm o selo (1.200 linhas)", async () => {
+describe("GET /board — task badges are not cut off at 1,000 rows (#4321)", () => {
+  it("⭐ (a) all 100 deal cards have badges with 12 open tasks each (1,200 rows)", async () => {
     const leads = seedDeals(DEALS);
     fakeDb({ leads, tasks: seedTasks(leads), maxRows: 1000 });
 
@@ -143,24 +143,24 @@ describe("GET /board — o selo de tarefas não corta em 1.000 (#4321)", () => {
     expect(body.data?.truncado).toBeUndefined();
   });
 
-  it("⭐ (b) a leitura de crm_tasks pede `.range()` — a prova de fim saiu do lote", async () => {
+  it("⭐ (b) reads crm_tasks with `.range()` and verifies the end of the batch", async () => {
     const leads = seedDeals(3);
     const record = recordingDb({ leads, tasks: seedTasks(leads), maxRows: 1000 });
 
     const { status } = await readBoard();
     expect(status).toBe(200);
 
-    const chamadas = record.leiturasDeTarefas();
-    const faixas = chamadas.filter((c) => c.metodo === "range").map((c) => c.args);
-    expect(faixas[0]).toEqual([0, 999]);
+    const calls = record.leiturasDeTarefas();
+    const ranges = calls.filter((c) => c.metodo === "range").map((c) => c.args);
+    expect(ranges[0]).toEqual([0, 999]);
     // The page order is deterministic — without the tiebreak by `id`, the next
     // page could repeat or skip a row.
-    expect(chamadas.filter((c) => c.metodo === "order").map((c) => c.args[0])).toContain("id");
+    expect(calls.filter((c) => c.metodo === "order").map((c) => c.args[0])).toContain("id");
     // The first page asks for the exact `count`: it is what proves where the batch ends.
-    expect(chamadas.filter((c) => c.metodo === "select")[0]?.args[1]).toEqual({ count: "exact" });
+    expect(calls.filter((c) => c.metodo === "select")[0]?.args[1]).toEqual({ count: "exact" });
   });
 
-  it("⭐ (c) quadro pequeno continua sem aviso de recorte", async () => {
+  it("⭐ (c) still omits the truncation warning for a small board", async () => {
     const leads = seedDeals(4);
     fakeDb({ leads, tasks: seedTasks(leads), maxRows: 1000 });
 
