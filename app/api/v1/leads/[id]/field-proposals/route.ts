@@ -16,7 +16,7 @@ interface RouteCtx {
 }
 
 /** A pending proposal, with what REVIEW needs to decide. */
-export interface PropostaDeCampoDoNegocio {
+export interface DealFieldProposal {
   id: string;
   campo: string;
   /** The label the owner gave it in the pipeline; if unavailable, use the key. */
@@ -74,7 +74,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     ),
     "negocio",
   );
-  const porChave = new Map(defs.map((d) => [d.key, d]));
+  const byKey = new Map(defs.map((d) => [d.key, d]));
 
   const { data: linhas, error } = await supabase
     .from("lead_field_proposals")
@@ -98,7 +98,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const gravados = ((lead as { custom_fields?: unknown }).custom_fields ??
     {}) as Record<string, unknown>;
 
-  const propostas: PropostaDeCampoDoNegocio[] = (linhas ?? []).map((l) => {
+  const propostas: DealFieldProposal[] = (linhas ?? []).map((l) => {
     const linha = l as unknown as {
       id: string;
       campo: string;
@@ -109,7 +109,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       expires_at: string;
       crm_lead_attachments: { id: string; file_name: string } | null;
     };
-    const def = porChave.get(linha.campo);
+    const def = byKey.get(linha.campo);
     const anexo = linha.crm_lead_attachments;
     return {
       id: linha.id,

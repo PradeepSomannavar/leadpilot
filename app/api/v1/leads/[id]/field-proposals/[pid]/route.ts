@@ -95,7 +95,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // compared against the same instant inside this handler.
   const agora = new Date();
 
-  interface PropostaLida {
+  interface ReadProposal {
     id: string;
     lead_id: string;
     campo: string;
@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
   if (!proposta) return fail("not_found", t("Suggestion not found."), 404, { requestId });
-  const p = proposta as PropostaLida;
+  const p = proposta as ReadProposal;
 
   // `expires_at` MATTERS AT DECISION TIME (bug measured in #3415: nothing checked
   // the column, so an expired proposal could still be decided — and confirming one …
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // ── DISMISS ──────────────────────────────────────────────────────────────
   if (decision === "dismiss") {
-    const { data: decidida, error } = await supabase
+    const { data: decided, error } = await supabase
       .from("lead_field_proposals")
       .update({
         status: "dismissed",
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .select("id")
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    if (!decidida) {
+    if (!decided) {
       return fail("proposal_not_pending", t("This suggestion has already been decided."), 409, { requestId });
     }
     await audit({
@@ -236,7 +236,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // THE LOCK: only one decision wins, and the database decides which one.
-  const { data: decidida, error: erroDecisao } = await supabase
+  const { data: decided, error: decisionError } = await supabase
     .from("lead_field_proposals")
     .update({
       status: "accepted",
@@ -248,8 +248,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .select("id")
     .maybeSingle();
 
-  if (erroDecisao) return fail("internal_error", erroDecisao.message, 500, { requestId });
-  if (!decidida) {
+  if (decisionError) return fail("internal_error", decisionError.message, 500, { requestId });
+  if (!decided) {
     const { data: existe } = await supabase
       .from("lead_field_proposals")
       .select("status")

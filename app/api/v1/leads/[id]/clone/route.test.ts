@@ -19,8 +19,8 @@ vi.mock("@/lib/supabase/admin", () => ({
       for (const metodo of ["insert", "update"]) {
         const original = consulta[metodo]!;
         consulta[metodo] = (linha: Row) => {
-          escritasDoServidor.push(`${tabela}:${metodo}`);
-          if (falhaNoVinculo && tabela === "crm_leads" && metodo === "update") {
+          serviceWrites.push(`${tabela}:${metodo}`);
+          if (linkFailure && tabela === "crm_leads" && metodo === "update") {
             const recusa = { data: null, error: { message: "falha simulada no vínculo" } };
             const cadeia = { eq: () => cadeia, select: () => cadeia, maybeSingle: async () => recusa };
             return cadeia;
@@ -207,13 +207,13 @@ function seed() {
 
 let db: ReturnType<typeof fakeDb>;
 /** What the service client wrote (table:method), and whether the link UPDATE fails. */
-let escritasDoServidor: string[] = [];
-let falhaNoVinculo = false;
+let serviceWrites: string[] = [];
+let linkFailure = false;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  escritasDoServidor = [];
-  falhaNoVinculo = false;
+  serviceWrites = [];
+  linkFailure = false;
   db = fakeDb(seed());
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
@@ -357,12 +357,12 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect((origem.source_metadata as Row).canal).toBe("whatsapp");
   });
 
-  function sessaoEspiada(recusaInsert = false) {
+  function inspectedSession(recusaInsert = false) {
     const sessao = db.client as unknown as {
       from: (t: string) => Record<string, (linha: Row) => unknown>;
     };
     const inseridos: Row[] = [];
-    const comVinculo: string[] = [];
+    const withLink: string[] = [];
     vi.mocked(createClient).mockResolvedValue({
       from: (tabela: string) => {
         const consulta = sessao.from(tabela);
@@ -372,7 +372,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
           consulta[metodo] = (linha: Row) => {
             const meta = (linha?.source_metadata ?? {}) as Row;
             for (const chave of ["clonado_de", "movido_para"]) {
-              if (chave in meta) comVinculo.push(`${metodo}:${chave}`);
+              if (chave in meta) withLink.push(`${metodo}:${chave}`);
             }
             if (metodo === "insert") {
               inseridos.push(linha);
@@ -391,11 +391,11 @@ describe("POST /api/v1/leads/[id]/clone", () => {
         return consulta;
       },
     } as never);
-    return { inseridos, comVinculo };
+    return { inseridos, comVinculo: withLink };
   }
 
   it("o INSERT do clone vai pela SESSÃO, sem o vínculo; `clonado_de` e `movido_para` entram pelo serviço (migration 9389)", async () => {
-    const espiao = sessaoEspiada();
+    const inspector = inspectedSession();
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
@@ -403,10 +403,10 @@ describe("POST /api/v1/leads/[id]/clone", () => {
 
     expect(response.status).toBe(201);
         // The `crm_leads_insert` policy still decides creation: the INSERT uses the session.
-    expect(espiao.inseridos).toHaveLength(1);
-    expect(espiao.comVinculo).toEqual([]);
-    expect(escritasDoServidor.filter((e) => e === "crm_leads:insert")).toEqual([]);
-    expect(escritasDoServidor.filter((e) => e === "crm_leads:update")).toHaveLength(2);
+    expect(inspector.inseridos).toHaveLength(1);
+    expect(inspector.comVinculo).toEqual([]);
+    expect(serviceWrites.filter((e) => e === "crm_leads:insert")).toEqual([]);
+    expect(serviceWrites.filter((e) => e === "crm_leads:update")).toHaveLength(2);
 
     const clone = (db.tables.crm_leads ?? []).find((row) => row.id === body.data.lead.id) as Row;
     expect((clone.source_metadata as Row).clonado_de).toMatchObject({ lead_id: LEAD_ID, pipeline_id: P1 });
@@ -417,16 +417,16 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("a policy recusa o INSERT do clone (ex.: modo 'só os meus' e dono descartado): 403, nada é escrito pelo serviço e a origem segue aberta", async () => {
-    const espiao = sessaoEspiada(true);
+    const inspector = inspectedSession(true);
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
     const body = await response.json();
 
-    expect(espiao.inseridos).toHaveLength(1);
+    expect(inspector.inseridos).toHaveLength(1);
     expect(response.status).toBe(403);
     expect(body.error.code).toBe("forbidden");
-    expect(escritasDoServidor).toEqual([]);
+    expect(serviceWrites).toEqual([]);
     expect(db.tables.crm_leads).toHaveLength(1);
     const origem = (db.tables.crm_leads ?? []).find((row) => row.id === LEAD_ID) as Row;
     expect(origem.status).toBe("open");
@@ -434,7 +434,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("o UPDATE do vínculo falha: 500 com o id do clone, registro no log, e a origem NÃO é encerrada", async () => {
-    falhaNoVinculo = true;
+    linkFailure = true;
     const erro = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     const { POST } = await import("./route");
 

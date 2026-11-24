@@ -46,7 +46,7 @@ export const dynamic = "force-dynamic";
   * The destination screen needs the stage: `id`/`name` for the selector and the
   * three fields that say whether it can RECEIVE the deal.
  */
-interface EtapaDeDestino {
+interface DestinationStage {
   id: string;
   pipeline_id: string;
   name: string;
@@ -57,7 +57,7 @@ interface EtapaDeDestino {
 }
 
 /** What the screen receives: no `pipeline_id`, which is already the pipeline key in the response. */
-type EtapaNaResposta = Omit<EtapaDeDestino, "pipeline_id">;
+type ResponseStage = Omit<DestinationStage, "pipeline_id">;
 
 /** GET /api/v1/leads/[id]/clone — WHERE this deal can go. */
 export async function GET(
@@ -87,28 +87,28 @@ export async function GET(
     requestId,
   });
 
-  const idsDosDestinos = pipelines
+  const destinationIds = pipelines
     .filter((p) => p.id !== (origem as { pipeline_id: string }).pipeline_id)
     .map((p) => p.id);
 
     // A single pipeline (new installation) isn't an error: the screen explains there's no destination.
     // Without this guard `.in("pipeline_id", [])` would ask the database for nothing.
   const { data: etapas, error: stagesErr } =
-    idsDosDestinos.length === 0
-      ? { data: [] as EtapaDeDestino[], error: null }
+    destinationIds.length === 0
+      ? { data: [] as DestinationStage[], error: null }
       : await supabase
           .from("crm_stages")
           .select("id, pipeline_id, name, position, is_won, is_lost")
           .eq("organization_id", authz.org.orgId)
-          .in("pipeline_id", idsDosDestinos)
+          .in("pipeline_id", destinationIds)
           .eq("is_archived", false)
           .order("position", { ascending: true });
 
   if (stagesErr) return fail("internal_error", stagesErr.message, 500, { requestId });
 
-  const etapasPorFunil = new Map<string, EtapaNaResposta[]>();
-  for (const etapa of (etapas ?? []) as EtapaDeDestino[]) {
-    const lista = etapasPorFunil.get(etapa.pipeline_id) ?? [];
+  const stagesByPipeline = new Map<string, ResponseStage[]>();
+  for (const etapa of (etapas ?? []) as DestinationStage[]) {
+    const lista = stagesByPipeline.get(etapa.pipeline_id) ?? [];
     lista.push({
       id: etapa.id,
       name: etapa.name,
@@ -116,12 +116,12 @@ export async function GET(
       is_won: etapa.is_won,
       is_lost: etapa.is_lost,
     });
-    etapasPorFunil.set(etapa.pipeline_id, lista);
+    stagesByPipeline.set(etapa.pipeline_id, lista);
   }
 
   const destinos = pipelines
     .filter((p) => p.id !== (origem as { pipeline_id: string }).pipeline_id)
-    .map((p) => ({ id: p.id, name: p.name, stages: etapasPorFunil.get(p.id) ?? [] }));
+    .map((p) => ({ id: p.id, name: p.name, stages: stagesByPipeline.get(p.id) ?? [] }));
 
   return ok({ pipelines: destinos }, { requestId });
 }
@@ -167,39 +167,39 @@ export async function POST(
       return fail("not_found", t("Lead not found."), 404, { requestId });
     }
 
-    const { data: pipelineDestino, error: pipeErr } = await supabase
+    const { data: destinationPipeline, error: pipelineError } = await supabase
       .from("crm_pipelines")
       .select("id, name")
       .eq("id", input.pipeline_id)
       .eq("organization_id", handlerCtx.organization_id)
       .maybeSingle();
 
-    if (pipeErr) {
-      return fail("internal_error", pipeErr.message, 500, { requestId });
+    if (pipelineError) {
+      return fail("internal_error", pipelineError.message, 500, { requestId });
     }
-    if (!pipelineDestino) {
+    if (!destinationPipeline) {
       return fail("pipeline_not_found", t(FUNIL_DE_DESTINO_NAO_ENCONTRADO), 404, { requestId });
     }
 
         // The SOURCE pipeline answers TWO things before the first write:
-    const { data: pipelineOrigem, error: origemPipeErr } = await supabase
+    const { data: sourcePipeline, error: sourcePipelineError } = await supabase
       .from("crm_pipelines")
       .select("settings, name")
       .eq("id", (origem as OrigemParaClonar).pipeline_id)
       .eq("organization_id", handlerCtx.organization_id)
       .maybeSingle();
 
-    if (origemPipeErr) {
-      return fail("internal_error", origemPipeErr.message, 500, { requestId });
+    if (sourcePipelineError) {
+      return fail("internal_error", sourcePipelineError.message, 500, { requestId });
     }
-    const modoDaOrigem = modoDeReabertura(
-      (pipelineOrigem as { settings?: unknown } | null)?.settings,
+    const sourceMode = modoDeReabertura(
+      (sourcePipeline as { settings?: unknown } | null)?.settings,
     );
 
     const recusa = recusaTrocaDeFunil(
       origem as OrigemParaClonar,
       input.pipeline_id,
-      modoDaOrigem,
+      sourceMode,
     );
     if (recusa) {
       return fail(recusa.code, t(recusa.texto), recusa.status, { requestId });
@@ -209,7 +209,7 @@ export async function POST(
         // non-empty), and `fn_validate_lost_reason_required` refuses it — …
     const motivoRecusado = recusaDeMotivoForaDoVocabulario({
       motivo: input.lost_reason,
-      settingsDoFunil: (pipelineOrigem as { settings?: unknown } | null)?.settings ?? null,
+      settingsDoFunil: (sourcePipeline as { settings?: unknown } | null)?.settings ?? null,
       idioma: authz.user.idioma,
     });
     if (motivoRecusado) {
@@ -238,21 +238,21 @@ export async function POST(
 
         // The clone is born in a stage of the destination pipeline, and entering it is the same
         // trigger as dragging and resuming:
-    const settingsDoDestino = await settingsDoFunil(supabase, destino.etapa.pipeline_id);
-    const vereditoDeCampos = validaCamposExigidos({
+    const destinationSettings = await settingsDoFunil(supabase, destino.etapa.pipeline_id);
+    const fieldVerdict = validaCamposExigidos({
       lead: { custom_fields: (origem as OrigemParaClonar).custom_fields ?? {} },
-      settingsDoFunil: settingsDoDestino,
+      settingsDoFunil: destinationSettings,
       destino: { stageId: destino.etapa.id, desfecho: null },
       motivoDeGanho: null,
       semAnexosAinda: true,
     });
-    if (vereditoDeCampos.faltando.length > 0) {
-      const recusaDeCampos = recusaDeCamposObrigatorios(
-        vereditoDeCampos.faltando,
+    if (fieldVerdict.faltando.length > 0) {
+      const fieldRefusal = recusaDeCamposObrigatorios(
+        fieldVerdict.faltando,
         authz.user.idioma,
       );
-      return fail(recusaDeCampos.codigo, recusaDeCampos.mensagem, 422, {
-        details: { faltando: vereditoDeCampos.faltando },
+      return fail(fieldRefusal.codigo, fieldRefusal.mensagem, 422, {
+        details: { faltando: fieldVerdict.faltando },
         requestId,
       });
     }
@@ -261,7 +261,7 @@ export async function POST(
         // has no unarchived lost stage — and it runs AFTER creation …
     const origemJaEncerrada = (origem as OrigemParaClonar).status !== "open";
     if (!origemJaEncerrada) {
-      const { data: etapaDePerdaDaOrigem, error: perdaErr } = await supabase
+      const { data: sourceLossStage, error: lossError } = await supabase
         .from("crm_stages")
         .select("id")
         .eq("organization_id", handlerCtx.organization_id)
@@ -271,10 +271,10 @@ export async function POST(
         .limit(1)
         .maybeSingle();
 
-      if (perdaErr) {
-        return fail("internal_error", perdaErr.message, 500, { requestId });
+      if (lossError) {
+        return fail("internal_error", lossError.message, 500, { requestId });
       }
-      if (!etapaDePerdaDaOrigem) {
+      if (!sourceLossStage) {
         return fail(
           "pipeline_no_lost_stage",
           t(ORIGEM_SEM_ETAPA_DE_PERDA),
@@ -286,51 +286,51 @@ export async function POST(
 
         // The destination card is born WITH the source card's attachments (#4544):
     const servidor = createAdminClient();
-    const sourceMetadataDoClone = montaPayloadDoClone(origem as OrigemParaClonar, destino.etapa).source_metadata;
-    const semVinculo = { ...sourceMetadataDoClone };
-    delete semVinculo.clonado_de;
+    const cloneSourceMetadata = montaPayloadDoClone(origem as OrigemParaClonar, destino.etapa).source_metadata;
+    const withoutLink = { ...cloneSourceMetadata };
+    delete withoutLink.clonado_de;
         // A source that was already moved (a retry of `novo_negocio`) carries
         // its `movido_para`, and the clone inherits it as it always has — through the UPDATE.
-    delete semVinculo.movido_para;
+    delete withoutLink.movido_para;
     const { clone, anexos } = await criarCloneNoFunil(
       supabase,
       handlerCtx,
       origem as OrigemParaClonar,
       destino.etapa,
-      { ajustes: { source_metadata: semVinculo } },
+      { ajustes: { source_metadata: withoutLink } },
     );
 
         // Partial failure follows the header rule: the clone already exists (visible and
         // repairable), the source stays OPEN — closing it happens after this — and …
-    const { data: vinculado, error: vinculoErr } = await servidor
+    const { data: linked, error: linkError } = await servidor
       .from("crm_leads")
-      .update({ source_metadata: sourceMetadataDoClone })
+      .update({ source_metadata: cloneSourceMetadata })
       .eq("id", String(clone.id))
       .eq("organization_id", handlerCtx.organization_id)
       .select("source_metadata")
       .maybeSingle();
-    if (vinculoErr || !vinculado) {
+    if (linkError || !linked) {
       logger.error("[leads/clone] o clone nasceu, mas o vínculo com a origem não foi gravado", {
         lead_id: leadId,
         cloned_lead_id: clone.id,
         organization_id: handlerCtx.organization_id,
-        error: vinculoErr?.message ?? "nenhuma linha atualizada",
+        error: linkError?.message ?? "nenhuma linha atualizada",
         requestId,
       });
-      return fail("internal_error", vinculoErr?.message ?? "clone_link_not_written", 500, {
+      return fail("internal_error", linkError?.message ?? "clone_link_not_written", 500, {
         details: { cloned_lead_id: clone.id },
         requestId,
       });
     }
-    clone.source_metadata = (vinculado as { source_metadata: unknown }).source_metadata;
+    clone.source_metadata = (linked as { source_metadata: unknown }).source_metadata;
 
     const destination = registroDoDestino(clone);
-    const nomeDoFunilDeOrigem = (pipelineOrigem as { name?: string | null } | null)?.name ?? null;
-    const nomeDoFunilDeDestino = (pipelineDestino as { name?: string | null }).name ?? null;
+    const sourcePipelineName = (sourcePipeline as { name?: string | null } | null)?.name ?? null;
+    const destinationPipelineName = (destinationPipeline as { name?: string | null }).name ?? null;
 
         // `source_metadata` stores the pointers, but no screen reads it — the
         // dossier timeline comes from `crm_lead_activities` (hooks/leads/useLeadTimeline.ts). …
-    const atividadeDoClone = await emitLeadActivity(supabase, {
+    const cloneActivity = await emitLeadActivity(supabase, {
       organizationId: handlerCtx.organization_id,
       leadId: String(destination.lead_id),
       contactId: (origem as OrigemParaClonar).contact_id ?? null,
@@ -338,13 +338,13 @@ export async function POST(
       sourceModule: "crm",
       sourceId: leadId,
       actor: handlerCtx.actor,
-      reason: nomeDoFunilDeOrigem ? `Came from the ${nomeDoFunilDeOrigem} pipeline` : "Came from another pipeline",
+      reason: sourcePipelineName ? `Came from the ${sourcePipelineName} pipeline` : "Came from another pipeline",
       payload: {
         from_pipeline_id: (origem as OrigemParaClonar).pipeline_id,
         from_lead_id: leadId,
       },
     });
-    if (!atividadeDoClone.ok) {
+    if (!cloneActivity.ok) {
             // Fail LOW, as in `encerraDemanda`: the clone already exists, and tying the
             // move to the timeline would make the operation hostage to the record.
       await registraFalhaDeAtividade(supabase, {
@@ -352,7 +352,7 @@ export async function POST(
         leadId: String(destination.lead_id),
         tipo: "moved_from_pipeline",
         origem: "app/api/v1/leads/[id]/clone",
-        erro: atividadeDoClone.error,
+        erro: cloneActivity.error,
         requestId,
       });
     }
@@ -368,8 +368,8 @@ export async function POST(
         leadId,
         desfecho: "lost",
         motivo,
-        razaoNaTimeline: nomeDoFunilDeDestino
-          ? `Moved to the ${nomeDoFunilDeDestino} pipeline`
+        razaoNaTimeline: destinationPipelineName
+          ? `Moved to the ${destinationPipelineName} pipeline`
           : "Moved to another pipeline",
         payloadNaTimeline: {
           to_pipeline_id: input.pipeline_id,
