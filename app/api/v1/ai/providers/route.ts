@@ -4,7 +4,7 @@ import {
   provedorDesligadoNaInstalacao,
   provedorOferecido,
 } from "@/lib/ai/pontos/provedores-oferecidos";
-/** GET/PUT /api/v1/ai/providers — a configuração de IA de cada ponto do sistema. */
+/** GET/PUT /api/v1/ai/providers — the AI configuration of each system point. */
 import { enxergaImagem } from "@/lib/ai/pontos/capacidade-em-vigor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -36,7 +36,7 @@ import { temPrecoNoMotor } from "@/lib/agent-engine/edge/llm/pricing";
 
 export const dynamic = "force-dynamic";
 
-interface ModeloDoCatalogo {
+interface CatalogModel {
   provider: string;
   model_id: string;
   display_name: string;
@@ -48,27 +48,27 @@ interface ModeloDoCatalogo {
   context_window: number | null;
 }
 
-/** O knob de ambiente dos pontos do degrau econômico — o mesmo que `lib/agent-engine/env.ts` lê no worker. */
-function knobDoPontoEconomico(pontoId: string): string | undefined {
-  const nome =
-    pontoId === "stage_classifier"
+/** The environment knob of the economic-tier points — the same one `lib/agent-engine/env.ts` reads in the worker. */
+function economicPointKnob(pointId: string): string | undefined {
+  const envName =
+    pointId === "stage_classifier"
       ? "STAGE_CLASSIFIER_MODEL"
-      : pontoId === "jailbreak_detect"
+      : pointId === "jailbreak_detect"
         ? "JAILBREAK_CLASSIFIER_MODEL"
         : undefined;
-  const valor = nome === undefined ? undefined : process.env[nome]?.trim();
-  return valor ? valor : undefined;
+  const envValue = envName === undefined ? undefined : process.env[envName]?.trim();
+  return envValue ? envValue : undefined;
 }
 
 export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const db = await createClient();
 
-  const [bindingsRes, credsRes, modelosRes, orgRes, agenteRes] = await Promise.all([
+  const [bindingsRes, credsRes, modelsRes, orgRes, agentRes] = await Promise.all([
     db
       .from("ai_purpose_bindings")
       .select("purpose, provider, credential_id, model_id, base_url, is_enabled")
@@ -105,20 +105,20 @@ export async function GET(): Promise<Response> {
 
   const llm = ((orgRes.data?.settings as { llm?: Record<string, unknown> } | null)?.llm ??
     {}) as { provider?: string; default_model?: string | null; enabled_models?: unknown };
-  const padraoDaOrganizacao = {
+  const organizationDefault = {
     provider: typeof llm.provider === "string" ? llm.provider : "anthropic",
     defaultModel: typeof llm.default_model === "string" ? llm.default_model : null,
   };
 
-  const versao = (agenteRes.data as { versao?: { provider: string; model: string; credential_id: string | null } } | null)
+  const version = (agentRes.data as { versao?: { provider: string; model: string; credential_id: string | null } } | null)
     ?.versao;
-  const agentePublicado = versao
-    ? { provider: versao.provider, credentialId: versao.credential_id, model: versao.model }
+  const publishedAgent = version
+    ? { provider: version.provider, credentialId: version.credential_id, model: version.model }
     : null;
 
-  // ⚠️ A LISTA QUE A TELA DESENHA sai daqui, e `supports_vision` dela vinha da
-  // coluna — a mesma que discordava do motor.
-  const modelosGlobais = ((modelosRes.data ?? []) as ModeloDoCatalogo[]).map((m) => ({
+  // ⚠️ THE LIST THE SCREEN DRAWS comes from here, and its `supports_vision` used to come from the
+  // column — the same one that disagreed with the engine.
+  const globalModels = ((modelsRes.data ?? []) as CatalogModel[]).map((m) => ({
     ...m,
     supports_vision: enxergaImagem({
       provider: m.provider,
@@ -126,17 +126,17 @@ export async function GET(): Promise<Response> {
       doCatalogo: m.supports_vision,
     }),
   }));
-  const temAssinatura = (credsRes.data ?? []).some(
+  const hasSubscription = (credsRes.data ?? []).some(
     (credential) => credential.provider === PROVEDOR_POR_ASSINATURA,
   );
-  // A listagem da assinatura só ALIMENTA esta tela: se a API do catálogo SIWC
-  // falhar, a tela de Credenciais continua abrindo (com a lista vazia e o …
-  const modelosDaAssinatura = temAssinatura
+  // The subscription listing only FEEDS this screen: if the SIWC catalog API
+  // fails, the Credentials screen still opens (with the empty list and the …
+  const subscriptionModels = hasSubscription
     ? await listarModelosDaAssinaturaOuVazio(org.orgId)
     : null;
-  const modelos = [
-    ...modelosGlobais,
-    ...(modelosDaAssinatura ?? []).map((m) => ({
+  const allModels = [
+    ...globalModels,
+    ...(subscriptionModels ?? []).map((m) => ({
       ...m,
       supports_vision: enxergaImagem({
         provider: "openai",
@@ -145,100 +145,100 @@ export async function GET(): Promise<Response> {
       }),
     })),
   ];
-  const capacidadePorModelo = new Map(modelos.map((m) => [`${m.provider}|${m.model_id}`, m]));
+  const capabilityByModel = new Map(allModels.map((m) => [`${m.provider}|${m.model_id}`, m]));
 
-  // A tela não decide sozinha o que o worker decide lá longe:
-  const ambienteDaInstalacao = lerAmbiente();
-  const credenciais = (credsRes.data ?? []) as { provider: string; validated_at: string | null }[];
-  const chaveExiste = (provider: string): string | null =>
-    credenciais.some((c) => c.provider === provider && c.validated_at) ||
-    ambienteDaInstalacao.chavesDeProvedor[provider] === true
+  // The screen doesn't decide on its own what the worker decides far away:
+  const installationEnv = lerAmbiente();
+  const credentials = (credsRes.data ?? []) as { provider: string; validated_at: string | null }[];
+  const keyExists = (provider: string): string | null =>
+    credentials.some((c) => c.provider === provider && c.validated_at) ||
+    installationEnv.chavesDeProvedor[provider] === true
       ? "chave-existente"
       : null;
   const transcricao = await decidirTranscricao({
     conversa:
-      padraoDaOrganizacao.defaultModel !== null
+      organizationDefault.defaultModel !== null
         ? {
-            provider: padraoDaOrganizacao.provider,
-            apiKey: chaveExiste(padraoDaOrganizacao.provider),
-            modelId: padraoDaOrganizacao.defaultModel,
-            // A base do provedor custom não é selecionada aqui; ela só muda
-            // PARA ONDE a chamada vai, e este lado pergunta QUAL degrau roda.
+            provider: organizationDefault.provider,
+            apiKey: keyExists(organizationDefault.provider),
+            modelId: organizationDefault.defaultModel,
+            // The custom provider's base isn't picked here; it only changes
+            // WHERE the call goes, and this side asks WHICH tier runs.
             baseUrl: null,
           }
         : null,
-    chaveOpenai: async () => chaveExiste("openai"),
-    // Degrau 0: o mesmo critério do worker — binding ligado no Scribe E chave
-    // do ElevenLabs existente.
+    chaveOpenai: async () => keyExists("openai"),
+    // Tier 0: the worker's same criterion — binding enabled on Scribe AND an
+    // existing ElevenLabs key.
     elevenlabsEscolhido: async () => {
       const b = bindings.get("transcricao_de_audio");
-      return b?.is_enabled && b.provider === "elevenlabs" && chaveExiste("elevenlabs")
+      return b?.is_enabled && b.provider === "elevenlabs" && keyExists("elevenlabs")
         ? { apiKey: "chave-existente", modelId: b.model_id ?? "scribe_v1" }
         : null;
     },
   });
 
-  const pontos = PONTOS_DE_IA.map((ponto) => {
+  const points = PONTOS_DE_IA.map((point) => {
     const decisao = decidirBinding({
-      pontoId: ponto.id,
-      binding: bindings.get(ponto.id) ?? null,
-      // Só os pontos que de fato consomem o agente. Em runtime quem sinaliza a
-      // herança é a PRESENÇA do `llmOverride`, e esta tela não tem esse sinal …
+      pontoId: point.id,
+      binding: bindings.get(point.id) ?? null,
+      // Only the points that actually consume the agent. At runtime what signals the
+      // inheritance is the PRESENCE of `llmOverride`, and this screen has no such signal …
       agentePublicado:
-        PONTOS_DO_AGENTE_PUBLICADO.has(ponto.id) ||
-        PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(ponto.id) ||
-        PONTOS_QUE_HERDAM_DO_AGENTE.has(ponto.id)
-          ? agentePublicado
+        PONTOS_DO_AGENTE_PUBLICADO.has(point.id) ||
+        PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(point.id) ||
+        PONTOS_QUE_HERDAM_DO_AGENTE.has(point.id)
+          ? publishedAgent
           : null,
-      // DÍVIDA, não impossibilidade. A justificativa aqui dizia "o servidor web
-      // não enxerga o env do worker", e isso é falso:
-      modeloDeAmbiente: knobDoPontoEconomico(ponto.id),
-      padraoDaOrganizacao,
-      // A MESMA escolha econômica do seam (`binding-do-ponto.ts`), sobre o mesmo
-      // catálogo e a mesma restrição de modelos habilitados — senão a tela …
-      economicoDoProvedor: (provider, modeloAtual) =>
+      // DEBT, not impossibility. The justification here used to say "the web server
+      // can't see the worker's env", and that's false:
+      modeloDeAmbiente: economicPointKnob(point.id),
+      padraoDaOrganizacao: organizationDefault,
+      // The SAME economic choice as the seam (`binding-do-ponto.ts`), over the same
+      // catalog and the same enabled-models restriction — otherwise the screen …
+      economicoDoProvedor: (provider, currentModel) =>
         escolherModeloEconomico(
-          modelosRes.data ?? [],
+          modelsRes.data ?? [],
           provider,
-          modeloAtual,
+          currentModel,
           Array.isArray(llm.enabled_models)
             ? llm.enabled_models.filter((m): m is string => typeof m === "string")
             : [],
           temPrecoNoMotor,
         ),
-      // A escada só muda a resposta do ponto que ela governa; o resolvedor a
-      // lê apenas em `fixo.escada`.
+      // The ladder only changes the answer of the point it governs; the resolver
+      // reads it only in `fixo.escada`.
       transcricao,
     });
-    const chave = `${decisao.provider}|${decisao.modelId ?? ""}`;
-    const capacidade = capacidadePorModelo.get(chave);
+    const cacheKey = `${decisao.provider}|${decisao.modelId ?? ""}`;
+    const capability = capabilityByModel.get(cacheKey);
     return {
-      id: ponto.id,
-      rotulo: ponto.rotulo,
-      oQueFaz: ponto.oQueFaz,
-      papel: ponto.papel,
-      exige: ponto.exige,
-      sintomaDeFalha: ponto.sintomaDeFalha,
-      fixo: ponto.fixo ?? null,
-      /** Escolha do agente publicado — a tela mostra como leitura, com link. */
-      mandadoPeloAgente: agentePublicado !== null && PONTOS_DO_AGENTE_PUBLICADO.has(ponto.id),
+      id: point.id,
+      rotulo: point.rotulo,
+      oQueFaz: point.oQueFaz,
+      papel: point.papel,
+      exige: point.exige,
+      sintomaDeFalha: point.sintomaDeFalha,
+      fixo: point.fixo ?? null,
+      /** The published agent's choice — the screen shows it as read-only, with a link. */
+      mandadoPeloAgente: publishedAgent !== null && PONTOS_DO_AGENTE_PUBLICADO.has(point.id),
       efetivo: {
         provider: decisao.provider,
-        // O modelo de transcrição vem DA ESCADA, e não de um literal no
-        // registro nem de um override aqui (#2190):
+        // The transcription model comes FROM THE LADDER, not from a literal in the
+        // registry nor from an override here (#2190):
         modelId: decisao.modelId,
         credentialId: decisao.credentialId,
         baseUrl: decisao.baseUrl,
         origem: decisao.origem,
-        // O motivo ESCOLHIDO, quando a origem tem um (a escada devolve o do
+        // The reason is the CHOSEN one, when the origin has one (the ladder returns the
         // degrau escolhido):
         porQue: decisao.motivo ?? EXPLICACAO_DA_ORIGEM[decisao.origem],
       },
       avisos: [
         ...decisao.avisos,
-        // O aviso de capacidade é recalculado aqui porque só o servidor tem o
-        // catálogo; o resolvedor puro não consulta banco.
-        ...(capacidade && ponto.exige.tools === true && !capacidade.supports_tools
+        // The capability warning is recomputed here because only the server has the
+        // catalog; the pure resolver doesn't query the database.
+        ...(capability && point.exige.tools === true && !capability.supports_tools
           ? [
               t(`The model in use doesn't know how to use the CRM's tools — the agent can chat, but it won't record anything in the pipeline.`),
             ]
@@ -247,32 +247,32 @@ export async function GET(): Promise<Response> {
     };
   });
 
-  // O módulo `login_codex` desligado tira a assinatura da lista E a linha do
-  // login das credenciais — a mesma regra da tela de Credenciais.
-  const oferece = await provedorOferecido(createAdminClient());
+  // The `login_codex` module turned off removes the subscription from the list AND the
+  // login row from credentials — the same rule as the Credentials screen.
+  const isOffered = await provedorOferecido(createAdminClient());
 
   return ok({
     papeis: PAPEIS,
-    pontos,
-    // O padrão decide o modelo de TODO ponto sem binding explícito — numa
-    // instalação nova, 24 dos 25.
-    padrao: padraoDaOrganizacao,
-    provedores: PROVEDORES.filter((p) => oferece(p.id)),
-    // Só chave de quem CONVERSA. A do Jev contada aqui apagaria o aviso "você
-    // ainda não cadastrou nenhuma chave" com a empresa sem IA para atender, e …
-    credenciais: (credsRes.data ?? []).filter((c) => oferece(c.provider)),
-    // Sem chave cadastrada, o aviso só pode dizer "o atendimento usa a chave que
-    // veio na instalação" quando ela existe.
-    instalacaoTemChave: instalacaoTemChaveDeIa(),
-    modelos,
+    pontos: points,
+    // The default decides the model of EVERY point without an explicit binding — in a
+    // fresh installation, 24 of the 25.
+    padrao: organizationDefault,
+    provedores: PROVEDORES.filter((p) => isOffered(p.id)),
+    // Only the key of whoever CONVERSES. Counting Jev's here would erase the "you
+    // haven't registered any key yet" warning with the company having no AI to answer, and …
+    credenciais: (credsRes.data ?? []).filter((c) => isOffered(c.provider)),
+    // With no key registered, the warning can only say "customer service uses the key that
+    // came in the installation" when it exists.
+    instalacaoTemChave: installationHasAiKey(),
+    modelos: allModels,
     podeEditar: roleAtLeast(org.role, "admin"),
   });
 }
 
-const corpoDoPut = z.object({
+const putBody = z.object({
   purpose: z.string().min(1),
-  // A migration 0127 removeu os CHECKs do banco dizendo que "a garantia de que
-  // a tela não oferece opção inválida passa a morar" na lista de provedores …
+  // Migration 0127 removed the database CHECKs saying that "the guarantee that
+  // the screen offers no invalid option now lives" in the provider list …
   provider: z
     .string()
     .min(1)
@@ -292,25 +292,25 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
+  const parsed = putBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
   const corpo = parsed.data;
-  const desligado = await provedorDesligado(corpo.provider);
-  if (desligado) return desligado;
+  const disabled = await disabledProvider(corpo.provider);
+  if (disabled) return disabled;
 
-  const ponto = PONTO_POR_ID.get(corpo.purpose);
-  if (!ponto) return fail("ponto_desconhecido", `"${corpo.purpose}" isn't a system point`, 404);
+  const point = PONTO_POR_ID.get(corpo.purpose);
+  if (!point) return fail("ponto_desconhecido", `"${corpo.purpose}" isn't a system point`, 404);
 
   const db = await createClient();
 
-  // A capacidade vem do catálogo (o que o FABRICANTE declara), nunca de
-  // heurística sobre o nome do modelo.
-  const { data: modelo } = await db
+  // The capability comes from the catalog (what the MANUFACTURER declares), never from
+  // a heuristic over the model name.
+  const { data: model } = await db
     .from("ai_models")
     .select("model_id, supports_tools, supports_vision")
     .eq("provider", corpo.provider)
@@ -318,43 +318,43 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .is("deprecated_at", null)
     .maybeSingle();
 
-  // Modelos da assinatura são por organização e não entram no catálogo global
+  // Subscription models are per organization and don't get in the global
   // `ai_models`.
-  const modeloDaAssinatura =
+  const subscriptionModel =
     corpo.provider === PROVEDOR_POR_ASSINATURA
       ? (await listarModelosDaAssinaturaOuVazio(org.orgId)).find((m) => m.model_id === corpo.model_id) ?? null
       : null;
-  const modeloConhecido =
-    corpo.provider === PROVEDOR_POR_ASSINATURA ? modeloDaAssinatura !== null : modelo !== null;
+  const knownModel =
+    corpo.provider === PROVEDOR_POR_ASSINATURA ? subscriptionModel !== null : model !== null;
 
-  const validacao = validarBinding({
+  const validation = validarBinding({
     pontoId: corpo.purpose,
     provider: corpo.provider,
     modelo: {
       model_id: corpo.model_id,
       supports_tools:
         corpo.provider === PROVEDOR_POR_ASSINATURA
-          ? modeloDaAssinatura?.supports_tools ?? false
-          : modelo?.supports_tools ?? false,
-      // A capacidade vem do MOTOR, não da coluna: os dois discordavam e a tela
-      // avisava "não enxerga imagens" sobre modelo que enxerga.
+          ? subscriptionModel?.supports_tools ?? false
+          : model?.supports_tools ?? false,
+      // The capability comes from the ENGINE, not from the column: the two disagreed and the screen
+      // warned "doesn't see images" about a model that does.
       supports_vision: enxergaImagem({
-        provider: modeloDaAssinatura ? "openai" : corpo.provider,
+        provider: subscriptionModel ? "openai" : corpo.provider,
         modelId: corpo.model_id,
         doCatalogo:
           corpo.provider === PROVEDOR_POR_ASSINATURA
-            ? modeloDaAssinatura?.supports_vision ?? null
-            : modelo?.supports_vision ?? null,
+            ? subscriptionModel?.supports_vision ?? null
+            : model?.supports_vision ?? null,
       }),
-      conhecido: modeloConhecido,
+      conhecido: knownModel,
     },
   });
-  if (!validacao.ok) {
-    return fail(validacao.codigo, validacao.mensagem, 422);
+  if (!validation.ok) {
+    return fail(validation.codigo, validation.mensagem, 422);
   }
 
-  // A credencial precisa ser DESTA organização. O client de sessão já aplica
-  // RLS, mas a checagem explícita devolve mensagem em vez de um silencioso …
+  // The credential has to be THIS organization's. The session client already applies
+  // RLS, but the explicit check returns a message instead of a silent …
   if (corpo.credential_id) {
     const { data: cred } = await db
       .from("ai_provider_credentials")
@@ -391,8 +391,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   if (error) return fail("save_failed", error.message, 500);
   if (!gravado) {
-    // Upsert que casa zero linhas devolve sucesso no PostgREST — a tela diria
-    // "salvo" sem nada ter sido gravado.
+    // An upsert matching zero rows returns success in PostgREST — the screen would say
+    // "saved" with nothing having been written.
     return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
@@ -401,11 +401,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
     organizationId: org.orgId,
     actorUserId: user.id,
     resourceType: "ai_purpose_binding",
-    // O ID DA LINHA, não o `purpose`. `api_audit_log.resource_id` é **uuid**, e
-    // `purpose` é texto (`stage_classifier`):
+    // THE ROW'S ID, not `purpose`. `api_audit_log.resource_id` is **uuid**, and
+    // `purpose` is text (`stage_classifier`):
     resourceId: (gravado as { id?: string }).id ?? null,
-    // O modelo entra no metadata, a credencial NÃO — só o id dela seria
-    // inócuo, mas o hábito de mandar campo de credencial para o audit é o que …
+    // The model goes into the metadata, the credential does NOT — only its id would be
+    // harmless, but the habit of sending a credential field to the audit is what …
     metadata: {
       purpose: corpo.purpose,
       provider: corpo.provider,
@@ -414,11 +414,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
     },
   });
 
-  return ok({ binding: gravado, avisos: validacao.avisos });
+  return ok({ binding: gravado, avisos: validation.avisos });
 }
 
 
-const corpoDoPatch = z.object({
+const patchBody = z.object({
   provider: z
     .string()
     .min(1)
@@ -430,8 +430,8 @@ const corpoDoPatch = z.object({
 });
 
 /**
- * Troca o PADRÃO da organização — o modelo que vale em todo ponto sem binding
- * explícito.
+ * Swaps the organization's DEFAULT — the model that holds in every point without an
+ * explicit binding.
  */
 export async function PATCH(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -439,47 +439,47 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = corpoDoPatch.safeParse(await req.json().catch(() => null));
+  const parsed = patchBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
   const corpo = parsed.data;
-  const desligado = await provedorDesligado(corpo.provider);
-  if (desligado) return desligado;
+  const disabled = await disabledProvider(corpo.provider);
+  if (disabled) return disabled;
 
   const db = await createClient();
 
-  // O modelo tem de existir no catálogo DAQUELE provedor. Sem esta conferência,
-  // um erro de digitação vira padrão da organização e derruba todo ponto …
-  const { data: modelo } = await db
+  // The model has to exist in THAT provider's catalog. Without this check,
+  // a typo becomes the organization's default and takes down every point …
+  const { data: model } = await db
     .from("ai_models")
     .select("model_id")
     .eq("provider", corpo.provider)
     .eq("model_id", corpo.default_model)
     .maybeSingle();
 
-  const modeloDaAssinatura =
+  const subscriptionModel =
     corpo.provider === PROVEDOR_POR_ASSINATURA
       ? (await listarModelosDaAssinaturaOuVazio(org.orgId)).find((m) => m.model_id === corpo.default_model) ?? null
       : null;
 
-  // MAS A CONFERÊNCIA SÓ VALE SE HOUVER CATÁLOGO PARA CONFERIR. `ai_models` é
-  // populada pela sincronização do catálogo;
-  let avisos: string[] = [];
-  const modeloConhecido =
-    corpo.provider === PROVEDOR_POR_ASSINATURA ? modeloDaAssinatura !== null : modelo !== null;
-  if (!modeloConhecido) {
+  // BUT THE CHECK ONLY COUNTS IF THERE'S A CATALOG TO CHECK AGAINST. `ai_models` is
+  // populated by the catalog sync;
+  let warnings: string[] = [];
+  const knownModel =
+    corpo.provider === PROVEDOR_POR_ASSINATURA ? subscriptionModel !== null : model !== null;
+  if (!knownModel) {
     if (corpo.provider !== PROVEDOR_POR_ASSINATURA) {
-      const { data: algumDoProvedor } = await db
+      const { data: anyFromProvider } = await db
         .from("ai_models")
         .select("model_id")
         .eq("provider", corpo.provider)
         .limit(1)
         .maybeSingle();
-      if (algumDoProvedor) {
+      if (anyFromProvider) {
         return fail(
           "modelo_desconhecido",
           t(`"${corpo.default_model}" isn't in the ${corpo.provider} catalog`),
@@ -487,28 +487,28 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         );
       }
     }
-    avisos = [
+    warnings = [
       t(
         `the ${corpo.provider} catalog hasn't been synced on this installation yet, so "${corpo.default_model}" couldn't be checked — if the identifier is wrong, every point that inherits the default will fail.`,
       ),
     ];
   }
 
-  // ⚠️ CLIENTE ADMIN, E NÃO É ATALHO: a RLS de `organizations` só deixa
-  // ESCREVER quem é platform admin.
+  // ⚠️ ADMIN CLIENT, AND IT'S NOT A SHORTCUT: `organizations` RLS only lets
+  // WRITE a platform admin.
   const admin = createAdminClient();
 
-  // MERGE, nunca sobrescrita. `organizations.settings` é um jsonb compartilhado
-  // — `branding` (a marca da instalação) e `security` (a política de MFA) moram …
-  const { data: orgAtual } = await admin
+  // MERGE, never overwrite. `organizations.settings` is a shared jsonb
+  // — `branding` (the installation's brand) and `security` (the MFA policy) live …
+  const { data: currentOrg } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
 
-  const settingsAtuais = ((orgAtual?.settings ?? {}) as Record<string, unknown>) || {};
+  const currentSettings = ((currentOrg?.settings ?? {}) as Record<string, unknown>) || {};
   const settings = {
-    ...settingsAtuais,
+    ...currentSettings,
     llm: { provider: corpo.provider, default_model: corpo.default_model },
   };
 
@@ -521,8 +521,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   if (error) return fail("save_failed", error.message, 500);
   if (!gravado) {
-    // Mesma armadilha do PUT: no PostgREST, update que casa zero linhas volta
-    // como sucesso, e a tela diria "salvo" sem nada ter sido gravado.
+    // Same trap as PUT: in PostgREST, an update matching zero rows comes back
+    // as success, and the screen would say "saved" with nothing having been written.
     return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
@@ -537,20 +537,20 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   return ok({
     padrao: { provider: corpo.provider, defaultModel: corpo.default_model },
-    avisos,
+    avisos: warnings,
   });
 }
 
 /**
- * O Zod já recusou o provedor que o sistema não conhece; aqui cai o que ele
- * conhece mas esta instalação desligou (a assinatura do ChatGPT, com o módulo …
+ * Zod already refused the provider the system doesn't know; what lands here is one it
+ * knows but this installation turned off (the ChatGPT subscription, with the module …
  */
-async function provedorDesligado(provider: string): Promise<Response | null> {
+async function disabledProvider(provider: string): Promise<Response | null> {
   if (!(await provedorDesligadoNaInstalacao(createAdminClient(), provider))) return null;
   return fail("provedor_desligado", MENSAGEM_PROVEDOR_DESLIGADO, 422);
 }
 
-function instalacaoTemChaveDeIa(): boolean {
-  const ambiente = lerAmbiente();
-  return ambiente.gateway || Object.values(ambiente.chavesDeProvedor).some(Boolean);
+function installationHasAiKey(): boolean {
+  const envConfig = lerAmbiente();
+  return envConfig.gateway || Object.values(envConfig.chavesDeProvedor).some(Boolean);
 }
