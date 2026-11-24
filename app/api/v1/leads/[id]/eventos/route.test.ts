@@ -81,7 +81,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/leads/[id]/eventos (#3224)", () => {
-  it("devolve os eventos reduzidos, com o destinatário tirado do payload", async () => {
+    it("returns the reduced events, with recipient taken from the payload", async () => {
     estado.eventos = [
       evento(estado.orgId),
       evento(estado.orgId, {
@@ -110,10 +110,10 @@ describe("GET /api/v1/leads/[id]/eventos (#3224)", () => {
     ]);
   });
 
-  it("(D) a organização ATIVA vai para o SQL, e só os tipos de aviso são lidos", async () => {
+    it("(D) the ACTIVE organization reaches SQL, and only notification event types are read", async () => {
     await pergunta();
-    // `organization_id` em cláusula, não só na RLS: o membro de duas orgs
-    // passaria pelas duas policies, e o evento da outra nunca vira aviso.
+    // `organization_id` in the clause, not just RLS: a member of two orgs
+    // would pass both policies, and the other org's event must never become a notification.
     expect(estado.eqsDoEvento).toEqual([
       ["organization_id", estado.orgId],
       ["entity_kind", "lead"],
@@ -124,7 +124,7 @@ describe("GET /api/v1/leads/[id]/eventos (#3224)", () => {
     ]);
   });
 
-  it("(D) linha de outra organização que escorregue na resposta é cortada", async () => {
+    it("(D) a row from another organization that slips into the response is filtered out", async () => {
     estado.eventos = [evento(estado.orgId), evento("outra-organizacao")];
     const { status, corpo } = await pergunta();
     expect(status).toBe(200);
@@ -132,7 +132,7 @@ describe("GET /api/v1/leads/[id]/eventos (#3224)", () => {
     expect(corpo.data?.eventos[0]).toMatchObject({ organization_id: estado.orgId });
   });
 
-  it("negócio que a sessão não enxerga → 404, sem ler event_log nenhum", async () => {
+    it("deal the session can't see → 404, without reading event_log", async () => {
     estado.leadVisivel = false;
     const { status, corpo } = await pergunta();
     expect(status).toBe(404);
@@ -141,12 +141,12 @@ describe("GET /api/v1/leads/[id]/eventos (#3224)", () => {
     expect(estado.eqsDoEvento).toEqual([]);
   });
 
-  it("id que não é uuid → 404, sem tocar em banco", async () => {
+    it("non-UUID id → 404, without touching the database", async () => {
     expect((await pergunta("nao-e-uuid")).status).toBe(404);
     expect(estado.tabelas).toEqual([]);
   });
 
-  it("falha de leitura → 500 (e o hook cai para o silêncio)", async () => {
+    it("read failure → 500 (and the hook falls back to silence)", async () => {
     estado.erroEventos = { message: "boom" };
     expect((await pergunta()).status).toBe(500);
   });

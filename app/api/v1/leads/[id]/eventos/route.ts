@@ -1,4 +1,4 @@
-/** GET /api/v1/leads/[id]/eventos — o que o BANCO registrou deste negócio: */
+/** GET /api/v1/leads/[id]/eventos — what the DATABASE recorded for this deal: */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Os únicos eventos do negócio que viram aviso no app — cf. `aviso-de-negocio.ts`. */
+/** The only deal events that become in-app notifications — see `aviso-de-negocio.ts`. */
 const EVENTOS_DO_AVISO = ["lead.assigned", "lead.won", "lead.lost"];
 
 interface RouteParams {
@@ -26,7 +26,7 @@ interface LinhaDoEvento {
   payload?: unknown;
 }
 
-/** A linha crua vira o formato de `EventoDeNegocio` — dado torto vira `null`. */
+/** Raw row becomes `EventoDeNegocio`; malformed data becomes `null`. */
 function reduzir(linha: LinhaDoEvento): {
   organization_id: string;
   event_type: string;
@@ -50,8 +50,8 @@ function reduzir(linha: LinhaDoEvento): {
 
 export async function GET(_req: NextRequest, { params }: RouteParams): Promise<Response> {
   const requestId = randomUUID();
-  // viewer+: todo membro que recebe o realtime de negócios precisa poder
-  // perguntar se o banco atestou uma mudança para ele.
+  // viewer+: every member receiving deal realtime must be able to
+  // ask whether the database attested a change for them.
   const authz = await requireRole("viewer", { requestId, resource: "leads" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
@@ -74,15 +74,15 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     const { data, error } = await supabase
       .from("event_log")
       .select("organization_id, event_type, entity_id, created_at, payload")
-      // Org ATIVA da sessão em SQL, não só na RLS: um membro de duas orgs
-      // passaria pelas duas policies e o evento da outra não pode virar aviso.
+      // ACTIVE org from the session in SQL, not just RLS: a member of two orgs
+      // would pass both policies, and the other org's event must not become a notification.
       .eq("organization_id", org.orgId)
       .eq("entity_kind", "lead")
       .eq("entity_id", id)
       .in("event_type", EVENTOS_DO_AVISO)
-      // Sem janela de relógio: o casamento com a transação é de
-      // `avisosDoBanco` (created_at × updated_at), e o recorte das últimas
-      // linhas é o suficiente para achar o evento desta transação.
+      // No clock window: matching the transaction is done by
+      // `avisosDoBanco` (created_at x updated_at), and taking the latest
+      // rows is enough to find this transaction's event.
       .order("created_at", { ascending: false })
       .limit(10);
     if (error) throw new Error(error.message);

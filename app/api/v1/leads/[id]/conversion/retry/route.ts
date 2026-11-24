@@ -10,8 +10,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const requestId = randomUUID();
   const parsed = z.object({ id: z.uuid() }).safeParse(await ctx.params);
   if (!parsed.success) return fail("validation_failed", "Invalid deal.", 400, { requestId });
-  // Compra, a qualificação legada (0402) e as etapas configuradas do Google
-  // (0436) e da Meta (0524).
+  // Purchase, legacy qualification (0402), and the Google (0436) and Meta (0524)
+  // configured stages.
   const evento = z
     .union([
       z.enum(["Purchase", "QualifiedLead", "LeadSubmitted"]),
