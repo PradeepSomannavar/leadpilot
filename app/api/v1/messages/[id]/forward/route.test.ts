@@ -23,19 +23,19 @@ const mockedEncaminhar = vi.mocked(encaminharMensagem);
 
 type Linha = Record<string, unknown>;
 
-/** As cadeias que `comIdempotencia` encadeia, sobre uma tabela em memória. */
-function bancoFalso() {
-  const linhas: Linha[] = [];
+/** The chain `comIdempotencia` builds, over an in-memory table. */
+function fakeDatabase() {
+  const rows: Linha[] = [];
   const from = () => {
     const eq: Array<[string, unknown]> = [];
     let gt: [string, unknown] | null = null;
     let patch: Linha | null = null;
     let inserindo: Linha | null = null;
-    const casa = (l: Linha) =>
+    const matches = (l: Linha) =>
       eq.every(([c, v]) => l[c] === v) && (gt ? String(l[gt[0]]) > String(gt[1]) : true);
-    const aplicar = () => {
-      if (patch) for (const l of linhas.filter(casa)) Object.assign(l, patch);
-      if (inserindo) linhas.push(inserindo);
+    const apply = () => {
+      if (patch) for (const l of rows.filter(matches)) Object.assign(l, patch);
+      if (inserindo) rows.push(inserindo);
       patch = inserindo = null;
     };
     const b: Record<string, unknown> = {};
@@ -45,14 +45,14 @@ function bancoFalso() {
     b.gt = (c: string, v: unknown) => ((gt = [c, v]), b);
     b.insert = (l: Linha) => ((inserindo = l), b);
     b.update = (p: Linha) => ((patch = p), b);
-    b.maybeSingle = async () => (aplicar(), { data: linhas.find(casa) ?? null, error: null });
+    b.maybeSingle = async () => (apply(), { data: rows.find(matches) ?? null, error: null });
     b.single = async () => {
-      aplicar();
-      const l = linhas.find(casa);
+      apply();
+      const l = rows.find(matches);
       return { data: l ?? null, error: l ? null : { message: "no rows" } };
     };
     b.then = (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
-      aplicar();
+      apply();
       return Promise.resolve({ data: null, error: null }).then(comOk, comErro);
     };
     return b;
@@ -60,11 +60,11 @@ function bancoFalso() {
   return { from };
 }
 
-function pedido(chave: string | null, destino = DESTINO): NextRequest {
+function pedido(key: string | null, destination = DESTINO): NextRequest {
   return new NextRequest(`http://localhost/api/v1/messages/${MENSAGEM}/forward`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(chave ? { "Idempotency-Key": chave } : {}) },
-    body: JSON.stringify({ conversation_id: destino }),
+    headers: { "content-type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
+    body: JSON.stringify({ conversation_id: destination }),
   });
 }
 
@@ -77,22 +77,22 @@ beforeEach(() => {
     user: { id: "u1", idioma: "pt-BR" },
     org: { orgId: ORG_ID },
   } as never);
-  vi.mocked(createClient).mockResolvedValue(bancoFalso() as never);
+  vi.mocked(createClient).mockResolvedValue(fakeDatabase() as never);
   mockedEncaminhar.mockResolvedValue({ id: "m-novo", status: "sent" } as never);
 });
 
-describe("POST /api/v1/messages/[id]/forward — idempotência", () => {
-  it("mesma chave e mesmo destino: DUAS chamadas, UM encaminhamento, a MESMA resposta", async () => {
-    const primeira = await POST(pedido(CHAVE), ctx);
-    const segunda = await POST(pedido(CHAVE), ctx);
+describe("POST /api/v1/messages/[id]/forward — idempotency", () => {
+    it("same key and same destination: TWO calls, ONE forward, the SAME response", async () => {
+    const firstResponse = await POST(pedido(CHAVE), ctx);
+    const secondResponse = await POST(pedido(CHAVE), ctx);
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(201);
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(201);
     expect(mockedEncaminhar).toHaveBeenCalledTimes(1);
-    expect(await segunda.json()).toEqual(await primeira.json());
+    expect(await secondResponse.json()).toEqual(await firstResponse.json());
   });
 
-  it("mesma chave com outro destino: 409 idempotency_conflict, sem encaminhar de novo", async () => {
+    it("same key with another destination: 409 idempotency_conflict, without forwarding again", async () => {
     await POST(pedido(CHAVE), ctx);
     const res = await POST(pedido(CHAVE, OUTRO_DESTINO), ctx);
 
@@ -101,19 +101,19 @@ describe("POST /api/v1/messages/[id]/forward — idempotência", () => {
     expect(mockedEncaminhar).toHaveBeenCalledTimes(1);
   });
 
-  it("chave que não é UUID: 400 e nada é encaminhado", async () => {
+    it("a key that isn't a UUID: 400 and nothing is forwarded", async () => {
     const res = await POST(pedido("nao-e-uuid"), ctx);
     expect(res.status).toBe(400);
     expect(mockedEncaminhar).not.toHaveBeenCalled();
   });
 
-  it("sem chave: encaminha a cada chamada (o caminho de sempre)", async () => {
+    it("without a key: forwards on every call (the usual path)", async () => {
     await POST(pedido(null), ctx);
     await POST(pedido(null), ctx);
     expect(mockedEncaminhar).toHaveBeenCalledTimes(2);
   });
 
-  it("a recusa repassa `details` (a janela de 24h promete `use: \"template\"`)", async () => {
+    it("the refusal relays `details` (the 24h window promises `use: \"template\"`)", async () => {
     mockedEncaminhar.mockRejectedValueOnce(
       new ApiError(422, "window_closed", { use: "template" }, "req", "Janela fechada."),
     );

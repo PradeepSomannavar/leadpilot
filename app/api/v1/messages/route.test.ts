@@ -35,8 +35,8 @@ type Linha = Record<string, unknown>;
 const PESSOA = "99999999-1111-4111-8111-111111111111";
 const CHAVE = "aaaaaaa1-1111-4111-8111-111111111111";
 
-function bancoFalso() {
-  const tabelas: {
+function fakeDatabase() {
+  const tables: {
     idempotency_keys: Linha[];
     user_organizations: Linha[];
     api_tokens: Linha[];
@@ -48,25 +48,25 @@ function bancoFalso() {
     api_tokens: [{ id: "tok-1", organization_id: ORG_ID, name: "ERP Externo" }],
   };
 
-  const from = (nome: string) => {
-    const linhas = (tabelas as Record<string, Linha[]>)[nome] ?? [];
+  const from = (name: string) => {
+    const rows = (tables as Record<string, Linha[]>)[name] ?? [];
     const eq: Array<[string, unknown]> = [];
     const isNull: Array<[string, unknown]> = [];
     let gt: [string, unknown] | null = null;
     let patch: Linha | null = null;
     let inserindo: Linha | null = null;
 
-    const casa = (l: Linha) =>
+    const matches = (l: Linha) =>
       eq.every(([c, v]) => l[c] === v) &&
       isNull.every(([c, v]) => l[c] === v) &&
       (gt ? String(l[gt[0]]) > String(gt[1]) : true);
-    const aplicar = () => {
+    const apply = () => {
       if (patch) {
-        for (const l of linhas.filter(casa)) Object.assign(l, patch);
+        for (const l of rows.filter(matches)) Object.assign(l, patch);
         patch = null;
       }
       if (inserindo) {
-        linhas.push(inserindo);
+        rows.push(inserindo);
         inserindo = null;
       }
     };
@@ -79,23 +79,23 @@ function bancoFalso() {
     b.insert = (l: Linha) => ((inserindo = l), b);
     b.update = (p: Linha) => ((patch = p), b);
     b.maybeSingle = async () => {
-      aplicar();
-      return { data: linhas.find(casa) ?? null, error: null };
+      apply();
+      return { data: rows.find(matches) ?? null, error: null };
     };
     b.single = async () => {
-      aplicar();
-      const l = linhas.find(casa);
+      apply();
+      const l = rows.find(matches);
       return { data: l ?? null, error: l ? null : { message: "no rows" } };
     };
     b.then = (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
-      aplicar();
+      apply();
       return Promise.resolve({ data: null, error: null }).then(comOk, comErro);
     };
     return b;
   };
 
   return {
-    tabelas,
+    tabelas: tables,
     supabase: {
       from,
       auth: {
@@ -110,17 +110,17 @@ function bancoFalso() {
   };
 }
 
-/** Estado novo por chamada: um recibo de um teste não pode vazar para o próximo. */
-let banco = bancoFalso();
+/** Fresh state per call: one test's receipt must not leak into the next. */
+let database = fakeDatabase();
 
-function autenticado(via: "session" | "token", scopes?: string[]) {
-  banco = bancoFalso();
+function authenticated(via: "session" | "token", scopes?: string[]) {
+  database = fakeDatabase();
   mockedAuth.mockResolvedValue({
     ok: true,
     organizationId: ORG_ID,
     actor: via === "token" ? { type: "api_token", id: "tok-1" } : { type: "user", id: "u1" },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    supabase: banco.supabase as any,
+    supabase: database.supabase as any,
     via,
     ...(via === "token"
       ? { scopes: scopes ?? ["mcp:read", "mcp:write"], apiTokenId: "tok-1" }
@@ -128,18 +128,18 @@ function autenticado(via: "session" | "token", scopes?: string[]) {
   });
 }
 
-function pedido(opcoes: { chave?: string; corpo?: Record<string, unknown> } = {}): NextRequest {
+function pedido(options: { chave?: string; corpo?: Record<string, unknown> } = {}): NextRequest {
   return new NextRequest("http://localhost/api/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(opcoes.chave ? { "Idempotency-Key": opcoes.chave } : {}),
+      ...(options.chave ? { "Idempotency-Key": options.chave } : {}),
     },
     body: JSON.stringify({
       conversation_id: CONVERSATION_ID,
       type: "text",
       body: "Hi!",
-      ...(opcoes.corpo ?? {}),
+      ...(options.corpo ?? {}),
     }),
   });
 }
@@ -151,60 +151,60 @@ beforeEach(() => {
   mockedSend.mockResolvedValue({ id: "m1", status: "sent" } as never);
 });
 
-describe("POST /api/v1/messages — idempotência (#1613, item A)", () => {
-  it("mesma Idempotency-Key: DUAS chamadas, UM envio, a MESMA resposta", async () => {
-    autenticado("token");
+describe("POST /api/v1/messages — idempotency (#1613, item A)", () => {
+    it("same Idempotency-Key: TWO calls, ONE send, the SAME response", async () => {
+    authenticated("token");
 
-    const primeira = await POST(pedido({ chave: CHAVE }));
-    const segunda = await POST(pedido({ chave: CHAVE }));
+    const firstResponse = await POST(pedido({ chave: CHAVE }));
+    const secondResponse = await POST(pedido({ chave: CHAVE }));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(201);
-    // A prova é a CONTAGEM de envios — ver o cabeçalho do banco falso acima.
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(201);
+    // The proof is the SEND COUNT — see the fake database header above.
     expect(mockedSend).toHaveBeenCalledTimes(1);
-    expect(await segunda.json()).toEqual(await primeira.json());
+    expect(await secondResponse.json()).toEqual(await firstResponse.json());
     expect(mockedTeto).toHaveBeenCalledTimes(2); // 1 execução × (token + org)
     expect(mockedSegurar).toHaveBeenCalledTimes(1);
     expect(mockedRegistrar).toHaveBeenCalledTimes(1);
   });
 
-  it("mesma chave com corpo DIFERENTE devolve 409 idempotency_conflict e não reenvia", async () => {
-    autenticado("token");
+    it("same key with DIFFERENT body returns 409 idempotency_conflict and doesn't resend", async () => {
+    authenticated("token");
 
-    const primeira = await POST(pedido({ chave: CHAVE }));
-    const segunda = await POST(pedido({ chave: CHAVE, corpo: { body: "Outra cobrança." } }));
+    const firstResponse = await POST(pedido({ chave: CHAVE }));
+    const secondResponse = await POST(pedido({ chave: CHAVE, corpo: { body: "Outra cobrança." } }));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(409);
-    const corpo = (await segunda.json()) as { error: { code: string } };
-    expect(corpo.error.code).toBe("idempotency_conflict");
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(409);
+    const body = (await secondResponse.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("idempotency_conflict");
     expect(mockedSend).toHaveBeenCalledTimes(1);
   });
 
-  it("sem a chave, o comportamento é o de antes: envia a cada chamada e não grava recibo", async () => {
-    autenticado("token");
+    it("without the key, previous behavior: sends on every call and writes no receipt", async () => {
+    authenticated("token");
 
     await POST(pedido());
     await POST(pedido());
 
     expect(mockedSend).toHaveBeenCalledTimes(2);
-    expect(banco.tabelas.idempotency_keys).toHaveLength(0);
+    expect(database.tabelas.idempotency_keys).toHaveLength(0);
   });
 
-  it("chave malformada é recusada antes de qualquer efeito, sem recibo", async () => {
-    autenticado("token");
+    it("a malformed key is refused before any effect, with no receipt", async () => {
+    authenticated("token");
 
     const res = await POST(pedido({ chave: "nao-e-uuid" }));
 
     expect(res.status).toBe(400);
     expect(mockedSend).not.toHaveBeenCalled();
-    expect(banco.tabelas.idempotency_keys).toHaveLength(0);
+    expect(database.tabelas.idempotency_keys).toHaveLength(0);
   });
 });
 
-describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
-  it("sem o escopo messages:on_behalf, o campo é recusado e NADA é enviado", async () => {
-    autenticado("token", ["mcp:read", "mcp:write"]);
+describe("POST /api/v1/messages — authorship on behalf of (#1613, item C)", () => {
+    it("without messages:on_behalf scope, the field is refused and NOTHING is sent", async () => {
+    authenticated("token", ["mcp:read", "mcp:write"]);
 
     const res = await POST(pedido({ corpo: { on_behalf_of_user_id: PESSOA } }));
 
@@ -212,8 +212,8 @@ describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("pela SESSÃO do navegador o campo é recusado — escopo é coisa de token", async () => {
-    autenticado("session");
+    it("the browser SESSION refuses the field — scope is for tokens", async () => {
+    authenticated("session");
 
     const res = await POST(pedido({ corpo: { on_behalf_of_user_id: PESSOA } }));
 
@@ -221,15 +221,15 @@ describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("com escopo e membro agent+ ATIVO, envia e entrega a pessoa no ctx", async () => {
-    autenticado("token", ["mcp:write", "messages:on_behalf"]);
+    it("with scope and an ACTIVE agent+ member, sends and passes the person in ctx", async () => {
+    authenticated("token", ["mcp:write", "messages:on_behalf"]);
 
     const res = await POST(pedido({ corpo: { on_behalf_of_user_id: PESSOA } }));
 
     expect(res.status).toBe(201);
     expect(mockedSend).toHaveBeenCalledTimes(1);
-    // Os dois nomes são lidos no servidor, para irem gravados na linha: o balão
-    // desenha "Fulano · via {token}" sem join.
+    // Both names are read on the server so they can be stored on the row: the bubble
+    // draws "Fulano · via {token}" without a join.
     expect(mockedSend).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -239,9 +239,9 @@ describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
     );
   });
 
-  it("usuário de OUTRA organização é recusado (a org vem da linha do token)", async () => {
-    autenticado("token", ["mcp:write", "messages:on_behalf"]);
-    banco.tabelas.user_organizations = [
+    it("a user from ANOTHER organization is refused (org comes from the token row)", async () => {
+    authenticated("token", ["mcp:write", "messages:on_behalf"]);
+    database.tabelas.user_organizations = [
       { user_id: PESSOA, organization_id: "outra-org", role: "admin", revoked_at: null },
     ];
 
@@ -251,9 +251,9 @@ describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("membro REVOGADO é recusado", async () => {
-    autenticado("token", ["mcp:write", "messages:on_behalf"]);
-    banco.tabelas.user_organizations[0]!.revoked_at = "2026-09-01T00:00:00.000Z";
+    it("a REVOKED member is refused", async () => {
+    authenticated("token", ["mcp:write", "messages:on_behalf"]);
+    database.tabelas.user_organizations[0]!.revoked_at = "2026-09-01T00:00:00.000Z";
 
     const res = await POST(pedido({ corpo: { on_behalf_of_user_id: PESSOA } }));
 
@@ -261,9 +261,9 @@ describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("viewer (abaixo de atendente) é recusado", async () => {
-    autenticado("token", ["mcp:write", "messages:on_behalf"]);
-    banco.tabelas.user_organizations[0]!.role = "viewer";
+    it("a viewer (below attendant) is refused", async () => {
+    authenticated("token", ["mcp:write", "messages:on_behalf"]);
+    database.tabelas.user_organizations[0]!.role = "viewer";
 
     const res = await POST(pedido({ corpo: { on_behalf_of_user_id: PESSOA } }));
 
@@ -272,9 +272,9 @@ describe("POST /api/v1/messages — autoria em nome de (#1613, item C)", () => {
   });
 });
 
-describe("POST /api/v1/messages — ritmo por token", () => {
-  it("pela sessão do navegador, não aplica teto nem freio", async () => {
-    autenticado("session");
+describe("POST /api/v1/messages — per-token pacing", () => {
+    it("the browser session applies neither ceiling nor brake", async () => {
+    authenticated("session");
     const res = await POST(pedido());
     expect(res.status).toBe(201);
     expect(mockedTeto).not.toHaveBeenCalled();
@@ -282,10 +282,10 @@ describe("POST /api/v1/messages — ritmo por token", () => {
     expect(mockedRegistrar).not.toHaveBeenCalled();
   });
 
-  it("por token, passa pelo freio antes de enviar e conta o envio", async () => {
-    autenticado("token");
-    const segurado = { channelSessionId: SESSION_ID };
-    mockedSegurar.mockResolvedValue(segurado);
+    it("a token passes through the brake before sending and counts the send", async () => {
+    authenticated("token");
+    const securedSend = { channelSessionId: SESSION_ID };
+    mockedSegurar.mockResolvedValue(securedSend);
 
     const res = await POST(pedido());
 
@@ -295,11 +295,11 @@ describe("POST /api/v1/messages — ritmo por token", () => {
     expect(mockedSegurar.mock.invocationCallOrder[0]!).toBeLessThan(
       mockedSend.mock.invocationCallOrder[0]!,
     );
-    expect(mockedRegistrar).toHaveBeenCalledWith(expect.anything(), ORG_ID, segurado, "sent");
+    expect(mockedRegistrar).toHaveBeenCalledWith(expect.anything(), ORG_ID, securedSend, "sent");
   });
 
-  it("por token, acima do teto de chamadas por token devolve 429 sem enviar", async () => {
-    autenticado("token");
+    it("a token above its call ceiling gets 429 without sending", async () => {
+    authenticated("token");
     mockedTeto.mockResolvedValueOnce({ allowed: false } as never);
 
     const res = await POST(pedido());
@@ -309,8 +309,8 @@ describe("POST /api/v1/messages — ritmo por token", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("por token, acima do teto da organização devolve 429 sem enviar", async () => {
-    autenticado("token");
+    it("a token above the organization ceiling gets 429 without sending", async () => {
+    authenticated("token");
     mockedTeto.mockResolvedValueOnce({ allowed: true } as never); // token ok
     mockedTeto.mockResolvedValueOnce({ allowed: false } as never); // org limit
 
@@ -321,8 +321,8 @@ describe("POST /api/v1/messages — ritmo por token", () => {
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("por token, quando o número estourou o teto diário devolve 429 com Retry-After", async () => {
-    autenticado("token");
+    it("when the number exceeds the daily ceiling, token gets 429 with Retry-After", async () => {
+    authenticated("token");
     mockedSegurar.mockRejectedValue(
       new ApiError(
         429,
@@ -336,16 +336,16 @@ describe("POST /api/v1/messages — ritmo por token", () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("43200");
-    const corpo = (await res.json()) as { error: { code: string; details?: { motivo?: string } } };
-    expect(corpo.error.code).toBe("rate_limited");
-    expect(corpo.error.details?.motivo).toBe("teto_diario");
+    const body = (await res.json()) as { error: { code: string; details?: { motivo?: string } } };
+    expect(body.error.code).toBe("rate_limited");
+    expect(body.error.details?.motivo).toBe("teto_diario");
     expect(mockedSend).not.toHaveBeenCalled();
   });
 
-  it("422 janela_fechada chega ao CORPO com o detalhe — quem integra lê `use` e o código", async () => {
-    // A recusa da janela (#1614) só vale se o detalhe atravessar a rota: sem
-    // ele, o integrador recebe um 422 sem saber que a saída é modelo aprovado.
-    autenticado("token");
+    it("422 janela_fechada reaches the BODY with details — integrators read `use` and the code", async () => {
+    // The window refusal (#1614) only works if details cross the route: without
+    // them, the integrator gets a 422 without knowing the approved-template path.
+    authenticated("token");
     mockedSend.mockRejectedValue(
       new ApiError(
         422,
@@ -364,11 +364,11 @@ describe("POST /api/v1/messages — ritmo por token", () => {
     const res = await POST(pedido());
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as {
+    const body = (await res.json()) as {
       error: { code: string; message: string; details?: Record<string, unknown> };
     };
-    expect(corpo.error.code).toBe("janela_fechada");
-    expect(corpo.error.details).toMatchObject({
+    expect(body.error.code).toBe("janela_fechada");
+    expect(body.error.details).toMatchObject({
       codigo: "janela_fechada",
       ultima_mensagem_do_cliente: "2026-09-20T10:00:00.000Z",
       use: "template",

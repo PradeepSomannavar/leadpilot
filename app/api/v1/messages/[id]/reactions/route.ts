@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const requestId = randomUUID();
   const auth = await requireRole("agent", { requestId, resource: "messages" });
   if (!auth.ok) return auth.response;
-  const t = (texto: string) => traduzir(texto, auth.user.idioma);
+  const t = (text: string) => traduzir(text, auth.user.idioma);
   const { id } = await ctx.params;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!z.string().uuid().safeParse(id).success || !parsed.success) return fail("validation_failed", t("Invalid data."), 422, { requestId });
@@ -41,15 +41,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     db.from("channel_sessions").select(`${CHANNEL_SESSION_REF_COLUMNS}, archived_at`).eq("id", target.channel_session_id).eq("organization_id", org).maybeSingle(),
     db.from("contacts").select("phone_number, wa_identity, wa_lid, is_blocked, is_personal").eq("id", conversation.contact_id).eq("organization_id", org).maybeSingle(),
   ]);
-  // Reação também chega ao celular do contato: as mesmas recusas do envio (_handler.ts).
+  // A reaction also reaches the contact's phone: the same refusals as sending (_handler.ts).
   if (contact?.is_blocked) return fail("forbidden", t("Contact blocked support."), 403, { requestId });
   if (contact?.is_personal === true) return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
   const adapter = session && !session.archived_at && transportaMensagem(session.provider) ? getAdapter(session.provider as ChannelProvider) : null;
   const sessionRef = session ? resolveSessionRef(session as ChannelSessionRef) : null;
   if (!adapter?.sendReaction || !sessionRef) return fail("unsupported_channel", t("This channel doesn't allow reactions."), 409, { requestId });
   if (!adapter.isConfigured()) return fail("channel_unavailable", t("WhatsApp is currently unavailable."), 503, { requestId });
-  const ultimoRecebidoChatId = await enderecoDaUltimaRecebida(db, { provider: session?.provider, isGroup: conversation.is_group, organizationId: org, conversationId: conversation.id, contactId: conversation.contact_id });
-  const recipient = adapter.resolveRecipient({ isGroup: conversation.is_group, groupChatId: conversation.group_chat_id, phoneNumber: contact?.phone_number, waIdentity: contact?.wa_identity, waLid: contact?.wa_lid, ultimoRecebidoChatId });
+  const lastInboundChatId = await enderecoDaUltimaRecebida(db, { provider: session?.provider, isGroup: conversation.is_group, organizationId: org, conversationId: conversation.id, contactId: conversation.contact_id });
+  const recipient = adapter.resolveRecipient({ isGroup: conversation.is_group, groupChatId: conversation.group_chat_id, phoneNumber: contact?.phone_number, waIdentity: contact?.wa_identity, waLid: contact?.wa_lid, ultimoRecebidoChatId: lastInboundChatId });
   let externalId: string | null;
   try {
     ({ externalId } = await adapter.sendReaction({ organizationId: org, sessionRef, recipient, externalId: target.external_id, emoji: parsed.data.emoji }));
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     resourceType: "message", resourceId: id, requestId,
     metadata: { conversation_id: target.conversation_id, external_id: target.external_id, reaction_external_id: externalId },
   });
-  // O eco do webhook pode chegar antes desta escrita; a chave externa única impede duplicatas.
+  // The webhook echo may arrive before this write; the unique external key prevents duplicates.
   if (!externalId) return ok({ sent: true }, { requestId });
   const { error } = await db.from("messages").insert({
     organization_id: org, conversation_id: target.conversation_id, contact_id: target.contact_id,

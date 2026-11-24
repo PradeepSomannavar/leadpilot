@@ -1,4 +1,4 @@
-/** Ocultar uma mensagem recebida apenas no CRM, sem prometer exclusão no WhatsApp do cliente. */
+/** Hide an inbound message only in the CRM, without promising deletion on the customer's WhatsApp. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -14,11 +14,11 @@ import { createClient } from "@/lib/supabase/server";
 
 interface Ctx { params: Promise<{ id: string }> }
 
-async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Response> {
+async function updateVisibility(req: NextRequest, ctx: Ctx, hide: boolean): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
@@ -32,9 +32,9 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
   if (message.direction !== "inbound" || message.revoked_at) {
     return fail("forbidden", t("This message can't be hidden."), 403, { requestId });
   }
-  const anterior = (message.metadata ?? {}) as Record<string, unknown>;
-  const metadata = { ...anterior };
-  if (ocultar) {
+  const previousMetadata = (message.metadata ?? {}) as Record<string, unknown>;
+  const metadata = { ...previousMetadata };
+  if (hide) {
     metadata.crm_hidden_at = new Date().toISOString();
     metadata.crm_hidden_by = authz.user.id;
   } else {
@@ -48,25 +48,25 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
     return fail("internal_error", t("Couldn't update the message."), 500, { requestId });
   }
 
-  // O preview desnormalizado no painel lateral não pode continuar expondo o
-  // texto oculto. Só o alteramos se esta ainda for a última mensagem da conversa.
+  // The denormalized preview in the side panel can't keep exposing the
+  // hidden text. We only change it if this is still the last message of the conversation.
   const { data: latest } = await supabase.from("messages").select("id")
     .eq("organization_id", authz.org.orgId).eq("conversation_id", message.conversation_id)
     .order("sent_at", { ascending: false }).limit(1).maybeSingle();
   if (latest?.id === id) {
-    // A régua do filtro é a MESMA que gravou a coluna: em grupo, a ingestão grava
-    // a prévia com a menção já resolvida (`@Maria`, #3566).
-    const antigoPreview = previaDaMensagem(
+    // The filter rule is the SAME one that wrote the column: in a group, ingestion writes
+    // the preview with the mention already resolved (`@Maria`, #3566).
+    const previousPreview = previaDaMensagem(
       textoComMencoesResolvidas(message.body, lerMencoesDeGrupo(message.metadata)),
       message.type,
     );
     await supabase.from("conversations").update({
-      last_message_preview: ocultar ? "Message hidden in the CRM" : antigoPreview,
+      last_message_preview: hide ? "Message hidden in the CRM" : previousPreview,
     }).eq("id", message.conversation_id).eq("organization_id", authz.org.orgId)
-      .eq("last_message_preview", ocultar ? antigoPreview : "Message hidden in the CRM");
+      .eq("last_message_preview", hide ? previousPreview : "Message hidden in the CRM");
   }
   await audit({
-    action: ocultar ? "message.hidden_in_crm" : "message.restored_in_crm",
+    action: hide ? "message.hidden_in_crm" : "message.restored_in_crm",
     actorUserId: authz.user.id, organizationId: authz.org.orgId,
     resourceType: "message", resourceId: id, requestId,
     metadata: { conversation_id: message.conversation_id },
@@ -77,11 +77,11 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
-  return alterar(req, ctx, true);
+  return updateVisibility(req, ctx, true);
 }
 
 export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
-  return alterar(req, ctx, false);
+  return updateVisibility(req, ctx, false);
 }
