@@ -24,15 +24,15 @@ const STAGE_A = "55555555-5555-4555-8555-555555555555";
 const STAGE_B = "66666666-6666-4666-8666-666666666666";
 
 const CARREGADO = "2026-09-15T12:00:00.000Z";
-/** O `updated_at` depois do UPDATE do move. */
+/** `updated_at` after the move UPDATE. */
 const DEPOIS_DO_MOVE = "2026-09-15T12:00:01.000Z";
-/** O `updated_at` depois que a atividade, pelo gatilho de `last_activity_at`, escreve no lead de novo. */
+/** `updated_at` after the activity writes to the lead again through the `last_activity_at` trigger. */
 const DEPOIS_DA_ATIVIDADE = "2026-09-15T12:00:01.500Z";
 
 function bancoFalso(
   settingsDoFunil: unknown = null,
   stageExtra: Record<string, unknown> = {},
-  /** `status` do lead (issue #1538); o padrão é aberto. */
+  /** Lead `status` (issue #1538); defaults to open. */
   statusDoLead = "open",
 ) {
   const banco = { updatedAt: CARREGADO, stageId: STAGE_A, ultimoPatch: null as Record<string, unknown> | null };
@@ -129,7 +129,7 @@ function request(body: Record<string, unknown>): NextRequest {
 }
 
 describe("POST /api/v1/leads/[id]/move", () => {
-  it("devolve o updated_at FINAL, depois da atividade que o próprio move grava", async () => {
+    it("returns the FINAL updated_at, after the activity written by the move itself", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(
@@ -154,7 +154,7 @@ describe("POST /api/v1/leads/[id]/move", () => {
     ],
   };
 
-  it("etapa que exige campo sem valor: 422 com faltando, e NADA é gravado", async () => {
+    it("stage requires a missing field: 422 with missing fields, and NOTHING is written", async () => {
     vi.mocked(createClient).mockResolvedValue(bancoFalso(CAMPOS_EXIGIDOS) as never);
     const { POST } = await import("./route");
 
@@ -171,7 +171,7 @@ describe("POST /api/v1/leads/[id]/move", () => {
     expect(corpo.error?.details?.faltando).toEqual([
       { chave: "concorrente", rotulo: "Concorrente", tipo: "text" },
     ]);
-    // A prova de que a recusa veio ANTES do update: a etapa não mudou.
+    // Proof the refusal came BEFORE the update: the stage didn't change.
     const falso = bancoFalso(CAMPOS_EXIGIDOS);
     vi.mocked(createClient).mockResolvedValue(falso as never);
     await POST(
@@ -182,7 +182,7 @@ describe("POST /api/v1/leads/[id]/move", () => {
     expect(falso.banco.ultimoPatch).toBeNull();
   });
 
-  it("reenvio com os campos coletados: passa e grava etapa + custom_fields no MESMO update", async () => {
+    it("retry with collected fields: succeeds and writes stage + custom_fields in the SAME update", async () => {
     const falso = bancoFalso(CAMPOS_EXIGIDOS);
     vi.mocked(createClient).mockResolvedValue(falso as never);
     const { POST } = await import("./route");
@@ -198,7 +198,7 @@ describe("POST /api/v1/leads/[id]/move", () => {
     );
 
     expect(response.status).toBe(200);
-    // UM update, com as duas coisas: a etapa nova e o campo preenchido.
+    // ONE update, with both: the new stage and the filled field.
     expect(falso.banco.stageId).toBe(STAGE_B);
     expect(falso.banco.ultimoPatch).toMatchObject({
       stage_id: STAGE_B,
@@ -206,9 +206,9 @@ describe("POST /api/v1/leads/[id]/move", () => {
     });
   });
 
-  it("funil sem obrigatorio_em segue exatamente como hoje (controle do critério 3)", async () => {
-    // O campo tem `required: true` (o asterisco antigo) e NENHUMA regra de
-    // quando exigir: o move continua passando com o campo vazio.
+    it("pipeline without obrigatorio_em behaves exactly as today (control for criterion 3)", async () => {
+    // The field has `required: true` (the old asterisk) but NO rule for
+    // when to require it: the move still succeeds with an empty field.
     const soAsterisco = {
       fields: [{ key: "concorrente", label: "Concorrente", type: "text", required: true }],
     };
@@ -222,7 +222,7 @@ describe("POST /api/v1/leads/[id]/move", () => {
     expect(response.status).toBe(200);
   });
 
-  it("mesma etapa passa: reordenar dentro da coluna que exige campo não cai na régua", async () => {
+    it("same stage succeeds: reordering within a column that requires a field doesn't trigger the rule", async () => {
     const exigenteNaOrigem = {
       fields: [
         {
@@ -243,13 +243,13 @@ describe("POST /api/v1/leads/[id]/move", () => {
     );
 
     expect(response.status).toBe(200);
-    // A escrita aconteceu (a posição muda) — o card não foi devolvido.
+    // The write happened (position changed) — the card wasn't rolled back.
     expect(falso.banco.ultimoPatch).toMatchObject({ stage_id: STAGE_A });
   });
 
-  it("mesma etapa na coluna Ganho: `won_reason_required` não trava a reordenação", async () => {
-    // O card antigo da coluna tem `won_reason` nulo — exigir o motivo DELE ao
-    // reordenar tornaria o ganho impossível de reordenar para sempre.
+    it("same stage in the Won column: `won_reason_required` doesn't block reordering", async () => {
+    // The old card in the column has null `won_reason` — requiring ITS reason to
+    // reorder would make Won impossible to reorder forever.
     const falso = bancoFalso({ won_reason_required: true }, { is_won: true });
     vi.mocked(createClient).mockResolvedValue(falso as never);
     const { POST } = await import("./route");
@@ -260,12 +260,12 @@ describe("POST /api/v1/leads/[id]/move", () => {
     );
 
     expect(response.status).toBe(200);
-    // E a reordenação NÃO escreve motivo nenhum: não houve fechamento novo.
+    // And reordering DOESN'T write a reason: no new closure happened.
     expect(falso.banco.ultimoPatch?.won_reason).toBeUndefined();
   });
 
-  it("mudança de etapa de verdade continua barrada pela régua (o atalho não vira buraco)", async () => {
-    // Aqui a exigência é na etapa de DESTINO — é ela que o card está entrando.
+    it("a real stage change remains blocked by the rule (the shortcut doesn't become a hole)", async () => {
+    // The requirement is on the DESTINATION stage — that's the one the card enters.
     const exigenteNoDestino = {
       fields: [
         {
@@ -287,8 +287,8 @@ describe("POST /api/v1/leads/[id]/move", () => {
   });
 });
 
-describe("POST /move num funil que retoma como novo negócio", () => {
-  it("encerrado → etapa aberta devolve 409 reabertura_cria_novo e NÃO mexe no card", async () => {
+describe("POST /move in a pipeline that resumes as a new deal", () => {
+    it("closed → open stage returns 409 reabertura_cria_novo and DOES NOT touch the card", async () => {
     const falso = bancoFalso({ reabertura: "novo_negocio" }, {}, "lost");
     vi.mocked(createClient).mockResolvedValue(falso as never);
     const { POST } = await import("./route");
@@ -301,13 +301,13 @@ describe("POST /move num funil que retoma como novo negócio", () => {
     expect(response.status).toBe(409);
     const corpo = (await response.json()) as { error: { code: string; details?: Record<string, unknown> } };
     expect(corpo.error.code).toBe("reabertura_cria_novo");
-    // A porta que resolve viaja no details, como no 422 do clone.
+    // The resolution path travels in details, as in the clone's 422.
     expect(corpo.error.details?.use).toBe("/api/v1/leads/{id}/retomar");
-    // Nenhuma escrita: o card segue na etapa em que estava.
+    // No writes: the card remains in its current stage.
     expect(falso.banco.stageId).toBe(STAGE_A);
   });
 
-  it("etapa exigente não abre o diálogo de campos antes do 409: a recusa de reabertura vem primeiro", async () => {
+    it("a required stage doesn't open the field dialog before 409: the resume refusal comes first", async () => {
     const funil = {
       reabertura: "novo_negocio",
       fields: [
@@ -327,7 +327,7 @@ describe("POST /move num funil que retoma como novo negócio", () => {
     expect(corpo.error.code).toBe("reabertura_cria_novo");
   });
 
-  it("mesmo cenário num funil mesmo_registro reabre, como antes da issue", async () => {
+    it("the same scenario in a same_record pipeline resumes as before the issue", async () => {
     const falso = bancoFalso(null, {}, "lost");
     vi.mocked(createClient).mockResolvedValue(falso as never);
     const { POST } = await import("./route");
@@ -342,7 +342,7 @@ describe("POST /move num funil que retoma como novo negócio", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

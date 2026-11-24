@@ -18,7 +18,7 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["approve", "dismiss"]),
-  /** QUAL proposta estava na tela — a identidade dela, não o texto. */
+    /** WHICH proposal was on screen — its identity, not its text. */
   approved_seq: z.number().int().nonnegative(),
 });
 
@@ -29,8 +29,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: leadId } = await ctx.params;
 
-  // Mesmo piso do move: quem não pode mexer no negócio não decide por ele.
-  // `viewer` lê o board e vê a proposta, mas não aprova nem descarta.
+    // Same baseline as move: whoever can't change the deal can't decide for it.
+    // `viewer` reads the board and sees the proposal, but can't accept or dismiss it.
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const { decision, approved_seq } = parsed.data;
 
-  // O lead vem pela RLS do caller — é ele que prova a org, nunca o body.
+    // The lead comes through the caller's RLS — it proves the organization, never the body.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, organization_id, contact_id, status")
@@ -88,8 +88,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   if (linha!.next_action_seq !== approved_seq) {
-    // Autorização vencida: quem clicou autorizou OUTRA proposta. Comparar
-    // identidade e não texto é o que pega a reescrita com as mesmas palavras.
+        // Stale authorization: the click authorized a DIFFERENT proposal. Comparing
+        // identity, not text, catches a rewrite with the same words.
     return fail(
       "next_action_changed",
       t("The proposal changed since you read it. Check the new one before deciding."),
