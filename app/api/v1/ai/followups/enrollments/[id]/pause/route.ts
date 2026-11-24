@@ -33,13 +33,13 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const resultado = await pausaEnrollment(
+  const result = await pausaEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
   );
-  if (!resultado.ok) return respostaDaFalha(resultado, requestId, t);
+  if (!result.ok) return respostaDaFalha(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.paused",
@@ -48,8 +48,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     resourceType: "followup_enrollment",
     resourceId: id,
     requestId,
-    metadata: { previous_status: resultado.enrollment.status, node_id: resultado.enrollment.current_node_id },
+    metadata: { previous_status: result.enrollment.status, node_id: result.enrollment.current_node_id },
   });
 
-  return ok({ id, status: resultado.status_novo, next_eval_at: resultado.next_eval_at }, { requestId });
+  return ok({ id, status: result.status_novo, next_eval_at: result.next_eval_at }, { requestId });
 }

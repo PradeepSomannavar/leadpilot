@@ -1,5 +1,5 @@
 /**
- * GET /api/v1/ai/followups/enrollments/:id (any member) — o dossiê de UM
+ * GET /api/v1/ai/followups/enrollments/:id (any member) — the dossier of ONE
  * follow-up:
  */
 import { randomUUID } from "node:crypto";
@@ -25,10 +25,10 @@ export const dynamic = "force-dynamic";
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Teto de eventos lidos. O motor escreve ~1 por passo e para em `MAX_STEPS`
- * (80); reactivity e intervenção manual somam poucos.
+ * Cap of events read. The engine writes ~1 per step and stops at `MAX_STEPS`
+ * (80); reactivity and manual intervention add a few.
  */
-const TETO_DE_EVENTOS = 500;
+const MAX_EVENTS = 500;
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -38,7 +38,7 @@ export interface DossieDoEnrollment {
   current_node_id: string;
   next_eval_at: string | null;
   claimed_until: string | null;
-  /** O worker está com este enrollment reclamado NESTE INSTANTE. */
+  /** The worker has this enrollment claimed RIGHT NOW. */
   motor_ocupado: boolean;
   started_at: string;
   completed_at: string | null;
@@ -58,12 +58,12 @@ export interface DossieDoEnrollment {
   agent_name: string | null;
   no_atual: NoDoDossie | null;
   nos: NoDoDossie[];
-  /** Saídas do nó atual — é o que a tela oferece para "pular este passo". */
+  /** Exits of the current node — it's what the screen offers to "skip this step". */
   saidas: Array<{ edge_id: string; target_id: string; target_rotulo: string; quando: string }>;
   eventos: EventoDeEnrollment[];
   eventos_truncados: boolean;
   plano_de_tempo: TimingPlan | null;
-  /** id → nome de quem interveio. "Uma pessoa da equipe" não responde "quem?". */
+  /** id → name of whoever intervened. "A team member" doesn't answer "who?". */
   autores: Record<string, string>;
 }
 
@@ -71,21 +71,21 @@ function embedded<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
 }
 
-/** Os nomes de quem interveio, resolvidos uma vez por pessoa. */
-async function resolveAutores(
+/** The names of whoever intervened, resolved once per person. */
+async function resolveAuthors(
   orgId: string,
-  eventos: Array<{ payload: unknown }>,
+  events: Array<{ payload: unknown }>,
 ): Promise<Record<string, string>> {
-  const ids = eventos
+  const ids = events
     .map((e) => (e.payload as { actor_user_id?: unknown } | null)?.actor_user_id)
     .filter((v): v is string => typeof v === "string" && v.length > 0);
   if (ids.length === 0) return {};
 
-  const { nomesDosAtendentes } = await import("@/lib/users/nome-do-atendente");
-  const nomes = await nomesDosAtendentes(orgId, ids);
-  const autores: Record<string, string> = {};
-  for (const [id, nome] of nomes) if (nome && nome.trim() !== "") autores[id] = nome;
-  return autores;
+  const { nomesDosAtendentes: attendantNames } = await import("@/lib/users/nome-do-atendente");
+  const names = await attendantNames(orgId, ids);
+  const authors: Record<string, string> = {};
+  for (const [id, name] of names) if (name && name.trim() !== "") authors[id] = name;
+  return authors;
 }
 
 export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -95,7 +95,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const supabase = await createClient();
@@ -117,44 +117,44 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!row) return fail("not_found", t("Follow-up not found."), 404, { requestId });
 
-  const { data: eventos, error: evErr } = await supabase
+  const { data: events, error: evErr } = await supabase
     .from("followup_enrollment_events")
     .select("id, node_id, event_type, payload, created_at")
     .eq("organization_id", org.orgId)
     .eq("enrollment_id", id)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true })
-    .limit(TETO_DE_EVENTOS + 1);
+    .limit(MAX_EVENTS + 1);
   if (evErr) return fail("internal_error", evErr.message, 500, { requestId });
 
-  const lidos = eventos ?? [];
-  const truncado = lidos.length > TETO_DE_EVENTOS;
+  const readEvents = events ?? [];
+  const truncated = readEvents.length > MAX_EVENTS;
 
-  const versao = embedded(row.followup_flow_versions as { graph: unknown } | { graph: unknown }[] | null);
-  const grafo = versao ? flowGraphSchema.safeParse(versao.graph) : null;
-  const nos: NoDoDossie[] = grafo?.success ? grafo.data.nodes.map(resumoDoNo) : [];
-  const porId = new Map(nos.map((n) => [n.id, n]));
+  const version = embedded(row.followup_flow_versions as { graph: unknown } | { graph: unknown }[] | null);
+  const graph = version ? flowGraphSchema.safeParse(version.graph) : null;
+  const nodes: NoDoDossie[] = graph?.success ? graph.data.nodes.map(resumoDoNo) : [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
 
-  // O nó de ORIGEM vai junto: no grafo v2 o rótulo do ramo mora nele, não na
-  // aresta — sem ele a tela ofereceria "pelo ramo b3f1" na hora de escolher …
-  const noDeOrigem = grafo?.success
-    ? grafo.data.nodes.find((n) => n.id === row.current_node_id)
+  // The SOURCE node comes along: in graph v2 the branch label lives on it, not on the
+  // edge — without it the screen would offer "through branch b3f1" when choosing …
+  const sourceNode = graph?.success
+    ? graph.data.nodes.find((n) => n.id === row.current_node_id)
     : undefined;
-  // A regra de etapa guarda o id; o nome vem do banco. Falha aqui não derruba o
-  // dossiê — a frase só descreve a opção, e cai em "(não encontrada)" sem id.
-  const citadas = await carregaEtapasCitadas(supabase, org.orgId, noDeOrigem ? [noDeOrigem] : []);
-  const nomesDeEtapa = citadas.ok ? nomesDasEtapas(citadas.etapas) : {};
-  const saidas = (grafo?.success ? grafo.data.edges : [])
+  // The stage rule stores the id; the name comes from the database. A failure here doesn't bring down the
+  // dossier — the sentence only describes the option, and falls back to "(not found)" without an id.
+  const citedStages = await carregaEtapasCitadas(supabase, org.orgId, sourceNode ? [sourceNode] : []);
+  const stageNames = citedStages.ok ? nomesDasEtapas(citedStages.etapas) : {};
+  const exits = (graph?.success ? graph.data.edges : [])
     .filter((e) => e.source === row.current_node_id)
     .sort((a, b) => b.priority - a.priority)
     .map((e) => ({
       edge_id: e.id,
       target_id: e.target,
-      target_rotulo: porId.get(e.target)?.rotulo ?? e.target,
-      quando: rotuloDaAresta(e, noDeOrigem, nomesDeEtapa),
+      target_rotulo: byId.get(e.target)?.rotulo ?? e.target,
+      quando: rotuloDaAresta(e, sourceNode, stageNames),
     }));
 
-  const contato = embedded(
+  const contact = embedded(
     row.contacts as
       | { id: string; name: string | null; display_name: string | null; phone_number: string | null }
       | Array<{ id: string; name: string | null; display_name: string | null; phone_number: string | null }>
@@ -166,9 +166,9 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       | { name: string }[]
       | null,
   );
-  const agente = embedded(row.ai_agents as { name: string } | { name: string }[] | null);
+  const agent = embedded(row.ai_agents as { name: string } | { name: string }[] | null);
 
-  const dossie: DossieDoEnrollment = {
+  const dossier: DossieDoEnrollment = {
     id: row.id,
     status: row.status,
     current_node_id: row.current_node_id,
@@ -186,22 +186,22 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     steps_taken: row.steps_taken,
     contact: {
       id: row.contact_id,
-      name: contato ? rotuloDoContato(contato) : "Contato removido",
+      name: contact ? rotuloDoContato(contact) : "Contato removido",
     },
     flow: {
       pointer_id: row.pointer_id,
       name: pointer?.name ?? null,
       version_id: row.version_id,
     },
-    agent_name: agente?.name ?? null,
-    no_atual: porId.get(row.current_node_id) ?? null,
-    nos,
-    saidas,
-    eventos: lidos.slice(0, TETO_DE_EVENTOS) as EventoDeEnrollment[],
-    eventos_truncados: truncado,
+    agent_name: agent?.name ?? null,
+    no_atual: byId.get(row.current_node_id) ?? null,
+    nos: nodes,
+    saidas: exits,
+    eventos: readEvents.slice(0, MAX_EVENTS) as EventoDeEnrollment[],
+    eventos_truncados: truncated,
     plano_de_tempo: leituraDoPlano(row.timing_plan),
-    autores: await resolveAutores(org.orgId, lidos),
+    autores: await resolveAuthors(org.orgId, readEvents),
   };
 
-  return ok(dossie, { requestId });
+  return ok(dossier, { requestId });
 }

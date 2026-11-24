@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/skip (manager+) — pula o passo em
- * que o follow-up está e o coloca no passo seguinte, para ser avaliado no …
+ * POST /api/v1/ai/followups/enrollments/:id/skip (manager+) — skips the step the
+ * follow-up is on and puts it on the next step, to be evaluated at …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -35,11 +35,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  // Body ausente é legítimo aqui (nó de saída única não precisa de escolha), então
-  // JSON ilegível degrada para "sem escolha", não para 400.
+  // A missing body is legitimate here (a single-exit node doesn't need a choice), so
+  // unreadable JSON degrades to "no choice", not to 400.
   let raw: unknown = {};
   try {
     raw = await req.json();
@@ -54,12 +54,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  const resultado = await pulaPassoDoEnrollment(
+  const result = await pulaPassoDoEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
     parsed.data.edge_id ?? null,
   );
-  if (!resultado.ok) return respostaDaFalha(resultado, requestId, t);
+  if (!result.ok) return respostaDaFalha(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.step_skipped",
@@ -68,8 +68,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceType: "followup_enrollment",
     resourceId: id,
     requestId,
-    metadata: { de: resultado.enrollment.current_node_id, edge_id: parsed.data.edge_id ?? null },
+    metadata: { de: result.enrollment.current_node_id, edge_id: parsed.data.edge_id ?? null },
   });
 
-  return ok({ id, status: resultado.status_novo, next_eval_at: resultado.next_eval_at }, { requestId });
+  return ok({ id, status: result.status_novo, next_eval_at: result.next_eval_at }, { requestId });
 }

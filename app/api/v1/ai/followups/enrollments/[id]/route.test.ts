@@ -12,31 +12,31 @@ import { GET } from "./route";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const ORG = "org-da-sessao";
-const MEMBRO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const MEMBRO_SEM_NOME = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const FORA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const MEMBER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const MEMBER_WITHOUT_NAME = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OUTSIDE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-const USUARIOS: Record<string, { email: string; user_metadata: Record<string, unknown> }> = {
-  [MEMBRO]: { email: "ana@exemplo.com", user_metadata: { full_name: "Ana" } },
-  [MEMBRO_SEM_NOME]: { email: "bia@exemplo.com", user_metadata: {} },
-  [FORA]: { email: "carol@exemplo.com", user_metadata: { full_name: "Carol" } },
+const USERS: Record<string, { email: string; user_metadata: Record<string, unknown> }> = {
+  [MEMBER]: { email: "ana@exemplo.com", user_metadata: { full_name: "Ana" } },
+  [MEMBER_WITHOUT_NAME]: { email: "bia@exemplo.com", user_metadata: {} },
+  [OUTSIDE]: { email: "carol@exemplo.com", user_metadata: { full_name: "Carol" } },
 };
 
-function cadeia(fim: unknown) {
+function chain(end: unknown) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const c: any = {
     select: () => c,
     eq: () => c,
     order: () => c,
     limit: () => c,
-    maybeSingle: async () => fim,
-    then: (res: (v: unknown) => unknown) => Promise.resolve(fim).then(res),
+    maybeSingle: async () => end,
+    then: (res: (v: unknown) => unknown) => Promise.resolve(end).then(res),
   };
   return c;
 }
 
-function clienteDaSessao() {
-  const linha = {
+function sessionClient() {
+  const row = {
     id: ID,
     status: "active",
     contact_id: "ct",
@@ -60,7 +60,7 @@ function clienteDaSessao() {
     ai_agents: null,
     followup_flow_versions: null,
   };
-  const eventos = [MEMBRO, MEMBRO_SEM_NOME, FORA].map((actor, i) => ({
+  const events = [MEMBER, MEMBER_WITHOUT_NAME, OUTSIDE].map((actor, i) => ({
     id: `ev${i}`,
     node_id: "n1",
     event_type: "manual_skip",
@@ -68,43 +68,43 @@ function clienteDaSessao() {
     created_at: "2026-11-01T00:00:00Z",
   }));
   return {
-    from: (tabela: string) =>
-      tabela === "followup_enrollments"
-        ? cadeia({ data: linha, error: null })
-        : cadeia({ data: eventos, error: null }),
+    from: (table: string) =>
+      table === "followup_enrollments"
+        ? chain({ data: row, error: null })
+        : chain({ data: events, error: null }),
   };
 }
 
-function adminDaInstalacao() {
+function installAdmin() {
   let org: unknown = null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const vinculos: any = {
-    select: () => vinculos,
-    eq: (_col: string, v: unknown) => ((org = v), vinculos),
+  const links: any = {
+    select: () => links,
+    eq: (_col: string, v: unknown) => ((org = v), links),
     in: async () => ({
-      data: org === ORG ? [{ user_id: MEMBRO }, { user_id: MEMBRO_SEM_NOME }] : [],
+      data: org === ORG ? [{ user_id: MEMBER }, { user_id: MEMBER_WITHOUT_NAME }] : [],
       error: null,
     }),
   };
   return {
-    from: () => vinculos,
-    rpc: async (funcao: string, args: { p_org: string; p_ids: string[] }) => {
-      if (funcao !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
-      const daOrg = args.p_org === ORG ? [MEMBRO, MEMBRO_SEM_NOME] : [];
+    from: () => links,
+    rpc: async (fn: string, args: { p_org: string; p_ids: string[] }) => {
+      if (fn !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
+      const daOrg = args.p_org === ORG ? [MEMBER, MEMBER_WITHOUT_NAME] : [];
       return {
         data: args.p_ids
           .filter((id) => daOrg.includes(id))
           .map((id) => ({
             user_id: id,
-            full_name: (USUARIOS[id]?.user_metadata.full_name as string | undefined) ?? null,
-            email: USUARIOS[id]?.email ?? null,
+            full_name: (USERS[id]?.user_metadata.full_name as string | undefined) ?? null,
+            email: USERS[id]?.email ?? null,
           })),
         error: null,
       };
     },
     auth: {
       admin: {
-        getUserById: async (id: string) => ({ data: { user: USUARIOS[id] ?? null }, error: null }),
+        getUserById: async (id: string) => ({ data: { user: USERS[id] ?? null }, error: null }),
       },
     },
   };
@@ -113,19 +113,19 @@ function adminDaInstalacao() {
 beforeEach(() => {
   vi.clearAllMocks();
   deps.role.mockResolvedValue({ ok: true, user: { id: "eu", idioma: "pt-BR" }, org: { orgId: ORG, role: "viewer" } });
-  deps.client.mockResolvedValue(clienteDaSessao());
-  deps.admin.mockImplementation(adminDaInstalacao);
+  deps.client.mockResolvedValue(sessionClient());
+  deps.admin.mockImplementation(installAdmin);
 });
 
-describe("GET /api/v1/ai/followups/enrollments/:id — autores", () => {
-  it("só membro da organização ganha nome, e só o full_name (nunca e-mail)", async () => {
+describe("GET /api/v1/ai/followups/enrollments/:id — authors", () => {
+  it("only an organization member gets a name, and only full_name (never email)", async () => {
     const res = await GET(new NextRequest(`http://localhost/x/${ID}`), {
       params: Promise.resolve({ id: ID }),
     } as never);
     expect(res.status).toBe(200);
     const { data } = (await res.json()) as { data: { autores: Record<string, string> } };
 
-    expect(data.autores).toEqual({ [MEMBRO]: "Ana" });
+    expect(data.autores).toEqual({ [MEMBER]: "Ana" });
     expect(JSON.stringify(data.autores)).not.toContain("@");
   });
 });

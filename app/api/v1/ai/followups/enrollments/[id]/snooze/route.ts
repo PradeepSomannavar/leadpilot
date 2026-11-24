@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/snooze (manager+) — remarca o
- * próximo passo para o horário que a pessoa escolheu, sem tirar o follow-up do …
+ * POST /api/v1/ai/followups/enrollments/:id/snooze (manager+) — reschedules the
+ * next step to the time the person chose, without removing the follow-up from …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
   let raw: unknown;
@@ -52,12 +52,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  const resultado = await adiaEnrollment(
+  const result = await adiaEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
     parsed.data.next_eval_at,
   );
-  if (!resultado.ok) return respostaDaFalha(resultado, requestId, t);
+  if (!result.ok) return respostaDaFalha(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.snoozed",
@@ -66,8 +66,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceType: "followup_enrollment",
     resourceId: id,
     requestId,
-    metadata: { de: resultado.enrollment.next_eval_at, para: resultado.next_eval_at },
+    metadata: { de: result.enrollment.next_eval_at, para: result.next_eval_at },
   });
 
-  return ok({ id, status: resultado.status_novo, next_eval_at: resultado.next_eval_at }, { requestId });
+  return ok({ id, status: result.status_novo, next_eval_at: result.next_eval_at }, { requestId });
 }
