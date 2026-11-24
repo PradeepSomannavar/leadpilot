@@ -1,4 +1,4 @@
-/** GET /api/v1/leads/[id]/field-proposals — a FILA de revisão do card (issue #3316). */
+/** GET /api/v1/leads/[id]/field-proposals — the deal's proposal QUEUE (issue #3316). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -15,23 +15,23 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-/** Uma proposta pendente, já com o que a REVISÃO precisa para decidir. */
+/** A pending proposal, with what REVIEW needs to decide. */
 export interface PropostaDeCampoDoNegocio {
   id: string;
   campo: string;
-  /** O rótulo que o dono deu no funil; sem leitura, a própria chave. */
+  /** The label the owner gave it in the pipeline; if unavailable, use the key. */
   rotulo: string;
-  /** O tipo do campo — a tela monta o input certo com ele. */
+  /** Field type — the screen builds the right input from it. */
   tipo: string | undefined;
-  /** As opções de uma lista, quando o campo tem. */
+  /** Options for a list field, if any. */
   opcoes?: { value: string; label: string }[];
-  /** O que está no card AGORA (`crm_leads.custom_fields[chave]`). */
+  /** What is on the card NOW (`crm_leads.custom_fields[key]`). */
   valor_atual: unknown;
-  /** O que a IA leu no documento. */
+  /** What the AI read from the document. */
   valor_proposto: unknown;
-  /** O trecho do documento de onde veio o valor — a coluna que permite conferir. */
+  /** The document excerpt the value came from — the column that allows review. */
   trecho: string | null;
-  /** O documento anexado ao negócio, quando a proposta aponta para um. */
+  /** The document attached to the deal, when the proposal points to one. */
   documento: { id: string; nome: string; url: string } | null;
   proposed_at: string;
   expires_at: string;
@@ -41,16 +41,16 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: leadId } = await ctx.params;
 
-  // Leitura `viewer`: ver o que a IA leu no documento é a MESMA informação que o
-  // card já mostra a quem enxerga o negócio (valor atual, trecho, anexo), e a …
+  // `viewer` read: what the AI read from the document is the SAME information
+  // the card already shows to anyone who can see the deal (current value, excerpt, attachment), and …
   const guard = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
   const t = (texto: string) => traduzir(texto, guard.user.idioma);
   const orgId = guard.org.orgId;
 
   const supabase = await createClient();
-  // O relógio do SERVIDOR, uma vez: leitura e decisão têm de ser comparadas com
-  // o mesmo instante dentro do handler.
+  // Read the SERVER clock once: reading and deciding must be compared against
+  // the same instant inside this handler.
   const agora = new Date();
 
   const { data: lead, error: leadErr } = await supabase
@@ -64,8 +64,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const settings = await settingsDoFunil(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
-  // Os campos do NEGÓCIO (#2791): o do contato mora em `contacts.custom_fields`
-  // e não é do card — a mesma régua do nascimento da proposta.
+  // DEAL fields (#2791): contact fields live in `contacts.custom_fields`
+  // and aren't part of the card — same rule as when the proposal is created.
   const defs = camposPorEscopo(
     camposDoFunil(
       settings && typeof settings === "object" && !Array.isArray(settings)
@@ -85,11 +85,11 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .eq("lead_id", leadId)
     .eq("status", "pending")
-    // ⏳ `expires_at` VALE NA LEITURA (defeito medido no #3415: a coluna existia
-    // e nada a cobrava, então proposta vencida continuava elegível na tela).
-    // O filtro é do BANCO, e não da tela: uma proposta vencida que ainda não
-    // passou pela varredura não chega a ser renderizada, e o `>` aqui é o mesmo
-    // sinal de `propostaVencida` (vencida = `expires_at <= agora`).
+    // ⏳ `expires_at` MATTERS AT READ TIME (bug measured in #3415: the column existed
+    // but nothing checked it, so expired proposals remained eligible on screen).
+    // The filter belongs in the DATABASE, not the screen: an expired proposal that hasn't
+    // yet been swept must not render, and `>` here is the same
+    // condition as `propostaVencida` (expired = `expires_at <= now`).
     .gt("expires_at", agora.toISOString())
     .order("proposed_at", { ascending: true });
 
