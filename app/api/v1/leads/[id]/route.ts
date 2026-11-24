@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** PATCH /api/v1/leads/[id] — update lead (handler em ../_handler.ts). */
+/** PATCH /api/v1/leads/[id] — updates a lead (handler in ../_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -17,7 +17,7 @@ import { updateLeadHandler } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/v1/leads/[id] — o negócio, como o banco o tem AGORA (#4151). */
+/** GET /api/v1/leads/[id] — the deal as the database has it NOW (#4151). */
 export async function GET(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
@@ -32,16 +32,16 @@ export async function GET(
   const { data, error } = await supabase
     .from("crm_leads")
     .select("*")
-    // O mesmo filtro de organização da página do lead: a RLS enxerga todas as
-    // organizações do usuário, e sem ele um id de outra org leria uma linha que
-    // a tela ativa não deveria mostrar.
+    // Same organization filter as the lead page: RLS sees all the user's
+    // organizations, and without this an id from another org could read a row
+    // the active screen shouldn't show.
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
 
   if (error) {
-    // O detalhe do banco fica no log, casado pelo `requestId`; quem chamou
-    // recebe a mensagem genérica.
+    // Database detail goes in the log, correlated by `requestId`; the caller
+    // gets the generic message.
     logger.error("[leads/get] leitura do negócio falhou", {
       lead_id: id,
       organization_id: authz.org.orgId,
@@ -51,7 +51,7 @@ export async function GET(
     return fail("internal_error", t("Internal error. Try again in a moment."), 500, { requestId });
   }
   if (!data) return fail("resource_not_found", t("Deal not found."), 404, { requestId });
-  // A mesma projeção das rotas irmãs (quadro, mover, clonar, `_handler`).
+  // Same projection as sibling routes (board, move, clone, `_handler`).
   return ok(ocultarProvaMetaNaResposta(data as Record<string, unknown>), { requestId });
 }
 
@@ -65,7 +65,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const { id: leadId } = await ctx.params;
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "crm_leads",

@@ -19,7 +19,7 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["accept", "dismiss"]),
-  /** QUAL proposta estava na tela. Ver o ⚠️ do cabeçalho. */
+  /** WHICH proposal was on screen. See the ?? in the header. */
   proposal_id: z.string().uuid(),
 });
 
@@ -44,8 +44,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
 
-  // O UPDATE condicional É a trava: `status = 'pending'` no WHERE. Ler-e-depois-
-  // escrever deixaria a janela em que o watcher vence a proposta no meio.
+  // The conditional UPDATE is the lock: `status = 'pending'` in the WHERE. Read-then-
+  // write would leave a window for the watcher to win the proposal in between.
   const { data: decidida, error } = await supabase
     .from("crm_lead_reactivations")
     .update({
@@ -62,8 +62,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!decidida) {
-    // Não distinguimos "não existe" de "já não está pendente" na MENSAGEM por
-    // vazamento? Não:
+    // We don't distinguish "doesn't exist" from "is no longer pending" in the MESSAGE
+    // to avoid leakage? No:
     const { data: existe } = await supabase
       .from("crm_lead_reactivations")
       .select("status")
@@ -90,8 +90,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
   const contactId = (lead as { contact_id: string | null } | null)?.contact_id ?? null;
 
-  // `cron_jobs` + `followup_turn` é como toda mensagem agendada sai deste
-  // produto.
+  // `cron_jobs` + `followup_turn` is how every scheduled message leaves this
+  // product.
   let envioAgendado = false;
   if (decision === "accept" && contactId) {
     const { data: pendente } = await supabase
@@ -110,8 +110,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         contact_id: contactId,
         kind: "at",
         job_kind: "followup_turn",
-        // Agora: a pessoa acabou de autorizar. Adiar seria transformar uma
-        // decisão em promessa, que é o que a wave inteira combate.
+        // Now: the person just authorized it. Delaying would turn a
+        // decision into a promise, which is exactly what this whole wave fights.
         next_run_at: new Date().toISOString(),
         payload: {
           reason: "Re-engagement authorized by a human",
@@ -133,8 +133,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     sourceModule: "crm",
     sourceId: leadId,
     actor: { type: "user", id: userId },
-    // Nomeia a decisão, nunca o conteúdo da proposta nem dado do negócio.
-    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`).
+    // Names the decision, never the proposal content or deal data.
+    // Canonical in Portuguese: the READ translates it (`t(item.reason)`).
     reason:
       decision === "accept"
         ? "Re-engagement approved"
@@ -142,8 +142,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     payload: { proposal_id },
   });
   if (!atividade.ok) {
-    // ALTO: esta atividade É O REGISTRO DA DECISÃO, não rastro de algo já
-    // visível.
+    // HIGH: this activity IS THE DECISION RECORD, not a trail of something already
+    // visible.
     await registraFalhaDeAtividade(supabase, {
       organizationId: orgId,
       leadId,
@@ -164,8 +164,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     {
       id: (decidida as { id: string }).id,
       status: decision === "accept" ? "accepted" : "dismissed",
-      // O campo VOLTOU, e agora diz a verdade: ele reflete se um
-      // `followup_turn` foi de fato enfileirado.
+      // The field CAME BACK, and now tells the truth: it reflects whether a
+      // `followup_turn` was actually enqueued.
       envio_agendado: envioAgendado,
     },
     { requestId },

@@ -22,12 +22,12 @@ export async function POST(
   const { id: leadId } = await ctx.params;
 
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
 
-  // O MOTIVO DE GANHO (issue #1536): corpo opcional. Body vazio/ausente é o
-  // contrato antigo — ganhar sem motivo continua valendo, salvo quando o funil …
+  // THE WIN REASON (issue #1536): optional body. An empty/absent body is the
+  // old contract — winning without a reason remains valid unless the pipeline …
   const corpo = await req.json().catch(() => ({}));
   const wonReason =
     typeof (corpo as { won_reason?: unknown }).won_reason === "string"

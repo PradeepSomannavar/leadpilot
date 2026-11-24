@@ -27,7 +27,7 @@ vi.mock("@/lib/mcp/auth", async () => {
   return { ...actual, validateBearerToken: vi.fn() };
 });
 
-// Precisa vir DEPOIS do vi.mock acima — pega a versão mockada de validateBearerToken.
+// Must come AFTER the vi.mock above — gets the mocked version of validateBearerToken.
 const { validateBearerToken } = await import("@/lib/mcp/auth");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -72,8 +72,8 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true } as never);
 });
 
-describe("PATCH /api/v1/leads/[id] — sessão de navegador", () => {
-  it("sessão válida → 200, atualiza (client de cookie)", async () => {
+describe("PATCH /api/v1/leads/[id] — browser session", () => {
+    it("valid session → 200, updates (cookie client)", async () => {
     sessaoOk();
     const { PATCH } = await import("./route");
     const res = await PATCH(patchReq({ title: "Novo título" }), params);
@@ -86,7 +86,7 @@ describe("PATCH /api/v1/leads/[id] — sessão de navegador", () => {
     });
   });
 
-  it("sem sessão e sem Bearer → 401, repassa a resposta de requireRole", async () => {
+    it("no session and no Bearer → 401, relays requireRole response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -99,7 +99,7 @@ describe("PATCH /api/v1/leads/[id] — sessão de navegador", () => {
   });
 });
 
-describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () => {
+describe("PATCH /api/v1/leads/[id] — Bearer (process monitoring)", () => {
   function tokenOk(over: Partial<{ organizationId: string; scopes: string[]; role: string }> = {}) {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: over.organizationId ?? ORG_ID,
@@ -115,7 +115,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
     });
   }
 
-  it("Bearer válido com scope mcp:write → 200, org resolvida do TOKEN (client admin)", async () => {
+    it("valid Bearer with mcp:write scope → 200, org resolved from TOKEN (admin client)", async () => {
     tokenOk({ organizationId: ORG_ID });
     const { PATCH } = await import("./route");
     const res = await PATCH(
@@ -137,7 +137,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
     });
   });
 
-  it("Bearer inválido/revogado → 401, nenhuma chamada ao handler", async () => {
+    it("invalid/revoked Bearer → 401, no handler call", async () => {
     vi.mocked(validateBearerToken).mockRejectedValue(
       new McpAuthError(-32001, 401, "Token not recognized."),
     );
@@ -151,7 +151,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 
-  it("Bearer válido SEM scope mcp:write → 403, nenhuma chamada ao handler", async () => {
+    it("valid Bearer WITHOUT mcp:write scope → 403, no handler call", async () => {
     tokenOk({ scopes: ["mcp:read"] });
     const { PATCH } = await import("./route");
     const res = await PATCH(
@@ -164,17 +164,17 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
   });
 });
 
-describe("PATCH /api/v1/leads/[id] — alcançável sem cookie (proxy)", () => {
-  it("está em PUBLIC_PATHS pela forma de UUID — senão o proxy barra o Bearer antes da rota decidir", () => {
+describe("PATCH /api/v1/leads/[id] — reachable without cookie (proxy)", () => {
+    it("is in PUBLIC_PATHS by UUID shape — otherwise the proxy blocks Bearer before the route can decide", () => {
     expect(isPublicPath(`/api/v1/leads/${LEAD_ID}`)).toBe(true);
   });
 
-  it("NÃO libera os irmãos literais de /api/v1/leads/, que não têm Bearer", () => {
+    it("does NOT allow literal siblings of /api/v1/leads/, which don't accept Bearer", () => {
     expect(isPublicPath("/api/v1/leads/bulk")).toBe(false);
   });
 });
 
-describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
+describe("PATCH /api/v1/leads/[id] — Bearer write ceiling", () => {
   function tokenOk(): void {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: ORG_ID,
@@ -185,7 +185,7 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     });
   }
 
-  it("acima do teto do token → 429 com Retry-After, handler não roda", async () => {
+    it("above the token ceiling → 429 with Retry-After; handler doesn't run", async () => {
     tokenOk();
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false } as never);
     const mod = await import("./route");
@@ -199,7 +199,7 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 
-  it("acima do teto da organização → 429, handler não roda", async () => {
+    it("above the organization ceiling → 429; handler doesn't run", async () => {
     tokenOk();
     vi.mocked(checkRateLimit)
       .mockResolvedValueOnce({ allowed: true } as never)
@@ -214,7 +214,7 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 
-  it("organization_id no corpo é ignorado: a org é a da LINHA DO TOKEN", async () => {
+    it("organization_id in body is ignored: org comes from the TOKEN ROW", async () => {
     tokenOk();
     const mod = await import("./route");
     const res = await mod.PATCH(
@@ -231,7 +231,7 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     });
   });
 
-  it("pela sessão não há teto — o contador nem é tocado", async () => {
+    it("session path has no ceiling — counter isn't touched", async () => {
     sessaoOk();
     const mod = await import("./route");
     const res = await mod.PATCH(patchReq({ title: "Novo título" }), params);
@@ -241,8 +241,8 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
   });
 });
 
-describe("GET /api/v1/leads/[id] — a leitura fresca da página do negócio (#4151)", () => {
-  /** `select().eq().eq().maybeSingle()` — a corrente da leitura de uma linha. */
+describe("GET /api/v1/leads/[id] — fresh read of the deal page (#4151)", () => {
+  /** `select().eq().eq().maybeSingle()` — the one-row read chain. */
   function clienteQueDevolve(resposta: { data: unknown; error: { message: string } | null }) {
     const corrente = {
       eq: vi.fn(() => corrente),
@@ -256,7 +256,7 @@ describe("GET /api/v1/leads/[id] — a leitura fresca da página do negócio (#4
 
   const getReq = () => new NextRequest(`http://localhost/api/v1/leads/${LEAD_ID}`);
 
-  it("aplica a mesma projeção das rotas irmãs: a prova interna não sai na resposta", async () => {
+    it("uses the same projection as sibling routes: internal proof isn't returned", async () => {
     sessaoOk();
     const corrente = clienteQueDevolve({
       data: {
@@ -273,13 +273,13 @@ describe("GET /api/v1/leads/[id] — a leitura fresca da página do negócio (#4
     expect(res.status).toBe(200);
     expect(texto).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
     const corpo = JSON.parse(texto) as { data: { updated_at: string; source_metadata: unknown } };
-    // O que é comercial fica, e a régua do OCC (o motivo da rota) também.
+    // Commercial data remains, and so does the OCC rule (the route's purpose).
     expect(corpo.data.source_metadata).toEqual({ campanha: "ads" });
     expect(corpo.data.updated_at).toBe("2026-11-10T12:00:00.000Z");
     expect(corrente.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
   });
 
-  it("falha do banco → 500 com mensagem genérica, sem o texto do erro", async () => {
+    it("database failure → 500 with a generic message, not the error text", async () => {
     sessaoOk();
     clienteQueDevolve({ data: null, error: { message: "relation crm_leads segredo-do-banco" } });
     const { GET } = await import("./route");
@@ -291,7 +291,7 @@ describe("GET /api/v1/leads/[id] — a leitura fresca da página do negócio (#4
     expect((JSON.parse(texto) as { error: { code: string } }).error.code).toBe("internal_error");
   });
 
-  it("negócio que não existe (ou é de outra organização) → 404", async () => {
+    it("deal that doesn't exist (or belongs to another organization) → 404", async () => {
     sessaoOk();
     clienteQueDevolve({ data: null, error: null });
     const { GET } = await import("./route");
