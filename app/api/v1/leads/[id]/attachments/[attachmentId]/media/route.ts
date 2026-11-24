@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/leads/[id]/attachments/[attachmentId]/media — acesso autenticado à
- * mídia anexada ao negócio / lead.
+  * GET /api/v1/leads/[id]/attachments/[attachmentId]/media — authenticated access to the
+  * media attached to the deal / lead.
  */
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
@@ -24,17 +24,17 @@ interface RouteCtx {
 
 export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
-  // A mídia é a LEITURA do anexo (#3431): o `viewer` que já vê o negócio abre o
-  // arquivo. Escrever segue em `agent`, na rota da lista (POST/DELETE).
+    // Reading the attachment is READING the deal (#3431): the `viewer` who can already see the deal opens the
+    // file. Writing remains `agent`, in the list route (POST/DELETE).
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   const { id: leadId, attachmentId } = await ctx.params;
 
   const supabase = await createClient();
 
-  // Garante que o lead existe e pertence à organização da sessão
+    // Ensures the lead exists and belongs to the session organization.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id")
@@ -45,8 +45,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (leadErr) return fail("internal_error", t("Error fetching the deal."), 500, { requestId });
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
-  // Busca o anexo na tabela crm_lead_attachments
-  const { data: anexo, error: anexoErr } = await supabase
+    // Looks up the attachment in the crm_lead_attachments table.
+  const { data: attachment, error: attachmentError } = await supabase
     .from("crm_lead_attachments")
     .select("id, storage_path")
     .eq("id", attachmentId)
@@ -54,12 +54,12 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
 
-  if (anexoErr) return fail("internal_error", t("Error fetching the attachment."), 500, { requestId });
-  if (!anexo || !anexo.storage_path) {
+  if (attachmentError) return fail("internal_error", t("Error fetching the attachment."), 500, { requestId });
+  if (!attachment || !attachment.storage_path) {
     return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
-  // O link sai com o cliente admin: só assina o que mora sob o prefixo deste negócio.
-  if (!isLeadAttachmentPathOwnedBy(anexo.storage_path, org.orgId, lead.id)) {
+    // The link uses the admin client: it only signs what lives under this deal's prefix.
+  if (!isLeadAttachmentPathOwnedBy(attachment.storage_path, org.orgId, lead.id)) {
     logger.warn("[leads/attachments] caminho fora do negócio; link não assinado", { attachmentId, requestId });
     return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const admin = createAdminClient();
   const { data: signed, error: signErr } = await admin.storage
     .from(BUCKET)
-    .createSignedUrl(anexo.storage_path, SIGNED_URL_TTL_S);
+    .createSignedUrl(attachment.storage_path, SIGNED_URL_TTL_S);
 
   if (signErr || !signed?.signedUrl) {
     return fail("internal_error", t("Error generating the file link."), 500, { requestId });
