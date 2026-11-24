@@ -17,50 +17,50 @@ import { TETO_DE_ITENS_DO_BLUEPRINT } from "@/lib/templates/blueprint";
 const ORG = "c7d40000-0000-4000-8000-000000000001";
 const USER = "c7d40000-0000-4000-8000-000000000002";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function consulta(resultado: { data?: unknown; count?: number | null; error?: unknown }) {
-  const filtros: Record<string, unknown> = {};
-  const ordens: string[] = [];
-  let colunas = "";
-  let limite: number | null = null;
+function queryBuilder(result: { data?: unknown; count?: number | null; error?: unknown }) {
+  const filters: Record<string, unknown> = {};
+  const orders: string[] = [];
+  let columns = "";
+  let limit: number | null = null;
 
   const q = {
     select(cols: string) {
-      colunas = cols;
+      columns = cols;
       return q;
     },
-    eq(coluna: string, valor: unknown) {
-      filtros[coluna] = valor;
+    eq(column: string, value: unknown) {
+      filters[column] = value;
       return q;
     },
-    is(coluna: string, valor: unknown) {
-      filtros[coluna] = valor;
+    is(column: string, value: unknown) {
+      filters[column] = value;
       return q;
     },
-    order(coluna: string) {
-      ordens.push(coluna);
+    order(column: string) {
+      orders.push(column);
       return q;
     },
-    limit(valor: number) {
-      limite = valor;
+    limit(value: number) {
+      limit = value;
       return q;
     },
-    then<T>(resolve: (valor: unknown) => T) {
-      return Promise.resolve(resultado).then(resolve);
+    then<T>(resolve: (value: unknown) => T) {
+      return Promise.resolve(result).then(resolve);
     },
   };
 
   return {
     q,
-    filtros,
-    ordens,
-    colunas: () => colunas,
-    limite: () => limite,
+    filtros: filters,
+    ordens: orders,
+    colunas: () => columns,
+    limite: () => limit,
   };
 }
 
-function pedido(): NextRequest {
+function request(): NextRequest {
   return new NextRequest("http://localhost/api/v1/message-templates/exportar");
 }
 
@@ -75,11 +75,11 @@ beforeEach(() => {
 });
 
 describe("GET /message-templates/exportar", () => {
-  it("lê só as compartilhadas da organização ativa", async () => {
-    const c = consulta({ data: [], error: null });
+  it("reads only the shared ones of the active organization", async () => {
+    const c = queryBuilder({ data: [], error: null });
     h.from.mockReturnValue(c.q);
 
-    await GET(pedido());
+    await GET(request());
 
     expect(h.from).toHaveBeenCalledWith("message_templates");
     expect(c.filtros).toEqual({ organization_id: ORG, owner_user_id: null });
@@ -87,8 +87,8 @@ describe("GET /message-templates/exportar", () => {
     expect(c.colunas()).toContain("midias");
   });
 
-  it("monta o envelope versionado na ordem da tela", async () => {
-    const linhas: Linha[] = [
+  it("builds the versioned envelope in the screen's order", async () => {
+    const rows: Row[] = [
       {
         title: "Boas-vindas",
         body: "Olá! Como podemos ajudar?",
@@ -104,28 +104,28 @@ describe("GET /message-templates/exportar", () => {
         midias: [],
       },
     ];
-    const c = consulta({ data: linhas, error: null });
+    const c = queryBuilder({ data: rows, error: null });
     h.from.mockReturnValue(c.q);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
     expect(res.status).toBe(200);
 
-    const corpo = await res.json();
-    expect(corpo.formato).toBe("respostas-rapidas.blueprint");
-    expect(corpo.versao).toBe(1);
-    expect(corpo.tipo).toBe("respostas_rapidas");
-    expect(typeof corpo.gerado_em).toBe("string");
-    expect(corpo.itens.map((item: Linha) => item.titulo)).toEqual(["Boas-vindas", "Price"]);
-    // Nada de id, dono ou carimbo da origem dentro do item.
-    expect(Object.keys(corpo.itens[0]).sort()).toEqual(
+    const body = await res.json();
+    expect(body.formato).toBe("respostas-rapidas.blueprint");
+    expect(body.versao).toBe(1);
+    expect(body.tipo).toBe("respostas_rapidas");
+    expect(typeof body.gerado_em).toBe("string");
+    expect(body.itens.map((item: Row) => item.titulo)).toEqual(["Boas-vindas", "Price"]);
+    // No id, owner or source stamp inside the item.
+    expect(Object.keys(body.itens[0]).sort()).toEqual(
       ["atalho", "corpo", "mostrar_na_barra", "titulo"].sort(),
     );
-    // A ordem da lista é a do array; nenhum número de `ordem` da origem vaza.
+    // The list order is the array's; no `ordem` number from the source leaks.
     expect(c.ordens[0]).toBe("ordem");
   });
 
-  it("a mídia não viaja, e o quanto ficou de fora vai no header e no audit", async () => {
-    const linhas: Linha[] = [
+  it("media doesn't travel, and how much was left out goes in the header and the audit", async () => {
+    const rows: Row[] = [
       {
         title: "Com foto",
         body: "segue",
@@ -145,17 +145,17 @@ describe("GET /message-templates/exportar", () => {
         ],
       },
     ];
-    const c = consulta({ data: linhas, error: null });
+    const c = queryBuilder({ data: rows, error: null });
     h.from.mockReturnValue(c.q);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
     expect(res.headers.get("X-Blueprint-Midias-Nao-Exportadas")).toBe("2");
 
-    const texto = await res.text();
-    // O caminho do bucket é da organização de origem: não pode aparecer.
-    expect(texto).not.toContain("storage_path");
-    expect(texto).not.toContain("whatsapp-media");
-    expect(JSON.parse(texto).itens[0]).not.toHaveProperty("midias");
+    const text = await res.text();
+    // The bucket path belongs to the source organization: it can't show up.
+    expect(text).not.toContain("storage_path");
+    expect(text).not.toContain("whatsapp-media");
+    expect(JSON.parse(text).itens[0]).not.toHaveProperty("midias");
 
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -166,8 +166,8 @@ describe("GET /message-templates/exportar", () => {
     );
   });
 
-  it("o audit conta o que saiu, sem guardar título nem corpo", async () => {
-    const linhas: Linha[] = [
+  it("the audit counts what left, without storing title or body", async () => {
+    const rows: Row[] = [
       {
         title: "Script confidencial",
         body: "texto interno",
@@ -176,66 +176,66 @@ describe("GET /message-templates/exportar", () => {
         midias: [],
       },
     ];
-    const c = consulta({ data: linhas, error: null });
+    const c = queryBuilder({ data: rows, error: null });
     h.from.mockReturnValue(c.q);
 
-    await GET(pedido());
+    await GET(request());
 
-    const registrado = JSON.stringify(h.audit.mock.calls[0]?.[0]);
-    expect(registrado).not.toContain("Script confidencial");
-    expect(registrado).not.toContain("texto interno");
-    // O mesmo `resourceType` das rotas vizinhas de resposta rápida (singular):
-    // quem filtra o audit por recurso acha o export junto com o resto.
+    const recorded = JSON.stringify(h.audit.mock.calls[0]?.[0]);
+    expect(recorded).not.toContain("Script confidencial");
+    expect(recorded).not.toContain("texto interno");
+    // The same `resourceType` as the neighboring quick-reply routes (singular):
+    // whoever filters the audit by resource finds the export along with the rest.
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "template.exported", resourceType: "message_template" }),
     );
   });
 
-  it("acima do teto do import recusa com 409 que diz o limite, e não gera arquivo", async () => {
-    const linhas: Linha[] = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+  it("above the import ceiling it refuses with 409 stating the limit, and generates no file", async () => {
+    const rows: Row[] = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
       title: `R${i}`,
       body: "x",
       shortcut: null,
       midias: [],
     }));
-    const c = consulta({ data: linhas, error: null });
+    const c = queryBuilder({ data: rows, error: null });
     h.from.mockReturnValue(c.q);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(409);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("state_conflict");
-    expect(corpo.error.message).toContain(String(TETO_DE_ITENS_DO_BLUEPRINT));
+    const body = await res.json();
+    expect(body.error.code).toBe("state_conflict");
+    expect(body.error.message).toContain(String(TETO_DE_ITENS_DO_BLUEPRINT));
     expect(res.headers.get("Content-Disposition")).toBeNull();
     expect(h.audit).not.toHaveBeenCalled();
-    // A leitura para em teto + 1: basta para saber que passou.
+    // The read stops at ceiling + 1: enough to know it overflowed.
     expect(c.limite()).toBe(TETO_DE_ITENS_DO_BLUEPRINT + 1);
   });
 
-  it("exatamente no teto exporta: o limite é inclusivo, como no import", async () => {
-    const linhas: Linha[] = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT }, (_, i) => ({
+  it("exactly at the ceiling it exports: the limit is inclusive, as in the import", async () => {
+    const rows: Row[] = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT }, (_, i) => ({
       title: `R${i}`,
       body: "x",
       shortcut: null,
       midias: [],
     }));
-    h.from.mockReturnValue(consulta({ data: linhas, error: null }).q);
+    h.from.mockReturnValue(queryBuilder({ data: rows, error: null }).q);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(200);
     expect((await res.json()).itens).toHaveLength(TETO_DE_ITENS_DO_BLUEPRINT);
   });
 
-  it("sai como download com o nome do recurso e sem cache", async () => {
-    const c = consulta({
+  it("leaves as a download with the resource name and no cache", async () => {
+    const c = queryBuilder({
       data: [{ title: "a", body: "b", shortcut: null, midias: [] }],
       error: null,
     });
     h.from.mockReturnValue(c.q);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
     expect(res.headers.get("Content-Disposition")).toMatch(
@@ -244,18 +244,18 @@ describe("GET /message-templates/exportar", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("organização sem compartilhada responde 409 e não escreve audit de export", async () => {
-    const c = consulta({ data: [], error: null });
+  it("an organization without shared replies responds 409 and writes no export audit", async () => {
+    const c = queryBuilder({ data: [], error: null });
     h.from.mockReturnValue(c.q);
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("state_conflict");
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("propaga a recusa do requireRole sem tocar no banco", async () => {
+  it("propagates the requireRole refusal without touching the database", async () => {
     h.guard.mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden_role" } }), {
@@ -263,7 +263,7 @@ describe("GET /message-templates/exportar", () => {
       }),
     });
 
-    const res = await GET(pedido());
+    const res = await GET(request());
 
     expect(res.status).toBe(403);
     expect(h.from).not.toHaveBeenCalled();

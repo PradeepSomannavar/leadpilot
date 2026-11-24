@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/message-templates/:id/midias — sobe UMA mídia (multipart
+ * POST /api/v1/message-templates/:id/midias — uploads ONE media item (multipart
  * `file`):
  */
 import { randomUUID } from "node:crypto";
@@ -44,86 +44,86 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
   const supabase = await createClient();
-  const { data: linha, error: erroLeitura } = await supabase
+  const { data: row, error: readError } = await supabase
     .from("message_templates")
     .select("owner_user_id, midias")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) {
+  if (readError) {
     logger.error("[message-templates/midias] falha ao ler o template", {
       requestId,
     });
     return fail("internal_error", "Error reading the template.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Template not found."), 404, { requestId });
+  if (!row) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const { owner_user_id: owner, midias } = linha as {
+  const { owner_user_id: owner, midias } = row as {
     owner_user_id: string | null;
     midias: MidiaDeTemplate[] | null;
   };
-  // O schema atual exige array não nulo. Um dado fora desse contrato não
-  // pode virar uma lista vazia e autorizar um upload sobre outra versão.
+  // The current schema requires a non-null array. Data outside that contract can't
+  // become an empty list and authorize an upload over another version.
   if (!snapshotDeMidiasSchema.safeParse(midias).success) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
-  const atuais = midias as MidiaDeTemplate[];
-  // A MESMA régua do POST de criação: compartilhado só por manager+. A RLS
-  // barraria de qualquer forma; isto dá o erro claro ANTES de subir o arquivo.
+  const currentMedia = midias as MidiaDeTemplate[];
+  // The SAME rule as the creation POST: shared only by manager+. RLS
+  // would block it anyway; this gives the clear error BEFORE uploading the file.
   if (owner === null && !roleAtLeast(org.role, "manager")) {
     return fail("forbidden", t("Only manager+ can change the shared template."), 403, { requestId });
   }
-  // O teto daqui é o MAIOR dos dois (áudio, 16 MB) mais a folga do multipart:
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  // The ceiling here is the LARGER of the two (audio, 16 MB) plus the multipart slack:
+  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The media exceeded the maximum accepted size."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
     return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
   const snapshot = form?.get("midias_esperadas");
-  let esperado: unknown = undefined;
+  let expected: unknown = undefined;
   if (snapshot !== null && snapshot !== undefined) {
     if (typeof snapshot !== "string") return fail("validation_failed", t("Invalid data."), 422, { requestId });
     try {
-      esperado = JSON.parse(snapshot) as unknown;
+      expected = JSON.parse(snapshot) as unknown;
     } catch {
       return fail("validation_failed", t("Invalid data."), 422, { requestId });
     }
   }
-  const substituir = form?.get("substituir_audio");
-  const campos = camposDoUploadDeTemplateSchema.safeParse({
-    ...(substituir === null || substituir === undefined ? {} : { substituir_audio: substituir }),
-    ...(esperado === undefined ? {} : { midias_esperadas: esperado }),
+  const replaceAudio = form?.get("substituir_audio");
+  const fields = camposDoUploadDeTemplateSchema.safeParse({
+    ...(replaceAudio === null || replaceAudio === undefined ? {} : { substituir_audio: replaceAudio }),
+    ...(expected === undefined ? {} : { midias_esperadas: expected }),
   });
-  if (!campos.success) return fail("validation_failed", t("Invalid data."), 422, { requestId });
-  if (campos.data.midias_esperadas !== undefined && !isDeepStrictEqual(atuais, campos.data.midias_esperadas)) {
+  if (!fields.success) return fail("validation_failed", t("Invalid data."), 422, { requestId });
+  if (fields.data.midias_esperadas !== undefined && !isDeepStrictEqual(currentMedia, fields.data.midias_esperadas)) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
-  const referencia = campos.data.substituir_audio;
-  const indice = referencia === undefined ? -1 : atuais.findIndex((m) => m.storage_path === referencia);
-  if (referencia !== undefined && (indice < 0 || atuais.filter((m) => m.storage_path === referencia).length !== 1)) {
+  const reference = fields.data.substituir_audio;
+  const index = reference === undefined ? -1 : currentMedia.findIndex((m) => m.storage_path === reference);
+  if (reference !== undefined && (index < 0 || currentMedia.filter((m) => m.storage_path === reference).length !== 1)) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
-  const anterior = indice < 0 ? undefined : atuais[indice];
-  if (anterior && (!midiaPertenceAoTemplate(anterior.storage_path, org.orgId, id) || !ehMidiaDeAudio(anterior))) {
+  const previous = index < 0 ? undefined : currentMedia[index];
+  if (previous && (!midiaPertenceAoTemplate(previous.storage_path, org.orgId, id) || !ehMidiaDeAudio(previous))) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
-  if (!anterior && atuais.length >= MAXIMO_DE_MIDIAS) {
+  if (!previous && currentMedia.length >= MAXIMO_DE_MIDIAS) {
     return fail("validation_failed", t("Each quick reply has at most 5 media items."), 422, { requestId });
   }
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const tipo = farejarTipoDeMidia(bytes);
-  if (!tipo) {
+  const uploadedBytes = new Uint8Array(await file.arrayBuffer());
+  const mediaType = farejarTipoDeMidia(uploadedBytes);
+  if (!mediaType) {
     return fail(
       "unsupported_media_type",
       t("The media must be JPG, PNG or audio (OGG, MP3, AAC, AMR or WAV)."),
@@ -134,15 +134,15 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       },
     );
   }
-  if (anterior && !tipo.startsWith("audio/")) {
+  if (previous && !mediaType.startsWith("audio/")) {
     return fail("validation_failed", t("The file must be audio."), 422, { requestId });
   }
-  // O teto é do TIPO já farejado: 5 MB para imagem, 16 MB para áudio — o teto de
-  // imagem não serve para áudio, e é aqui que a diferença morde.
-  if (file.size > tetoDaMidia(tipo)) {
+  // The ceiling belongs to the ALREADY sniffed TYPE: 5 MB for image, 16 MB for audio — the image
+  // ceiling doesn't apply to audio, and that's where the difference bites.
+  if (file.size > tetoDaMidia(mediaType)) {
     return fail(
       "payload_too_large",
-      tipo.startsWith("audio/")
+      mediaType.startsWith("audio/")
         ? t("The audio must be up to 16 MB.")
         : t("The image must be under 5 MB."),
       413,
@@ -150,49 +150,49 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     );
   }
 
-  const caminho = `${prefixoDoTemplate(org.orgId, id)}${randomUUID()}.${extensaoDaMidia(tipo)}`;
+  const path = `${prefixoDoTemplate(org.orgId, id)}${randomUUID()}.${extensaoDaMidia(mediaType)}`;
   const admin = createAdminClient();
-  const { error: erroUp } = await admin.storage
+  const { error: uploadError } = await admin.storage
     .from(BUCKET_DAS_MIDIAS)
-    .upload(caminho, bytes, { contentType: tipo, upsert: false })
+    .upload(path, uploadedBytes, { contentType: mediaType, upsert: false })
     .catch(() => ({ error: { message: "upload_failed" } }));
-  if (erroUp) {
+  if (uploadError) {
     logger.error("[message-templates/midias] upload falhou", { requestId });
     return fail("internal_error", "Error uploading the media.", 500, { requestId });
   }
 
-  const nova: MidiaDeTemplate = {
-    storage_path: caminho,
-    media_mime: tipo,
+  const newMedia: MidiaDeTemplate = {
+    storage_path: path,
+    media_mime: mediaType,
     media_size_bytes: file.size,
   };
-  const { data: gravada, error: erroGrava, count } = await Promise.resolve(supabase
+  const { data: saved, error: writeError, count } = await Promise.resolve(supabase
     .from("message_templates")
     .update({
-      midias: anterior ? atuais.map((m, i) => i === indice ? nova : m) : [...atuais, nova],
+      midias: previous ? currentMedia.map((m, i) => i === index ? newMedia : m) : [...currentMedia, newMedia],
       updated_at: new Date().toISOString(),
     }, { count: "exact" })
     .eq("id", id)
     .eq("organization_id", org.orgId)
-    // JSON.stringify explícito: o SDK não serializa objetos no operador eq.
-    // A igualdade JSONB protege também os clientes legados durante esta escrita.
-    .eq("midias", JSON.stringify(atuais))
+    // Explicit JSON.stringify: the SDK doesn't serialize objects in the eq operator.
+    // JSONB equality also protects legacy clients during this write.
+    .eq("midias", JSON.stringify(currentMedia))
     .select("midias")
     .maybeSingle()).catch(() => ({ data: null, error: { message: "write_failed" }, count: null }));
-  if (erroGrava || (!gravada && count !== 0)) {
-    // Erro de transporte ou confirmação ausente NÃO prova rollback. O UPDATE
-    // pode já ter ligado o objeto novo:
+  if (writeError || (!saved && count !== 0)) {
+    // A transport error or missing confirmation does NOT prove rollback. The UPDATE
+    // may have already attached the new object:
     logger.error("[message-templates/midias] gravação não confirmada", { requestId });
     return fail("internal_error", t("We couldn't confirm the save. Reload the page before trying again."), 500, { requestId });
   }
-  if (!gravada) {
-    // Só zero linhas confirmado pelo PostgREST permite limpar o upload próprio.
-    await apagarMidiasDoTemplate([caminho], requestId);
+  if (!saved) {
+    // Only zero rows confirmed by PostgREST allows cleaning up our own upload.
+    await apagarMidiasDoTemplate([path], requestId);
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
 
-  // O arquivo anterior continua disponível até a nova referência persistir.
-  if (anterior) await apagarMidiasDoTemplate([anterior.storage_path], requestId);
+  // The previous file stays available until the new reference persists.
+  if (previous) await apagarMidiasDoTemplate([previous.storage_path], requestId);
 
   void audit({
     action: "template.media_added",
@@ -201,8 +201,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     resourceType: "message_template",
     resourceId: id,
     requestId,
-    metadata: { total: ((gravada as { midias: MidiaDeTemplate[] }).midias ?? []).length, substituida: !!anterior },
+    metadata: { total: ((saved as { midias: MidiaDeTemplate[] }).midias ?? []).length, substituida: !!previous },
   });
 
-  return ok({ midias: (gravada as { midias: MidiaDeTemplate[] }).midias ?? [] }, { requestId });
+  return ok({ midias: (saved as { midias: MidiaDeTemplate[] }).midias ?? [] }, { requestId });
 }

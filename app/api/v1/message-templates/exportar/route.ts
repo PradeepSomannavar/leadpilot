@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/message-templates/exportar — as respostas rápidas COMPARTILHADAS
- * da organização ativa, como arquivo (issue #1995).
+ * GET /api/v1/message-templates/exportar — the SHARED quick replies
+ * of the active organization, as a file (issue #1995).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -19,8 +19,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** `midias` não vai para o arquivo — entra para CONTAR o que ficou de fora. */
-const COLUNAS = "title, body, shortcut, mostrar_na_barra, midias";
+/** `midias` doesn't go into the file — it's here to COUNT what was left out. */
+const COLUMNS = "title, body, shortcut, mostrar_na_barra, midias";
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -30,29 +30,29 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "message_templates",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("message_templates")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", authz.org.orgId)
-    // Só as compartilhadas — ver o cabeçalho.
+    // Only the shared ones — see the header.
     .is("owner_user_id", null)
     .order("ordem", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true })
-    // Um a mais que o teto: basta para saber que passou, sem ler a tabela toda.
+    // One more than the ceiling: enough to know it overflowed, without reading the whole table.
     .limit(TETO_DE_ITENS_DO_BLUEPRINT + 1);
 
   if (error) {
     return fail("internal_error", t("Error exporting quick replies."), 500, { requestId });
   }
 
-  const linhas = (data ?? []) as unknown as LinhaExportavel[];
-  // Arquivo vazio não é blueprint: quem importa não teria o que aplicar, e a
-  // tela mostraria "importei zero" como se tivesse dado certo.
-  if (linhas.length === 0) {
+  const rows = (data ?? []) as unknown as LinhaExportavel[];
+  // An empty file isn't a blueprint: whoever imports it would have nothing to apply, and the
+  // screen would show "imported zero" as if it had worked.
+  if (rows.length === 0) {
     return fail(
       "state_conflict",
       t("There are no shared quick replies to export."),
@@ -61,9 +61,9 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  // Acima do teto o import recusaria o próprio arquivo. Exportar assim seria
-  // entregar um arquivo que nenhuma instalação aceita — então a recusa é aqui …
-  if (linhas.length > TETO_DE_ITENS_DO_BLUEPRINT) {
+  // Above the ceiling the import would refuse the file itself. Exporting this way would be
+  // delivering a file no installation accepts — so the refusal happens here …
+  if (rows.length > TETO_DE_ITENS_DO_BLUEPRINT) {
     return fail(
       "state_conflict",
       t(
@@ -74,7 +74,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const { blueprint, midiasNaoExportadas } = blueprintDasRespostasRapidas(linhas);
+  const { blueprint, midiasNaoExportadas } = blueprintDasRespostasRapidas(rows);
 
   await audit({
     action: "template.exported",
@@ -84,8 +84,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resourceId: null,
     requestId,
     metadata: {
-      // QUANTAS e QUANTAS COM MÍDIA — nunca título nem corpo: o audit de export
-      // existe para provar o que saiu, não para guardar o script de venda.
+      // HOW MANY and HOW MANY WITH MEDIA — never title or body: the export audit
+      // exists to prove what left, not to store the sales script.
       total: blueprint.itens.length,
       midias_nao_exportadas: midiasNaoExportadas,
       versao: blueprint.versao,
@@ -100,8 +100,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
       "Content-Disposition": `attachment; filename="${nomeDoArquivo()}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
-      // O que o arquivo deixou para trás, legível por quem integra sem abrir o
-      // corpo: mídia não viaja (o caminho é da organização de origem).
+      // What the file left behind, readable by whoever integrates without opening the
+      // body: media doesn't travel (the path belongs to the source organization).
       ...(midiasNaoExportadas > 0
         ? { "X-Blueprint-Midias-Nao-Exportadas": String(midiasNaoExportadas) }
         : {}),

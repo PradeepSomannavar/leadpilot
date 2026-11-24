@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PUT /api/v1/message-templates/[id]/ordem — a REORDENAÇÃO da resposta rápida
- * (#3244): põe a resposta `id` logo DEPOIS do vizinho que a tela manda.
+ * PUT /api/v1/message-templates/[id]/ordem — the REORDERING of the quick reply
+ * (#3244): puts reply `id` right AFTER the neighbor the screen sends.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -24,8 +24,8 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-/** Uma linha da lista, no mínimo que a conta da posição e a régua da RLS precisam. */
-interface Linha {
+/** A row of the list, the minimum the position math and the RLS rule need. */
+interface Row {
   id: string;
   ordem: number;
   owner_user_id: string | null;
@@ -38,7 +38,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -52,61 +52,61 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const { depois_de } = parsed.data;
 
   const supabase = await createClient();
-  // A lista VISÍVEL da organização ativa, na ordem em que a tela a mostra:
-  const { data: lista, error: erroLista } = await supabase
+  // The VISIBLE list of the active organization, in the order the screen shows it:
+  const { data: list, error: listError } = await supabase
     .from("message_templates")
     .select("id, ordem, owner_user_id")
     .eq("organization_id", org.orgId)
     .order("ordem", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true });
-  if (erroLista) {
+  if (listError) {
     logger.error("[message-templates/ordem] falha ao listar", {
-      detalhe: erroLista.message,
+      detalhe: listError.message,
       requestId,
     });
     return fail("internal_error", "Error reordering the quick reply.", 500, { requestId });
   }
-  const atual = (lista ?? []) as Linha[];
+  const current = (list ?? []) as Row[];
 
-  if (!atual.some((linha) => linha.id === id)) {
+  if (!current.some((row) => row.id === id)) {
     return fail("not_found", t("Template not found."), 404, { requestId });
   }
-  // A régua de posse das mídias, aplicada ao vizinho que chega do cliente:
-  if (depois_de !== null && !atual.some((linha) => linha.id === depois_de)) {
+  // The media ownership rule, applied to the neighbor coming from the client:
+  if (depois_de !== null && !current.some((row) => row.id === depois_de)) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: { depois_de: [t("Neighbor that doesn't belong to this organization.")] },
     });
   }
 
-  // As vizinhas são contadas SEM a linha arrastada (como no quadro):
-  const semAlvo = atual.filter((linha) => linha.id !== id);
-  let anterior: number | null;
-  let proxima: number | null;
-  let indice: number;
+  // The neighbors are counted WITHOUT the dragged row (like on the board):
+  const withoutTarget = current.filter((row) => row.id !== id);
+  let previous: number | null;
+  let next: number | null;
+  let index: number;
   if (depois_de === null) {
-    anterior = null;
-    proxima = semAlvo[0]?.ordem ?? null;
-    indice = 0;
+    previous = null;
+    next = withoutTarget[0]?.ordem ?? null;
+    index = 0;
   } else {
-    const i = semAlvo.findIndex((linha) => linha.id === depois_de);
-    anterior = semAlvo[i]!.ordem;
-    proxima = semAlvo[i + 1]?.ordem ?? null;
-    indice = i + 1;
+    const i = withoutTarget.findIndex((row) => row.id === depois_de);
+    previous = withoutTarget[i]!.ordem;
+    next = withoutTarget[i + 1]?.ordem ?? null;
+    index = i + 1;
   }
 
-  const nova = posicaoEntre(anterior, proxima);
+  const newPosition = posicaoEntre(previous, next);
 
   /**
-   * Caminho normal: a média existe e é estritamente entre as vizinhas. Grava UMA
-   * linha — o vizinho e o seguinte ficam byte a byte como estavam.
+   * Normal path: the midpoint exists and is strictly between the neighbors. Writes ONE
+   * row — the neighbor and the next one stay byte for byte as they were.
    */
-  if (nova !== null) {
+  if (newPosition !== null) {
     const { data, error } = await supabase
       .from("message_templates")
-      // Sem `updated_at`: reordenar não é editar (ver o cabeçalho).
-      .update({ ordem: nova })
+      // No `updated_at`: reordering isn't editing (see the header).
+      .update({ ordem: newPosition })
       .eq("id", id)
       .eq("organization_id", org.orgId)
       .select("id")
@@ -118,24 +118,24 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       });
       return fail("internal_error", "Error reordering the quick reply.", 500, { requestId });
     }
-    // Sem linha de volta, a RLS recusou a escrita (um `agent` movendo resposta
-    // COMPARTILHADA):
+    // No row back means RLS refused the write (an `agent` moving a
+    // SHARED reply):
     if (!data) {
       return fail("forbidden", t("You can't reorder this quick reply."), 403, {
         requestId,
       });
     }
-    return finalizar(false, nova);
+    return finish(false, newPosition);
   }
 
   /**
-   * Não há posição representável (empate entre as vizinhas — duas respostas
-   * criadas ao mesmo tempo, ou linhas de antes da 0729 —, ou precisão da média …
+   * There's no representable position (tie between the neighbors — two replies
+   * created at the same time, or rows from before 0729 —, or midpoint precision …
    */
-  const gravavel = (linha: Linha) =>
-    linha.owner_user_id === user.id ||
-    (linha.owner_user_id === null && roleAtLeast(org.role, "manager"));
-  if (!atual.every(gravavel)) {
+  const writable = (row: Row) =>
+    row.owner_user_id === user.id ||
+    (row.owner_user_id === null && roleAtLeast(org.role, "manager"));
+  if (!current.every(writable)) {
     return fail(
       "conflict",
       t("We couldn't reorder the whole list. Reload the page."),
@@ -143,8 +143,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       { requestId },
     );
   }
-  const ids = semAlvo.map((linha) => linha.id);
-  ids.splice(indice, 0, id);
+  const ids = withoutTarget.map((row) => row.id);
+  ids.splice(index, 0, id);
   for (let i = 0; i < ids.length; i++) {
     const { data, error } = await supabase
       .from("message_templates")
@@ -160,8 +160,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       });
       return fail("internal_error", "Error reordering the quick reply.", 500, { requestId });
     }
-    // Defesa em profundidade: a régua acima já recusou o que a RLS recusaria;
-    // chegar aqui é corrida (a linha mudou de dono ou sumiu entre as consultas).
+    // Defense in depth: the rule above already refused what RLS would refuse;
+    // getting here is a race (the row changed owner or vanished between queries).
     if (!data) {
       return fail(
         "conflict",
@@ -171,10 +171,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       );
     }
   }
-  return finalizar(true, ordemDaRenumeracao(indice));
+  return finish(true, ordemDaRenumeracao(index));
 
-  /** Registra o efeito e devolve a linha final. */
-  async function finalizar(renumerada: boolean, ordem: number): Promise<Response> {
+  /** Records the effect and returns the final row. */
+  async function finish(renumbered: boolean, ordem: number): Promise<Response> {
     void audit({
       action: "template.reordered",
       actorUserId: user.id,
@@ -182,7 +182,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       resourceType: "message_template",
       resourceId: id,
       requestId,
-      metadata: { depois_de, ordem, renumerada },
+      metadata: { depois_de, ordem, renumerada: renumbered },
     });
     const { data, error } = await supabase
       .from("message_templates")

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/message-templates/[id] — atualiza título/corpo/atalho, a mídia
- * do recurso e a LISTA de imagens (`midias`, #2526). …
+ * PATCH  /api/v1/message-templates/[id] — updates title/body/shortcut, the resource
+ * media and the LIST of images (`midias`, #2526). …
  */
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -30,7 +30,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-/** PATCH — atualiza título/corpo/atalho, a mídia do recurso e a LISTA de imagens. */
+/** PATCH — updates title/body/shortcut, the resource media and the LIST of images. */
 export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -53,8 +53,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
 
   const supabase = await createClient();
 
-  // O GRUPO (#3245): `undefined` não mexe no vínculo; `null` DESVINCULA (volta
-  // à lista plana); um id só vale se for de grupo da organização ativa.
+  // The GROUP (#3245): `undefined` leaves the link alone; `null` UNLINKS (back
+  // to the flat list); an id is only valid if it's a group of the active organization.
   if (parsed.data.grupo_id !== undefined) {
     try {
       if (!(await grupoDaOrganizacao(supabase, org.orgId, parsed.data.grupo_id))) {
@@ -68,58 +68,58 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     }
   }
 
-  // A lista ATUAL vem antes do update: é dela que sai o diff. Sem esta leitura
-  // um PATCH que só remove apagaria o arquivo errado — ou nenhum.
-  const { data: linha, error: erroLeitura } = await supabase
+  // The CURRENT list comes before the update: the diff comes out of it. Without this read
+  // a PATCH that only removes would delete the wrong file — or none.
+  const { data: row, error: readError } = await supabase
     .from("message_templates")
     .select("midias")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) {
-    logger.error("[message-templates] falha ao ler midias", { detalhe: erroLeitura.message, requestId });
+  if (readError) {
+    logger.error("[message-templates] falha ao ler midias", { detalhe: readError.message, requestId });
     return fail("internal_error", "Error updating the template.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Template not found."), 404, { requestId });
+  if (!row) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const atuais = (linha as { midias: MidiaDeTemplate[] }).midias;
-  const { midias_esperadas: esperadas, ...campos } = parsed.data;
-  if (!snapshotDeMidiasSchema.safeParse(atuais).success || (esperadas !== undefined && !isDeepStrictEqual(atuais, esperadas))) {
+  const currentMedia = (row as { midias: MidiaDeTemplate[] }).midias;
+  const { midias_esperadas: expectedMedia, ...fields } = parsed.data;
+  if (!snapshotDeMidiasSchema.safeParse(currentMedia).success || (expectedMedia !== undefined && !isDeepStrictEqual(currentMedia, expectedMedia))) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
-  const novas = campos.midias;
-  let removidas: string[] = [];
-  let mantidas: MidiaDeTemplate[] | undefined;
-  if (novas !== undefined) {
-    if (novas.some((m) => !midiaPertenceAoTemplate(m.storage_path, org.orgId, id))) {
+  const newMedia = fields.midias;
+  let removed: string[] = [];
+  let kept: MidiaDeTemplate[] | undefined;
+  if (newMedia !== undefined) {
+    if (newMedia.some((m) => !midiaPertenceAoTemplate(m.storage_path, org.orgId, id))) {
       return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
         details: { midias: ["Image that doesn't belong to this template."] },
       });
     }
-    const conferida = conferirMidias(atuais, novas);
-    if (!conferida.ok) {
-      // A tela está atrás da linha (outra aba mexeu) ou o corpo foi forjado.
+    const checked = conferirMidias(currentMedia, newMedia);
+    if (!checked.ok) {
+      // The screen is behind the row (another tab changed it) or the body was forged.
       return fail("conflict", t("The images changed. Reload the page."), 409, { requestId });
     }
-    removidas = conferida.removidas;
-    mantidas = conferida.mantidas;
+    removed = checked.removidas;
+    kept = checked.mantidas;
   }
 
   const { data, error, count } = await Promise.resolve(supabase
     .from("message_templates")
-    // `midias` sai da LINHA conferida, nunca do corpo: o mime e o tamanho de
-    // cada imagem são do upload que conferiu os bytes.
+    // `midias` comes from the CHECKED row, never from the body: the mime and size of
+    // each image come from the upload that checked the bytes.
     .update({
-      ...campos,
-      ...(mantidas ? { midias: mantidas } : {}),
+      ...fields,
+      ...(kept ? { midias: kept } : {}),
       updated_at: new Date().toISOString(),
     }, { count: "exact" })
     .eq("id", id)
     .eq("organization_id", org.orgId)
-    // Todos os escritores da lista usam a mesma precondição, inclusive o PATCH
-    // legado sem snapshot esperado. O valor bruto é JSONB, não objeto implícito.
-    .eq("midias", JSON.stringify(atuais))
+    // Every writer of the list uses the same precondition, including the
+    // legacy PATCH without expected snapshot. The raw value is JSONB, not an implicit object.
+    .eq("midias", JSON.stringify(currentMedia))
     .select(COLS)
     .maybeSingle()).catch(() => ({ data: null, error: { message: "write_failed" }, count: null }));
   if (error || (!data && count !== 0)) {
@@ -127,10 +127,10 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   }
   if (!data) return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
 
-  // Só depois da linha gravada, e nunca derruba o PATCH: o pedido do operador
-  // (remover a imagem) já foi atendido, o log é o que falta para a limpeza.
-  const apagaveis = removidas.filter((caminho) => midiaPertenceAoTemplate(caminho, org.orgId, id));
-  if (apagaveis.length) await apagarMidiasDoTemplate(apagaveis, requestId);
+  // Only after the row is saved, and it never brings the PATCH down: the operator's request
+  // (remove the image) was already served, the log is what's missing for the cleanup.
+  const deletable = removed.filter((path) => midiaPertenceAoTemplate(path, org.orgId, id));
+  if (deletable.length) await apagarMidiasDoTemplate(deletable, requestId);
 
   void audit({
     action: "template.updated",
@@ -139,7 +139,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     resourceType: "message_template",
     resourceId: data.id,
     requestId,
-    metadata: { fields: Object.keys(campos), removidas: removidas.length },
+    metadata: { fields: Object.keys(fields), removidas: removed.length },
   });
   return ok(data, { requestId });
 }
@@ -151,12 +151,12 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
   const supabase = await createClient();
-  // .select() confirma que a linha existia E era visível/apagável pela RLS.
+  // .select() confirms the row existed AND was visible/deletable by RLS.
   const { data: deleted, error } = await supabase
     .from("message_templates")
     .delete()
@@ -167,12 +167,12 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   if (error) return fail("internal_error", "Error deleting template.", 500, { requestId });
   if (!deleted) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const caminhos = (((deleted as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[])
+  const paths = (((deleted as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[])
     .map((m) => m.storage_path)
-    // A conferência é a mesma do PATCH: a leitura é por service role e o
-    // apagado é irreversível, então só o que é DESTE template sai daqui.
-    .filter((caminho) => midiaPertenceAoTemplate(caminho, org.orgId, id));
-  await apagarMidiasDoTemplate(caminhos, requestId);
+    // The check is the same as the PATCH's: the read is by service role and the
+    // deletion is irreversible, so only what belongs to THIS template leaves here.
+    .filter((path) => midiaPertenceAoTemplate(path, org.orgId, id));
+  await apagarMidiasDoTemplate(paths, requestId);
 
   void audit({
     action: "template.deleted",
@@ -181,7 +181,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     resourceType: "message_template",
     resourceId: deleted.id,
     requestId,
-    metadata: { midias: caminhos.length },
+    metadata: { midias: paths.length },
   });
   return noContent(requestId);
 }
