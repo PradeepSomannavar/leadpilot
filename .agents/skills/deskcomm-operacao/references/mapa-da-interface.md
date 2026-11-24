@@ -3,7 +3,7 @@
 This list was extracted from the navigation catalog (`lib/navigation/catalogo.ts`) on 2026-10-10.
 The catalog takes precedence over this file: if the screen says something different, the screen is
 right.
-For a live lookup, see the 'Como consultar na hora' section in SKILL.md.
+For a live lookup, see the 'Looking things up on the spot' section in SKILL.md.
 
 ## Atendimento
 
@@ -178,19 +178,19 @@ server), not the organization (the company). Titles were checked in each page's 
 | `/admin/audit/[entryId]` | Detalhe da entrada de auditoria |
 | `/admin/incidents` | Incidentes |
 | `/admin/incidents/[id]` | Detalhe do incidente |
-| `/admin/inbox` | Supervisão de conversas (somente leitura; mostra "Selecione uma conversa para visualizar") |
-| `/admin/inbox/[conversationId]` | Conversa do tenant (somente leitura) |
+| `/admin/inbox` | Supervisão de conversas (read-only; shows "Selecione uma conversa para visualizar") |
+| `/admin/inbox/[conversationId]` | Conversa do tenant (read-only) |
 | `/admin/lgpd` | LGPD — visão entre empresas |
 | `/admin/lgpd/requests/[id]` | Detalhe da solicitação LGPD |
 | `/admin/cadastro` | Cadastro |
 | `/admin/cobranca` | Cobrança dos seus clientes |
 | `/admin/configuracao` | Configuração da instalação |
 | `/admin/destinos-internos` | Destinos internos |
-| `/admin/email` | Servidor de e-mail da instalação (título da aba; não conferi o cabeçalho visível) |
+| `/admin/email` | Servidor de e-mail da instalação (tab title; I did not check the visible heading) |
 | `/admin/extensoes` | Extensões da instalação |
-| `/admin/google` | Google Agenda da instalação (título da aba; não conferi o cabeçalho visível) |
+| `/admin/google` | Google Agenda da instalação (tab title; I did not check the visible heading) |
 | `/admin/marca` | Marca |
-| `/admin/meta` | API Oficial da Meta da instalação (título da aba; não conferi o cabeçalho visível) |
+| `/admin/meta` | API Oficial da Meta da instalação (tab title; I did not check the visible heading) |
 | `/admin/modulos` | Módulos da instalação |
 | `/admin/sistema` | Recursos opcionais |
 | `/admin/platform-admins` | Platform Admins |

@@ -72,7 +72,7 @@ one line per change, linked to a diagnostic signal.
 
 Prepare 5–8 niche-specific messages (scripts are in `deskcomm-cliente-novo`) covering the issue.
 Run each through the Testar button on both the published version **and** the new draft; compare
-the text, attempted actions, and guardrails. Record the results in the "antes/depois" table in
+the text, attempted actions, and guardrails. Record the results in the "before/after" table in
 `references/diagnostico.md`. If the new version does not improve the problem, do not publish—return
 to diagnosis.
 
