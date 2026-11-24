@@ -29,19 +29,19 @@ interface Props {
   canWrite: boolean;
   usageMap: Record<string, number>;
   /**
-   * O Jev LIGADO: as tarefas dele e se há IA principal para medir sem ele
-   * (`page.tsx`). Qual chave ele usa sai da lista viva, aqui — ver `doJev`.
+   * When Jev is enabled, its tasks and whether the primary AI can make
+   * assessments without it (`page.tsx`). Resolve its key from the live list.
    */
   jev?: { tarefas: readonly string[]; temIaPrincipal: boolean; origem?: OrigemDoJev } | null;
   /**
-   * A instalação trouxe chave de IA no `.env` (a do provedor ou a do gateway)?
-   * É o caso mais comum do kit, e essa chave não é linha desta lista.
+   * Whether the installation has a provider or gateway AI key in `.env`.
+   * This is the kit's usual setup, and that key is not a row in this list.
    */
   instalacaoTemIa?: boolean;
 }
 
-// Rótulo e ordem saem das listas — provedor novo aparece na tela sem que
-// alguém precise lembrar de acrescentá-lo em três lugares.
+// Get labels and order from the lists so a new provider appears automatically
+// without adding it in three places.
 const PROVIDER_LABELS: Record<string, string> = Object.fromEntries([
   ...PROVEDORES_COM_CHAVE.map((p) => [p.id, p.rotulo]),
   ...PROVEDORES_DE_SERVICO.map((p) => [p.id, p.rotulo]),
@@ -57,7 +57,7 @@ export function CredentialsList({
   canWrite,
   usageMap,
   jev = null,
-  instalacaoTemIa = false,
+  instalacaoTemIa: installationHasAi = false,
 }: Props) {
   const t = useT();
   const { data } = useCredentialsList({ initialData });
@@ -65,8 +65,8 @@ export function CredentialsList({
 
   const credentials = data ?? [];
 
-  // Construído a partir da lista única: escrito à mão, o dia em que um
-  // provedor novo entra é o dia em que as credenciais dele somem da tela sem …
+  // Build groups from the source list. A hand-written list could silently
+  // omit the credentials of newly added providers.
   const grouped: Partial<Record<ProvedorComChave | ServiceProvider, CredentialRow[]>> = Object.fromEntries(
     PROVIDER_ORDER.map((p) => [p, [] as CredentialRow[]]),
   );
@@ -74,10 +74,10 @@ export function CredentialsList({
     grouped[c.provider]?.push(c);
   }
 
-  // A chave que o Jev usa, pela mesma regra que a escolhe para a rede, sobre a
-  // lista que a tela relê:
+  // Pick Jev's key from the refreshed list using the same rule as for
+  // network calls.
   const doJev = jev ? credencialEmUsoPeloJev(credentials, jev.origem) : null;
-  const avisoAoExcluirOJev =
+  const jevDeleteWarning =
     !doJev || !jev
       ? undefined
       : avisoAoExcluirAChaveDoJev({
@@ -86,13 +86,13 @@ export function CredentialsList({
           temIaPrincipal: jev.temIaPrincipal,
         });
 
-  // Só a chave do Jev não faz o atendimento funcionar: ele decide, não conversa.
-  // Sem este aviso a tela sairia do estado vazio e pareceria pronta.
+  // Jev's key alone cannot handle customer service: it makes decisions, not
+  // conversation. Without this warning the screen would incorrectly look ready.
   const soDecisao =
-    !instalacaoTemIa &&
+    !installationHasAi &&
     credentials.some((c) => ehProvedorDeDecisao(c.provider)) &&
-    // A chave de conversa RECUSADA não atende ninguém. A que ainda está em
-    // teste conta: sem isso o aviso piscaria nos segundos depois de colar.
+    // A rejected conversation key cannot serve anyone, but a key still being
+    // tested counts so the warning does not flash just after a key is pasted.
     !credentials.some(
       (c) => c.is_active && ehProvedorSuportado(c.provider) && credentialStatus(c) !== "invalid",
     );
@@ -135,8 +135,8 @@ export function CredentialsList({
         )}
       </div>
       {PROVIDER_ORDER.map((p) => {
-        // `?? []` porque a lista de provedores pode crescer sem que exista
-        // credencial daquele provedor — o agrupamento só tem chave para quem …
+        // Use `?? []` because a provider may have no credentials yet,
+        // and the grouping only contains providers with credentials.
         const rows = grouped[p] ?? [];
         if (rows.length === 0) return null;
         return (
@@ -152,7 +152,7 @@ export function CredentialsList({
                     canWrite={canWrite}
                     usageCount={usageMap[row.id] ?? 0}
                     usadaEm={row.id === doJev?.id ? jev?.tarefas : undefined}
-                    avisoAoExcluir={row.id === doJev?.id ? avisoAoExcluirOJev : undefined}
+                    avisoAoExcluir={row.id === doJev?.id ? jevDeleteWarning : undefined}
                   />
                 </li>
               ))}

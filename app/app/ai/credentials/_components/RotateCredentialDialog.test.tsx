@@ -5,13 +5,13 @@ import { RotateCredentialDialog } from "./RotateCredentialDialog";
 import { credentialStatus, useCredentialsList, type CredentialRow } from "@/hooks/ai/useCredentials";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
-const avisos = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }));
+const warnings = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../_actions", () => ({ refreshCredentialsView: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
-vi.mock("sonner", () => ({ toast: avisos }));
+vi.mock("sonner", () => ({ toast: warnings }));
 
-const antiga: CredentialRow = {
+const previous: CredentialRow = {
   id: "c1",
   organization_id: "o1",
   provider: "typesafe",
@@ -27,24 +27,24 @@ const antiga: CredentialRow = {
 };
 
 function Status() {
-  const { data } = useCredentialsList({ initialData: [antiga] });
-  const linha = data?.[0];
-  return <p data-testid="status">{linha ? credentialStatus(linha) : ""}</p>;
+  const { data } = useCredentialsList({ initialData: [previous] });
+  const row = data?.[0];
+  return <p data-testid="status">{row ? credentialStatus(row) : ""}</p>;
 }
 
-describe("RotateCredentialDialog — depois de trocar a chave", () => {
+describe("RotateCredentialDialog — after key rotation", () => {
   beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
   afterEach(() => vi.useRealTimers());
 
-  it("relê a lista até o teste da chave responder, mesmo passando de 3 s", async () => {
-    let linha = antiga;
-    api.get.mockImplementation(async () => ({ data: [linha] }));
+  it("refetches until key validation completes even when it takes more than 3 seconds", async () => {
+    let row = previous;
+    api.get.mockImplementation(async () => ({ data: [row] }));
     api.patch.mockResolvedValue({ data: { id: "c1" } });
 
     render(
       <QueryClientProvider client={new QueryClient()}>
         <Status />
-        <RotateCredentialDialog open onOpenChange={() => {}} credential={antiga} />
+        <RotateCredentialDialog open onOpenChange={() => {}} credential={previous} />
       </QueryClientProvider>,
     );
 
@@ -56,18 +56,18 @@ describe("RotateCredentialDialog — depois de trocar a chave", () => {
     });
     expect(api.patch).toHaveBeenCalledTimes(1);
 
-    // O teste da chave nova termina aos 4 s — depois da releitura dos 3 s.
+    // The new key's test finishes at 4 seconds, after the 3-second refetch.
     await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(screen.getByTestId("status")).toHaveTextContent(/^unvalidated$/);
-    linha = { ...antiga, validated_at: new Date().toISOString(), models_available: ["jev-latest"] };
+    row = { ...previous, validated_at: new Date().toISOString(), models_available: ["jev-latest"] };
 
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.getByTestId("status")).toHaveTextContent(/^validated$/);
-    expect(avisos.success).toHaveBeenCalledWith("Validada — 1 modelos disponíveis.");
+    expect(warnings.success).toHaveBeenCalledWith("Validada — 1 modelos disponíveis.");
 
-    // Com o veredito na mão, para de reler.
-    const leituras = api.get.mock.calls.length;
+    // Stop refetching when the result arrives.
+    const reads = api.get.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(api.get.mock.calls.length).toBe(leituras);
+    expect(api.get.mock.calls.length).toBe(reads);
   });
 });
