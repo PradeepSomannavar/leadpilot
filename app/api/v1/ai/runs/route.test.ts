@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-function linha(over: Record<string, unknown>) {
+function rowOf(over: Record<string, unknown>) {
   return {
     id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     purpose: "sentiment_classify",
@@ -40,12 +40,12 @@ function linha(over: Record<string, unknown>) {
   };
 }
 
-let filtros: Array<[string, unknown]>;
-let linhas: ReturnType<typeof linha>[];
+let filters: Array<[string, unknown]>;
+let rows: ReturnType<typeof rowOf>[];
 
 beforeEach(() => {
-  filtros = [];
-  linhas = [];
+  filters = [];
+  rows = [];
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "u", idioma: "en" },
@@ -55,68 +55,68 @@ beforeEach(() => {
     select: () => chain,
     order: () => chain,
     limit: () => chain,
-    eq: (coluna: string, valor: unknown) => {
-      filtros.push([coluna, valor]);
+    eq: (column: string, value: unknown) => {
+      filters.push([column, value]);
       return chain;
     },
-    or: (expressao: string) => {
-      filtros.push(["or", expressao]);
+    or: (expression: string) => {
+      filters.push(["or", expression]);
       return chain;
     },
-    then: (resolve: (r: unknown) => unknown) => resolve({ data: linhas, error: null }),
+    then: (resolve: (r: unknown) => unknown) => resolve({ data: rows, error: null }),
   };
   vi.mocked(createClient).mockResolvedValue({
-    from: (tabela: string) => {
-      expect(tabela).toBe("llm_calls");
+    from: (table: string) => {
+      expect(table).toBe("llm_calls");
       return chain;
     },
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 });
 
-async function pedir(query = "") {
+async function request(query = "") {
   const res = await GET(new NextRequest(`http://localhost/api/v1/ai/runs${query}`));
   return { status: res.status, corpo: await res.json() };
 }
 
 describe("GET /api/v1/ai/runs", () => {
-  it("?provider= vira filtro na consulta, e a organização é a da sessão", async () => {
-    const { status } = await pedir("?provider=anthropic");
+  it("?provider= becomes a filter in the query, and the organization is the session's", async () => {
+    const { status } = await request("?provider=anthropic");
     expect(status).toBe(200);
-    expect(filtros).toContainEqual(["provider", "anthropic"]);
-    expect(filtros).toContainEqual(["organization_id", ORG]);
+    expect(filters).toContainEqual(["provider", "anthropic"]);
+    expect(filters).toContainEqual(["organization_id", ORG]);
   });
 
-  it("'Só o Jev' traz também as linhas da reserva que o cobriu", async () => {
-    // O cartão conta "Vezes que a IA de sempre cobriu o Jev" e o link dele
-    // vem para cá: filtrar só pelo provedor escondia justamente essas linhas.
-    await pedir("?provider=typesafe");
-    expect(filtros).toContainEqual(["or", "provider.eq.typesafe,origem_da_escolha.eq.reserva_do_jev"]);
-    expect(filtros).toContainEqual(["organization_id", ORG]);
+  it("'Only Jev' also brings the rows of the backup that covered it", async () => {
+    // The card counts "Times your usual AI covered for Jev" and its link
+    // comes here: filtering only by provider hid exactly those rows.
+    await request("?provider=typesafe");
+    expect(filters).toContainEqual(["or", "provider.eq.typesafe,origem_da_escolha.eq.reserva_do_jev"]);
+    expect(filters).toContainEqual(["organization_id", ORG]);
   });
 
-  it("controle: sem ?provider=, nenhum filtro de provedor", async () => {
-    await pedir();
-    expect(filtros.some(([coluna]) => coluna === "provider")).toBe(false);
+  it("control: without ?provider=, no provider filter", async () => {
+    await request();
+    expect(filters.some(([column]) => column === "provider")).toBe(false);
   });
 
-  it("o provedor chega com nome de gente; desconhecido sai como está", async () => {
-    linhas = [
-      linha({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
-      linha({ provider: "anthropic" }),
-      linha({ provider: "fornecedor-que-saiu" }),
+  it("the provider arrives with a human name; unknown ones come out as they are", async () => {
+    rows = [
+      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
+      rowOf({ provider: "anthropic" }),
+      rowOf({ provider: "fornecedor-que-saiu" }),
     ];
-    const { corpo } = await pedir();
-    expect(corpo.data.execucoes.map((e: { provedorRotulo: string }) => e.provedorRotulo)).toEqual([
+    const { corpo: body } = await request();
+    expect(body.data.execucoes.map((e: { provedorRotulo: string }) => e.provedorRotulo)).toEqual([
       "Jev (TypeSafe AI)",
       "Anthropic (Claude)",
       "fornecedor-que-saiu",
     ]);
   });
 
-  it("a conferência de campo do negócio (#2234) chega com nome de gente e o porquê dela, no sucesso e na falha", async () => {
-    linhas = [
-      linha({ purpose: CONFERENCIA_DE_CAMPO.purpose, provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
-      linha({
+  it("the business's field check (#2234) arrives with a human name and its reason, on success and on failure", async () => {
+    rows = [
+      rowOf({ purpose: CONFERENCIA_DE_CAMPO.purpose, provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
+      rowOf({
         purpose: CONFERENCIA_DE_CAMPO.purpose,
         provider: "typesafe",
         status: "erro",
@@ -124,20 +124,20 @@ describe("GET /api/v1/ai/runs", () => {
         origem_da_escolha: "jev_observacao",
       }),
     ];
-    const { corpo } = await pedir();
-    const [ok, falha] = corpo.data.execucoes;
+    const { corpo: body } = await request();
+    const [ok, failure] = body.data.execucoes;
     expect(ok).toMatchObject({ pontoRotulo: CONFERENCIA_DE_CAMPO.rotulo, porQueEsteModelo: CONFERENCIA_DE_CAMPO.porQue });
-    expect(falha).toMatchObject({
+    expect(failure).toMatchObject({
       pontoRotulo: CONFERENCIA_DE_CAMPO.rotulo,
       consequencia: null,
       porQueEsteModelo: CONFERENCIA_DE_CAMPO.porQueNaFalha,
     });
   });
 
-  it("a reserva que cobriu o Jev não carrega consequência; a falha sem reserva carrega", async () => {
-    linhas = [
-      linha({ origem_da_escolha: "reserva_do_jev" }),
-      linha({
+  it("the backup that covered Jev carries no consequence; a failure with no backup does", async () => {
+    rows = [
+      rowOf({ origem_da_escolha: "reserva_do_jev" }),
+      rowOf({
         provider: "typesafe",
         model: "typesafe/jev-1.13.0",
         status: "erro",
@@ -145,36 +145,36 @@ describe("GET /api/v1/ai/runs", () => {
         origem_da_escolha: "jev",
       }),
     ];
-    const { corpo } = await pedir();
-    const [reserva, falha] = corpo.data.execucoes;
+    const { corpo: body } = await request();
+    const [backup, failure] = body.data.execucoes;
 
-    expect(reserva.consequencia).toBeNull();
-    expect(reserva.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.reserva_do_jev);
+    expect(backup.consequencia).toBeNull();
+    expect(backup.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.reserva_do_jev);
 
-    expect(falha.consequencia).toBe(PONTO_POR_ID.get("sentiment_classify")?.sintomaDeFalha);
-    expect(falha.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    // "O Jev decidiu" seria falso na única linha em que ninguém mediu.
-    expect(falha.porQueEsteModelo).toBe(JEV_FALHOU_SEM_RESERVA);
+    expect(failure.consequencia).toBe(PONTO_POR_ID.get("sentiment_classify")?.sintomaDeFalha);
+    expect(failure.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
+    // "Jev decided" would be false on the only row where nobody measured.
+    expect(failure.porQueEsteModelo).toBe(JEV_FALHOU_SEM_RESERVA);
   });
 
-  it("a linha do Jev diz o fato: decidiu, só observou, ou foi um teste", async () => {
-    linhas = [
-      linha({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
-      linha({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" }),
-      linha({ purpose: "intent_router", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_teste" }),
+  it("Jev's row states the fact: it decided, only observed, or it was a test", async () => {
+    rows = [
+      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
+      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" }),
+      rowOf({ purpose: "intent_router", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_teste" }),
     ];
-    const { corpo } = await pedir("?provider=typesafe");
-    expect(corpo.data.execucoes.map((e: { porQueEsteModelo: string }) => e.porQueEsteModelo)).toEqual([
+    const { corpo: body } = await request("?provider=typesafe");
+    expect(body.data.execucoes.map((e: { porQueEsteModelo: string }) => e.porQueEsteModelo)).toEqual([
       "Jev decided.",
       "Jev observed: its response was logged for comparison, and it didn't decide anything.",
-      // O clique em "Testar classificação" não entra na comparação (R5).
+      // The click on "Test classification" doesn't enter the comparison (R5).
       "Test on the router screen — not included in the comparison.",
     ]);
   });
 
-  it("a cobertura do roteador decidindo diz que a IA de sempre decidiu no lugar dele, sem inventar consequência", async () => {
-    linhas = [
-      linha({
+  it("the router deciding coverage says the usual AI decided in its place, without inventing a consequence", async () => {
+    rows = [
+      rowOf({
         purpose: "intent_router",
         provider: "typesafe",
         model: "typesafe/jev-1.13.0",
@@ -186,43 +186,43 @@ describe("GET /api/v1/ai/runs", () => {
         cost_cents: 0,
       }),
     ];
-    const { corpo } = await pedir("?provider=typesafe");
-    const [cobertura] = corpo.data.execucoes;
+    const { corpo: body } = await request("?provider=typesafe");
+    const [coverage] = body.data.execucoes;
     expect(PONTO_POR_ID.get("intent_router")?.sintomaDeFalha).toBeTruthy();
-    expect(cobertura.consequencia).toBeNull();
-    expect(cobertura.porQueEsteModelo).toBe(JEV_FALHOU_E_A_IA_COBRIU);
-    expect(cobertura.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_provedor_indisponivel);
+    expect(coverage.consequencia).toBeNull();
+    expect(coverage.porQueEsteModelo).toBe(JEV_FALHOU_E_A_IA_COBRIU);
+    expect(coverage.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_provedor_indisponivel);
   });
 
   it.each(["jev_sem_credencial", "jev_disjuntor_aberto"] as const)(
     "a cobertura em que nada saiu para a rede (%s) diz o que houve",
-    async (codigo) => {
-      linhas = [
-        linha({
+    async (code) => {
+      rows = [
+        rowOf({
           purpose: "intent_router",
           provider: "typesafe",
           model: "typesafe/jev-1.13.0",
           status: "erro",
-          error_code: codigo,
+          error_code: code,
           origem_da_escolha: "reserva_do_jev",
           input_tokens: 0,
           output_tokens: 0,
           cost_cents: 0,
         }),
       ];
-      const { corpo } = await pedir("?provider=typesafe");
-      const [cobertura] = corpo.data.execucoes;
-      expect(cobertura.consequencia).toBeNull();
-      expect(cobertura.porQueEsteModelo).toBe(JEV_FALHOU_E_A_IA_COBRIU);
-      expect(cobertura.oQueFazer).toBe(O_QUE_FAZER_DO_JEV[codigo]);
+      const { corpo: body } = await request("?provider=typesafe");
+      const [coverage] = body.data.execucoes;
+      expect(coverage.consequencia).toBeNull();
+      expect(coverage.porQueEsteModelo).toBe(JEV_FALHOU_E_A_IA_COBRIU);
+      expect(coverage.oQueFazer).toBe(O_QUE_FAZER_DO_JEV[code]);
     },
   );
 
-  it("a falha do Jev na manipulação não afirma consequência: a IA de sempre seguiu decidindo", async () => {
-    // A linha que `lib/ai/decisao/manipulacao.ts` grava quando a chave é recusada
-    // (a mesma que `tests/invariants/jev-manipulacao-no-turno.test.ts` lê do banco).
-    linhas = [
-      linha({
+  it("Jev's failure in manipulation claims no consequence: the usual AI kept deciding", async () => {
+    // The row `lib/ai/decisao/manipulacao.ts` writes when the key is refused
+    // (the same one `tests/invariants/jev-manipulacao-no-turno.test.ts` reads from the database).
+    rows = [
+      rowOf({
         purpose: "jailbreak_detect",
         provider: "typesafe",
         model: "typesafe/jev-1.13.0",
@@ -235,40 +235,40 @@ describe("GET /api/v1/ai/runs", () => {
         cost_cents: 0,
       }),
     ];
-    const { corpo } = await pedir();
-    const [falha] = corpo.data.execucoes;
-    // Controle: o ponto TEM sintoma de falha — é ele que a tela afirmava.
+    const { corpo: body } = await request();
+    const [failure] = body.data.execucoes;
+    // Control: the point HAS a failure symptom — it's what the screen used to claim.
     expect(PONTO_POR_ID.get("jailbreak_detect")?.sintomaDeFalha).toBeTruthy();
-    expect(falha.consequencia).toBeNull();
-    expect(falha.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
-    expect(falha.porQueEsteModelo).toBe(JEV_FALHOU_AO_LADO);
-    expect(corpo.data.resumo.erros).toBe(1);
+    expect(failure.consequencia).toBeNull();
+    expect(failure.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_credencial_invalida);
+    expect(failure.porQueEsteModelo).toBe(JEV_FALHOU_AO_LADO);
+    expect(body.data.resumo.erros).toBe(1);
   });
 
-  it("a linha do Jev na resposta ao follow-up diz o nome do ponto, que ele só observou, e a falha dele não trava o follow-up", async () => {
-    const doFollowup = { purpose: "followup_classify", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" };
-    linhas = [
-      linha(doFollowup),
-      linha({ ...doFollowup, status: "erro", error_code: "jev_sem_credito", http_status: 402, input_tokens: 0, output_tokens: 0, cost_cents: 0 }),
+  it("Jev's row in the follow-up reply gives the point's name, that it only observed, and its failure doesn't block the follow-up", async () => {
+    const followupRow = { purpose: "followup_classify", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" };
+    rows = [
+      rowOf(followupRow),
+      rowOf({ ...followupRow, status: "erro", error_code: "jev_sem_credito", http_status: 402, input_tokens: 0, output_tokens: 0, cost_cents: 0 }),
     ];
-    const { corpo } = await pedir();
-    const [medida, falha] = corpo.data.execucoes;
-    expect(medida.pontoRotulo).toBe("Read the follow-up reply");
-    expect(medida.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_observacao);
-    expect(falha.pontoRotulo).toBe("Read the follow-up reply");
-    // Controle: o ponto TEM sintoma ("o follow-up trava") — e a falha do Jev não o causa.
+    const { corpo: body } = await request();
+    const [measured, failure] = body.data.execucoes;
+    expect(measured.pontoRotulo).toBe("Read the follow-up reply");
+    expect(measured.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_observacao);
+    expect(failure.pontoRotulo).toBe("Read the follow-up reply");
+    // Control: the point HAS a symptom ("the follow-up gets stuck") — and Jev's failure doesn't cause it.
     expect(PONTO_POR_ID.get("followup_classify")?.sintomaDeFalha).toBeTruthy();
-    expect(falha.consequencia).toBeNull();
-    expect(falha.porQueEsteModelo).toBe(JEV_FALHOU_AO_LADO);
-    expect(falha.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_sem_credito);
+    expect(failure.consequencia).toBeNull();
+    expect(failure.porQueEsteModelo).toBe(JEV_FALHOU_AO_LADO);
+    expect(failure.oQueFazer).toBe(O_QUE_FAZER_DO_JEV.jev_sem_credito);
   });
 
-  it("observação com a IA de sempre caída: a falha dela não afirma consequência que não houve", async () => {
-    linhas = [linha({ status: "erro", error_code: "provedor_indisponivel", origem_da_escolha: "jev_cobriu" })];
-    const { corpo } = await pedir();
-    const [linhaDaIa] = corpo.data.execucoes;
-    expect(linhaDaIa.consequencia).toBeNull();
-    expect(linhaDaIa.oQueFazer).not.toBeNull();
-    expect(linhaDaIa.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_cobriu);
+  it("observation with the usual AI down: its failure claims no consequence that didn't happen", async () => {
+    rows = [rowOf({ status: "erro", error_code: "provedor_indisponivel", origem_da_escolha: "jev_cobriu" })];
+    const { corpo: body } = await request();
+    const [aiRow] = body.data.execucoes;
+    expect(aiRow.consequencia).toBeNull();
+    expect(aiRow.oQueFazer).not.toBeNull();
+    expect(aiRow.porQueEsteModelo).toBe(EXPLICACAO_DA_ORIGEM.jev_cobriu);
   });
 });
