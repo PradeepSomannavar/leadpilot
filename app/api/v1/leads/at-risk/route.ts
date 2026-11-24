@@ -1,6 +1,6 @@
 /**
- * Radar de Risco (desilhamento C1 — doutrina do sistema vivo). GET → demandas
- * ABERTAS (`crm_leads.status='open'`) que esfriaram, para o humano ver o que está …
+ * Risk Radar (C1 de-islanding — Living System doctrine). GET → OPEN demands
+ * (`crm_leads.status='open'`) that have gone cold, for a human to see what is …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "leads_at_risk" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(
