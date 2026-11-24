@@ -24,12 +24,12 @@ export async function POST(
   if (!z.string().uuid().safeParse(id).success)
     return fail("validation_failed", "Invalid deal.", 422, { requestId });
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+    // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const activeOrg = authz.org;
-  // O documento do titular é validado pela régua do PAÍS da organização (issue
+    // The data subject's document is validated using the organization's COUNTRY rule (issue
   // #1033):
   const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
 
@@ -51,7 +51,7 @@ export async function POST(
       supabase,
       {
         organization_id: activeOrg.orgId,
-        // O PAPEL vem da SESSÃO (nunca do corpo), como na rota de contatos:
+                // The ROLE comes from the SESSION (never the body), as in the contacts route:
         actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,
