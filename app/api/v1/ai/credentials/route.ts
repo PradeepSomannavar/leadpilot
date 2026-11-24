@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET /api/v1/ai/credentials — lista credentials da org ativa (manager+). */
+/** GET /api/v1/ai/credentials — lists the active org's credentials (manager+). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -19,14 +19,14 @@ const SAFE_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, base_url, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 const createSchema = z.object({
-  // Derivado de `lib/ai/pontos/provedores.ts`, a lista única desde a migration
+  // Derived from `lib/ai/pontos/provedores.ts`, the single list since migration
   // 0127.
   provider: z.enum([...IDS_COM_CHAVE, ...IDS_DE_SERVICO]),
   label: z.string().trim().min(1).max(80),
   api_key: z.string().trim().min(8).max(2048),
   /**
-   * Só o provedor personalizado (#1642): o endereço da API compatível com a
-   * OpenAI que vai RECEBER a chave.
+   * Only the custom provider (#1642): the address of the OpenAI-compatible
+   * API that will RECEIVE the key.
    */
   base_url: z.string().trim().max(500).optional(),
 });
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   let rawBody: unknown;
@@ -77,8 +77,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   const input = parsed.data;
   const provider = input.provider;
 
-  // Barra final removida antes de gravar, como `lib/webhooks/url-publica.ts`
-  // decidiu para o mesmo formato: `base + "/" + caminho` viraria `.../v1//models`.
+  // Trailing slash removed before saving, as `lib/webhooks/url-publica.ts`
+  // decided for the same format: `base + "/" + path` would become `.../v1//models`.
   const baseUrl = (input.base_url ?? "").trim().replace(/\/+$/, "");
   if (provider === "custom" && baseUrl === "") {
     return fail(
@@ -96,8 +96,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  // Os quatro nativos continuam 100% iguais: o endpoint deles é intrínseco, e
-  // gravar endereço ao lado de uma chave da OpenAI seria configuração que o …
+  // The four native ones stay 100% the same: their endpoint is intrinsic, and
+  // saving an address next to an OpenAI key would be configuration that the …
   if (provider !== "custom" && baseUrl !== "") {
     return fail(
       "validation_failed",
@@ -107,9 +107,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // O miolo — cifrar, gravar, auditar e validar em segundo plano — mora em
-  // `lib/ai/credenciais/guardar.ts` porque o wizard precisa exatamente do mesmo …
-  const guardado = await guardarCredencial({
+  // The core — encrypt, save, audit and validate in the background — lives in
+  // `lib/ai/credenciais/guardar.ts` because the wizard needs exactly the same …
+  const stored = await guardarCredencial({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,
     userId: authUser.id,
@@ -120,8 +120,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     requestId,
   });
 
-  if (!guardado.ok) {
-    if (guardado.motivo === "label_em_uso") {
+  if (!stored.ok) {
+    if (stored.motivo === "label_em_uso") {
       return fail(
         "label_already_used",
         t("A key from this provider with this name already exists. Give it a different name."),
@@ -129,18 +129,18 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    if (guardado.motivo === "assinatura_so_pelo_login") {
+    if (stored.motivo === "assinatura_so_pelo_login") {
       return fail("validation_failed", t(MENSAGEM_ASSINATURA_SO_PELO_LOGIN), 422, { requestId });
     }
     return fail("internal_error", "Error creating credential.", 500, { requestId });
   }
 
-  // A resposta continua saindo da view segura: ela é quem garante que nenhum
-  // campo cifrado atravesse a fronteira HTTP.
+  // The response keeps coming from the safe view: it's what guarantees that no
+  // encrypted field crosses the HTTP boundary.
   const { data: created } = await createAdminClient()
     .from("ai_provider_credentials_safe")
     .select(SAFE_COLUMNS)
-    .eq("id", guardado.id)
+    .eq("id", stored.id)
     .single();
 
   return ok(created, { status: 201, requestId });
