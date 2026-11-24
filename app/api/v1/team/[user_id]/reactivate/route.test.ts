@@ -112,8 +112,8 @@ describe("reativar membro", () => {
   });
 
   it("CONTROL — only admin gets through", async () => {
-    // Sem este caso, uma rota sem gate passaria verde: qualquer membro
-    // devolveria o acesso de quem o admin acabou de tirar.
+    // Without this case, a route with no gate would go green: any member
+    // would give back the access the admin just removed.
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 403 }),

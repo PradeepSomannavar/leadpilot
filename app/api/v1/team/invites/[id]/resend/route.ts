@@ -1,4 +1,4 @@
-/** POST /api/v1/team/invites/[id]/resend — reenvia um convite pendente. */
+/** POST /api/v1/team/invites/[id]/resend — resends a pending invite. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";

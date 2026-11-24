@@ -23,7 +23,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const orgId = authz.org.orgId; // fonte confiável (cookie validado)
+  const orgId = authz.org.orgId; // trusted source (validated cookie)
 
   // user_organizations RLS only shows an agent their own membership —
   // admin client filtered by hand with the org resolved above (doctrine …

@@ -1,4 +1,4 @@
-/** POST /api/v1/team/invites/[id]/revoke — cancela um convite pendente. */
+/** POST /api/v1/team/invites/[id]/revoke — cancels a pending invite. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";

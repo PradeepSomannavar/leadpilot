@@ -147,7 +147,7 @@ describe("revogar membro", () => {
     const res = await POST(request(), ctx);
     expect(res.status).toBe(200);
 
-    // Linha do tempo emitida para cada conversa liberada
+    // Timeline emitted for each released conversation
     expect(registrarTrocaDeComando).toHaveBeenCalledTimes(2);
     expect(registrarTrocaDeComando).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -180,7 +180,7 @@ describe("revogar membro", () => {
       }),
     );
 
-    // Auditoria de membro revogado registra quantas conversas foram soltas
+    // The revoked member's audit records how many conversations were released
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "member.revoked",
