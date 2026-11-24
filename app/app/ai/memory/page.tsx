@@ -17,7 +17,7 @@ export default async function OrgMemoryPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  const idioma = user.idioma;
+  const locale = user.idioma;
 
   if (!(user.is_platform_admin && !user.support) && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     redirect("/403");
@@ -25,41 +25,41 @@ export default async function OrgMemoryPage() {
 
   const supabase = await createClient();
 
-  // #4171 — as QUATRO leituras abaixo descartavam o `error` no destructuring:
-  const { data: pointer, error: erroDoPonteiro } = await supabase
+  // #4171 — all four reads below used to discard `error` during destructuring.
+  const { data: pointer, error: pointerError } = await supabase
     .from("org_memory_pointers")
     .select("version_id")
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
   let document: OrgMemoryState["document"] = null;
-  let erroDaVersaoApontada = false;
+  let activeVersionError = false;
   if (pointer?.version_id) {
-    const { data: ver, error: erroDaVersao } = await supabase
+    const { data: version, error: versionError } = await supabase
       .from("org_memory_versions")
       .select("id, version_number, content, created_at")
       .eq("id", pointer.version_id)
       .eq("organization_id", activeOrg.orgId)
       .maybeSingle();
-    if (erroDaVersao) {
-      erroDaVersaoApontada = true;
-    } else if (ver) {
+    if (versionError) {
+      activeVersionError = true;
+    } else if (version) {
       document = {
-        version_id: ver.id,
-        version_number: ver.version_number,
-        content: ver.content,
-        created_at: ver.created_at,
+        version_id: version.id,
+        version_number: version.version_number,
+        content: version.content,
+        created_at: version.created_at,
       };
     }
   }
 
-  const { data: versionsRaw, error: erroDasVersoes } = await supabase
+  const { data: versionsRaw, error: versionHistoryError } = await supabase
     .from("org_memory_versions")
     .select("id, version_number, created_at")
     .eq("organization_id", activeOrg.orgId)
     .order("version_number", { ascending: false });
 
-  const { data: entriesRaw, error: erroDosAprendizados } = await supabase
+  const { data: entriesRaw, error: entriesError } = await supabase
     .from("org_memory_entries")
     .select("id, title, body, source, status, created_at, valid_until")
     .eq("organization_id", activeOrg.orgId)
@@ -72,15 +72,15 @@ export default async function OrgMemoryPage() {
     .eq("id", activeOrg.orgId)
     .maybeSingle();
 
-  // Sem ler o ponteiro não se sabe se há versão publicada: ilegível, não vazio.
-  const falhasDeLeitura: FalhasDeLeitura = {
-    documento: Boolean(erroDoPonteiro) || erroDaVersaoApontada,
-    versoes: Boolean(erroDasVersoes),
-    aprendizados: Boolean(erroDosAprendizados),
+  // If the pointer cannot be read, whether a version was published is unknown, not empty.
+  const readFailures: FalhasDeLeitura = {
+    documento: Boolean(pointerError) || activeVersionError,
+    versoes: Boolean(versionHistoryError),
+    aprendizados: Boolean(entriesError),
   };
 
-  // O critério de `definirLimiteDoPesoDaMemoria`, que cobra de novo.
-  const podeEditarOLimite = activeOrg.role === "admin" && supportWriteError(user.support) === null;
+  // Use the same criterion as `definirLimiteDoPesoDaMemoria`, which checks it again.
+  const canEditLimit = activeOrg.role === "admin" && supportWriteError(user.support) === null;
 
   const initialState: OrgMemoryState = {
     document,
@@ -91,20 +91,20 @@ export default async function OrgMemoryPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Memory", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI Memory", locale)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "Rules and learnings that ALL AI agents in this organization follow in any conversation — this isn't a setting for one specific agent.",
-            idioma,
+            locale,
           )}
         </p>
       </header>
       <OrgMemoryClient
         initialState={initialState}
-        falhasDeLeitura={falhasDeLeitura}
+        falhasDeLeitura={readFailures}
         hoje={dataIsoNoFuso(new Date(), fusoUtilizavel(activeOrg.timezone))}
         limiteDoAviso={limiteDoPesoDaMemoria(org?.settings)}
-        podeEditarOLimite={podeEditarOLimite}
+        podeEditarOLimite={canEditLimit}
       />
     </div>
   );

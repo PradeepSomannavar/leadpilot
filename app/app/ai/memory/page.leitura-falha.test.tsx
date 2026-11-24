@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const banco = vi.hoisted(() => ({
+const db = vi.hoisted(() => ({
   erroEm: {
     ponteiros: false,
     versaoAtiva: false,
     versoes: false,
     aprendizados: false,
   },
-  /** Instalação nova: o ponteiro responde "não há linha". */
+/** Fresh installation: the pointer query returns no row. */
   temPonteiro: true,
   conteudo: "Sempre confirme o prazo de entrega antes de prometer.",
   versoes: [] as Array<Record<string, unknown>>,
@@ -23,8 +23,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-// Por padrão a releitura do cliente fica pendente (ver o `beforeEach`): o teste
-// mede o estado que a PÁGINA entregou. Os casos de releitura trocam a resposta.
+// By default, the client refetch stays pending (see `beforeEach`), so the test
+// measures what the page delivered. Refetch tests override the response.
 const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: { get: api.get, post: vi.fn(), patch: vi.fn() },
@@ -50,100 +50,100 @@ vi.mock("@/lib/auth/server", () => ({
   })),
 }));
 
-const ERRO_DO_BANCO = { message: "canceling statement due to statement timeout", code: "57014" };
+const DATABASE_ERROR = { message: "canceling statement due to statement timeout", code: "57014" };
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => {
-      const cadeia: Record<string, unknown> = {
+    from: (table: string) => {
+      const chain: Record<string, unknown> = {
         maybeSingle: async () => {
-          if (tabela === "org_memory_pointers") {
-            if (banco.erroEm.ponteiros) return { data: null, error: ERRO_DO_BANCO };
-            return banco.temPonteiro
+          if (table === "org_memory_pointers") {
+            if (db.erroEm.ponteiros) return { data: null, error: DATABASE_ERROR };
+            return db.temPonteiro
               ? { data: { version_id: "v1" }, error: null }
               : { data: null, error: null };
           }
-          if (tabela === "org_memory_versions") {
-            return banco.erroEm.versaoAtiva
-              ? { data: null, error: ERRO_DO_BANCO }
+          if (table === "org_memory_versions") {
+            return db.erroEm.versaoAtiva
+              ? { data: null, error: DATABASE_ERROR }
               : {
                   data: {
                     id: "v1",
                     version_number: 3,
-                    content: banco.conteudo,
+                    content: db.conteudo,
                     created_at: "2026-10-01T00:00:00Z",
                   },
                   error: null,
                 };
           }
-          if (tabela === "organizations") return { data: { settings: {} }, error: null };
+          if (table === "organizations") return { data: { settings: {} }, error: null };
           return { data: null, error: null };
         },
-        then: (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) => {
-          if (tabela === "org_memory_entries") {
+        then: (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) => {
+          if (table === "org_memory_entries") {
             return Promise.resolve(
-              banco.erroEm.aprendizados
-                ? { data: null, error: ERRO_DO_BANCO }
-                : { data: banco.aprendizados, error: null },
-            ).then(ok, erro);
+              db.erroEm.aprendizados
+                ? { data: null, error: DATABASE_ERROR }
+                : { data: db.aprendizados, error: null },
+            ).then(ok, error);
           }
-          if (tabela === "org_memory_versions") {
+          if (table === "org_memory_versions") {
             return Promise.resolve(
-              banco.erroEm.versoes ? { data: null, error: ERRO_DO_BANCO } : { data: banco.versoes, error: null },
-            ).then(ok, erro);
+              db.erroEm.versoes ? { data: null, error: DATABASE_ERROR } : { data: db.versoes, error: null },
+            ).then(ok, error);
           }
-          return Promise.resolve({ data: [], error: null }).then(ok, erro);
+          return Promise.resolve({ data: [], error: null }).then(ok, error);
         },
       };
-      for (const m of ["select", "eq", "neq", "order"]) cadeia[m] = () => cadeia;
-      return cadeia;
+      for (const m of ["select", "eq", "neq", "order"]) chain[m] = () => chain;
+      return chain;
     },
   }),
 }));
 
 import OrgMemoryPage from "@/app/app/ai/memory/page";
 
-async function abrir() {
-  const pagina = await OrgMemoryPage();
+async function renderPage() {
+  const page = await OrgMemoryPage();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={qc}>{pagina}</QueryClientProvider>);
+  render(<QueryClientProvider client={qc}>{page}</QueryClientProvider>);
 }
 
-const VAZIO_DE_VERDADE = "No version published yet";
-const AVISO_DE_FALHA = "I couldn't read the memory right now";
-const APRENDIZADO_DE_VERDADE = /Nenhum aprendizado ainda/;
+const EMPTY_STATE = "No version published yet";
+const FAILURE_NOTICE = "I couldn't read the memory right now";
+const EMPTY_ENTRIES_MESSAGE = /Nenhum aprendizado ainda/;
 
 beforeEach(() => {
   api.get.mockReset();
   api.get.mockImplementation(() => new Promise(() => {}));
-  banco.erroEm = { ponteiros: false, versaoAtiva: false, versoes: false, aprendizados: false };
-  banco.temPonteiro = true;
-  banco.conteudo = "Sempre confirme o prazo de entrega antes de prometer.";
-  banco.versoes = [{ id: "v1", version_number: 3, created_at: "2026-10-01T00:00:00Z" }];
-  banco.aprendizados = [];
+  db.erroEm = { ponteiros: false, versaoAtiva: false, versoes: false, aprendizados: false };
+  db.temPonteiro = true;
+  db.conteudo = "Sempre confirme o prazo de entrega antes de prometer.";
+  db.versoes = [{ id: "v1", version_number: 3, created_at: "2026-10-01T00:00:00Z" }];
+  db.aprendizados = [];
 });
 afterEach(cleanup);
 
-describe("leitura que falha não pode ter a cara de memória vazia", () => {
-  it("ponteiro ilegível: não diz 'nenhuma versão publicada', diz que não conseguiu ler", async () => {
-    banco.erroEm.ponteiros = true;
+describe("a read failure is distinct from empty memory", () => {
+  it("reports a read failure rather than no published version when the pointer cannot be read", async () => {
+    db.erroEm.ponteiros = true;
 
-    await abrir();
+    await renderPage();
 
-    expect(screen.queryByText(VAZIO_DE_VERDADE)).toBeNull();
-    expect(screen.getByTestId("memoria-leitura-falhou").textContent).toContain(AVISO_DE_FALHA);
+    expect(screen.queryByText(EMPTY_STATE)).toBeNull();
+    expect(screen.getByTestId("memoria-leitura-falhou").textContent).toContain(FAILURE_NOTICE);
     expect(screen.getByTestId("memoria-documento-falha").textContent).toContain(
       "I couldn't read the active version",
     );
   });
 
-  it("as quatro leituras falham: nenhum texto de vazio aparece, e a ação de tentar de novo existe", async () => {
-    banco.erroEm = { ponteiros: true, versaoAtiva: true, versoes: true, aprendizados: true };
+  it("offers a retry and hides empty-state text when all four reads fail", async () => {
+    db.erroEm = { ponteiros: true, versaoAtiva: true, versoes: true, aprendizados: true };
 
-    await abrir();
+    await renderPage();
 
-    expect(screen.queryByText(VAZIO_DE_VERDADE)).toBeNull();
-    expect(screen.queryByText(APRENDIZADO_DE_VERDADE)).toBeNull();
+    expect(screen.queryByText(EMPTY_STATE)).toBeNull();
+    expect(screen.queryByText(EMPTY_ENTRIES_MESSAGE)).toBeNull();
     expect(screen.getByTestId("memoria-leitura-falhou")).not.toBeNull();
     expect(screen.getByTestId("memoria-versoes-falha").textContent).toContain(
       "I couldn't read the version history right now.",
@@ -154,20 +154,20 @@ describe("leitura que falha não pode ter a cara de memória vazia", () => {
     expect(screen.getByTestId("memoria-tentar-de-novo")).not.toBeNull();
   });
 
-  it("só os aprendizados falham: o documento publicado continua na tela", async () => {
-    banco.erroEm.aprendizados = true;
+  it("still shows the published document when only the learned entries fail to load", async () => {
+    db.erroEm.aprendizados = true;
 
-    await abrir();
+    await renderPage();
 
-    expect(screen.getByDisplayValue(banco.conteudo)).not.toBeNull();
-    expect(screen.queryByText(VAZIO_DE_VERDADE)).toBeNull();
-    expect(screen.queryByText(APRENDIZADO_DE_VERDADE)).toBeNull();
+    expect(screen.getByDisplayValue(db.conteudo)).not.toBeNull();
+    expect(screen.queryByText(EMPTY_STATE)).toBeNull();
+    expect(screen.queryByText(EMPTY_ENTRIES_MESSAGE)).toBeNull();
     expect(screen.getByTestId("memoria-aprendizados-falha")).not.toBeNull();
   });
 });
 
-describe("o aviso cede quando a releitura do cliente dá certo", () => {
-  const RELIDO = {
+describe("client refetch after a read failure", () => {
+  const REFETCHED = {
     data: {
       document: {
         version_id: "v1",
@@ -180,46 +180,46 @@ describe("o aviso cede quando a releitura do cliente dá certo", () => {
     },
   };
 
-  it("releitura bem-sucedida: some o aviso, e a lista vazia de verdade volta a dizer vazio", async () => {
-    // A página falhou ao ler os aprendizados; a rota, relida pelo cliente,
-    // respondeu — e respondeu que não há nenhum.
-    banco.erroEm.aprendizados = true;
-    api.get.mockResolvedValue(RELIDO);
+  it("clears the warning and shows the empty state after a successful refetch with no entries", async () => {
+    // The page could not read the learned entries, but the subsequent client
+    // request succeeded and returned no entries.
+    db.erroEm.aprendizados = true;
+    api.get.mockResolvedValue(REFETCHED);
 
-    await abrir();
+    await renderPage();
 
     await waitFor(() => expect(screen.queryByTestId("memoria-leitura-falhou")).toBeNull());
     expect(screen.queryByTestId("memoria-aprendizados-falha")).toBeNull();
-    expect(screen.getByText(APRENDIZADO_DE_VERDADE)).not.toBeNull();
+    expect(screen.getByText(EMPTY_ENTRIES_MESSAGE)).not.toBeNull();
   });
 
-  it("releitura que também falha: o aviso continua", async () => {
-    banco.erroEm.aprendizados = true;
+  it("keeps the warning when the refetch fails too", async () => {
+    db.erroEm.aprendizados = true;
     api.get.mockRejectedValue(new Error("HTTP 500"));
 
-    await abrir();
+    await renderPage();
 
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     await waitFor(() =>
       expect(screen.getByTestId("memoria-tentar-de-novo").textContent).toContain("Try again"),
     );
     expect(screen.getByTestId("memoria-leitura-falhou")).not.toBeNull();
-    expect(screen.queryByText(APRENDIZADO_DE_VERDADE)).toBeNull();
+    expect(screen.queryByText(EMPTY_ENTRIES_MESSAGE)).toBeNull();
   });
 });
 
-describe("leitura ok e sem conteúdo continua dizendo que está vazio", () => {
-  it("sem versão e sem aprendizado: os textos de vazio de sempre, e nenhum aviso de falha", async () => {
-    // Estado de uma instalação nova: o ponteiro responde "não há linha".
-    banco.temPonteiro = false;
-    banco.versoes = [];
-    banco.conteudo = "";
+describe("a successful read with no data shows an empty state", () => {
+  it("shows the usual empty states and no warning when there is no version or entry", async () => {
+    // Fresh installation state: the pointer query returns no row.
+    db.temPonteiro = false;
+    db.versoes = [];
+    db.conteudo = "";
 
-    await abrir();
+    await renderPage();
 
     expect(screen.queryByTestId("memoria-leitura-falhou")).toBeNull();
     expect(screen.queryByTestId("memoria-documento-falha")).toBeNull();
-    expect(screen.getByText(VAZIO_DE_VERDADE)).not.toBeNull();
-    expect(screen.getByText(APRENDIZADO_DE_VERDADE)).not.toBeNull();
+    expect(screen.getByText(EMPTY_STATE)).not.toBeNull();
+    expect(screen.getByText(EMPTY_ENTRIES_MESSAGE)).not.toBeNull();
   });
 });
