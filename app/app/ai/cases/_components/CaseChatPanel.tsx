@@ -105,7 +105,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
   return (
     <PanelFrame t={t}>
       {persona !== null && persona.fonte !== "agente_do_caso" ? (
-        <Banner tone="neutral">
+        <Banner tom="neutro">
           {t("The AI that opened this case is no longer active.")}{" "}
           {isKnownReason(persona.motivo) ? (
             <>({t(PERSONA_REASON[persona.motivo])}){" "}</>
@@ -117,7 +117,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       ) : null}
 
       {state.caso_obsoleto === true ? (
-        <Banner tone="warning">
+        <Banner tom="aviso">
           {t(
             "The conversation that originated this case has already been closed and reopened. The conversation below may not be the one that generated the case.",
           )}
@@ -134,7 +134,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
       ) : null}
 
       {state.contato_bloqueado === true ? (
-        <Banner tone="neutral">
+        <Banner tom="neutro">
           {t(
             "This contact asked not to receive messages. You can review the case here, but nothing can be sent to them.",
           )}
@@ -307,12 +307,12 @@ function Thinking({ t }: { t: (s: string) => string }) {
   );
 }
 
-function Banner({ tone, children }: { tone: "neutral" | "warning"; children: ReactNode }) {
+function Banner({ tom, children }: { tom: "neutro" | "aviso"; children: ReactNode }) {
   return (
     <p
       className={cn(
         "rounded-sm px-3 py-2 text-xs",
-        tone === "warning" ? "bg-warning-bg text-text" : "bg-accent-soft text-text",
+        tom === "aviso" ? "bg-warning-bg text-text" : "bg-accent-soft text-text",
       )}
     >
       {children}
