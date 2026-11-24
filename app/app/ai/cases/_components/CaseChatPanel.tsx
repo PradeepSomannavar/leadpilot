@@ -173,7 +173,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         ) : null}
 
         {messages.map((message) => (
-          <MessageBubble key={message.id} message={message} aiName={aiName} locale={locale} t={t} />
+          <MessageBubble key={message.id} mensagem={message} nomeDaIa={aiName} locale={locale} t={t} />
         ))}
 
         {ask.isPending ? <Thinking t={t} /> : null}
@@ -196,7 +196,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
         </div>
       ) : null}
 
-      {ask.error ? <QuestionError error={ask.error} t={t} /> : null}
+      {ask.error ? <QuestionError erro={ask.error} t={t} /> : null}
 
       {anonymized ? (
         <p className="text-sm text-muted-foreground">
@@ -321,8 +321,8 @@ function Banner({ tom, children }: { tom: "neutro" | "aviso"; children: ReactNod
 }
 
 function MessageBubble({
-  message,
-  aiName,
+  mensagem: message,
+  nomeDaIa: aiName,
   locale,
   t,
 }: {
@@ -355,12 +355,12 @@ function MessageBubble({
           {format(new Date(message.created_at), "HH:mm", { locale })}
         </time>
       </div>
-      <MessageBody message={message} t={t} />
+      <MessageBody mensagem={message} t={t} />
     </div>
   );
 }
 
-function MessageBody({ message, t }: { message: CaseChatMessage; t: (s: string) => string }) {
+function MessageBody({ mensagem: message, t }: { mensagem: CaseChatMessage; t: (s: string) => string }) {
   if (message.body !== null) {
     // Plain text, never markup—see this file's header.
     return <p className="whitespace-pre-wrap text-sm">{message.body}</p>;
@@ -379,7 +379,7 @@ function MessageBody({ message, t }: { message: CaseChatMessage; t: (s: string) 
   return null;
 }
 
-function QuestionError({ error, t }: { error: unknown; t: (s: string) => string }) {
+function QuestionError({ erro: error, t }: { erro: unknown; t: (s: string) => string }) {
   const apiError = error instanceof ApiError ? error : null;
   // The route's 429 addresses the operator ("Too many questions"); this
   // message addresses the person who asked and tells them when to try again.
