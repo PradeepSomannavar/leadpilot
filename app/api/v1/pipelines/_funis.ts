@@ -11,14 +11,14 @@ import type { createClient } from "@/lib/supabase/server";
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /** `position` is included: reordering is calculated from it. */
-const COLUNAS =
+const COLUMNS =
   "id, name, slug, description, position, is_default, is_client_pipeline, is_archived";
 
 /** The organization's pipelines, in list order, including archived ones. */
 export async function lerFunis(supabase: Supabase, orgId: string): Promise<FunilEditavel[]> {
   const { data, error } = await supabase
     .from("crm_pipelines")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", orgId)
     .order("position", { ascending: true });
   if (error) throw new Error(error.message);

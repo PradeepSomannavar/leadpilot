@@ -198,7 +198,7 @@ async function withScores(
 }
 
 /** Adds the contact's most recent conversation — the board's shortcut to the inbox. */
-async function withConversas(
+async function withConversations(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
@@ -247,13 +247,13 @@ async function withConversas(
   return {
     leads: leads.map((lead) => {
       if (!lead.contact_id) return lead;
-      const conversa = conversationsByContact.get(lead.contact_id);
+      const conversation = conversationsByContact.get(lead.contact_id);
       const tags = tagsByContact.get(lead.contact_id);
       return {
         ...lead,
         // `null`, never absent: no conversation means "there is no conversation",
         // which tells the card and dossier to show "Open conversation" (#1993).
-        conversa: conversa ?? null,
+        conversa: conversation ?? null,
         // Empty values are omitted, like `contact_tags`, so the payload stays lean.
         ...(tags && tags.size > 0 ? { conversation_tags: [...tags] } : {}),
       };
@@ -263,15 +263,15 @@ async function withConversas(
 }
 
 /** Adds CONTACT tags, the other type of tag shown in the product. */
-async function withMarcadoresDoContato(
+async function withContactMarkers(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
-  leadsDoQuadro: Lead[],
+  boardDeals: Lead[],
 ): Promise<{ leads: Lead[]; error: string | null }> {
   const contactIds = [
-    ...new Set(leadsDoQuadro.map((l) => l.contact_id).filter((c): c is string => !!c)),
+    ...new Set(boardDeals.map((l) => l.contact_id).filter((c): c is string => !!c)),
   ];
-  if (contactIds.length === 0) return { leads: leadsDoQuadro, error: null };
+  if (contactIds.length === 0) return { leads: boardDeals, error: null };
 
   const { data, error } = await buscaEmLotes(contactIds, (batch) =>
     supabase
@@ -280,13 +280,13 @@ async function withMarcadoresDoContato(
       .eq("organization_id", organizationId)
       .in("id", batch),
   );
-  if (error) return { leads: leadsDoQuadro, error: error.message };
+  if (error) return { leads: boardDeals, error: error.message };
 
-  const linhas = (data ?? []) as Array<{ id: string; tags: string[] | null } & LinhaDoContatoNoQuadro>;
-  const leads = anexarDadosDoContato(leadsDoQuadro, linhas);
+  const rows = (data ?? []) as Array<{ id: string; tags: string[] | null } & LinhaDoContatoNoQuadro>;
+  const leads = anexarDadosDoContato(boardDeals, rows);
 
   const byContact = new Map<string, string[]>();
-  for (const row of linhas) {
+  for (const row of rows) {
     const tags = row.tags ?? [];
     if (tags.length > 0) byContact.set(row.id, tags);
   }
@@ -391,7 +391,7 @@ async function withTasks(
 }
 
 /** Adds the contents of the pipeline's `file` fields to each deal on the board (#2829). */
-async function withAnexos(
+async function withAttachments(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
   leads: Lead[],
@@ -525,7 +525,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     supabase,
     (pipeline as Pipeline).organization_id,
   );
-  const leadsVisiveis =
+  const visibleDeals =
     pessoais.length > 0
       ? ((leads ?? []) as Lead[]).filter(
           (l) => l.contact_id === null || !pessoais.includes(l.contact_id),
@@ -534,8 +534,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // This setting is PER PIPELINE (`crm_pipelines.settings.ocultar_encerrados_dias`,
   // read from the pipeline already loaded above) and is off by default:
-  const leadsDoQuadro = recortaEncerradosAntigos(
-    leadsVisiveis,
+  const boardDeals = recortaEncerradosAntigos(
+    visibleDeals,
     diasDeRecorte((pipeline as Pipeline).settings),
     new Date(),
     req.nextUrl.searchParams.get("lead"),
@@ -544,7 +544,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const leadsWithOwner = await withOwnerAgents(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsDoQuadro,
+    boardDeals,
   );
   if (leadsWithOwner.error) {
     return fail("internal_error", leadsWithOwner.error, 500, { requestId });
@@ -596,42 +596,42 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Attachments from `file` fields (#2829) go BEFORE conversations and tags,
   // which remain the final steps checked by the board guards.
-  const leadsComAnexos = await withAnexos(
+  const dealsWithAttachments = await withAttachments(
     supabase,
     (pipeline as Pipeline).organization_id,
     leadsWithTasks.leads,
     camposDeArquivoDoNegocio((pipeline as Pipeline).settings),
   );
-  if (leadsComAnexos.error) {
-    return fail("internal_error", leadsComAnexos.error, 500, { requestId });
+  if (dealsWithAttachments.error) {
+    return fail("internal_error", dealsWithAttachments.error, 500, { requestId });
   }
 
   // The truncation WARNING (#4321) combines ALL board reads that check for
   // completeness: deals, tasks, and attachments.
-  const truncated = leadRead.truncado || leadsWithTasks.truncado || leadsComAnexos.truncado;
+  const truncated = leadRead.truncado || leadsWithTasks.truncado || dealsWithAttachments.truncado;
 
-  const leadsComConversa = await withConversas(
+  const dealsWithConversation = await withConversations(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsComAnexos.leads,
+    dealsWithAttachments.leads,
   );
-  if (leadsComConversa.error) {
-    return fail("internal_error", leadsComConversa.error, 500, { requestId });
+  if (dealsWithConversation.error) {
+    return fail("internal_error", dealsWithConversation.error, 500, { requestId });
   }
 
-  const leadsComMarcadores = await withMarcadoresDoContato(
+  const dealsWithMarkers = await withContactMarkers(
     supabase,
     (pipeline as Pipeline).organization_id,
-    leadsComConversa.leads,
+    dealsWithConversation.leads,
   );
-  if (leadsComMarcadores.error) {
-    return fail("internal_error", leadsComMarcadores.error, 500, { requestId });
+  if (dealsWithMarkers.error) {
+    return fail("internal_error", dealsWithMarkers.error, 500, { requestId });
   }
 
   const board: BoardData = {
     pipeline: pipeline as Pipeline,
     stages: (stages ?? []) as Stage[],
-    leads: leadsComMarcadores.leads.map(
+    leads: dealsWithMarkers.leads.map(
       (lead) =>
         ocultarProvaMetaNaResposta(lead as unknown as Record<string, unknown>) as unknown as Lead,
     ),
