@@ -75,7 +75,7 @@ describe("montarLembrete", () => {
       nomeDoContato: null,
       titulo: "Retirada",
       quando,
-      timezone: "America/Manaus", // uma hora atrás de São Paulo
+      timezone: "America/Manaus", // one hour behind São Paulo
       local: null,
     });
     expect(emManaus).toContain("08:45");

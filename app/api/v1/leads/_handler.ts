@@ -1288,7 +1288,7 @@ export async function updateLeadHandler(
     // (migration 0019, step 8). The only remaining cleanup is retention purge (L-10:
     // 5 years, migration 0167).
     //
-    // ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII vai para o audit desde a
+    // ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII goes to the audit since
     // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id`, and
     // `expected_close_date`, using the allowlist in `lib/leads/valores-audit.ts`
     // — the same `{ antes, depois }` pair already written by `ai.budget_limit_changed`

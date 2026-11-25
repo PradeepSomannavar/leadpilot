@@ -287,9 +287,9 @@ describe("a varredura que alimenta a régua", () => {
     expect(p).toBeLessThan(AGORA.getTime());
     expect(c).toBeGreaterThan(AGORA.getTime());
     const dentro = (ms: number) => ms >= p && ms <= c;
-    expect(dentro(AGORA.getTime() + 30 * MIN)).toBe(true); // vence daqui a 30 min
-    expect(dentro(AGORA.getTime() - 10 * MIN)).toBe(true); // venceu há 10 min
-    expect(dentro(AGORA.getTime() - 2 * 1440 * MIN)).toBe(false); // vencida há 2 dias
+    expect(dentro(AGORA.getTime() + 30 * MIN)).toBe(true); // due in 30 min
+    expect(dentro(AGORA.getTime() - 10 * MIN)).toBe(true); // was due 10 min ago
+    expect(dentro(AGORA.getTime() - 2 * 1440 * MIN)).toBe(false); // overdue by 2 days
   });
 
   it("lê o vínculo ATIVO de cada responsável", () => {

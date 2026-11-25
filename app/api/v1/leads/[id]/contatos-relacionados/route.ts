@@ -250,8 +250,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const lead = lookup.lead;
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
-    // The PRIMARY CONTACT IS NOT A PARTICIPANT. They're already the card's person and the dossier header;
-  // dossiê;
+  // The PRIMARY CONTACT IS NOT A PARTICIPANT. They're already the card's person and the dossier
+  // header;
   if (lead.contact_id === contactId) {
     return fail(
       "contact_is_principal",

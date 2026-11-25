@@ -134,7 +134,7 @@ describe("case-stale-watcher", () => {
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
         [vencido({ followup_attempts: 1, cobrancas_na_espera: 1 })],
-        true, // já existe aviso aberto
+        true, // a notice is already open
         cap,
       ) as never,
     );
