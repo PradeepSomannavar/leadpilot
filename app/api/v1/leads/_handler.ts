@@ -530,80 +530,80 @@ export async function createLeadHandler(
   input: CreateLeadInput & {
     custom_fields?: Record<string, unknown>;
     source_metadata?: Record<string, unknown>;
-    /** Interno (webhook inbound) — idempotência via uniq_crm_leads_org_source_external. */
+    /** Internal (inbound webhook) — idempotency via uniq_crm_leads_org_source_external. */
     external_id?: string;
     /**
-     * Interno (webhook inbound) — a FONTE que criou este card (issue #2316,
+     * Internal (inbound webhook) — the SOURCE that created this card (issue #2316,
      * migration 0683).
      *
-     * É o carimbo que responde "de quem é este card" para a atualização por
-     * integração alcançar só o card da própria fonte, e ele é durável por
-     * desenho: a linha de `webhook_lead_captures` é podada em 365 dias. Não vem
-     * do corpo da requisição — quem passa é a rota de captação, que resolve a
-     * fonte pelo `path_token`.
-     */
+     *
+     * This stamp answers "who owns this card" so an integration update reaches only the
+     * card from its own source, and it is durable by
+     * design: the `webhook_lead_captures` row is pruned after 365 days. It doesn't come
+     * from the request body — the capture route passes it, having resolved the
+     * source by `path_token`.
     webhook_source_id?: string | null;
     /**
-     * Interno (importação de planilha). Marca o `lead.created` com
-     * `metadata.via`, e o gatilho de follow-up "Lead criado" não inscreve em
-     * lote quem entrou por planilha. Não vem do corpo da requisição.
+     * Internal (spreadsheet import). Marks `lead.created` with
+     * `metadata.via`, and the "Lead created" follow-up trigger doesn't enroll in a
+     * batch those imported from a spreadsheet. It doesn't come from the request body.
      */
     via_planilha?: boolean;
     /**
-     * Interno (clone para outro funil, pela tela ou pela automação). O dono veio
-     * do negócio de ORIGEM, não de quem pediu: se ele não pode mais ser dono
-     * (desligado, virou viewer, agente arquivado), o clone nasce sem dono e a
-     * linha do tempo diz por quê — mover o negócio de funil não pode falhar
-     * porque alguém saiu da empresa. Não vem do corpo da requisição.
+     * Internal (clone to another pipeline, via UI or automation). The owner came
+     * from the SOURCE deal, not the requester: if they can no longer be an owner
+     * (offboarded, became a viewer, agent archived), the clone is created unassigned and the
+     * timeline says why — moving a deal between pipelines must not fail
+     * because someone left the company. It doesn't come from the request body.
      */
     dono_herdado?: boolean;
     /**
-     * Interno (retomada de negócio perdido, issue #1538). O NOVO negócio aponta
-     * para o encerrado que ele tenta de novo: é a coluna `retomado_de_lead_id`
-     * (migration 0425) por onde "tentativas até ganhar" é derivado. Não vem do
-     * corpo da requisição — quem cria a retomada é a rota `/retomar` (ou a tool
-     * MCP `crm_retomar_lead`), nunca o POST genérico.
+     * Internal (resume a lost deal, issue #1538). The NEW deal points
+     * to the closed deal it's trying again: this is the `retomado_de_lead_id` column
+     * (migration 0425) used to derive "attempts until won." It doesn't come from the
+     * request body — the resume route creates it (or the
+     * MCP tool `crm_retomar_lead`), never the generic POST.
      */
     retomado_de_lead_id?: string | null;
     /**
-     * Interno (clone, transferência entre funis, retomada): o `custom_fields`
-     * do negócio de ORIGEM. A régua do padrão (#2730) julga só o que difere
-     * dele — o valor herdado já estava gravado, e trocar de funil não pode ser
-     * barrado por um dado antigo que ninguém tocou, a mesma regra da edição.
-     * Não vem do corpo da requisição.
+     * Internal (clone, transfer between pipelines, resume): the SOURCE deal's `custom_fields`.
+     * The default rule (#2730) judges only what differs
+     * from it — the inherited value was already stored, and changing pipelines must not be
+     * blocked by old data no one touched, same as the edit rule.
+     * It doesn't come from the request body.
      */
     custom_fields_da_origem?: Record<string, unknown> | null;
   },
   options: {
     /**
-     * `false` SÓ no webhook de captação (`app/api/v1/webhooks/in/[token]`): o
-     * lead de formulário entra no funil mesmo que a etapa padrão da fonte exija
-     * um campo que o formulário não mandou. Decisão de produto (#2295), não
-     * consequência da régua — reverter é tirar o argumento daquela rota.
+     * `false` ONLY for the capture webhook (`app/api/v1/webhooks/in/[token]`): a
+     * form lead enters the pipeline even if the source's default stage requires
+     * a field the form didn't send. Product decision (#2295), not a
+     * consequence of the rule — to revert, remove the argument from that route.
      *
-     * É opção e não `ctx.actor.type`: `webhook_source` também é o ator da
-     * automação `create_or_move_lead` e da prospecção, que continuam na régua.
-     * E não vem do corpo da requisição, como os demais internos.
+     * This is an option, not `ctx.actor.type`: `webhook_source` is also the actor for
+     * the `create_or_move_lead` automation and prospecting, which remain subject to the rule.
+     * It doesn't come from the request body, like the other internal options.
      */
     exigirCamposDaEtapa?: boolean;
     /**
-     * `false` SÓ no webhook de captação, pelo mesmo motivo do anterior: o lead
-     * de formulário nasce com o valor como veio, mesmo fora do `padrao` do
-     * campo (#2730). Recusar perderia o lead; o formato passa a ser cobrado
-     * quando alguém editar o campo na ficha.
+     * `false` ONLY for the capture webhook, for the same reason as the previous option: the
+     * form lead is created with the value as received, even outside the field's
+     * default (#2730). Rejecting it would lose the lead; format validation is applied
+     * when someone edits the field on the record.
      */
     exigirPadraoDoCampo?: boolean;
     /**
-     * `true` SÓ no webhook de captação (#3508): o valor que não casa com
-     * nenhuma opção do campo de seleção entra COMO VEIO, em vez de recusar a
-     * criação. O que casa é gravado pelo `value` da opção em qualquer caminho —
-     * esta opção só decide o destino do que não casa, e recusar perderia o lead
-     * do formulário (a mesma decisão do #2295 e do #2730).
+     * `true` ONLY for the capture webhook (#3508): a value that doesn't match
+     * any option of a select field is accepted AS RECEIVED, instead of rejected.
+     * A match is stored as the option's `value` on every path —
+     * this option only determines what to do with a non-match, and rejecting it would lose the form lead
+     * (same decision as #2295 and #2730).
      */
     manterForaDaLista?: boolean;
   } = {},
 ): Promise<Record<string, unknown>> {
-  // Validate stage belongs to pipeline within active org.
+  // Validate that the stage belongs to the pipeline in the active organization.
   const { data: stage, error: stageErr } = await supabase
     .from("crm_stages")
     .select("id, pipeline_id, organization_id")
@@ -632,18 +632,18 @@ export async function createLeadHandler(
     );
   }
 
-  // As DUAS réguas desta criação leem o MESMO `settings` de funil — os campos
-  // exigidos (#2295, logo abaixo) e o PADRÃO do valor (#2730) — então a linha é
-  // perguntada UMA vez só. E nenhuma quando não há o que perguntar: o webhook de
-  // captação, isento das duas, só lê o funil quando traz `custom_fields`, por
-  // causa da régua de opção abaixo. O valor herdado de outro negócio não é
-  // julgado (ver `custom_fields_da_origem`), só o que difere dele.
+  // BOTH rules in this creation read the SAME pipeline `settings` — required fields
+  // (#2295, below) and the value DEFAULT (#2730) — so the row is
+  // queried only once. And neither is queried when there's nothing to check: the capture
+  // webhook, exempt from both, reads the pipeline only when it has `custom_fields`, because
+  // of the option rule below. An inherited value from another deal isn't
+  // judged (see `custom_fields_da_origem`), only what differs from it.
   //
-  // A OPÇÃO do campo de seleção (#3508) é a TERCEIRA régua a ler este `settings`
-  // — e a razão de a leitura agora acontecer também na captação: um formulário
-  // que manda "sao paulo" tem de gravar o `value` da opção (`sp`), e para isso
-  // é preciso conhecer a lista. Fora da lista, a captação grava o cru (ver
-  // `manterForaDaLista`); API e MCP recusam.
+  // The SELECT-FIELD OPTION rule (#3508) is the THIRD rule to read these `settings`
+  // — and why the lookup now also happens during capture: a form
+  // sending "sao paulo" must store the option's `value` (`sp`), which requires
+  // knowing the list. Values outside the list are stored raw during capture (see
+  // `manterForaDaLista`); API and MCP reject them.
   const bodyFields = input.custom_fields ?? {};
   const initialSlice =
     input.custom_fields_da_origem !== undefined
@@ -654,16 +654,16 @@ export async function createLeadHandler(
       ? await settingsDoFunil(supabase, input.pipeline_id)
       : null;
 
-  // ── A OPÇÃO DO CAMPO DE SELEÇÃO (#3508) — o que veio vira o `value` ────────
+  // ── SELECT-FIELD OPTION (#3508) — incoming value becomes the `value` ─────────
   //
-  // A régua é a MESMA da ficha (`lib/leads/campos-pesquisaveis`, via
-  // `opcao-do-campo-no-servidor`): casa por `value`, `label` ou apelido, sem
-  // caixa, acento nem espaço, e grava o `value` da opção. O que não casa é
-  // recusado com 422 `custom_field_value_not_in_list` — exceto na captação, que
-  // passa `manterForaDaLista` (recusar perderia o lead do formulário).
+  // SAME rule as the record form (`lib/leads/campos-pesquisaveis`, via
+  // `opcao-do-campo-no-servidor`): matches by `value`, `label`, or alias, ignoring
+  // case, accents, and spaces, and stores the option's `value`. A non-match is
+  // rejected with 422 `custom_field_value_not_in_list` — except during capture, which
+  // passes `manterForaDaLista` (rejecting it would lose the form lead).
   //
-  // ANTES do padrão, de propósito: o que a próxima régua tem de julgar é o que
-  // VAI ser gravado (`sp`), não o texto que chegou (`São Paulo`).
+  // Deliberately BEFORE the default rule: the next rule must judge what WILL be
+  // stored (`sp`), not the text that arrived (`São Paulo`).
   if (Object.keys(initialSlice).length > 0) {
     const { mudados } = canonizaOpcoesDoFunil(creationSettings, initialSlice, ctx, options);
     if (Object.keys(mudados).length > 0) {
@@ -671,8 +671,8 @@ export async function createLeadHandler(
     }
   }
 
-  // O recorte do PADRÃO é o mesmo do início, recalculado sobre o que passou a
-  // ser gravado — a diferença é só o `value` canônico dos campos que casaram.
+  // Recompute the DEFAULT rule's slice from the start using what will be
+  // stored — the only difference is the canonical `value` for matched fields.
   const fieldsToJudge =
     options.exigirPadraoDoCampo === false
       ? {}
@@ -680,16 +680,16 @@ export async function createLeadHandler(
         ? camposQueMudaram(input.custom_fields, input.custom_fields_da_origem)
         : input.custom_fields ?? {};
 
-  // ── O PADRÃO (#2730) — o valor do campo tem de CASAR antes de nascer ─────
+  // ── DEFAULT (#2730) — field value must MATCH before the deal is created ───────
   //
-  // A MESMA régua do formulário e da API (`lib/leads/padrao-do-campo`): regex
-  // do `settings.fields[].padrao` com a frase do DONO na recusa. Aqui ela roda
-  // ANTES da régua de campos exigidos, porque é sobre o que já veio escrito —
-  // um "dois" em "Idades das crianças" não é campo faltando, é valor torto.
+  // SAME rule as the form and API (`lib/leads/padrao-do-campo`): regex
+  // from `settings.fields[].padrao`, with the OWNER's wording in the rejection. It runs
+  // BEFORE required-field validation because it checks what's already been entered —
+  // "two" for "Children's ages" isn't a missing field; it's an invalid value.
   //
-  // Fail-open igual ao resto da casa: `settingsDoFunil` devolve `null` quando a
-  // leitura falha, `defsDoPadraoDoFunil` devolve lista vazia e a criação segue
-  // como hoje — a régua só tem poder sobre o que ela consegue ler.
+  // Fail-open, like the rest of the system: `settingsDoFunil` returns `null` when
+  // the read fails, `defsDoPadraoDoFunil` returns an empty list, and creation proceeds
+  // as before — the rule can only govern what it can read.
   if (Object.keys(fieldsToJudge).length > 0) {
     const refusals = recusasDePadrao(
       defsDoPadraoDoFunil(creationSettings, "negocio"),
@@ -699,41 +699,41 @@ export async function createLeadHandler(
     if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
   }
 
-  // ── A ETAPA EM QUE O NEGÓCIO NASCE TAMBÉM É UMA ENTRADA (issue #1710) ──────
+  // ── THE STAGE WHERE A DEAL IS CREATED IS ALSO AN ENTRY (issue #1710) ────────
   //
-  // Criar direto numa etapa exigente é o MESMO gatilho do arrasto: o funil que
-  // exige um campo para RECEBER o negócio o exige aqui também. Sem esta pergunta
-  // a criação nascia na coluna com o campo em branco e a exigência só era cobrada
-  // na PRÓXIMA escrita — o negócio já estava lá.
+  // Creating directly in a required-field stage is the SAME trigger as dragging: the pipeline
+  // that requires a field to RECEIVE the deal requires it here too. Without this check,
+  // creation put the deal on the column with a blank field and the requirement was checked only on the
+  // NEXT write — the deal was already there.
   //
-  // Este handler é o escritor de criação de TODOS os clientes (REST `POST
-  // /api/v1/leads`, a tool MCP `crm_create_lead`, o `NewLeadDialog` com
-  // `stage_id`, o import de planilha, a automação `create_or_move_lead` — criação
-  // e transferência de funil — e a prospecção), então a régua é a MESMA função de
-  // todos os outros caminhos, e a recusa é o MESMO 422 com `details.faltando`.
-  // A exceção é o webhook de captação, que passa `exigirCamposDaEtapa: false`
-  // (ver `opcoes` acima).
+  // This handler creates deals for ALL clients (REST `POST
+  // /api/v1/leads`, MCP tool `crm_create_lead`, `NewLeadDialog` with
+  // `stage_id`, spreadsheet import, `create_or_move_lead` automation — creation
+  // and pipeline transfer — and prospecting), so all paths use the SAME rule function
+  // and the SAME 422 rejection with `details.faltando`.
+  // The exception is the capture webhook, which passes `exigirCamposDaEtapa: false`
+  // (see `opcoes` above).
   //
-  // O `settings` perguntado é o do funil de DESTINO — `input.pipeline_id`, que a
-  // checagem acima acabou de provar ser o da etapa. `desfecho: null`, como no
-  // clone e na retomada: criar não fecha o negócio, então `ao_ganhar`/`ao_perder`
-  // não entram nesta pergunta. O valor que a régua lê é o que o negócio VAI ter:
-  // `custom_fields` do corpo.
+  // The queried `settings` belong to the DESTINATION pipeline — `input.pipeline_id`, which
+  // the check above just proved owns the stage. `desfecho: null`, as in
+  // clone and resume: creation doesn't close the deal, so `ao_ganhar`/`ao_perder`
+  // don't apply here. The value judged by the rule is what the deal WILL have:
+  // the body's `custom_fields`.
   //
-  // FAIL-OPEN igual ao resto da régua (`settingsDoFunil` devolve `null` quando a
-  // leitura falha): um funil sem `obrigatorio_em` valida `faltando: []` e a
-  // criação acontece byte a byte como antes — a regra continua opt-in.
+  // FAIL-OPEN, like the rest of the rule (`settingsDoFunil` returns `null` when
+  // the read fails): a pipeline without `obrigatorio_em` validates `faltando: []`, and
+  // creation proceeds byte-for-byte as before — the rule remains opt-in.
   if (options.exigirCamposDaEtapa !== false) {
     const fieldVerdict = validaCamposExigidos({
       lead: { custom_fields: input.custom_fields ?? {} },
       settingsDoFunil: creationSettings,
       destino: { stageId: stage.id, desfecho: null },
       motivoDeGanho: null,
-      // O ARQUIVO não é cobrado aqui (#3433): o anexo mora em
-      // `crm_lead_attachments.lead_id` e só pode subir depois que o negócio
-      // existe. Sem esta opção, etapa que exige documento recusava TODA
-      // criação (422) sem caminho de saída. A exigência volta no próximo move,
-      // no lote ou no fechamento — lá `camposComAnexo` é lido de verdade.
+      // THE FILE isn't checked here (#3433): the attachment lives in
+      // `crm_lead_attachments.lead_id` and can only be uploaded after the deal
+      // exists. Without this option, a stage requiring a document rejected EVERY
+      // creation (422) with no way forward. The requirement returns on the next move,
+      // batch operation, or close — that's where `camposComAnexo` is actually checked.
       semAnexosAinda: true,
     });
     if (fieldVerdict.faltando.length > 0) {
