@@ -1,4 +1,4 @@
-/** channel-health — o vigia que PERGUNTA se a conexão está de pé. */
+/** channel-health — the watchdog that ASKS whether the connection is up. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -27,23 +27,23 @@ import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. Cada sessão é uma chamada de rede ao transporte. */
+/** Per-run cap. Each session is a network call to the transport. */
 const LIMITE = 50;
 
 type LinhaDeSessao = ChannelSessionRef & {
   id: string;
   organization_id: string;
   status: string | null;
-  /** O porquê de um número de pé com defeito (`motivoParaGravar`); a tela de Conexões o mostra. */
+    /** Why a connected number is unhealthy (`motivoParaGravar`); the Connections screen shows it. */
   status_reason: string | null;
   display_name: string | null;
   phone_number: string | null;
   archived_at: string | null;
-  /** Observações ruins SEGUIDAS — é onde o anti-pisco guarda a contagem. */
+    /** Consecutive bad observations — the anti-flapping counter lives here. */
   consecutive_health_fails: number | null;
 };
 
-/** Falhou a leitura, o aviso sai em português — nunca deixa de sair. */
+/** On read failure, the alert is sent in Portuguese — it is never suppressed. */
 async function idiomaDaOrganizacao(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -52,7 +52,7 @@ async function idiomaDaOrganizacao(
   return normalizarIdioma((data as { locale?: string | null } | null)?.locale);
 }
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const {data, error}",
@@ -73,13 +73,13 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Sem sessão de canal ativa não há saúde de canal a vigiar.
+    // IDLE FLOOR (#3731): without an active channel session, there's no channel health to watch.
   if (await recursoOcioso("canal_vigiado")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
 
-  // Arquivada não é vigiada: ela foi desligada de propósito, e avisar que uma
-  // conexão aposentada está parada é exatamente o ruído que faz o operador …
+    // Archived means intentionally turned off, and alerting that a
+    // retired connection is down is exactly the noise that makes an operator …
   const { data, error } = await admin
     .from("channel_sessions")
     .select(
@@ -99,24 +99,24 @@ async function handle(req: NextRequest): Promise<Response> {
   let ignoradas = 0;
 
   for (const s of sessoes) {
-    // Canal CONHECIDO que não transporta mensagem não tem saúde de mensagem a
-    // vigiar — e a linha de chamada de voz (spec 18) é uma dessas.
+        // A KNOWN channel that doesn't transport messages has no message health to
+        // monitor — the voice-call row (spec 18) is one such channel.
     if (canalConhecidoSemMensagem(s.provider)) {
       ignoradas++;
       continue;
     }
 
     try {
-      // Sessão de teste não é conexão de ninguém (#1032): os seeds do e2e
-      // gravam em `channel_sessions` e nada apaga a linha, então ela continua …
+            // A test session isn't anyone's connection (#1032): e2e seeds
+            // write to `channel_sessions` and nothing deletes the row, so it remains …
       const sessionRef = resolveSessionRef(s);
       if (ehNomeDeSessaoE2E(sessionRef)) {
         ignoradas++;
         continue;
       }
 
-      // Pergunta ao CANAL, não ao provider: quem tem sessão para consultar
-      // implementa `checkHealth`;
+            // Ask the CHANNEL, not the provider: whoever has a session to check
+            // implements `checkHealth`;
       const adapter = getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
       if (!adapter.checkHealth || !sessionRef) continue;
 
@@ -126,8 +126,8 @@ async function handle(req: NextRequest): Promise<Response> {
       });
       verificadas++;
 
-      // Medido: a conexão oficial piscou por 5 minutos e as duas mensagens
-      // mandadas nesse intervalo ficaram em `queued` para sempre.
+            // Measured: the official connection flapped for 5 minutes and the two messages
+            // sent during that interval stayed `queued` forever.
       const contadorAnterior = s.consecutive_health_fails ?? 0;
       const julgamento = julgarQueda(saude, contadorAnterior);
       if (julgamento.contador !== contadorAnterior) {
@@ -138,14 +138,14 @@ async function handle(req: NextRequest): Promise<Response> {
           .eq("organization_id", s.organization_id);
       }
 
-      // Enquanto não confirma, o mundo segue como estava: nem status novo no
-      // banco, nem aviso. É o pisco sendo absorvido.
+            // Until confirmed, the world stays as it was: no new status in the
+            // database, no alert. This absorbs the flap.
       if (julgamento.contador > 0 && !julgamento.confirmada) {
         desfechos.aguardando_confirmacao = (desfechos.aguardando_confirmacao ?? 0) + 1;
         continue;
       }
 
-      // O status novo vale para o banco, mas SÓ quando deu para perguntar:
+            // The new status applies to the database, but ONLY when the check succeeded:
       let statusFinal = s.status;
       if (saude.reachable && saude.status && saude.status !== s.status) {
         statusFinal = saude.status;
@@ -157,8 +157,8 @@ async function handle(req: NextRequest): Promise<Response> {
           .eq("organization_id", s.organization_id);
       }
 
-      // O número de pé com defeito (não recebe, envio restrito) não muda de
-      // status — barrar o envio seria pior —, então o defeito vai para o …
+            // An unhealthy connected number (can't receive, restricted sending) doesn't change
+            // status — blocking sending would be worse — so the issue goes to …
       const motivo = motivoParaGravar(saude, s.status_reason);
       if (motivo !== undefined) {
         await admin
@@ -175,13 +175,13 @@ async function handle(req: NextRequest): Promise<Response> {
         saude,
         apelido,
         "varredura",
-        // O aviso do número de pé com defeito sai no idioma da organização.
+                // The unhealthy-number alert uses the organization's locale.
         defeitoDoNumero(saude.detail) ? await idiomaDaOrganizacao(admin, s.organization_id) : "en",
       );
       desfechos[desfecho] = (desfechos[desfecho] ?? 0) + 1;
     } catch (err) {
-      // Uma sessão problemática não derruba o lote — as outras ainda precisam
-      // ser vigiadas, e é justamente numa rodada assim que alguma pode ter caído.
+            // One problematic session doesn't abort the batch — the others still need
+            // monitoring, and this is exactly the kind of run where another may have gone down.
       logger.warn("[channel-health] falhou numa sessão", {
         sessionId: s.id,
         detail: err instanceof Error ? err.message : "erro",
