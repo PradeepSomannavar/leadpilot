@@ -107,7 +107,7 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
   async function handleRevert() {
     if (!revertTarget) return;
     setReverting(true);
-    const targetNum = revertTarget.version_number;
+    const targetNumber = revertTarget.version_number;
     try {
       const res = await revertToVersionAction(agentId, revertTarget.id);
       if (!res.ok) {
@@ -115,7 +115,7 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
         return;
       }
       toast.success(
-        `${t("Reverted to a version equivalent to v")}${targetNum}${t(" (published as v")}${res.data!.new_version_number}).`,
+        `${t("Reverted to a version equivalent to v")}${targetNumber}${t(" (published as v")}${res.data!.new_version_number}).`,
       );
       setRevertTarget(null);
       router.refresh();

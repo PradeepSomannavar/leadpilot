@@ -19,38 +19,38 @@ interface Props {
 }
 
 /** "Sentiment threshold" card on the AGENT screen (issue #2209). */
-export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
+export function LimiarDeSentimento({ agentId, inicial: initialValue, disabled }: Props) {
   const t = useT();
-  const gravado = typeof inicial === "number" ? inicial : DEFAULT_SENTIMENT_THRESHOLD;
-  const [texto, setTexto] = useState(String(gravado));
-  const [ultimoSalvo, setUltimoSalvo] = useState(gravado);
-  const [salvando, setSalvando] = useState(false);
+  const savedValue = typeof initialValue === "number" ? initialValue : DEFAULT_SENTIMENT_THRESHOLD;
+  const [text, setText] = useState(String(savedValue));
+  const [lastSaved, setLastSaved] = useState(savedValue);
+  const [saving, setSaving] = useState(false);
 
-  async function salvar() {
-    const bruto = texto.trim().replace(",", ".");
+  async function save() {
+    const bruto = text.trim().replace(",", ".");
     const nota = Number(bruto);
     if (bruto === "" || !Number.isFinite(nota) || nota < 0 || nota > 1) {
-      setTexto(String(ultimoSalvo));
+      setText(String(lastSaved));
       toast.error(t("Enter a value between 0 and 1."));
       return;
     }
-    if (nota === ultimoSalvo) {
-      setTexto(String(ultimoSalvo));
+    if (nota === lastSaved) {
+      setText(String(lastSaved));
       return;
     }
-    setSalvando(true);
+    setSaving(true);
     try {
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
         config: { sentiment_threshold: nota },
       });
-      setUltimoSalvo(nota);
-      setTexto(String(nota));
+      setLastSaved(nota);
+      setText(String(nota));
       toast.success(t("Sentiment threshold saved — it applies from the next classified sentiment."));
     } catch (err) {
-      setTexto(String(ultimoSalvo));
+      setText(String(lastSaved));
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
@@ -74,13 +74,13 @@ export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
             step={0.05}
             min={0}
             max={1}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            onBlur={salvar}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={save}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
             }}
-            disabled={disabled || salvando}
+            disabled={disabled || saving}
             className="w-28"
           />
         </div>

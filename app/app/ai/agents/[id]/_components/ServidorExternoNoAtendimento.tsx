@@ -40,7 +40,7 @@ interface Props {
 }
 
 /** The message for each action rejection, in Portuguese (the key is the text). */
-const MENSAGEM_DA_RECUSA: Record<
+const REJECTION_MESSAGE: Record<
   Extract<ResultadoDaListagem, { ok: false }>["error"],
   string
 > = {
@@ -55,79 +55,79 @@ const MENSAGEM_DA_RECUSA: Record<
 
 export function ServidorExternoNoAtendimento({
   agentId,
-  inicial,
+  inicial: initialValue,
   toolIds,
   onChangeToolIds,
   disabled,
 }: Props) {
   const t = useT();
-  const [ligado, setLigado] = useState<boolean>(inicial === true);
-  const [salvando, setSalvando] = useState(false);
-  const [carregando, setCarregando] = useState(false);
+  const [enabled, setEnabled] = useState<boolean>(initialValue === true);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
   /** O que o servidor anunciou — `null` antes da primeira listagem bem-sucedida. */
-  const [ferramentas, setFerramentas] = useState<readonly OpcaoRemotaParaOEditor[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const [tools, setTools] = useState<readonly OpcaoRemotaParaOEditor[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   /** Recusa do teto — o `tool_ids` inteiro conta para o limite do zod. */
   const [recusa, setRecusa] = useState<string | null>(null);
 
-  const escolhidas = escolhasRemotas(toolIds);
-  const anunciadas = ferramentas?.map((f) => f.nome) ?? [];
+  const selectedItems = escolhasRemotas(toolIds);
+  const anunciadas = tools?.map((f) => f.nome) ?? [];
   // An item is known to be orphaned only when the list is available: an offline server does not
   // turn a saved choice into an orphan, which prevents accidentally deleting an existing choice.
-  const orfas = ferramentas === null ? [] : remotasOrfas(toolIds, anunciadas);
+  const orfas = tools === null ? [] : remotasOrfas(toolIds, anunciadas);
 
-  const carregar = useCallback(async () => {
-    setCarregando(true);
-    setErro(null);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const r = await listarFerramentasMcpExternas();
       if (!r.ok) {
   // Neither `setFerramentas([])` nor `onChangeToolIds`: the list did not arrive, and
   // the saved choices remain in effect.
-        setFerramentas(null);
-        setErro(t(MENSAGEM_DA_RECUSA[r.error]));
+        setTools(null);
+        setError(t(REJECTION_MESSAGE[r.error]));
         return;
       }
-      setFerramentas(r.ferramentas);
+      setTools(r.ferramentas);
     } catch {
-      setFerramentas(null);
-      setErro(t("Couldn't reach the server."));
+      setTools(null);
+      setError(t("Couldn't reach the server."));
     } finally {
-      setCarregando(false);
+      setLoading(false);
     }
   }, [t]);
 
   // List only when the switch is on. When off, do not make a network request: the card
   // for an agent without this option enabled remains as it was before #3586.
   useEffect(() => {
-    if (ligado && ferramentas === null && !carregando && erro === null) void carregar();
-  }, [ligado, ferramentas, carregando, erro, carregar]);
+    if (enabled && tools === null && !loading && error === null) void load();
+  }, [enabled, tools, loading, error, load]);
 
-  async function alternar(valor: boolean) {
-    const anterior = ligado;
-    setLigado(valor);
-    setSalvando(true);
+  async function toggle(value: boolean) {
+    const previous = enabled;
+    setEnabled(value);
+    setSaving(true);
     try {
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
-        config: { mcp_externo_no_atendimento: valor },
+        config: { mcp_externo_no_atendimento: value },
       });
       toast.success(
-        valor
+        value
           ? t("External tool server turned on for customer service.")
           : t("External tool server turned off for customer service."),
       );
     } catch (err) {
-      setLigado(anterior);
+      setEnabled(previous);
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
-  function alternarFerramenta(opcao: OpcaoRemotaParaOEditor, marcada: boolean) {
+  function toggleTool(option: OpcaoRemotaParaOEditor, checked: boolean) {
     setRecusa(null);
-    if (!marcada) {
-      onChangeToolIds(desmarcarRemota(toolIds, opcao.nome));
+    if (!checked) {
+      onChangeToolIds(desmarcarRemota(toolIds, option.nome));
       return;
     }
     if (toolIds.length >= TETO_TOOLS_POR_AGENTE) {
@@ -140,11 +140,11 @@ export function ServidorExternoNoAtendimento({
     }
   // The marker starts CHECKED: see the header — the server declaration enables the
   // `read` option; it does not select it.
-    onChangeToolIds(marcarRemota(toolIds, opcao.nome, "escrita"));
+    onChangeToolIds(marcarRemota(toolIds, option.nome, "escrita"));
   }
 
-  function trocarMarca(opcao: OpcaoRemotaParaOEditor, marca: MarcaRemota) {
-    onChangeToolIds(marcarRemota(toolIds, opcao.nome, marca));
+  function changeMarker(option: OpcaoRemotaParaOEditor, marker: MarcaRemota) {
+    onChangeToolIds(marcarRemota(toolIds, option.nome, marker));
   }
 
   return (
@@ -152,9 +152,9 @@ export function ServidorExternoNoAtendimento({
       <div className="flex items-center gap-2">
         <Switch
           id="mcp_externo_no_atendimento"
-          checked={ligado}
-          onCheckedChange={alternar}
-          disabled={disabled || salvando}
+          checked={enabled}
+          onCheckedChange={toggle}
+          disabled={disabled || saving}
         />
         <Label htmlFor="mcp_externo_no_atendimento">
           {t("Use the external tool server during customer service")}
@@ -166,18 +166,18 @@ export function ServidorExternoNoAtendimento({
         )}
       </p>
 
-      {ligado ? (
+      {enabled ? (
         <div className="space-y-2 border-t border-border pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-medium">{t("Tools from this server")}</h4>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void carregar()}
-              disabled={disabled || carregando}
+              onClick={() => void load()}
+              disabled={disabled || loading}
               data-testid="recarregar-ferramentas"
             >
-              {carregando ? t("Checking…") : t("Reload the list")}
+              {loading ? t("Checking…") : t("Reload the list")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -191,20 +191,20 @@ export function ServidorExternoNoAtendimento({
             )}
           </p>
 
-          {erro ? (
+          {error ? (
             <p
               role="alert"
               data-testid="erro-do-servidor"
               className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
             >
-              {erro}{" "}
+              {error}{" "}
               <span data-testid="erro-preserva-o-salvo">
                 {t("Tools already checked in this version stay as they are.")}
               </span>
             </p>
           ) : null}
 
-          {carregando && ferramentas === null ? (
+          {loading && tools === null ? (
             <p className="text-sm text-muted-foreground">
               {t("Querying the server's tools…")}
             </p>
@@ -220,48 +220,48 @@ export function ServidorExternoNoAtendimento({
             </p>
           ) : null}
 
-          {ferramentas !== null && ferramentas.length === 0 ? (
+          {tools !== null && tools.length === 0 ? (
             <p data-testid="servidor-sem-ferramentas" className="text-sm text-muted-foreground">
               {t("The server did not announce any tools.")}
             </p>
           ) : null}
 
-          {ferramentas !== null && ferramentas.length > 0 ? (
+          {tools !== null && tools.length > 0 ? (
             <ul data-testid="ferramentas-do-servidor" className="flex flex-col gap-1">
-              {ferramentas.map((opcao) => {
-                const marca = marcaDaRemota(toolIds, opcao.nome);
+              {tools.map((option) => {
+                const marker = marcaDaRemota(toolIds, option.nome);
                 return (
                   <li
-                    key={opcao.nome}
-                    data-testid={`ferramenta-${opcao.nome}`}
-                    data-marcada={marca === null ? "nao" : "sim"}
+                    key={option.nome}
+                    data-testid={`ferramenta-${option.nome}`}
+                    data-marcada={marker === null ? "nao" : "sim"}
                     className="flex flex-wrap items-start gap-3 rounded-md border border-border px-3 py-2"
                   >
                     <input
                       type="checkbox"
                       className="mt-1 h-4 w-4 shrink-0 rounded-md border-border accent-primary"
-                      data-testid={`marcar-${opcao.nome}`}
-                      checked={marca !== null}
-                      onChange={(e) => alternarFerramenta(opcao, e.target.checked)}
+                      data-testid={`marcar-${option.nome}`}
+                      checked={marker !== null}
+                      onChange={(e) => toggleTool(option, e.target.checked)}
                       disabled={disabled}
-                      aria-label={opcao.nome}
+                      aria-label={option.nome}
                     />
                     <span className="flex-1 space-y-1">
-                      <code className="block font-medium">{opcao.nome}</code>
-                      {opcao.descricao ? (
+                      <code className="block font-medium">{option.nome}</code>
+                      {option.descricao ? (
   // Description comes from the REMOTE SERVER: third-party data, not
   // product copy — so it does not go through `t()`.
                         <span className="block text-xs text-muted-foreground">
-                          {opcao.descricao}
+                          {option.descricao}
                         </span>
                       ) : null}
                     </span>
-                    {marca !== null ? (
+                    {marker !== null ? (
                       <select
-                        data-testid={`marca-${opcao.nome}`}
-                        aria-label={`${t("Mark for this tool")}: ${opcao.nome}`}
-                        value={marca}
-                        onChange={(e) => trocarMarca(opcao, e.target.value as MarcaRemota)}
+                        data-testid={`marca-${option.nome}`}
+                        aria-label={`${t("Mark for this tool")}: ${option.nome}`}
+                        value={marker}
+                        onChange={(e) => changeMarker(option, e.target.value as MarcaRemota)}
                         disabled={disabled}
                         className="rounded-md border border-border bg-background px-2 py-1 text-xs"
                       >
@@ -272,7 +272,7 @@ export function ServidorExternoNoAtendimento({
                           escolha de marcar leitura continua sendo do
                           administrador.
                         */}
-                        {opcao.declaradaLeitura ? (
+                        {option.declaradaLeitura ? (
                           <option value="leitura">{t("Read")}</option>
                         ) : null}
                         <option value="escrita">{t("Write")}</option>
@@ -306,14 +306,14 @@ export function ServidorExternoNoAtendimento({
             </div>
           ) : null}
         </div>
-      ) : escolhidas.length > 0 ? (
+      ) : selectedItems.length > 0 ? (
         <p
           data-testid="remotas-salvas-com-opcao-desligada"
           className="text-xs text-muted-foreground"
         >
-          {escolhidas.length === 1
+          {selectedItems.length === 1
             ? t("A tool from the external server is still checked in this version.")
-            : `${escolhidas.length} ${t(
+            : `${selectedItems.length} ${t(
                 "tools from the external server are still checked in this version.",
               )}`}{" "}
           {t("Without this option, they don't join conversational support.")}

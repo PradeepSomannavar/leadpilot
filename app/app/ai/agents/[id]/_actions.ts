@@ -49,7 +49,7 @@ async function ensureAdmin() {
 // saveAgentDraftAction
 
 /** Writes the registry columns into `ai_agents` — and only when one of them changed. */
-async function gravarCadastroDoAgente(
+async function saveAgentRegistry(
   admin: ReturnType<typeof createAdminClient>,
   args: {
     agentId: string;
@@ -61,11 +61,11 @@ async function gravarCadastroDoAgente(
   },
 ): Promise<{ erro: string; doBanco: unknown } | { mudou: string[] }> {
   const patch: Record<string, unknown> = {};
-  for (const campo of ["name", "description", "priority"] as const) {
-    const novo = args.pedido[campo];
-    if (novo === undefined) continue;
-    if ((args.atual[campo] ?? null) === (novo ?? null)) continue;
-    patch[campo] = novo ?? null;
+  for (const field of ["name", "description", "priority"] as const) {
+    const newValue = args.pedido[field];
+    if (newValue === undefined) continue;
+    if ((args.atual[field] ?? null) === (newValue ?? null)) continue;
+    patch[field] = newValue ?? null;
   }
   if (Object.keys(patch).length === 0) return { mudou: [] };
 
@@ -96,7 +96,7 @@ export async function saveAgentDraftAction(
    * Name, description and preference order — the three columns that live in
    * `ai_agents` and that `ai_agent_versions` does NOT have.
    */
-  cadastro?: unknown,
+  registry?: unknown,
 ): Promise<ActionResult<{ version_id: string; version_number: number }>> {
   if (!UUID_RX.test(agentId)) return { ok: false, error: "invalid_request" };
   const guard = await ensureAdmin();
@@ -114,10 +114,10 @@ export async function saveAgentDraftAction(
     // Validated BEFORE any write, together with the rest. If the registry were
   // checked afterwards, an invalid order would return an error with the version already …
     // checked afterwards, an invalid order would return an error with the version already …
-  const cadastroParsed =
-    cadastro === undefined ? null : agentMcpPatchSchema.safeParse(cadastro);
-  if (cadastroParsed && !cadastroParsed.success) {
-    return { ok: false, error: "validation_failed", details: cadastroParsed.error.flatten() };
+  const parsedRegistry =
+    registry === undefined ? null : agentMcpPatchSchema.safeParse(registry);
+  if (parsedRegistry && !parsedRegistry.success) {
+    return { ok: false, error: "validation_failed", details: parsedRegistry.error.flatten() };
   }
 
   const v = parsed.data;
@@ -152,7 +152,7 @@ export async function saveAgentDraftAction(
     // WHICH draft this write lands in — by the SAME rule the screen uses to
   // decide which version to open (`escolherVersoesDaTela`, called in `page.tsx`). …
     // decide which version to open (`escolherVersoesDaTela`, called in `page.tsx`). …
-  const { data: versoes } = await admin
+  const { data: versions } = await admin
     .from("ai_agent_versions")
     .select("id, version_number, status")
     .eq("organization_id", activeOrg.orgId)
@@ -160,7 +160,7 @@ export async function saveAgentDraftAction(
     .order("version_number", { ascending: false });
 
   const { draft: existingDraft } = escolherVersoesDaTela(
-    versoes ?? [],
+    versions ?? [],
         // MEASURED, not guessed. The pointer is what the engine executes (`agent-config.ts`
     // does `join … on v.id = a.published_version_id`);
     // faz `join … on v.id = a.published_version_id`);
@@ -196,14 +196,14 @@ export async function saveAgentDraftAction(
       metadata: { agent_id: agentId, fields: Object.keys(update) },
     });
 
-    if (cadastroParsed?.success) {
-      const r = await gravarCadastroDoAgente(admin, {
+    if (parsedRegistry?.success) {
+      const r = await saveAgentRegistry(admin, {
         agentId,
         orgId: activeOrg.orgId,
         actorUserId: authUser.id,
         requestId,
         atual: agent,
-        pedido: cadastroParsed.data,
+        pedido: parsedRegistry.data,
       });
             // The two writes are not atomic. The outcome has to say what it
       // wrote: a generic green toast here reproduces the defect with another face.
@@ -301,14 +301,14 @@ export async function saveAgentDraftAction(
         requestId,
         metadata: { agent_id: agentId, version_number: created.version_number },
       });
-      if (cadastroParsed?.success) {
-        const r = await gravarCadastroDoAgente(admin, {
+      if (parsedRegistry?.success) {
+        const r = await saveAgentRegistry(admin, {
           agentId,
           orgId: activeOrg.orgId,
           actorUserId: authUser.id,
           requestId,
           atual: agent,
-          pedido: cadastroParsed.data,
+          pedido: parsedRegistry.data,
         });
         if ("erro" in r) {
           if (ehNomeDeAgenteRepetido(r.doBanco)) {

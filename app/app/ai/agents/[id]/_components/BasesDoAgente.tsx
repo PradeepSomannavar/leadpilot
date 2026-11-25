@@ -47,58 +47,58 @@ export function BasesDoAgente({
   value,
   onChange,
   disabled = false,
-  modoInicial,
+  modoInicial: initialMode,
   agentId,
 }: Props) {
   const t = useT();
-  const marcados = new Set(value);
+  const checkedItems = new Set(value);
   const [modo, setModo] = React.useState<ModoDeConhecimento>(() =>
-    lerModoDeConhecimento({ knowledge_mode: modoInicial }),
+    lerModoDeConhecimento({ knowledge_mode: initialMode }),
   );
-  const [salvandoModo, setSalvandoModo] = React.useState(false);
+  const [savingMode, setSavingMode] = React.useState(false);
 
   /**
    * Changes the mode and saves it to the agent config. Optimistic by design: the
    * explanation for the selected mode appears immediately.
    */
-  async function trocarModo(proximo: ModoDeConhecimento): Promise<void> {
-    if (proximo === modo || !agentId) return;
-    const anterior = modo;
-    setModo(proximo);
-    setSalvandoModo(true);
+  async function changeMode(nextItems: ModoDeConhecimento): Promise<void> {
+    if (nextItems === modo || !agentId) return;
+    const previous = modo;
+    setModo(nextItems);
+    setSavingMode(true);
     try {
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
-        config: { knowledge_mode: proximo },
+        config: { knowledge_mode: nextItems },
       });
       toast.success(t("Lookup mode saved — it applies from the next message on."));
     } catch (err) {
-      setModo(anterior);
+      setModo(previous);
       showApiError(err);
     } finally {
-      setSalvandoModo(false);
+      setSavingMode(false);
     }
   }
 
-  function alternar(id: string, marcado: boolean): void {
-    const proximo = new Set(marcados);
-    if (marcado) proximo.add(id);
-    else proximo.delete(id);
-    onChange([...proximo]);
+  function toggle(id: string, marcado: boolean): void {
+    const nextItems = new Set(checkedItems);
+    if (marcado) nextItems.add(id);
+    else nextItems.delete(id);
+    onChange([...nextItems]);
   }
 
 // An archived item appears in the list only when CHECKED — that gives the owner the
 // checkbox to uncheck it. An archived, unchecked item stays out:
-  const visiveis = materiais.filter((m) => m.is_active !== false || marcados.has(m.id));
+  const visibleItems = materiais.filter((m) => m.is_active !== false || checkedItems.has(m.id));
 // The LIVE collection is the basis for notices and counts: an archived item must not
 // become "material this assistant stopped reading" or appear in "not yet …
-  const ativos = materiais.filter((m) => m.is_active !== false);
-  const arquivadosMarcados = visiveis.filter((m) => m.is_active === false);
-  const semPreparo = ativos.filter((m) => marcados.has(m.id) && (m.chunks_count ?? 0) === 0);
-  const acervoTodoDeFora = ativos.length > 0 && value.length === 0;
+  const activeItems = materiais.filter((m) => m.is_active !== false);
+  const checkedArchivedItems = visibleItems.filter((m) => m.is_active === false);
+  const unpreparedItems = activeItems.filter((m) => checkedItems.has(m.id) && (m.chunks_count ?? 0) === 0);
+  const allExternalMaterials = activeItems.length > 0 && value.length === 0;
 
-  function desmarcarArquivados(): void {
-    const arquivados = new Set(arquivadosMarcados.map((m) => m.id));
-    onChange(value.filter((id) => !arquivados.has(id)));
+  function uncheckArchived(): void {
+    const archivedItems = new Set(checkedArchivedItems.map((m) => m.id));
+    onChange(value.filter((id) => !archivedItems.has(id)));
   }
 
   return (
@@ -126,8 +126,8 @@ export function BasesDoAgente({
               id="knowledge_mode"
               data-testid="modo-de-conhecimento"
               value={modo}
-              onChange={(e) => void trocarModo(e.target.value as ModoDeConhecimento)}
-              disabled={disabled || salvandoModo}
+              onChange={(e) => void changeMode(e.target.value as ModoDeConhecimento)}
+              disabled={disabled || savingMode}
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
             >
               <option value="busca">{t("Search by topic")}</option>
@@ -149,7 +149,7 @@ export function BasesDoAgente({
         </div>
       ) : null}
 
-      {visiveis.length === 0 ? (
+      {visibleItems.length === 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="agente-sem-acervo">
           {t("You haven't registered any material yet.")}{" "}
           <Link
@@ -162,7 +162,7 @@ export function BasesDoAgente({
         </p>
       ) : (
         <div className="space-y-2" data-testid="agente-bases">
-          {visiveis.map((m) => (
+          {visibleItems.map((m) => (
             <div key={m.id} className="flex items-center gap-2">
               {/* `input` nativo, como o ToolPicker e o FunisDoAgente ao lado: o
                   repo não tem componente de checkbox, e introduzir um só para
@@ -173,8 +173,8 @@ export function BasesDoAgente({
                 data-testid={`base-${m.id}`}
                 type="checkbox"
                 className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
-                checked={marcados.has(m.id)}
-                onChange={(e) => alternar(m.id, e.target.checked)}
+                checked={checkedItems.has(m.id)}
+                onChange={(e) => toggle(m.id, e.target.checked)}
                 disabled={disabled}
                 aria-label={m.name}
               />
@@ -203,7 +203,7 @@ export function BasesDoAgente({
         </div>
       )}
 
-      {value.length === 0 && visiveis.length > 0 ? (
+      {value.length === 0 && visibleItems.length > 0 ? (
         <p data-testid="agente-sem-base-marcada" className="text-xs text-muted-foreground">
           {t(
             "With no material selected, it chats normally — but answers only with what the model already knows, and the search tool doesn't even enter its conversation.",
@@ -211,18 +211,18 @@ export function BasesDoAgente({
         </p>
       ) : null}
 
-      {acervoTodoDeFora ? (
+      {allExternalMaterials ? (
         <p data-testid="agente-acervo-de-fora" className="text-xs text-warning-fg">
-          {t("You have")} {ativos.length} {ativos.length === 1 ? t("material") : t("materials")}{" "}
+          {t("You have")} {activeItems.length} {activeItems.length === 1 ? t("material") : t("materials")}{" "}
           {t(
             "in the library, and this assistant doesn't read any of them. It will answer off the cuff about topics that are already written down.",
           )}
         </p>
       ) : null}
 
-      {arquivadosMarcados.length > 0 ? (
+      {checkedArchivedItems.length > 0 ? (
         <p data-testid="agente-base-arquivada-marcada" className="text-xs text-warning-fg">
-          {arquivadosMarcados.length === 1
+          {checkedArchivedItems.length === 1
             ? t("A material marked here was archived in the library — the agent no longer reads it.")
             : t(
                 "Materials marked here were archived in the library — the agent no longer reads them.",
@@ -231,7 +231,7 @@ export function BasesDoAgente({
             type="button"
             data-testid="agente-base-arquivada-desmarcar"
             className="font-medium text-foreground underline underline-offset-4"
-            onClick={desmarcarArquivados}
+            onClick={uncheckArchived}
             disabled={disabled}
           >
             {t("Uncheck to save again.")}
@@ -239,11 +239,11 @@ export function BasesDoAgente({
         </p>
       ) : null}
 
-      {semPreparo.length > 0 ? (
+      {unpreparedItems.length > 0 ? (
         <p data-testid="agente-base-sem-preparo" className="text-xs text-warning-fg">
-          {semPreparo.length === 1
-            ? `"${semPreparo[0]?.name}" ${t("it's marked but hasn't been prepared yet — the agent won't find anything in it.")}`
-            : `${semPreparo.length} ${t("marked materials haven't been prepared yet — the agent won't find anything in them.")}`}{" "}
+          {unpreparedItems.length === 1
+            ? `"${unpreparedItems[0]?.name}" ${t("it's marked but hasn't been prepared yet — the agent won't find anything in it.")}`
+            : `${unpreparedItems.length} ${t("marked materials haven't been prepared yet — the agent won't find anything in them.")}`}{" "}
           <Link
             href="/app/ai/knowledge/sources"
             className="font-medium text-foreground underline underline-offset-4"

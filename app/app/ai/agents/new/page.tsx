@@ -23,10 +23,10 @@ const CREDENTIAL_COLUMNS =
  * Providers whose key came with the INSTALLATION (`.env`), not from the
  * Credentials screen.
  */
-function provedoresDaInstalacao(): string[] {
+function installationProviders(): string[] {
   const a = lerAmbiente();
   return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
+    .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
 }
 
@@ -60,7 +60,7 @@ export default async function NewAgentPage() {
       <AgentForm
         mode="create"
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
+        provedoresDaInstalacao={installationProviders()}
         provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
         provedorPadrao={llmDaOrg?.provider}
         channelSessions={channelSessions}

@@ -13,21 +13,21 @@ interface Props {
   skills: SkillDisponivel[];
 /** `null` = all (default); `[]` = none. */
   value: string[] | null;
-  onChange: (nomes: string[] | null) => void;
+  onChange: (names: string[] | null) => void;
   disabled?: boolean;
 }
 
 export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Props) {
   const t = useT();
-  const todas = value === null;
-  const marcadas = new Set(value ?? []);
-  const inexistentes = (value ?? []).filter((nome) => !skills.some((s) => s.name === nome));
+  const allItems = value === null;
+  const checkedItems = new Set(value ?? []);
+  const missingItems = (value ?? []).filter((name) => !skills.some((s) => s.name === name));
 
-  function alternar(nome: string, marcada: boolean): void {
-    const proxima = new Set(marcadas);
-    if (marcada) proxima.add(nome);
-    else proxima.delete(nome);
-    onChange([...proxima]);
+  function toggle(name: string, checked: boolean): void {
+    const nextItems = new Set(checkedItems);
+    if (checked) nextItems.add(name);
+    else nextItems.delete(name);
+    onChange([...nextItems]);
   }
 
   return (
@@ -48,7 +48,7 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
           data-testid="skills-todas"
           type="checkbox"
           className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
-          checked={todas}
+          checked={allItems}
           onChange={(e) => onChange(e.target.checked ? null : skills.map((s) => s.name))}
           disabled={disabled}
         />
@@ -57,13 +57,13 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
         </Label>
       </div>
 
-      {todas ? (
+      {allItems ? (
         <p className="text-xs text-muted-foreground" data-testid="skills-todas-explicacao">
           {t("Every installed skill, including the ones you install later, applies to this agent.")}
         </p>
       ) : (
         <>
-          {skills.length === 0 && inexistentes.length === 0 ? (
+          {skills.length === 0 && missingItems.length === 0 ? (
             <p className="text-xs text-muted-foreground" data-testid="skills-sem-nenhuma-instalada">
               {t("This organization doesn't have any skills yet.")}{" "}
               <Link
@@ -82,8 +82,8 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
                     data-testid={`skill-${s.name}`}
                     type="checkbox"
                     className="mt-0.5 h-4 w-4 shrink-0 rounded-md border-border accent-primary"
-                    checked={marcadas.has(s.name)}
-                    onChange={(e) => alternar(s.name, e.target.checked)}
+                    checked={checkedItems.has(s.name)}
+                    onChange={(e) => toggle(s.name, e.target.checked)}
                     disabled={disabled}
                   />
                   <Label htmlFor={`skill-${s.name}`} className="text-sm font-normal">
@@ -94,21 +94,21 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
                   </Label>
                 </div>
               ))}
-              {inexistentes.map((nome) => (
-                <div key={nome} className="flex items-start gap-2">
+              {missingItems.map((name) => (
+                <div key={name} className="flex items-start gap-2">
                   <input
-                    id={`skill-${nome}`}
-                    data-testid={`skill-${nome}`}
+                    id={`skill-${name}`}
+                    data-testid={`skill-${name}`}
                     type="checkbox"
                     className="mt-0.5 h-4 w-4 shrink-0 rounded-md border-border accent-primary"
                     checked
-                    onChange={() => alternar(nome, false)}
+                    onChange={() => toggle(name, false)}
                     disabled={disabled}
                   />
-                  <Label htmlFor={`skill-${nome}`} className="text-sm font-normal">
-                    <span className="font-mono text-xs">{nome}</span>
+                  <Label htmlFor={`skill-${name}`} className="text-sm font-normal">
+                    <span className="font-mono text-xs">{name}</span>
                     <span
-                      data-testid={`skill-${nome}-inexistente`}
+                      data-testid={`skill-${name}-inexistente`}
                       className="ml-2 text-xs font-medium text-warning-fg"
                     >
                       {t("selected, but it no longer exists — unselect it to save again")}
@@ -119,7 +119,7 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
             </div>
           )}
 
-          {marcadas.size === 0 ? (
+          {checkedItems.size === 0 ? (
             <p data-testid="skills-nenhuma-marcada" className="text-xs text-warning-fg">
               {t("No skills selected: this agent loads no skills at all, not even the platform ones. Only a skill pulled in by a support script still applies.")}
             </p>

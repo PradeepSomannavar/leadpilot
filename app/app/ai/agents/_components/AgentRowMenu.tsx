@@ -40,7 +40,7 @@ interface Props {
 
 export function AgentRowMenu({ agent }: Props) {
   const t = useT();
-  const recarregarLista = useRecarregarListaDeAgentes();
+  const reloadList = useRecarregarListaDeAgentes();
   const [isPending, startTransition] = useTransition();
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -56,7 +56,7 @@ export function AgentRowMenu({ agent }: Props) {
         const res = await action();
         if (res.ok) {
           toast.success(label);
-          await recarregarLista();
+          await reloadList();
         } else {
           const message =
             res.error === "cannot_archive_default"

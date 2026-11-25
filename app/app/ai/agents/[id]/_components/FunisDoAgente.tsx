@@ -25,26 +25,26 @@ interface Props {
   disabled?: boolean;
 }
 
-export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = false }: Props) {
+export function FunisDoAgente({ funis: pipelines, value, onChange, cobertura: coverage, disabled = false }: Props) {
   const t = useT();
-  const marcados = new Set(value);
+  const checkedItems = new Set(value);
 
-  function alternar(id: string, marcado: boolean): void {
-    const proximo = new Set(marcados);
-    if (marcado) proximo.add(id);
-    else proximo.delete(id);
-    onChange([...proximo]);
+  function toggle(id: string, marcado: boolean): void {
+    const nextItems = new Set(checkedItems);
+    if (marcado) nextItems.add(id);
+    else nextItems.delete(id);
+    onChange([...nextItems]);
   }
 
-  const funilDeEntrada = funis.find((f) => f.is_default);
+  const intakePipeline = pipelines.find((f) => f.is_default);
 // The most important and least obvious notice on this screen: the intake pipeline is
 // where the system creates a card for every new conversation (spec 17 step 1).
-  const entradaDeFora = Boolean(funilDeEntrada && !marcados.has(funilDeEntrada.id) && value.length > 0);
+  const entradaDeFora = Boolean(intakePipeline && !checkedItems.has(intakePipeline.id) && value.length > 0);
 
 // Pipelines assigned to the assistant that it cannot navigate: an unkept promise.
 // The owner checked them expecting it to organize them, but it cannot.
-  const mudosMarcados = funis
-    .filter((f) => marcados.has(f.id) && cobertura?.[f.id]?.mudo)
+  const checkedDisabled = pipelines
+    .filter((f) => checkedItems.has(f.id) && coverage?.[f.id]?.mudo)
     .map((f) => f.name);
 
   return (
@@ -58,13 +58,13 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
         </p>
       </div>
 
-      {funis.length === 0 ? (
+      {pipelines.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {t("You don't have any deal boards yet. Create one in Deal boards to enable the assistant.")}
         </p>
       ) : (
         <div className="space-y-2" data-testid="agente-funis">
-          {funis.map((f) => (
+          {pipelines.map((f) => (
             <div key={f.id} className="flex items-center gap-2">
               {/* `input` nativo, como o ToolPicker ao lado: o repo não tem
                   componente de checkbox, e introduzir um só para esta tela
@@ -74,8 +74,8 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
                 data-testid={`funil-${f.id}`}
                 type="checkbox"
                 className="h-4 w-4 shrink-0 rounded-md border-border accent-primary"
-                checked={marcados.has(f.id)}
-                onChange={(e) => alternar(f.id, e.target.checked)}
+                checked={checkedItems.has(f.id)}
+                onChange={(e) => toggle(f.id, e.target.checked)}
                 disabled={disabled}
                 aria-label={f.name}
               />
@@ -89,7 +89,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
                 {/* A lacuna de tradução só aparece no funil MARCADO: fora do
                     escopo ela não custa nada, e mostrá-la ali seria cobrar uma
                     configuração que ninguém prometeu. */}
-                {marcados.has(f.id) && cobertura?.[f.id]?.mudo ? (
+                {checkedItems.has(f.id) && coverage?.[f.id]?.mudo ? (
                   <span
                     data-testid={`funil-mudo-${f.id}`}
                     className="ml-2 text-xs text-warning-fg"
@@ -111,11 +111,11 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
         </p>
       ) : null}
 
-      {mudosMarcados.length > 0 ? (
+      {checkedDisabled.length > 0 ? (
         <p data-testid="agente-funis-mudos" className="text-xs text-warning-fg">
-          {mudosMarcados.length === 1
-            ? `${t("You checked")} ${mudosMarcados[0]}${t(", but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are.")}`
-            : `${t("You checked")} ${mudosMarcados.length} ${t("pipelines where nobody told the assistant what each stage means — it will respond and leave deals stuck where they are.")}`}{" "}
+          {checkedDisabled.length === 1
+            ? `${t("You checked")} ${checkedDisabled[0]}${t(", but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are.")}`
+            : `${t("You checked")} ${checkedDisabled.length} ${t("pipelines where nobody told the assistant what each stage means — it will respond and leave deals stuck where they are.")}`}{" "}
           {/* O caminho é o do menu (`lib/navigation/catalogo.ts`): a tela das
               etapas mora no CRM desde a reorganização da navegação, e o texto
               antigo ("Configurações › Funis") mandava para um lugar que não existe. */}
@@ -133,7 +133,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
 
       {entradaDeFora ? (
         <p data-testid="agente-entrada-de-fora" className="text-xs text-warning-fg">
-          {t("New conversations become deals in")} <strong>{funilDeEntrada?.name}</strong>
+          {t("New conversations become deals in")} <strong>{intakePipeline?.name}</strong>
           {t(", which isn't checked. The assistant will respond and deals will pile up there without it being able to organize them.")}
         </p>
       ) : null}

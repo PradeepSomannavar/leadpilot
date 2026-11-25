@@ -30,13 +30,13 @@ export function AgentsList({ initialData, canWrite }: Props) {
   const filtered = useMemo(() => {
 // #4165: term matching lives in `lib/ai/agents/filtrar-agentes.ts`, outside
 // the component and testable without a DOM.
-    const porStatus = agents.filter((a) => {
+    const byStatus = agents.filter((a) => {
       const s = deriveAgentStatus(a);
       if (!showArchived && s === "archived") return false;
       if (status !== "all" && s !== status) return false;
       return true;
     });
-    return filtrarAgentes(porStatus, query);
+    return filtrarAgentes(byStatus, query);
   }, [agents, status, query, showArchived]);
 
   if (!isLoading && agents.length === 0) {

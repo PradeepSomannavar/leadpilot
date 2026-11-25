@@ -21,15 +21,15 @@ export function origemDoModelo(agent: AgentRow): "versao_publicada" | "cadastro"
 }
 
 export function modeloEmVigor(agent: AgentRow): string {
-  const publicada = agent.versao_publicada;
-  if (publicada?.model) {
-    return publicada.provider ? `${publicada.provider} · ${publicada.model}` : publicada.model;
+  const publishedVersion = agent.versao_publicada;
+  if (publishedVersion?.model) {
+    return publishedVersion.provider ? `${publishedVersion.provider} · ${publishedVersion.model}` : publishedVersion.model;
   }
-  const cadastro = agent.model?.trim() ?? "";
-  if (cadastro === "") return "—";
-  if (!cadastro.includes("/")) return cadastro;
-  const [provedor, ...resto] = cadastro.split("/");
-  return `${provedor} · ${resto.join("/")}`;
+  const registry = agent.model?.trim() ?? "";
+  if (registry === "") return "—";
+  if (!registry.includes("/")) return registry;
+  const [provider, ...rest] = registry.split("/");
+  return `${provider} · ${rest.join("/")}`;
 }
 
 export function AgentCard({ agent, canWrite }: Props) {

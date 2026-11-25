@@ -56,7 +56,7 @@ function diffLines(a: string, b: string): DiffLine[] {
   return out;
 }
 
-function diffArr(prev: string[], next: string[]) {
+function diffArray(prev: string[], next: string[]) {
   const added = next.filter((x) => !prev.includes(x));
   const removed = prev.filter((x) => !next.includes(x));
   return { added, removed };
@@ -97,15 +97,15 @@ function buildFieldChanges(a: AgentVersionRow, b: AgentVersionRow): FieldChange[
 
 export function VersionDiff({ versionA, versionB }: Props) {
   const t = useT();
-  const tools = diffArr(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
+  const tools = diffArray(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
 // Per-agent skills (9107): an array, not a scalar — `!==` in buildFieldChanges
 // would compare references. `null` (all) → a custom list is the meaningful change.
   const skillsA = versionA.skill_names ?? null;
   const skillsB = versionB.skill_names ?? null;
-  const skills = diffArr(skillsA ?? [], skillsB ?? []);
-  const skillsModoMudou = (skillsA === null) !== (skillsB === null);
-  const handoffKw = diffArr(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
-  const followupFlows = diffArr(
+  const skills = diffArray(skillsA ?? [], skillsB ?? []);
+  const skillsModeChanged = (skillsA === null) !== (skillsB === null);
+  const handoffKw = diffArray(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
+  const followupFlows = diffArray(
     versionA.followup?.flow_pointer_ids ?? [],
     versionB.followup?.flow_pointer_ids ?? [],
   );
@@ -163,7 +163,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
       </Section>
 
       <Section title={t("Skills")}>
-        {skillsModoMudou ? (
+        {skillsModeChanged ? (
           <p className="text-xs" data-testid="diff-skills-modo">
             <span className="font-mono text-destructive">
               {skillsA === null ? t("all") : t("own list")}
@@ -176,7 +176,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
         ) : null}
         <Pills label={t("Added")} tone="add" items={skills.added} />
         <Pills label={t("Removed")} tone="del" items={skills.removed} />
-        {!skillsModoMudou && skills.added.length === 0 && skills.removed.length === 0 ? (
+        {!skillsModeChanged && skills.added.length === 0 && skills.removed.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : null}
       </Section>

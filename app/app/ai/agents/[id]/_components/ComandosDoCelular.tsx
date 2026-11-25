@@ -15,34 +15,34 @@ interface Props {
 /** `ai_agents.config.aceita_comandos_celular` as stored in the database (may be undefined). */
   inicial: unknown;
   disabled?: boolean;
-  aoSalvar?: (ligado: boolean) => void;
+  aoSalvar?: (enabled: boolean) => void;
 }
 
 /** "Commands from mobile" card on the AGENT screen (C-076). */
-export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Props) {
+export function ComandosDoCelular({ agentId, inicial: initialValue, disabled, aoSalvar: onSave }: Props) {
   const t = useT();
-  const [ligado, setLigado] = useState<boolean>(inicial === true);
-  const [salvando, setSalvando] = useState(false);
+  const [enabled, setEnabled] = useState<boolean>(initialValue === true);
+  const [saving, setSaving] = useState(false);
 
-  async function alternar(valor: boolean) {
-    const anterior = ligado;
-    setLigado(valor);
-    setSalvando(true);
+  async function toggle(value: boolean) {
+    const previous = enabled;
+    setEnabled(value);
+    setSaving(true);
     try {
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
-        config: { aceita_comandos_celular: valor },
+        config: { aceita_comandos_celular: value },
       });
       toast.success(
-        valor
+        value
           ? t("Commands from the phone turned on — effective starting with the next conversation.")
           : t("Commands from the phone turned off."),
       );
-      aoSalvar?.(valor);
+      onSave?.(value);
     } catch (err) {
-      setLigado(anterior);
+      setEnabled(previous);
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
@@ -59,9 +59,9 @@ export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Prop
       <div className="flex items-center gap-2">
         <Switch
           id="aceita_comandos_celular"
-          checked={ligado}
-          onCheckedChange={alternar}
-          disabled={disabled || salvando}
+          checked={enabled}
+          onCheckedChange={toggle}
+          disabled={disabled || saving}
         />
         <Label htmlFor="aceita_comandos_celular">
           {t("Accept #on/#off sent from the phone")}

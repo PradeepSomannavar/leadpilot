@@ -45,13 +45,13 @@ export function CredentialPicker({
   onChange,
   disabled,
   id,
-  instalacaoTemChave = false,
+  instalacaoTemChave: installationHasKey = false,
 }: Props) {
   const t = useT();
   const filtered = credentials.filter((c) => c.provider === provider);
 // With neither source available there is nothing to choose — that is when the shortcut
   // para cadastrar precisa aparecer.
-  const semOpcao = filtered.length === 0 && !instalacaoTemChave;
+  const noOption = filtered.length === 0 && !installationHasKey;
 
   return (
     <div className="space-y-1">
@@ -67,7 +67,7 @@ export function CredentialPicker({
             runtime sempre soube usá-la; só esta tela não deixava escolhê-la, e o
             resultado era um editor onde o dono não conseguia salvar nada.
           */}
-          {instalacaoTemChave ? (
+          {installationHasKey ? (
             <SelectItem value={CHAVE_DA_INSTALACAO}>
               {t("This installation's key")} ({provider})
             </SelectItem>
@@ -80,14 +80,14 @@ export function CredentialPicker({
               </SelectItem>
             );
           })}
-          {semOpcao ? (
+          {noOption ? (
             <SelectItem value="__none__" disabled>
               {t("No credential")} {provider} {t("added")}
             </SelectItem>
           ) : null}
         </SelectContent>
       </Select>
-      {semOpcao ? (
+      {noOption ? (
         <p className="text-xs text-muted-foreground">
           <Link
             href="/app/ai/credentials"

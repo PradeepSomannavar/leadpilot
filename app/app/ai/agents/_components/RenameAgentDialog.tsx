@@ -30,17 +30,17 @@ interface Props {
 
 export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
   const t = useT();
-  const recarregarLista = useRecarregarListaDeAgentes();
+  const reloadList = useRecarregarListaDeAgentes();
   const [name, setName] = useState(agent.name);
   const [isPending, startTransition] = useTransition();
 // Name already used in the organization (#3952): the message stays in the field, and the dialog
 // remains open with the entered name so the person can change it.
-  const [erroNoNome, setErroNoNome] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setName(agent.name);
-      setErroNoNome(null);
+      setNameError(null);
     }
   }, [open, agent.name]);
 
@@ -51,9 +51,9 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
       if (res.ok) {
         toast.success(t("Renamed."));
         onOpenChange(false);
-        await recarregarLista();
+        await reloadList();
       } else if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-        setErroNoNome(t(NOME_DE_AGENTE_EM_USO));
+        setNameError(t(NOME_DE_AGENTE_EM_USO));
       } else {
         toast.error(res.message ?? `${t("Error")}: ${res.error}`);
       }
@@ -76,18 +76,18 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
               id="agent-name"
               value={name}
               onChange={(e) => {
-                setErroNoNome(null);
+                setNameError(null);
                 setName(e.target.value);
               }}
               maxLength={120}
               required
               autoFocus
-              aria-invalid={!!erroNoNome}
-              aria-describedby={erroNoNome ? "erro-do-nome-renomear" : undefined}
+              aria-invalid={!!nameError}
+              aria-describedby={nameError ? "erro-do-nome-renomear" : undefined}
             />
-            {erroNoNome ? (
+            {nameError ? (
               <p id="erro-do-nome-renomear" role="alert" className="text-xs text-destructive">
-                {erroNoNome}
+                {nameError}
               </p>
             ) : null}
           </div>

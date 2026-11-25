@@ -91,13 +91,13 @@ import type { EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
 export type { ChannelSessionLite };
 
 /** The id connecting the "Publish" button to the TEXT explaining why it is disabled. */
-const ID_DO_MOTIVO_DO_PUBLICAR = "motivo-do-publicar";
+const PUBLISH_REASON_ID = "motivo-do-publicar";
 
 /**
  * The id connecting the name FIELD to the message returned by the server when the name
  * already existed in the organization (#3952).
  */
-const ID_DO_ERRO_DO_NOME = "erro-do-nome";
+const NAME_ERROR_ID = "erro-do-nome";
 
 interface BaseProps {
   credentials: CredentialRow[];
@@ -231,17 +231,17 @@ const DEFAULT_TRIGGER: TriggerValue = {
   concurrency: "one_per_conversation",
 };
 
-const SEM_A_ASSINATURA: readonly string[] = PROVEDORES.map((p) => p.id).filter(
+const WITHOUT_SUBSCRIPTION: readonly string[] = PROVEDORES.map((p) => p.id).filter(
   (id) => id !== PROVEDOR_POR_ASSINATURA,
 );
 
 /** The initial provider for an agent that does not have a version yet. */
 export function provedorInicial(
-  provedorPadrao?: string,
-  oferecidos: readonly string[] = SEM_A_ASSINATURA,
+  defaultProvider?: string,
+  offered: readonly string[] = WITHOUT_SUBSCRIPTION,
 ): Provider {
-  if (provedorPadrao && oferecidos.includes(provedorPadrao)) {
-    return provedorPadrao as Provider;
+  if (defaultProvider && offered.includes(defaultProvider)) {
+    return defaultProvider as Provider;
   }
   return "anthropic";
 }
@@ -249,17 +249,17 @@ export function provedorInicial(
 export function buildState(args: {
   agent?: AgentRow;
   version: AgentVersionRow | null;
-  t: (texto: string) => string;
+  t: (text: string) => string;
   /** The provider the ORGANIZATION already uses (`organizations.settings.llm.provider`). */
   provedorPadrao?: string;
   provedoresOferecidos?: readonly string[];
 }): FormState {
-  const { agent, version, t, provedorPadrao, provedoresOferecidos } = args;
+  const { agent, version, t, provedorPadrao: defaultProvider, provedoresOferecidos: offeredProviders } = args;
   return {
     name: agent?.name ?? "",
     description: agent?.description ?? "",
     priority: agent?.priority ?? 0,
-    provider: (version?.provider as Provider) ?? provedorInicial(provedorPadrao, provedoresOferecidos),
+    provider: (version?.provider as Provider) ?? provedorInicial(defaultProvider, offeredProviders),
     model: version?.model ?? "",
     // Stored `null` = the version uses the installation key. Without this mapping,
     // reopening the agent would show a blank field and ask for a new selection.
@@ -316,7 +316,7 @@ export function buildState(args: {
 }
 
 /** The three columns that live in `ai_agents`, not `ai_agent_versions`. */
-function toCadastroPayload(s: FormState) {
+function toRegistryPayload(s: FormState) {
   return {
     name: s.name.trim(),
     // "" in the screen means DELETE, and deletion is `null` in the database — `undefined` means
@@ -368,19 +368,19 @@ function toVersionPayload(s: FormState) {
 }
 
 /** What the screen payload becomes AFTER the server accepts it. */
-function payloadQueSeraGravado(s: FormState) {
-  const cru = { cadastro: toCadastroPayload(s), versao: toVersionPayload(s) };
-  const versao = versionCreateSchema.safeParse(cru.versao);
-  const cadastro = agentMcpPatchSchema.safeParse(cru.cadastro);
+function payloadToBeSaved(s: FormState) {
+  const raw = { cadastro: toRegistryPayload(s), versao: toVersionPayload(s) };
+  const version = versionCreateSchema.safeParse(raw.versao);
+  const registry = agentMcpPatchSchema.safeParse(raw.cadastro);
   return {
-    cadastro: cadastro.success ? cadastro.data : cru.cadastro,
-    versao: versao.success ? versao.data : cru.versao,
+    cadastro: registry.success ? registry.data : raw.cadastro,
+    versao: version.success ? version.data : raw.versao,
   };
 }
 
 export function AgentForm(props: Props) {
   const t = useT();
-  const funis = props.funis ?? [];
+  const pipelines = props.funis ?? [];
   const materiais = props.materiais ?? [];
   const skills = props.skills ?? [];
   const router = useRouter();
@@ -413,61 +413,61 @@ export function AgentForm(props: Props) {
       setChegada({ ancora: "cases_enabled", scrollY: window.scrollY });
     }
   }, []);
-  const terminarChegada = React.useCallback(() => setChegada(null), []);
-  const catalogoChegando = useCatalogoDeFerramentas().isFetching;
+  const finishArrival = React.useCallback(() => setChegada(null), []);
+  const catalogLoading = useCatalogoDeFerramentas().isFetching;
   /**
    * Which role is open. LOCAL state, not a route: switching roles is not
    * navigation — there is one draft, and a URL per role would make the user think …
    */
-  const [papel, setPapel] = React.useState<"conversa" | "operacao" | "seguranca">("conversa");
+  const [role, setRole] = React.useState<"conversa" | "operacao" | "seguranca">("conversa");
 
   /**
    * A SERVER rejection displayed in a FIELD — currently only "this name already exists"
    * (#3952).
    */
-  const [erroDoServidorNoNome, setErroDoServidorNoNome] = React.useState<string | null>(null);
+  const [serverNameError, setServerNameError] = React.useState<string | null>(null);
 
   /**
    * The question is "would saving change anything?", not "are the two objects
    * identical".
    */
   const referenciaDoServidor = React.useMemo(
-    () => payloadQueSeraGravado(baseline),
+    () => payloadToBeSaved(baseline),
     [baseline],
   );
 
   /** The draft THIS session just saved. */
-  const [salvo, setSalvo] = React.useState<{
+  const [saved, setSaved] = React.useState<{
     agentId: string;
     versionId: string;
     versionNumber: number;
     formulario: FormState;
-    payload: ReturnType<typeof payloadQueSeraGravado>;
+    payload: ReturnType<typeof payloadToBeSaved>;
   } | null>(null);
 
-  const idDesteAgente = props.mode === "edit" ? props.agent.id : "";
+  const thisAgentId = props.mode === "edit" ? props.agent.id : "";
   /**
    * Holds while the server prop refers to the SAME draft we just saved
    * (or to none, before the refresh arrives).
    */
-  const salvoDaqui =
-    salvo &&
-    salvo.agentId === idDesteAgente &&
+  const savedHere =
+    saved &&
+    saved.agentId === thisAgentId &&
     (props.mode !== "edit" ||
-      (props.draft ? props.draft.id === salvo.versionId : props.published?.id !== salvo.versionId))
-      ? salvo
+      (props.draft ? props.draft.id === saved.versionId : props.published?.id !== saved.versionId))
+      ? saved
       : null;
 
   /** The draft the Publish button publishes: the server's or the one just saved. */
-  const rascunhoParaPublicar =
+  const draftToPublish =
     (props.mode === "edit" ? props.draft : null) ??
-    (salvoDaqui
-      ? { id: salvoDaqui.versionId, version_number: salvoDaqui.versionNumber }
+    (savedHere
+      ? { id: savedHere.versionId, version_number: savedHere.versionNumber }
       : null);
 
   const dirty = !mesmoRascunho(
-    payloadQueSeraGravado(form),
-    salvoDaqui?.payload ?? referenciaDoServidor,
+    payloadToBeSaved(form),
+    savedHere?.payload ?? referenciaDoServidor,
   );
 
   function patch(p: Partial<FormState>) {
@@ -486,7 +486,7 @@ export function AgentForm(props: Props) {
    * Is the selected channel in test mode and unable to respond to anyone? The screen showed
    * only the name, phone number and connection status;
    */
-  const avisoDoCanal = decidirAvisoDoModoDeTeste({ acesso: channelSession?.acessoDaAi ?? null });
+  const channelNotice = decidirAvisoDoModoDeTeste({ acesso: channelSession?.acessoDaAi ?? null });
   const modelMeta = useModelMeta(form.provider, form.model);
 
   // Validation (mirrors versionCreateSchema on the client; the server revalidates).
@@ -503,11 +503,11 @@ export function AgentForm(props: Props) {
       errors.system_prompt = t("Write the agent's instructions (at least one sentence).");
     // `.trim()` because that is what the server measures: `z.string().trim().max(20000)`
     // in lib/ai/agents/validation.ts — trim runs BEFORE max.
-    const tamanhoDoPrompt = form.system_prompt.trim().length;
-    if (tamanhoDoPrompt > 20000)
+    const promptLength = form.system_prompt.trim().length;
+    if (promptLength > 20000)
       errors.system_prompt =
-        `${t("The instructions have")} ${tamanhoDoPrompt.toLocaleString("pt-BR")} ${t("characters, and the maximum is 20,000. Cut")} ` +
-        `${(tamanhoDoPrompt - 20000).toLocaleString("pt-BR")} ${t("to be able to save.")}`;
+        `${t("The instructions have")} ${promptLength.toLocaleString("pt-BR")} ${t("characters, and the maximum is 20,000. Cut")} ` +
+        `${(promptLength - 20000).toLocaleString("pt-BR")} ${t("to be able to save.")}`;
     if (!form.model) errors.model = t("Choose the AI model.");
     if (!form.credential_id)
       errors.credential_id = t("Choose the access key for the AI company.");
@@ -540,7 +540,7 @@ export function AgentForm(props: Props) {
   const publishBlockReason = React.useMemo(() => {
     if (!isEdit) return t("Save the agent before publishing.");
     const motivo = bloqueioDePublicacao({
-      temRascunhoVigente: !!rascunhoParaPublicar,
+      temRascunhoVigente: !!draftToPublish,
       formularioValido: isValid,
       alteracoesNaoSalvas: dirty,
       provedor: form.provider,
@@ -577,7 +577,7 @@ export function AgentForm(props: Props) {
       case "numero_desconectado":
         return `${t("WhatsApp number isn't connected (status:")} ${motivo.estado}).`;
     }
-  }, [isEdit, props, isValid, dirty, credSt, form.provider, form.credential_id, channelSession, rascunhoParaPublicar, t]);
+  }, [isEdit, props, isValid, dirty, credSt, form.provider, form.credential_id, channelSession, draftToPublish, t]);
 
   // Handlers
 
@@ -592,21 +592,21 @@ export function AgentForm(props: Props) {
       if (isEdit) {
         // The same registry rule that the Server Action validates again
         // (_actions.ts, `agentMcpPatchSchema` — not the REST route's, which is …
-        const cadastro = agentMcpPatchSchema.safeParse(toCadastroPayload(form));
-        if (!cadastro.success) {
+        const registry = agentMcpPatchSchema.safeParse(toRegistryPayload(form));
+        if (!registry.success) {
           toast.error(t("Validation failed."));
           return;
         }
         const res = await saveAgentDraftAction(
           props.agent.id,
           toVersionPayload(form),
-          cadastro.data,
+          registry.data,
         );
         if (!res.ok) {
           // Name already used in the organization (#3952): the message goes in the name
           // FIELD, where the person looks and fixes it — a toast …
           if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-            setErroDoServidorNoNome(`${t(NOME_DE_AGENTE_EM_USO)} ${t(RASCUNHO_SALVO_NOME_NAO_MUDOU)}`);
+            setServerNameError(`${t(NOME_DE_AGENTE_EM_USO)} ${t(RASCUNHO_SALVO_NOME_NAO_MUDOU)}`);
             return;
           }
           toast.error(res.message ?? `${t("Error")}: ${res.error}`);
@@ -614,12 +614,12 @@ export function AgentForm(props: Props) {
         }
         // The screen now knows, without waiting for refresh, that the draft is
         // saved: Publish becomes enabled and Save becomes disabled immediately (#3951).
-        setSalvo({
+        setSaved({
           agentId: props.agent.id,
           versionId: res.data!.version_id,
           versionNumber: res.data!.version_number,
           formulario: form,
-          payload: payloadQueSeraGravado(form),
+          payload: payloadToBeSaved(form),
         });
         toast.success(`${t("Draft")} v${res.data!.version_number} ${t("saved.")}`);
         router.refresh();
@@ -639,7 +639,7 @@ export function AgentForm(props: Props) {
         if (!res.ok) {
           // Same handling as save: name rejection belongs in the field (#3952).
           if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-            setErroDoServidorNoNome(t(NOME_DE_AGENTE_EM_USO));
+            setServerNameError(t(NOME_DE_AGENTE_EM_USO));
             return;
           }
           toast.error(res.message ?? `${t("Error")}: ${res.error}`);
@@ -654,16 +654,16 @@ export function AgentForm(props: Props) {
   }
 
   async function handlePublish() {
-    if (!isEdit || !rascunhoParaPublicar) return;
-    const alvo = rascunhoParaPublicar;
+    if (!isEdit || !draftToPublish) return;
+    const target = draftToPublish;
     setPublishing(true);
     try {
-      const res = await publishAgentAction(props.agent.id, alvo.id);
+      const res = await publishAgentAction(props.agent.id, target.id);
       if (!res.ok) {
         toast.error(`${t("Failed to publish:")} ${res.error}`);
         return;
       }
-      toast.success(`v${alvo.version_number} ${t("published and active.")}`);
+      toast.success(`v${target.version_number} ${t("published and active.")}`);
       setConfirmOpen(false);
       router.refresh();
     } finally {
@@ -674,7 +674,7 @@ export function AgentForm(props: Props) {
   function handleReset() {
     // "Discard" returns to what is SAVED — immediately after saving and before
     // refresh, that is this session's draft, not the prop …
-    setForm(salvoDaqui?.formulario ?? baseline);
+    setForm(savedHere?.formulario ?? baseline);
   }
 
   const disabled = readOnly || saving || publishing;
@@ -694,18 +694,18 @@ export function AgentForm(props: Props) {
     if (pubN) {
       // The draft older than the published version cannot be opened or published — but disappears
       // without explanation unless named, leaving the author looking for work …
-      const obsoleta = props.draftObsoleto?.version_number;
+      const obsolete = props.draftObsoleto?.version_number;
       return (
         <Badge
           variant="default"
           title={
-            obsoleta
-              ? `${t("Draft v")}${obsoleta}${t(" is older than this version and was superseded by it — it stays in History.")}`
+            obsolete
+              ? `${t("Draft v")}${obsolete}${t(" is older than this version and was superseded by it — it stays in History.")}`
               : undefined
           }
         >
           {t("Published")} v{pubN}
-          {obsoleta ? ` ${t("(draft v")}${obsoleta}${t(" superseded)")}` : ""}
+          {obsolete ? ` ${t("(draft v")}${obsolete}${t(" superseded)")}` : ""}
         </Badge>
       );
     }
@@ -757,12 +757,12 @@ export function AgentForm(props: Props) {
                 variant="default"
                 onClick={() => setConfirmOpen(true)}
                 disabled={disabled || publishBlockReason !== null}
-                aria-describedby={publishBlockReason ? ID_DO_MOTIVO_DO_PUBLICAR : undefined}
+                aria-describedby={publishBlockReason ? PUBLISH_REASON_ID : undefined}
               >
                 {publishing
                   ? t("Publishing…")
-                  : rascunhoParaPublicar
-                    ? `${t("Publish v")}${rascunhoParaPublicar.version_number}`
+                  : draftToPublish
+                    ? `${t("Publish v")}${draftToPublish.version_number}`
                     : t("Publish")}
               </Button>
             </span>
@@ -781,8 +781,8 @@ export function AgentForm(props: Props) {
       */}
       {isEdit && publishBlockReason ? (
         <p
-          id={ID_DO_MOTIVO_DO_PUBLICAR}
-          data-testid={ID_DO_MOTIVO_DO_PUBLICAR}
+          id={PUBLISH_REASON_ID}
+          data-testid={PUBLISH_REASON_ID}
           role="status"
           aria-live="polite"
           className="-mt-2 text-xs text-muted-foreground"
@@ -810,28 +810,28 @@ export function AgentForm(props: Props) {
             // "Security" is our name;
             ["seguranca", t("Checks before sending")],
           ] as const
-        ).map(([id, rotulo]) => (
+        ).map(([id, label]) => (
           <button
             key={id}
             type="button"
             role="tab"
-            aria-selected={papel === id}
+            aria-selected={role === id}
             data-testid={`papel-${id}`}
-            onClick={() => setPapel(id)}
+            onClick={() => setRole(id)}
             className={
-              papel === id
+              role === id
                 ? "border-b-2 border-foreground px-3 py-2 text-sm font-medium"
                 : "border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
             }
           >
-            {t(rotulo)}
+            {t(label)}
           </button>
         ))}
       </div>
 
-      {papel === "seguranca" ? <PainelDeSeguranca /> : null}
+      {role === "seguranca" ? <PainelDeSeguranca /> : null}
 
-      {papel === "operacao" ? (
+      {role === "operacao" ? (
         <PainelDoOperador
           enabled={form.operator_enabled}
           onEnabledChange={(v) => patch({ operator_enabled: v })}
@@ -849,7 +849,7 @@ export function AgentForm(props: Props) {
       {/* Fica na aba de OPERAÇÃO e não na de conversa: é permissão de mexer em
           negócio, não de falar com cliente — a mesma separação que a spec 16
           impôs no resto da tela. */}
-      {papel === "operacao" ? (
+      {role === "operacao" ? (
         <>
           {/*
             O PACOTE LIGADO SEM FUNIL MARCADO (issue #4118, saída 3).
@@ -879,7 +879,7 @@ export function AgentForm(props: Props) {
             </p>
           ) : null}
           <FunisDoAgente
-            funis={funis}
+            funis={pipelines}
             cobertura={props.cobertura}
             value={form.pipeline_ids}
             onChange={(ids) => patch({ pipeline_ids: ids })}
@@ -889,7 +889,7 @@ export function AgentForm(props: Props) {
       ) : null}
 
       {/* Two-column grid */}
-      <div className={papel === "conversa" ? "grid grid-cols-1 gap-4 lg:grid-cols-2" : "hidden"}>
+      <div className={role === "conversa" ? "grid grid-cols-1 gap-4 lg:grid-cols-2" : "hidden"}>
         {/* COLUMN 1 */}
         <div className="space-y-4">
           {/* Identification */}
@@ -903,13 +903,13 @@ export function AgentForm(props: Props) {
                 onChange={(e) => {
                   // Typing is the response to the rejection: the name changed, so the
                   // "already exists" message no longer applies to the field value.
-                  if (erroDoServidorNoNome) setErroDoServidorNoNome(null);
+                  if (serverNameError) setServerNameError(null);
                   patch({ name: e.target.value });
                 }}
                 disabled={disabled}
                 maxLength={120}
-                aria-invalid={!!validation.name || !!erroDoServidorNoNome}
-                aria-describedby={erroDoServidorNoNome ? ID_DO_ERRO_DO_NOME : undefined}
+                aria-invalid={!!validation.name || !!serverNameError}
+                aria-describedby={serverNameError ? NAME_ERROR_ID : undefined}
               />
               {validation.name ? (
                 <p className="text-xs text-destructive">{validation.name}</p>
@@ -920,14 +920,14 @@ export function AgentForm(props: Props) {
                 depois de um envio: quem usa leitor de tela precisa ouvi-la sem
                 procurar na página.
               */}
-              {erroDoServidorNoNome ? (
+              {serverNameError ? (
                 <p
-                  id={ID_DO_ERRO_DO_NOME}
+                  id={NAME_ERROR_ID}
                   data-testid="erro-do-nome"
                   role="alert"
                   className="text-xs text-destructive"
                 >
-                  {erroDoServidorNoNome}
+                  {serverNameError}
                 </p>
               ) : null}
             </div>
@@ -995,7 +995,7 @@ export function AgentForm(props: Props) {
                   */}
                   {PROVEDORES.filter(
                     (p) =>
-                      (props.provedoresOferecidos ?? SEM_A_ASSINATURA).includes(p.id) ||
+                      (props.provedoresOferecidos ?? WITHOUT_SUBSCRIPTION).includes(p.id) ||
                       p.id === form.provider,
                   ).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
@@ -1087,7 +1087,7 @@ export function AgentForm(props: Props) {
                   ) : null}
                 </SelectContent>
               </Select>
-              <AvisoDoModoDeTeste aviso={avisoDoCanal} podeConfigurar={!readOnly} />
+              <AvisoDoModoDeTeste aviso={channelNotice} podeConfigurar={!readOnly} />
               {/*
                 NÃO é erro: é o estado normal de quem ainda não pareou o aparelho.
                 Antes, esta linha era vermelha e vinha de `validation`, que também
@@ -1446,7 +1446,7 @@ export function AgentForm(props: Props) {
           <SkillsDoAgente
             skills={skills}
             value={form.skill_names}
-            onChange={(nomes) => patch({ skill_names: nomes })}
+            onChange={(names) => patch({ skill_names: names })}
             disabled={disabled}
           />
 
@@ -1661,8 +1661,8 @@ export function AgentForm(props: Props) {
             */}
             <EscolhaQuandoHaCompromisso
               escolha={lerEscolhaNoEnvio(form.followup)}
-              onChange={(quando_ha_compromisso: EscolhaNoEnvio) =>
-                patch({ followup: { ...form.followup, quando_ha_compromisso } })
+              onChange={(when_appointment_exists: EscolhaNoEnvio) =>
+                patch({ followup: { ...form.followup, quando_ha_compromisso: when_appointment_exists } })
               }
               disabled={disabled || !form.followup.enabled}
             />
@@ -1723,7 +1723,7 @@ export function AgentForm(props: Props) {
       </div>
 
       {chegada && (
-        <RolagemDeChegada {...chegada} esperando={catalogoChegando} aoTerminar={terminarChegada} />
+        <RolagemDeChegada {...chegada} esperando={catalogLoading} aoTerminar={finishArrival} />
       )}
 
       {/* Publish dialog */}

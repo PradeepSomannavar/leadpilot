@@ -27,17 +27,17 @@ interface Props {
  * Radix does not accept `value=""` on a `SelectItem`, and "" is exactly the
  * "no custom voice" state. The sentinel is for the SCREEN only:
  */
-const HERDA = "__herda__";
+const INHERIT = "__herda__";
 
 /** "This agent's voice" card on the AGENT screen (issue #4228). */
-export function VozDoAgente({ agentId, inicial, disabled }: Props) {
+export function VozDoAgente({ agentId, inicial: initialValue, disabled }: Props) {
   const t = useT();
-  const doAgente = typeof inicial === "string" ? inicial.trim() : "";
-  const [vozDoAgente, setVozDoAgente] = useState(doAgente);
-  const [vozDaOrg, setVozDaOrg] = useState("");
-  const [vozes, setVozes] = useState<string[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [salvando, setSalvando] = useState(false);
+  const initialAgentVoice = typeof initialValue === "string" ? initialValue.trim() : "";
+  const [agentVoice, setAgentVoice] = useState(initialAgentVoice);
+  const [orgVoice, setOrgVoice] = useState("");
+  const [voices, setVoices] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     // A resposta pode chegar depois que a tela saiu: sem esta guarda, o setState
@@ -49,13 +49,13 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
           data: { voiceId: string | null; vozesDisponiveis: string[] };
         }>("/api/v1/ai/voz");
         if (!vivo) return;
-        setVozDaOrg(res.data.voiceId ?? "");
-        setVozes(res.data.vozesDisponiveis ?? []);
+        setOrgVoice(res.data.voiceId ?? "");
+        setVoices(res.data.vozesDisponiveis ?? []);
       } catch (err) {
 // An incomplete response does not break the rest of the editor: without a list, the card is hidden.
         if (vivo) showApiError(err);
       } finally {
-        if (vivo) setCarregando(false);
+        if (vivo) setLoading(false);
       }
     })();
     return () => {
@@ -63,34 +63,34 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
     };
   }, []);
 
-  async function escolher(valor: string) {
-    const anterior = vozDoAgente;
-    const nova = valor === HERDA ? "" : valor;
-    setVozDoAgente(nova);
-    setSalvando(true);
+  async function choose(value: string) {
+    const previous = agentVoice;
+    const newVoice = value === INHERIT ? "" : value;
+    setAgentVoice(newVoice);
+    setSaving(true);
     try {
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
-        config: { voz_voice_id: nova === "" ? null : nova },
+        config: { voz_voice_id: newVoice === "" ? null : newVoice },
       });
       toast.success(
-        nova === ""
+        newVoice === ""
           ? t("This agent's voice: now uses the organization's voice.")
-          : `${t("This agent's voice saved:")} ${nova}`,
+          : `${t("This agent's voice saved:")} ${newVoice}`,
       );
     } catch (err) {
-      setVozDoAgente(anterior);
+      setAgentVoice(previous);
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
-  if (carregando || vozes.length === 0) return null;
+  if (loading || voices.length === 0) return null;
 
 // The saved voice is included in the list even if it is no longer in the credential
   // (voz apagada no ElevenLabs):
-  const opcoes = [...new Set([...(vozDaOrg ? [vozDaOrg] : []), ...(vozDoAgente ? [vozDoAgente] : []), ...vozes])];
-  const contrato = vozDaOrg === "" ? t("Organization voice") : `${t("Organization voice")} (${vozDaOrg})`;
+  const options = [...new Set([...(orgVoice ? [orgVoice] : []), ...(agentVoice ? [agentVoice] : []), ...voices])];
+  const contrato = orgVoice === "" ? t("Organization voice") : `${t("Organization voice")} (${orgVoice})`;
 
   return (
     <Card className="space-y-3 p-4">
@@ -105,16 +105,16 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
       <div className="min-w-64 space-y-1">
         <Label htmlFor="voz_voice_id">{t("Which voice this agent uses")}</Label>
         <Select
-          value={vozDoAgente === "" ? HERDA : vozDoAgente}
-          onValueChange={(v) => void escolher(v)}
-          disabled={disabled || salvando}
+          value={agentVoice === "" ? INHERIT : agentVoice}
+          onValueChange={(v) => void choose(v)}
+          disabled={disabled || saving}
         >
           <SelectTrigger id="voz_voice_id" data-testid="voz-do-agente">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={HERDA}>{contrato}</SelectItem>
-            {opcoes.map((id) => (
+            <SelectItem value={INHERIT}>{contrato}</SelectItem>
+            {options.map((id) => (
               <SelectItem key={id} value={id}>
                 {id}
               </SelectItem>

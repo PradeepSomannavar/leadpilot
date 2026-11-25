@@ -99,36 +99,36 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
     );
   }
 
-  const { janela_em_dias, resumo, capacidades, versao_lida } = query.data;
+  const { janela_em_dias: window_in_days, resumo: summary, capacidades: capabilities, versao_lida: version_read } = query.data;
 
   return (
     <div className="flex flex-col gap-4" data-testid="uso-das-capacidades">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <p className="text-sm">
-            <strong data-testid="uso-total">{resumo.usos}</strong>{" "}
-            {t(resumo.usos === 1 ? "uso" : "usos")} {t("in the last")} {janela_em_dias} {t("days")}
-            {resumo.falhas > 0 ? (
+            <strong data-testid="uso-total">{summary.usos}</strong>{" "}
+            {t(summary.usos === 1 ? "uso" : "usos")} {t("in the last")} {window_in_days} {t("days")}
+            {summary.falhas > 0 ? (
               <>
                 {" · "}
                 <strong className="text-destructive" data-testid="uso-falhas">
-                  {resumo.falhas}
+                  {summary.falhas}
                 </strong>{" "}
-                {t(resumo.falhas === 1 ? "falha" : "falhas")}
+                {t(summary.falhas === 1 ? "falha" : "falhas")}
               </>
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {resumo.precisam_de_atencao > 0
-              ? `${resumo.precisam_de_atencao} ${t(
-                  resumo.precisam_de_atencao === 1
+            {summary.precisam_de_atencao > 0
+              ? `${summary.precisam_de_atencao} ${t(
+                  summary.precisam_de_atencao === 1
                     ? "capability needs a decision from you"
                     : "capabilities need a decision from you",
                 )}.`
               : t("Nothing needs a decision right now.")}
-            {versao_lida
+            {version_read
               ? `${t(" What's on comes from version")} ${t(
-                  NOME_DA_VERSAO[versao_lida.status] ?? versao_lida.status,
+                  NOME_DA_VERSAO[version_read.status] ?? version_read.status,
                 )}.`
               : null}
           </p>
@@ -143,7 +143,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
         </Button>
       </div>
 
-      {capacidades.length === 0 ? (
+      {capabilities.length === 0 ? (
         <p
           data-testid="uso-vazio"
           className="rounded-md border border-border/60 p-4 text-sm text-muted-foreground"
@@ -154,7 +154,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
         </p>
       ) : (
         <ul className="grid gap-2">
-          {capacidades.map((c) => (
+          {capabilities.map((c) => (
             <li
               key={c.name}
               data-testid={`uso-${c.name}`}

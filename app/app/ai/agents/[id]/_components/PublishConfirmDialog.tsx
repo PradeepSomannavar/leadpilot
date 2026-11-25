@@ -25,14 +25,14 @@ interface Props {
   isPending: boolean;
 }
 
-function diffArr(prev: string[], next: string[]) {
+function diffArray(prev: string[], next: string[]) {
   const added = next.filter((x) => !prev.includes(x));
   const removed = prev.filter((x) => !next.includes(x));
   return { added, removed };
 }
 
 /** `openai` → "OpenAI (GPT)". */
-function rotuloDoProvedor(id: string): string {
+function providerLabel(id: string): string {
   return PROVEDORES.find((p) => p.id === id)?.rotulo ?? id;
 }
 
@@ -45,7 +45,7 @@ export function PublishConfirmDialog({
   isPending,
 }: Props) {
   const t = useT();
-  const toolsDiff = diffArr(published?.tool_ids ?? [], draft.tool_ids);
+  const toolsDiff = diffArray(published?.tool_ids ?? [], draft.tool_ids);
   const promptDeltaChars =
     draft.system_prompt.length - (published?.system_prompt.length ?? 0);
   const modelChanged = !published || draft.model !== published.model;
@@ -77,8 +77,8 @@ export function PublishConfirmDialog({
             <p>
               <strong>{t("Company:")}</strong>{" "}
               {published
-                ? `${rotuloDoProvedor(published.provider)} → ${rotuloDoProvedor(draft.provider)}`
-                : rotuloDoProvedor(draft.provider)}
+                ? `${providerLabel(published.provider)} → ${providerLabel(draft.provider)}`
+                : providerLabel(draft.provider)}
             </p>
           ) : null}
           {modelChanged ? (

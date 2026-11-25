@@ -39,10 +39,10 @@ const CREDENTIAL_COLUMNS =
  * Providers whose key came with the INSTALLATION (`.env`), not from the
  * Credentials screen.
  */
-function provedoresDaInstalacao(): string[] {
+function installationProviders(): string[] {
   const a = lerAmbiente();
   return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
+    .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
 }
 
@@ -80,7 +80,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   }
 
   // mcp_agent: busca versions + lookups.
-  const [versionsRes, credentialsRes, channelSessions, routerMemberRes, funisRes, acervoRes] =
+  const [versionsRes, credentialsRes, channelSessions, routerMemberRes, pipelineResult, acervoRes] =
     await Promise.all([
       supabase
         .from("ai_agent_versions")
@@ -119,23 +119,23 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     ]);
 
   const versions = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
-  const funis = (funisRes.data ?? []) as unknown as FunilDaResposta[];
+  const pipelines = (pipelineResult.data ?? []) as unknown as FunilDaResposta[];
   const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
 
   // Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4).
-  const { data: etapasRes } = await supabase
+  const { data: stageResult } = await supabase
     .from("crm_stages")
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_archived", false);
-  const etapasPorFunil = new Map<string, EtapaDoMapa[]>();
-  for (const e of (etapasRes ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
-    etapasPorFunil.set(e.pipeline_id, [...(etapasPorFunil.get(e.pipeline_id) ?? []), e]);
+  const stagesByPipeline = new Map<string, EtapaDoMapa[]>();
+  for (const e of (stageResult ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
+    stagesByPipeline.set(e.pipeline_id, [...(stagesByPipeline.get(e.pipeline_id) ?? []), e]);
   }
-  const cobertura: CoberturaPorFunil = {};
-  for (const f of funis) {
-    const c = coberturaDoFunil(etapasPorFunil.get(f.id) ?? []);
-    cobertura[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
+  const coverage: CoberturaPorFunil = {};
+  for (const f of pipelines) {
+    const c = coberturaDoFunil(stagesByPipeline.get(f.id) ?? []);
+    coverage[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
   }
   const credentials = (credentialsRes.data ?? []) as CredentialRow[];
   const routerMemberRow = routerMemberRes.data as {
@@ -167,19 +167,19 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
 
   // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
   // `is_active = true`, so a checked, archived ID did not return to the screen:
-  const idsMarcadosForaDaLista = (base?.knowledge_source_ids ?? []).filter(
+  const checkedIdsOutsideList = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),
   );
-  const arquivadosMarcadosRes = idsMarcadosForaDaLista.length
+  const checkedArchivedResult = checkedIdsOutsideList.length
     ? await supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
         .eq("organization_id", activeOrg.orgId)
-        .in("id", idsMarcadosForaDaLista)
+        .in("id", checkedIdsOutsideList)
     : null;
-  const materiaisArquivadosMarcados = (arquivadosMarcadosRes?.data ??
+  const checkedArchivedMaterials = (checkedArchivedResult?.data ??
     []) as unknown as MaterialDoAcervo[];
-  const materiais = [...materiaisVivos, ...materiaisArquivadosMarcados];
+  const materiais = [...materiaisVivos, ...checkedArchivedMaterials];
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -201,11 +201,11 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         draftObsoleto={draftObsoleto}
         versions={versions}
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
+        provedoresDaInstalacao={installationProviders()}
         provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
         channelSessions={channelSessions}
-        funis={funis}
-        cobertura={cobertura}
+        funis={pipelines}
+        cobertura={coverage}
         materiais={materiais}
         skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
         routerMembership={routerMembership}

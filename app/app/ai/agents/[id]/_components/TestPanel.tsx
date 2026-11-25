@@ -91,42 +91,42 @@ interface TurnoDoTeste {
  * Limits shared by the panel and route (#4424). The test history
  * lives only in this screen's state:
  */
-const LIMITE_DE_MENSAGENS_DO_HISTORICO = 30;
-const LIMITE_DE_CARACTERES_DO_HISTORICO = 20_000;
-const LIMITE_DE_CARACTERES_POR_MENSAGEM = 4000;
+const HISTORY_MESSAGE_LIMIT = 30;
+const HISTORY_CHARACTER_LIMIT = 20_000;
+const MESSAGE_CHARACTER_LIMIT = 4000;
 
 /**
  * A conversa do teste no formato que a rota aceita: cada turno vira a mensagem
  * do cliente e a resposta da IA (quando houve).
  */
 export function historicoDaConversa(
-  turnos: TurnoDoTeste[],
+  turns: TurnoDoTeste[],
 ): Array<{ direction: "inbound" | "outbound"; body: string }> {
-  const todas: Array<{ direction: "inbound" | "outbound"; body: string }> = [];
-  for (const turno of turnos) {
-    todas.push({
+  const allItems: Array<{ direction: "inbound" | "outbound"; body: string }> = [];
+  for (const turno of turns) {
+    allItems.push({
       direction: "inbound",
 // The per-message limit matches `sample_message`; an overly long response
 // is truncated instead of causing the next turn to be rejected.
-      body: turno.pergunta.slice(0, LIMITE_DE_CARACTERES_POR_MENSAGEM),
+      body: turno.pergunta.slice(0, MESSAGE_CHARACTER_LIMIT),
     });
-    const resposta = turno.resultado.final_text?.trim();
-    if (resposta) {
-      todas.push({
+    const response = turno.resultado.final_text?.trim();
+    if (response) {
+      allItems.push({
         direction: "outbound",
-        body: resposta.slice(0, LIMITE_DE_CARACTERES_POR_MENSAGEM),
+        body: response.slice(0, MESSAGE_CHARACTER_LIMIT),
       });
     }
   }
   const recortadas: Array<{ direction: "inbound" | "outbound"; body: string }> = [];
-  let caracteres = 0;
-  for (let i = todas.length - 1; i >= 0; i -= 1) {
-    const mensagem = todas[i];
-    if (!mensagem) continue;
-    if (recortadas.length >= LIMITE_DE_MENSAGENS_DO_HISTORICO) break;
-    if (caracteres + mensagem.body.length > LIMITE_DE_CARACTERES_DO_HISTORICO) break;
-    recortadas.unshift(mensagem);
-    caracteres += mensagem.body.length;
+  let characters = 0;
+  for (let i = allItems.length - 1; i >= 0; i -= 1) {
+    const message = allItems[i];
+    if (!message) continue;
+    if (recortadas.length >= HISTORY_MESSAGE_LIMIT) break;
+    if (characters + message.body.length > HISTORY_CHARACTER_LIMIT) break;
+    recortadas.unshift(message);
+    characters += message.body.length;
   }
   return recortadas;
 }
@@ -135,7 +135,7 @@ export function historicoDaConversa(
  * What the checks said about the response — and what they COULD NOT
  * say.
  */
-function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
+function Checks({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
   const t = useT();
   return (
     <div className="space-y-2" data-testid="teste-verificacoes">
@@ -186,7 +186,7 @@ function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]
 
 export function TestPanel({ agent, draft, published, readOnly, channelSessions }: Props) {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const examplePhone = useTelefoneExemplo();
   const target = draft ?? published;
   const qc = useQueryClient();
 
@@ -197,22 +197,22 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   const [contactTags, setContactTags] = React.useState("");
   const [pending, setPending] = React.useState(false);
   /** A CONVERSA do teste (#4424). Cada disparo acrescenta um turno; */
-  const [turnos, setTurnos] = React.useState<TurnoDoTeste[]>([]);
-  const result = turnos.length > 0 ? turnos[turnos.length - 1]!.resultado : null;
+  const [turns, setTurns] = React.useState<TurnoDoTeste[]>([]);
+  const result = turns.length > 0 ? turns[turns.length - 1]!.resultado : null;
 
   /**
    * Is this version's number in test mode? The tab test does NOT go through the
    * channel (it is a dry run), so it responded normally to a number that …
    */
-  const canalDaVersao =
+  const versionChannel =
     channelSessions?.find((c) => c.id === target?.channel_session_id) ?? null;
-  const acessoDoCanal = canalDaVersao?.acessoDaAi ?? null;
-  const lerNumeros =
-    !readOnly && canalEmModoDeTeste(acessoDoCanal) && (acessoDoCanal?.testNumbersCount ?? 0) > 0;
-  const listaAutorizada = useAcessoDaAiDoCanal(canalDaVersao?.id, lerNumeros);
-  const avisoDoNumero = decidirAvisoDoModoDeTeste({
-    acesso: acessoDoCanal,
-    numerosDeTeste: listaAutorizada.acesso?.test_phone_numbers ?? null,
+  const channelAccess = versionChannel?.acessoDaAi ?? null;
+  const readNumbers =
+    !readOnly && canalEmModoDeTeste(channelAccess) && (channelAccess?.testNumbersCount ?? 0) > 0;
+  const allowlist = useAcessoDaAiDoCanal(versionChannel?.id, readNumbers);
+  const numberNotice = decidirAvisoDoModoDeTeste({
+    acesso: channelAccess,
+    numerosDeTeste: allowlist.acesso?.test_phone_numbers ?? null,
     numeroEmTeste: contactPhone,
   });
 
@@ -235,13 +235,13 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       return;
     }
     if (!target) return;
-    const pergunta = message.trim();
+    const prompt = message.trim();
     setPending(true);
     try {
-      const body: Record<string, unknown> = { sample_message: pergunta };
+      const body: Record<string, unknown> = { sample_message: prompt };
 // #4424 — the new turn travels with the previous ones. Without this, the AI evaluated
 // each message on its own:
-      const history = historicoDaConversa(turnos);
+      const history = historicoDaConversa(turns);
       if (history.length > 0) body.history = history;
       if (contactName.trim() || contactPhone.trim()) {
         body.sample_contact = {
@@ -249,18 +249,18 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
           ...(contactPhone.trim() ? { phone: contactPhone.trim() } : {}),
         };
       }
-      const etiquetasSimuladas = contactTags
+      const simulatedLabels = contactTags
         .split(",")
         .map((tag) => tag.trim())
         .filter((tag) => tag !== "");
-      if (etiquetasSimuladas.length) body.sample_tags = etiquetasSimuladas;
+      if (simulatedLabels.length) body.sample_tags = simulatedLabels;
       const res = await apiClient.post<TestResponse>(
         `/api/v1/ai/agents/${agent.id}/versions/${target.id}/test`,
         body,
 // ⚠️ The client's default is 10s, and an agent turn does NOT fit within it:
         { timeoutMs: 120_000 },
       );
-      setTurnos((anteriores) => [...anteriores, { pergunta, resultado: res.data }]);
+      setTurns((previousTurns) => [...previousTurns, { pergunta: prompt, resultado: res.data }]);
       setMessage("");
       qc.invalidateQueries({ queryKey: agentRunsKey(agent.id) });
       toast.success(t("Test run."));
@@ -277,7 +277,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
 
 /** Restart: clears the conversation draft and panel. The next turn reaches the engine automatically. */
   function handleRestart() {
-    setTurnos([]);
+    setTurns([]);
     setMessage("");
   }
 
@@ -334,7 +334,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
               id="test-phone"
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
-              placeholder={telefoneExemplo}
+              placeholder={examplePhone}
               disabled={pending || readOnly}
             />
           </div>
@@ -356,13 +356,13 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
           </p>
         </div>
 
-        <AvisoDoModoDeTeste aviso={avisoDoNumero} podeConfigurar={!readOnly} notaDoSandbox />
+        <AvisoDoModoDeTeste aviso={numberNotice} podeConfigurar={!readOnly} notaDoSandbox />
 
         <div className="flex items-center gap-2">
           <Button onClick={handleRun} disabled={pending || readOnly}>
-            {pending ? t("Running…") : turnos.length > 0 ? t("Send message") : t("Run test")}
+            {pending ? t("Running…") : turns.length > 0 ? t("Send message") : t("Run test")}
           </Button>
-          {turnos.length > 0 ? (
+          {turns.length > 0 ? (
             <Button variant="outline" onClick={handleRestart} disabled={pending || readOnly}>
               {t("Restart conversation")}
             </Button>
@@ -375,9 +375,9 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {t("Conversation")}
           </p>
-          {turnos.length > 0 ? (
+          {turns.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {turnos.length} {turnos.length === 1 ? t("turn") : t("turns")}
+              {turns.length} {turns.length === 1 ? t("turn") : t("turns")}
             </p>
           ) : null}
         </div>
@@ -390,8 +390,8 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
           <p className="text-sm text-muted-foreground">{t("Running dry run…")}</p>
         ) : null}
 
-        {turnos.map((turno, indice) => (
-          <TurnoDoTesteCard key={indice} turno={turno} indice={indice + 1} />
+        {turns.map((turno, index) => (
+          <TurnoDoTesteCard key={index} turno={turno} indice={index + 1} />
         ))}
 
         {result ? (
@@ -451,7 +451,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
                     mesma frase do último turno só duplicava o aviso na tela. */}
               </div>
             ) : result.guardrails ? (
-              <Verificacoes g={result.guardrails} />
+              <Checks g={result.guardrails} />
             ) : null}
           </>
         ) : null}
@@ -461,43 +461,43 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
 }
 
 /** A turn in the test conversation (#4424). */
-function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: number }) {
+function TurnoDoTesteCard({ turno, indice: index }: { turno: TurnoDoTeste; indice: number }) {
   const t = useT();
-  const { resultado } = turno;
-  const resposta = resultado.final_text?.trim() ?? "";
-  const ferramentas = resultado.ferramentas ?? [];
-  const propostas = resultado.proposals ?? [];
+  const { resultado: result } = turno;
+  const response = result.final_text?.trim() ?? "";
+  const tools = result.ferramentas ?? [];
+  const proposals = result.proposals ?? [];
   /**
    * Guardrail vetoes in this turn (#4592). This is the only place where the
    * blocked text appears with the guardrail CODE:
    */
-  const impedimentos = resultado.impediments ?? [];
+  const impedimentos = result.impediments ?? [];
   return (
     <div
-      data-testid={`teste-turno-${indice}`}
+      data-testid={`teste-turno-${index}`}
       className="space-y-2 rounded-md border border-border/60 bg-background p-3"
     >
       <div>
         <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-          {t("Client")} · {t("turn")} {indice}
+          {t("Client")} · {t("turn")} {index}
         </p>
         <p className="text-sm whitespace-pre-wrap">{turno.pergunta}</p>
       </div>
       <div>
         <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-          {t("Agent")} · {t("turn")} {indice}
+          {t("Agent")} · {t("turn")} {index}
         </p>
         <p className="text-sm whitespace-pre-wrap">
-          {resposta || t("The AI returned no text in this turn.")}
+          {response || t("The AI returned no text in this turn.")}
         </p>
       </div>
-      {ferramentas.length > 0 ? (
+      {tools.length > 0 ? (
         <div className="space-y-1">
           <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
             {t("Tools used")}
           </p>
           <ul className="flex flex-wrap gap-1">
-            {ferramentas.map((f, i) => (
+            {tools.map((f, i) => (
               <li key={`${f.nome}-${i}`}>
                 <Badge
                   variant={f.estado === "ok" ? "outline" : "destructive"}
@@ -512,13 +512,13 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
           </ul>
         </div>
       ) : null}
-      {propostas.length > 0 ? (
+      {proposals.length > 0 ? (
         <div className="space-y-1">
           <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
             {t("Proposed actions (not executed)")}
           </p>
           <ul className="flex flex-wrap gap-1">
-            {propostas.map((p, i) => (
+            {proposals.map((p, i) => (
               <li key={`${p.tool}-${i}`}>
                 <Badge variant="secondary" className="font-mono text-xs">
                   {p.tool}
@@ -530,7 +530,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
       ) : null}
       {impedimentos.length > 0 ? (
         <div
-          data-testid={`teste-vetos-${indice}`}
+          data-testid={`teste-vetos-${index}`}
           className="space-y-1 rounded-md border border-destructive/50 bg-destructive/5 p-2 text-xs"
         >
           <p className="font-medium text-destructive">{t("Blocked by the safeguard before sending")}</p>
@@ -552,9 +552,9 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">{t("Turn details")}</summary>
         <div className="mt-2 space-y-2">
-          {ferramentas.some((f) => f.erro) ? (
+          {tools.some((f) => f.erro) ? (
             <ul className="space-y-1">
-              {ferramentas.map((f, i) =>
+              {tools.map((f, i) =>
                 f.erro ? (
                   <li key={`erro-${i}`} className="font-mono text-destructive">
                     {f.nome}: {f.erro}
@@ -564,7 +564,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
             </ul>
           ) : null}
           <RunTrace
-            toolCalls={resultado.tool_calls}
+            toolCalls={result.tool_calls}
             finalText={null}
             emptyMessage={t("No proposed actions in this turn.")}
           />

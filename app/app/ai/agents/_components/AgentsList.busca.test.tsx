@@ -3,18 +3,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentRow } from "@/hooks/ai/useAgent";
 
-const estado = vi.hoisted(() => ({ agentes: [] as AgentRow[] }));
+const status = vi.hoisted(() => ({ agentes: [] as AgentRow[] }));
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 // The actions menu is separate (and calls server actions); list search does not go through it.
 vi.mock("./AgentRowMenu", () => ({ AgentRowMenu: () => null }));
 vi.mock("@/hooks/ai/useAgents", () => ({
-  useAgentsList: () => ({ data: estado.agentes, isLoading: false }),
+  useAgentsList: () => ({ data: status.agentes, isLoading: false }),
 }));
 
 import { AgentsList } from "./AgentsList";
 
-function agente(id: string, name: string): AgentRow {
+function agent(id: string, name: string): AgentRow {
   return {
     id,
     organization_id: "00000000-0000-4000-8000-000000000002",
@@ -34,40 +34,40 @@ function agente(id: string, name: string): AgentRow {
   };
 }
 
-function montar(agentes: AgentRow[]) {
-  estado.agentes = agentes;
-  render(<AgentsList initialData={agentes} canWrite={false} />);
+function renderList(agents: AgentRow[]) {
+  status.agentes = agents;
+  render(<AgentsList initialData={agents} canWrite={false} />);
   return screen.getByRole("textbox", { name: "Search agents" });
 }
 
-function digitar(campo: HTMLElement, termo: string) {
-  fireEvent.change(campo, { target: { value: termo } });
+function type(field: HTMLElement, term: string) {
+  fireEvent.change(field, { target: { value: term } });
 }
 
 afterEach(cleanup);
 
 describe('Agentes: "pos-venda" acha o agente "Pós-venda"', () => {
-  const LISTA = [
-    agente("a1", "Atendimento Pós-venda"),
-    agente("a2", "Pós Venda"),
-    agente("a3", "Suporte técnico"),
+  const LIST = [
+    agent("a1", "Atendimento Pós-venda"),
+    agent("a2", "Pós Venda"),
+    agent("a3", "Suporte técnico"),
   ];
 
   it("sem acento e em maiúsculas, o agente acentuado continua na lista", () => {
-    const campo = montar(LISTA);
+    const field = renderList(LIST);
 
-    digitar(campo, "pos-venda");
+    type(field, "pos-venda");
     expect(screen.getByText("Atendimento Pós-venda")).toBeTruthy();
     expect(screen.queryByText("Suporte técnico")).toBeNull();
 
-    digitar(campo, "PÓS VENDA");
+    type(field, "PÓS VENDA");
     expect(screen.getByText("Pós Venda")).toBeTruthy();
     expect(screen.queryByText("Atendimento Pós-venda")).toBeNull();
   });
 
   it("termo que não existe continua devolvendo a lista vazia", () => {
-    const campo = montar(LISTA);
-    digitar(campo, "financeiro");
+    const field = renderList(LIST);
+    type(field, "financeiro");
     expect(screen.queryByText("Atendimento Pós-venda")).toBeNull();
     expect(screen.getByText("No agent matches the current filters.")).toBeTruthy();
   });

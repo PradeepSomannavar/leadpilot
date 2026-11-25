@@ -13,8 +13,8 @@ import type { AvisoDoModoDeTeste as Aviso } from "@/lib/ai/elegibilidade/aviso-d
 export const DESTINO_DO_ACESSO_DA_IA = "/app/connections";
 
 export function AvisoDoModoDeTeste({
-  aviso,
-  podeConfigurar,
+  aviso: notice,
+  podeConfigurar: canConfigure,
   notaDoSandbox = false,
 }: {
   aviso: Aviso;
@@ -24,16 +24,16 @@ export function AvisoDoModoDeTeste({
   notaDoSandbox?: boolean;
 }) {
   const t = useT();
-  if (aviso.tipo === "nenhum") return null;
+  if (notice.tipo === "nenhum") return null;
 
   const motivo =
-    aviso.tipo === "lista_vazia"
+    notice.tipo === "lista_vazia"
       ? t(
           "No number authorized on this channel: the AI doesn't answer anyone. Add the number of whoever will test so it receives the automatic replies.",
         )
       : t(
           "The number {numero} isn't on this channel's test list: the AI doesn't answer it. Add it to receive the automatic replies.",
-        ).replace("{numero}", () => aviso.numero);
+        ).replace("{numero}", () => notice.numero);
 
   return (
     <div
@@ -52,7 +52,7 @@ export function AvisoDoModoDeTeste({
             {t("The test here doesn't go through the channel: on real WhatsApp, the AI wouldn't answer this number.")}
           </p>
         ) : null}
-        {podeConfigurar ? (
+        {canConfigure ? (
           <p>
             <Link
               href={DESTINO_DO_ACESSO_DA_IA}
