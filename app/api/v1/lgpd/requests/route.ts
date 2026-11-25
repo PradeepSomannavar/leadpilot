@@ -24,8 +24,8 @@ const querySchema = z.object({
 });
 
 /**
- * O BALDE DE SLA da linha é `computeSlaBucket`, de `lib/lgpd/balde-de-sla.ts` —
- * função pura, testada em `tests/unit/lgpd-prazo-e-dia-civil.test.ts`.
+ * The row's SLA BUCKET comes from `computeSlaBucket` in `lib/lgpd/balde-de-sla.ts` —
+ * a pure function tested in `tests/unit/lgpd-prazo-e-dia-civil.test.ts`.
  */
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -89,8 +89,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("internal_error", dbErr.message, 500, { requestId });
   }
 
-  // Balde por linha. A régua mora em `lib/lgpd/balde-de-sla.ts` porque é
-  // aritmética de DIA CIVIL (`due_at` guarda um dia, não um instante) e …
+  // Compute a bucket per row. The rule lives in `lib/lgpd/balde-de-sla.ts` because
+  // it uses CALENDAR-DAY arithmetic (`due_at` stores a day, not an instant) and …
   const enriched = (rows ?? []).map((r) => ({
     ...r,
     sla_bucket: computeSlaBucket(r.due_at, r.received_at),

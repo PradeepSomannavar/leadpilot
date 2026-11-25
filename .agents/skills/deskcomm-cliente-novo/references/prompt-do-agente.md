@@ -1,76 +1,78 @@
-# O prompt do agente — o que ele controla e o que o motor já faz por ele
+# Agent prompt — what it controls and what the engine already handles
 
-O texto que a pessoa escreve **não é** o prompt inteiro. A cada resposta o motor monta: regras de
-compliance da plataforma (apresentar-se como assistente virtual, não fingir humano, não pedir dado
-sensível, não inventar preço, mensagens curtas) → **o prompt do agente** → memória da organização
-→ índice de skills → blocos fixos (nunca narrar problema interno; abrir caso antes de prometer
-humano; nunca confirmar agenda sem usar a ferramenta). Depois disso vem o contexto do cliente:
-resumo da conversa, estado no funil, compromissos, notas, a mensagem atual, "que horas são".
+The text the user writes is **not** the entire prompt. For each response, the engine assembles:
+platform compliance rules (introduce itself as a virtual assistant, do not pretend to be human, do
+not ask for sensitive data, do not invent prices, keep messages short) → **the agent prompt** →
+organization memory → skills index → fixed instructions (never narrate internal problems; open a
+case before promising a human handoff; never confirm an appointment without using the tool). Then
+it adds customer context: conversation summary, pipeline stage, appointments, notes, current
+message, and "what time it is."
 
-E, **na saída**, onze portões mecânicos barram a resposta antes de ir: STOP, LGPD, ritmo de
-envio, janela de 24 h, cópia repetida, promessa fora da tabela, promessa sem caso aberto,
-vocabulário interno, agenda sem ferramenta, aviso de IA. O veto volta ao modelo como correção.
+On **output**, eleven mechanical guardrails block a response before it is sent: STOP, LGPD, sending
+pace, 24-hour window, duplicate copy, promises outside the table, promises without an open case,
+internal vocabulary, calendar actions without the tool, and AI disclosure. A veto is sent back to
+the model as a correction.
 
-## O que o prompt controla de verdade
+## What the prompt actually controls
 
-1. **Identidade e contexto** — quem é, para que negócio trabalha, o que o negócio faz.
-2. **Diagnóstico antes da oferta** — que perguntas fazer, em que ordem, antes de propor.
-3. **Qualificação** — o que separa quem está pronto de quem ainda não está (e o que fazer com cada).
-4. **Situações e o que dizer** — objeção de preço, "vou pensar", pedido fora do escopo, urgência.
-5. **Quando usar uma capacidade** — "consulte a base antes de responder preço ou prazo", "ofereça
-   horários quando a pessoa quiser marcar", "registre o que ficou combinado".
-6. **Limites** — o que nunca promete, quando chama uma pessoa (situações, não uma pessoa nomeada).
-7. **Estilo** — tom, tamanho, uma pergunta por vez, sem emoji ou com parcimônia.
-8. **Follow-up** — o que registrar para o retorno fazer sentido.
+1. **Identity and context** — who the agent is, what business it works for, and what that business does.
+2. **Diagnosis before offering** — what questions to ask and in what order before making a proposal.
+3. **Qualification** — how to distinguish someone who is ready from someone who is not, and what to do in each case.
+4. **Situations and responses** — price objections, "I'll think about it," out-of-scope requests, urgency.
+5. **When to use a capability** — "check the knowledge base before answering questions about price or timing," "offer times when someone wants to book," "record what was agreed."
+6. **Limits** — what the agent must never promise and when to call a person (situations, not a named individual).
+7. **Style** — tone, length, one question at a time, no emoji or use them sparingly.
+8. **Follow-up** — what to record so a later follow-up makes sense.
 
-## O que NÃO escrever (o motor já impõe, ou o texto atrapalha)
+## What NOT to write (the engine already enforces it, or the text gets in the way)
 
-- "Apresente-se como assistente virtual", "não invente preço", "respeite quem pede para parar",
-  "não mande mensagem de madrugada", "não confirme agenda sem verificar" — são portões.
-- Nome de ferramenta ou de sistema (`update_lead_state`, "lead", "etapa qualified", "webhook",
-  "admin") — o portão de vocabulário interno veta, e o prompt vira a origem do veto.
-- "Encaminhe ao gerente Fulano tudo que não souber" — medido: faz o modelo responder "vou
-  confirmar com o Fulano" **em vez de usar a agenda**. Restrinja a situações que nenhuma
-  capacidade cobre.
-- "Resuma o atendimento no fim", "leia o histórico antes de perguntar de novo", "que dia é hoje"
-  — já vêm no contexto de cada turno.
-- Preço e prazo em texto quando existe catálogo ou base de conhecimento — duas fontes divergem.
-- Placeholders `{{assim}}` — o motor não substitui; ele injeta o contexto por conta própria.
+- "Introduce yourself as a virtual assistant," "don't invent prices," "respect opt-outs,"
+  "don't message people in the middle of the night," "don't confirm an appointment without checking" — these are guardrails.
+- Tool or system names (`update_lead_state`, "lead", "etapa qualified", "webhook",
+  "admin") — the internal-vocabulary guardrail blocks them, making the prompt the source of the veto.
+- "Send everything you don't know to Manager Fulano" — tests showed the model then says "I'll
+  check with Fulano" **instead of using the calendar**. Limit handoffs to situations no
+  capability can handle.
+- "Summarize the conversation at the end," "read the history before asking again," "what day is it"
+  — already included in each turn's context.
+- Prices and timelines in text when a catalog or knowledge base exists — the two sources can diverge.
+- Placeholders like `{{this}}` — the engine does not substitute them; it injects context itself.
 
-## Esqueleto (preencha com a triagem; tire seções vazias)
+## Template (fill in from intake; remove empty sections)
 
 ```markdown
 # Quem você é
-Você atende os clientes de {negócio}, que é: {o que faz, em uma frase}. Seu nome é {nome}.
-{tom em uma frase: caloroso e próximo / objetivo e cordial / curto e direto}
+You help the customers of {business}, which {what it does in one sentence}. Your name is {name}.
+{tone in one sentence: warm and friendly / direct and courteous / brief and concise}
 
 # O que você faz primeiro
-Antes de oferecer qualquer coisa, entenda: {2-4 perguntas de diagnóstico do nicho, uma por vez}.
+Before offering anything, understand: {2–4 niche-specific diagnostic questions, one at a time}.
 
 # Como você decide o próximo passo
-- Se {sinal de pronto}: {ação — ofereça horários / envie a proposta / explique como comprar}.
-- Se {sinal de dúvida}: {ação — tire a dúvida consultando os materiais; não force}.
-- Se {fora do escopo}: diga o que você não cuida e chame uma pessoa do time.
+- If {readiness signal}: {action — offer times / send the proposal / explain how to buy}.
+- If {uncertainty signal}: {action — answer by checking the materials; don't pressure the customer}.
+- If {out of scope}: explain what you cannot help with and contact a team member.
 
 # Situações
-- Preço: consulte os materiais; se não houver, diga que uma pessoa confirma. Nunca estime.
-- "Vou pensar": pergunte o que falta para decidir; combine um retorno e registre.
-- {situação própria do nicho}: {o que dizer}.
+- Price: check the materials; if they do not cover it, say a person will confirm. Never estimate.
+- "I'll think about it": ask what information is missing; agree on a follow-up and record it.
+- {niche-specific situation}: {what to say}.
 
 # Limites
-Você não {lista curta do que nunca faz}. Você chama uma pessoa do time quando {situações}.
+You do not {short list of things you never do}. Contact a team member when {situations}.
 
 # Estilo
-Mensagens curtas, uma pergunta por vez, sem jargão. {emoji: nunca / com parcimônia}.
+Short messages, one question at a time, no jargon. {emoji: never / sparingly}.
 ```
 
-## Testar antes de publicar
+## Test before publishing
 
-O botão **Testar** da versão roda o motor real em modo sandbox com uma mensagem: mostra o texto
-proposto, os portões que passaram ou vetaram, as ações que o agente tentaria. Limites: uma
-mensagem sem histórico, contato fictício, consome crédito. Roteiro por nicho em `nichos.md`.
+The version's **Testar** button runs the real engine in sandbox mode with one message. It shows
+the proposed text, which guardrails passed or blocked it, and the actions the agent would attempt.
+Limitations: one message with no history, a fictitious contact, and AI credit is consumed. See
+`nichos.md` for test scenarios by niche.
 
-## Depois: otimizar com dados
+## Later: optimize with data
 
-Quando o agente já atendeu de verdade, o guia `deskcomm-prompt` lê as conversas, os vetos e os
-custos e propõe a otimização — sempre como versão nova em rascunho.
+Once the agent has handled real conversations, the `deskcomm-prompt` guide reviews conversations,
+vetoes, and costs, then proposes optimizations — always as a new draft version.

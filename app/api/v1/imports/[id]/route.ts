@@ -16,8 +16,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabledResponse = await seModuloB2bDesligado(requestId);
+  if (moduleDisabledResponse) return moduleDisabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "imports" });
   if (!authz.ok) return authz.response;
   const { id } = await params;

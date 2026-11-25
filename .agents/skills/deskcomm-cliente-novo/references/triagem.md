@@ -1,96 +1,96 @@
-# A triagem — o que perguntar, em que ordem, e por que o sistema precisa disso
+# Intake — what to ask, in what order, and why the system needs it
 
-Uma pergunta por vez. Cada bloco existe porque uma tela ou uma regra do produto exige a resposta;
-o "por quê" está ao lado para você explicar quando a pessoa hesitar. Registre tudo em
+Ask one question at a time. Each section exists because a screen or product rule requires the
+answer; the reason is provided so you can explain it if the person hesitates. Record everything in
 `pacote-<cliente>.md`.
 
-## 1. O negócio
+## 1. The business
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| Como o negócio se chama e o que ele faz, em uma frase? | vira a primeira linha do prompt ("Você atende os clientes de X, que é: …") e escolhe o pacote do nicho |
-| Razão social e cidade/fuso horário | a razão social nomeia o controlador nos documentos de LGPD; o fuso decide "que horas são" para o agente e a janela de envio |
-| Quem é o cliente típico e o que ele costuma pedir primeiro? | é o diagnóstico que o agente faz antes de oferecer |
+| What is the business called, and what does it do in one sentence? | Becomes the first line of the prompt ("Você atende os clientes de X, que é: …") and determines the niche package |
+| Legal name and city/time zone | The legal name identifies the controller in LGPD documents; the time zone determines "what time it is" for the agent and the sending window |
+| Who is the typical customer, and what do they usually ask for first? | This is the diagnosis the agent performs before making an offer |
 
-## 2. O canal
+## 2. The channel
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| Qual número de WhatsApp vai atender (já conectado?) | o agente exige um número com status WORKING para publicar |
-| Horário em que o agente responde (dias, início, fim) | fora da janela o turno é **adiado**, não perdido — mas a pessoa precisa saber que o cliente das 23h só recebe resposta de manhã |
-| Quantas mensagens por dia esse número aguenta? (número novo = aquecimento) | limite diário e aquecimento evitam bloqueio do WhatsApp |
+| Which WhatsApp number will handle conversations (is it already connected?) | The agent requires a number with WORKING status to be published |
+| When should the agent respond (days, start, end)? | Outside the window, the turn is **postponed**, not lost — but the person should know that a customer who writes at 11 p.m. receives a reply only in the morning |
+| How many messages per day can this number handle? (A new number needs warm-up.) | Daily limits and warm-up help prevent WhatsApp blocks |
 
-## 3. A IA
+## 3. AI
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| Qual provedor (OpenRouter, Anthropic, OpenAI, Google) e a chave | credencial precisa ser **validada** para publicar; Google só funciona como credencial da organização |
-| Tem chave da OpenAI para áudio e base de conhecimento? | sem ela o agente não ouve áudio nem consulta documentos — e não avisa |
-| Teto de gasto mensal com IA | o produto pausa o agente ao estourar; sem teto, não pausa |
+| Which provider (OpenRouter, Anthropic, OpenAI, Google) and key? | The credential must be **validated** to publish; Google only works as an organization credential |
+| Do you have an OpenAI key for audio and the knowledge base? | Without it, the agent cannot listen to audio or search documents — and the screen does not warn you |
+| Monthly AI spending limit | The product pauses the agent when the limit is reached; without a limit, it does not pause |
 
-## 4. O funil
+## 4. The pipeline
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| As etapas do pacote do nicho servem? Quer renomear alguma? | exatamente uma etapa "ganhou" e uma "perdeu"; 4 a 8 etapas |
-| Como vocês chamam o cliente, o negócio, o "ganhou" e o "perdeu"? (paciente/consulta marcada; interessado/fechou) | é o vocabulário que aparece na tela e que o agente usa para não falar "lead" com paciente |
-| Motivos de perda que valem registrar | vão para a lista de motivos e para a análise depois |
+| Do the niche package's stages work for you? Would you like to rename any? | There must be exactly one "won" and one "lost" stage; use 4 to 8 stages |
+| What do you call the customer, deal, "won," and "lost"? (patient/appointment booked; interested party/closed) | This is the language shown on screen and used by the agent so it does not call a patient a "lead" |
+| Which loss reasons are worth recording? | They are added to the list of reasons and used in later analysis |
 
-## 5. Os agentes
+## 5. Agents
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| Um agente só, ou papéis separados (recepção/vendas/suporte/pós-venda)? | mais de um agente no mesmo número exige roteador |
-| Como o agente se chama e em que tom fala (caloroso, objetivo, formal)? | tom é texto no prompt — não há botão |
-| O que ele **pode** fazer sozinho: agendar, mover no funil, mandar proposta, dar desconto até X? | capacidades e tabela de promessas |
-| O que ele **nunca** faz e quando chama uma pessoa (palavras-gatilho, situações) | palavras de passagem para humano + casos |
-| O que a pessoa do time precisa receber quando assume (resumo, o que já foi prometido) | o handoff entrega isso; o prompt pode pedir o que registrar |
+| One agent, or separate roles (reception/sales/support/after-sales)? | More than one agent on the same number requires a router |
+| What is the agent's name, and what tone does it use (warm, direct, formal)? | Tone is set in the prompt; there is no toggle |
+| What **can** it do on its own: schedule, move deals through the pipeline, send a proposal, offer a discount up to X? | Capabilities and promises table |
+| What should it **never** do, and when should it call a person (trigger words, situations)? | Human handoff keywords + cases |
+| What should the team member receive when taking over (summary, promises already made)? | The handoff provides this; the prompt can specify what to record |
 
-## 6. O roteador (só com 2+ agentes no mesmo número)
+## 6. Router (only with 2+ agents on the same number)
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| Que assuntos vão para cada agente? Três exemplos de frase de cliente por assunto | intenção = nome + descrição + exemplos; o classificador decide por eles |
-| Quem atende quando não dá para saber? | agente de fallback |
-| O cliente fica com o mesmo agente na conversa? | modo "grudado" (sticky) |
+| Which topics go to each agent? Give three example customer phrases per topic. | Intent = name + description + examples; the classifier uses them to decide |
+| Who handles a conversation when the right agent is unclear? | Fallback agent |
+| Does the customer stay with the same agent throughout the conversation? | "Sticky" mode |
 
-## 7. Os follow-ups
+## 7. Follow-ups
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| O que fazer quando o cliente some no meio (após quanto tempo, quantas vezes, com que mensagem)? | gatilho por silêncio + esperas + mensagens; no máximo o que o número aguenta |
-| Situações próprias do nicho: faltou à consulta, abandonou o pagamento, não respondeu o orçamento | gatilhos de no-show, mudança de etapa, caso aberto |
-| O que **para** o follow-up (respondeu, pediu humano, pediu para parar) | política de handoff e cancelamento por resposta |
+| What should happen when a customer goes quiet (after how long, how many times, and with what message)? | Silence trigger + waits + messages; never exceed the number's capacity |
+| Niche-specific situations: missed an appointment, abandoned payment, did not reply to a proposal | No-show, stage-change, and case-open triggers |
+| What **stops** a follow-up (reply, human request, opt-out)? | Handoff policy and cancel-on-reply setting |
 
-## 8. Conhecimento
+## 8. Knowledge
 
-| pergunta | por quê |
+| question | why |
 |---|---|
-| Perguntas que os clientes mais fazem e as respostas oficiais (10 a 30) | FAQ — a fonte mais barata e mais usada |
-| Documentos (PDF/MD/TXT até 20 MB cada): tabela de preços, políticas, catálogo, manual | fontes por documento; catálogo de loja vem da integração |
-| O que o agente **não** deve responder mesmo sabendo | limites no prompt + passagem para humano |
+| What questions do customers ask most often, and what are the official answers (10–30)? | FAQ — the cheapest and most-used source |
+| Documents (PDF/MD/TXT, up to 20 MB each): price table, policies, catalog, manual | One source per document; store catalogs come from the integration |
+| What should the agent **not** answer, even if it knows the answer? | Prompt limits + human handoff |
 
-## 9. Memória da organização (regras da casa)
+## 9. Organization memory (house rules)
 
-Fatos que valem para **todos** os agentes: "não abrimos domingo", "só atendemos maiores de 18",
-"parcelamos em até 6x sem juros", "o endereço é…". Curtos, um por linha.
+Facts that apply to **all** agents: "we're closed on Sundays," "we only serve people over 18,"
+"we offer up to 6 interest-free installments," "our address is…". Keep them short, one per line.
 
-## 10. Promessas e limites comerciais
+## 10. Commercial promises and limits
 
-Piso de preço, desconto máximo, parcelas máximas. O produto veta promessa fora da tabela — mas
-só se a tabela existir.
+Price floor, maximum discount, maximum number of installments. The product blocks promises outside
+the table — but only if the table exists.
 
-## 11. Automações e integrações
+## 11. Automations and integrations
 
-Formulário do site, anúncios (Meta), loja (Nuvemshop), agenda (Google): o que entra no funil e o que
-o agente faz quando entra.
+Website form, ads (Meta), store (Nuvemshop), calendar (Google): what enters the pipeline and what
+the agent does when it arrives.
 
-## 12. O time
+## 12. The team
 
-Quem atende quando a IA passa, com que e-mail e papel (atendente, gerente, admin); como as
-conversas se distribuem (manual ou rodízio).
+Who handles the conversation when AI hands it off, with which email and role (agent, manager,
+admin); how conversations are assigned (manually or by rotation).
 
-## O que você não pergunta
+## What not to ask
 
-Nada técnico (modelo exato, temperatura, tokens): você escolhe pelo pacote e explica em uma
-frase. Nada que esteja nos documentos que a pessoa entregou — leia antes de perguntar.
+Nothing technical (exact model, temperature, tokens): choose based on the package and explain in
+one sentence. Do not ask anything answered in the documents the person provided — read them first.

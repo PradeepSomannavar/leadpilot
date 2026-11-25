@@ -13,7 +13,7 @@ files `next/font/google` downloaded.
 | File | Family | Weights | Coverage | Source (fonts.gstatic.com) |
 |---|---|---|---|---|
 | `atkinson-hyperlegible-{400,700}-latin-latin-ext.woff2` | Atkinson Hyperlegible | 400, 700 | latin + latin-ext | `atkinsonhyperlegible/v12` |
-| `ibm-plex-mono-{400,500}-latin-latin-ext.woff2` | IBM Plex Mono | 400, 500 | latin + latin-ext | `ibmplexmono/v20` |
+| `ibm-plex-mono-{400,500}-latin-latin-ext.woff2` | IBM Plex Mono | 400, 500 | Latin + Latin Extended | `ibmplexmono/v20` |
 | `bricolage-grotesque-200-800-latin.woff2` | Bricolage Grotesque | variable 200–800 | latin | `bricolagegrotesque/v9` |
 | `plus-jakarta-sans-200-800-latin.woff2` | Plus Jakarta Sans | variable 200–800 | latin | `plusjakartasans/v12` |
 | `fraunces-100-900-latin.woff2` | Fraunces | variable 100–900 + `opsz`, `SOFT`, `WONK` | latin | `fraunces/v38` |

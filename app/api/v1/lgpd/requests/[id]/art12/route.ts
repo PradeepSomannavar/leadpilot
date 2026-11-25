@@ -29,10 +29,10 @@ const bodySchema = z.object({
   reason: z.string().trim().min(10).max(500),
 });
 
-/** Só pedido ABERTO recebe recusa/prorrogação: encerrado não tem o que prorrogar. */
-const STATUS_ABERTO = new Set(["received", "processing", "pending_review"]);
+/** Only OPEN requests can be denied or extended: a closed request has nothing to extend. */
+const OPEN_STATUSES = new Set(["received", "processing", "pending_review"]);
 
-interface PedidoLinha {
+interface RequestRow {
   id: string;
   organization_id: string;
   request_type: string;
@@ -43,13 +43,13 @@ interface PedidoLinha {
   request_payload: Record<string, unknown> | null;
 }
 
-interface MarcaArt12 {
+interface Art12Record {
   kind: "refusal" | "extension";
   reason: string;
   sent_at: string;
   prazo_de_um_mes: string;
   dentro_do_prazo: boolean;
-  /** Todo desfecho já avisado neste pedido, e não só o último (ver a guarda abaixo). */
+  /** Every outcome already communicated for this request, not just the last (see guard below). */
   avisados?: ("refusal" | "extension")[];
 }
 
@@ -69,14 +69,14 @@ export async function POST(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const orgId = authz.org.orgId;
   const admin = createAdminClient();
 
-  // O aviso do art. 12.º vale só para organizações FORA do Brasil (decisão de
-  // produto de 2026-10-16):
-  const perfil = await perfilDaOrganizacao(admin, orgId);
-  if (perfil.codigo === PAIS_PADRAO) {
+  // The art. 12.º notice applies only to organizations OUTSIDE Brazil
+  // (product decision of 2026-10-16):
+  const profile = await perfilDaOrganizacao(admin, orgId);
+  if (profile.codigo === PAIS_PADRAO) {
     return fail(
       ApiErrorCodes.lgpd_art12_so_fora_do_brasil,
       t("The Art. 12 notice is only for organizations outside Brazil."),
@@ -114,79 +114,79 @@ export async function POST(
   if (error) {
     return fail("internal_error", error.message, 500, { requestId });
   }
-  const pedido = data as PedidoLinha | null;
-  if (!pedido) {
+  const requestRow = data as RequestRow | null;
+  if (!requestRow) {
     return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
-  if (!STATUS_ABERTO.has(pedido.status)) {
+  if (!OPEN_STATUSES.has(requestRow.status)) {
     return fail(
       "conflict",
       t("The request is already closed — the Art. 12 notice is only sent for an open request."),
       409,
-      { details: { status: pedido.status }, requestId },
+      { details: { status: requestRow.status }, requestId },
     );
   }
 
-  const payload = (pedido.request_payload ?? {}) as Record<string, unknown>;
-  const anterior = (payload["art12"] ?? null) as MarcaArt12 | null;
-  if (anterior && anterior.kind === kind) {
-    // Mesmo desfecho já avisado: o titular não recebe o mesmo e-mail duas vezes.
-    // (`...anterior` vem ANTES de `kind`:
+  const payload = (requestRow.request_payload ?? {}) as Record<string, unknown>;
+  const previousNotice = (payload["art12"] ?? null) as Art12Record | null;
+  if (previousNotice && previousNotice.kind === kind) {
+    // If this outcome was already communicated, do not email the data subject twice.
+    // (`...previousNotice` comes BEFORE `kind`:
     return ok(
-      { request_id: pedido.id, ...anterior, kind, duplicate: true },
+      { request_id: requestRow.id, ...previousNotice, kind, duplicate: true },
       { requestId },
     );
   }
-  // Cada desfecho sai UMA vez por pedido, e não só "diferente do último":
-  // alternar recusa e prorrogação não reenvia e-mail nem empurra o prazo de novo.
-  const avisados = new Set(anterior ? [...(anterior.avisados ?? []), anterior.kind] : []);
-  if (avisados.has(kind)) {
-    return ok({ request_id: pedido.id, kind, duplicate: true }, { requestId });
+  // Communicate each outcome ONCE per request, not just when it differs from the last:
+  // alternating between denial and extension neither resends email nor extends the deadline again.
+  const notifiedOutcomes = new Set(previousNotice ? [...(previousNotice.avisados ?? []), previousNotice.kind] : []);
+  if (notifiedOutcomes.has(kind)) {
+    return ok({ request_id: requestRow.id, kind, duplicate: true }, { requestId });
   }
 
-  // O endereço do titular: do contato, e do payload do pedido como fallback —
-  // o webhook da plataforma entrega o e-mail mesmo quando o contato local não …
-  let emailTitular: string | null = null;
-  if (pedido.contact_id) {
-    const { data: contato } = await admin
+  // Take the data subject's address from the contact, with the request payload as fallback —
+  // the platform webhook supplies the email even when the local contact does not …
+  let dataSubjectEmail: string | null = null;
+  if (requestRow.contact_id) {
+    const { data: contact } = await admin
       .from("contacts")
       .select("email")
       .eq("organization_id", orgId)
-      .eq("id", pedido.contact_id)
+      .eq("id", requestRow.contact_id)
       .maybeSingle();
-    emailTitular = ((contato as { email?: string | null } | null)?.email ?? "").trim() || null;
+    dataSubjectEmail = ((contact as { email?: string | null } | null)?.email ?? "").trim() || null;
   }
-  const emailNoPayload = payload["email"];
-  if (!emailTitular && typeof emailNoPayload === "string") {
-    emailTitular = emailNoPayload.trim() || null;
+  const payloadEmail = payload["email"];
+  if (!dataSubjectEmail && typeof payloadEmail === "string") {
+    dataSubjectEmail = payloadEmail.trim() || null;
   }
-  if (!emailTitular) {
+  if (!dataSubjectEmail) {
     return fail("titular_sem_email", t("The data subject has no email to receive the notice."), 422, {
       requestId,
     });
   }
 
-  const recebidoEm = new Date(pedido.received_at);
-  const agora = new Date();
-  const prazo = prazoDeUmMes(recebidoEm);
-  // O perfil já foi lido na guarda do país, no alto desta rota: UMA leitura só,
-  // e é ela que decide o idioma e a lei do aviso.
-  const marca = await marcaDaSaida(orgId, { semMemo: true });
+  const receivedAt = new Date(requestRow.received_at);
+  const now = new Date();
+  const deadline = prazoDeUmMes(receivedAt);
+  // The country guard at the top of this route already read the profile: that
+  // SINGLE read determines the notice's language and applicable law.
+  const branding = await marcaDaSaida(orgId, { semMemo: true });
 
   try {
     await sendAvisoArt12(
       {
         desfecho: kind === "refusal" ? "recusa" : "prorrogacao",
-        requestId: pedido.id,
-        marca,
-        perfil,
+        requestId: requestRow.id,
+        marca: branding,
+        perfil: profile,
         motivo: reason,
-        novaData: prazoDeUmMes(agora),
-        prazoDeUmMes: prazo,
-        recebidoEm,
+        novaData: prazoDeUmMes(now),
+        prazoDeUmMes: deadline,
+        recebidoEm: receivedAt,
       },
-      emailTitular,
+      dataSubjectEmail,
     );
   } catch (err) {
     if (err instanceof MotivoObrigatorio) {
@@ -202,33 +202,33 @@ export async function POST(
     });
   }
 
-  const marcaArt12: MarcaArt12 = {
+  const art12Record: Art12Record = {
     kind,
     reason,
-    sent_at: agora.toISOString(),
-    prazo_de_um_mes: prazo.toISOString(),
-    dentro_do_prazo: dentroDoPrazoDeUmMes(recebidoEm, agora),
-    avisados: [...avisados, kind],
+    sent_at: now.toISOString(),
+    prazo_de_um_mes: deadline.toISOString(),
+    dentro_do_prazo: dentroDoPrazoDeUmMes(receivedAt, now),
+    avisados: [...notifiedOutcomes, kind],
   };
 
-  // A prorrogação empurra o prazo de resposta (n.º 5): nunca para TRÁS do que a
-  // linha já prometia — um vencimento mais distante não encurta prazo de ninguém.
-  const diaDoNovoPrazo = diaDoPrazo(prazoDeUmMes(agora));
-  const diaDoPrazoAtual = diaDoPrazo(pedido.due_at);
-  const empurraOPrazo =
+  // An extension moves the response deadline (n.º 5), but never EARLIER than
+  // the row already promised — a later due date is not shortened.
+  const newDueDay = diaDoPrazo(prazoDeUmMes(now));
+  const currentDueDay = diaDoPrazo(requestRow.due_at);
+  const extendsDeadline =
     kind === "extension" &&
-    diaDoNovoPrazo !== null &&
-    (diaDoPrazoAtual === null || diaDoNovoPrazo > diaDoPrazoAtual);
-  const novoPrazo = empurraOPrazo ? `${diaDoNovoPrazo}T00:00:00.000Z` : null;
+    newDueDay !== null &&
+    (currentDueDay === null || newDueDay > currentDueDay);
+  const newDeadline = extendsDeadline ? `${newDueDay}T00:00:00.000Z` : null;
 
   const { error: updErr } = await admin
     .from("lgpd_requests")
     .update({
-      request_payload: { ...payload, art12: marcaArt12 },
-      ...(novoPrazo ? { due_at: novoPrazo } : {}),
+      request_payload: { ...payload, art12: art12Record },
+      ...(newDeadline ? { due_at: newDeadline } : {}),
     })
     .eq("organization_id", orgId)
-    .eq("id", pedido.id);
+    .eq("id", requestRow.id);
 
   if (updErr) {
     return fail("internal_error", updErr.message, 500, { requestId });
@@ -239,26 +239,26 @@ export async function POST(
     actorUserId: authz.user.id,
     organizationId: orgId,
     resourceType: "lgpd_request",
-    resourceId: pedido.id,
+    resourceId: requestRow.id,
     requestId,
     metadata: {
       kind,
-      dentro_do_prazo: marcaArt12.dentro_do_prazo,
-      request_type: pedido.request_type,
-      // O motivo NÃO entra cru no audit: o texto completo fica em
+      dentro_do_prazo: art12Record.dentro_do_prazo,
+      request_type: requestRow.request_type,
+      // Do NOT put the raw reason in the audit: the full text stays in
       // `request_payload.art12`.
       motivo_hash: createHash("sha256").update(reason).digest("hex").slice(0, 12),
-      prorrogou_prazo: novoPrazo !== null,
+      prorrogou_prazo: newDeadline !== null,
     },
   });
 
   return ok(
     {
-      request_id: pedido.id,
-      ...marcaArt12,
+      request_id: requestRow.id,
+      ...art12Record,
       kind,
       duplicate: false,
-      ...(novoPrazo ? { due_at: novoPrazo } : {}),
+      ...(newDeadline ? { due_at: newDeadline } : {}),
     },
     { requestId },
   );

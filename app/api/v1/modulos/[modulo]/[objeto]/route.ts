@@ -12,66 +12,66 @@ const querySchema = z.object({
   limite: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-/** GET /api/v1/modulos/{modulo}/{objeto} — as fichas que um módulo de dados guarda. */
+/** GET /api/v1/modulos/{modulo}/{objeto} — records stored by a data module. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ modulo: string; objeto: string }> },
 ): Promise<Response> {
-  const { modulo, objeto } = await params;
+  const { modulo: moduleId, objeto: objectId } = await params;
 
-  const autorizado = await requireRole("viewer", { resource: `modulos:${modulo}` });
-  if (!autorizado.ok) return autorizado.response;
+  const authorization = await requireRole("viewer", { resource: `modulos:${moduleId}` });
+  if (!authorization.ok) return authorization.response;
 
-  const bruto = Object.fromEntries(new URL(request.url).searchParams);
-  const query = querySchema.safeParse(bruto);
+  const rawQuery = Object.fromEntries(new URL(request.url).searchParams);
+  const query = querySchema.safeParse(rawQuery);
   if (!query.success) {
     return fail("invalid_request", "Invalid request.", 400);
   }
 
-  const alvo = await tabelaDoObjeto(modulo, objeto);
+  const target = await tabelaDoObjeto(moduleId, objectId);
   const admin = createAdminClient();
 
   /**
-   * AS DUAS RECUSAS RESPONDEM O MESMO 404: "este módulo não está instalado" e "a sua empresa não
-   * tem nenhuma ficha deste módulo".
+   * BOTH DENIALS RETURN THE SAME 404: "this module is not installed" and "your company has no
+   * records for this module".
    */
-  const semFicha = async (): Promise<boolean> => {
+  const hasNoRecords = async (): Promise<boolean> => {
     const { count, error } = await admin
-      .from(alvo!.tabela)
+      .from(target!.tabela)
       .select("id", { count: "exact", head: true })
-      .eq("organization_id", autorizado.org.orgId)
+      .eq("organization_id", authorization.org.orgId)
       .limit(1);
-    // Falha de leitura NÃO abre a porta: na dúvida, o módulo não existe para esta empresa.
+    // Fail closed on read errors: when in doubt, the module does not exist for this company.
     if (error) return true;
     return (count ?? 0) === 0;
   };
 
-  if (!alvo || (await semFicha())) {
+  if (!target || (await hasNoRecords())) {
     return fail("not_found", "This module doesn't store this information on this installation.", 404);
   }
 
-  let consulta = admin
-    .from(alvo.tabela)
+  let recordsQuery = admin
+    .from(target.tabela)
     .select("*")
-    .eq("organization_id", autorizado.org.orgId);
+    .eq("organization_id", authorization.org.orgId);
 
-  // O recorte por contato só existe se o objeto DECLAROU a referência: pedir por contato num objeto
-  // que não a tem devolveria a lista inteira da organização, o que seria uma surpresa silenciosa.
+  // Filter by contact only if the object DECLARED that reference: requesting a contact on an object
+  // without one would silently return the entire organization's list.
   if (query.data.contato) {
-    if (!alvo.refDoContato) {
+    if (!target.refDoContato) {
       return fail("invalid_request", "This information isn't linked to a contact.", 400);
     }
-    consulta = consulta.eq(alvo.refDoContato, query.data.contato);
+    recordsQuery = recordsQuery.eq(target.refDoContato, query.data.contato);
   }
 
-  const { data, error } = await consulta.order("created_at", { ascending: false }).limit(query.data.limite);
+  const { data, error } = await recordsQuery.order("created_at", { ascending: false }).limit(query.data.limite);
   if (error) {
     return fail("upstream_unavailable", "Couldn't read it right now.", 503);
   }
 
   return ok({
-    rotulo: alvo.rotulo,
-    campos: alvo.campos,
+    rotulo: target.rotulo,
+    campos: target.campos,
     fichas: data ?? [],
   });
 }

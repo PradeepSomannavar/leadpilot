@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/message-template-groups/[id] — renomeia o grupo (#3245).
- * DELETE /api/v1/message-template-groups/[id] — apaga o grupo.
+ * PATCH  /api/v1/message-template-groups/[id] — renames the group (#3245).
+ * DELETE /api/v1/message-template-groups/[id] — deletes the group.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -27,7 +27,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -74,14 +74,14 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => traduzir(message, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
   const supabase = await createClient();
-  // `name` volta só para o audit: depois do delete a linha não existe, e o
-  // recibo de "apagou o grupo X" precisa do nome para ser legível.
-  const { data: apagado, error } = await supabase
+  // Return `name` only for the audit: after deletion the row is gone, and the
+  // "deleted group X" receipt needs the name to be readable.
+  const { data: deleted, error } = await supabase
     .from("message_template_groups")
     .delete()
     .eq("id", id)
@@ -89,16 +89,16 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .select("id, name")
     .maybeSingle();
   if (error) return fail("internal_error", "Error deleting the group.", 500, { requestId });
-  if (!apagado) return fail("not_found", t("Group not found."), 404, { requestId });
+  if (!deleted) return fail("not_found", t("Group not found."), 404, { requestId });
 
   void audit({
     action: "template_group.deleted",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "message_template_group",
-    resourceId: apagado.id,
+    resourceId: deleted.id,
     requestId,
-    metadata: { name: (apagado as { name: string }).name },
+    metadata: { name: (deleted as { name: string }).name },
   });
   return noContent(requestId);
 }

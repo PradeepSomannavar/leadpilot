@@ -55,13 +55,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", selErr.message, 500, { requestId });
   }
   if (!existing) {
-    // Sem `t()` de propósito: o único consumidor (`useAnonymizeContact`) usa
-    // `showApiError`, que já traduz `err.message` no FRONTEND — traduzir aqui …
+    // Deliberately omits `t()`: the only consumer (`useAnonymizeContact`) uses
+    // `showApiError`, which already translates `err.message` on the FRONTEND — translating here …
     return fail("not_found", "Contact not found.", 404, { requestId });
   }
 
-  // Permission: admin NA ORG DO CONTATO (pode diferir da org ativa do cookie)
-  // OR platform_admin. Org do contato vem de query RLS-scoped (fonte confiável).
+  // Permission: admin IN THE CONTACT'S ORG (which may differ from the active org in the cookie)
+  // OR platform_admin. The contact's org comes from a trusted RLS-scoped query.
   const authz = await requireRole("admin", {
     requestId,
     resource: "contact",
@@ -71,8 +71,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
 
-  // Aqui havia um early-return que devolvia 200 `already_anonymized` ANTES dos
-  // passos 2 e 3.
+  // An early return here used to send 200 `already_anonymized` BEFORE
+  // steps 2 and 3.
   const { data: stepData, error: c1Err } = await supabase.rpc("fn_lgpd_anonymize_contact", {
     p_organization_id: existing.organization_id,
     p_contact_id: existing.id,
@@ -85,16 +85,16 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const step = z.object({ already_anonymized: z.boolean(), anonymized_at: z.string().nullable() }).safeParse(stepData);
   if (!step.success) return fail("internal_error", "Couldn't confirm the anonymization.", 500, { requestId });
-  const retomada = step.data.already_anonymized;
+  const isResuming = step.data.already_anonymized;
 
-  // Estavam escritos aqui dentro, e a regra do corte do título passou a ter
-  // duas bocas quando o cron ganhou a varredura.
-  const redacao = await completarRedacaoDoContato(supabase as unknown as ClienteDaCascata, {
+  // These steps used to be inline, and the title redaction rule ended up in
+  // two places when the sweep was added to the cron.
+  const redaction = await completarRedacaoDoContato(supabase as unknown as ClienteDaCascata, {
     id: existing.id,
     organizationId: existing.organization_id,
   });
-  for (const falha of redacao.falhas) {
-    console.error("[lgpd.anonymize]", falha);
+  for (const failureResponse of redaction.falhas) {
+    console.error("[lgpd.anonymize]", failureResponse);
   }
 
   // Emit + audit.
@@ -116,9 +116,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
 
   await audit({
-    // Uma retomada auditada como execução original mentiria sobre a data em que
-    // o direito foi exercido — e é a auditoria que responde ao titular.
-    action: retomada ? "lgpd.anonymize_catchup" : "lgpd.anonymize_executed",
+    // Auditing resumed work as the original execution would misstate when
+    // the right was exercised — the audit record is what answers the data subject.
+    action: isResuming ? "lgpd.anonymize_catchup" : "lgpd.anonymize_executed",
     actorUserId: user.id,
     organizationId: existing.organization_id,
     resourceType: "contact",
@@ -127,26 +127,26 @@ export async function POST(req: NextRequest): Promise<Response> {
     metadata: {
       contact_id: existing.id,
       justification: input.justification,
-      // O que foi REALMENTE tocado. Era o literal ["contacts","crm_leads",
-      // "crm_lead_activities"] — e numa retomada `contacts` não é tocada, e os …
-      redacted_tables: [...(retomada ? [] : ["contacts"]), ...redacao.tabelas],
-      redacted_lead_ids: redacao.leadsRedigidas,
-      redacted_activities: redacao.atividadesRedigidas,
-      ...(redacao.falhas.length > 0 ? { failures: redacao.falhas } : {}),
+      // What actually changed. This was the literal ["contacts","crm_leads",
+      // "crm_lead_activities"] — on resumption `contacts` is unchanged, and the …
+      redacted_tables: [...(isResuming ? [] : ["contacts"]), ...redaction.tabelas],
+      redacted_lead_ids: redaction.leadsRedigidas,
+      redacted_activities: redaction.atividadesRedigidas,
+      ...(redaction.falhas.length > 0 ? { failures: redaction.falhas } : {}),
       storage_media_deletion: "deferred_epic_08",
     },
   });
 
-  // `action` nos TRÊS desfechos, e o do meio é novo.
-  const desfecho = !retomada ? "anonymized" : houveRedacao(redacao) ? "resumed" : "already_anonymized";
+  // `action` in all THREE outcomes; the middle one is new.
+  const outcome = !isResuming ? "anonymized" : houveRedacao(redaction) ? "resumed" : "already_anonymized";
 
   return ok(
     {
       contact_id: existing.id,
       anonymized_at: step.data.anonymized_at,
-      action: desfecho,
-      redacted_lead_ids: redacao.leadsRedigidas,
-      redacted_activities: redacao.atividadesRedigidas,
+      action: outcome,
+      redacted_lead_ids: redaction.leadsRedigidas,
+      redacted_activities: redaction.atividadesRedigidas,
     },
     { requestId },
   );

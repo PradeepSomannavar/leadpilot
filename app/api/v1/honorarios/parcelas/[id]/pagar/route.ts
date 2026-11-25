@@ -1,4 +1,4 @@
-/** Marcar uma parcela de honorários como PAGA. */
+/** Mark a fee installment as PAID. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -13,13 +13,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Tag do endpoint no recibo de idempotência. */
+/** Endpoint tag in the idempotency receipt. */
 const ENDPOINT = "/api/v1/honorarios/parcelas/[id]/pagar";
 
-const MODULO_NAO_INSTALADO =
+const MODULE_NOT_INSTALLED =
   "The fees module isn't installed on this installation. Ask the administrator to install it in Installation settings › Modules.";
 
-function moduloNaoInstalado(error: { code?: string } | null): boolean {
+function moduleNotInstalled(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
 }
 
@@ -37,67 +37,67 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "honorarios_parcelas" });
   if (!authz.ok) return authz.response;
-  const { id: parcelaId } = await ctx.params;
+  const { id: installmentId } = await ctx.params;
 
-  const lido = bodySchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsedBody = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsedBody.success) {
+    return fail("validation_failed", parsedBody.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
 
-  // Idempotency-Key, quando vem, tem de ser UUID — a mesma régua de `message-templates`.
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  // If supplied, Idempotency-Key must be a UUID — the same rule as `message-templates`.
+  const idempotencyKey = chaveDaRequisicao(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
   const supabase = await createClient();
-  // Estreitados aqui: dentro de `pagar()` o TypeScript não carrega o `if` de cima.
+  // Narrow here: TypeScript does not carry the preceding `if` into `payInstallment()`.
   const orgId = authz.org.orgId;
-  const corpo = lido.data;
+  const requestBody = parsedBody.data;
 
   /**
-   * O efeito. Lança `Recusa` quando a função recusa: o helper de idempotência
-   * propaga sem gravar recibo, e a retentativa com a mesma chave executa de novo …
+   * The side effect. Throws `Denial` on function denial: the idempotency helper
+   * propagates it without saving a receipt, and a retry with the same key runs again …
    */
-  async function pagar(): Promise<ParcelaPaga> {
+  async function payInstallment(): Promise<PaidInstallment> {
     const { data, error } = await supabase.rpc("fn_honorarios_parcela_pagar", {
       p_org: orgId,
-      p_parcela: parcelaId,
-      p_account_id: corpo.account_id,
-      p_account_plan_id: corpo.account_plan_id ?? null,
+      p_parcela: installmentId,
+      p_account_id: requestBody.account_id,
+      p_account_plan_id: requestBody.account_plan_id ?? null,
     });
-    if (error) throw new Recusa(respostaDaRecusa(error, requestId));
+    if (error) throw new Denial(denialResponse(error, requestId));
 
-    const parcelaPaga = data as ParcelaPaga;
+    const paidInstallment = data as PaidInstallment;
     await audit({
       action: "honorarios.parcela_paga",
       resourceType: "honorarios_parcela",
-      resourceId: parcelaId,
+      resourceId: installmentId,
       requestId,
       metadata: {
-        contrato_id: parcelaPaga.contrato_id,
-        financial_entry_id: parcelaPaga.financial_entry_id,
+        contrato_id: paidInstallment.contrato_id,
+        financial_entry_id: paidInstallment.financial_entry_id,
       },
     });
-    return parcelaPaga;
+    return paidInstallment;
   }
 
   try {
-    if (chave === null) return ok(await pagar(), { requestId });
+    if (idempotencyKey === null) return ok(await payInstallment(), { requestId });
 
-    // Com a chave, um retry do MESMO pedido (rede que caiu depois do pagamento)
-    // devolve o recibo gravado em vez de "já paga".
-    const desfecho = await comIdempotencia({
+    // With the key, retrying the SAME request (e.g. a network failure after payment)
+    // returns the stored receipt instead of "already paid".
+    const outcome = await comIdempotencia({
       db: supabase,
       organizationId: orgId,
       endpoint: ENDPOINT,
-      chave,
-      corpo: { parcela_id: parcelaId, ...corpo },
-      executar: async () => ({ resposta: await pagar(), status: 200 }),
+      chave: idempotencyKey,
+      corpo: { parcela_id: installmentId, ...requestBody },
+      executar: async () => ({ resposta: await payInstallment(), status: 200 }),
     });
-    if (desfecho.tipo === "conflito") {
+    if (outcome.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
         "This idempotency key has already been used with different content.",
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         { requestId },
       );
     }
-    if (desfecho.tipo === "em_curso") {
+    if (outcome.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
         "The same payment is still in progress. Try again in a moment.",
@@ -113,14 +113,14 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         { requestId },
       );
     }
-    return ok(desfecho.resposta, { requestId });
-  } catch (erro) {
-    if (erro instanceof Recusa) return erro.resposta;
+    return ok(outcome.resposta, { requestId });
+  } catch (paymentError) {
+    if (paymentError instanceof Denial) return paymentError.resposta;
     return fail("internal_error", "Error recording the payment.", 500, { requestId });
   }
 }
 
-type ParcelaPaga = {
+type PaidInstallment = {
   id: string;
   contrato_id: string;
   numero: number;
@@ -129,16 +129,16 @@ type ParcelaPaga = {
   financial_entry_id: string;
 };
 
-/** A recusa da função, já como a resposta HTTP que ela vira. */
-class Recusa extends Error {
+/** The function's denial as the corresponding HTTP response. */
+class Denial extends Error {
   constructor(readonly resposta: Response) {
     super("recusa");
   }
 }
 
-function respostaDaRecusa(error: { message?: string; code?: string }, requestId: string): Response {
-  if (moduloNaoInstalado(error)) {
-    return fail("module_not_installed", MODULO_NAO_INSTALADO, 409, { requestId });
+function denialResponse(error: { message?: string; code?: string }, requestId: string): Response {
+  if (moduleNotInstalled(error)) {
+    return fail("module_not_installed", MODULE_NOT_INSTALLED, 409, { requestId });
   }
   if (error.message === "honorarios_forbidden") {
     return fail("forbidden_role", "Papel insuficiente.", 403, { requestId });

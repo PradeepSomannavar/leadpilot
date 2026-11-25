@@ -19,17 +19,17 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authUser = await loadAuthUser();
   if (!authUser) return fail("unauthenticated", "Auth required.", 401, { requestId });
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const activeContext = await orgAtivaDaApi(authUser, requestId);
+  if (!activeContext.ok) return activeContext.response;
+  const activeOrg = activeContext.org;
   if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
 
-  let servidas;
+  let availableTools;
   try {
-    servidas = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
+    availableTools = juntarCatalogoComHandlers(allTools, TOOL_CATALOG);
   } catch (err) {
-    // Erro de programação, não estado do usuário: servir a capacidade sem
-    // rótulo empurraria o defeito para a tela do dono da clínica.
+    // A programming error, not user state: serving an unlabeled capability
+    // would push the defect onto the clinic owner's screen.
     return fail(
       "internal_error",
       err instanceof Error ? err.message : "Inconsistent capability catalog.",
@@ -38,25 +38,25 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  // Módulo opcional desligado na instalação: a capacidade não existe aqui, e a
-  // tela não a oferece para marcar (doc 37).
+  // Optional module disabled in the installation: the capability does not exist
+  // here, so the UI does not offer it as a choice (doc 37).
   const admin = createAdminClient();
-  const ligados = await modulosLigados(admin);
-  const capacidades = await capacidadesDaOrganizacao(admin, activeOrg.orgId);
-  const schemaPorNome = new Map(allTools.map((t) => [t.name, t.inputSchema]));
-  const tools = servidas
-    .filter((c) => !deModuloDesligado(c.id, ligados) && !deCapacidadeDesligada(c.id, capacidades))
-    .map((capacidade) => ({
-    ...capacidade,
-    input_schema: z.toJSONSchema(z.object(schemaPorNome.get(capacidade.id) ?? {}), {
+  const enabledModules = await modulosLigados(admin);
+  const capabilities = await capacidadesDaOrganizacao(admin, activeOrg.orgId);
+  const schemaByName = new Map(allTools.map((t) => [t.name, t.inputSchema]));
+  const tools = availableTools
+    .filter((c) => !deModuloDesligado(c.id, enabledModules) && !deCapacidadeDesligada(c.id, capabilities))
+    .map((capability) => ({
+    ...capability,
+    input_schema: z.toJSONSchema(z.object(schemaByName.get(capability.id) ?? {}), {
       target: "openapi-3.0",
     }),
   }));
 
-  // Desligada pela ORGANIZAÇÃO não é o mesmo que "não existe mais":
-  const desligadas_pela_organizacao = servidas
-    .filter((c) => !deModuloDesligado(c.id, ligados) && deCapacidadeDesligada(c.id, capacidades))
+  // Disabled by the ORGANIZATION does not mean "no longer exists":
+  const disabled_by_organization = availableTools
+    .filter((c) => !deModuloDesligado(c.id, enabledModules) && deCapacidadeDesligada(c.id, capabilities))
     .map((c) => c.id);
 
-  return ok({ tools, desligadas_pela_organizacao }, { requestId });
+  return ok({ tools, desligadas_pela_organizacao: disabled_by_organization }, { requestId });
 }
