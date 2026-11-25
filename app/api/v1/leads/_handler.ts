@@ -750,23 +750,23 @@ export async function createLeadHandler(
 
   if (input.contact_id) await contactFromOrgOrThrow(supabase, ctx, input.contact_id);
 
-  // ── ONDE UM CARD NOVO ENTRA NA COLUNA (issue #3461, item 1) ────────────────
+  // ── WHERE A NEW CARD ENTERS THE COLUMN (issue #3461, item 1) ──────────────
   //
-  // Era `MAX + 1000`: o card nascia ABAIXO de todos os outros, e a conversa
-  // iniciada no Inbox aparecia no fim da coluna. Agora ele entra ACIMA do
-  // primeiro (`posicaoDeEntradaNaEtapa`, MIN − 1000) — a régua que a resposta
-  // rápida já usa desde a migration 0729. A leitura continua sendo UMA linha
-  // pela mesma coluna; só muda a ponta.
+  // It used to be `MAX + 1000`: the card was created BELOW every other card, and the conversation
+  // started in the Inbox appeared at the bottom of the column. Now it enters ABOVE
+  // the first card (`posicaoDeEntradaNaEtapa`, MIN − 1000) — the rule quick replies
+  // have used since migration 0729. The same column still reads ONE row;
+  // only the end of the range changes.
   const { data: firstRow, error: firstError } = await supabase
     .from("crm_leads")
     .select("position_in_stage")
     .eq("stage_id", input.stage_id)
-    // O segundo argumento EXPLÍCITO (e não o default do supabase-js): os fakes
-    // `FakeQuery` das suítes de invariante leem `opts.ascending` sem guarda, e
-    // um `.order(col)` de um argumento só os derruba com `Cannot read
-    // properties of undefined (reading 'ascending')` — um vermelho que aparece
-    // em arquivo FORA do diff e some da vista de quem revisa. `true` é o mesmo
-    // que o default fazia: o primeiro card da coluna é o de MENOR posição.
+    // The second argument is EXPLICIT (not supabase-js's default): invariant-suite fakes
+    // `FakeQuery` read `opts.ascending` without a guard, and
+    // a one-argument `.order(col)` made them fail with `Cannot read
+    // properties of undefined (reading 'ascending')` — a failure in a file OUTSIDE the diff
+    // that reviewers wouldn't see. `true` is what the default did: the first card in the column
+    // has the LOWEST position.
     .order("position_in_stage", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -778,8 +778,8 @@ export async function createLeadHandler(
     firstRow?.position_in_stage == null ? null : Number(firstRow.position_in_stage),
   );
 
-  // Nascer com dono e sem owner_kind é drift silencioso (o CHECK aceita kind
-  // null): o lead teria dono e sumiria do filtro e das métricas por kind.
+  // Creating with an owner but no owner_kind is silent drift (the CHECK allows
+  // null kind): the lead would have an owner but disappear from kind-based filters and metrics.
   const withoutOwner = { owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch;
   let discardedInheritedOwner = false;
   let ownerPatch: OwnerPatch;
@@ -791,19 +791,19 @@ export async function createLeadHandler(
     discardedInheritedOwner = true;
   }
 
-  // A moeda de um lead novo é a que a ORGANIZAÇÃO declarou, não um literal.
-  // `"BRL"` aqui (e o `.default("BRL")` que saiu de `createLeadSchema`) fazia
-  // toda organização em peso ou dólar cadastrar lead em real: o valor certo com
-  // o símbolo errado, que é o defeito que a migration 0208 já tinha consertado
-  // no catálogo de produtos. Mesma função daquele conserto, pelo mesmo motivo
-  // (uma leitura só, que não diverge entre caminhos de escrita).
+  // A new lead's currency is the one declared by the ORGANIZATION, not a literal.
+  // `"BRL"` here (and the `.default("BRL")` removed from `createLeadSchema`) made
+  // every organization using pesos or dollars create leads in reais: correct amount,
+  // wrong symbol — the same bug migration 0208 had already fixed
+  // in the product catalog. Same function as that fix, for the same reason
+  // (one read, consistent across write paths).
   //
-  // A leitura extra só acontece quando quem chamou NÃO mandou moeda: a REST com
-  // `currency` no corpo passa direto. O import por planilha e o webhook de
-  // captação NÃO mandam — mandavam `"BRL"` em duro, e o lead de uma organização
-  // em euro nascia em real — e caem aqui. Ela não pode derrubar a criação:
-  // `moedaDaOrganizacao` degrada para o padrão e deixa rastro (console.error +
-  // Sentry) em vez de lançar.
+  // The extra read happens only when the caller DIDN'T send currency: REST requests with
+  // `currency` in the body pass through. Spreadsheet imports and the capture
+  // webhook DON'T send it — they used to hardcode `"BRL"`, so a lead in an organization
+  // using euros was created in reais — and come through here. This must not break creation:
+  // `moedaDaOrganizacao` falls back to the default and leaves a trace (console.error +
+  // Sentry) instead of throwing.
   const currency = input.currency ?? (await moedaDaOrganizacao(supabase, ctx.organization_id));
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? null);
@@ -818,12 +818,12 @@ export async function createLeadHandler(
       description: input.description ?? null,
       contact_id: input.contact_id ?? null,
       value_cents: input.value_cents ?? null,
-      // O VALOR RECORRENTE — as três colunas da fatia 1 da #3602, SEMPRE
-      // nomeadas (nulas quando o negócio não tem recorrência). `value_cents`
-      // acima segue sendo o valor ÚNICO: nada é somado, e é por isso que o card
-      // consegue escrever "R$ 3.000 + R$ 500/mês". A coerência do trio
-      // (recorrente nulo ⇒ periodicidade e duração nulas; recorrente sem
-      // periodicidade ⇒ mensal) é da régua pura, a MESMA que o PATCH usa.
+      // RECURRING VALUE — the three columns from slice 1 of #3602, ALWAYS
+      // named (null when the deal has no recurrence). `value_cents`
+      // above remains the ONE-TIME value: nothing is added, which is why the card
+      // can display "R$ 3,000 + R$ 500/month". The trio's consistency
+      // (null recurring value ⇒ null frequency and duration; recurring value without
+      // frequency ⇒ monthly) is enforced by the pure rule, SAME as PATCH.
       ...recorrenciaParaGravar(input),
       currency,
       ...ownerPatch,
@@ -847,21 +847,21 @@ export async function createLeadHandler(
   const recusaNoInsert = refuseDatabaseGuard(ctx, insErr);
   if (recusaNoInsert) throw recusaNoInsert;
 
-  // ── A PERDA SEM MOTIVO NA PRÓPRIA CRIAÇÃO (issue #2743) ────────────────────
+  // ── LOSS WITHOUT A REASON DURING CREATION (issue #2743) ────────────────────
   //
-  // Nascer numa etapa de perda é o ÚNICO caminho de escrita em que este
-  // handler chega ao trigger `fn_validate_lost_reason_required` sem ter
-  // perguntado nada: o arrasto, o move, o bulk, o encerramento e o `/lose`
-  // decidem `decideMotivoDaPerda` ANTES de escrever, e aqui não há
-  // `lost_reason` no corpo (`CreateLeadInput` nem o declara). O trigger levanta
-  // `22023` — e sem esta linha o catch-all logo abaixo entregava 500
-  // `internal_error` com a mensagem crua do banco, que o Sentry conta como
-  // defeito interno (#2743, medido na prova do #2713).
+  // Creating in a loss stage is the ONLY write path where this
+  // handler reaches the `fn_validate_lost_reason_required` trigger without checking first:
+  // drag, move, bulk, close, and `/lose`
+  // call `decideMotivoDaPerda` BEFORE writing, and this request has no
+  // `lost_reason` (`CreateLeadInput` doesn't declare it). The trigger raises
+  // `22023` — without this line, the catch-all below returned 500
+  // `internal_error` with the raw database message, which Sentry counts as an
+  // internal defect (#2743, measured in the #2713 proof).
   //
-  // É a MESMA rede de segurança que `moveLeadHandler`, `bulk`, `encerramento`
-  // e o arrasto já usam — uma pergunta, uma resposta: a recusa do banco vira
-  // recusa de NEGÓCIO (422 `lost_reason_required`, frase traduzida), e um erro
-  // de banco de outra classe segue intocado no 500.
+  // SAME safety net used by `moveLeadHandler`, `bulk`, `encerramento`,
+  // and drag — one question, one answer: the database rejection becomes a BUSINESS
+  // rejection (422 `lost_reason_required`, translated message), while a database
+  // error of another class remains untouched as a 500.
   const recusaDeMotivoNoInsert = recusaDeMotivoDaPerdaPeloBanco(insErr, ctx.idioma);
   if (recusaDeMotivoNoInsert) {
     throw new ApiError(
@@ -960,15 +960,15 @@ export async function updateLeadHandler(
   input: UpdateLeadInput,
   options: { manterForaDaLista?: boolean } = {},
 ): Promise<Record<string, unknown>> {
-  // `*` e nao lista explicita DE PROPOSITO: `camposAlterados` compara o patch
-  // contra isto, e uma lista fixa faria todo campo NOVO do patch cair contra
-  // `undefined` e ser marcado como alterado em toda edicao — o mesmo defeito
-  // que este select conserta, reaparecendo por outra porta em seis meses.
-  // ⚠️ Mesmo motivo do `getLeadHandler`: pelo MCP o client é service-role e a
-  // RLS não vale. Sem este filtro, o agente de uma organização REESCREVIA o
-  // negócio de outra — o teste de cross-tenant provou a escrita comparando o
-  // título depois. Pior: o audit era gravado sob `existing.organization_id`,
-  // ou seja, no log da VÍTIMA.
+  // `*`, not an explicit list, ON PURPOSE: `camposAlterados` compares the patch
+  // against this, and a fixed list would compare every NEW patch field against
+  // `undefined` and mark it changed on every edit — the same bug
+  // this select fixes would return through another path six months from now.
+  // ⚠️ Same reason as `getLeadHandler`: MCP uses a service-role client and
+  // RLS doesn't apply. Without this filter, an agent from one organization could REWRITE
+  // another's deal — the cross-tenant test proved the write by comparing the
+  // title afterward. Worse: the audit was recorded under `existing.organization_id`,
+  // that is, in the VICTIM's log.
   const { data: existing, error: selErr } = await supabase
     .from("crm_leads")
     .select("*")
