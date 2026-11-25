@@ -18,18 +18,18 @@ import { apiClient } from "@/lib/api/client";
 
 interface Props {
   agentId: string;
-  /** `ai_agents.config.voz_voice_id` como está no banco (pode ser undefined). */
+/** `ai_agents.config.voz_voice_id` as stored in the database (may be undefined). */
   inicial?: unknown;
   disabled?: boolean;
 }
 
 /**
- * O Radix não aceita `value=""` num `SelectItem`, e "" é justamente o estado
- * "sem voz própria". O sentinela é só da TELA:
+ * Radix does not accept `value=""` on a `SelectItem`, and "" is exactly the
+ * "no custom voice" state. The sentinel is for the SCREEN only:
  */
 const HERDA = "__herda__";
 
-/** Cartão "Voz deste agente" na tela do AGENTE (issue #4228). */
+/** "This agent's voice" card on the AGENT screen (issue #4228). */
 export function VozDoAgente({ agentId, inicial, disabled }: Props) {
   const t = useT();
   const doAgente = typeof inicial === "string" ? inicial.trim() : "";
@@ -41,7 +41,7 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
 
   useEffect(() => {
     // A resposta pode chegar depois que a tela saiu: sem esta guarda, o setState
-    // tardio lançava fora do React e virava rejeição não tratada (verify da 1.108.0).
+// late update ran outside React and became an unhandled rejection (verify in 1.108.0).
     let vivo = true;
     void (async () => {
       try {
@@ -52,7 +52,7 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
         setVozDaOrg(res.data.voiceId ?? "");
         setVozes(res.data.vozesDisponiveis ?? []);
       } catch (err) {
-        // Resposta incompleta não derruba o resto do editor: sem lista, cartão fica fora.
+// An incomplete response does not break the rest of the editor: without a list, the card is hidden.
         if (vivo) showApiError(err);
       } finally {
         if (vivo) setCarregando(false);
@@ -87,7 +87,7 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
 
   if (carregando || vozes.length === 0) return null;
 
-  // A voz já gravada entra na lista mesmo que não esteja mais na credencial
+// The saved voice is included in the list even if it is no longer in the credential
   // (voz apagada no ElevenLabs):
   const opcoes = [...new Set([...(vozDaOrg ? [vozDaOrg] : []), ...(vozDoAgente ? [vozDoAgente] : []), ...vozes])];
   const contrato = vozDaOrg === "" ? t("Organization voice") : `${t("Organization voice")} (${vozDaOrg})`;

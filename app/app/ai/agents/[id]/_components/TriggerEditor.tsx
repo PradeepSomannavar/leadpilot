@@ -22,18 +22,18 @@ export interface BusinessHoursValue {
   end: string;
   weekdays: number[];
   /**
-   * Aviso de fora do horário (#1926) — texto fixo enviado NA HORA quando o
-   * cliente escreve fora da janela, uma vez por contato por período fechado. …
+   * Out-of-hours notice (#1926) — fixed text sent IMMEDIATELY when the
+   * customer writes outside the window, once per contact per closed period. …
    */
   notice?: string | null;
   /**
-   * Aviso PRÓPRIO de feriado nacional (#3877) — a chave é opcional: em branco,
-   * o feriado sai com o `notice` de cima, sem texto novo nenhum.
+   * CUSTOM national-holiday notice (#3877) — the key is optional: when blank,
+   * the holiday uses the `notice` above, with no new text.
    */
   notice_feriado?: string | null;
   /**
-   * "Não atender em feriado nacional" (#3877, doc de decisão 316 A). Desligada
-   * de fábrica (ausente = `false`):
+   * "Do not serve on national holidays" (#3877, decision doc 316 A). Disabled
+   * by default (absent = `false`):
    */
   fechado_em_feriado_nacional?: boolean;
 }
@@ -46,8 +46,8 @@ export interface TriggerValue {
     keyword_regex: string | null;
     business_hours: BusinessHoursValue | null;
     /**
-     * PÚBLICO do agente (#3722). `include_` = só atende quem cumpre;
-     * `exclude_` = não atende quem cumpre, e a exclusão vence.
+     * Agent AUDIENCE (#3722). `include_` = serves only those who match;
+     * `exclude_` = does not serve those who match, and exclusion takes precedence.
      */
     include_tags?: string[];
     exclude_tags?: string[];
@@ -66,13 +66,13 @@ interface Props {
   disabled?: boolean;
   organizationTimezone?: string;
   /**
-   * Os funis da organização, para o público escolher por FUNIL. Vem por prop
-   * pelo mesmo motivo da marcação de escopo (já é server component na página) …
+   * The organization's pipelines, so the audience can be selected by PIPELINE. Passed as a prop
+   * for the same reason as scope selection (the page is already a server component) …
    */
   funis?: readonly { id: string; name: string }[];
 }
 
-/** Etiquetas digitadas como lista: separa por vírgula, tira vazio e repetida. */
+/** Labels entered as a list: split on commas, remove empty and duplicate values. */
 function listaDeEtiquetas(texto: string): string[] {
   const vistas = new Set<string>();
   const saida: string[] = [];
@@ -88,8 +88,8 @@ function listaDeEtiquetas(texto: string): string[] {
 }
 
 /**
- * Campo de etiquetas separadas por vírgula. O TEXTO digitado mora aqui, e a
- * lista sai para o pai a cada tecla:
+ * Field for comma-separated labels. The entered TEXT lives here, and the
+ * list is sent to the parent on every keystroke:
  */
 function CampoDeEtiquetas({
   id,
@@ -105,7 +105,7 @@ function CampoDeEtiquetas({
   disabled?: boolean;
 }) {
   const [texto, setTexto] = React.useState(() => valor.join(", "));
-  // O pai pode trocar a lista por fora (o "Descartar alterações" volta ao
+// The parent can replace the list externally ("Discard changes" restores
   // salvo):
   const exibido =
     JSON.stringify(listaDeEtiquetas(texto)) === JSON.stringify(valor)
@@ -127,8 +127,8 @@ function CampoDeEtiquetas({
 }
 
 /**
- * Lista de funis com caixa de seleção — o "só estes" / "não estes" do público
- * (#3722). Sem `t()` aqui de propósito:
+ * Pipeline checklist — the audience's "only these" / "not these" (#3722).
+ * Deliberately no `t()` here:
  */
 function ListaDeFunis({
   id,
@@ -224,8 +224,7 @@ function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
 }
 
 /**
- * Lista de origens com caixa de seleção — o "só estas" / "não estas" do
- * público.
+ * Source checklist — the audience's "only these" / "not these".
  */
 function ListaDeOrigens({
   id,

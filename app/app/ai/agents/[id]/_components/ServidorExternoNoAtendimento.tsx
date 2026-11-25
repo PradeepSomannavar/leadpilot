@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * O cartão "servidor de ferramentas externo no atendimento" (#2147, opção A) —
- * e, desde a #3586, também a ESCOLHA por ferramenta (item 6 do mesmo desenho).
+ * The "external tool server in customer service" card (#2147, option A) —
+ * and, since #3586, the per-tool SELECTION as well (item 6 of the same design).
  */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -31,15 +31,15 @@ import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 
 interface Props {
   agentId: string;
-  /** `ai_agents.config.mcp_externo_no_atendimento` como está no banco (pode ser undefined). */
+  /** `ai_agents.config.mcp_externo_no_atendimento` as stored in the database (may be undefined). */
   inicial: unknown;
-  /** O `tool_ids` da versão em edição — onde a ESCOLHA mora (item 6). */
+  /** The `tool_ids` of the version being edited — where the SELECTION lives (item 6). */
   toolIds: readonly string[];
   onChangeToolIds: (ids: string[]) => void;
   disabled?: boolean;
 }
 
-/** A frase de cada recusa da action, em português (a chave é o texto). */
+/** The message for each action rejection, in Portuguese (the key is the text). */
 const MENSAGEM_DA_RECUSA: Record<
   Extract<ResultadoDaListagem, { ok: false }>["error"],
   string
@@ -72,8 +72,8 @@ export function ServidorExternoNoAtendimento({
 
   const escolhidas = escolhasRemotas(toolIds);
   const anunciadas = ferramentas?.map((f) => f.nome) ?? [];
-  // Órfã só se sabe com a listagem na mão: servidor fora do ar não transforma
-  // escolha salva em órfã, e é isso que impede o erro de apagar o que existe.
+  // An item is known to be orphaned only when the list is available: an offline server does not
+  // turn a saved choice into an orphan, which prevents accidentally deleting an existing choice.
   const orfas = ferramentas === null ? [] : remotasOrfas(toolIds, anunciadas);
 
   const carregar = useCallback(async () => {
@@ -82,8 +82,8 @@ export function ServidorExternoNoAtendimento({
     try {
       const r = await listarFerramentasMcpExternas();
       if (!r.ok) {
-        // Nem `setFerramentas([])` nem `onChangeToolIds`: a lista não veio, e o
-        // que está salvo continua valendo.
+  // Neither `setFerramentas([])` nor `onChangeToolIds`: the list did not arrive, and
+  // the saved choices remain in effect.
         setFerramentas(null);
         setErro(t(MENSAGEM_DA_RECUSA[r.error]));
         return;
@@ -97,8 +97,8 @@ export function ServidorExternoNoAtendimento({
     }
   }, [t]);
 
-  // Lista quando o interruptor está ligado. Desligado não abre rede: o cartão
-  // de um agente sem a opção ligada é o de antes da #3586.
+  // List only when the switch is on. When off, do not make a network request: the card
+  // for an agent without this option enabled remains as it was before #3586.
   useEffect(() => {
     if (ligado && ferramentas === null && !carregando && erro === null) void carregar();
   }, [ligado, ferramentas, carregando, erro, carregar]);
@@ -138,8 +138,8 @@ export function ServidorExternoNoAtendimento({
       );
       return;
     }
-    // A marca nasce ESCRITA: ver o cabeçalho — a declaração do servidor abre a
-    // opção `leitura`, não a escolhe.
+  // The marker starts CHECKED: see the header — the server declaration enables the
+  // `read` option; it does not select it.
     onChangeToolIds(marcarRemota(toolIds, opcao.nome, "escrita"));
   }
 
@@ -249,8 +249,8 @@ export function ServidorExternoNoAtendimento({
                     <span className="flex-1 space-y-1">
                       <code className="block font-medium">{opcao.nome}</code>
                       {opcao.descricao ? (
-                        // Descrição vem do SERVIDOR REMOTO: dado de terceiro, não
-                        // frase deste produto — por isso não passa por `t()`.
+  // Description comes from the REMOTE SERVER: third-party data, not
+  // product copy — so it does not go through `t()`.
                         <span className="block text-xs text-muted-foreground">
                           {opcao.descricao}
                         </span>

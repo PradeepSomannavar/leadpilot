@@ -6,10 +6,10 @@ import { useT } from "@/hooks/i18n/useT";
 
 export type AgentStatus = "published" | "draft" | "paused" | "archived" | "invalid";
 
-/** "Publicado" tem que significar "está no ar", e quem decide isso é o runtime. */
+/** "Published" must mean "live"; the runtime decides that. */
 export function deriveAgentStatus(agent: AgentRow): AgentStatus {
-  // `AgentRow` traz `paused_at` como opcional (o tipo vem da linha do banco),
-  // e `FatosDoAgente` o exige justamente para que consulta sem a coluna não …
+  // `AgentRow` has optional `paused_at` (the type comes from the database row),
+  // while `FatosDoAgente` requires it so a query missing the column does not …
   switch (estadoDoAgente({ ...agent, paused_at: agent.paused_at ?? null })) {
     case "arquivado":
       return "archived";

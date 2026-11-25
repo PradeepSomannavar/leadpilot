@@ -11,7 +11,7 @@ vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
   listarFerramentasMcpExternas: listar,
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
-// `t` devolve a chave: o texto lido aqui é o português que a tela mostra.
+// `t` returns the key: the text read here is the Portuguese shown by the screen.
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
@@ -19,7 +19,7 @@ vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() })
 import { ServidorExternoNoAtendimento } from "@/app/app/ai/agents/[id]/_components/ServidorExternoNoAtendimento";
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 
-/** As três ferramentas do ERP do relato da #3586, todas declaradas leitura. */
+/** The three ERP tools from the #3586 report, all declared read-only. */
 const FERRAMENTAS = [
   {
     nome: "buscar_carros",
@@ -196,7 +196,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(screen.getByTestId("erro-preserva-o-salvo").textContent).toContain(
       "Tools already checked in this version stay as they are.",
     );
-    // O essencial: o que estava salvo continua lá. Nada de "lista vazia ⇒
+// The key point: what was saved remains there. No "empty list ⇒
     // apaga as escolhas".
     expect(idsNaTela()).toEqual([
       "crm_search_products",

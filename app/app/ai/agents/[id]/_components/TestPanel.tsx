@@ -33,7 +33,7 @@ interface Props {
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
   readOnly?: boolean;
-  /** Os canais da organização, para o modo de teste do canal DESTA versão. */
+  /** The organization's channels, for this version's channel test mode. */
   channelSessions?: ChannelSessionLite[];
 }
 
@@ -53,14 +53,14 @@ interface TestResponse {
     proposals?: Array<{ tool: string; arguments: unknown }>;
     impediments?: Array<{ code: string; message: string }>;
     /**
-     * Não bloqueiam o teste: dizem o que impediria o ENVIO real agora (ex.: fora
-     * do horário). Ver `gatesDoSandbox` em lib/agent-engine/agent/preview.ts.
+     * They do not block the test: they describe what would prevent a REAL SEND now
+     * (e.g. outside business hours). See `gatesDoSandbox` in lib/agent-engine/agent/preview.ts.
      */
     warnings?: Array<{ code: string; message: string }>;
     restrictions?: string[];
     /**
-     * #4424 — as ferramentas que o turno REALMENTE chamou (as de leitura rodam de
-     * verdade na prévia). Vem do mesmo coletor que grava o traço do turno;
+     * #4424 — tools the turn ACTUALLY called (read tools run for real in the preview).
+     * Comes from the same collector that records the turn trace;
      */
     ferramentas?: Array<{
       nome: string;
@@ -72,7 +72,7 @@ interface TestResponse {
     /** Ver lib/ai/agents/avaliar-resposta-de-teste.ts. */
     guardrails?: {
       passou: boolean;
-      /** false = não havia texto para avaliar (teste sem resposta). */
+  /** false = there was no text to evaluate (test without a response). */
       avaliado?: boolean;
       categorias: string[];
       termos: string[];
@@ -88,8 +88,8 @@ interface TurnoDoTeste {
 }
 
 /**
- * Os limites que o painel e a rota compartilham (#4424). O histórico do teste
- * vive só no estado desta tela:
+ * Limits shared by the panel and route (#4424). The test history
+ * lives only in this screen's state:
  */
 const LIMITE_DE_MENSAGENS_DO_HISTORICO = 30;
 const LIMITE_DE_CARACTERES_DO_HISTORICO = 20_000;
@@ -106,8 +106,8 @@ export function historicoDaConversa(
   for (const turno of turnos) {
     todas.push({
       direction: "inbound",
-      // O teto por mensagem é o mesmo de `sample_message`; uma resposta muito
-      // longa é truncada em vez de fazer o próximo disparo ser recusado.
+// The per-message limit matches `sample_message`; an overly long response
+// is truncated instead of causing the next turn to be rejected.
       body: turno.pergunta.slice(0, LIMITE_DE_CARACTERES_POR_MENSAGEM),
     });
     const resposta = turno.resultado.final_text?.trim();
@@ -132,8 +132,8 @@ export function historicoDaConversa(
 }
 
 /**
- * O que as verificações disseram sobre a resposta — e o que elas NÃO puderam
- * dizer.
+ * What the checks said about the response — and what they COULD NOT
+ * say.
  */
 function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
   const t = useT();
@@ -193,7 +193,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   const [message, setMessage] = React.useState("");
   const [contactName, setContactName] = React.useState("");
   const [contactPhone, setContactPhone] = React.useState("");
-  // Etiquetas SIMULADAS da conversa (spec 27): texto separado por vírgula; o servidor normaliza.
+// SIMULATED conversation labels (spec 27): comma-separated text; the server normalizes it.
   const [contactTags, setContactTags] = React.useState("");
   const [pending, setPending] = React.useState(false);
   /** A CONVERSA do teste (#4424). Cada disparo acrescenta um turno; */
@@ -201,8 +201,8 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   const result = turnos.length > 0 ? turnos[turnos.length - 1]!.resultado : null;
 
   /**
-   * O número desta versão está em modo de teste? O teste da aba NÃO passa pelo
-   * canal (é dry-run), então ele respondia normalmente para um número que o …
+   * Is this version's number in test mode? The tab test does NOT go through the
+   * channel (it is a dry run), so it responded normally to a number that …
    */
   const canalDaVersao =
     channelSessions?.find((c) => c.id === target?.channel_session_id) ?? null;
@@ -239,8 +239,8 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
     setPending(true);
     try {
       const body: Record<string, unknown> = { sample_message: pergunta };
-      // #4424 — o turno novo viaja com os anteriores. Sem isso, a IA avaliava
-      // cada mensagem sozinha:
+// #4424 — the new turn travels with the previous ones. Without this, the AI evaluated
+// each message on its own:
       const history = historicoDaConversa(turnos);
       if (history.length > 0) body.history = history;
       if (contactName.trim() || contactPhone.trim()) {
@@ -257,7 +257,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       const res = await apiClient.post<TestResponse>(
         `/api/v1/ai/agents/${agent.id}/versions/${target.id}/test`,
         body,
-        // ⚠️ O padrão do cliente é 10s, e um turno de agente NÃO cabe nele:
+// ⚠️ The client's default is 10s, and an agent turn does NOT fit within it:
         { timeoutMs: 120_000 },
       );
       setTurnos((anteriores) => [...anteriores, { pergunta, resultado: res.data }]);
@@ -275,7 +275,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
     }
   }
 
-  /** Recomeçar: limpa o rascunho da conversa e o painel. O próximo turno chega sozinho ao motor. */
+/** Restart: clears the conversation draft and panel. The next turn reaches the engine automatically. */
   function handleRestart() {
     setTurnos([]);
     setMessage("");
@@ -460,7 +460,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   );
 }
 
-/** Um turno da conversa de teste (#4424). */
+/** A turn in the test conversation (#4424). */
 function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: number }) {
   const t = useT();
   const { resultado } = turno;
@@ -468,8 +468,8 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
   const ferramentas = resultado.ferramentas ?? [];
   const propostas = resultado.proposals ?? [];
   /**
-   * Os vetos das travas neste turno (#4592). É o único lugar em que o texto
-   * barrado aparece com o CÓDIGO da trava:
+   * Guardrail vetoes in this turn (#4592). This is the only place where the
+   * blocked text appears with the guardrail CODE:
    */
   const impedimentos = resultado.impediments ?? [];
   return (

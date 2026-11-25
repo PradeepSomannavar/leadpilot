@@ -36,8 +36,8 @@ const CREDENTIAL_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 /**
- * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
- * Credenciais.
+ * Providers whose key came with the INSTALLATION (`.env`), not from the
+ * Credentials screen.
  */
 function provedoresDaInstalacao(): string[] {
   const a = lerAmbiente();
@@ -69,8 +69,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   const agent = agentRow as unknown as AgentRow;
   const readOnly = ROLE_RANK[activeOrg.role] < ROLE_RANK.admin;
 
-  // Agente de voz não passa pelo fluxo de versão/publicação (esse é todo
-  // desenhado em torno de `channel_session_id`, um número de WhatsApp …
+  // Voice agents do not use the version/publish flow (that flow is built around
+  // `channel_session_id`, a WhatsApp number …
   if (agent.channel === "voice") {
     return (
       <div className="flex h-full flex-col gap-6 p-6">
@@ -100,7 +100,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("agent_id", id)
         .limit(1)
         .maybeSingle(),
-      // Os funis vêm com a página, não por fetch no cliente: a marcação usa
+  // Pipelines come with the page, not from a client fetch: selection uses
       // "nenhum funil" para dizer algo importante, e uma lista que chega vazia no …
       supabase
         .from("crm_pipelines")
@@ -108,7 +108,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("organization_id", activeOrg.orgId)
         .eq("is_archived", false)
         .order("position"),
-      // O acervo vem com a página pelo mesmo motivo dos funis: a seção usa
+  // The knowledge base comes with the page for the same reason as pipelines: the section uses
       // "nenhum material" para dizer algo importante, e uma lista que chega vazia …
       supabase
         .from("ai_knowledge_sources")
@@ -142,8 +142,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     router_id: string;
     ai_routers: { name: string; organization_id: string; channel_session_id: string } | null;
   } | null;
-  // A tela não deve confiar só em uma linha de ai_router_members: confirmar que
-  // o próprio roteador pertence à organização ativa antes de liberar a publicação.
+  // The screen must not trust only an ai_router_members row: confirm that
+  // the router itself belongs to the active organization before allowing publication.
   const routerDaOrg =
     routerMemberRow?.ai_routers?.organization_id === activeOrg.orgId
       ? { routerId: routerMemberRow.router_id, roteador: routerMemberRow.ai_routers }
@@ -159,14 +159,14 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     : null;
 
   // A regra mora em `lib/ai/agents/versoes-da-tela.ts` (pura e testada): rascunho
-  // VIGENTE > publicada > última versão que existiu.
+  // CURRENT > published > latest existing version.
   const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
     versions,
     agent.published_version_id ?? null,
   );
 
   // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
-  // `is_active = true`, então o id marcado e arquivado não voltava para a tela:
+  // `is_active = true`, so a checked, archived ID did not return to the screen:
   const idsMarcadosForaDaLista = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),
   );

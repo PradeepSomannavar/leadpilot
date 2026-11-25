@@ -1,7 +1,7 @@
 "use client";
 /**
- * O que o agente pode fazer — na língua de quem contrata um agente, não na de
- * quem escreve um.
+ * What the agent can do — in the language of someone hiring an agent, not the language of
+ * someone building one.
  */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -28,8 +28,8 @@ import {
   vagasRestantes,
   type CapacidadeSelecionavel,
 } from "@/lib/mcp/tools/selecao-por-pacote";
-// Id de ferramenta do servidor MCP externo (`mcp_externo:*`, #3586) não é
-// capacidade deste catálogo — é escolha do cartão do servidor externo, e este …
+// An external MCP server tool ID (`mcp_externo:*`, #3586) is not a
+// capability in this catalog — it is selected in the external server card, and this …
 import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 
 /** O que a rota `/api/v1/mcp/tools` serve (snake_case no wire). */
@@ -44,7 +44,7 @@ export interface McpToolMeta extends CapacidadeSelecionavel {
   o_que_toca: string;
   risco: ToolRisk;
   pacotes: ReadonlyArray<ToolBundle>;
-  /** `false` = capacidade do harness: mostra, explica e não deixa marcar. */
+/** `false` = harness capability: shown and explained, but cannot be selected. */
   marcavel: boolean;
   motivo_nao_marcavel: string | null;
 }
@@ -54,7 +54,7 @@ interface Props {
   onChange: (ids: string[]) => void;
   disabled?: boolean;
   /**
-   * Capacidades que ESTE papel não recebe no runtime, marcadas ou não (ex.:
+   * Capabilities this role does not receive at runtime, whether checked or not (e.g.:
    * `FORA_DO_OPERADOR`).
    */
   ocultar?: readonly string[];
@@ -63,7 +63,7 @@ interface Props {
 interface ApiResponse {
   data: {
     tools: Array<Omit<McpToolMeta, "name">>;
-    /** Capacidades que a ORGANIZAÇÃO desligou (ex.: Propostas) — não são órfãs. */
+/** Capabilities disabled by the ORGANIZATION (e.g. Proposals) — they are not orphans. */
     desligadas_pela_organizacao?: string[];
   };
 }
@@ -129,7 +129,7 @@ function FichaCapacidade({
         <span className="block text-xs text-muted-foreground">{t(capacidade.explicacao)}</span>
         {capacidade.motivo_nao_marcavel ? (
           // O motivo do descarte, NA TELA. Antes disto o dono marcava e o engine
-          // jogava fora; o aviso existia só no log do worker, que ninguém lê.
+// discarded them; the notice existed only in the worker log, which no one reads.
           <span
             data-testid={`motivo-nao-marcavel-${capacidade.name}`}
             className="block text-xs text-sky-700 dark:text-sky-400"
@@ -166,15 +166,15 @@ function AvisoTeto({ texto }: { texto: string }) {
 }
 
 /**
- * O catálogo de capacidades. Exportado porque a lista que ele traz é a parte da
- * tela do agente que mais cresce depois de carregar:
+ * The capabilities catalog. Exported because the list it provides is the part of
+ * the agent screen that grows the most after loading:
  */
 export function useCatalogoDeFerramentas() {
   return useQuery({
     queryKey: ["mcp", "tools"],
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse>("/api/v1/mcp/tools");
-      // `name` é o mesmo `id` — a regra de seleção fala em `name`, o wire em `id`.
+// `name` is the same as `id` — the selection rule uses `name`, while the wire uses `id`.
       return {
         tools: res.data.tools.map((t) => ({ ...t, name: t.id })) as McpToolMeta[],
         desligadas: res.data.desligadas_pela_organizacao ?? [],
@@ -191,8 +191,8 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
     [valorSalvo, ocultar],
   );
   const [avancado, setAvancado] = React.useState(false);
-  // `pacote` diz ONDE a recusa aconteceu. O aviso nascia só no topo do seletor,
-  // e quem clicava num pacote lá embaixo (com a tela rolada) via o interruptor …
+// `pacote` says WHERE the rejection occurred. The notice used to appear only at the top of the selector,
+// so someone clicking a package farther down (after scrolling) saw the switch …
   const [recusa, setRecusa] = React.useState<{ texto: string; pacote: ToolBundle | null } | null>(
     null,
   );
@@ -215,16 +215,16 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
   const vagas = vagasRestantes(value);
   const cheio = vagas <= 0;
 
-  /** Ids salvos que o servidor não oferece mais — some da tela seria mentir. */
+/** Saved IDs no longer offered by the server — hiding them would be misleading. */
   const orfas = value.filter(
     (id) => !ehToolIdRemoto(id) && !porNome.has(id) && !desligadasPelaOrg.has(id),
   );
   /** Escolhas de ferramenta do SERVIDOR MCP EXTERNO (`mcp_externo:*`, #3586). */
   const remotas = value.filter((id) => ehToolIdRemoto(id));
-  /** Ids salvos de capacidade que a organização desligou — voltam a valer ao ligar. */
+/** Saved IDs for capabilities disabled by the organization — they take effect again when enabled. */
   const desligadasSalvas = value.filter((id) => desligadasPelaOrg.has(id));
 
-  /** `vagasExigidas` é o que DECIDE, e por padrão é o tamanho do resultado. */
+/** `vagasExigidas` is what DECIDES; by default it is the result size. */
   function aplicar(
     proximo: string[],
     motivoSeRecusar: string,
@@ -242,7 +242,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
   function alternarPacote(pacote: ToolBundle, ligar: boolean) {
     if (ligar) {
       const proximo = ligarPacote(value, catalogo, pacote);
-      // O excedente conta as CRÍTICAS do pacote junto (issue #162):
+// The excess also counts the package's CRITICAL capabilities (issue #162):
       const exigidas = vagasExigidasPeloPacote(value, catalogo, pacote);
       const excedente = exigidas - TETO_TOOLS_POR_AGENTE;
       aplicar(
@@ -455,8 +455,8 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
             disabled={disabled}
             onClick={() => {
               setRecusa(null);
-              // As remotas (#3586) não são do catálogo e também não são órfãs:
-              // "desligar as órfãs" não pode levá-las junto.
+// Remote tools (#3586) are not in the catalog and are not orphans either:
+// "disable orphans" must not disable them.
               onChange(value.filter((id) => porNome.has(id) || remotas.includes(id)));
             }}
             className="font-medium underline underline-offset-4 disabled:opacity-50"

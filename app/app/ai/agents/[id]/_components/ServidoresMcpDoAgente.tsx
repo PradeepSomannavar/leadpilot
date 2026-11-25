@@ -119,15 +119,15 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
   const t = useT();
   const [servidores, setServidores] = useState<ServidorNaTela[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  // `idNovo`: o id reservado para o servidor novo — o endereço de retorno é
-  // por servidor, e o cadastro manual no terceiro precisa dele antes de salvar.
+  // `idNovo`: the ID reserved for the new server — the return address is
+  // per server, and manual registration with the third party needs it before saving.
   const [editando, setEditando] = useState<{ id: string | null; idNovo: string; form: Formulario } | null>(null);
   const [descoberta, setDescoberta] = useState<Descoberta | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const recarregar = useCallback(async () => {
-    // A action é rede: falha de transporte (ou teste sem request scope) vira
-    // estado da tela, nunca rejeição não tratada.
+  // The action uses the network: transport failure (or a test without request scope) becomes
+  // screen state, never an unhandled rejection.
     const r = await listarServidoresMcpDoAgente(agentId).catch(
       () => ({ ok: false, error: "rede" }) as const,
     );
@@ -205,7 +205,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
         setErro(t(MENSAGEM_DO_ERRO[r.error]));
         return;
       }
-      // As escolhas desse servidor saem do `tool_ids` em edição (vão no próximo salvar).
+  // This server's selections come from the `tool_ids` being edited (they are included on the next save).
       onChangeToolIds(desmarcarServidor(toolIds, s.id));
       toast.success(t("MCP server removed. Customer access to it has been revoked."));
       await recarregar();
@@ -320,8 +320,8 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
               <Input
                 id="mcp-chave"
                 type="password"
-                // "new-password": o navegador NÃO preenche com a senha salva do CRM
-                // (o "off" é ignorado em campo de senha — medido na VPS).
+  // "new-password": the browser does NOT autofill the CRM's saved password
+  // (the "off" value is ignored on password fields — verified on the VPS).
                 autoComplete="new-password"
                 data-1p-ignore
                 data-lpignore="true"
@@ -514,8 +514,8 @@ function ServidorNaLista({
     onChangeToolIds(marcarRemota(toolIds, nome, "escrita", servidor.id));
   }
 
-  // O que mostrar: o anunciado + o já escolhido (uma escolha salva continua
-  // visível mesmo que nenhum turno a tenha visto ainda).
+  // What to show: the announced tools plus those already selected (a saved selection stays
+  // visible even if no turn has used it yet).
   const nomes = new Map<string, { description?: string; somenteLeitura?: boolean }>();
   for (const f of lista ?? []) nomes.set(f.name, f);
   for (const e of escolhidas) if (!nomes.has(e.nome)) nomes.set(e.nome, {});
@@ -617,8 +617,8 @@ function ServidorNaLista({
               <Button
                 size="sm"
                 variant="outline"
-                // `solicitar_acesso_*` é a ferramenta que o Deskcomm cria sozinho:
-                // marcá-la como do servidor só gasta uma vaga do teto.
+  // `solicitar_acesso_*` is the tool Deskcomm creates automatically:
+  // marking it as belonging to the server only uses one slot in the limit.
                 disabled={disabled || !/^[A-Za-z0-9_-]{1,64}$/.test(manual) || manual.startsWith("solicitar_acesso_")}
                 onClick={() => {
                   alternar(manual, true);
