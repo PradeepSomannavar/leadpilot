@@ -48,23 +48,23 @@ export async function POST(
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
   if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
   const supabase = await createClient();
-  const buscar = (colunas: string) =>
+  const querySession = (columns: string) =>
     supabase
       .from("channel_sessions")
-      .select(colunas)
+      .select(columns)
       .eq("organization_id", activeOrg.orgId)
       .eq("id", id)
       .maybeSingle();
-  // Tolerante à coluna ausente: num clone sem a migration 0106 nada está
-  // arquivado, e exigir a coluna aqui derrubaria a reconexão inteira — que é o …
+  // Tolerant of a missing column: on a clone without migration 0106, nothing is
+  // archived, and requiring the column here would break the entire reconnect flow — which is …
   const { data: sessionRaw } = await queryTolerantToMissingArchived(
-    () => buscar(`id, waha_session_name, status, phone_number, metadata, ${ARCHIVED_AT}`),
-    () => buscar("id, waha_session_name, status, phone_number, metadata"),
+    () => querySession(`id, waha_session_name, status, phone_number, metadata, ${ARCHIVED_AT}`),
+    () => querySession("id, waha_session_name, status, phone_number, metadata"),
   );
   const session = sessionRaw as {
     id: string;
@@ -83,10 +83,10 @@ export async function POST(
       { requestId },
     );
   }
-  // O nome da sessão é NULL no canal oficial, e o CHECK
-  // `channel_sessions_provider_ref_check` garante que só nele.
-  const nomeSessao = session.waha_session_name;
-  if (!nomeSessao) {
+  // The session name is NULL on the official channel, and the CHECK
+  // `channel_sessions_provider_ref_check` guarantees it only applies there.
+  const sessionName = session.waha_session_name;
+  if (!sessionName) {
     return fail(
       "channel_without_session",
       t("This is the official channel (platform API): it has no WhatsApp session to restart. If it stopped delivering, update the credential on the official channel screen."),
@@ -105,10 +105,10 @@ export async function POST(
     );
   }
 
-  // Reconectar com um nome fora do teto do WAHA é pedir 400 três vezes seguidas
-  // (stop, logout, start). Mesma fronteira do caminho de conectar:
-  let nomeParaOTransporte = nomeSessao;
-  if (!nomeDaSessaoCabeNoWaha(nomeSessao)) {
+  // Reconnecting with a name beyond WAHA's limit would mean three consecutive 400s
+  // (stop, logout, start). Same boundary as the connect flow:
+  let transportSessionName = sessionName;
+  if (!nomeDaSessaoCabeNoWaha(sessionName)) {
     if (!podeRenomearSessaoDoWaha(session)) {
       return fail(
         "connection_session_name_too_long",
@@ -118,8 +118,8 @@ export async function POST(
       );
     }
     try {
-      nomeParaOTransporte = await renomearSessaoParaOTeto(createAdminClient(), {
-        id: session.id, organization_id: activeOrg.orgId, waha_session_name: nomeSessao,
+      transportSessionName = await renomearSessaoParaOTeto(createAdminClient(), {
+        id: session.id, organization_id: activeOrg.orgId, waha_session_name: sessionName,
       });
     } catch {
       return fail(
@@ -133,36 +133,36 @@ export async function POST(
 
   try {
     await assertWahaConnectionIdle(createAdminClient(), activeOrg.orgId, id);
-    // A linha morta e sem número não ocupa vaga do plano (0809); revivê-la volta
-    // a ocupar.
-    const vaga = await createAdminClient().rpc("fn_vaga_ao_reviver_canal", { p_org: activeOrg.orgId, p_canal: id });
-    if (vaga.error) {
-      const limite = traduzirLimiteDoPlano(vaga.error, authz.user.idioma);
-      if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
+    // A dead row with no number doesn't use a plan slot (0809); reviving it starts
+    // using a slot again.
+    const slot = await createAdminClient().rpc("fn_vaga_ao_reviver_canal", { p_org: activeOrg.orgId, p_canal: id });
+    if (slot.error) {
+      const planLimit = traduzirLimiteDoPlano(slot.error, authz.user.idioma);
+      if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
       return fail("internal_error", t("We couldn't complete the connection. Try again."), 500, { requestId });
     }
-    await waha.stopSession(nomeParaOTransporte);
-    // Só no modo forçado: descartar a credencial é irreversível — obriga a
-    // reescanear o QR mesmo que ela ainda estivesse boa.
-    if (force) await waha.logoutSession(nomeParaOTransporte);
-    // Com a opção de acervo ligada nesta conexão, o start também converge o
-    // store (num número já pareado, guarda daqui em diante).
-    const opcoesAcervo = lerGuardarHistorico(session.metadata) ? { guardarHistorico: true } : undefined;
-    const remote = (await (opcoesAcervo
-      ? waha.startSession(nomeParaOTransporte, opcoesAcervo)
-      : waha.startSession(nomeParaOTransporte))) as { status?: string };
+    await waha.stopSession(transportSessionName);
+    // Only in forced mode: discarding the credential is irreversible — it requires
+    // scanning the QR again even if the credential was still valid.
+    if (force) await waha.logoutSession(transportSessionName);
+    // When history archive is enabled for this connection, start also converges the
+    // store (for an already-paired number, it keeps history from now on).
+    const archiveOptions = lerGuardarHistorico(session.metadata) ? { guardarHistorico: true } : undefined;
+    const remote = (await (archiveOptions
+      ? waha.startSession(transportSessionName, archiveOptions)
+      : waha.startSession(transportSessionName))) as { status?: string };
     const nextStatus = remote.status ?? "STARTING";
     const patch = { status: nextStatus, status_reason: null, last_status_change_at: new Date().toISOString(), consecutive_health_fails: 0 };
     const { error: syncError } = await supabase.from("channel_sessions").update(patch).eq("organization_id", activeOrg.orgId).eq("id", id);
 
     if (syncError) throw new Error("connection_sync_failed");
 
-    // A sessão recriada (volume do WAHA perdido, logout forçado) nasce ignorando
-    // grupos, mas o banco pode ter grupos LIGADOS neste número.
+    // A recreated session (lost WAHA volume, forced logout) starts with groups disabled,
+    // but the database may have groups ENABLED for this number.
     await sincronizarRecebimentoDeGrupos(
       createAdminClient(),
-      (ref, receber) => waha.definirRecebimentoDeGrupos(ref, receber),
-      { organizationId: activeOrg.orgId, channelSessionId: id, sessionRef: nomeParaOTransporte },
+      (ref, receive) => waha.definirRecebimentoDeGrupos(ref, receive),
+      { organizationId: activeOrg.orgId, channelSessionId: id, sessionRef: transportSessionName },
     );
 
     void audit({
@@ -172,7 +172,7 @@ export async function POST(
       resourceType: "channel_session",
       resourceId: id,
       requestId,
-      metadata: { waha_session_name: nomeParaOTransporte, force },
+      metadata: { waha_session_name: transportSessionName, force },
     });
 
     return ok({ id, status: nextStatus, force }, { requestId });
