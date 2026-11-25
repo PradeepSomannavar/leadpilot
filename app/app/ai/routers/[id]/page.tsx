@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 const ROUTER_DETAIL_COLUMNS =
   "id, name, channel_session_id, is_active, config, fallback_agent_id, passagem_ao_cliente";
-// #2415 — SEM pipeline_id/stage_id aqui, o initialState do SSR nascia sem
+  // #2415 — WITHOUT pipeline_id/stage_id here, SSR initialState started without
 // destino:
 const MEMBER_COLUMNS =
   "id, agent_id, intent_name, intent_description, examples, position, flow_pointer_id, pipeline_id, stage_id";
@@ -55,23 +55,23 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
 
   if (!routerRow) notFound();
 
-  // #4340 — o número deste roteador pode ter sido remoto/arquivado:
-  const numeroRemovido = !channelSessions.some((c) => c.id === routerRow.channel_session_id);
+  // #4340 — this router's number may have been removed or archived:
+  const numberRemoved = !channelSessions.some((c) => c.id === routerRow.channel_session_id);
 
-  // #4340 — para onde este roteador pode ir: números oferecíveis (vivos e
-  // desta empresa) que NÃO têm roteador nenhum.
+  // #4340 — eligible destinations for this router: active numbers in this
+  // organization that do NOT have a router.
   const { data: routersDaOrg } = await supabase
     .from("ai_routers")
     .select("channel_session_id")
     .eq("organization_id", activeOrg.orgId);
-  const numerosComRoteador = new Set(
+  const numbersWithRouter = new Set(
     ((routersDaOrg ?? []) as Array<{ channel_session_id: string }>).map((r) => r.channel_session_id),
   );
-  const numerosLivres: NumeroSemRoteador[] = channelSessions
-    .filter((c) => !numerosComRoteador.has(c.id))
+  const availableNumbers: NumeroSemRoteador[] = channelSessions
+    .filter((c) => !numbersWithRouter.has(c.id))
     .map((c) => ({ id: c.id, rotulo: rotuloDoNumero(c) }));
 
-  // Só os modelos que esta organização consegue usar de fato — ver a razão em
+  // Only models this organization can actually use; see the rationale in
   // lib/ai/classifier-models.
   const classifierModels = await listClassifierModels(supabase, activeOrg.orgId, {
     anthropic: Boolean(process.env.ANTHROPIC_API_KEY),
@@ -79,8 +79,8 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
   });
 
   const initialState: RouterDetailState = {
-    // O formulário recebe o `is_active` GRAVADO. Entregar `false` aqui por
-    // causa do número removido faria o próximo "Salvar" gravar a desativação …
+  // Pass the SAVED `is_active` value to the form. Passing `false` because the
+  // number was removed would make the next Save persist the deactivation ...
     router: routerRow as RouterDetailState["router"],
     members: (memberRows ?? []) as RouterDetailState["members"],
   };
@@ -95,8 +95,8 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
         agents={agents}
         channelSessions={channelSessions}
         classifierModels={classifierModels}
-        numeroRemovido={numeroRemovido}
-        numerosLivres={numerosLivres}
+        numeroRemovido={numberRemoved}
+        numerosLivres={availableNumbers}
       />
     </div>
   );

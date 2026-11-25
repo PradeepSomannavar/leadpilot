@@ -48,7 +48,7 @@ import {
 import type { ClassifierModelOption } from "@/lib/ai/classifier-models";
 import type { ChannelSessionLite } from "../../agents/[id]/_components/AgentForm";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
-// #2155 — funil/etapa de DESTINO da intenção: o card vai para o funil do produto.
+// #2155 — destination pipeline/stage for the intent: the card goes to the product pipeline.
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useT } from "@/hooks/i18n/useT";
 import type { NumeroSemRoteador } from "../estado-dos-numeros";
@@ -63,16 +63,16 @@ interface Props {
   initialState: RouterDetailState;
   agents: AgentLite[];
   channelSessions: ChannelSessionLite[];
-  /** Só os modelos que esta organização consegue usar — ver lib/ai/classifier-models. */
+  /** Only models this organization can use; see lib/ai/classifier-models. */
   classifierModels: ClassifierModelOption[];
   /**
-   * #4340 — o `channel_session` deste roteador saiu da lista de canais
-   * oferecíveis (arquivado/removido).
+   * #4340 — this router's `channel_session` is no longer in the list of
+   * available channels (archived/removed).
    */
   numeroRemovido?: boolean;
   /**
-   * #4340 — números vivos desta empresa que ainda não têm roteador: os destinos
-   * possíveis da ação "mover o roteador para o número novo".
+   * #4340 — active numbers in this organization without a router, eligible
+   * destinations for "move router to the new number."
    */
   numerosLivres?: NumeroSemRoteador[];
 }
@@ -82,12 +82,12 @@ interface DraftMember extends RouterMemberInput {
 }
 
 const NONE = "__none__";
-/** "deixa o sistema escolher" — grava null nos dois campos e volta ao padrão. */
+/** "Let the system choose"—store null in both fields and return to the default. */
 const AUTO = "__auto__";
 
 /**
- * A chave do seletor carrega provedor E modelo (`provider::model_id`) porque os
- * dois precisam ser gravados juntos:
+ * The selector key carries BOTH provider and model (`provider::model_id`)
+ * because they must be saved together:
  */
 function classifierKeyFrom(config: Record<string, unknown> | null | undefined): string {
   const cfg = config ?? {};
@@ -99,10 +99,10 @@ function classifierKeyFrom(config: Record<string, unknown> | null | undefined): 
 }
 
 /**
- * #2415 — o recorte que o baseline, o `currentMembers` (payload do PUT) e a
- * reidratação comparam: os mesmos campos de entrada/saída do membro.
+ * #2415 — the fields compared by the baseline, `currentMembers` (PUT payload),
+ * and rehydration: the same member input/output fields.
  */
-function camposDoMembro(m: {
+function memberFields(m: {
   agent_id: string;
   intent_name: string;
   intent_description: string;
@@ -128,8 +128,8 @@ export function RouterEditorClient({
   agents,
   channelSessions,
   classifierModels,
-  numeroRemovido = false,
-  numerosLivres = [],
+  numeroRemovido: numberRemoved = false,
+  numerosLivres: availableNumbers = [],
 }: Props) {
   const t = useT();
   const nextRouter = useNextRouter();
@@ -140,7 +140,7 @@ export function RouterEditorClient({
   const members = data?.members ?? initialState.members;
 
   const channel = channelSessions.find((c) => c.id === router.channel_session_id);
-  const telefoneExemplo = useTelefoneExemplo();
+  const examplePhone = useTelefoneExemplo();
 
   const [senderRoutes, setSenderRoutes] = React.useState<SenderRoute[]>(() => {
     const parsed = senderRoutesSchema.safeParse(router.config?.sender_routes ?? []);
@@ -150,14 +150,14 @@ export function RouterEditorClient({
     JSON.stringify(senderRoutes) !== JSON.stringify(router.config?.sender_routes ?? []);
   const [name, setName] = React.useState(router.name);
   const [isActive, setIsActive] = React.useState(router.is_active);
-  // #4363 — a frase que o CLIENTE lê quando o classificador troca quem atende.
-  // `""` = desligada (o padrão):
-  const [passagemAoCliente, setPassagemAoCliente] = React.useState(
+  // #4363 — the message the CUSTOMER sees when the classifier changes who
+  // handles the conversation. `""` means disabled (the default):
+  const [customerHandoffCopy, setCustomerHandoffCopy] = React.useState(
     router.passagem_ao_cliente ?? "",
   );
   const [fallbackAgentId, setFallbackAgentId] = React.useState(router.fallback_agent_id ?? "");
-  // Uma chave só para os dois campos: escolher modelo sem levar o provedor junto
-  // manda o id para o provedor da ORG, e a classificação falha sempre.
+  // One key for both fields: selecting a model without its provider sends the
+  // ID to the organization's provider, causing classification to always fail.
   const [classifier, setClassifier] = React.useState(() => classifierKeyFrom(router.config));
   const [contextMessageCount, setContextMessageCount] = React.useState(() =>
     typeof router.config?.context_message_count === "number"
@@ -167,40 +167,40 @@ export function RouterEditorClient({
   const [draftMembers, setDraftMembers] = React.useState<DraftMember[]>(() =>
     members.map((m) => ({ ...m, key: m.id })),
   );
-  // #2415 — o estado inicial do SSR e a resposta do React Query podem divergir
-  // (o SELECT do page.tsx não trazia pipeline_id/stage_id;
+  // #2415 — initial SSR state and the React Query response may differ (the
+  // page.tsx SELECT did not include pipeline_id/stage_id).
   const prevMembers = React.useRef(members);
   React.useEffect(() => {
-    const anterior = prevMembers.current;
-    if (anterior === members) return;
+    const previous = prevMembers.current;
+    if (previous === members) return;
     prevMembers.current = members;
     setDraftMembers((prev) => {
-      const aindaRefleteOAnterior =
-        JSON.stringify(prev.map(camposDoMembro)) === JSON.stringify(anterior.map(camposDoMembro));
-      if (!aindaRefleteOAnterior) return prev;
+      const stillMatchesPrevious =
+        JSON.stringify(prev.map(memberFields)) === JSON.stringify(previous.map(memberFields));
+      if (!stillMatchesPrevious) return prev;
       return members.map((m) => ({ ...m, key: m.id }));
     });
   }, [members]);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [testMessage, setTestMessage] = React.useState("");
-  // #4340 — destino da ação de mover. Com um número só livre, ele já vem
-  // escolhido: o caso comum (o número novo ÚNICO) vira um clique.
-  const [novoNumero, setNovoNumero] = React.useState(
-    numerosLivres.length === 1 ? numerosLivres[0]!.id : "",
+  // #4340 — destination for the move action. If only one number is available,
+  // preselect it so the common case takes a single click.
+  const [newNumber, setNewNumber] = React.useState(
+    availableNumbers.length === 1 ? availableNumbers[0]!.id : "",
   );
-  const [movendoNumero, setMovendoNumero] = React.useState(false);
+  const [movingNumber, setMovingNumber] = React.useState(false);
 
   const updateRouter = useUpdateRouter(routerId);
   const deleteRouter = useDeleteRouter();
   const saveMembers = useSaveMembers(routerId);
   const testRouter = useTestRouter(routerId);
-  // Fluxos de atendimento disponíveis para amarrar a uma intenção (surface=atendimento).
-  // Com o módulo desligado o seletor não existe:
+  // Available support flows to link to an intent (surface=atendimento).
+  // When the module is disabled, the selector is not rendered:
   const { activeOrg } = useAuth();
-  const roteirosLigados = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
-  const { data: atendimentoFlows } = useFollowupFlows({
+  const flowsEnabled = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
+  const { data: supportFlows } = useFollowupFlows({
     surface: "atendimento",
-    enabled: roteirosLigados,
+    enabled: flowsEnabled,
   });
 
   const baseline = React.useMemo(
@@ -214,12 +214,12 @@ export function RouterEditorClient({
           ? router.config.context_message_count
           : 4,
       passagemAoCliente: router.passagem_ao_cliente ?? "",
-      members: members.map(camposDoMembro),
+      members: members.map(memberFields),
     }),
     [router, members],
   );
 
-  const currentMembers = draftMembers.map(camposDoMembro);
+  const currentMembers = draftMembers.map(memberFields);
 
   const dirty =
     routesDirty ||
@@ -228,7 +228,7 @@ export function RouterEditorClient({
     fallbackAgentId !== baseline.fallbackAgentId ||
     classifier !== baseline.classifier ||
     contextMessageCount !== baseline.contextMessageCount ||
-    passagemAoCliente !== baseline.passagemAoCliente ||
+    customerHandoffCopy !== baseline.passagemAoCliente ||
     JSON.stringify(currentMembers) !== JSON.stringify(baseline.members);
 
   const memberErrors = draftMembers.map((m) => {
@@ -290,18 +290,18 @@ export function RouterEditorClient({
         fallbackAgentId !== baseline.fallbackAgentId ||
         classifier !== baseline.classifier ||
         contextMessageCount !== baseline.contextMessageCount ||
-        passagemAoCliente !== baseline.passagemAoCliente
+        customerHandoffCopy !== baseline.passagemAoCliente
       ) {
         const [provider, modelId] = classifier.split("::");
         await updateRouter.mutateAsync({
           name,
           is_active: isActive,
           fallback_agent_id: fallbackAgentId || null,
-          // #4363 — campo vazio DESLIGA a frase (o PATCH grava `null`), que é o
-          // padrão do produto e o comportamento de antes desta mudança.
-          passagem_ao_cliente: passagemAoCliente.trim() === "" ? null : passagemAoCliente.trim(),
-          // O PATCH mescla `config` com a existente, então mandar só estes dois
-          // campos preserva sticky/min_confidence.
+          // #4363 — an empty field DISABLES the message (the PATCH stores
+          // `null`), preserving the product default and previous behavior.
+          passagem_ao_cliente: customerHandoffCopy.trim() === "" ? null : customerHandoffCopy.trim(),
+          // PATCH merges `config` with the existing value, so sending only
+          // these fields preserves sticky/min_confidence.
           config: {
             ...(classifier === AUTO
               ? { classifier_model: null, classifier_provider: null }
@@ -320,21 +320,21 @@ export function RouterEditorClient({
     }
   }
 
-  /** #4340 — o gesto que faz o roteador acompanhar a troca de número. */
-  async function handleMoverParaNumero() {
-    if (!novoNumero) return;
-    setMovendoNumero(true);
+  /** #4340 — move the router to the replacement number. */
+  async function handleMoveToNumber() {
+    if (!newNumber) return;
+    setMovingNumber(true);
     try {
-      await updateRouter.mutateAsync({ channel_session_id: novoNumero });
+      await updateRouter.mutateAsync({ channel_session_id: newNumber });
       toast.success(t("Router moved to the new number."));
-      setNovoNumero("");
-      // O aviso de número removido e os números livres vêm do SSR (page.tsx);
-      // invalidar o React Query não os recalcula.
+      setNewNumber("");
+      // The removed-number notice and available numbers come from SSR
+      // (page.tsx); invalidating React Query does not recalculate them.
       nextRouter.refresh();
     } catch (err) {
       showApiError(err);
     } finally {
-      setMovendoNumero(false);
+      setMovingNumber(false);
     }
   }
 
@@ -363,13 +363,13 @@ export function RouterEditorClient({
           >
             <CaretLeft size={14} aria-hidden /> {t("Routers")}
           </Link>
-          {/* Estado EFETIVO: número removido não roteia, diga o que disser a linha. */}
+          {/* Effective state: a removed number cannot route, regardless of the row's setting. */}
           <Badge
-            variant={router.is_active && !numeroRemovido ? "success" : "neutral"}
+            variant={router.is_active && !numberRemoved ? "success" : "neutral"}
             className="text-xs"
             data-testid="estado-do-roteador"
           >
-            {router.is_active && !numeroRemovido ? t("active") : t("inactive")}
+            {router.is_active && !numberRemoved ? t("active") : t("inactive")}
           </Badge>
         </div>
         {canManage && (
@@ -384,7 +384,7 @@ export function RouterEditorClient({
         )}
       </div>
 
-      {numeroRemovido && (
+      {numberRemoved && (
         <Card
           className="flex flex-col gap-1 border-amber-500/40 bg-amber-500/5 p-4"
           data-testid="numero-removido"
@@ -397,16 +397,16 @@ export function RouterEditorClient({
               "No conversation reaches this router: the number was removed from WhatsApp. Move the router to the new number so conversations get classified again — otherwise, they fall to the number's main agent, with no intent decision.",
             )}
           </p>
-          {canManage && numerosLivres.length > 0 ? (
+          {canManage && availableNumbers.length > 0 ? (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="w-full space-y-1 sm:max-w-xs">
                 <Label htmlFor="router-novo-numero">{t("New number")}</Label>
-                <Select value={novoNumero || undefined} onValueChange={setNovoNumero}>
+                <Select value={newNumber || undefined} onValueChange={setNewNumber}>
                   <SelectTrigger id="router-novo-numero">
                     <SelectValue placeholder={t("Select a number")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {numerosLivres.map((numero) => (
+                    {availableNumbers.map((numero) => (
                       <SelectItem key={numero.id} value={numero.id}>
                         {numero.rotulo}
                       </SelectItem>
@@ -416,15 +416,15 @@ export function RouterEditorClient({
               </div>
               <Button
                 type="button"
-                onClick={handleMoverParaNumero}
-                disabled={!novoNumero || movendoNumero || updateRouter.isPending}
+                onClick={handleMoveToNumber}
+                disabled={!newNumber || movingNumber || updateRouter.isPending}
                 data-testid="mover-roteador-de-numero"
               >
                 <ArrowRight /> {t("Move router to this number")}
               </Button>
             </div>
           ) : null}
-          {canManage && numerosLivres.length === 0 ? (
+          {canManage && availableNumbers.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t("No free number to move to: connect the new number in Channels.")}
             </p>
@@ -485,15 +485,15 @@ export function RouterEditorClient({
               <Label htmlFor="router-passagem">{t("Sentence sent on handoff")}</Label>
               <Textarea
                 id="router-passagem"
-                value={passagemAoCliente}
-                onChange={(e) => setPassagemAoCliente(e.target.value)}
+                value={customerHandoffCopy}
+                onChange={(e) => setCustomerHandoffCopy(e.target.value)}
                 disabled={!canManage}
                 maxLength={1200}
                 rows={3}
                 placeholder={t("E.g.: You're now talking to the support team. I've already passed your case to them.")}
               />
               <p className="text-xs text-muted-foreground">
-                {passagemAoCliente.trim() === ""
+                {customerHandoffCopy.trim() === ""
                   ? t("Off: the new agent introduces itself in its own words.")
                   : t("On: the customer receives this sentence once, before the new agent's reply.")}
               </p>
@@ -513,7 +513,7 @@ export function RouterEditorClient({
                 <Input
                   id={`sender-phone-${index}`}
                   value={route.phone ?? ""}
-                  placeholder={telefoneExemplo}
+                  placeholder={examplePhone}
                   disabled={!canManage}
                   onChange={(e) =>
                     setSenderRoutes((prev) =>
@@ -706,7 +706,7 @@ export function RouterEditorClient({
                     <IntentRow
                       member={m}
                       agents={agents}
-                      flows={roteirosLigados ? (atendimentoFlows ?? []) : null}
+                      flows={flowsEnabled ? (supportFlows ?? []) : null}
                       disabled={!canManage}
                       error={memberErrors[i] ?? null}
                       duplicate={duplicateNames.has(m.intent_name.trim().toLowerCase())}
@@ -756,8 +756,8 @@ export function RouterEditorClient({
 }
 
 /**
- * #2155 — para onde o CARD vai quando a intenção casa. Sem destino, o agente é
- * escolhido e o negócio fica no funil de entrada (o defeito da issue):
+ * #2155 — where the CARD goes when an intent matches. Without a destination,
+ * the agent is selected and the deal stays in the intake pipeline (the issue):
  */
 function DestinoDoCard({
   pipelineId,
@@ -773,18 +773,18 @@ function DestinoDoCard({
   const t = useT();
   const { data: pipelinesRes } = usePipelines();
   const pipelines = pipelinesRes?.data ?? [];
-  // #2569 — as etapas vêm da rota LEVE do funil, não do quadro inteiro:
-  const { data: estagiosDoFunil } = useEstagiosDoFunil(pipelineId);
-  const stages = estagiosDoFunil ?? [];
+  // #2569 — stages come from the pipeline's LIGHTWEIGHT route, not the full board:
+  const { data: pipelineStages } = useEstagiosDoFunil(pipelineId);
+  const stages = pipelineStages ?? [];
   /**
-   * #2569 — o id gravado manda; o NOME é o que a lista de funis/etapas traz
-   * depois.
+   * #2569 — the stored ID is authoritative; the pipeline/stage list supplies
+   * the NAME later.
    */
-  const rotuloDoFunil =
+  const pipelineLabel =
     pipelineId === null
       ? undefined
       : (pipelines.find((pl) => pl.id === pipelineId)?.name ?? t("Selected pipeline"));
-  const rotuloDaEtapa =
+  const stageLabel =
     stageId === null
       ? t("First open stage")
       : (stages.find((st) => st.id === stageId)?.name ?? t("Selected stage"));
@@ -795,7 +795,8 @@ function DestinoDoCard({
         <Select
           value={pipelineId ?? NONE}
           onValueChange={(v) =>
-            // trocar de funil invalida a etapa: ela não pertence ao funil novo.
+            // Changing the pipeline invalidates the stage; it does not belong
+            // to the new pipeline.
             onChange(
               v === NONE
                 ? { pipeline_id: null, stage_id: null }
@@ -805,7 +806,7 @@ function DestinoDoCard({
           disabled={disabled}
         >
           <SelectTrigger aria-label={t("Destination pipeline (optional)")}>
-            <SelectValue placeholder={t("No destination — just choose the agent")}>{rotuloDoFunil}</SelectValue>
+            <SelectValue placeholder={t("No destination — just choose the agent")}>{pipelineLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NONE}>{t("No destination — just choose the agent")}</SelectItem>
@@ -826,7 +827,7 @@ function DestinoDoCard({
             disabled={disabled}
           >
             <SelectTrigger aria-label={t("Destination stage")}>
-              <SelectValue placeholder={t("First open stage")}>{rotuloDaEtapa}</SelectValue>
+              <SelectValue placeholder={t("First open stage")}>{stageLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={AUTO}>{t("First open stage")}</SelectItem>
@@ -855,7 +856,7 @@ function IntentRow({
 }: {
   member: DraftMember;
   agents: AgentLite[];
-  /** `null` = módulo de roteiros desligado: o seletor não aparece. */
+/** `null` means the flow module is off, so the selector is hidden. */
   flows: Array<{ id: string; name: string }> | null;
   disabled: boolean;
   error: string | null;
@@ -1057,19 +1058,19 @@ function TestPanel({
   onMessageChange: (v: string) => void;
   onTest: () => void;
   /**
-   * O tipo vem do hook, não é redeclarado aqui. Enquanto eram duas declarações
-   * do mesmo contrato, a próxima mudança acertava uma só — foi assim que a rota …
+   * Use the hook's type instead of redeclaring it here. Duplicated
+   * declarations of the same contract drifted when changes updated only one.
    */
   result: RouterTestResult | undefined;
   pending: boolean;
 }) {
   const t = useT();
-  // A guarda é sobre a CONFIANÇA, não sobre o campo vizinho. Antes, os três
-  // renders checavam `intent_name` e por acaso concordavam — ninguém havia …
-  const vale = result?.jev?.decide ? result.jev : result;
-  const confianca = vale?.confidence ?? null;
-  const abaixoDoMinimo =
-    confianca !== null && result !== undefined && confianca < result.min_confidence;
+  // Guard on TRUST, not the neighboring field. Previously all three renders
+  // checked `intent_name` and happened to agree.
+  const threshold = result?.jev?.decide ? result.jev : result;
+  const confidence = threshold?.confidence ?? null;
+  const belowMinimum =
+    confidence !== null && result !== undefined && confidence < result.min_confidence;
   return (
     <Card className="space-y-3 p-4">
       <CardHeader className="p-0">
@@ -1111,16 +1112,16 @@ function TestPanel({
           >
             <p>
               {t("Intent")}:{" "}
-              <span className="font-medium">{vale?.intent_name ?? t("none matched")}</span>
-              {confianca !== null && (
+              <span className="font-medium">{threshold?.intent_name ?? t("none matched")}</span>
+              {confidence !== null && (
                 <span className="ml-2 text-xs text-muted-foreground">
-                  {t("confidence")} {(confianca * 100).toFixed(0)}%
+                  {t("confidence")} {(confidence * 100).toFixed(0)}%
                 </span>
               )}
             </p>
-            {abaixoDoMinimo && confianca !== null && (
+            {belowMinimum && confidence !== null && (
               <p className="text-xs text-amber-600">
-                {t("Confidence")} {(confianca * 100).toFixed(0)}% — {t("below the minimum of")}{" "}
+                {t("Confidence")} {(confidence * 100).toFixed(0)}% — {t("below the minimum of")}{" "}
                 {(result.min_confidence * 100).toFixed(0)}%,{" "}
                 {t("would fall into standard support in production.")}
               </p>
@@ -1128,22 +1129,23 @@ function TestPanel({
             <p>
               {t("Agent that would respond")}:{" "}
               <span className="font-medium" data-testid="teste-agente-que-atenderia">
-                {vale?.agent_name ?? t("none (no fallback)")}
+                {threshold?.agent_name ?? t("none (no fallback)")}
               </span>
             </p>
           </div>
         )}
-        {result?.jev && <EscolhasLadoALado result={result} jev={result.jev} />}
+        {result?.jev && <SideBySideChoices result={result} jev={result.jev} />}
       </CardContent>
     </Card>
   );
 }
 
 /**
- * A escolha da IA de sempre e a do Jev, lado a lado, na mesma frase — é aqui que
- * quem configura vê se os dois levariam o cliente ao MESMO agente antes de …
+ * Show the usual AI's choice and Jev's side by side in the same sentence.
+ * This lets the person configuring the router see whether both would send
+ * the customer to the SAME agent before ...
  */
-function EscolhasLadoALado({
+function SideBySideChoices({
   result,
   jev,
 }: {
@@ -1152,11 +1154,11 @@ function EscolhasLadoALado({
 }) {
   const t = useT();
   const porcento = (n: number) => `${(n * 100).toFixed(0)}%`;
-  const jevAbaixoDoMinimo =
+  const jevBelowMinimum =
     jev.intent_name !== null && jev.confidence !== null && jev.confidence < result.min_confidence;
-  // A mesma marca dos dois lados: decidindo, o bloco de cima lê só o Jev, e a
-  // escolha da IA abaixo do mínimo (que leva ao de reserva) ficava sem motivo.
-  const iaAbaixoDoMinimo =
+  // Apply the same marker to both sides. When deciding, the block above reads
+  // only Jev, leaving the usual AI's below-threshold fallback unexplained.
+  const aiBelowMinimum =
     result.intent_name !== null &&
     result.confidence !== null &&
     result.confidence < result.min_confidence;
@@ -1177,7 +1179,7 @@ function EscolhasLadoALado({
         {result.confidence !== null && (
           <p className="text-xs text-muted-foreground">
             {result.intent_name ?? t("no intent")} · {porcento(result.confidence)}
-            {iaAbaixoDoMinimo && ` — ${t("below the minimum")}`}
+            {aiBelowMinimum && ` — ${t("below the minimum")}`}
           </p>
         )}
       </div>
@@ -1189,8 +1191,8 @@ function EscolhasLadoALado({
         <p className="font-medium">
           {jev.respondeu ? (jev.agent_name ?? t("none (no fallback)")) : t("did not respond")}
         </p>
-        {/* Sem motivo, "não respondeu" não levava a lugar nenhum: o porquê (a
-            chave, o crédito, o roteador sem intenções) está no cartão dele. */}
+        {/* Without a reason, "did not respond" led nowhere. The cause (key,
+            credit, or router without intents) is shown on Jev's card. */}
         {!jev.respondeu && (
           <Link className="text-xs underline underline-offset-4" href="/app/ai/providers">
             {t("See the reason on Jev’s card")}
@@ -1199,7 +1201,7 @@ function EscolhasLadoALado({
         {jev.respondeu && jev.confidence !== null && (
           <p className="text-xs text-muted-foreground">
             {jev.intent_name ?? t("no intent")} · {porcento(jev.confidence)}
-            {jevAbaixoDoMinimo && ` — ${t("below the minimum")}`}
+            {jevBelowMinimum && ` — ${t("below the minimum")}`}
           </p>
         )}
       </div>
@@ -1215,13 +1217,15 @@ function EscolhasLadoALado({
                 "Jev decides this task: in production, its choice counts, and your AI stays on standby.",
               )
             : jev.estado === "observando"
-              ? // Sem a resposta da IA não há "escolha da sua IA": vale a regra de sempre.
+              ? // Without the AI response, there is no "your AI's choice";
+                // the usual rule applies.
                 result.confidence === null
                 ? t(
                     "Jev only observes this task. Without your AI’s response, in production the usual rule applies: the agent who was already handling the conversation, or the router’s “Fallback agent”.",
                   )
                 : t("Jev only observes this task: in production, your AI’s choice counts.")
-              : // Sem a resposta da IA, vale a regra de sempre, tenha o Jev respondido ou não (R2).
+              : // Without the AI response, the usual rule applies whether
+                // Jev responded or not (R2).
                 result.confidence === null
                 ? t(
                     "Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone.",
