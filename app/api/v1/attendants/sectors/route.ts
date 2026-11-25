@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/attendants/sectors — setores de atendimento da org (qualquer membro).
- * POST /api/v1/attendants/sectors — cria um setor (manager+).
+ * GET  /api/v1/attendants/sectors — the organization's customer service sectors (any member).
+ * POST /api/v1/attendants/sectors — creates a sector (manager+).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -23,13 +23,13 @@ const SELECT_COLS = "id, name, description, schedule, color, created_at, updated
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seSetoresDesligado(requestId);
-  if (desligado) return desligado;
+  const disabledResponse = await seSetoresDesligado(requestId);
+  if (disabledResponse) return disabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "attendant_sectors" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
 
-  // O contador usa a MESMA régua do roster da aba Atendimento
+  // The counter uses the SAME measure as the roster in the Customer Service tab
   // (`carregarRosterDeAtendimento`):
   const supabase = await createClient();
   const admin = createAdminClient();
@@ -51,15 +51,15 @@ export async function GET(_req: NextRequest): Promise<Response> {
       .map((a) => a.user_id),
   );
   const countBySector = new Map<string, number>();
-  // (9062) N filas por atendente: a lista de ids vem junto do contador, porque a
-  // tela de membros da fila precisa saber QUEM já está nela — antes, um …
+  // (9062) N sectors per attendant: IDs are returned alongside the count because the
+  // queue-members screen needs to know WHO is already in the queue — previously, …
   for (const m of members.data ?? []) {
     if (!activeUserIds.has(m.user_id)) continue;
     countBySector.set(m.sector_id, (countBySector.get(m.sector_id) ?? 0) + 1);
   }
 
-  // Sem `member_user_ids`: quem lista as filas de uma PESSOA é
-  // `/attendants/availability` (e é de lá que a tabela da Equipe
+  // Without `member_user_ids`: `/attendants/availability` is what lists one person's
+  // sectors, and the Team table consumes that endpoint.
   return ok(
     (sectors.data ?? []).map((s) => ({ ...s, member_count: countBySector.get(s.id) ?? 0 })),
     { requestId },
@@ -71,11 +71,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seSetoresDesligado(requestId);
-  if (desligado) return desligado;
+  const disabledResponse = await seSetoresDesligado(requestId);
+  if (disabledResponse) return disabledResponse;
   const authz = await requireRole("manager", { requestId, resource: "attendant_sectors" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let input;
   try {
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       organization_id: authz.org.orgId,
       name: input.name,
       description: input.description,
-      // Omitir horário na criação = `{}` no banco = 24/7 (default da coluna).
+      // Omitting the schedule on creation = `{}` in the database = 24/7 (column default).
       ...(input.schedule ? { schedule: input.schedule } : {}),
     })
     .select(SELECT_COLS)
