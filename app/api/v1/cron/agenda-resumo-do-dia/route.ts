@@ -15,7 +15,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /** How many organizations one run serves. The rest waits for the one 10 min from now. */
-const TETO_DE_ORGANIZACOES = 200;
+const MAX_ORGANIZATIONS = 200;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -28,41 +28,41 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("config_aviso_de_agendamento")
     .select("organization_id")
     .eq("ligado", true)
-    .limit(TETO_DE_ORGANIZACOES);
+    .limit(MAX_ORGANIZATIONS);
   if (error) {
     logger.error("[agenda-resumo-do-dia] configurações não lidas", { error: error.message, requestId });
     return fail("internal_error", "Failed to fetch settings.", 500, { requestId });
   }
-  const ligadas = ((data ?? []) as Array<{ organization_id: string }>).map((l) => l.organization_id);
-  if (ligadas.length === 0) return ok({ organizacoes: 0, enviados: 0, desfechos: {} }, { requestId });
+  const enabled = ((data ?? []) as Array<{ organization_id: string }>).map((l) => l.organization_id);
+  if (enabled.length === 0) return ok({ organizacoes: 0, enviados: 0, desfechos: {} }, { requestId });
 
   // A stopped organization (suspended, redacted, archived) neither spends nor speaks.
-  const paradas = new Set(await idsDeOrgsParadas(admin));
+  const stopped = new Set(await idsDeOrgsParadas(admin));
   const deps = await criarDepsDoAvisoDeAgendamento();
   // THE REMINDER TO THE OWNER (migration 9326) runs in the SAME run and through the SAME
   // send path: whoever didn't turn on `lembrar_antes` leaves on the first step.
-  const dbDoLembrete = createSupabaseLembreteAoDonoDb(admin);
+  const reminderDb = createSupabaseLembreteAoDonoDb(admin);
 
-  let enviados = 0;
-  let lembretes = 0;
-  const desfechos: Record<string, number> = {};
-  const contar = (chave: string) => {
-    desfechos[chave] = (desfechos[chave] ?? 0) + 1;
+  let sent = 0;
+  let reminders = 0;
+  const outcomes: Record<string, number> = {};
+  const count = (key: string) => {
+    outcomes[key] = (outcomes[key] ?? 0) + 1;
   };
 
-  for (const orgId of ligadas) {
-    if (paradas.has(orgId)) {
-      contar("organizacao_parada");
+  for (const orgId of enabled) {
+    if (stopped.has(orgId)) {
+      count("organizacao_parada");
       continue;
     }
     try {
-      const lembrete = await aplicaLembretesAoDono(deps, dbDoLembrete, orgId);
-      lembretes += lembrete.enviados;
-      for (const [chave, n] of Object.entries(lembrete.desfechos)) {
-        desfechos[`lembrete:${chave}`] = (desfechos[`lembrete:${chave}`] ?? 0) + n;
+      const reminder = await aplicaLembretesAoDono(deps, reminderDb, orgId);
+      reminders += reminder.enviados;
+      for (const [key, n] of Object.entries(reminder.desfechos)) {
+        outcomes[`lembrete:${key}`] = (outcomes[`lembrete:${key}`] ?? 0) + n;
       }
     } catch (err) {
-      contar("lembrete:erro");
+      count("lembrete:erro");
       logger.error("[agenda-resumo-do-dia] lembrete ao dono falhou", {
         organization_id: orgId,
         error: err instanceof Error ? err.message : String(err),
@@ -70,14 +70,14 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
     try {
-      const desfecho = await aplicaResumoDoDia(deps, orgId);
-      if (desfecho.status === "ok") enviados += 1;
+      const outcome = await aplicaResumoDoDia(deps, orgId);
+      if (outcome.status === "ok") sent += 1;
       // Only the detail prefix: `ja_resolvido:enviado` and `ja_resolvido:falhou`
       // are the same number in the run's count.
-      contar(`${desfecho.status}:${(desfecho.detail ?? "").split(":")[0]}`);
+      count(`${outcome.status}:${(outcome.detail ?? "").split(":")[0]}`);
     } catch (err) {
       // A faulty organization can't take down the summary of the others.
-      contar("erro");
+      count("erro");
       logger.error("[agenda-resumo-do-dia] resumo falhou", {
         organization_id: orgId,
         error: err instanceof Error ? err.message : String(err),
@@ -86,7 +86,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok({ organizacoes: ligadas.length, enviados, lembretes, desfechos }, { requestId });
+  return ok({ organizacoes: enabled.length, enviados: sent, lembretes: reminders, desfechos: outcomes }, { requestId });
 }
 
 export const GET = handle;
