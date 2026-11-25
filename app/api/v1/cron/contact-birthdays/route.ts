@@ -1,4 +1,4 @@
-/** O ANIVERSÁRIO DO CONTATO — a data que estava guardada e não acionava nada. */
+/** THE CONTACT'S BIRTHDAY — a saved date that used to trigger nothing. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -18,24 +18,24 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** O relógio de parede da organização em que o parabéns sai. */
+/** The organization's wall clock for sending birthday wishes. */
 export const HORA_DE_PARABENIZAR = 9;
 
-/** Fuso de quem não declarou o seu — o mesmo padrão do resto do produto. */
+/** Timezone for anyone who hasn't set one — the product-wide default. */
 const FUSO_PADRAO = "America/Sao_Paulo";
 
-/** Quantos contatos uma organização pode parabenizar por rodada. */
+/** Maximum contacts an organization can congratulate per run. */
 const TETO_POR_ORGANIZACAO = 200;
 
-/** O PostgREST monta a lista do `in` dentro da URL, e URL tem fim. */
+/** PostgREST builds the `in` list into the URL, and URLs have a limit. */
 const TAMANHO_DO_LOTE = 100;
 
-/** Quais dias de aniversário esta organização parabeniza AGORA. */
+/** Which birthday days this organization congratulates RIGHT NOW. */
 export function diasDeAniversarioAgora(agora: Date, fuso: string): number[] {
   return diasDeAniversarioEm(agora, fuso, 0);
 }
 
-/** Os mesmos dias, para uma regra de N dias de antecedência (#3726). */
+/** The same days, for a rule with N days' notice (#3726). */
 export function diasDeAniversarioEm(agora: Date, fuso: string, diasAntes: number): number[] {
   const { ano, mes, dia, hora } = partesNoFuso(agora, fuso);
   if (hora !== HORA_DE_PARABENIZAR) return [];
@@ -97,19 +97,19 @@ async function handle(req: NextRequest): Promise<Response> {
     try {
       parede = partesNoFuso(agora, fuso);
     } catch {
-      // `partesNoFuso` lança em fuso inexistente, de propósito. Uma organização
-      // com o campo digitado errado não pode derrubar a varredura das outras.
+            // `partesNoFuso` intentionally throws for an invalid timezone. An organization
+            // with a mistyped field must not bring down the scan for others.
       pular("fuso_invalido");
       continue;
     }
-    // Fora da hora marcada a organização inteira fica de fora — é o que faz a
-    // varredura horária agir uma vez por dia em cada fuso.
+        // Outside the configured hour, the entire organization is skipped — this is what makes the
+        // hourly scan run once per day in each timezone.
     if (parede.hora !== HORA_DE_PARABENIZAR) continue;
 
     const dois = (n: number) => String(n).padStart(2, "0");
     const dataLocal = `${parede.ano}-${dois(parede.mes)}-${dois(parede.dia)}`;
-    // A rodada pode alcançar a hora marcada DUAS vezes no dia em que o fuso
-    // recua (fim do horário de verão).
+        // The run can reach the configured hour TWICE on the day the timezone
+        // moves backward (end of daylight saving time).
     const desde = new Date(agora.getTime() - 26 * 3_600_000).toISOString();
 
     for (const regra of todasAsRegras) {
@@ -118,8 +118,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
       const config = configDoAniversario(regra.trigger_config);
       if (!config) {
-        // Linha torta (preenchida à mão, ou de antes de a tela existir) não
-        // casa com nada, e não impede as irmãs de rodar.
+                // Malformed row (manually populated, or from before the screen existed) matches
+                // nothing and doesn't prevent the others from running.
         pular("config_invalida");
         continue;
       }
@@ -157,7 +157,7 @@ async function handle(req: NextRequest): Promise<Response> {
       const ids = contatos.map((c) => c.id as string);
       const jaEmitidos = new Set<string>();
 
-      // A trava ANUAL: mesmo contato, MESMA REGRA, MESMO aniversário.
+            // The YEARLY lock: same contact, SAME RULE, SAME birthday.
       for (let i = 0; i < ids.length; i += TAMANHO_DO_LOTE) {
         const lote = ids.slice(i, i + TAMANHO_DO_LOTE);
         const { data: anteriores } = await admin
@@ -171,8 +171,8 @@ async function handle(req: NextRequest): Promise<Response> {
         for (const anterior of anteriores ?? []) jaEmitidos.add(anterior.entity_id as string);
       }
 
-      // A trava ANTIGA, para quem já foi parabenizado hoje por uma versão que
-      // não carimbava `rule_id`:
+            // The LEGACY lock, for someone already congratulated today by a version that
+            // didn't stamp `rule_id`:
       for (let i = 0; i < ids.length; i += TAMANHO_DO_LOTE) {
         const lote = ids.slice(i, i + TAMANHO_DO_LOTE);
         const { data: recentes } = await admin
@@ -183,8 +183,8 @@ async function handle(req: NextRequest): Promise<Response> {
           .in("entity_id", lote)
           .gte("created_at", desde);
         for (const recente of recentes ?? []) {
-          // `Json` → objeto: o payload do `event_log` não tem esquema, e a
-          // asserção dupla é o que o tipo gerado exige para ler uma chave.
+                    // `Json` → object: the `event_log` payload has no schema, and the
+                    // double assertion is what the generated type requires to read a key.
           const carregado = (recente.payload ?? null) as unknown as Record<string, unknown> | null;
           if (carregado && typeof carregado.rule_id === "string") continue;
           jaEmitidos.add(recente.entity_id as string);
@@ -198,12 +198,12 @@ async function handle(req: NextRequest): Promise<Response> {
           continue;
         }
         const { error: erroEvento } = await admin.rpc("emit_event" as never, {
-          // Literal de propósito: `tests/unit/aniversario-oferece-condicao-que-
-          // funciona.test.ts` lê o emissor DO FONTE e o compara com …
+                    // Intentional literal: `tests/unit/aniversario-oferece-condicao-que-
+                    // funciona.test.ts` reads the emitter FROM SOURCE and compares it …
           p_event_type: "contact.birthday",
           p_entity_kind: "contact",
           p_entity_id: id,
-          // A data LOCAL vai no payload porque é o que a organização enxerga:
+                    // The LOCAL date goes in the payload because that's what the organization sees:
           p_payload: {
             rule_id: regraId,
             dias_antecedencia: config.dias_antecedencia,
@@ -230,8 +230,8 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não emitiu nada NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+    // A run that emitted nothing is NOT a mutation, so it isn't audited — the rule is in
+    // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (emitidos > 0) {
     await audit({
       action: "contact.aniversario_emitido",
