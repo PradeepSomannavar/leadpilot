@@ -1,6 +1,6 @@
 /**
- * Fecha o sinal que originou a spec inteira: uma promessa de proposta
- * (Tarefa 1) vence sem que NENHUMA proposta tenha sido criada para aquele …
+ * Closes the signal that originated the whole spec: a proposal promise
+ * (Task 1) expires without ANY proposal having been created for that …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -27,7 +27,7 @@ export function encontrarPromessasSemProposta(
   input: {
     tarefas: readonly TarefaPromessa[];
     propostas: readonly PropostaMinima[];
-    /** Organizações com Propostas ligada — as outras não recebem aviso. */
+    /** Organizations with Proposals on — the others get no notice. */
     orgsLigadas: ReadonlySet<string>;
   },
   agora: Date,

@@ -11,7 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 const PISO_DE_ACEITE = 0.3;
-const MINIMO_DE_DECISOES = 5; // abaixo disso, 30% de 1 proposta não significa nada
+const MINIMO_DE_DECISOES = 5; // below that, 30% of 1 proposal means nothing
 
 export function calcularTaxaDeAceite(propostas: readonly { status: string }[]): number | null {
   const decididas = propostas.filter((p) => p.status === "aceita" || p.status === "recusada");
@@ -22,7 +22,7 @@ export function calcularTaxaDeAceite(propostas: readonly { status: string }[]): 
 
 export interface TaxaDeAceiteResult { organizacoes_avisadas: number }
 
-/** Só as organizações que ligaram Propostas entram na rodada do laço de retorno. */
+/** Only the organizations that turned Proposals on enter the feedback-loop run. */
 export function organizacoesComPropostas(
   orgs: { id: string; settings: unknown }[],
   modulos: readonly ModuloOpcional[],
