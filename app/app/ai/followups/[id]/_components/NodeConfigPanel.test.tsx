@@ -106,7 +106,7 @@ describe("NodeConfigPanel — internal reminder form", () => {
     const onChange = renderWith("internal_task");
 
     const titulo = screen.getByLabelText("Task title");
-    expect(titulo, "the field a user dragging the box could not reach").toHaveValue(
+    expect(titulo, "o campo que quem arrasta a caixa não conseguia alcançar").toHaveValue(
       "Call {{contact.name}}",
     );
     expect(screen.getByLabelText("Due in (days)")).toBeInTheDocument();
@@ -127,10 +127,10 @@ describe("NodeConfigPanel — internal reminder form", () => {
 
     fireEvent.change(screen.getByLabelText("Task title"), { target: { value: "" } });
 
-    expect(screen.getByRole("alert"), "the rejection is visible instead of silent").toBeInTheDocument();
+    expect(screen.getByRole("alert"), "a recusa fica visível em vez de calada").toBeInTheDocument();
     expect(
       onChange,
-      "a half-saved node becomes a task without a title, which the database CHECK rejects without explanation",
+      "um nó gravado pela metade vira tarefa sem título, que o CHECK do banco recusa sem explicar",
     ).not.toHaveBeenCalled();
   });
 
