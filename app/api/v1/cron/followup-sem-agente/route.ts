@@ -17,12 +17,12 @@ import {
 export const dynamic = "force-dynamic";
 
 /** Cap per run. Runs hourly; whatever is left comes back on the next one. */
-const LIMITE_DA_VARREDURA = 500;
+const SWEEP_LIMIT = 500;
 
 const KIND = "followup_sem_agente";
 
 /** The trigger in plain words — the notice never shows `stage_change` to anyone. */
-const COMO_DISPARA: Record<string, string> = {
+const HOW_IT_TRIGGERS: Record<string, string> = {
   silence: "after a while without the contact replying",
   stage_change: "when a deal enters a pipeline stage",
   case_opened: "when a conversation is opened",
@@ -31,7 +31,7 @@ const COMO_DISPARA: Record<string, string> = {
   lead_created: "when a deal is created",
 };
 
-interface PonteiroDesarmado {
+interface UnarmedPointer {
   id: string;
   organization_id: string;
   name: string;
@@ -39,15 +39,15 @@ interface PonteiroDesarmado {
   active_version_id: string | null;
 }
 
-export function corpoDoAviso(nome: string, kind: string): string {
-  const quando = COMO_DISPARA[kind] ?? "by the configured trigger";
+export function corpoDoAviso(name: string, kind: string): string {
+  const when = HOW_IT_TRIGGERS[kind] ?? "by the configured trigger";
   return (
-    `The «${nome}» flow is published and would trigger ${quando} — but no published agent arms it, so no contact enters. Open AI › Agents, choose the agent that serves this number, check «${nome}» under "follow-ups it arms" and publish the version. This warning resolves itself once the link exists.`
+    `The «${name}» flow is published and would trigger ${when} — but no published agent arms it, so no contact enters. Open AI › Agents, choose the agent that serves this number, check «${name}» under "follow-ups it arms" and publish the version. This warning resolves itself once the link exists.`
   );
 }
 
 /** No graph (or an unreadable graph) fails closed: the notice is still the right one. */
-function ponteiroAindaPedeAgente(graph: unknown | undefined): boolean {
+function pointerStillNeedsAgent(graph: unknown | undefined): boolean {
   if (graph == null || typeof graph !== "object") return true;
   const nodes = (graph as { nodes?: unknown }).nodes;
   if (!Array.isArray(nodes)) return true;
@@ -67,7 +67,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("followup_flow_pointers")
     .select("id, organization_id, name, trigger_config, active_version_id")
     .eq("status", "active")
-    .limit(LIMITE_DA_VARREDURA);
+    .limit(SWEEP_LIMIT);
 
   if (error) {
     logger.error("[followup-sem-agente] consulta falhou", { error: error.message, requestId });
@@ -76,16 +76,16 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // The cut by kind happens HERE, and not in PostgREST, so the vocabulary
   // lives in one place (`GATILHOS_QUE_EXIGEM_AGENTE`).
-  const candidatos: PonteiroDesarmado[] = (data ?? []).flatMap((linha) => {
-    const cfg = linha.trigger_config as { kind?: unknown } | null;
+  const candidates: UnarmedPointer[] = (data ?? []).flatMap((row) => {
+    const cfg = row.trigger_config as { kind?: unknown } | null;
     const kind = typeof cfg?.kind === "string" ? cfg.kind : "manual";
     return exigeAgente(kind)
       ? [{
-          id: linha.id as string,
-          organization_id: linha.organization_id as string,
-          name: linha.name as string,
+          id: row.id as string,
+          organization_id: row.organization_id as string,
+          name: row.name as string,
           kind,
-          active_version_id: typeof linha.active_version_id === "string" ? linha.active_version_id : null,
+          active_version_id: typeof row.active_version_id === "string" ? row.active_version_id : null,
         }]
       : [];
   });
@@ -93,11 +93,11 @@ async function handle(req: NextRequest): Promise<Response> {
   // One agent read per ORGANIZATION, not per flow: `loadEnabled…` scans
   // the whole org's published versions, and a clinic with four models …
   const gateDb: FollowupGateDb = createSupabaseFollowupGateDb(admin);
-  const armadosPorOrg = new Map<string, Set<string>>();
-  for (const orgId of new Set(candidatos.map((c) => c.organization_id))) {
+  const armedByOrg = new Map<string, Set<string>>();
+  for (const orgId of new Set(candidates.map((c) => c.organization_id))) {
     try {
-      const agentes = await gateDb.loadEnabledPublishedFollowupAgents(orgId);
-      armadosPorOrg.set(orgId, new Set(agentes.flatMap((a) => a.pointerIds)));
+      const agents = await gateDb.loadEnabledPublishedFollowupAgents(orgId);
+      armedByOrg.set(orgId, new Set(agents.flatMap((a) => a.pointerIds)));
     } catch (err) {
       // An organization that failed doesn't become "unarmed": without the agent read
       // nothing is known, and opening a notice in the dark is worse than not notifying.
@@ -109,21 +109,21 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  const grafosPorVersao = new Map<string, unknown>();
-  const versaoIds = [...new Set(candidatos.map((c) => c.active_version_id).filter((id): id is string => id !== null))];
-  if (versaoIds.length > 0) {
-    const { data: versoes, error: erroGrafo } = await admin
+  const graphsByVersion = new Map<string, unknown>();
+  const versionIds = [...new Set(candidates.map((c) => c.active_version_id).filter((id): id is string => id !== null))];
+  if (versionIds.length > 0) {
+    const { data: versions, error: graphError } = await admin
       .from("followup_flow_versions")
       .select("id, graph")
-      .in("id", versaoIds);
-    if (erroGrafo) {
+      .in("id", versionIds);
+    if (graphError) {
       logger.error("[followup-sem-agente] grafos publicados não puderam ser lidos", {
-        error: erroGrafo.message,
+        error: graphError.message,
         requestId,
       });
     } else {
-      for (const v of versoes ?? []) {
-        grafosPorVersao.set(v.id as string, (v as { graph: unknown }).graph);
+      for (const v of versions ?? []) {
+        graphsByVersion.set(v.id as string, (v as { graph: unknown }).graph);
       }
     }
   }
@@ -132,35 +132,35 @@ async function handle(req: NextRequest): Promise<Response> {
   let jaAbertos = 0;
   let fechados = 0;
 
-  for (const ponteiro of candidatos) {
-    const armados = armadosPorOrg.get(ponteiro.organization_id);
-    if (!armados) continue; // the agent read failed; try again on the next run
+  for (const pointer of candidates) {
+    const armed = armedByOrg.get(pointer.organization_id);
+    if (!armed) continue; // the agent read failed; try again on the next run
 
-    const { data: avisoAberto } = await admin
+    const { data: openNotice } = await admin
       .from("agent_inbox_items")
       .select("id")
-      .eq("organization_id", ponteiro.organization_id)
+      .eq("organization_id", pointer.organization_id)
       .eq("kind", KIND)
-      .eq("ref_id", ponteiro.id)
+      .eq("ref_id", pointer.id)
       .eq("status", "open")
       .maybeSingle();
 
-    const armadoPorAgente = armados.has(ponteiro.id);
-    const pedeAgente =
-      ponteiro.kind === "appointment_no_show" ||
-      ponteiroAindaPedeAgente(grafosPorVersao.get(ponteiro.active_version_id ?? ""));
-    if (armadoPorAgente || !pedeAgente) {
+    const armedByAgent = armed.has(pointer.id);
+    const needsAgent =
+      pointer.kind === "appointment_no_show" ||
+      pointerStillNeedsAgent(graphsByVersion.get(pointer.active_version_id ?? ""));
+    if (armedByAgent || !needsAgent) {
       // The link appeared, or the graph is only fixed text: the notice lost its subject.
-      if (!avisoAberto) continue;
-      const { error: erroFechar } = await admin
+      if (!openNotice) continue;
+      const { error: closeError } = await admin
         .from("agent_inbox_items")
         .update({ status: "resolved" })
-        .eq("id", avisoAberto.id)
-        .eq("organization_id", ponteiro.organization_id);
-      if (erroFechar) {
+        .eq("id", openNotice.id)
+        .eq("organization_id", pointer.organization_id);
+      if (closeError) {
         logger.error("[followup-sem-agente] aviso não pôde ser fechado", {
-          pointer_id: ponteiro.id,
-          error: erroFechar.message,
+          pointer_id: pointer.id,
+          error: closeError.message,
           requestId,
         });
         continue;
@@ -169,28 +169,28 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     }
 
-    if (avisoAberto) {
+    if (openNotice) {
       jaAbertos += 1;
       continue;
     }
 
-    const { error: erroAviso } = await admin.from("agent_inbox_items").insert({
-      organization_id: ponteiro.organization_id,
+    const { error: noticeError } = await admin.from("agent_inbox_items").insert({
+      organization_id: pointer.organization_id,
       kind: KIND,
       // `warn` and not `critical`: nothing is down, and red is for what
       // is.
       severity: "warn",
-      title: `The «${ponteiro.name}» follow-up isn't triggering`,
-      body: corpoDoAviso(ponteiro.name, ponteiro.kind),
+      title: `The «${pointer.name}» follow-up isn't triggering`,
+      body: corpoDoAviso(pointer.name, pointer.kind),
       ref_kind: "followup_flow",
-      ref_id: ponteiro.id,
+      ref_id: pointer.id,
     });
 
-    if (erroAviso) {
+    if (noticeError) {
       logger.error("[followup-sem-agente] aviso não foi aberto", {
-        pointer_id: ponteiro.id,
-        organization_id: ponteiro.organization_id,
-        error: erroAviso.message,
+        pointer_id: pointer.id,
+        organization_id: pointer.organization_id,
+        error: noticeError.message,
         requestId,
       });
       continue;
@@ -205,12 +205,12 @@ async function handle(req: NextRequest): Promise<Response> {
       action: "ai.followup_sem_agente_reconciliado",
       resourceType: "followup_flow_pointer",
       requestId,
-      metadata: { abertos, fechados, examinados: candidatos.length },
+      metadata: { abertos, fechados, examinados: candidates.length },
     });
   }
 
   return ok(
-    { examinados: candidatos.length, abertos, fechados, ja_abertos: jaAbertos },
+    { examinados: candidates.length, abertos, fechados, ja_abertos: jaAbertos },
     { requestId },
   );
 }
