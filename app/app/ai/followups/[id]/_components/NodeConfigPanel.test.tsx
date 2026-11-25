@@ -130,7 +130,7 @@ describe("NodeConfigPanel — internal reminder form", () => {
     expect(screen.getByRole("alert"), "a recusa fica visível em vez de calada").toBeInTheDocument();
     expect(
       onChange,
-      "um nó gravado pela metade vira tarefa sem título, que o CHECK do banco recusa sem explicar",
+      "um nó gravado pela metade vira tarefa sem título, que o CHECK do banco recusa sem dizer por quê",
     ).not.toHaveBeenCalled();
   });
 
@@ -141,7 +141,7 @@ describe("NodeConfigPanel — internal reminder form", () => {
     const mark = screen.getByTestId("somente-interno").querySelector('[role="switch"]');
     expect(
       mark,
-      'the publish guard tells the operator to "remove the marker" and there was no place in the UI to set it',
+      'a guarda de publicação manda o operador "tirar a marca" e não havia lugar na tela para pô-la',
     ).not.toBeNull();
 
     await userEvent.setup({ delay: null }).click(mark!);
