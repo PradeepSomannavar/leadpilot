@@ -76,7 +76,7 @@ function avisoDaFalha(
   return t("Couldn't load the model list. Enter the identifier below.");
 }
 
-/** Accent- and case-insensitive: "gpt" finds "GPT-6", "opus" finds "Ópus". */
+/** Accent- and case-insensitive: "gpt" finds "GPT-6", "opus" finds "Opus". */
 function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
