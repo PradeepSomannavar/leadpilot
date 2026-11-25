@@ -1912,31 +1912,31 @@ export async function moveLeadHandler(
 
 export interface RetomarLeadInput {
   /**
-   * A etapa da NOVA tentativa — a que quem arrastou tentou usar. Sem ela, a
-   * primeira etapa aberta do funil (mesma escolha do clone sem `stage_id`).
+   * The stage for the NEW attempt — the one the drag action tried to use. Without it, use
+   * the pipeline's first open stage (same choice as clone without `stage_id`).
    */
   stage_id?: string;
 }
 
 /**
- * RETOMAR UM NEGÓCIO PERDIDO COMO NEGÓCIO NOVO (issue #1538).
+ * RESUME A LOST DEAL AS A NEW DEAL (issue #1538).
  *
- * É a porta que o 409 `reabertura_cria_novo` aponta: o negócio encerrado NÃO é
- * tocado (continua com o status e o motivo dele), e nasce outro lead no MESMO
- * funil, com o mesmo contato, `source = "retomada"` e
- * `retomado_de_lead_id` apontando para a origem — a coluna (migration 0425) por
- * onde "quantas tentativas até fechar" é derivado. A criação passa pelo
- * `createLeadHandler`, então o `lead.created`, a auditoria e a linha do tempo
- * são os MESMOS de um lead novo: uma retomada não é um lead de segunda classe.
+ * This is the destination for the 409 `reabertura_cria_novo`: the closed deal is NOT
+ * touched (its status and reason remain), and another lead is created in the SAME
+ * pipeline, with the same contact, `source = "retomada"`, and
+ * `retomado_de_lead_id` pointing to the original — the column (migration 0425) used
+ * to derive "attempts until close." Creation goes through
+ * `createLeadHandler`, so `lead.created`, audit, and timeline are the
+ * SAME as for a new lead: a resumed deal is not a second-class lead.
  *
- * Serve a rota `POST /api/v1/leads/{id}/retomar` e a tool MCP
- * `crm_retomar_lead` — dois call sites, um só caminho, como `/move` ×
+ * Serves the `POST /api/v1/leads/{id}/retomar` route and the MCP tool
+ * `crm_retomar_lead` — two call sites, one path, like `/move` and
  * `moveLeadHandler`.
  *
- * Exige origem ENCRERRADA (`reabertura_lead_aberto`): retomar um negócio que
- * já está aberto duplicaria o card que já está no quadro. O modo do funil NÃO
- * entra aqui — em `mesmo_registro` quem decide se um encerrado reabre é o
- * arrasto; esta porta existe para quem quer a nova tentativa de propósito.
+ * Requires a CLOSED original (`reabertura_lead_aberto`): resuming an already
+ * open deal would duplicate the card already on the board. Pipeline mode does NOT
+ * apply here — in `mesmo_registro`, drag decides whether a closed deal reopens;
+ * this path is for an intentional new attempt.
  */
 export async function retomarLeadHandler(
   supabase: SB,
@@ -1976,8 +1976,8 @@ export async function retomarLeadHandler(
     custom_fields?: Record<string, unknown> | null;
     lost_reason?: string | null;
   };
-  // Retomar para pessoal abriria um negócio novo para fora da operação: a
-  // retomada é escrita e recusa como as outras (spec 21, etapa 12).
+  // Resuming a personal contact would create a new deal outside the operation:
+  // resumption is a write and is rejected like the others (spec 21, step 12).
   await refusePersonalWrite(supabase, ctx, origemTipada.contact_id);
   if (origemTipada.status === "open") {
     throw new ApiError(
@@ -1989,12 +1989,12 @@ export async function retomarLeadHandler(
     );
   }
 
-  // IDEMPOTÊNCIA: a origem já tem uma retomada ABERTA? Então a resposta é ela —
-  // retomar duas vezes (clique repetido, tool MCP chamada de novo) não abre um
-  // segundo negócio para a mesma tentativa. Retomada já encerrada não conta: aí
-  // uma nova tentativa é legítima.
-  // ponytail: não é atômico sob concorrência (duas chamadas simultâneas ainda
-  // criam duas); o upgrade é um índice único parcial em
+  // IDEMPOTENCY: does the original already have an OPEN resumed deal? Return it —
+  // repeating the action (double-click, MCP tool called again) must not open a
+  // second deal for the same attempt. A resumed deal that's already closed doesn't count:
+  // another attempt is legitimate.
+  // ponytail: not atomic under concurrency (two simultaneous calls can still create two);
+  // the upgrade is a partial unique index on
   // (retomado_de_lead_id) where status = 'open'.
   const { data: jaRetomado, error: jaErr } = await supabase
     .from("crm_leads")
@@ -2019,11 +2019,11 @@ export async function retomarLeadHandler(
   }
   const settings = (pipeline as { settings?: unknown } | null)?.settings;
 
-  // A etapa da nova tentativa: a que o chamador pediu (se veio) ou a primeira
-  // aberta do funil. Recusa junta para os dois casos em que ela não serve —
-  // etapa de OUTRO funil, de fechamento ou arquivada — porque a ação é a mesma
-  // (escolher outra), e `stage_pipeline_mismatch` é o código que o clone já
-  // devolve para o mesmo "não está disponível".
+  // Stage for the new attempt: the caller's choice (if provided) or the first
+  // open stage in the pipeline. One rejection covers both invalid cases —
+  // a stage from ANOTHER pipeline, a closed stage, or an archived stage —
+  // because the action is the same (choose another), and `stage_pipeline_mismatch` is
+  // the code clone already returns for "unavailable."
   let stage: { id: string; is_won: boolean; is_lost: boolean; is_archived: boolean };
   if (input.stage_id) {
     const { data, error } = await supabase
@@ -2087,9 +2087,9 @@ export async function retomarLeadHandler(
   } = {
     pipeline_id: origemTipada.pipeline_id,
     stage_id: stage.id,
-    // O título é o da origem: ele nasce do resolvedor das telas e é o que o
-    // operador reconhece no quadro — "Lead da automação" aqui seria um card
-    // novo sem nome.
+    // Keep the original title: it comes from the UI resolver and is what the
+    // operator recognizes on the board — "Automation lead" here would be a new card
+    // with no name.
     title: origemTipada.title,
     contact_id: origemTipada.contact_id ?? null,
     source: "retomada",
@@ -2097,8 +2097,8 @@ export async function retomarLeadHandler(
     custom_fields: copy("custom_fields") ? origemTipada.custom_fields ?? {} : {},
     custom_fields_da_origem: origemTipada.custom_fields ?? {},
     retomado_de_lead_id: origemTipada.id,
-    // O ponteiro da coluna é a cadeia; este registro guarda TAMBÉM o desfecho
-    // de origem para a tela, porque a coluna guarda só o id.
+    // The column pointer is the chain; this record ALSO stores the original
+    // outcome for the UI, because the column stores only the id.
     source_metadata: {
       retomada_de: {
         lead_id: origemTipada.id,
@@ -2108,9 +2108,9 @@ export async function retomarLeadHandler(
     },
     ...(copy("description") ? { description: origemTipada.description ?? null } : {}),
     ...(copy("value_cents") ? { value_cents: origemTipada.value_cents ?? null } : {}),
-    // O RECORRENTE acompanha o valor único quando a retomada copia valores
-    // (fatia 1 da #3602): reabrir o negócio só com o setup entregaria um
-    // contrato pela metade, e a mensalidade sumiria sem erro nenhum.
+    // RECURRING VALUE follows the one-time amount when resumption copies values
+    // (slice 1 of #3602): resuming the deal with only the setup would create a
+    // half-complete contract, and the monthly amount would disappear without an error.
     ...(copy("value_cents") && origemTipada.recurring_value_cents != null
       ? {
           recurring_value_cents: origemTipada.recurring_value_cents,
@@ -2128,25 +2128,25 @@ export async function retomarLeadHandler(
     ...(copy("owner_agent_id") && origemTipada.owner_agent_id
       ? { owner_agent_id: origemTipada.owner_agent_id }
       : {}),
-    // Dono copiado é HERDADO, como no clone: se ele saiu da empresa, a retomada
-    // nasce sem dono em vez de virar 422.
+    // The copied owner is INHERITED, as with clone: if they left the company, resumption
+    // is created without an owner instead of returning 422.
     ...((copy("owner_user_id") && origemTipada.owner_user_id) ||
     (copy("owner_agent_id") && origemTipada.owner_agent_id)
       ? { dono_herdado: true }
       : {}),
   };
 
-  // A RÉGUA DE CAMPOS OBRIGATÓRIOS (issue #1536): a retomada ENTRA numa etapa,
-  // e a etapa exigente vale para ela como vale para o arrasto. Só conta o que o
-  // negócio novo vai ter — os campos copiados da origem.
+  // REQUIRED-FIELD RULE (issue #1536): resumption ENTERS a stage,
+  // and a stage's requirements apply just as they do for drag. Only count what the
+  // new deal will have — the fields copied from the original.
   //
-  // O ARQUIVO não é cobrado (#2829, fatia 2): a retomada CRIA o negócio
-  // (`createLeadHandler` logo abaixo), e o anexo é do negócio que ainda vai
-  // nascer. Passar `semAnexosAinda` aqui é o que faz esta pergunta ser a MESMA
-  // do escritor — sem ela, a retomada recusava com 422 uma etapa que exige
-  // documento e o caminho do `createLeadHandler` (que pula o arquivo, #3433)
-  // nunca era alcançado. A cobrança volta no próximo move, no lote ou no
-  // fechamento, onde `camposComAnexo` é lido de verdade.
+  // THE FILE isn't checked (#2829, slice 2): resumption CREATES the deal
+  // (`createLeadHandler` below), and the attachment belongs to the deal that has yet to
+  // exist. Passing `semAnexosAinda` here makes this check the SAME as the writer — without it,
+  // resumption returned 422 for a stage requiring a document, and the
+  // `createLeadHandler` path (which skips the file, #3433) was
+  // never reached. The requirement returns on the next move, batch operation, or close,
+  // where `camposComAnexo` is actually checked.
   const fieldVerdict = validaCamposExigidos({
     lead: { custom_fields: payload.custom_fields ?? {} },
     settingsDoFunil: settings,
