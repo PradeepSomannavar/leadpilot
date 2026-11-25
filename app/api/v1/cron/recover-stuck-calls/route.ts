@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/cron/recover-stuck-calls — a ligação que ficou "tocando". */
+/** GET/POST /api/v1/cron/recover-stuck-calls — the call that got stuck "ringing". */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -11,13 +11,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Mesmo prazo do `recover-stuck-messages`; muito acima de qualquer toque real. */
+/** Same deadline as `recover-stuck-messages`; far above any real ring. */
 export const STUCK_CALL_AFTER_MS = 5 * 60 * 1000;
 
-/** Estados que só existem ANTES de alguém atender. */
+/** States that only exist BEFORE someone answers. */
 export const STATUS_DE_TOQUE = ["starting", "ringing"] as const;
 
-/** Teto por invocação — a rodada seguinte pega o resto. */
+/** Cap per invocation — the next run picks up the rest. */
 const SCAN_LIMIT = 500;
 
 export interface RecoverCallsResult {
@@ -27,7 +27,7 @@ export interface RecoverCallsResult {
 }
 
 /**
- * Separado do handler HTTP para o teste exercitar a REGRA sem montar
+  * Split from the HTTP handler so the test can exercise the RULE without setting up
  * request/auth.
  */
 export async function recoverStuckCalls(
@@ -37,8 +37,8 @@ export async function recoverStuckCalls(
 ): Promise<RecoverCallsResult> {
   const cutoff = new Date(now.getTime() - STUCK_CALL_AFTER_MS).toISOString();
 
-  // Corte por `created_at`, que ninguém reescreve. `started_at` da ponte do
-  // WaCalls vem do relógio do upstream;
+  // Cut by `created_at`, which nobody rewrites. `started_at` from the WaCalls
+  // bridge comes from the upstream clock;
   const { data, error } = await admin
     .from("voice_calls")
     .select("id, organization_id")
@@ -58,8 +58,8 @@ export async function recoverStuckCalls(
   let organizacoes = 0;
 
   for (const [orgId, ids] of porOrg) {
-    // O filtro de status no UPDATE é o claim atômico: se a ligação foi
-    // atendida (ou encerrada pelo caminho normal) entre o SELECT e o UPDATE …
+    // The status filter on the UPDATE is the atomic claim: if the call was
+    // answered (or ended the normal way) between the SELECT and the UPDATE …
     const { data: updated, error: updErr } = await admin
       .from("voice_calls")
       .update({ status: "ended", end_reason: "timeout", ended_at: now.toISOString() })
@@ -92,8 +92,8 @@ export async function recoverStuckCalls(
 }
 
 /**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO, na ordem do arquivo.
- * `tests/unit/cron-passa-pelo-portao.test.ts` compara esta lista com o AST.
+  * WHAT RUNS AFTER THE IDLE-FLOOR GATE, in file order.
+  * `tests/unit/cron-passa-pelo-portao.test.ts` compares this list with the AST.
  */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let result",
@@ -110,7 +110,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // Sem ligação em toque antiga não há o que encerrar.
+  // With no old ringing call there is nothing to end.
   if (await recursoOcioso("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverCallsResult;
@@ -122,7 +122,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to recover stuck calls.", 500, { requestId });
   }
 
-  // Rodada que não encerrou nada não é mutação e não audita.
+  // A run that ended nothing is not a mutation and doesn't audit.
   if (result.ended > 0) {
     void audit({
       action: "voice.recover_stuck_run",

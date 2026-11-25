@@ -1,4 +1,4 @@
-/** Cron — fecha as propostas que ninguém decidiu (spec 17 §4b). */
+/** Cron — closes the proposals nobody decided (spec 17 §4b). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -11,7 +11,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por invocação — a próxima passada pega o resto. */
+/** Cap per invocation — the next pass picks up the rest. */
 const ORG_LIMIT = 50;
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -24,8 +24,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   const agora = new Date();
 
-  // Só quem TEM proposta vencida. Varrer todas as organizações a cada hora para
-  // não achar nada é custo sem informação.
+  // Only those WITH an expired proposal. Sweeping every organization every hour to
+  // find nothing is cost with no information.
   const { data: rows, error } = await admin
     .from("contact_field_proposals")
     .select("organization_id")
@@ -37,7 +37,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to list organizations.", 500, { requestId });
   }
 
-  // ⏳ A fila do CARD (#3316) entra na MESMA varredura, e não numa rota nova.
+  // ⏳ The CARD queue (#3316) joins the SAME sweep, and not a new route.
   const { data: rowsDoCard, error: erroDoCard } = await admin
     .from("lead_field_proposals")
     .select("organization_id")
@@ -45,8 +45,8 @@ async function handle(req: NextRequest): Promise<Response> {
     .lt("expires_at", agora.toISOString());
 
   if (erroDoCard) {
-    // Falha aqui NÃO derruba o vencimento das propostas de dado do contato (as
-    // de cima já foram lidas):
+    // A failure here does NOT take down the expiry of the contact's data proposals (the
+    // ones above were already read):
     logger.error("[contact-proposals-watcher] query do card falhou", {
       error: erroDoCard.message,
       requestId,
@@ -71,8 +71,8 @@ async function handle(req: NextRequest): Promise<Response> {
       vencidas += r.vencidas;
       itens += r.itensDeCaixa;
     } catch (e) {
-      // Uma org que falha NÃO derruba as outras: um tenant com dado estranho
-      // congelaria o vencimento de todos, e o sintoma ("nada venceu") seria …
+      // One failing org does NOT take down the others: a tenant with strange data
+      // would freeze everyone's expiry, and the symptom ("nothing expired") would …
       comErro.push(org);
       logger.error("[contact-proposals-watcher] org falhou", {
         organizationId: org,
@@ -99,8 +99,8 @@ async function handle(req: NextRequest): Promise<Response> {
       organizations: orgs.length,
       proposals_expired: vencidas,
       inbox_items: itens,
-      // Nome próprio, e não somado em `proposals_expired`: uma varredura que
-      // vence 0 propostas de contato e 7 do card tem de poder dizer isso.
+      // A name of its own, and not added into `proposals_expired`: a sweep that
+      // expires 0 contact proposals and 7 card ones has to be able to say so.
       lead_field_proposals_expired: vencidasNoCard,
       orgs_with_error: comErro.length,
     },

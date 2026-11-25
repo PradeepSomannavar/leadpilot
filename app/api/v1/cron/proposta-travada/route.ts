@@ -44,8 +44,8 @@ export async function recuperarPropostasTravadas(
   const travadas = (data ?? []) as PropostaTravada[];
   if (travadas.length === 0) return { scanned: 0, revertidas: 0, organizations: 0 };
 
-  // `queued` (canal sem credencial; o agent-engine reagenda por
-  // SEND_QUEUED_RETRY_MS) NÃO é presa de verdade — a mensagem ainda vai sair …
+  // `queued` (channel with no credential; the agent-engine reschedules through
+  // SEND_QUEUED_RETRY_MS) is NOT really stuck — the message is still going out …
   const idsDeMensagem = travadas.map((p) => p.message_id).filter((id): id is string => id !== null);
   const statusPorMensagem = new Map<string, string>();
   if (idsDeMensagem.length > 0) {
@@ -62,8 +62,8 @@ export async function recuperarPropostasTravadas(
   let organizacoesComAviso = 0;
 
   for (const [orgId, props] of porOrg) {
-    // `.eq("status", "enviando")` no UPDATE é o claim atômico: se a mensagem
-    // confirmou entre o SELECT e o UPDATE, a linha já não está `enviando` e …
+    // `.eq("status", "enviando")` on the UPDATE is the atomic claim: if the message
+    // confirmed between the SELECT and the UPDATE, the row is no longer `enviando` and …
     const { data: updated, error: updErr } = await admin
       .from("crm_proposals")
       .update({
@@ -90,8 +90,8 @@ export async function recuperarPropostasTravadas(
       title: n === 1 ? "A proposal didn't confirm it was sent" : `${n} proposals didn't confirm they were sent`,
       body:
         `They stayed more than ${STUCK_AFTER_MS / 60000} minutes in sending and went back to draft, with the number kept. Check the WhatsApp connection and resend manually — nothing was resent automatically.`,
-      // "proposal" é a chave de `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destino.ts)
-      // — não o nome da tabela.
+      // "proposal" is the key of `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destino.ts)
+      // — not the table name.
       ref_kind: "proposal",
       ref_id: props[0]?.id ?? null,
     });
@@ -103,7 +103,7 @@ export async function recuperarPropostasTravadas(
   return { scanned: travadas.length, revertidas, organizations: organizacoesComAviso };
 }
 
-/** Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo. */
+/** The steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = ["let result", "try", "if (result.revertidas > 0)", "return"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
@@ -111,8 +111,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   if (!autorizaCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
 
-  // #3694 (crédito: @webtecnica): instalação sem NENHUMA proposta em `enviando`
-  // saía vazia 117 de 117 vezes.
+  // #3694 (credit: @webtecnica): an installation with NO proposal in `enviando`
+  // came out empty 117 times out of 117.
   if (await recursoOcioso("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecuperarResult;

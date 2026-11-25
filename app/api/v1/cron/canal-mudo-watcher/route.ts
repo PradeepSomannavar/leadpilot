@@ -1,4 +1,4 @@
-/** canal-mudo-watcher — o canal que nasce mudo não fica mudo em silêncio. */
+/** canal-mudo-watcher — a channel that is born mute doesn't stay mute in silence. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -18,10 +18,10 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. Leitura de banco, sem rede — cabe folgado numa instalação real. */
+/** Cap per run. Database read, no network — fits comfortably in a real installation. */
 const LIMITE = 500;
 
-/** O que o corpo do aviso diz a quem abre a Central. Sem jargão e com a saída. */
+/** What the notice body tells whoever opens Central. No jargon and with the way out. */
 const CORPO_DO_AVISO =
   "This channel is in test mode and has no authorized number, so the AI doesn't reply to anyone on it — messages arrive in the Inbox and get no automatic reply. In Connections, authorize the test numbers or open the channel to the public.";
 
@@ -46,8 +46,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   const agora = new Date();
 
-  // Os avisos abertos vêm ANTES das conexões: eles são a lista do que pode
-  // precisar ser fechado, inclusive de canal que sumiu da varredura (arquivado).
+  // The open notices come BEFORE the connections: they are the list of what may
+  // need closing, including a channel that vanished from the sweep (archived).
   const { data: abertosBruto, error: erroAvisos } = await admin
     .from("agent_inbox_items")
     .select("id, ref_id")
@@ -120,8 +120,8 @@ Resolved by the system: ${MOTIVO_LEGIVEL[motivo]}.`,
       .insert({
         organization_id: canal.organization_id,
         kind: KIND_CANAL_MUDO,
-        // `warn`, não `critical`: nada está quebrado, e o canal foi configurado
-        // assim de propósito.
+        // `warn`, not `critical`: nothing is broken, and the channel was set up
+        // that way on purpose.
         severity: "warn",
         title: "This channel is in test mode — the AI doesn't reply to anyone",
         body: `${CORPO_DO_AVISO}
@@ -135,11 +135,11 @@ It's been like this for ${desfecho.diasMudo} day(s).`,
     if (data) avisados++;
   }
 
-  // O que sobrou no mapa é aviso cujo canal não apareceu na varredura: ele foi
-  // arquivado (o filtro acima) ou apagado. Nos dois casos deixou de ser problema.
+  // What is left in the map is a notice whose channel didn't show up in the sweep: it was
+  // archived (the filter above) or deleted. Either way it stopped being a problem.
   for (const aviso of abertos.values()) await resolver(aviso, "canal_arquivado");
 
-  // Rodada que não abriu nem fechou nada NÃO é mutação e não ocupa linha na
+  // A run that opened or closed nothing is NOT a mutation and doesn't take a line in
   // auditoria:
   if (avisados > 0 || resolvidos > 0) {
     void audit({
