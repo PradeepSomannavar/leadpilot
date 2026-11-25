@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/channels/partner — estado da conexão por credencial + o que colar no provedor.
- * POST /api/v1/channels/partner — VALIDA a credencial e só então grava.
+ * GET  /api/v1/channels/partner — credential-based connection status + what to paste into the provider.
+ * POST /api/v1/channels/partner — VALIDATES the credential and only then saves.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
@@ -29,50 +29,50 @@ import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const conectarSchema = z.object({
+const connectSchema = z.object({
   account_id: z.string().trim().min(1).max(200),
   api_key: z.string().trim().min(8).max(500),
 });
 
-/** Endereço público desta instalação — é o que o operador cola no provedor. */
+/** Public address of this installation — what the operator pastes into the provider. */
 function urlDoWebhook(req: NextRequest, token: string): string {
   return `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${token}`;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
-  // Conectar um canal move dinheiro e expõe a conta da empresa: é decisão de
-  // dono, não de quem atende.
+  // Connecting a channel moves money and exposes the company's account: it's the owner's
+  // decision, not the attendant's.
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
 
-  const sessao = await findPartnerSession(createAdminClient(), orgId);
-  const conectado = !!sessao && !sessao.archivedAt;
-  const umClique = await umCliqueDisponivel();
+  const session = await findPartnerSession(createAdminClient(), orgId);
+  const connected = !!session && !session.archivedAt;
+  const oneClick = await umCliqueDisponivel();
 
   return ok(
     {
       label: PARTNER_CHANNEL_LABEL,
-      connected: conectado,
-      channel_session_id: conectado ? sessao.id : null,
-      account_id: conectado ? sessao.accountId : null,
-      phone_number: conectado ? sessao.phoneNumber : null,
-      display_name: conectado ? sessao.displayName : null,
-      status: conectado ? sessao.status : null,
-      // O defeito de um número de pé (não recebe, envio restrito): a tela o diz
-      // no cartão. Código estável, nunca texto do provedor.
-      status_reason: conectado ? sessao.statusReason : null,
-      // Existe, não qual é.
-      has_api_key: conectado ? sessao.hasApiKey : false,
-      /** Endpoint base do parceiro — para o operador reaproveitar em outro sistema. */
-      endpoint: conectado ? partnerEndpoint() : null,
+      connected: connected,
+      channel_session_id: connected ? session.id : null,
+      account_id: connected ? session.accountId : null,
+      phone_number: connected ? session.phoneNumber : null,
+      display_name: connected ? session.displayName : null,
+      status: connected ? session.status : null,
+      // The defect of a number that's down (doesn't receive, restricted sending): the screen says so
+      // on the card. Stable code, never provider text.
+      status_reason: connected ? session.statusReason : null,
+      // Whether it exists, not what it is.
+      has_api_key: connected ? session.hasApiKey : false,
+      /** Partner's base endpoint — for the operator to reuse in another system. */
+      endpoint: connected ? partnerEndpoint() : null,
       webhook_url:
-        conectado && sessao.webhookPathToken ? urlDoWebhook(req, sessao.webhookPathToken) : null,
-      /** A instalação tem conta no provedor: a tela oferece a conexão por um clique. */
-      um_clique: umClique,
-      pela_instalacao: conectado ? sessao.pelaInstalacao : false,
-      webhook_automatico: conectado ? sessao.webhookId !== null : false,
+        connected && session.webhookPathToken ? urlDoWebhook(req, session.webhookPathToken) : null,
+      /** The installation has an account with the provider: the screen offers one-click connection. */
+      um_clique: oneClick,
+      pela_instalacao: connected ? session.pelaInstalacao : false,
+      webhook_automatico: connected ? session.webhookId !== null : false,
     },
     { requestId },
   );
@@ -83,19 +83,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  // Conectar um canal move dinheiro e expõe a conta da empresa: é decisão de
-  // dono, não de quem atende.
+  // Connecting a channel moves money and exposes the company's account: it's the owner's
+  // decision, not the attendant's.
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const parsed = conectarSchema.safeParse(await req.json().catch(() => null));
+  const parsed = connectSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("invalid_request", t("account_id and api_key are required"), 422, { requestId });
   }
 
-  // A rota não sabe com quem fala: pergunta se a credencial presta e o canal responde.
+  // The route doesn't know who it's talking to: it asks whether the credential is valid, and the channel answers.
   const v = await validatePartnerCredentials({
     accountId: parsed.data.account_id,
     apiKey: parsed.data.api_key,
@@ -103,10 +103,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!v.ok) return fail("invalid_request", v.reason, 422, { requestId });
 
   const admin = createAdminClient();
-  const existente = await findPartnerSession(admin, orgId);
-  // A conexão por um clique fala pela conta da INSTALAÇÃO, e o número está na
-  // fatura dela:
-  if (existente && !existente.archivedAt && existente.pelaInstalacao) {
+  const existing = await findPartnerSession(admin, orgId);
+  // One-click connection uses the INSTALLATION's account, and the number is on
+  // its bill:
+  if (existing && !existing.archivedAt && existing.pelaInstalacao) {
     return fail(
       "state_conflict",
       t("This number was connected by the installation. To use your key, delete the current connection in Connections first."),
@@ -114,19 +114,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { requestId },
     );
   }
-  const chaveCifrada = await encryptWebhookSecret(admin, parsed.data.api_key);
-  // Segredo do webhook: é o que autentica o que ENTRA. Sem ele a rota de entrada
-  // recusa tudo — que é o comportamento certo, mas o canal ficaria mudo.
-  const mesmoNumero =
-    !!existente && !existente.archivedAt && existente.accountId === parsed.data.account_id.trim();
-  const segredoAtual =
-    mesmoNumero && existente ? await segredoAtualDoWebhook(admin, orgId, existente.id) : null;
-  const segredoWebhook = segredoAtual ?? randomBytes(32).toString("hex");
-  const segredoCifrado = await encryptWebhookSecret(admin, segredoWebhook);
+  const encryptedKey = await encryptWebhookSecret(admin, parsed.data.api_key);
+  // Webhook secret: it authenticates what COMES IN. Without it, the inbound route
+  // refuses everything — the right behavior, but the channel would be silent.
+  const sameNumber =
+    !!existing && !existing.archivedAt && existing.accountId === parsed.data.account_id.trim();
+  const currentSecret =
+    sameNumber && existing ? await segredoAtualDoWebhook(admin, orgId, existing.id) : null;
+  const webhookSecret = currentSecret ?? randomBytes(32).toString("hex");
+  const encryptedSecret = await encryptWebhookSecret(admin, webhookSecret);
 
-  if (!chaveCifrada || !segredoCifrado) {
-    // Sem a GUC de cifra, gravar a chave em claro seria pior que recusar. O
-    // operador precisa saber que falta configuração de servidor.
+  if (!encryptedKey || !encryptedSecret) {
+    // Without the encryption GUC, saving the key in plaintext would be worse than refusing. The
+    // operator needs to know a server setting is missing.
     return fail(
       "invalid_request",
       t("encryption unavailable on this installation — the key wasn't saved"),
@@ -135,27 +135,27 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Reconectar por cima de um canal excluído RESSUSCITA a linha, e o token de
-  // webhook é preservado para não invalidar o que já está colado do outro lado.
-  const token = existente?.webhookPathToken ?? randomBytes(16).toString("hex");
-  // O nome do provedor só batiza a conexão; depois dela o nome é do operador
-  // (Renomear), e salvar a credencial de novo não o apaga.
-  const displayName = existente?.displayName || (v.displayName ?? PARTNER_CHANNEL_LABEL);
+  // Reconnecting over a deleted channel RESURRECTS the row, and the webhook token
+  // is preserved so it won't invalidate what's already pasted on the other side.
+  const token = existing?.webhookPathToken ?? randomBytes(16).toString("hex");
+  // The provider name only labels the connection; after that, the operator owns the name
+  // (Rename), and saving the credential again doesn't erase it.
+  const displayName = existing?.displayName || (v.displayName ?? PARTNER_CHANNEL_LABEL);
 
   const { error, id } = await savePartnerSession(admin, {
     organizationId: orgId,
-    existingId: existente?.id ?? null,
+    existingId: existing?.id ?? null,
     accountId: parsed.data.account_id.trim(),
-    credencial: { tipo: "propria", apiKeyEncrypted: chaveCifrada },
+    credencial: { tipo: "propria", apiKeyEncrypted: encryptedKey },
     webhookPathToken: token,
-    webhookSecretEncrypted: segredoCifrado,
+    webhookSecretEncrypted: encryptedSecret,
     phoneNumber: v.phoneNumber ? `+${v.phoneNumber.replace(/\D/g, "")}` : null,
     displayName,
   });
   if (error) {
-    // `savePartnerSession` devolve só a mensagem: é ela que carrega o limite do plano.
-    const limite = traduzirLimiteDoPlano(error, authz.user.idioma);
-    if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
+    // `savePartnerSession` returns only the message: that's what carries the plan limit.
+    const planLimit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     return fail("internal_error", error, 500, { requestId });
   }
 
@@ -166,8 +166,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         apiKey: parsed.data.api_key,
         accountId: parsed.data.account_id.trim(),
         url: urlDoWebhook(req, token),
-        segredo: segredoWebhook,
-        segredoNovo: segredoAtual === null,
+        segredo: webhookSecret,
+        segredoNovo: currentSecret === null,
       })
     : null;
 
@@ -189,9 +189,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       quality_rating: v.qualityRating,
       webhook_url: urlDoWebhook(req, token),
       webhook_automatico: webhookId !== null,
-      // Volta UMA vez, e só quando o operador precisa colá-lo no provedor: com o
-      // webhook registrado pela rota, não há o que colar.
-      webhook_secret: webhookId ? null : segredoWebhook,
+      // Returned ONCE, and only when the operator needs to paste it into the provider: with the
+      // webhook registered by the route, there's nothing to paste.
+      webhook_secret: webhookId ? null : webhookSecret,
     },
     { requestId },
   );
