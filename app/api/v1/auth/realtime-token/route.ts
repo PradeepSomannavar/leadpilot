@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const supabase = await createClient();
 
-  // getUser() valida o JWT no servidor — é ele que autoriza a resposta.
+  // getUser() validates the JWT on the server — it is what authorizes the response.
   const {
     data: { user },
     error: authErr,
@@ -22,8 +22,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId, headers: NO_STORE });
   }
 
-  // getSession() aqui NÃO autentica (o getUser acima já autenticou): serve só
-  // para extrair o token que o cookie httpOnly guarda.
+  // getSession() here does NOT authenticate (getUser above already did): it is only
+  // used to extract the token stored in the httpOnly cookie.
   const {
     data: { session },
   } = await supabase.auth.getSession();
