@@ -1,4 +1,4 @@
-/** GET /api/v1/campaigns/:id/metrics — o funil da campanha. */
+/** GET /api/v1/campaigns/:id/metrics — the campaign pipeline. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -11,11 +11,11 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de linhas lidas por chamada. Acima disso a resposta se declara parcial. */
-const TETO = 20_000;
-const TAMANHO_DA_PAGINA = 1000;
+/** Maximum rows read per request. Above this, the response declares itself partial. */
+const CAP = 20_000;
+const PAGE_SIZE = 1000;
 
-type LinhaDeDestinatario = {
+type RecipientRow = {
   id: string;
   status: string;
   eligibility_status: string;
@@ -33,11 +33,11 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
-  const consultaDeDestinatarios = () =>
+  const queryRecipients = () =>
     supabase
       .from("campaign_recipients")
       .select(
@@ -47,63 +47,63 @@ export async function GET(
       .eq("campaign_id", id)
       .order("id", { ascending: true });
 
-  const linhas: LinhaDeDestinatario[] = [];
+  const rows: RecipientRow[] = [];
   let cursor: string | null = null;
-  let parcial = false;
-  while (linhas.length < TETO) {
-    let consulta = consultaDeDestinatarios().limit(
-      Math.min(TAMANHO_DA_PAGINA, TETO - linhas.length),
+  let partial = false;
+  while (rows.length < CAP) {
+    let query = queryRecipients().limit(
+      Math.min(PAGE_SIZE, CAP - rows.length),
     );
-    if (cursor) consulta = consulta.gt("id", cursor);
-    const { data, error } = await consulta;
+    if (cursor) query = query.gt("id", cursor);
+    const { data, error } = await query;
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    const lote = (data ?? []) as LinhaDeDestinatario[];
-    if (lote.length === 0) break;
-    const ultimoId = lote[lote.length - 1]!.id;
-    if (cursor && ultimoId <= cursor) {
+    const batch = (data ?? []) as RecipientRow[];
+    if (batch.length === 0) break;
+    const lastId = batch[batch.length - 1]!.id;
+    if (cursor && lastId <= cursor) {
       return fail("internal_error", "campaign_metrics_page_did_not_advance", 500, { requestId });
     }
-    linhas.push(...lote);
-    cursor = ultimoId;
-    if (linhas.length === TETO) {
-      // Mesmo recorte e ordem da leitura. A sonda não entra nas contagens:
-      // exatamente 20.000 não é parcial; uma linha além deles prova o corte.
-      const { data: sobra, error: erroSobra } = await consultaDeDestinatarios()
+    rows.push(...batch);
+    cursor = lastId;
+    if (rows.length === CAP) {
+      // Same filter and read order. The probe is not included in the counts:
+      // exactly 20,000 is not partial; one more row proves truncation.
+      const { data: remaining, error: remainingError } = await queryRecipients()
         .gt("id", cursor)
         .limit(1);
-      if (erroSobra) return fail("internal_error", erroSobra.message, 500, { requestId });
-      parcial = (sobra ?? []).length > 0;
+      if (remainingError) return fail("internal_error", remainingError.message, 500, { requestId });
+       partial = (remaining ?? []).length > 0;
     }
   }
 
-  if (linhas.length === 0) {
-    // Zero linhas pode ser campanha não preparada OU campanha de outra
-    // organização. As duas respondem igual de propósito:
-    const { data: existe } = await supabase
+  if (rows.length === 0) {
+    // Zero rows may mean the campaign is not prepared OR belongs to another
+    // organization. Both intentionally return the same response:
+    const { data: exists } = await supabase
       .from("campaigns")
       .select("id")
       .eq("organization_id", authz.org.orgId)
       .eq("id", id)
       .maybeSingle();
-    if (!existe) {
+    if (!exists) {
       return fail("campanha_nao_encontrada", t("Campaign not found."), 404, { requestId });
     }
   }
 
   const c: ContagemDaCampanha = {
-    total: linhas.length,
-    elegiveis: linhas.filter((l) => l.eligibility_status === "eligible").length,
-    excluidos: linhas.filter((l) => l.eligibility_status === "excluded").length,
-    pendentes: linhas.filter((l) => l.status === "pending").length,
-    naFila: linhas.filter((l) => l.status === "queued").length,
-    enviando: linhas.filter((l) => l.status === "sending").length,
-    enviados: linhas.filter((l) => l.sent_at !== null).length,
-    entregues: linhas.filter((l) => l.delivered_at !== null).length,
-    lidos: linhas.filter((l) => l.read_at !== null).length,
-    responderam: linhas.filter((l) => l.replied_at !== null).length,
-    falharam: linhas.filter((l) => l.status === "failed").length,
-    cancelados: linhas.filter((l) => l.status === "cancelled").length,
-    optOut: linhas.filter((l) => l.opted_out_at !== null).length,
+    total: rows.length,
+    elegiveis: rows.filter((l) => l.eligibility_status === "eligible").length,
+    excluidos: rows.filter((l) => l.eligibility_status === "excluded").length,
+    pendentes: rows.filter((l) => l.status === "pending").length,
+    naFila: rows.filter((l) => l.status === "queued").length,
+    enviando: rows.filter((l) => l.status === "sending").length,
+    enviados: rows.filter((l) => l.sent_at !== null).length,
+    entregues: rows.filter((l) => l.delivered_at !== null).length,
+    lidos: rows.filter((l) => l.read_at !== null).length,
+    responderam: rows.filter((l) => l.replied_at !== null).length,
+    falharam: rows.filter((l) => l.status === "failed").length,
+    cancelados: rows.filter((l) => l.status === "cancelled").length,
+    optOut: rows.filter((l) => l.opted_out_at !== null).length,
   };
 
   return ok(
@@ -111,7 +111,7 @@ export async function GET(
       contagem: c,
       taxas: taxasDaCampanha(c),
       progresso: progresso(c),
-      parcial,
+      parcial: partial,
     },
     { requestId },
   );
