@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** Épico Operação Visível (F1) — resolve de uma vez TODOS os avisos abertos da org. */
+/** Visible Operation Epic (F1) — resolves ALL open notices of the org at once. */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
@@ -17,21 +17,21 @@ export async function POST(): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // Mesmo piso do aviso avulso (`agent` — spec 13 §4, viewer é read-only). O
-  // lote é mais largo, mas não é mais destrutivo:
+  // Same floor as the single notice (`agent` — spec 13 §4, viewer is read-only). The
+  // batch is wider, but it isn't more destructive:
   const authz = await requireRole(PAPEL_MINIMO_DA_CENTRAL, { requestId, resource: "agent_inbox_items" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
-  // Service role bypassa RLS: o filtro por organização é EXPLÍCITO e vem da org
-  // ativa resolvida do cookie, nunca do corpo.
+  // Service role bypasses RLS: the filter by organization is EXPLICIT and comes from the
+  // active org resolved from the cookie, never from the body.
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("agent_inbox_items")
     .update({ status: "resolved" })
     .eq("organization_id", org.orgId)
-    // Só o que ESTA pessoa vê: o aviso pessoal do colega (0689) não é dela para resolver.
+    // Only what THIS person sees: the colleague's personal notice (0689) isn't theirs to resolve.
     .or(avisoVisivelPara(authUser.id))
     .eq("status", "open")
     .select("id");
