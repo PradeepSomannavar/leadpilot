@@ -1,6 +1,6 @@
 /**
- * GET  /api/v1/cadencias/:id/inscricoes — quem está (ou passou) por esta
- * cadência, para a aba "Atividade". …
+ * GET  /api/v1/cadencias/:id/inscricoes — who is (or has been) enrolled in this
+ * cadence, for the "Activity" tab. …
  */
 import { randomUUID } from "node:crypto";
 import { codificarPagina, lerPagina, paginaSchema } from "@/lib/cadencias/paginacao";
@@ -30,11 +30,11 @@ export async function GET(
   if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
   const { id } = await ctx.params;
 
-  const pagina = paginaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  if (!pagina.success) return fail("validation_failed", "Invalid query.", 422, { requestId });
-  const { limit, cursor } = pagina.data;
-  const depois = cursor ? lerPagina(cursor) : null;
-  if (cursor && !depois) return fail("invalid_cursor", "Invalid cursor.", 400, { requestId });
+  const pageResult = paginaSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  if (!pageResult.success) return fail("validation_failed", "Invalid query.", 422, { requestId });
+  const { limit, cursor } = pageResult.data;
+  const afterCursor = cursor ? lerPagina(cursor) : null;
+  if (cursor && !afterCursor) return fail("invalid_cursor", "Invalid cursor.", 400, { requestId });
 
   const supabase = await createClient();
   let query = supabase
@@ -47,29 +47,29 @@ export async function GET(
     .eq("cadence_id", id)
     .order("created_at", { ascending: false }).order("id", { ascending: false })
     .limit(limit + 1);
-  if (depois) query = query.or(`created_at.lt.${depois.instante},and(created_at.eq.${depois.instante},id.lt.${depois.id})`);
+  if (afterCursor) query = query.or(`created_at.lt.${afterCursor.instante},and(created_at.eq.${afterCursor.instante},id.lt.${afterCursor.id})`);
   const { data, error } = await query;
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const linhas = data ?? [];
-  const temMais = linhas.length > limit;
-  const resultado = linhas.slice(0, limit);
-  const ultima = resultado.at(-1) as unknown as { created_at: string; id: string } | undefined;
-  return ok(resultado, { requestId, meta: { cursor: temMais && ultima ? codificarPagina(ultima.created_at, ultima.id) : null, has_more: temMais } });
+  const rows = data ?? [];
+  const hasMore = rows.length > limit;
+  const result = rows.slice(0, limit);
+  const lastRow = result.at(-1) as unknown as { created_at: string; id: string } | undefined;
+  return ok(result, { requestId, meta: { cursor: hasMore && lastRow ? codificarPagina(lastRow.created_at, lastRow.id) : null, has_more: hasMore } });
 }
 
 export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
   if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id: cadenceId } = await ctx.params;
 
@@ -77,22 +77,22 @@ export async function POST(
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
   }
-  const { lead_id, rastreio_consentido } = parsed.data;
+  const { lead_id: leadId, rastreio_consentido: trackingConsent } = parsed.data;
 
-  // A RPC roda como service_role; quem pede só inscreve o negócio que a SESSÃO
-  // enxerga (RLS de crm_leads, fn_can_view_lead) — a régua das rotas de negócio.
-  const visivel = await negocioVisivel(org.orgId, lead_id);
-  if (visivel === "erro") return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
-  if (!visivel) return fail("not_found", t("Deal not found."), 404, { requestId });
+  // The RPC runs as service_role; the requester may enroll only a deal visible to the SESSION
+  // (RLS on crm_leads, fn_can_view_lead) — the same rule as the deal routes.
+  const visible = await negocioVisivel(org.orgId, leadId);
+  if (visible === "erro") return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
+  if (!visible) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("fn_cadencia_inscrever", {
-    p_organization_id: org.orgId, p_cadence_id: cadenceId, p_lead_id: lead_id,
-    p_actor: user.id, p_rastreio_consentido: rastreio_consentido,
+    p_organization_id: org.orgId, p_cadence_id: cadenceId, p_lead_id: leadId,
+    p_actor: user.id, p_rastreio_consentido: trackingConsent,
   });
   if (error) {
     if (error.code === "23505") return fail("cadencia_inscricao_existente", t("This lead is already in this cadence."), 409, { requestId });
-    const mensagens: Record<string, { texto: string; status: number }> = {
+    const messages: Record<string, { texto: string; status: number }> = {
       cadencia_modulo_indisponivel: { texto: "Module unavailable.", status: 404 },
       cadencia_nao_encontrada: { texto: "Sequence not found.", status: 404 },
       cadencia_estado_invalido: { texto: "Only an active cadence accepts new enrollments.", status: 409 },
@@ -101,21 +101,21 @@ export async function POST(
       cadencia_contato_restrito: { texto: "This contact can't receive sequences based on their recorded preferences.", status: 409 },
       cadencia_descadastrado: { texto: "This contact already asked not to receive emails from this organization.", status: 409 },
     };
-    const recusa = mensagens[error.message];
-    if (recusa) return fail(error.message, t(recusa.texto), recusa.status, { requestId });
+    const rejection = messages[error.message];
+    if (rejection) return fail(error.message, t(rejection.texto), rejection.status, { requestId });
     return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
   }
   if (!data || typeof data !== "object" || typeof data.id !== "string") return fail("internal_error", t("We couldn't enroll the deal."), 500, { requestId });
-  const inscricao = data as { id: string };
+  const enrollment = data as { id: string };
 
   void audit({
     action: "cadencia.lead_inscrito",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "email_cadence_enrollment",
-    resourceId: inscricao.id,
+    resourceId: enrollment.id,
     requestId,
-    metadata: { cadence_id: cadenceId, lead_id },
+    metadata: { cadence_id: cadenceId, lead_id: leadId },
   });
 
   return ok(data, { requestId, status: 201 });
