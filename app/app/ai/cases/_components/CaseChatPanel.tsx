@@ -307,12 +307,12 @@ function Thinking({ t }: { t: (s: string) => string }) {
   );
 }
 
-function Banner({ tom, children }: { tom: "neutro" | "aviso"; children: ReactNode }) {
+function Banner({ tom: tone, children }: { tom: "neutro" | "aviso"; children: ReactNode }) {
   return (
     <p
       className={cn(
         "rounded-sm px-3 py-2 text-xs",
-        tom === "aviso" ? "bg-warning-bg text-text" : "bg-accent-soft text-text",
+        tone === "aviso" ? "bg-warning-bg text-text" : "bg-accent-soft text-text",
       )}
     >
       {children}

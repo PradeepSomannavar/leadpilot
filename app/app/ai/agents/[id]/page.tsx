@@ -101,7 +101,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .limit(1)
         .maybeSingle(),
   // Pipelines come with the page, not from a client fetch: selection uses
-      // "nenhum funil" para dizer algo importante, e uma lista que chega vazia no …
+  // "no pipelines" to communicate something important, and a list that arrives empty …
       supabase
         .from("crm_pipelines")
         .select("id, name, slug, description, position, is_default")
@@ -109,7 +109,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("is_archived", false)
         .order("position"),
   // The knowledge base comes with the page for the same reason as pipelines: the section uses
-      // "nenhum material" para dizer algo importante, e uma lista que chega vazia …
+  // "no materials" to communicate something important, and a list that arrives empty …
       supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
@@ -122,7 +122,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   const pipelines = (pipelineResult.data ?? []) as unknown as FunilDaResposta[];
   const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
 
-  // Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4).
+  // How much of each pipeline the assistant can navigate (spec 17 step 4).
   const { data: stageResult } = await supabase
     .from("crm_stages")
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
@@ -158,14 +158,14 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
       }
     : null;
 
-  // A regra mora em `lib/ai/agents/versoes-da-tela.ts` (pura e testada): rascunho
+  // The rule lives in `lib/ai/agents/versoes-da-tela.ts` (pure and tested): draft
   // CURRENT > published > latest existing version.
   const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
     versions,
     agent.published_version_id ?? null,
   );
 
-  // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
+  // ARCHIVED material that remains CHECKED (issue #774). The collection is filtered by
   // `is_active = true`, so a checked, archived ID did not return to the screen:
   const checkedIdsOutsideList = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),

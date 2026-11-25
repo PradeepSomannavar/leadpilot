@@ -1,5 +1,5 @@
 "use client";
-/** "Servidores MCP" — os servidores MCP externos DESTE agente (migration 9095). */
+/** "MCP Servers" — this agent's external MCP servers (migration 9095). */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -106,7 +106,7 @@ function doServidor(s: ServidorNaTela): Formulario {
   };
 }
 
-interface Descoberta {
+interface DiscoveryResult {
   emissor: string;
   escopos: string[];
   temRegistroDinamico: boolean;
@@ -122,7 +122,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
   // `idNovo`: the ID reserved for the new server — the return address is
   // per server, and manual registration with the third party needs it before saving.
   const [editing, setEditing] = useState<{ id: string | null; idNovo: string; form: Formulario } | null>(null);
-  const [discovery, setDiscovery] = useState<Descoberta | null>(null);
+  const [discovery, setDiscovery] = useState<DiscoveryResult | null>(null);
   const [busy, setBusy] = useState(false);
 
   const reload = useCallback(async () => {
@@ -141,7 +141,7 @@ export function ServidoresMcpDoAgente({ agentId, toolIds, onChangeToolIds, disab
   }, [agentId, t]);
 
   useEffect(() => {
-    // Carga inicial a partir de server action (sistema externo ao React).
+    // Initial load from a server action (outside React's system).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
   }, [reload]);

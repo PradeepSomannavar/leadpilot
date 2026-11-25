@@ -14,7 +14,7 @@ export function AjustesDeEstilo() {
   const query = useStyleAdjustments();
   const save = useSetStyleAdjustment();
 // `?.ajustes?.find`: until the query returns, `data` exists without `ajustes`
-  // no cache de outra chave, e o `.find` direto estourava a tela inteira …
+  // in another key's cache, and calling `.find` directly crashed the entire screen …
   const current = query.data?.ajustes?.find((item) => item.ajuste === "sem_travessao_longo");
   const enabled = current?.enabled ?? false;
   const canEdit = query.data?.podeEditar ?? false;

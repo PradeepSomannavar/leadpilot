@@ -11,7 +11,7 @@ function renderEditor(onChange = vi.fn()) {
   return onChange;
 }
 
-/** Os sete chips de dia, na ordem em que aparecem. */
+/** The seven day chips, in the order they appear. */
 function days(): HTMLElement[] {
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label) =>
     screen.getByRole("button", { name: label }),

@@ -71,8 +71,8 @@ function pickCounterpart(
 export function VersionHistory({ agentId, versions, readOnly }: Props) {
   const t = useT();
   const router = useRouter();
-  const [diffOpen, setDiffOpen] = React.useState(false);
-  const [diffPair, setDiffPair] = React.useState<{
+  const [comparisonOpen, setComparisonOpen] = React.useState(false);
+  const [comparisonPair, setComparisonPair] = React.useState<{
     a: AgentVersionRow;
     b: AgentVersionRow;
   } | null>(null);
@@ -89,19 +89,19 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
     return <p className="text-sm text-muted-foreground">{t("No version created yet.")}</p>;
   }
 
-  function openDiff(target: AgentVersionRow) {
+  function openComparison(target: AgentVersionRow) {
     const counterpart = pickCounterpart(sorted, target);
     if (!counterpart) {
       toast.info(t("There's no other version to compare."));
       return;
     }
-    // a = mais antiga, b = mais nova
+    // a = older, b = newer
     const [a, b] =
       target.version_number < counterpart.version_number
         ? [target, counterpart]
         : [counterpart, target];
-    setDiffPair({ a, b });
-    setDiffOpen(true);
+    setComparisonPair({ a, b });
+    setComparisonOpen(true);
   }
 
   async function handleRevert() {
@@ -151,7 +151,7 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
                 </span>
               ) : null}
               <div className="ml-auto flex gap-2">
-                <Button variant="ghost" size="sm" onClick={() => openDiff(v)}>
+                <Button variant="ghost" size="sm" onClick={() => openComparison(v)}>
                   {t("Compare")}
                 </Button>
                 {canRevert ? (
@@ -169,16 +169,16 @@ export function VersionHistory({ agentId, versions, readOnly }: Props) {
         })}
       </ol>
 
-      <Dialog open={diffOpen} onOpenChange={setDiffOpen}>
+      <Dialog open={comparisonOpen} onOpenChange={setComparisonOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>
-              {diffPair
-                ? `${t("Compare v")}${diffPair.a.version_number}${t(" ↔ v")}${diffPair.b.version_number}`
+              {comparisonPair
+                ? `${t("Compare v")}${comparisonPair.a.version_number}${t(" ↔ v")}${comparisonPair.b.version_number}`
                 : t("Compare")}
             </DialogTitle>
           </DialogHeader>
-          {diffPair ? <VersionDiff versionA={diffPair.a} versionB={diffPair.b} /> : null}
+          {comparisonPair ? <VersionDiff versionA={comparisonPair.a} versionB={comparisonPair.b} /> : null}
         </DialogContent>
       </Dialog>
 

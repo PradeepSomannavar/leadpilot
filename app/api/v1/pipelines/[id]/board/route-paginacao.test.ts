@@ -118,7 +118,7 @@ function recordingDb(opts: DbOpts = {}) {
   return {
     db,
 /** The paginated read of the deals: the only `crm_leads` one that uses `.range()`. */
-    leituraDosNegocios() {
+    readDeals() {
       const found = queries.find(
         (c) => c.tabela === "crm_leads" && c.chamadas.some((m) => m.metodo === "range"),
       );
@@ -138,7 +138,7 @@ describe("GET /board — deal reads are not silently truncated (#4321)", () => {
     const { status } = await readBoard();
     expect(status).toBe(200);
 
-    const calls = record.leituraDosNegocios();
+    const calls = record.readDeals();
     const selection = String(argDe(calls, "select")[0]?.[0] ?? "");
 
     // Query shape: the session's organization (the one of the pipeline RLS released) and

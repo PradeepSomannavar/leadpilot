@@ -196,8 +196,8 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(screen.getByTestId("erro-preserva-o-salvo").textContent).toContain(
       "Tools already checked in this version stay as they are.",
     );
-// The key point: what was saved remains there. No "empty list ⇒
-    // apaga as escolhas".
+    // The key point: what was saved remains there. No "empty list ⇒
+    // deletes the selections".
     expect(visibleIds()).toEqual([
       "crm_search_products",
       "mcp_externo:leitura:buscar_carros",

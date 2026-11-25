@@ -16,7 +16,7 @@ interface Props {
   active: boolean;
 }
 
-interface Resposta {
+interface UsageResponse {
   data: {
     janela_em_dias: number;
     versao_lida: { id: string; status: string } | null;
@@ -25,7 +25,7 @@ interface Resposta {
   };
 }
 
-const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
+const SIGNAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
   so_falha: {
     rotulo: "always failing",
     classe: "border-destructive/50 bg-destructive/10 text-destructive",
@@ -57,13 +57,13 @@ const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
 };
 
 /** `draft`/`published` are database terms, not terms used by the clinic owner. */
-const NOME_DA_VERSAO: Record<string, string> = {
+const VERSION_NAME: Record<string, string> = {
   draft: "that you're editing",
   published: "that's live",
   superseded: "antiga",
 };
 
-function formatarData(iso: string | null, idioma: string): string {
+function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "nunca";
   return new Date(iso).toLocaleString(idioma, {
     day: "2-digit",
@@ -79,7 +79,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
   const query = useQuery({
     queryKey: ["ai", "agents", agentId, "tool-usage"],
     queryFn: async () => {
-      const res = await apiClient.get<Resposta>(
+      const res = await apiClient.get<UsageResponse>(
         `/api/v1/ai/agents/${agentId}/tool-usage`,
       );
       return res.data;
@@ -128,7 +128,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
               : t("Nothing needs a decision right now.")}
             {version_read
               ? `${t(" What's on comes from version")} ${t(
-                  NOME_DA_VERSAO[version_read.status] ?? version_read.status,
+                  VERSION_NAME[version_read.status] ?? version_read.status,
                 )}.`
               : null}
           </p>
@@ -163,8 +163,8 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{t(c.rotulo)}</span>
-                <Badge variant="outline" className={`text-[11px] ${SINAL[c.sinal].classe}`}>
-                  {t(SINAL[c.sinal].rotulo)}
+                <Badge variant="outline" className={`text-[11px] ${SIGNAL[c.sinal].classe}`}>
+                  {t(SIGNAL[c.sinal].rotulo)}
                 </Badge>
                 {!c.ligada ? (
                   <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -189,7 +189,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
                 <span>
                   {t("in test")} <strong className="text-foreground">{c.em_teste}</strong>
                 </span>
-                <span>{t("last time")} {t(formatarData(c.ultima_vez, tagDoIdioma))}</span>
+                <span>{t("last time")} {t(formatDate(c.ultima_vez, tagDoIdioma))}</span>
               </div>
             </li>
           ))}

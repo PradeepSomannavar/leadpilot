@@ -50,7 +50,7 @@ export function CredentialPicker({
   const t = useT();
   const filtered = credentials.filter((c) => c.provider === provider);
 // With neither source available there is nothing to choose — that is when the shortcut
-  // para cadastrar precisa aparecer.
+  // to add a credential needs to appear.
   const noOption = filtered.length === 0 && !installationHasKey;
 
   return (

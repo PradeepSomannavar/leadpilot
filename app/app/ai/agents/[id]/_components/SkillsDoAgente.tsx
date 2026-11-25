@@ -1,6 +1,6 @@
 "use client";
 
-/** QUAIS SKILLS ESTE ASSISTENTE USA (migration 9107). */
+/** WHICH SKILLS THIS ASSISTANT USES (migration 9107). */
 import * as React from "react";
 import Link from "next/link";
 

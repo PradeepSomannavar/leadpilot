@@ -40,7 +40,7 @@ export function VozDoAgente({ agentId, inicial: initialValue, disabled }: Props)
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // A resposta pode chegar depois que a tela saiu: sem esta guarda, o setState
+    // The response may arrive after the screen has closed: without this guard, setState
 // late update ran outside React and became an unhandled rejection (verify in 1.108.0).
     let vivo = true;
     void (async () => {
@@ -88,7 +88,7 @@ export function VozDoAgente({ agentId, inicial: initialValue, disabled }: Props)
   if (loading || voices.length === 0) return null;
 
 // The saved voice is included in the list even if it is no longer in the credential
-  // (voz apagada no ElevenLabs):
+  // (voice deleted in ElevenLabs):
   const options = [...new Set([...(orgVoice ? [orgVoice] : []), ...(agentVoice ? [agentVoice] : []), ...voices])];
   const contrato = orgVoice === "" ? t("Organization voice") : `${t("Organization voice")} (${orgVoice})`;
 

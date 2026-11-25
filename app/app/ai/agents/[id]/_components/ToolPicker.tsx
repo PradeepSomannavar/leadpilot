@@ -86,7 +86,7 @@ function BadgeRisco({ risco }: { risco: ToolRisk }) {
   );
 }
 
-/** Ficha de uma capacidade — o que ela faz, o que toca, quanto pode doer. */
+/** Capability details — what it does, what it touches, and how much it can affect. */
 function CapabilityCard({
   capacidade: capability,
   marcada: checked,
@@ -128,7 +128,7 @@ function CapabilityCard({
         </span>
         <span className="block text-xs text-muted-foreground">{t(capability.explicacao)}</span>
         {capability.motivo_nao_marcavel ? (
-          // O motivo do descarte, NA TELA. Antes disto o dono marcava e o engine
+          // The reason for discarding, ON SCREEN. Previously the owner checked it and the engine
 // discarded them; the notice existed only in the worker log, which no one reads.
           <span
             data-testid={`motivo-nao-marcavel-${capability.name}`}
@@ -147,7 +147,7 @@ function CapabilityCard({
   );
 }
 
-/** A recusa por teto. `role="alert"` faz leitor de tela anunciar na hora; */
+/** Limit rejection. `role="alert"` makes screen readers announce it immediately; */
 function LimitNotice({ texto: text }: { texto: string }) {
   const ref = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => {

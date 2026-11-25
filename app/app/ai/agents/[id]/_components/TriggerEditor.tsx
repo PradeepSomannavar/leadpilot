@@ -183,8 +183,8 @@ function PipelineList({
 }
 
 /**
- * As origens que a tela oferece: as do filtro de origem da lista de contatos
- * (`app/app/contacts/_client.tsx`) mais `prospecting`, a de quem nasce de uma …
+ * Sources offered by the screen: those in the contact list's source filter
+ * (`app/app/contacts/_client.tsx`) plus `prospecting`, for contacts created from a …
  */
 const OFFERED_SOURCES = [
   "whatsapp",

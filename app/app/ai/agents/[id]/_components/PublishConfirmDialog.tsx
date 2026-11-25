@@ -25,7 +25,7 @@ interface Props {
   isPending: boolean;
 }
 
-function diffArray(prev: string[], next: string[]) {
+function compareArrays(prev: string[], next: string[]) {
   const added = next.filter((x) => !prev.includes(x));
   const removed = prev.filter((x) => !next.includes(x));
   return { added, removed };
@@ -45,7 +45,7 @@ export function PublishConfirmDialog({
   isPending,
 }: Props) {
   const t = useT();
-  const toolsDiff = diffArray(published?.tool_ids ?? [], draft.tool_ids);
+  const toolDifferences = compareArrays(published?.tool_ids ?? [], draft.tool_ids);
   const promptDeltaChars =
     draft.system_prompt.length - (published?.system_prompt.length ?? 0);
   const modelChanged = !published || draft.model !== published.model;
@@ -87,14 +87,14 @@ export function PublishConfirmDialog({
               {published ? `${published.model} → ${draft.model}` : draft.model}
             </p>
           ) : null}
-          {toolsDiff.added.length > 0 ? (
+          {toolDifferences.added.length > 0 ? (
             <p>
-              <strong>{t("Tools added:")}</strong> {toolsDiff.added.join(", ")}
+              <strong>{t("Tools added:")}</strong> {toolDifferences.added.join(", ")}
             </p>
           ) : null}
-          {toolsDiff.removed.length > 0 ? (
+          {toolDifferences.removed.length > 0 ? (
             <p>
-              <strong>{t("Tools removed:")}</strong> {toolsDiff.removed.join(", ")}
+              <strong>{t("Tools removed:")}</strong> {toolDifferences.removed.join(", ")}
             </p>
           ) : null}
           <p>

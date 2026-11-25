@@ -1,5 +1,5 @@
 "use server";
-/** Server Actions para a tela de lista de agents. */
+/** Server Actions for the agent list screen. */
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -137,7 +137,7 @@ export async function archiveAgentAction(id: string): Promise<ActionResult> {
   if (!existing) return { ok: false, error: "not_found" };
   if (existing.is_default) return { ok: false, error: "cannot_archive_default" };
 
-  /** Arquivar carimba a data e tira do ar — nos DOIS kinds. */
+/** Archiving stamps the date and takes the agent offline — for BOTH kinds. */
   const updates: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
     archived_at: new Date().toISOString(),

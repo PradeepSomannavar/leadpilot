@@ -64,10 +64,10 @@ export function ServidorExternoNoAtendimento({
   const [enabled, setEnabled] = useState<boolean>(initialValue === true);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
-  /** O que o servidor anunciou — `null` antes da primeira listagem bem-sucedida. */
+  /** What the server announced — `null` before the first successful listing. */
   const [tools, setTools] = useState<readonly OpcaoRemotaParaOEditor[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Recusa do teto — o `tool_ids` inteiro conta para o limite do zod. */
+  /** Limit rejection — the entire `tool_ids` array counts toward the Zod limit. */
   const [recusa, setRecusa] = useState<string | null>(null);
 
   const selectedItems = escolhasRemotas(toolIds);

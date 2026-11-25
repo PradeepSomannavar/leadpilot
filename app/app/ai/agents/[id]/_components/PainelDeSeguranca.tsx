@@ -111,7 +111,7 @@ export function PainelDeSeguranca() {
   const byName = new Map((camadas.data?.camadas ?? []).map((c) => [c.layer as string, c]));
   const canEdit = camadas.data?.podeEditar ?? false;
 // `camada` — the key in `org_guardrail_layers` — NOT `nome`, which is the
-  // identificador de tela.
+  // screen identifier.
   const props = (layer: ConferenciaDeSaida["camada"]) => ({
     estado: layer === null ? undefined : byName.get(layer),
     podeEditar: canEdit,

@@ -30,7 +30,7 @@ export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props
   const [lastSaved, setLastSaved] = useState(savedValue);
   const [saving, setSaving] = useState(false);
 
-  const semAlteracao = frase.trim() === lastSaved.trim();
+  const unchanged = frase.trim() === lastSaved.trim();
 
   async function save() {
     const cleanValue = frase.replace(/\s+/g, " ").trim();
@@ -95,7 +95,7 @@ export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props
           type="button"
           size="sm"
           onClick={save}
-          disabled={disabled || saving || semAlteracao}
+          disabled={disabled || saving || unchanged}
         >
           {t("Save sentence")}
         </Button>

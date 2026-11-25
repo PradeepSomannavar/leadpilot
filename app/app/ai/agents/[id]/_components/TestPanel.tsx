@@ -69,7 +69,7 @@ interface TestResponse {
       codigo?: string;
       duracao_ms?: number;
     }>;
-    /** Ver lib/ai/agents/avaliar-resposta-de-teste.ts. */
+    /** See lib/ai/agents/avaliar-resposta-de-teste.ts. */
     guardrails?: {
       passou: boolean;
   /** false = there was no text to evaluate (test without a response). */
@@ -81,7 +81,7 @@ interface TestResponse {
   };
 }
 
-/** Um turno do teste: o que o admin digitou e o que a IA respondeu, com o que usou. */
+/** A test turn: what the admin typed, what the AI replied, and what it used. */
 interface TurnoDoTeste {
   pergunta: string;
   resultado: TestResponse["data"];
@@ -96,8 +96,8 @@ const HISTORY_CHARACTER_LIMIT = 20_000;
 const MESSAGE_CHARACTER_LIMIT = 4000;
 
 /**
- * A conversa do teste no formato que a rota aceita: cada turno vira a mensagem
- * do cliente e a resposta da IA (quando houve).
+   * The test conversation in the format accepted by the route: each turn becomes the
+   * customer's message and the AI's response (when there was one).
  */
 export function historicoDaConversa(
   turns: TurnoDoTeste[],
@@ -196,7 +196,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
 // SIMULATED conversation labels (spec 27): comma-separated text; the server normalizes it.
   const [contactTags, setContactTags] = React.useState("");
   const [pending, setPending] = React.useState(false);
-  /** A CONVERSA do teste (#4424). Cada disparo acrescenta um turno; */
+  /** The test CONVERSATION (#4424). Each request adds a turn; */
   const [turns, setTurns] = React.useState<TurnoDoTeste[]>([]);
   const result = turns.length > 0 ? turns[turns.length - 1]!.resultado : null;
 

@@ -1,5 +1,5 @@
 "use client";
-/** VersionDiff — diff side-by-side de duas versions (S-13.12). */
+/** VersionDiff — side-by-side diff of two versions (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,9 @@ interface Props {
   versionB: AgentVersionRow; // mais nova / candidata
 }
 
-type DiffLine = { kind: "ctx" | "add" | "del"; text: string };
+type VersionDiffLine = { kind: "ctx" | "add" | "del"; text: string };
 
-function diffLines(a: string, b: string): DiffLine[] {
+function calculateLineDiff(a: string, b: string): VersionDiffLine[] {
   const A = a.split("\n");
   const B = b.split("\n");
   const m = A.length;
@@ -35,7 +35,7 @@ function diffLines(a: string, b: string): DiffLine[] {
       row[j] = A[i] === B[j] ? next[j + 1]! + 1 : Math.max(next[j]!, row[j + 1]!);
     }
   }
-  const out: DiffLine[] = [];
+  const out: VersionDiffLine[] = [];
   let i = 0;
   let j = 0;
   while (i < m && j < n) {
@@ -56,7 +56,7 @@ function diffLines(a: string, b: string): DiffLine[] {
   return out;
 }
 
-function diffArray(prev: string[], next: string[]) {
+function compareArrays(prev: string[], next: string[]) {
   const added = next.filter((x) => !prev.includes(x));
   const removed = prev.filter((x) => !next.includes(x));
   return { added, removed };
@@ -97,15 +97,15 @@ function buildFieldChanges(a: AgentVersionRow, b: AgentVersionRow): FieldChange[
 
 export function VersionDiff({ versionA, versionB }: Props) {
   const t = useT();
-  const tools = diffArray(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
+  const tools = compareArrays(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
 // Per-agent skills (9107): an array, not a scalar — `!==` in buildFieldChanges
 // would compare references. `null` (all) → a custom list is the meaningful change.
   const skillsA = versionA.skill_names ?? null;
   const skillsB = versionB.skill_names ?? null;
-  const skills = diffArray(skillsA ?? [], skillsB ?? []);
+  const skills = compareArrays(skillsA ?? [], skillsB ?? []);
   const skillsModeChanged = (skillsA === null) !== (skillsB === null);
-  const handoffKw = diffArray(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
-  const followupFlows = diffArray(
+  const handoffKw = compareArrays(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
+  const followupFlows = compareArrays(
     versionA.followup?.flow_pointer_ids ?? [],
     versionB.followup?.flow_pointer_ids ?? [],
   );
@@ -115,7 +115,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
   const callbackEnabledB = callbacksHabilitados(versionB.followup);
   const callbackEnabledChanged = callbackEnabledA !== callbackEnabledB;
   const fields = buildFieldChanges(versionA, versionB);
-  const lines = diffLines(versionA.system_prompt ?? "", versionB.system_prompt ?? "");
+  const lines = calculateLineDiff(versionA.system_prompt ?? "", versionB.system_prompt ?? "");
 
   return (
     <div className="flex flex-col gap-4">

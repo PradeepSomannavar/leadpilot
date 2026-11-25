@@ -133,7 +133,7 @@ export function AgentRowMenu({ agent }: Props) {
               setArchiveOpen(true);
             }}
 // The disabled item inherits `pointer-events-none`, and without hover the
-            // `title` acima nunca aparece.
+// The `title` above is never shown.
             className="text-destructive focus:text-destructive data-[disabled]:pointer-events-auto"
           >
             <Archive size={14} aria-hidden className="mr-2" /> {t("Archive")}
