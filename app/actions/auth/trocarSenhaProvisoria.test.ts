@@ -90,7 +90,7 @@ describe("trocarSenhaProvisoria — first-access guard", () => {
   it("changes the password, removes the flag, invalidates the snapshot, and redirects to /app", async () => {
     const res = await trocarSenhaProvisoria(entrada);
 
-    expect(res).toBeUndefined(); // redirect encerra o fluxo
+    expect(res).toBeUndefined(); // redirect ends the flow
     expect(h.updateUser).toHaveBeenCalledWith({ password: NEW_PASSWORD });
     expect(h.adminUpdate).toHaveBeenCalledWith({ senha_provisoria: false });
     expect(h.invalidar).toHaveBeenCalledWith(USER_ID);
