@@ -1,6 +1,6 @@
 /**
- * Épico Operação Visível (F1) — GET: conteúdo de uma versão específica da
- * memória da org, para o Dialog de histórico da UI (Task 6).
+ * Visible Operation Epic (F1) — GET: content of a specific org memory version,
+ * for the UI's history Dialog (Task 6).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("agent", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
