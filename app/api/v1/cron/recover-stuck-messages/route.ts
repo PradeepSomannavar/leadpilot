@@ -17,27 +17,27 @@ import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
-/** Prazo do `CLAUDE.md` (seção de canal) e da regra W-12. Não é chute: */
+/** Deadline from `CLAUDE.md` (channel section) and rule W-12. It isn't a guess: */
 export const STUCK_AFTER_MS = 5 * 60 * 1000;
 
-/** Quanto tempo uma mensagem pode esperar antes de virar aviso. */
+/** How long a message can wait before it becomes an alert. */
 const ESPERA_ESQUECIDA_MS = 15 * 60 * 1000;
 
 /**
- * O prazo da `queued` que pode ter nova tentativa agendada. O reenvio
- * desacelerado faz até 5 pedidos (o inicial + `MAX_REENVIOS`), e cada um espera …
+  * Deadline for `queued` messages that may have a retry scheduled. Throttled
+  * resend makes up to 5 attempts (initial + `MAX_REENVIOS`), each waiting …
  */
 const ESPERA_COM_TENTATIVA_MS = (MAX_REENVIOS + 1) * TETO_DA_ESPERA_DA_FILA_MS;
 
 /**
- * Passado isto a mensagem sai do radar. A `queued` não tem quem a tire desse
- * estado, então sem teto a primeira rodada depois de atualizar acusaria todo o …
+  * Past this, the message leaves the radar. No one moves a `queued` message out of this
+  * state, so without a cap the first run after an update would flag every …
  */
 const ESPERA_TETO_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Fixo, sem a contagem: o dedup casa pelo título, e um título com número abriria
- * um segundo aviso quando 1 virasse 2, com o primeiro ainda aberto.
+  * Fixed, without a count: deduplication matches the title, and a numbered title would open
+  * a second alert when 1 became 2 while the first was still open.
  */
 const TITULO_DA_ESPERA = "Messages were left waiting and didn't go out";
 
@@ -50,7 +50,7 @@ interface EsperaRow {
   channel_sessions: { status: string | null } | null;
 }
 
-/** Quando a mensagem deixa de ser espera legítima e passa a merecer aviso. */
+/** When a message stops being a legitimate wait and deserves an alert. */
 function vencimentoDaEspera(m: EsperaRow): number {
   const prazo =
     m.metadata?.queued_reason === "channel_session_not_working"
@@ -59,7 +59,7 @@ function vencimentoDaEspera(m: EsperaRow): number {
   return new Date(m.created_at).getTime() + prazo;
 }
 
-/** Teto por invocação — a rodada seguinte pega o resto. */
+/** Per-invocation cap — the next run handles the rest. */
 const SCAN_LIMIT = 500;
 
 interface StuckMessage {
@@ -76,11 +76,11 @@ export interface RecoverResult {
   scanned: number;
   failed: number;
   organizations: number;
-  /** Mensagens que esperavam num canal que já voltou — viraram aviso. */
+    /** Messages that were waiting on a channel that has recovered — now alerted. */
   esperando: number;
 }
 
-/** AS QUE FICARAM ESPERANDO NUM CANAL QUE JÁ VOLTOU. */
+/** MESSAGES THAT WERE WAITING ON A CHANNEL THAT HAS RECOVERED. */
 async function avisarEsperaEsquecida(
   admin: ReturnType<typeof createAdminClient>,
   now: Date,
@@ -89,8 +89,8 @@ async function avisarEsperaEsquecida(
   const corte = new Date(now.getTime() - ESPERA_ESQUECIDA_MS).toISOString();
   const teto = new Date(now.getTime() - ESPERA_TETO_MS).toISOString();
 
-  // Da mais nova para a mais velha: com mais linhas que o limite, é a mais nova
-  // que decide se o aviso reabre.
+    // Newest to oldest: when there are more rows than the limit, the newest message
+    // determines whether the alert reopens.
   const { data, error } = await admin
     .from("messages")
     .select(
@@ -111,8 +111,8 @@ async function avisarEsperaEsquecida(
     return 0;
   }
 
-  // Só as que esperam num canal que JÁ VOLTOU. Enquanto a conexão segue caída,
-  // esperar é o comportamento certo e avisar seria repetir o alerta de queda.
+    // Only messages waiting on a channel that HAS RECOVERED. While the connection is still down,
+    // waiting is correct behavior; an alert would repeat the outage warning.
   const esquecidas = ((data ?? []) as unknown as EsperaRow[]).filter(
     (m) => m.channel_sessions?.status === "WORKING" && vencimentoDaEspera(m) <= now.getTime(),
   );
@@ -127,8 +127,8 @@ async function avisarEsperaEsquecida(
   for (const [orgId, linhas] of porOrg) {
     const n = linhas.length;
 
-    // Um aviso por organização: o mesmo enquanto estiver aberto, e outro só para
-    // a mensagem que venceu depois dele (ver "O aviso não volta sozinho").
+        // One alert per organization: keep the same one open, and open another only for
+        // a message that became stuck later (see "The alert doesn't reopen by itself").
     const { data: ultimo, error: lerErr } = await admin
       .from("agent_inbox_items")
       .select("status, created_at")
@@ -139,8 +139,8 @@ async function avisarEsperaEsquecida(
       .limit(1)
       .maybeSingle();
     if (lerErr) {
-      // Sem saber se já há aviso, abrir arriscaria duplicar um crítico. A rodada
-      // seguinte pergunta de novo.
+            // Without knowing whether an alert already exists, opening one could duplicate a critical alert. The next run
+            // checks again.
       logger.warn("[recover-stuck-messages] leitura do aviso de espera falhou", {
         error: lerErr.message,
         organization_id: orgId,
@@ -176,8 +176,8 @@ async function avisarEsperaEsquecida(
 }
 
 /**
- * Separado do handler HTTP para o teste poder exercitar a REGRA sem montar
- * request/auth — e para o handler ficar sendo só borda.
+  * Kept separate from the HTTP handler so tests can exercise the RULE without building
+  * a request/auth — and so the handler remains just the boundary.
  */
 export async function recoverStuckMessages(
   admin: ReturnType<typeof createAdminClient>,
@@ -186,8 +186,8 @@ export async function recoverStuckMessages(
 ): Promise<RecoverResult> {
   const cutoff = new Date(now.getTime() - STUCK_AFTER_MS).toISOString();
 
-  // O corte é por `created_at`, como a regra W-12 escreve — e não por `sent_at`,
-  // que é o campo que o caminho de envio reescreve.
+    // The cutoff uses `created_at`, as rule W-12 specifies — not `sent_at`,
+    // which the send path rewrites.
   const { data, error } = await admin
     .from("messages")
     .select(
@@ -202,7 +202,7 @@ export async function recoverStuckMessages(
 
   const stuck = (data ?? []) as StuckMessage[];
   if (stuck.length === 0) {
-    // Sair aqui seria pular a varredura de espera — e ela é o caso COMUM:
+        // Returning here would skip the waiting-message scan — and that's the COMMON case:
     const esperando = await avisarEsperaEsquecida(admin, now, requestId);
     return { scanned: 0, failed: 0, organizations: 0, esperando };
   }
@@ -215,8 +215,8 @@ export async function recoverStuckMessages(
   const orgsComAviso: string[] = [];
 
   for (const [orgId, mensagens] of porOrg) {
-    // O `.eq("status","sending")` no UPDATE É o claim atômico: se o envio
-    // concluiu entre o SELECT e o UPDATE (corrida real — o ack pode chegar a …
+        // `.eq("status","sending")` in the UPDATE IS the atomic claim: if sending
+        // completed between SELECT and UPDATE (a real race — the ack can arrive …
     const { data: updated, error: updErr } = await admin
       .from("messages")
       .update({
@@ -248,8 +248,8 @@ export async function recoverStuckMessages(
     marcadas += n;
     orgsComAviso.push(orgId);
 
-    // W-12 promete o evento `message.failed`. O trigger não serve: ele é AFTER
-    // INSERT, então mudar o status não emite nada.
+        // W-12 promises the `message.failed` event. The trigger won't work: it's AFTER
+        // INSERT, so changing status emits nothing.
     const porMensagem = new Map(mensagens.map((m) => [m.id, m]));
     await Promise.all(
       marcadasAgora.map(({ id }) => {
@@ -270,8 +270,8 @@ export async function recoverStuckMessages(
       }),
     );
 
-    // Um aviso por org por rodada, não um por mensagem: quando um worker cai, o
-    // que trava não é uma mensagem, é o envio inteiro — N avisos idênticos …
+        // One alert per org per run, not one per message: when a worker crashes,
+        // the stuck item is the entire send pipeline — N identical alerts …
     const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
       organization_id: orgId,
       kind: "message_send_stuck",
@@ -286,8 +286,8 @@ export async function recoverStuckMessages(
       ref_id: mensagens[0]?.conversation_id ?? null,
     });
     if (inboxErr) {
-      // O aviso é o que torna a falha visível; perdê-lo em silêncio recriaria o
-      // defeito que este cron existe para consertar.
+            // The alert makes the failure visible; silently losing it would recreate the
+            // bug this cron exists to fix.
       logger.error("[recover-stuck-messages] aviso na Central falhou", {
         error: inboxErr.message,
         organization_id: orgId,
@@ -296,8 +296,8 @@ export async function recoverStuckMessages(
     }
   }
 
-  // A outra metade do mesmo problema: `sending` morre em silêncio, `queued`
-  // espera em silêncio. Roda mesmo quando não havia nada em `sending`.
+    // The other half of the same problem: `sending` dies silently, `queued`
+    // waits silently. Run this even when nothing was in `sending`.
   const esperando = await avisarEsperaEsquecida(admin, now, requestId);
 
   return {
@@ -308,7 +308,7 @@ export async function recoverStuckMessages(
   };
 }
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let result",
   "try",
@@ -324,7 +324,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Sem mensagem `sending` antiga não há envio travado para marcar.
+    // IDLE FLOOR (#3731): without an old `sending` message, there's no stuck send to mark.
   if (await recursoOcioso("mensagem_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverResult;
@@ -336,8 +336,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to recover stuck messages.", 500, { requestId });
   }
 
-  // Varredura que não marcou nada nem abriu aviso não é mutação e não ocupa linha
-  // de auditoria (mesmo critério do snooze-watcher e do followup-flow-worker).
+    // A scan that marked nothing and opened no alert isn't a mutation and gets no audit row
+    // (same criterion as snooze-watcher and followup-flow-worker).
   if (result.failed > 0 || result.esperando > 0) {
     void audit({
       action: "message.recover_stuck_run",
