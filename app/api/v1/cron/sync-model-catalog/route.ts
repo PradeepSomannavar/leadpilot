@@ -33,8 +33,8 @@ export interface ResultadoDaSincronizacao {
 }
 
 /**
- * Separado do handler para o teste exercitar a REGRA sem montar request/auth —
- * mesmo padrão de `recover-stuck-messages`.
+  * Split from the handler so the test can exercise the RULE without setting up request/auth — the
+  * same pattern as `recover-stuck-messages`.
  */
 export async function sincronizarCatalogo(
   admin: ReturnType<typeof createAdminClient>,
@@ -69,7 +69,7 @@ export async function sincronizarCatalogo(
     if (error) throw new Error(`catalogo_depreciacao_falhou: ${error.message}`);
   }
 
-  // Ressuscitar é feito pelo upsert acima (`deprecated_at: null`);
+  // Resurrection is done by the upsert above (`deprecated_at: null`);
   return {
     fonte: FONTE_OPENROUTER,
     recebidos: daOrigem.length,
@@ -92,8 +92,8 @@ async function buscarDaOpenRouter(): Promise<ModeloDaOpenRouter[]> {
   return json.data;
 }
 
-// Esta rota aceitava SÓ o primeiro segredo definido (`INTERNAL_CRON_SECRET ||
-// INTERNAL_SECRET`), e era a única das rotas de cron a fazer isso.
+// This route accepted ONLY the first secret defined (`INTERNAL_CRON_SECRET ||
+// INTERNAL_SECRET`), and it was the only one of the cron routes to do that.
 
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -136,7 +136,7 @@ async function handler(req: NextRequest): Promise<Response> {
     return ok(resultado, { requestId });
   } catch (err) {
     if (err instanceof CatalogoSuspeitoError) {
-      // Não é erro do servidor: a origem respondeu, e nós recusamos.
+      // It isn't a server error: the origin answered, and we refused.
       logger.warn("[sync-model-catalog] rodada recusada pelo piso de sanidade", {
         recebidos: err.recebidos,
         conhecidos: err.conhecidos,

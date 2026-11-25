@@ -1,6 +1,6 @@
 /**
- * contact-names — copia para a ficha o nome salvo na agenda do celular, num
- * campo que SÓ A EQUIPE vê (`address_book_name`).
+  * contact-names — copies to the record the name saved in the phone's address book, into a
+  * field ONLY THE TEAM sees (`address_book_name`).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -24,12 +24,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /**
- * Contatos por invocação. Cada um pode custar até 3 chamadas ao canal (as duas
- * grafias do nono dígito e o id opaco) de até 2,5 s:
+ * Contacts per invocation. Each one can cost up to 3 channel calls (the two
+ * spellings of the ninth digit and the opaque id) of up to 2.5 s:
  */
 const SCAN_LIMIT = 5;
 
-/** Passado isto, a rodada para e devolve o que fez. Quem não foi visitado não é carimbado. */
+/** Past this, the run stops and returns what it did. Whoever wasn't visited isn't stamped. */
 const PRAZO_DA_RODADA_MS = 45_000;
 
 interface ContactRow {
@@ -41,7 +41,7 @@ interface ContactRow {
   name: string | null;
   display_name: string | null;
   address_book_name: string | null;
-  /** Status da org embutido — quem decide é `ehOperante`, não uma lista de ids. */
+  /** Org status embedded — `ehOperante` decides, not a list of ids. */
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
@@ -84,7 +84,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", queryError.message, 500, { requestId });
   }
 
-  // O filtro do banco decide; `ehOperante` é cinto.
+  // The database filter decides; `ehOperante` is a belt.
   const rows = ((contatos ?? []) as ContactRow[]).filter((c) => ehOperante(statusDaOrgEmbutida(c.organizations)));
   const preenchidosPorOrg = new Map<string, number>();
   let varridos = 0;
@@ -165,7 +165,7 @@ async function handle(req: NextRequest): Promise<Response> {
     } else semNome++;
   }
 
-  // Uma linha por empresa que teve ficha preenchida, na trilha DELA.
+  // One row per company that had its record filled in, in ITS trail.
   if (preenchidos > 0) {
     for (const [organizationId, n] of preenchidosPorOrg) {
       void audit({

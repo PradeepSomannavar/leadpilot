@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/webhook-replay — a mensagem que não terminou de entrar
- * volta a ser tentada, pelo arquivo do webhook.
+  * GET/POST /api/v1/cron/webhook-replay — the message that didn't finish coming in
+  * gets tried again, from the webhook file.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -19,7 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo. */
+/** The steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
@@ -45,8 +45,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // #3694 (crédito: @webtecnica): sem NENHUMA linha transitória no arquivo, a
-  // rodada saía vazia em 143 de 144 tiques (medido na issue).
+  // #3694 (credit: @webtecnica): with NO transitional row in the file, the
+  // run came out empty in 143 of 144 ticks (measured in the issue).
   if (await recursoOcioso("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
@@ -72,11 +72,11 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  // O formato de antes continua no topo (é o do canal por QR); a metade nova
-  // vai numa chave própria, para quem lê a auditoria saber de qual fila veio.
+  // The old format stays at the top (it's the one of the QR channel); the new half
+  // goes in a key of its own, so whoever reads the audit knows which queue it came from.
   const result = { ...porQr, entradas_aceitas: aceitas };
 
-  // Rodada que não reprocessou nem desistiu de nada não é mutação e não audita.
+  // A run that neither reprocessed nor gave up on anything isn't a mutation and doesn't audit.
   if (efeito(porQr) + efeito(aceitas) > 0) {
     void audit({
       action: "webhook.replay_run",

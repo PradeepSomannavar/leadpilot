@@ -1,4 +1,4 @@
-/** O CRON DAS MENSAGENS AGENDADAS — encaminha ao envio as que venceram. */
+/** THE SCHEDULED-MESSAGES CRON — forwards the ones that came due to sending. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { autorizaCron } from "@/lib/auth/cron-auth";
@@ -58,8 +58,8 @@ async function handle(req: NextRequest): Promise<Response> {
       .eq("status", "agendada")
       .or(`claimed_until.is.null,claimed_until.lt.${agora.toISOString()}`)
       .select(COLUNAS);
-    // As colunas vêm do CLAIM, não da leitura da fila: uma edição feita entre as
-    // duas não pode sair com o texto antigo.
+    // The columns come from the CLAIM, not from reading the queue: an edit made between the
+    // two can't go out with the old text.
     const ag = (reservada?.[0] ?? null) as LinhaDevida | null;
     if (!ag) continue;
     resumo.processadas++;
@@ -76,8 +76,8 @@ async function handle(req: NextRequest): Promise<Response> {
       final = { status: "cancelada", motivo: "numero_desconectado" };
     } else {
       const desfecho = await encaminharAgendamento(admin, ag);
-      // Org parada no meio do envio: não grava desfecho. O agendamento fica como
-      // estava e a rota volta a ele quando a org for operante de novo.
+      // Org stopped in the middle of sending: it doesn't write an outcome. The schedule stays as
+      // it was and the route comes back to it when the org is operating again.
       if (desfecho.desfecho === "org_parada") {
         await soltar(ag.id);
         continue;
@@ -100,7 +100,7 @@ async function handle(req: NextRequest): Promise<Response> {
       .eq("id", ag.id)
       .eq("organization_id", ag.organization_id)
       .eq("status", "agendada");
-    // Auditoria só quando o desfecho foi gravado (regra do cron: sem efeito, sem linha).
+    // Audit only when the outcome was written (cron rule: no effect, no line).
     if (!upErr) {
       if (final.status === "encaminhada") resumo.encaminhadas++;
       else if (final.status === "falhou") resumo.falhas++;

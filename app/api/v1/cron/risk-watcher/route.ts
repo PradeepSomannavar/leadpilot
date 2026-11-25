@@ -11,7 +11,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de orgs por invocação — a próxima passada pega o resto. */
+/** Cap of orgs per invocation — the next pass picks up the rest. */
 const ORG_LIMIT = 50;
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -40,8 +40,8 @@ async function handle(req: NextRequest): Promise<Response> {
   let esfriaram = 0;
   let reativaram = 0;
   let falhas = 0;
-  // Gravações de estado que falharam. O observador parou de abortar a org na
-  // primeira linha ruim e passou a CONTAR a falha — e contagem que ninguém soma …
+  // State writes that failed. The watcher stopped aborting the org on the
+  // first bad row and started COUNTING the failure — and a count nobody adds up …
   let gravacoesFalhas = 0;
   let propostas = 0;
   let vencidas = 0;
@@ -57,14 +57,14 @@ async function handle(req: NextRequest): Promise<Response> {
       gravacoesFalhas += r.falhasDeGravacao;
       propostas += r.propostas;
 
-      // O VENCIMENTO RODA NO MESMO TICK, depois da travessia. Se morasse num
-      // cron separado, a proposta poderia vencer em silêncio até o outro rodar …
+      // THE EXPIRY RUNS IN THE SAME TICK, after the crossing. If it lived in a
+      // separate cron, the proposal could expire in silence until the other one runs …
       const v = await venceReativacoes(admin, org, new Date());
       vencidas += v.vencidas;
       falhas += v.falhasDeAtividade;
     } catch (e) {
-      // Uma org que falha NÃO derruba as outras. Sem isto, um tenant com dado
-      // estranho congelaria o radar de todos os demais — e o sintoma seria …
+      // One failing org does NOT take down the others. Without this, a tenant with
+      // strange data would freeze everyone else's radar — and the symptom would be …
       comErro.push(org);
       logger.error("[risk-watcher] org falhou", {
         organizationId: org,
