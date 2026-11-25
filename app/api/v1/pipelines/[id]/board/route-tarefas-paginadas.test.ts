@@ -103,7 +103,7 @@ function recordingDb(opts: DbOpts = {}) {
   return {
     db,
 /** The queries issued against `crm_tasks`. */
-    readTasks() {
+    leiturasDeTarefas() {
       const achadas = queries.filter((c) => c.tabela === "crm_tasks");
       if (achadas.length === 0) throw new Error("a rota não leu crm_tasks");
       return achadas.flatMap((c) => c.chamadas);
@@ -150,7 +150,7 @@ describe("GET /board — task badges are not cut off at 1,000 rows (#4321)", () 
     const { status } = await readBoard();
     expect(status).toBe(200);
 
-    const calls = record.readTasks();
+    const calls = record.leiturasDeTarefas();
     const ranges = calls.filter((c) => c.metodo === "range").map((c) => c.args);
     expect(ranges[0]).toEqual([0, 999]);
     // The page order is deterministic — without the tiebreak by `id`, the next
