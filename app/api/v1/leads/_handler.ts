@@ -989,21 +989,21 @@ export async function updateLeadHandler(
     );
   }
 
-  // ── O PADRÃO (#2730) — a MESMA régua da criação, na EDIÇÃO ───────────────
+  // ── DEFAULT (#2730) — SAME rule as creation, during EDIT ─────────────────
   //
-  // O funil é o do PRÓPRIO negócio (a linha já está em mãos), e o julgamento é
-  // sobre o DIFF contra o que está gravado (`camposQueMudaram`, a mesma conta
-  // da auditoria): a ficha do dossiê manda o formulário INTEIRO a cada
-  // salvamento (#2814), e julgar tudo recusaria a gravação por um campo que a
-  // pessoa nem tocou — o caso medido do campo escondido por `mostrar_quando`.
-  // Escopo `negocio` (#2852): o valor de um campo do CONTATO mora em
-  // `contacts.custom_fields`, e o padrão dele é julgado na ficha do contato.
-  // `settingsDoFunil` é fail-open: funil ilegível = lista vazia = grava como hoje.
+  // The pipeline belongs to this DEAL (the row is already in hand), and validation uses
+  // the DIFF from stored values (`camposQueMudaram`, also used for audit): the
+  // record page submits the ENTIRE form on every
+  // save (#2814), and checking every field would reject a save because of a field the
+  // person never touched — the measured case of a field hidden by `mostrar_quando`.
+  // `negocio` scope (#2852): a CONTACT field's value lives in
+  // `contacts.custom_fields`, and its default is checked on the contact record.
+  // `settingsDoFunil` fails open: unreadable pipeline = empty list = save as today.
   //
-  // A variável vive FORA do bloco porque a revisão por quilometragem (#4376), no
-  // fim do handler, precisa dos mesmos `settings` — o funil que declara a régua
-  // é o mesmo que declara os campos. Ler duas vezes seria uma consulta a mais
-  // por PATCH, e a segunda leitura poderia ver outra versão do funil.
+  // The variable lives OUTSIDE the block because the mileage review (#4376), at the
+  // end of this handler, needs the same `settings` — the pipeline that defines the rule
+  // also defines the fields. Reading twice would add a query
+  // per PATCH, and the second read could see a different pipeline version.
   let editSettings: unknown;
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
     const changedFields = camposQueMudaram(
@@ -1012,19 +1012,19 @@ export async function updateLeadHandler(
     );
     if (Object.keys(changedFields).length > 0) {
       editSettings = await settingsDoFunil(supabase, existing.pipeline_id);
-      // ── A OPÇÃO (#3508) — a mesma régua da criação, no MESMO recorte ──────
+      // ── OPTION (#3508) — same rule as creation, on the SAME slice ──────────
       //
-      // Só o que MUDOU é julgado (ver o bloco acima), e o que casa vira o
-      // `value` da opção. O que não casa: 422 aqui, e `manterForaDaLista` na
-      // captação. Roda ANTES do padrão porque o padrão tem de julgar o valor que
-      // será gravado, não o texto que chegou.
+      // Only changed values are checked (see above), and a match becomes the option's
+      // `value`. A non-match: 422 here, or `manterForaDaLista` during
+      // capture. It runs BEFORE the default rule because that rule must check the value that
+      // will be stored, not the text received.
       const { mudados } = canonizaOpcoesDoFunil(editSettings, changedFields, ctx, options);
       if (Object.keys(mudados).length > 0) {
         input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
       }
       const refusals = recusasDePadrao(
         defsDoPadraoDoFunil(editSettings, "negocio"),
-        // O `value` canônico já aplicado é o que a próxima régua lê.
+        // The canonical `value` already applied is what the next rule reads.
         camposQueMudaram(input.custom_fields, (existing as { custom_fields?: unknown }).custom_fields),
         testaComPrazo,
       );
@@ -1032,13 +1032,13 @@ export async function updateLeadHandler(
     }
   }
 
-  // Reenviar o contato que o lead já tem não é ligar a um contato novo.
+  // Resending the lead's existing contact does not link a new contact.
   if (input.contact_id && input.contact_id !== existing.contact_id) {
     await contactFromOrgOrThrow(supabase, ctx, input.contact_id);
   }
-  // ...mas o contato EFETIVO (trocado ou mantido) não pode ser pessoal: sem
-  // esta linha, marcar depois de abrir o negócio deixava a edição passar pela
-  // porta que já estava aberta (spec 21, etapa 12).
+  // ...but the EFFECTIVE contact (changed or retained) can't be personal: without
+  // this line, marking it personal after the deal was opened would let the edit through
+  // a door that was already open (spec 21, step 12).
   await refusePersonalWrite(
     supabase,
     ctx,
@@ -1053,13 +1053,13 @@ export async function updateLeadHandler(
   if (input.description !== undefined) patch.description = input.description;
   if (input.contact_id !== undefined) patch.contact_id = input.contact_id;
   if (input.value_cents !== undefined) patch.value_cents = input.value_cents;
-  // O RECORRENTE SÓ É TOCADO quando a requisição o menciona (fatia 1 da #3602):
-  // um PATCH de título que carimbasse `null` nas três apagaria a mensalidade do
-  // negócio em silêncio. E, tocado, vai o TRIO coerente — mandar só
-  // `recurring_months` deixaria duração sem mensalidade no banco.
+  // RECURRING FIELDS ARE TOUCHED ONLY when the request mentions them (slice 1 of #3602):
+  // a title-only PATCH that wrote `null` to all three would silently erase the deal's
+  // monthly amount. And when touched, write the CONSISTENT TRIO — sending only
+  // `recurring_months` would leave a duration without a monthly amount in the database.
   if (mencionaRecorrencia(input)) {
-    // A chave ausente vale o que a linha JÁ tem: o MCP e a REST mandam só o que
-    // mudou, e "a duração agora é 24" não pode apagar a mensalidade gravada.
+    // A missing key uses the value the row ALREADY has: MCP and REST send only what
+    // changed, and "duration is now 24" must not erase the stored monthly amount.
     const current = existing as RecorrenciaNoPatch;
     const valueOf = <K extends keyof RecorrenciaNoPatch>(k: K) =>
       input[k] !== undefined ? input[k] : current[k];
@@ -1073,8 +1073,8 @@ export async function updateLeadHandler(
     );
   }
   if (input.currency !== undefined) patch.currency = input.currency;
-  // Dono do negócio (0070): regra em lib/leads/owner-patch.ts, compartilhada
-  // com create, bulk e MCP. owner_kind é DERIVADO — nunca lido do body.
+  // Deal owner (0070): rule in lib/leads/owner-patch.ts, shared
+  // by create, bulk, and MCP. owner_kind is DERIVED — never read from the body.
   const ownerPatch = await ownerPatchOrThrow(
     supabase,
     ctx,
@@ -1091,36 +1091,36 @@ export async function updateLeadHandler(
     patch.expected_close_date = input.expected_close_date;
   }
   if (input.tags !== undefined) patch.tags = input.tags;
-  // ⛔ `custom_fields` NÃO ENTRA NO `patch`, e a ausência é o conserto.
+  // ⛔ `custom_fields` is NOT INCLUDED in `patch`; that omission is the fix.
   //
-  // Isto era `patch.custom_fields = { ...prev, ...input.custom_fields }`, com
-  // `prev` vindo do SELECT lá de cima. Duas escritas simultâneas com chaves
-  // DIFERENTES perdiam uma: a segunda lia `prev` antes de a primeira gravar e
-  // sobrescrevia a coluna inteira com a versão velha mais a chave dela. Sem
-  // erro, sem log, o dado some.
+  // This used to be `patch.custom_fields = { ...prev, ...input.custom_fields }`, with
+  // `prev` coming from the SELECT above. Two simultaneous writes with DIFFERENT keys
+  // would lose one: the second read `prev` before the first write and
+  // overwrote the entire column with the old version plus its own key. No
+  // error, no log; the data disappears.
   //
-  // O PostgREST não sabe dizer `custom_fields = custom_fields || $1` — só sabe
-  // mandar um valor pronto, que é justamente o valor calculado da leitura
-  // velha. Então o merge foi para onde a trava de linha existe: a migration
-  // 0502 (`fn_lead_anotar_campos`), chamada LOGO APÓS o `update` abaixo.
+  // PostgREST can't express `custom_fields = custom_fields || $1` — it can only
+  // send a ready-made value, which is exactly the value calculated from the stale
+  // read. So the merge moved to where the row lock exists: migration
+  // 0502 (`fn_lead_anotar_campos`), called RIGHT AFTER the `update` below.
   //
-  // ⚠️ POR QUE DEPOIS, E NÃO ANTES: o `update` é quem prova que o lead existe e
-  // é desta organização (o 404). Anotar antes gravaria campo num lead que a
-  // requisição ainda vai recusar.
+  // ⚠️ WHY AFTER, NOT BEFORE: the `update` proves the lead exists and
+  // belongs to this organization (the 404). Annotating first would write a field on a
+  // lead the request is about to reject.
   //
-  // O que a auditoria vai comparar (ver `camposDaAuditoria` mais abaixo) é o
-  // merge LOCAL, só para saber se esta requisição mudou algum campo. Ele nunca
-  // é gravado.
+  // Audit compares the LOCAL merge (see `camposDaAuditoria` below),
+  // only to tell whether this request changed any field. It is never
+  // stored.
 
-  // O filtro entra AQUI TAMBÉM, e não só no SELECT acima: entre ler e escrever
-  // há uma janela, e defesa que depende de uma leitura anterior é defesa que
-  // some quando alguém reordena o código.
+  // The filter is applied HERE TOO, not only in the SELECT above: there is a window
+  // between reading and writing, and a defense that depends on a prior read is a defense
+  // that disappears when someone reorders the code.
   const tagServiceOrigin = input.tags !== undefined
     ? ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? existing.contact_id)
     : null;
   await guardServiceEffect();
-  // Doc 301 = B: a troca de responsável vira `lead.assigned` pelo GATILHO, e o
-  // gatilho só vê a marca do assistido pelo cabeçalho (`escritaComMarca`).
+  // Doc 301 = B: changing the owner emits `lead.assigned` via the TRIGGER, and the
+  // trigger sees the assisted-mode mark only through the header (`escritaComMarca`).
   const { data: updated, error: updErr } = await escritaComMarca(
     supabase
       .from("crm_leads")
@@ -1146,10 +1146,10 @@ export async function updateLeadHandler(
     );
   }
 
-  // O MERGE ATÔMICO. `updated` já provou que o lead existe e é da organização,
-  // e `ctx.organization_id` vem de fonte confiável — nunca do body. A função
-  // roda com a chave de serviço (é a única a ter EXECUTE), então o filtro de
-  // organização é o argumento `p_org`.
+  // ATOMIC MERGE. `updated` has already proven the lead exists and belongs to the organization,
+  // and `ctx.organization_id` comes from a trusted source — never the body. The function
+  // runs with the service key (the only one with EXECUTE), so the organization filter
+  // is the `p_org` argument.
   if (input.custom_fields !== undefined) {
     const { data: mesclados, error: annotateError } = await createAdminClient().rpc(
       "fn_lead_anotar_campos",
@@ -1158,25 +1158,25 @@ export async function updateLeadHandler(
     if (annotateError) {
       throw new ApiError(500, "internal_error", undefined, ctx.requestId, annotateError.message);
     }
-    // A resposta é o que EXISTE no banco, não o que esta requisição mandou: sob
-    // concorrência as duas coisas diferem, e é a do banco que vale.
+    // The response is what EXISTS in the database, not what this request sent: under
+    // concurrency those differ, and the database value wins.
     const mergedFields = (mesclados as Record<string, unknown> | null) ?? {};
     (updated as Record<string, unknown>).custom_fields = mergedFields;
 
-    // ── A REVISÃO POR QUILOMETRAGEM (#4376) ────────────────────────────────
+    // ── MILEAGE-BASED SERVICE REVIEW (#4376) ───────────────────────────────
     //
-    // O km que chegou pelo card (tela, API, MCP, webhook de entrada) vira a
-    // DATA PREVISTA da próxima revisão, gravada pelo mesmo `fn_lead_anotar_campos`
-    // — e o gatilho `lead.date_field_due` (#989) rearma sozinho porque a chave
-    // de disparo leva o valor da data (#1540).
+    // The mileage received on the card (UI, API, MCP, inbound webhook) becomes the
+    // EXPECTED DATE of the next service review, stored by the same `fn_lead_anotar_campos`
+    // — and the `lead.date_field_due` trigger (#989) rearms automatically because its
+    // firing key includes the date value (#1540).
     //
-    // Roda DEPOIS da escrita do km, e só quando o funil declarou a régua
-    // (`pipelines.settings.revisao_por_km`) E a instalação ligou o módulo
-    // opcional `revisao_por_km` — o portão mora dentro do módulo
-    // (`lib/revisao-por-km/no-card.ts`), não aqui. A conta em si mora em
-    // `lib/revisao-por-km/conta.ts`; aqui é só a porta, no fuso da organização.
-    // Falha aqui NÃO derruba o PATCH: o km já está gravado, e a projeção é
-    // consequência — o log diz que ela não saiu.
+    // Runs AFTER mileage is written, and only when the pipeline declared the rule
+    // (`pipelines.settings.revisao_por_km`) AND the installation enabled the
+    // optional `revisao_por_km` module — the gate lives inside the module
+    // (`lib/revisao-por-km/no-card.ts`), not here. The calculation itself is in
+    // `lib/revisao-por-km/conta.ts`; this is only the entry point, in the organization's timezone.
+    // Failure here does NOT fail PATCH: mileage is already stored, and the projection is
+    // a consequence — the log records that it didn't happen.
     if (editSettings !== undefined) {
       try {
         const storeSettings =
@@ -1231,18 +1231,18 @@ export async function updateLeadHandler(
   }
 
   const a = actorAuditPayload(ctx.actor);
-  // O QUE MUDOU, nao o que foi enviado: o formulario do dossie manda o form
-  // inteiro a cada salvamento, entao `Object.keys(input)` acusava cinco campos
-  // quando a pessoa mexeu em um. Detalhe em lib/leads/campos-alterados.ts.
+  // WHAT CHANGED, not what was sent: the record form submits the entire form
+  // on every save, so `Object.keys(input)` reported five fields
+  // when the person changed one. Details in lib/leads/campos-alterados.ts.
   //
-  // `custom_fields` entra por fora porque não passou pelo `patch`: quem mescla é
-  // o banco. Sem esta linha, anotar um campo do funil não deixaria rastro na
-  // auditoria nem na timeline — invisível é pior que errado. A pergunta é a
-  // mesma de antes ("esta requisição mudou algum campo?"), respondida contra o
-  // que ESTA requisição leu (`existing`) e não contra o que outra escrita
-  // concorrente gravou: senão a chave do vizinho apareceria como minha.
-  // ⛔ `patch` NÃO é tocado: já foi enviado ao banco, e escrever nele depois é
-  // confundir "o que pedi" com "o que ficou".
+  // `custom_fields` is handled separately because it didn't go through `patch`:
+  // the database performs the merge. Without this line, annotating a pipeline field would leave no trace in
+  // the audit or timeline — invisible is worse than wrong. The question is the
+  // same as before ("did this request change any field?"), answered against what THIS
+  // request read (`existing`), not what a concurrent write
+  // stored: otherwise the other person's key would appear as mine.
+  // ⛔ `patch` is NOT modified: it was already sent to the database, and changing it afterward
+  // would confuse "what I requested" with "what was stored."
   const auditFields: Record<string, unknown> = { ...patch };
   if (input.custom_fields !== undefined) {
     const previousValues =
@@ -1253,18 +1253,18 @@ export async function updateLeadHandler(
   }
   const fields = camposAlterados(auditFields, existing as Record<string, unknown>);
 
-  // A EDIÇÃO HUMANA ENTRA NA TIMELINE (wave 6). Antes disto, mexer num campo
-  // era invisível: a IA deixava rastro e o humano não — meia continuidade
-  // vendida como continuidade, e o dossiê mostraria só metade da vida do lead.
+  // HUMAN EDITS ENTER THE TIMELINE (wave 6). Before this, changing a field
+  // was invisible: AI edits left a trail and human edits didn't — half of the continuity
+  // sold as continuity, and the record showed only half the lead's life.
   //
-  // O `reason` carrega QUAIS campos mudaram porque "dados alterados" sozinho
-  // não muda o que ninguém faz a seguir; saber que mudou o VALOR é diferente de
-  // saber que mudou a descrição. Os nomes vão em português — o que a pessoa lê
-  // não pode ser o vocabulário da coluna.
-  // Salvar sem mexer em nada NAO e um acontecimento. Sem esta guarda, abrir o
-  // dossie e clicar Salvar geraria "Dados do negocio alterados" com a lista
-  // vazia — ruido na timeline exatamente na superficie que promete contar a
-  // vida do negocio.
+  // `reason` carries WHICH fields changed because "data changed" alone doesn't change
+  // what anyone does next; knowing the VALUE changed differs from knowing its description changed.
+  // The names are in Portuguese — what a person reads
+  // must not be column vocabulary.
+  // Saving without changes IS NOT an event. Without this guard, opening the
+  // record and clicking Save would create "Deal data changed" with an empty list —
+  // noise in the timeline, exactly the surface that promises to tell the
+  // deal's story.
   const editActivity = fields.length === 0 ? { ok: true as const } : await emitLeadActivity(supabase, {
     organizationId: existing.organization_id,
     leadId,
@@ -1273,36 +1273,36 @@ export async function updateLeadHandler(
     sourceModule: "crm",
     sourceId: leadId,
     actor: ctx.actor,
-    // ⚠️ O REASON NOMEIA OS CAMPOS, NUNCA OS VALORES. Se você veio aqui para
-    // deixar a timeline "mais informativa" pondo o antes-e-depois — pare: neste
-    // produto o TÍTULO É O NOME DO CLIENTE ("Carlos — Clínica Vida Odonto"), e
-    // `custom_fields` é dado arbitrário do tenant, sem limite conhecido. O
-    // reason é RENDERIZADO NA TELA e vai junto em captura, exportação e ticket
-    // de suporte; o §9 proíbe PII nova em log, reason ou evidence.
+    // ⚠️ THE REASON NAMES FIELDS, NEVER VALUES. If you came here to
+    // make the timeline "more informative" by adding before-and-after values — stop: in
+    // this product the TITLE IS THE CUSTOMER'S NAME ("Carlos — Clínica Vida Odonto"), and
+    // `custom_fields` is arbitrary tenant data with no known limit. The
+    // reason is RENDERED ON SCREEN and included in captures, exports, and support tickets;
+    // §9 prohibits adding PII to logs, reasons, or evidence.
     //
-    // O VALOR DO TÍTULO, DA DESCRIÇÃO, DAS TAGS E DE `custom_fields` NÃO é
-    // guardado em lugar nenhum — nem aqui, nem no `api_audit_log`. Pôr essa
-    // PII lá ficaria fora do alcance da proteção: o audit é append-only
-    // (migration 0258) e a anonimização da LGPD (lib/lgpd/cascata.ts) não o
-    // reescreve — a cascata só insere a linha `lgpd.redact_executed`
-    // (migration 0019, passo 8). O que sobra é o expurgo por retenção (L-10:
-    // 5 anos, migration 0167).
+    // TITLE, DESCRIPTION, TAG, AND `custom_fields` VALUES are NOT
+    // stored anywhere — neither here nor in `api_audit_log`. Putting that
+    // PII there would fall outside the protection: audit is append-only
+    // (migration 0258) and LGPD anonymization (`lib/lgpd/cascata.ts`) doesn't
+    // rewrite it — the cascade only inserts the `lgpd.redact_executed` row
+    // (migration 0019, step 8). The only remaining cleanup is retention purge (L-10:
+    // 5 years, migration 0167).
     //
     // ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII vai para o audit desde a
-    // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id` e
-    // `expected_close_date`, pela lista branca de `lib/leads/valores-audit.ts`
-    // — o mesmo par `{ antes, depois }` que `ai.budget_limit_changed` já grava
-    // e a ida e volta que `lead.moved` já grava em
+    // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id`, and
+    // `expected_close_date`, using the allowlist in `lib/leads/valores-audit.ts`
+    // — the same `{ antes, depois }` pair already written by `ai.budget_limit_changed`
+    // and the from/to values recorded by `lead.moved` in
     // `from_stage_id`/`to_stage_id`.
     //
-    // NÃO confunda com a atividade de autorização vencida (wave 4), que mostra
-    // antes-e-depois DE PROPÓSITO: lá o texto é a proposta do PRÓPRIO AGENTE,
-    // escrita por máquina. A origem do texto é que decide, não a forma da frase.
+    // DON'T confuse this with the expired-authorization activity (wave 4), which deliberately
+    // shows before-and-after: there the text is the proposal written by the AGENT ITSELF,
+    // generated by a machine. The text's origin determines the rule, not its wording.
     reason: `Alterou ${listaLegivel(fields)}`,
     payload: { fields },
   });
   if (!editActivity.ok) {
-    // Rastro de mutação já ocorrida: falha BAIXO, mas contada (ver
+    // Trace of a mutation that already happened: fail LOW, but count it (see
     // lib/leads/activity-write-failure.ts).
     await registraFalhaDeAtividade(supabase, {
       organizationId: existing.organization_id,
@@ -1314,9 +1314,9 @@ export async function updateLeadHandler(
     });
   }
 
-  // A mesma guarda da timeline, agora também no barramento: desde a #1749 o
-  // `lead.updated` é gatilho de automação, e clicar Salvar sem mexer em nada
-  // dispararia toda regra "quando um negócio for alterado" sem condição.
+  // The same guard as the timeline, now also on the event bus: since #1749,
+  // `lead.updated` triggers automation, and clicking Save without changes
+  // would fire every "when a deal changes" rule unconditionally.
   if (fields.length > 0) {
     await supabase
       .rpc("emit_event", {
@@ -1351,15 +1351,15 @@ export async function updateLeadHandler(
     }
   }
 
-  // ── A ÚLTIMA LEITURA VEM DEPOIS DA ÚLTIMA ESCRITA (issue #916) ─────────────
+  // ── THE FINAL READ COMES AFTER THE FINAL WRITE (issue #916) ────────────────
   //
-  // O mesmo defeito do `moveLeadHandler`, no PATCH do dossiê: `updated` é o
-  // retorno do UPDATE, e a atividade `lead_edited` gravada acima está na lista
-  // positiva de `fn_update_last_activity_at` (supabase/baseline.sql) — o gatilho
-  // faz `update crm_leads` numa transação POSTERIOR, e `fn_set_updated_at` troca
-  // o `updated_at` de novo. Devolver `updated` entregava ao quadro um carimbo
-  // que a própria edição já invalidou: `useEditLead` o grava no cache, e o
-  // arrasto seguinte levava 409 mesmo com o conserto do cliente.
+  // Same bug as `moveLeadHandler`, in the record PATCH: `updated` is the
+  // UPDATE return value, and the `lead_edited` activity written above is on the
+  // positive list in `fn_update_last_activity_at` (`supabase/baseline.sql`) — the trigger
+  // runs `update crm_leads` in a LATER transaction, and `fn_set_updated_at` changes
+  // `updated_at` again. Returning `updated` gave the board a timestamp
+  // invalidated by the edit itself: `useEditLead` caches it, and the
+  // next drag returned 409 despite the client-side fix.
   const { data: fresh } = await supabase
     .from("crm_leads")
     .select(LEAD_COLS)
@@ -1367,12 +1367,12 @@ export async function updateLeadHandler(
     .eq("id", leadId)
     .maybeSingle();
 
-  // ANTES E DEPOIS DOS CAMPOS TIPADOS, NÃO DO TEXTO (issue #1755).
+  // BEFORE AND AFTER FOR TYPED FIELDS, NOT TEXT (issue #1755).
   //
-  // A lista branca mora em lib/leads/valores-audit.ts, junto com a medição de
-  // por que é branca (audit append-only que a cascata da LGPD não reescreve).
-  // Título, descrição, tags e `custom_fields` ficam de fora por construção —
-  // `fields`, com os NOMES, continua dizendo que eles mudaram.
+  // The allowlist is in lib/leads/valores-audit.ts, alongside the explanation
+  // for why it's an allowlist (append-only audit that the LGPD cascade doesn't rewrite).
+  // Title, description, tags, and `custom_fields` are excluded by design —
+  // `fields`, containing the NAMES, still records that they changed.
   const values = valoresAntesDepois(
     auditFields,
     existing as Record<string, unknown>,
@@ -1389,7 +1389,7 @@ export async function updateLeadHandler(
     metadata: {
       ...a.metadataActor,
       fields,
-      // Omitido quando vazio: editar SÓ texto grava a mesma linha de antes.
+      // Omitted when empty: an unchanged text-only edit stores the same row.
       ...(Object.keys(values).length > 0 ? { valores: values } : {}),
     },
   });
@@ -1398,24 +1398,24 @@ export async function updateLeadHandler(
 }
 
 // ---------------------------------------------------------------------------
-// move (within same pipeline) — extraido para reuso pelo MCP (S-13.04)
+// move (within the same pipeline) — extracted for reuse by MCP (S-13.04)
 // ---------------------------------------------------------------------------
 
 export interface MoveLeadAdminInput {
   to_stage_id: string;
-  /** Posição fracionária opcional. Sem ela: outra etapa entra no TOPO (min − 1000, #3461); a mesma etapa vai para o fim (max + 1000). */
+  /** Optional fractional position. Without it: another stage enters at the TOP (min − 1000, #3461); the same stage goes to the end (max + 1000). */
   position_in_stage?: number;
   reason?: string;
   /**
-   * O motivo da perda, quando a etapa de destino é de perda (issue #917).
+   * Loss reason when the destination stage is a loss stage (issue #917).
    *
-   * ⚠️ NÃO é o mesmo `reason` de cima, e por isso são dois campos: `reason` é a
-   * nota humana que entra na timeline ("cliente achou caro"), texto livre; este é
-   * o `crm_leads.lost_reason`, que o banco confere contra o vocabulário do funil
-   * (canônico + `settings.lost_reasons` do pipeline). Um valor de texto livre aqui
-   * não é recusado por esta função — é recusado pelo trigger, e a rota devolve a
-   * recusa de negócio (`recusaDeMotivoDaPerdaPeloBanco`). Quem decide se há de
-   * exigir ou não é `lib/leads/motivo-da-perda.ts`, o mesmo dos outros caminhos.
+   * ⚠️ This is NOT the same as the `reason` above, which is why there are two fields: `reason` is the
+   * human note added to the timeline ("customer thought it was expensive"), free text; this is
+   * `crm_leads.lost_reason`, which the database validates against the pipeline vocabulary
+   * (canonical + `settings.lost_reasons` for the pipeline). A free-text value here
+   * is not rejected by this function — the trigger rejects it, and the route returns the
+   * business-rule rejection (`recusaDeMotivoDaPerdaPeloBanco`). Whether to
+   * require it is decided by `lib/leads/motivo-da-perda.ts`, same as other paths.
    */
   lost_reason?: string | null;
   /**
