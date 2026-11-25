@@ -1419,8 +1419,8 @@ export interface MoveLeadAdminInput {
    */
   lost_reason?: string | null;
   /**
-   * O motivo do ganho, quando a etapa de destino fecha o negócio como ganho
-   * (issue #1536) — espelho do `lost_reason`, mesma disciplina de escrita.
+   * The win reason when the destination stage closes the deal as won
+   * (issue #1536) — counterpart to `lost_reason`, same write discipline.
    */
   won_reason?: string | null;
 }
@@ -1449,7 +1449,7 @@ export async function moveLeadHandler(
       traduzir("Lead not found.", ctx.idioma ?? "en"),
     );
   }
-  // Mover negócio de pessoal é escrita para fora da operação (spec 21, etapa 12).
+  // Moving a personal-contact deal is a write outside the operation (spec 21, step 12).
   await refusePersonalWrite(
     supabase,
     ctx,
@@ -1483,15 +1483,15 @@ export async function moveLeadHandler(
     );
   }
 
-  // ── RETOMAR COMO NOVO NEGÓCIO (issue #1538) ────────────────────────────────
+  // ── RESUME AS A NEW DEAL (issue #1538) ────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de TODO cliente que não é o board: IA,
-  // lote (`create_or_move_lead`), automações e a tool MCP
-  // `crm_move_lead_stage`. Nenhum deles pode reabrir um negócio encerrado num
-  // funil `novo_negocio` — a mesma pergunta e a MESMA função da rota de arrasto,
-  // porque duas réguas para a mesma regra é como o defeito nasce.
-  // Vem ANTES da régua de campos, como no arrasto: um encerrado que não reabre
-  // não tem campo de etapa a pedir.
+  // This handler writes stages for EVERY client other than the board: AI,
+  // batch (`create_or_move_lead`), automations, and the MCP tool
+  // `crm_move_lead_stage`. None may reopen a closed deal in a
+  // `novo_negocio` pipeline — same question and SAME function as the drag route,
+  // because duplicating a rule is how bugs begin.
+  // Runs BEFORE required-field validation, as in drag: a closed deal that cannot reopen
+  // has no destination-stage fields to request.
   const settings = await settingsDoFunil(supabase, lead.pipeline_id);
   {
     const recusa = recusaReabertura({
@@ -1513,18 +1513,18 @@ export async function moveLeadHandler(
 
   let position = input.position_in_stage;
   if (position === undefined) {
-    // ── SEM POSIÇÃO: A ENTRADA VAI PARA O TOPO (issue #3461, item 1) ────────
+    // ── NO POSITION: ENTRY GOES TO THE TOP (issue #3461, item 1) ─────────
     //
-    // Este é o caminho de quem move etapa SEM passar pelo quadro — a tool MCP
-    // `crm_move_lead_stage`, a ação `create_or_move_lead` e o espelho de etapa
-    // do agente. Era `MAX + 1000` (fim da coluna) e é por isso que a conversa
-    // transferida pelo Inbox aparecia no fim. Agora a etapa de DESTINO manda o
-    // primeiro card, e a entrada fica acima dele.
+    // This is the path that moves a stage WITHOUT going through the board — the MCP tool
+    // `crm_move_lead_stage`, the `create_or_move_lead` action, and the agent's stage mirror.
+    // It used to be `MAX + 1000` (bottom of the column), which is why the conversation
+    // transferred from the Inbox appeared last. Now the DESTINATION stage determines the
+    // first card, and the incoming card goes above it.
     //
-    // A MESMA ETAPA fica de fora de propósito: mover para onde o card já está
-    // é reordenação sem alvo — não há "chegada" a homenagear, e mandá-lo ao
-    // topo transformaria um reordenar em "pular para o começo". Continua no
-    // fim, como era.
+    // The SAME STAGE is deliberately excluded: moving a card where it already is
+    // is a reorder with no destination — there's no "arrival" to honor, and sending it to the
+    // top would turn a reorder into "jump to the beginning." It stays at the
+    // bottom, as before.
     const alreadySameStage = stage.id === lead.stage_id;
     const { data: ponta } = await supabase
       .from("crm_leads")
@@ -1541,27 +1541,27 @@ export async function moveLeadHandler(
       : posicaoDeEntradaNaEtapa(edgeValue);
   }
 
-  // ── A MESMA ETAPA É REORDENAÇÃO, NÃO ENTRADA ────────────────────────────────
+  // ── SAME STAGE IS A REORDER, NOT AN ENTRY ──────────────────────────────────
   //
-  // O negócio que já está NA etapa de destino não está ENTRANDO nela: mover para
-  // onde ele já está só troca a posição. A rota do quadro compara o destino com
-  // `lead.stage_id` antes da régua e pula a régua por isso; aqui a comparação
-  // faltava, e este handler é o escritor de etapa de tudo que NÃO é o quadro (o
-  // MCP `crm_move_lead_stage`, a ação `create_or_move_lead`) — reordenar numa
-  // coluna exigente devolvia a frase de campos faltando e a execução aparecia
-  // como failed na aba Atividade.
+  // A deal already IN the destination stage is not ENTERING it: moving it where
+  // it already is only changes its position. The board route compares the destination with
+  // `lead.stage_id` before validation and skips validation for that reason; here the comparison
+  // was missing, and this handler writes stages for everything that is NOT the board (the
+  // MCP `crm_move_lead_stage` and `create_or_move_lead` action) — reordering in a
+  // required-field column returned the missing-fields message and execution appeared
+  // as failed in the Activity tab.
   //
-  // Fora da régua, e não dentro dela: `campos-exigidos.ts` segue sem saber o que
-  // é "mesma etapa" — quem sabe é quem lê a etapa atual ao lado do destino.
+  // Keep this outside the rule: `campos-exigidos.ts` doesn't need to know what
+  // "same stage" means — only the caller, which reads current and destination stages, knows.
   const sameStage = stage.id === lead.stage_id;
 
-  // ── OS CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────────────
+  // ── REQUIRED FIELDS (issue #1536) ─────────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de TODOS os clientes que não são o board
-  // (MCP `crm_move_lead_stage`, ações de automação), então a régua é a MESMA do
-  // arrasto, decidida pela MESMA função: o que falta vira 422 com
-  // `details.faltando`, e a tool do MCP devolve a frase ao modelo — que pergunta
-  // ao cliente ou passa para o humano, em vez de mover calado.
+  // This handler writes stages for ALL clients other than the board
+  // (MCP `crm_move_lead_stage`, automation actions), so it uses the SAME rule as
+  // drag, decided by the SAME function: missing fields produce a 422 with
+  // `details.faltando`, and the MCP tool returns the message to the model — which asks
+  // the customer or hands off to a human instead of moving silently.
   const fieldVerdict = sameStage
     ? { faltando: [] }
     : validaCamposExigidos({
@@ -1595,11 +1595,11 @@ export async function moveLeadHandler(
     }
   }
 
-  // ── O MOTIVO DA PERDA (issue #917) ──────────────────────────────────────────
+  // ── LOSS REASON (issue #917) ──────────────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de TODOS os clientes que não são o board
-  // (MCP `crm_move_lead_stage`, ações de automação), e a regra é a mesma do
-  // arrasto: etapa de perda exige motivo, e o motivo sai na mesma escrita.
+  // This handler writes stages for ALL clients other than the board
+  // (MCP `crm_move_lead_stage`, automation actions), and uses the same rule as
+  // drag: a loss stage requires a reason, and the reason is saved in the same write.
   const verdict = decideMotivoDaPerda({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
@@ -1613,8 +1613,8 @@ export async function moveLeadHandler(
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, lead.contact_id);
   const nowIso = new Date().toISOString();
   await guardServiceEffect();
-  // Doc 301 = B: etapa de ganho/perda vira `lead.won`/`lead.lost` pelo GATILHO,
-  // e o gatilho só vê a marca do assistido pelo cabeçalho (`escritaComMarca`).
+  // Doc 301 = B: won/lost stages emit `lead.won`/`lead.lost` via the TRIGGER,
+  // and the trigger sees the assisted-mode mark only in the header (`escritaComMarca`).
   const { data: updated, error: updErr } = await escritaComMarca(
     supabase
       .from("crm_leads")
@@ -1634,8 +1634,8 @@ export async function moveLeadHandler(
   ).maybeSingle();
 
   if (updErr) {
-    // Rede de segurança (#917) — mesma da rota de arrasto: recusa do banco por
-    // motivo da perda vira recusa de negócio, nunca 500.
+    // Safety net (#917), same as the drag route: a database rejection for
+    // missing loss reason becomes a business-rule rejection, never a 500.
     const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
     if (recusa) {
       throw new ApiError(422, recusa.codigo, undefined, ctx.requestId, recusa.mensagem);
@@ -1652,45 +1652,45 @@ export async function moveLeadHandler(
     );
   }
 
-  // ── O FINANCEIRO DO FECHO (#3602, fatias 3 e 4) ────────────────────────────
+  // ── CLOSE-OUT FINANCE (#3602, slices 3 and 4) ─────────────────────────────
   //
-  // Ganhar com `recurring_value_cents` declarado cria o molde da receita
-  // mensal (`recurring_entries`) ligado a este negócio; perder desativa o molde
-  // DELE. Sem isto, a recorrência do card era só um número na tela: o cron que
-  // gera as contas a receber nunca ficava sabendo dela, e quem vendia "setup +
-  // mensalidade" continuava lançando a mensalidade à mão — até esquecer.
+  // Winning with `recurring_value_cents` set creates the monthly revenue template
+  // (`recurring_entries`) linked to this deal; losing deactivates its template.
+  // Otherwise, the card's recurrence was just a number on screen: the cron that
+  // generates receivables never knew about it, and sellers of "setup +
+  // monthly fee" kept entering the monthly amount by hand — until they forgot.
   //
-  // ── Por que AQUI, e não na rota do quadro ─────────────────────────────────
+  // ── Why HERE, not in the board route ─────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de tudo que NÃO é o arrasto (MCP
-  // `crm_move_lead_stage`, ações de automação, lote, IA). O arrasto e o botão
-  // Ganhar têm rota própria e convergem no mesmo `status = 'won'`; a fatia do
-  // molde nasce aqui, e o arrasto fica de fora desta onda, declarado no PR
-  // (é a próxima fatia, junto com a flag por funil).
+  // This handler writes stages for everything that is NOT a drag (MCP
+  // `crm_move_lead_stage`, automation actions, batch, AI). Drag and the
+  // Win button have their own routes and converge on the same `status = 'won'`; this slice
+  // creates the template here, while drag is outside this wave, as declared in the PR
+  // (it's the next slice, alongside the per-pipeline flag).
   //
-  // ── Por que admin client ──────────────────────────────────────────────────
+  // ── Why an admin client ───────────────────────────────────────────────────
   //
-  // `recurring_entries` é tabela do módulo financeiro e a policy de escrita
-  // exige `manager` na organização: um agente de IA que move o card não tem
-  // esse papel, mas TEM o direito de fechar o negócio. Mesmo desenho do
-  // consumidor de `lead.won` (`comanda-do-ganho.handler.ts`). O isolamento por
-  // empresa não vem do RLS aqui: vem do `organization_id` do PRÓPRIO negócio,
-  // gravado assim nas duas funções (e provado em
+  // `recurring_entries` belongs to the finance module, and its write policy
+  // requires `manager` in the organization: an AI agent moving the card doesn't have
+  // that role, but it DOES have permission to close the deal. Same design as the
+  // `lead.won` consumer (`comanda-do-ganho.handler.ts`). Organization isolation
+  // doesn't come from RLS here: it comes from the deal's OWN `organization_id`,
+  // supplied to both functions (and proven by
   // `tests/invariants/recorrencia-do-negocio.test.ts`).
   //
-  // ── Falha BAIXA ───────────────────────────────────────────────────────────
+  // ── Fail LOW ──────────────────────────────────────────────────────────────
   //
-  // O card já moveu. Um financeiro que não nasceu vira log e um molde que
-  // alguém cria à mão; derrubar o fecho do negócio por causa dele seria pior.
-  // Não é silêncio: cada desfecho de erro sai no `console.error` com o request.
+  // The card has already moved. A finance record that wasn't created becomes a log and a template
+  // someone can create manually; blocking the deal close over it would be worse.
+  // This isn't silent: every error outcome is logged with the request via `console.error`.
   if (!sameStage && (stage.is_won || stage.is_lost)) {
     const finance = createAdminClient();
     try {
       if (stage.is_won) {
         const recurringValue =
           (lead as { recurring_value_cents?: number | string | null }).recurring_value_cents ?? null;
-        // Sem valor declarado não há receita mensal: nem chega ao banco (o
-        // caminho comum é o ganho de valor único).
+        // With no declared amount there is no monthly revenue: it never reaches the database (the
+        // common path is a one-time-value win).
         if (recurringValue !== null) {
           const outcome = await recorrenciaDoNegocio(finance, {
             organizationId: lead.organization_id,
@@ -1743,9 +1743,9 @@ export async function moveLeadHandler(
         from_stage_id: lead.stage_id,
         to_stage_id: input.to_stage_id,
         position_in_stage: position,
-        // `updated` é o retorno do próprio UPDATE, e `trg_crm_lead_close_on_stage`
-        // é BEFORE (baseline.sql): o `status` que o gatilho escreveu já está
-        // aqui. Ler a releitura do fim seria amarrar este evento à ordem dela.
+        // `updated` is the UPDATE's own return value, and `trg_crm_lead_close_on_stage`
+        // runs BEFORE (baseline.sql): the `status` set by the trigger is already
+        // here. Reading the final re-fetch would couple this event to that query's order.
         status: (updated as { status: string }).status,
       },
       p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
@@ -1755,11 +1755,11 @@ export async function moveLeadHandler(
       if (error) console.error("[lead.move] emit_event failed", error.message);
     });
 
-  // Wave 3 (CORE 2): a mudança de estágio entra no barramento da vida do lead.
-  // É mudança de ESTADO do negócio — passa no teste "isto muda o que alguém
-  // faria a seguir?". O nome do estágio de origem sai de crm_stages para o
-  // reason ser legível ("Movido de Avaliação para Proposta enviada") em vez de
-  // dois UUIDs.
+  // Wave 3 (CORE 2): the stage change enters the lead lifecycle event bus.
+  // It changes the deal's STATE — it passes the test "does this change what someone
+  // does next?" The source stage name comes from crm_stages so the
+  // reason is readable ("Moved from Evaluation to Proposal") instead of
+  // two UUIDs.
   const { data: fromStage } = await supabase
     .from("crm_stages")
     .select("name")
@@ -1783,13 +1783,13 @@ export async function moveLeadHandler(
       pipeline_id: lead.pipeline_id,
     },
   });
-  // ── O LAÇO (spec 17 passo 5) ──────────────────────────────────────────────
+  // ── THE FEEDBACK LOOP (spec 17, step 5) ────────────────────────────────────
   //
-  // Um humano mover um card que a IA moveu por último é o retorno que fecha o
-  // ciclo: sem isto o produto tem caminho e não tem aprendizado — a IA erra
-  // igual amanhã, e alguém corrige de novo, para sempre e em silêncio.
+  // A human moving a card most recently moved by AI is the feedback that closes the
+  // loop: without it, the product has a path but doesn't learn — AI makes the same mistake
+  // tomorrow, someone corrects it again, forever and silently.
   //
-  // Só para ator HUMANO: a IA reorganizando o próprio trabalho não é correção.
+  // Only for a HUMAN actor: AI reorganizing its own work is not a correction.
   if (ctx.actor.type === "user") {
     try {
       const { data: history } = await supabase
@@ -1807,8 +1807,8 @@ export async function moveLeadHandler(
         payload: { from_stage_id?: string; to_stage_id?: string } | null;
         performed_at: string;
       }>)
-        // A atividade que ACABOU de ser emitida está aqui: descartá-la é o que
-        // impede o movimento de se comparar consigo mesmo e virar "correção".
+        // The activity just emitted is present here: discarding it prevents
+        // the movement from comparing itself to itself and being labeled a "correction."
         .filter((h) => h.performed_at < new Date(Date.now() - 500).toISOString())
         .map((h) => ({
           actorKind: h.actor_kind,
@@ -1839,8 +1839,8 @@ export async function moveLeadHandler(
               : "A person moved the deal to a different stage than the one the assistant chose",
           payload: {
             tipo: verdict.tipo,
-            // A etapa da IA é o dado do agregado: é ela que aparece em "o
-            // assistente está mandando gente para X cedo demais".
+            // The AI's stage is the aggregate's data: it appears in "the
+            // assistant is sending people to X too early."
             etapa_da_ia: verdict.etapaDaIa,
             etapa_do_humano: verdict.etapaDoHumano,
             agent_id: verdict.agentId,
@@ -1849,15 +1849,15 @@ export async function moveLeadHandler(
         });
       }
     } catch {
-      // O laço NUNCA derruba a movimentação: o card já moveu, e o dono não pode
-      // perder a operação porque a medição do aprendizado falhou.
+      // The loop NEVER blocks the move: the card has already moved, and the owner
+      // must not lose the operation because learning measurement failed.
     }
   }
 
   if (!activity.ok) {
-    // Falha BAIXO: o card já moveu e bloquear deixaria o negócio refém da
-    // timeline. Mas falhar baixo é escolher não bloquear, não escolher não
-    // contar — o rastro perdido vira evento e alerta.
+    // Fail LOW: the card has already moved; blocking would hold the deal hostage to the
+    // timeline. But failing low means choosing not to block, not choosing not to
+    // count — the lost trace becomes an event and an alert.
     await registraFalhaDeAtividade(supabase, {
       organizationId: lead.organization_id,
       leadId,
@@ -1868,20 +1868,20 @@ export async function moveLeadHandler(
     });
   }
 
-  // ── A ÚLTIMA LEITURA VEM DEPOIS DA ÚLTIMA ESCRITA (issue #916) ─────────────
+  // ── THE FINAL READ COMES AFTER THE FINAL WRITE (issue #916) ────────────────
   //
-  // Reler o lead ANTES de gravar a atividade devolvia um `updated_at` que a
-  // própria requisição já invalidava: o INSERT de `stage_changed` dispara
-  // `trg_update_last_activity_at`, cuja lista positiva inclui `stage_changed`
-  // (baseline.sql), e o `update crm_leads` dele passa por `fn_set_updated_at`
-  // (`new.updated_at := now()`, incondicional). Quem guardar esta resposta para
-  // a próxima trava otimista leva 409 no gesto seguinte.
+  // Re-reading the lead BEFORE writing the activity returned an `updated_at` that the
+  // request itself then invalidated: inserting `stage_changed` fires
+  // `trg_update_last_activity_at`, whose positive list includes `stage_changed`
+  // (baseline.sql), and its `update crm_leads` passes through `fn_set_updated_at`
+  // (`new.updated_at := now()`, unconditionally). Anyone saving this response for
+  // the next optimistic lock gets a 409 on the next action.
   //
-  // Este é o caminho da IA, do lote e das automações — o irmão de
-  // `app/api/v1/leads/[id]/move/route.ts`, onde a mesma inversão já foi
-  // corrigida. `agent_move_corrected` NÃO está na lista positiva, mas a
-  // releitura vem depois dele também: a ordem certa não depende de qual tipo
-  // está na lista hoje.
+  // This is the AI, batch, and automation path — sibling to
+  // `app/api/v1/leads/[id]/move/route.ts`, where the same inversion was
+  // fixed. `agent_move_corrected` is NOT on the positive list, but the
+  // re-fetch happens after it too: correct ordering doesn't depend on which type
+  // is on the list today.
   const { data: fresh } = await supabase
     .from("crm_leads")
     .select("*")
