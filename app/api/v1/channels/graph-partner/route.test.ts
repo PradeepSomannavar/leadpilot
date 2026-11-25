@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
   validate: vi.fn(),
   encrypt: vi.fn(),
   decrypt: vi.fn(),
-  enabled: vi.fn(),
+  ligado: vi.fn(),
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.support }));
@@ -75,7 +75,7 @@ describe("disabled by default", () => {
   });
 });
 
-describe("ligado", () => {
+describe("enabled", () => {
   beforeEach(() => {
     h.ligado.mockReturnValue(true);
   });
