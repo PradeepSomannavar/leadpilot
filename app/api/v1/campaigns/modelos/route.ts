@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/campaigns/modelos?channel_session_id=… — o que uma campanha pode
- * mandar por ESTE número (migration 0710, issue #1330 fatia 4).
+ * GET /api/v1/campaigns/modelos?channel_session_id=… — what a campaign can
+ * send through THIS number (migration 0710, issue #1330 slice 4).
  */
 import { randomUUID } from "node:crypto";
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams.entries()));
   if (!parsed.success) {
@@ -34,8 +34,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   const channelSessionId = parsed.data.channel_session_id;
 
   const supabase = await createClient();
-  const canal = await lerModoDoCanal(supabase, authz.org.orgId, channelSessionId);
-  if (!canal.existe) {
+  const channel = await lerModoDoCanal(supabase, authz.org.orgId, channelSessionId);
+  if (!channel.existe) {
     return fail(
       "campanha_canal_indisponivel",
       t("Choose a WhatsApp connection from this organization."),
@@ -43,16 +43,16 @@ export async function GET(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  if (canal.modo !== "template") {
-    return ok({ modo: canal.modo, transmissao: false, modelos: [] }, { requestId });
+  if (channel.modo !== "template") {
+    return ok({ modo: channel.modo, transmissao: false, modelos: [] }, { requestId });
   }
 
   try {
-    const definicoes = await listarModelosDaConexao(supabase, {
+    const definitions = await listarModelosDaConexao(supabase, {
       organizationId: authz.org.orgId,
       channelSessionId,
     });
-    const modelos = definicoes.map((d) => {
+    const templates = definitions.map((d) => {
       const contrato = contratoDe(d);
       return {
         name: d.name,
@@ -73,9 +73,9 @@ export async function GET(req: NextRequest): Promise<Response> {
         })),
       };
     });
-    // `transmissao`: o provedor deste número faz broadcast (a terceira
-    // velocidade, migration 0712) — a tela só oferece a opção quando é verdade.
-    return ok({ modo: canal.modo, transmissao: canal.transmissao, modelos }, { requestId });
+    // `transmissao`: this number's provider supports broadcast (the third
+    // speed, migration 0712) — the screen offers the option only when that's true.
+    return ok({ modo: channel.modo, transmissao: channel.transmissao, modelos: templates }, { requestId });
   } catch (err) {
     return fail("internal_error", err instanceof Error ? err.message : String(err), 500, { requestId });
   }
