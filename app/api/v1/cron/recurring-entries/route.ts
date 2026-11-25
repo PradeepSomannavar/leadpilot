@@ -1,4 +1,4 @@
-/** Gera os lançamentos dos moldes recorrentes. */
+/** Generates the entries for the recurring templates. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -11,18 +11,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** A data da competência deste mês para um molde. */
+/** This month's accrual date for a template. */
 export function competenciaDoMes(ano: number, mes: number, diaDoMes: number): string {
-  // Dia 0 do mês seguinte é o último dia deste. `Date.UTC` porque a competência
-  // é uma data civil, não um instante:
+  // Day 0 of the following month is this month's last day. `Date.UTC` because the
+  // accrual is a civil date, not an instant:
   const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const dia = Math.min(diaDoMes, ultimoDia);
   return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
 }
 
 /**
- * A competência ainda cabe no contrato? `ends_on` nulo = sem prazo (todo molde
- * digitado à mão); com data, a competência posterior a ela não nasce.
+  * Does the accrual still fit the contract? `ends_on` null = no deadline (every template
+  * typed by hand); with a date, the accrual after it doesn't get created.
  */
 export function dentroDoPrazo(competencia: string, endsOn: string | null | undefined): boolean {
   return !endsOn || competencia <= endsOn;
@@ -59,11 +59,11 @@ async function handle(req: NextRequest): Promise<Response> {
   for (const molde of moldes ?? []) {
     const competencia = competenciaDoMes(ano, mes, molde.day_of_month as number);
 
-    // Só gera quando a data já chegou. Sem isto, no dia 1 nasceriam as doze
-    // contas do mês inteiro e a tela de pendências viraria uma lista de coisas …
+    // Only generates once the date has arrived. Without this, on day 1 the twelve
+    // bills of the whole month would be born and the pending screen would turn into a list of things …
     if (competencia > agora.toISOString().slice(0, 10)) continue;
-    // O contrato acabou (`ends_on`, gravado pelo ganho do negócio a partir de
-    // `recurring_months`): a competência depois do último mês não nasce.
+    // The contract ended (`ends_on`, written by the deal being won from
+    // `recurring_months`): the accrual after the last month doesn't get created.
     if (!dentroDoPrazo(competencia, molde.ends_on as string | null)) continue;
 
     const { error: erroInsert } = await admin.from("financial_entries").insert({
@@ -84,8 +84,8 @@ async function handle(req: NextRequest): Promise<Response> {
       gerados += 1;
       continue;
     }
-    // 23505 = o índice único pegou. É o desfecho esperado em toda rodada depois
-    // da primeira do mês, e não é erro.
+    // 23505 = the unique index caught it. It's the expected outcome on every run after
+    // the first of the month, and it isn't an error.
     if (erroInsert.code === "23505") {
       jaExistiam += 1;
       continue;
@@ -99,8 +99,8 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Rodada que não gerou nada NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+  // A run that generated nothing is NOT a mutation, and doesn't audit — the law is in
+  // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (gerados > 0) {
     await audit({
       action: "financeiro.recorrencia_gerada",

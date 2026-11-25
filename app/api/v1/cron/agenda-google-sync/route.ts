@@ -8,10 +8,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { autorizaCron } from "@/lib/auth/cron-auth";
 import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
-/** O mesmo prazo que a RPC dá à agenda que falhou (`sync_next_attempt_at` + 15 min). */
+/** The same deadline the RPC gives the calendar that failed (`sync_next_attempt_at` + 15 min). */
 const RECUO_DO_CATALOGO_MS = 15 * 60_000;
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const db",
   "const {count}",
@@ -34,12 +34,12 @@ async function executar(req: NextRequest) {
       { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
-  // O PISO OCIOSO (#3731): instalação sem conexão Google saudável não tem
-  // calendário a sincronizar, e a rodada de todo minuto ia ao banco (contagem + …
+  // THE IDLE FLOOR (#3731): an installation with no healthy Google connection has no
+  // calendar to sync, and the every-minute run was hitting the database (count + …
   if (await recursoOcioso("agenda_google")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
-  // Até aqui o rodízio ERA o `updated_at` da conexão: a rodada lia
-  // `order=updated_at.asc&limit=25` e carimbava `updated_at` em cada conexão do …
+  // Up to here the rotation WAS the connection's `updated_at`: the run read
+  // `order=updated_at.asc&limit=25` and stamped `updated_at` on every connection in the …
   const { count: totalDeElegiveis } = await db
     .from("calendar_connections")
     .select("id", { count: "exact", head: true })
@@ -81,8 +81,8 @@ async function executar(req: NextRequest) {
         !catalog?.[0]?.catalog_checked_at ||
         Date.parse(catalog[0].catalog_checked_at) < Date.now() - 86_400_000
       ) {
-        // Só o sucesso grava `catalog_checked_at`. Sem este recuo, a leitura do
-        // catálogo que falha (429, 5xx, 403) seria repetida a cada tick do cron …
+        // Only success writes `catalog_checked_at`. Without this backoff, the catalog
+        // read that fails (429, 5xx, 403) would be repeated on every tick of the cron …
         if (connection.catalog_retry_at && Date.parse(connection.catalog_retry_at) > Date.now()) continue;
         try {
           await refreshCatalog(db, org, connection.id);
@@ -122,8 +122,8 @@ async function executar(req: NextRequest) {
             .limit(1);
           if (linkError) throw linkError;
           if (!linked?.length && !serviceSources?.length && !serviceDestinations?.length) {
-            // Sem consumidor agora: retire do início do lote. Uma escolha
-            // futura rearma o prazo na própria RPC de seleção.
+            // No consumer right now: pull it off the start of the batch. A future
+            // choice rearms the deadline in the selection RPC itself.
             const { error: deferredError } = await db
               .from("calendar_connection_calendars")
               .update({ sync_next_attempt_at: new Date(Date.now() + 86_400_000).toISOString() })
@@ -138,10 +138,10 @@ async function executar(req: NextRequest) {
         const result = await syncCalendar(db, org, calendar.id);
         if (result !== "complete") complete = false;
         else completedCalendars += 1;
-        // A página adiada por vínculo ocupado também consumiu uma leitura do Google.
+        // The page deferred by a busy link also consumed a Google read.
         if (result !== "busy") effects.set(org, (effects.get(org) ?? 0) + 1);
-        // O marco da PRÓPRIA leitura desta agenda. `last_sync_at` é por agenda,
-        // não por conta:
+        // The mark of THIS calendar's own read. `last_sync_at` is per calendar,
+        // not per account:
         if (result === "complete" || result === "partial") {
           const { error: stampError } = await db
             .from("calendar_connection_calendars")
@@ -152,7 +152,7 @@ async function executar(req: NextRequest) {
           if (stampError) throw stampError;
         }
       }
-      // SÓ GRAVA O QUE MUDOU (#3695). Este `update` era incondicional:
+      // ONLY WRITES WHAT CHANGED (#3695). This `update` was unconditional:
       if (complete && completedCalendars > 0) {
         const { error: stampError } = await db
           .from("calendar_connections")

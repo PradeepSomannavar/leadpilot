@@ -1,4 +1,4 @@
-/** A DATA DO FUNIL AVISA QUANDO FALTAM N DIAS (issue #989) — a varredura. */
+/** THE PIPELINE DATE NOTIFIES WHEN N DAYS ARE LEFT (issue #989) — the sweep. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -27,7 +27,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** A forma crua de `crm_leads.custom_fields` — jsonb sem esquema declarado. */
+/** The raw shape of `crm_leads.custom_fields` — jsonb with no declared schema. */
 type CamposDoNegocio = Record<string, unknown> | null;
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -81,8 +81,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
     let hojeLocal: string;
     try {
-      // `partesNoFuso` lança em fuso inexistente, de propósito: uma organização
-      // com o campo digitado errado não pode derrubar a varredura das outras.
+      // `partesNoFuso` throws on a nonexistent time zone, on purpose: an organization
+      // with the field typed wrong can't take down the sweep for the others.
       if (!eHoraDaVarredura(agora, fuso)) continue;
       hojeLocal = diaLocal(agora, fuso);
     } catch {
@@ -95,8 +95,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
       const config = configDoGatilhoDeData(regra.trigger_config);
       if (!config) {
-        // Linha torta (preenchida à mão, ou de antes de a tela existir) não
-        // casa com nada, e não impede as irmãs de rodar.
+        // A crooked row (filled in by hand, or from before the screen existed) matches
+        // nothing, and doesn't stop its sisters from running.
         pular("config_invalida");
         continue;
       }
@@ -152,7 +152,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (casam.length === 0) continue;
       examinados += casam.length;
 
-      // Quem já disparou ESTA regra COM ESTE VALOR não dispara de novo (#1540):
+      // Whoever already fired THIS rule WITH THIS VALUE doesn't fire again (#1540):
       const jaEmitidos = new Set<string>();
       for (let i = 0; i < casam.length; i += TAMANHO_DO_LOTE) {
         const lote = casam.slice(i, i + TAMANHO_DO_LOTE).map((l) => l.id as string);
@@ -167,8 +167,8 @@ async function handle(req: NextRequest): Promise<Response> {
           const valor = (anterior.payload as { valor?: unknown } | null)?.valor;
           const leadId = anterior.entity_id as string;
           if (valor === undefined || valor === null) {
-            // Linha anterior à #1540: sem valor não há como rearmar, e DESERDIR
-            // a trava antiga reemitiria o aviso de todo par já avisado no …
+            // A row older than #1540: with no value there is no way to rearm, and DESERTING
+            // the old lock would re-emit the notice for every pair already notified in the …
             jaEmitidos.add(chaveDeDisparo(regra.id, leadId));
             continue;
           }
@@ -199,8 +199,8 @@ async function handle(req: NextRequest): Promise<Response> {
           p_event_type: GATILHO_DE_DATA_DO_FUNIL,
           p_entity_kind: "crm_lead",
           p_entity_id: candidato.id,
-          // `rule_id` é o que faz o evento valer só para a regra que o pediu:
-          // sem ele, a regra irmã de `dias` diferente rodaria junto.
+          // `rule_id` is what makes the event valid only for the rule that asked for it:
+          // without it, the sister rule with a different `dias` would run along with it.
           p_payload: {
             rule_id: regra.id,
             pipeline_id: config.pipeline_id,
@@ -208,8 +208,8 @@ async function handle(req: NextRequest): Promise<Response> {
             dias: config.dias,
             local_date: hojeLocal,
             date: alvo,
-            // O VALOR que casou — é ele quem entra na trava e permite o rearme
-            // quando a data muda (#1540).
+            // The VALUE that matched — it is the one that goes into the lock and allows the rearm
+            // when the date changes (#1540).
             valor: candidato.valor,
           },
           p_metadata: { actor_kind: "system", source: "cron/lead-date-field-due" },
@@ -231,8 +231,8 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não emitiu nada NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+  // A run that emitted nothing is NOT a mutation, and doesn't audit — the law is in
+  // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (emitidos > 0) {
     await audit({
       action: "lead.data_do_funil_emitida",

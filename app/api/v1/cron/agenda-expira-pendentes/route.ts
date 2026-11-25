@@ -1,4 +1,4 @@
-/** O PEDIDO QUE NINGUÉM DECIDIU LIBERA O HORÁRIO. */
+/** THE REQUEST NOBODY DECIDED FREES THE SLOT. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -13,7 +13,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. A varredura roda a cada 15 min; sobra volta na seguinte. */
+/** Cap per run. The sweep runs every 15 min; whatever is left comes back on the next one. */
 const LIMITE_DA_VARREDURA = 500;
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -26,12 +26,12 @@ async function handle(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   const agora = new Date();
 
-  // A oferta de encaixe tem prazo próprio, mais curto que o do pendente. Com o
-  // módulo desligado esta chamada não toca na tabela.
+  // The slot-fit offer has its own deadline, shorter than the pending one. With the
+  // module off this call doesn't touch the table.
   const encaixes = await varrerOfertasVencidas(admin, { agora });
 
-  // O prazo é POR ORGANIZAÇÃO, então a varredura não pode usar um corte único
-  // de `created_at` no SQL.
+  // The deadline is PER ORGANIZATION, so the sweep can't use a single `created_at`
+  // cut in SQL.
   const { data, error } = await admin
     .from("calendar_appointments")
     .select("id, organization_id, created_at, starts_at")
@@ -52,7 +52,7 @@ async function handle(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Um SELECT por organização presente, não um por linha.
+  // One SELECT per organization present, not one per row.
   const orgs = [...new Set(linhas.map((l) => l.organization_id))];
   const { data: configs } = await admin
     .from("organizations")
@@ -70,7 +70,7 @@ async function handle(req: NextRequest): Promise<Response> {
   for (const linha of linhas) {
     const prazo = prazoPorOrg.get(linha.organization_id);
     if (prazo === undefined) {
-      // Organização que sumiu entre as duas consultas: não decide nada por ela.
+      // An organization that vanished between the two queries: nothing is decided for it.
       mantidos += 1;
       continue;
     }
@@ -89,8 +89,8 @@ async function handle(req: NextRequest): Promise<Response> {
     );
   }
 
-  // `.eq("status","pending")` de novo: se alguém confirmou entre a leitura e
-  // aqui, o UPDATE não alcança a linha — e é isso que se quer.
+  // `.eq("status","pending")` again: if someone confirmed between the read and
+  // here, the UPDATE doesn't reach the row — and that is what we want.
   const { data: efetivados, error: erroUpdate } = await admin
     .from("calendar_appointments")
     .update(patchDeExpiracao(agora))
@@ -109,15 +109,15 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const quantos = efetivados?.length ?? 0;
 
-  // Pendente que expirou é horário que abriu, e a vaga segurada da lista de
-  // espera também cai aqui se o prazo da organização for menor que o da oferta.
+  // A pending item that expired is a slot that opened, and the held slot from the
+  // waitlist also falls here if the organization's deadline is shorter than the offer's.
   for (const { id } of efetivados ?? []) {
     const organizationId = linhas.find((l) => l.id === id)?.organization_id;
     if (organizationId) await aposVagaLiberada({ organizationId, appointmentId: id, agora });
   }
 
-  // Rodada que não expirou nada NÃO é mutação e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `cron-audita-so-quando-ha-efeito.test.ts` varre o …
+  // A run that expired nothing is NOT a mutation and doesn't audit — the law is in
+  // CLAUDE.md §Audit log, and `cron-audita-so-quando-ha-efeito.test.ts` sweeps the …
   if (quantos > 0) {
     await audit({
       action: "agenda.pendente_expirado",
