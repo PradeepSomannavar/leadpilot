@@ -1,4 +1,4 @@
-/** O FLUXO PUBLICADO QUE NUNCA VAI DISPARAR. */
+/** THE PUBLISHED FLOW THAT WILL NEVER TRIGGER. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -16,12 +16,12 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. Roda de hora em hora; o que sobrar volta na seguinte. */
+/** Cap per run. Runs hourly; whatever is left comes back on the next one. */
 const LIMITE_DA_VARREDURA = 500;
 
 const KIND = "followup_sem_agente";
 
-/** O gatilho em português — o aviso não mostra `stage_change` a ninguém. */
+/** The trigger in plain words — the notice never shows `stage_change` to anyone. */
 const COMO_DISPARA: Record<string, string> = {
   silence: "after a while without the contact replying",
   stage_change: "when a deal enters a pipeline stage",
@@ -46,7 +46,7 @@ export function corpoDoAviso(nome: string, kind: string): string {
   );
 }
 
-/** Sem grafo (ou grafo ilegível) falha fechado: o aviso continua sendo o certo. */
+/** No graph (or an unreadable graph) fails closed: the notice is still the right one. */
 function ponteiroAindaPedeAgente(graph: unknown | undefined): boolean {
   if (graph == null || typeof graph !== "object") return true;
   const nodes = (graph as { nodes?: unknown }).nodes;
@@ -74,8 +74,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to fetch published flows.", 500, { requestId });
   }
 
-  // O recorte por kind acontece AQUI, e não no PostgREST, para o vocabulário
-  // viver num lugar só (`GATILHOS_QUE_EXIGEM_AGENTE`).
+  // The cut by kind happens HERE, and not in PostgREST, so the vocabulary
+  // lives in one place (`GATILHOS_QUE_EXIGEM_AGENTE`).
   const candidatos: PonteiroDesarmado[] = (data ?? []).flatMap((linha) => {
     const cfg = linha.trigger_config as { kind?: unknown } | null;
     const kind = typeof cfg?.kind === "string" ? cfg.kind : "manual";
@@ -90,8 +90,8 @@ async function handle(req: NextRequest): Promise<Response> {
       : [];
   });
 
-  // Uma leitura de agentes por ORGANIZAÇÃO, não por fluxo: `loadEnabled…` varre
-  // as versões publicadas da org inteira, e uma clínica com quatro modelos …
+  // One agent read per ORGANIZATION, not per flow: `loadEnabled…` scans
+  // the whole org's published versions, and a clinic with four models …
   const gateDb: FollowupGateDb = createSupabaseFollowupGateDb(admin);
   const armadosPorOrg = new Map<string, Set<string>>();
   for (const orgId of new Set(candidatos.map((c) => c.organization_id))) {
@@ -99,8 +99,8 @@ async function handle(req: NextRequest): Promise<Response> {
       const agentes = await gateDb.loadEnabledPublishedFollowupAgents(orgId);
       armadosPorOrg.set(orgId, new Set(agentes.flatMap((a) => a.pointerIds)));
     } catch (err) {
-      // Organização que falhou não vira "desarmada": sem a leitura dos agentes
-      // não se sabe nada, e abrir aviso no escuro é pior que não avisar.
+      // An organization that failed doesn't become "unarmed": without the agent read
+      // nothing is known, and opening a notice in the dark is worse than not notifying.
       logger.error("[followup-sem-agente] agentes da organização não puderam ser lidos", {
         organization_id: orgId,
         error: err instanceof Error ? err.message : String(err),
@@ -134,7 +134,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const ponteiro of candidatos) {
     const armados = armadosPorOrg.get(ponteiro.organization_id);
-    if (!armados) continue; // leitura de agentes falhou; tenta na rodada seguinte
+    if (!armados) continue; // the agent read failed; try again on the next run
 
     const { data: avisoAberto } = await admin
       .from("agent_inbox_items")
@@ -150,7 +150,7 @@ async function handle(req: NextRequest): Promise<Response> {
       ponteiro.kind === "appointment_no_show" ||
       ponteiroAindaPedeAgente(grafosPorVersao.get(ponteiro.active_version_id ?? ""));
     if (armadoPorAgente || !pedeAgente) {
-      // Vínculo apareceu, ou o grafo é só texto fixo: o aviso perdeu o assunto.
+      // The link appeared, or the graph is only fixed text: the notice lost its subject.
       if (!avisoAberto) continue;
       const { error: erroFechar } = await admin
         .from("agent_inbox_items")
@@ -177,8 +177,8 @@ async function handle(req: NextRequest): Promise<Response> {
     const { error: erroAviso } = await admin.from("agent_inbox_items").insert({
       organization_id: ponteiro.organization_id,
       kind: KIND,
-      // `warn` e não `critical`: nada está fora do ar, e o vermelho é para o que
-      // está.
+      // `warn` and not `critical`: nothing is down, and red is for what
+      // is.
       severity: "warn",
       title: `The «${ponteiro.name}» follow-up isn't triggering`,
       body: corpoDoAviso(ponteiro.name, ponteiro.kind),
@@ -198,8 +198,8 @@ async function handle(req: NextRequest): Promise<Response> {
     abertos += 1;
   }
 
-  // Rodada que não mexeu em nada NÃO é mutação e não audita (CLAUDE.md §Audit
-  // log, vigiado por `cron-audita-so-quando-ha-efeito.test.ts`).
+  // A run that changed nothing is NOT a mutation and isn't audited (CLAUDE.md §Audit
+  // log, watched by `cron-audita-so-quando-ha-efeito.test.ts`).
   if (abertos > 0 || fechados > 0) {
     await audit({
       action: "ai.followup_sem_agente_reconciliado",

@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/catalog-feed-sync — o catálogo da revenda se atualiza
- * sozinho (#3587, fatia 2).
+  * GET/POST /api/v1/cron/catalog-feed-sync — the reseller's catalog updates
+  * on its own (#3587, slice 2).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -27,15 +27,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** O teto de fontes por batida — uma por organização, e o cron não é um varredor. */
+/** The cap of sources per tick — one per organization, and this cron isn't a sweeper. */
 const MAXIMUM_SOURCES = 200;
 
-/** Na 3ª rodada seguida sem conseguir ler o feed (6 h), abre aviso na Central. */
+/** On the 3rd run in a row without being able to read the feed (6 h), it opens a notice in Central. */
 export const LIMITE_DE_FALHAS = 3;
 
 
 /**
- * O que roda DEPOIS do portão do piso ocioso, na ordem do arquivo — lido pelo
+  * What runs AFTER the idle-floor gate, in file order — read by
  * `tests/unit/cron-passa-pelo-portao.test.ts`.
  */
 const PASSOS_DEPOIS_DO_PORTAO = ["try"] as const;
@@ -61,13 +61,13 @@ export interface ResultadoDaFonte {
 }
 
 /**
- * Separado do handler para o teste exercitar a REGRA sem montar auth — mesmo
- * padrão de `sync-model-catalog`/`recover-stuck-messages`.
+  * Split from the handler so the test can exercise the RULE without setting up auth — the same
+  * pattern as `sync-model-catalog`/`recover-stuck-messages`.
  */
 export async function sincronizarFontes(
   admin: ReturnType<typeof createAdminClient>,
 ): Promise<ResultadoDaFonte[] | null> {
-  // O PORTÃO DO MÓDULO, antes de ler qualquer fonte. `null` = desligado.
+  // The MODULE GATE, before reading any source. `null` = off.
   if (!(await moduloLigado(admin, "catalogo_por_feed"))) return null;
 
   const { data: fontes, error } = await admin
@@ -80,8 +80,8 @@ export async function sincronizarFontes(
   const resultados: ResultadoDaFonte[] = [];
   const sourceList = (fontes ?? []) as unknown as FeedSource[];
 
-  // Organização parada (suspensa, redigida ou arquivada) não gasta nem sai para
-  // a internet:
+  // A suspended organization (suspended, redacted or archived) doesn't spend or go out to
+  // the internet:
   const suspended = sourceList.length > 0 ? new Set(await idsDeOrgsParadas(admin)) : new Set<string>();
 
   for (const source of sourceList) {
@@ -127,8 +127,8 @@ export async function sincronizarFontes(
         existentes: existing,
         mapeamento: source.mapeamento ?? {},
       });
-      // Trava da desativação (feed sem item reconhecível, ou mais da metade fora
-      // de linha): nada é aplicado e a rodada é FALHA — conta para o aviso.
+      // The deactivation lock (a feed with no recognizable item, or more than half offline):
+      // nothing is applied and the run is a FAILURE — it counts toward the notice.
       if (plano.recusa) throw new Error(plano.recusa);
       const counts = resumoDoPlano(plano);
 
@@ -136,7 +136,7 @@ export async function sincronizarFontes(
 
       const store: BancoDoFeed = {
         criar: async (row: LinhaDoProduto) => {
-          // O tenant vai EXPLÍCITO no payload, resolvido da fonte (não do plano):
+          // The tenant goes EXPLICITLY in the payload, resolved from the source (not from the plan):
           const { error: insertError } = await admin
             .from("catalog_products")
             .insert({ ...row, organization_id: source.organization_id });
@@ -175,7 +175,7 @@ export async function sincronizarFontes(
         erros: counts.erros + aplicado.falhas.length,
       });
 
-      // O resumo é o que o operador olha quando o catálogo parece parado.
+      // The summary is what the operator looks at when the catalog seems stuck.
       await admin
         .from("catalog_feed_sources")
         .update({ ultima_leitura_em: new Date().toISOString(), ultimo_resumo: summary, falhas_seguidas: 0, ultimo_erro: null })
@@ -183,7 +183,7 @@ export async function sincronizarFontes(
       if ((source.falhas_seguidas ?? 0) >= LIMITE_DE_FALHAS) await resolveAlert(admin, source);
       resultados.push(summary);
     } catch (caught) {
-      // Fonte com defeito não desfaz as outras: registra e segue.
+      // A faulty source doesn't undo the others: it records and moves on.
       const detalhe = caught instanceof Error ? caught.message : String(caught);
       logger.warn("[catalog-feed-sync] fonte falhou", {
         organization_id: source.organization_id,
@@ -206,7 +206,7 @@ export async function sincronizarFontes(
           erro: trailError.message,
         });
       }
-      // Na travessia exata do limite: um aviso por sequência de falhas, não um por batida.
+      // At the exact crossing of the limit: one notice per sequence of failures, not one per tick.
       if (failures === LIMITE_DE_FALHAS) await openAlert(admin, source, falhou.falhou);
       resultados.push(falhou);
     }
@@ -261,8 +261,8 @@ async function handler(req: NextRequest): Promise<Response> {
     return fail("unauthorized", "cron secret missing or invalid", 401, { requestId });
   }
 
-  // ─── O PORTÃO, ANTES DE QUALQUER LEITURA ──────────────────────────────────
-  // Sem fonte ativa, esta batida não faz requisição nenhuma ao PostgREST.
+  // ─── THE GATE, BEFORE ANY READ ────────────────────────────────────────────
+  // With no active source, this tick makes no request at all to PostgREST.
   if (await recursoOcioso("catalogo_do_feed")) {
     return ok({ pulado: "recurso_ocioso" }, { requestId });
   }
