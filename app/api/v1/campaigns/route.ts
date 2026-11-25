@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/campaigns — a lista.
- * POST /api/v1/campaigns — cria um rascunho.
+ * GET /api/v1/campaigns — list campaigns.
+ * POST /api/v1/campaigns — create a draft.
  */
 import { randomUUID } from "node:crypto";
 
@@ -31,7 +31,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS_DA_LISTA =
+const LIST_COLUMNS =
   "id, name, status, channel_session_id, snapshot_total, snapshot_eligible, snapshot_excluded, " +
   "scheduled_at, started_at, completed_at, cancelled_at, created_at, created_by, " +
   "pipeline_id, stage_id, agent_id, message_mode, email_subject, provider_template_name";
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = listarCampanhasSchema.safeParse(params);
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   let query = supabase
     .from("campaigns")
-    .select(COLUNAS_DA_LISTA)
+    .select(LIST_COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -71,28 +71,28 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data, error } = await query;
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const linhas = data ?? [];
-  const temMais = linhas.length > q.limit;
-  const pagina = temMais ? linhas.slice(0, q.limit) : linhas;
-  const ultima = pagina[pagina.length - 1] as { created_at: string; id: string } | undefined;
+  const rows = data ?? [];
+  const hasMore = rows.length > q.limit;
+  const page = hasMore ? rows.slice(0, q.limit) : rows;
+  const last = page[page.length - 1] as { created_at: string; id: string } | undefined;
 
-  return ok(pagina, {
+  return ok(page, {
     requestId,
     meta: {
-      cursor: temMais && ultima ? codificarCursor(ultima) : null,
-      has_more: temMais,
+      cursor: hasMore && last ? codificarCursor(last) : null,
+      has_more: hasMore,
     },
   });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = criarCampanhaSchema.safeParse(await req.json().catch(() => null));
@@ -104,13 +104,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const entrada = parsed.data;
 
-  // Client ADMIN na escrita, e não o da sessão: a migration 0375 concede ao
-  // papel `authenticated` apenas SELECT (a tela lê;
+  // ADMIN client for writes, not the session client: migration 0375 grants the
+  // `authenticated` role SELECT only (the screen reads;
   const supabase = createAdminClient();
-  // A conexão é conferida CONTRA A ORGANIZAÇÃO: a FK composta da 0375 recusaria
-  // o número de outro tenant, mas a recusa do banco chegaria como erro genérico. …
-  const canal = await lerModoDoCanal(supabase, org.orgId, entrada.channel_session_id ?? null);
-  if (!canal.existe) {
+  // The connection is checked AGAINST THE ORGANIZATION: the composite FK from 0375 would reject
+  // another tenant's number, but the database rejection would arrive as a generic error. …
+  const channel = await lerModoDoCanal(supabase, org.orgId, entrada.channel_session_id ?? null);
+  if (!channel.existe) {
     return fail(
       "campanha_canal_indisponivel",
       t("Choose a WhatsApp connection from this organization."),
@@ -118,29 +118,29 @@ export async function POST(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  // O conteúdo segue o que o canal aceita: texto livre no QR, modelo aprovado no
-  // oficial (migration 0710), assunto + corpo no e-mail (9334).
+  // Content follows what the channel accepts: free text on QR, approved template on the
+  // official channel (migration 0710), subject + body in email (9334).
   const conteudo = await decidirConteudo(supabase, {
     organizationId: org.orgId,
     channelSessionId: entrada.channel_session_id ?? null,
     extras: entrada.channel_session_ids ?? [],
-    modoDoCanal: canal.modo,
+    modoDoCanal: channel.modo,
     pedido: entrada,
   });
   if (!conteudo.ok) {
     return fail(conteudo.codigo, t(conteudo.mensagem), conteudo.status, { requestId });
   }
-  // Rápida e broadcast só com modelo aprovado (migrations 0711 e 0712); o
-  // broadcast, só no número que o faz e com variáveis de texto fixo.
-  const velocidade = decidirVelocidade({
+  // Fast and broadcast only with an approved template (migrations 0711 and 0712);
+  // broadcast only on a number that supports it, with fixed-text variables.
+  const speed = decidirVelocidade({
     pedida: entrada.velocidade,
     atual: "gradual",
     modo: conteudo.modo,
-    transmissao: canal.transmissao,
+    transmissao: channel.transmissao,
     variaveis: conteudo.colunas.provider_template_variables,
   });
-  if (!velocidade.ok) {
-    return fail(velocidade.codigo, fraseDaRecusa(velocidade, t), velocidade.status, { requestId });
+  if (!speed.ok) {
+    return fail(speed.codigo, fraseDaRecusa(speed, t), speed.status, { requestId });
   }
 
   const { data, error } = await supabase
@@ -150,8 +150,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       name: entrada.name,
       description: entrada.description ?? null,
       channel_session_id: entrada.channel_session_id ?? null,
-      // A MESMA decisão que validou vira linha: assunto, modo e corpo saem
-      // juntos daqui (`camposDeGravacao`), sem a rota reescrever o texto.
+      // The SAME decision that validated becomes the row: subject, mode, and body come
+      // together from here (`camposDeGravacao`), without the route rewriting the text.
       ...camposDeGravacao(conteudo, entrada.message_body),
       base_legal: entrada.base_legal,
       lia_ref: entrada.lia_ref ?? null,
@@ -161,14 +161,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       janela_fim_hora: entrada.janela_fim_hora ?? null,
       teto_diario: entrada.teto_diario ?? null,
       teto_horario: entrada.teto_horario ?? null,
-      velocidade: velocidade.velocidade,
+      velocidade: speed.velocidade,
       split_messages: entrada.split_messages ?? false,
       pipeline_id: entrada.pipeline_id ?? null,
       stage_id: entrada.stage_id ?? null,
       agent_id: entrada.agent_id ?? null,
       created_by: user.id,
     })
-    .select(COLUNAS_DA_LISTA)
+    .select(LIST_COLUMNS)
     .single();
   if (error || !data) {
     return fail("internal_error", error?.message ?? t("Couldn't create the campaign."), 500, {
@@ -176,22 +176,22 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  const criada = data as unknown as { id: string };
-  // Campanha de e-mail não tem número (o esquema já recusou `channel_session_ids`
-  // junto com `canal: email`), então o pool só existe no caminho do WhatsApp.
+  const created = data as unknown as { id: string };
+  // An email campaign has no number (the schema already refused `channel_session_ids`
+  // together with `canal: email`), so the pool only exists on the WhatsApp path.
   if ((entrada.channel_session_ids ?? []).length > 0 && entrada.channel_session_id) {
-    // Falha do pool NÃO derruba a criação: a campanha existe e fala pelo número
+    // Pool failure does NOT roll back creation: the campaign exists and sends through the
     // principal.
     try {
       await gravarPool(supabase, {
         organizationId: org.orgId,
-        campanhaId: criada.id,
+        campanhaId: created.id,
         principal: entrada.channel_session_id,
         extras: entrada.channel_session_ids ?? [],
       });
     } catch {
-      // O texto real já foi para o log do Supabase; a tela mostra o pool salvo
-      // quando recarrega, que é a fonte da verdade.
+      // The actual text has already gone to the Supabase log; the screen shows the saved pool
+      // when it reloads, which is the source of truth.
     }
   }
 
@@ -200,7 +200,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "campaign",
-    resourceId: criada.id,
+    resourceId: created.id,
     requestId,
     metadata: {
       base_legal: entrada.base_legal,
