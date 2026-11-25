@@ -137,8 +137,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       visited.add(contact.id);
       contact = byId.get(contact.is_merged_into) ?? null;
     }
-    if (!contact) continue; // alvo apagado e sem vencedor resolvível: sem tela. DEFESA EM
-        // DEPTH BEYOND RLS — `target_id` is not an FK.
+    if (!contact) continue; // deleted target with no resolvable winner: no screen. DEFENSE IN
+    // DEPTH BEYOND RLS — `target_id` is not an FK.
     if (contact.organization_id !== orgId) continue;
     if (seen.has(contact.id)) continue;
     seen.add(contact.id);

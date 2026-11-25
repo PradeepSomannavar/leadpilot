@@ -1,4 +1,4 @@
-/** O CRON DA COBRANÇA DO REVENDEDOR (spec §8): de hora em hora, pelo scheduler. */
+/** THE RESELLER BILLING CRON (spec §8): hourly, through the scheduler. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

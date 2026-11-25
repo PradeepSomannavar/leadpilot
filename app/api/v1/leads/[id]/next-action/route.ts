@@ -115,8 +115,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  // Decidida é decidida: a proposta sai de cena nos dois casos, senão o card
-  // continuaria pedindo a mesma decisão que a pessoa acabou de tomar.
+  // Decided is decided: the proposal leaves the scene in both cases, otherwise the card
+  // would keep asking for the same decision the person just made.
   const { error: clearError } = await supabase
     .from("lead_state")
     .update({ next_action: null })

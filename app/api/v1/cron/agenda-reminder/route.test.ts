@@ -20,7 +20,7 @@ describe("estaNaHora", () => {
   const agora = new Date("2026-08-31T12:00:00Z");
 
   it("não avisa cedo demais", () => {
-    // compromisso em 3h, antecedência de 60 min: ainda não.
+    // appointment in 3h, 60 min of lead time: not yet.
     const comeca = new Date(agora.getTime() + 180 * MIN);
     expect(estaNaHora(agora, comeca, 60)).toBe(false);
   });
@@ -36,7 +36,7 @@ describe("estaNaHora", () => {
   });
 
   it("NÃO avisa compromisso que já começou", () => {
-    // Lembrar às 15h de uma retirada das 14h não é lembrete, é ruído.
+    // Reminding at 15h about a 14h pickup isn't a reminder, it's noise.
     const comeca = new Date(agora.getTime() - 1 * MIN);
     expect(estaNaHora(agora, comeca, 1440)).toBe(false);
   });
@@ -46,7 +46,7 @@ describe("estaNaHora", () => {
   });
 
   it("antecedência longa não antecipa o que ainda está longe", () => {
-    // 30 dias de antecedência (o teto da coluna) com compromisso em 31 dias.
+    // 30 days of lead time (the column cap) with the appointment in 31 days.
     const comeca = new Date(agora.getTime() + 31 * 24 * 60 * MIN);
     expect(estaNaHora(agora, comeca, 43_200)).toBe(false);
   });
@@ -203,7 +203,7 @@ describe("isolamento entre organizações (estrutural)", () => {
 
   it("a organização vem da linha do compromisso, nunca de parâmetro", () => {
     expect(fonte).toContain("const org = linha.organization_id");
-    // controle: se alguém trocar por leitura de query string, isto reprova.
+    // control: if anyone swaps it for a query-string read, this fails.
     expect(fonte).not.toContain("searchParams.get(\"organization_id\")");
   });
 });
@@ -233,8 +233,8 @@ describe("degrausPendentes — o lembrete que tem mais de um degrau", () => {
   });
 
   it("cron parado: dois degraus vencidos saem JUNTOS, para virarem uma mensagem só", () => {
-    // Quem chama manda um texto e carimba os dois. Se esta função devolvesse um
-    // por rodada, a pessoa receberia o mesmo aviso duas vezes seguidas.
+    // Whoever calls it sends one text and stamps both. If this function returned one
+    // per run, the person would get the same notice twice in a row.
     expect(degrausPendentes({ ...base, agora: new Date("2026-09-20T13:00:00.000Z") })).toEqual([1440, 180]);
   });
 
@@ -280,8 +280,8 @@ describe("a rota lê a régua da remarcação (#2230)", () => {
   it("repassa os dois instantes para degrausPendentes e deixa a função decidir", () => {
     expect(fonte).toContain("remarcadoEm: linha.starts_at_marked_at");
     expect(fonte).toContain("criadoEm: linha.created_at");
-    // A precedência mora na função, não na rota: `remarcadoEm` sabe do
-    // movimento e `criadoEm` é o fallback da linha nunca remarcada.
+    // The precedence lives in the function, not in the route: `remarcadoEm` knows about
+    // the move and `criadoEm` is the fallback for a row never rescheduled.
     expect(fonte).toContain("input.remarcadoEm ?? input.criadoEm");
   });
 });
@@ -302,7 +302,7 @@ describe("a rota repassa o instante do último carimbo (#2243)", () => {
 });
 
 describe("degrausPendentes — a véspera não sai no dia em que a reunião foi marcada", () => {
-  // Amanhã 14h em São Paulo (17h UTC); avisos de 1 dia e de 1 hora.
+  // Tomorrow 14h in São Paulo (17h UTC); 1-day and 1-hour notices.
   const comeca = new Date("2026-10-06T17:00:00.000Z");
   const base = { comeca, principal: 1440, extras: [60], jaEnviados: null as number[] | null, timezone: "America/Sao_Paulo" };
 
@@ -322,13 +322,13 @@ describe("degrausPendentes — a véspera não sai no dia em que a reunião foi 
   });
 
   it("o dia é o do fuso da organização, não o UTC", () => {
-    // 22h de SP já é o dia seguinte em UTC; para SP a véspera (dia 5, 14h) é o mesmo dia.
+    // 22h in SP is already the next day in UTC; for SP the eve (day 5, 14h) is the same day.
     const criadoEm = new Date("2026-10-05T01:00:00.000Z"); // dia 4, 22h em SP
     expect(degrausPendentes({ ...base, criadoEm, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 
   it("aviso curto no dia da marcação não é afetado", () => {
-    // Marcou hoje às 10h para hoje às 18h: o aviso das 17h sai.
+    // Booked today at 10h for today at 18h: the 17h notice goes out.
     const hoje18 = new Date("2026-10-05T21:00:00.000Z");
     expect(
       degrausPendentes({ ...base, comeca: hoje18, criadoEm: new Date("2026-10-05T13:00:00.000Z"), agora: new Date("2026-10-05T20:00:00.000Z") }),
@@ -415,7 +415,7 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
     const carimbo = fonte.indexOf("reminder_sent_at: new Date()");
     expect(pular).toBeGreaterThan(-1);
     expect(pular).toBeLessThan(carimbo);
-    // E com `continue`: sem ele, o resto da rodada enviaria de qualquer jeito.
+    // And with `continue`: without it, the rest of the run would send anyway.
     expect(fonte.slice(pular, pular + 60)).toContain("continue");
   });
 

@@ -35,7 +35,7 @@ function tarefa(override: Partial<TarefaLida> = {}): TarefaLida {
 
 const SEM_PREF = new Map();
 const NADA_VISTO = new Set<string>();
-/** Quem ainda é da equipe, no par `${organization_id}:${user_id}` que a rota monta. */
+/** Who is still on the team, in the `${organization_id}:${user_id}` pair the route builds. */
 const EQUIPE = new Set(["org-1:pessoa-1"]);
 
 describe("lembretesDaRodada — a janela de aviso", () => {
@@ -154,8 +154,8 @@ describe("lembretesDaRodada — o que nunca vira aviso", () => {
   });
 
   it("a trava é POR CATEGORIA: task_due já avisado não impede o task_overdue", () => {
-    // A mesma tarefa tem dois momentos, e o segundo não some porque o primeiro
-    // virou item da Central — a pessoa ainda precisa saber que o prazo passou.
+    // The same task has two moments, and the second doesn't vanish because the first
+    // became a Central item — the person still needs to know the deadline passed.
     const t = tarefa({ due_date: new Date(AGORA.getTime() - 5 * MIN).toISOString() });
     const r = lembretesDaRodada(
       { membrosAtivos: EQUIPE,
@@ -223,16 +223,16 @@ describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
   });
 
   it("o número da pessoa é procurado na forma em que o contato é gravado", () => {
-    // A tela grava só dígitos; `contacts.phone_number` só aceita E.164 com `+`.
-    // Comparar o número cru deixava o opt-in de WhatsApp sempre em `sem_contato`.
+    // The screen stores digits only; `contacts.phone_number` only accepts E.164 with `+`.
+    // Comparing the raw number left the WhatsApp opt-in always at `sem_contato`.
     const busca = fonte.slice(fonte.indexOf('.from("contacts")'));
     expect(busca.slice(0, 400)).toContain('.in("phone_number", variantes)');
     expect(fonte).toContain("phoneLookupVariants(telefone)");
   });
 
   it("o número só de dígitos, como a tela grava, vira uma variante que o CHECK do contato aceita", () => {
-    // `contacts_phone_e164_format` é `^\+\d{8,15}$`: sem uma variante nessa forma
-    // a busca nunca casa, qualquer que seja o texto da consulta.
+    // `contacts_phone_e164_format` is `^\+\d{8,15}$`: without a variant in that shape
+    // the search never matches, whatever the query text is.
     const e164 = /^\+\d{8,15}$/;
     expect(e164.test("5511999990000")).toBe(false);
     expect(phoneLookupVariants("5511999990000").some((v) => e164.test(v))).toBe(true);
@@ -331,8 +331,8 @@ describe("o lembrete por telefone pede o canal que alcança o aparelho (#3358)",
   });
 
   it("a sessão escolhida é a MESMA que vai para `ensureConversation`", () => {
-    // A preferência só vale se chegar ao envio: é este `canalId` que abre a
-    // conversa e por onde o texto sai.
+    // The preference only counts if it reaches sending: it's this `canalId` that opens the
+    // conversation and the path the text goes out through.
     expect(fonte).toContain("ensureConversation(admin, tarefa.organization_id, contatoId, canalId)");
   });
 });

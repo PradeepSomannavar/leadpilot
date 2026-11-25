@@ -72,8 +72,8 @@ describe("#3639 — trocar o responsável rearma o lembrete para quem assumiu", 
   });
 
   it("CONTROLE: voltar ao responsável anterior reencontra a ocasião antiga e não repete", () => {
-    // A→B (aviso de B gravado) e de volta para A: a ocasião de A já existia.
-    // O rearme é para situação NOVA, não para toda edição da tarefa.
+    // A→B (notice for B written) and back to A: A's occasion already existed.
+    // The rearm is for a NEW situation, not for every edit of the task.
     const avisos = chavesJaAvisadas([
       avisoGravado(tarefa({ assigned_to: "A" })),
       avisoGravado(tarefa({ assigned_to: "B" })),
@@ -102,8 +102,8 @@ describe("#3639 — adiar o prazo rearma a antecedência nova", () => {
   });
 
   it("a janela continua valendo: adiar para amanhã NÃO avisa hoje", () => {
-    // O rearme não pode virar "avisa sempre": a antecedência da pessoa é a
-    // régua, e o prazo novo ainda está a 24h.
+    // The rearm can't become "always notify": the person's lead time is the
+    // ruler, and the new deadline is still 24h away.
     expect(rodada([tarefa({ due_date: PRAZO_AMANHA })], avisoDoPrazoDeHoje)).toEqual([]);
   });
 
@@ -128,8 +128,8 @@ describe("#3639 — adiar o prazo rearma a antecedência nova", () => {
 
 describe("#3639 — a chave da ocasião é uma só, dos dois lados da trava", () => {
   it("ida e volta: o que a escrita grava é o que a leitura reconhece", () => {
-    // O defeito silencioso deste desenho seria a escrita e a leitura
-    // discordarem: a rodada reenviaria para sempre (ou nunca mais avisaria).
+    // The silent defect of this design would be the write and the read
+    // disagreeing: the run would resend forever (or never notify again).
     const t = tarefa({ assigned_to: "B" });
     const linha = avisoGravado(t);
     const ocasiaoSalva = ocasiaoDoAvisoSalvo(linha);
@@ -178,8 +178,8 @@ describe("#3639 — a trava é gravada e lida no item da Central, com prazo e do
   });
 
   it("a corrida de duas rodadas na MESMA ocasião é a trava trabalhando, não erro", () => {
-    // O índice único (9038) recusa o segundo INSERT da mesma ocasião: registrar
-    // isso como `aviso_falhou` seria mentira no log, porque o aviso saiu.
+    // The unique index (9038) refuses the second INSERT of the same occasion: recording
+    // that as `aviso_falhou` would be a lie in the log, because the notice went out.
     expect(fonte).toContain('erroInbox.code === "23505"');
     expect(fonte).toContain('pular("corrida_na_mesma_ocasiao")');
   });
@@ -191,11 +191,11 @@ describe("#3639 — a trava é gravada e lida no item da Central, com prazo e do
     expect(sql.startsWith("-- manifest: ")).toBe(true);
     expect(sql).toContain("add column if not exists task_reminder_due_at timestamptz");
     expect(sql).toContain("create unique index if not exists inbox_task_reminder_ocasiao_unique");
-    // Dedupe ANTES do índice: o `update.sh` do self-host reaplica o bloco num
-    // banco que pode já ter duplicado da corrida antiga, e o índice falharia.
+    // Dedupe BEFORE the index: the self-host `update.sh` reapplies the block on a
+    // database that may already have duplicates from the old race, and the index would fail.
     expect(sql.indexOf("with repetidas as")).toBeLessThan(sql.indexOf("create unique index"));
-    // O dedupe RESOLVE a repetida; ela só sai do índice se o índice deixar o
-    // `resolved` de fora — sem o filtro, a duplicata fica e o índice falha.
+    // The dedupe RESOLVES the repeated one; it only leaves the index if the index leaves
+    // `resolved` out — without the filter, the duplicate stays and the index fails.
     expect(indiceDaOcasiao(sql)).toContain("status <> 'resolved'");
   });
 
@@ -206,7 +206,7 @@ describe("#3639 — a trava é gravada e lida no item da Central, com prazo e do
   });
 });
 
-/** O comando do índice único da ocasião, até o `;` que o fecha. */
+/** The command of the occasion's unique index, up to the `;` that closes it. */
 function indiceDaOcasiao(sql: string): string {
   const inicio = sql.indexOf("create unique index if not exists inbox_task_reminder_ocasiao_unique");
   return sql.slice(inicio, sql.indexOf(";", inicio));

@@ -76,7 +76,7 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
 
 const vazio = (): Capturado => ({ rpc: [], avisos: [], updates: [] });
 
-/** Uma linha como `fn_casos_parados_para_lembrar` a devolve. */
+/** A row the way `fn_casos_parados_para_lembrar` returns it. */
 const vencido = (over: Record<string, unknown> = {}) => ({
   id: "c1",
   organization_id: ORG,
@@ -113,7 +113,7 @@ describe("case-stale-watcher", () => {
       ref_kind: "agent_case",
       ref_id: "c1",
     });
-    // O título fala de quem espera, não da idade de uma linha.
+    // The title talks about who is waiting, not about the age of a row.
     expect(String(cap.avisos[0]!.title)).toContain("A conversation is waiting for a decision");
   });
 
@@ -124,8 +124,8 @@ describe("case-stale-watcher", () => {
     const { POST } = await import("./route");
     await POST(req());
 
-    // A conta cruza o caso com a cadência da organização; um filtro montado
-    // aqui não a alcança, e um `limit` sem ela esconderia os vencidos.
+    // The count crosses the case with the organization's cadence; a filter built
+    // here doesn't reach it, and a `limit` without it would hide the overdue ones.
     expect(cap.rpc).toEqual([{ nome: "fn_casos_parados_para_lembrar", args: { p_limite: 200 } }]);
   });
 
@@ -144,14 +144,14 @@ describe("case-stale-watcher", () => {
 
     expect(body.data).toMatchObject({ avisados: 0, ja_avisados: 1 });
     expect(cap.avisos).toHaveLength(0);
-    // E o contador NÃO sobe: senão o teto se esgotaria sem nunca ter avisado.
+    // And the counter does NOT go up: otherwise the cap would run out without ever notifying.
     expect(cap.updates).toHaveLength(0);
   });
 
   it("a cobrança sobe os DOIS contadores e não mexe no relógio nem no status", async () => {
     const cap = vazio();
-    // Caso que já foi cobrado 3 vezes numa espera ANTERIOR (followup_attempts=3)
-    // e voltou para a equipe: nesta espera ele ainda não recebeu nada.
+    // A case already charged 3 times in an EARLIER wait (followup_attempts=3)
+    // and returned to the team: in this wait it hasn't received anything yet.
     vi.mocked(createAdminClient).mockReturnValue(
       admin([vencido({ followup_attempts: 3, cobrancas_na_espera: 0 })], false, cap) as never,
     );
@@ -162,7 +162,7 @@ describe("case-stale-watcher", () => {
     expect(body.data).toMatchObject({ avisados: 1 });
     expect(cap.updates).toHaveLength(1);
     expect(cap.updates[0]).toEqual({ followup_attempts: 4, cobrancas_na_espera: 1 });
-    // Mexer em `status` dispararia o gatilho da espera e zeraria o relógio.
+    // Touching `status` would fire the wait trigger and reset the clock.
     expect(Object.keys(cap.updates[0]!)).not.toContain("updated_at");
     expect(Object.keys(cap.updates[0]!)).not.toContain("status");
   });

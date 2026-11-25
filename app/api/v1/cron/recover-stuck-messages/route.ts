@@ -244,7 +244,7 @@ export async function recoverStuckMessages(
 
     const markedNow = (updated ?? []) as { id: string }[];
     const n = markedNow.length;
-    if (n === 0) continue; // outra rodada (ou o ack) chegou primeiro
+    if (n === 0) continue; // another run (or the ack) got there first
     marked += n;
     organizationsWithAlert.push(orgId);
 

@@ -80,7 +80,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext): Promise<Response
       case "falha_ao_gravar":
         return fail("internal_error", result.mensagem, 500, { requestId });
       default:
-        // `setor_manual_preservado`, `limpeza_nao_permitida` e `setores_desligados`
+        // `setor_manual_preservado`, `limpeza_nao_permitida` and `setores_desligados`
         // are not reachable from here: origin `manual` and module already checked.
         return fail("internal_error", result.mensagem, 500, { requestId });
     }

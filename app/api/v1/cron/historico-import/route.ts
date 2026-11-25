@@ -25,7 +25,7 @@ const LOTE = 10;
 /** Lock lifetime: well above a slow run, so it never runs twice. */
 const TRAVA_MS = 5 * 60_000;
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const agora",
   "const recuperacoes",
