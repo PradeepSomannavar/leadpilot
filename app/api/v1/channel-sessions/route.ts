@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET /api/v1/channel-sessions — lista os canais WhatsApp da org (do DB). */
+/** GET /api/v1/channel-sessions — lists the organization's WhatsApp channels (from the DB). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -26,9 +26,9 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Auth required.", 401, { requestId });
-  const ativa = await orgAtivaDaApi(user, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const activeResult = await orgAtivaDaApi(user, requestId);
+  if (!activeResult.ok) return activeResult.response;
+  const activeOrg = activeResult.org;
   if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
 
   const supabase = await createClient();
@@ -37,32 +37,32 @@ export async function GET(): Promise<Response> {
       .from("channel_sessions")
       .select(CHANNEL_COLUMNS)
       .eq("organization_id", activeOrg.orgId)
-      // Só canal de MENSAGEM. A linha de chamada de voz (spec 18) mora na mesma
-      // tabela, tem card próprio em Conexões e não tem `waha_session_name` nem
-      // telefone: entrando aqui, ela vira um número a mais no seletor do inbox e
-      // na barra lateral — sem nome, sem estado vigiado e sem para onde mandar.
+      // Only MESSAGE channels. The voice-call row (spec 18) lives in the same
+      // table, has its own card in Connections, and has no `waha_session_name` or
+      // phone number: including it here would add a nameless entry to the inbox selector and
+      // sidebar, with no monitored status and nowhere to send messages.
       .in("provider", [...PROVIDERS_DE_MENSAGEM]);
-  // Canais arquivados sobrevivem só como âncora das FKs RESTRICT
-  // (conversations/messages). Para o usuário eles foram excluídos.
+  // Archived channels survive only as anchors for RESTRICT foreign keys
+  // (`conversations/messages`). To the user, they have been deleted.
   const { data, error, schemaOutdated } = await queryTolerantToMissingArchived(
     () => base().is(ARCHIVED_AT, null).order("created_at", { ascending: true }),
     () => base().order("created_at", { ascending: true }),
   );
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok((data ?? []).map(semConfiguracaoInterna), {
+  return ok((data ?? []).map(withoutInternalConfiguration), {
     requestId,
     ...(schemaOutdated ? { meta: { schema_outdated: true } } : {}),
   });
 }
 
 /**
- * Esta lista é de QUALQUER membro (seletor do inbox, barra lateral), e o
- * `metadata` do canal guarda configuração que não é de todo mundo — a lista de …
+ * This list is for ANY member (inbox selector, sidebar), and the channel's
+ * `metadata` stores settings that not everyone should see — the list of …
  */
-function semConfiguracaoInterna<T extends { metadata?: unknown }>(canal: T): T {
-  const m = canal.metadata as Record<string, unknown> | null | undefined;
-  return { ...canal, metadata: { disabled: m?.disabled === true } };
+function withoutInternalConfiguration<T extends { metadata?: unknown }>(channel: T): T {
+  const m = channel.metadata as Record<string, unknown> | null | undefined;
+  return { ...channel, metadata: { disabled: m?.disabled === true } };
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
   if (await mfaEmDivida()) return fail("mfa_required", t("Confirm two-step verification."), 403, { requestId });
 
@@ -111,8 +111,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     return ok(result.channel, { requestId, status: result.replay ? 200 : 201 });
   } catch (error) {
-    const limite = traduzirLimiteDoPlano(error, authz.user.idioma);
-    if (limite) return fail(limite.code, limite.message, 409, { requestId, details: limite.details });
+    const planLimit = traduzirLimiteDoPlano(error, authz.user.idioma);
+    if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });
     if (error instanceof ChannelConnectionError) return fail(error.code,
       error.code === "connection_in_progress" ? t("The connection is still being prepared. Wait and try again.")
         : error.code === "connection_session_name_too_long" ? t("This connection's identifier exceeds the limit WhatsApp accepts. Nothing was created on WhatsApp — update the system and try again.")
