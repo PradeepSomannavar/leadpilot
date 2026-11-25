@@ -40,7 +40,7 @@ vi.mock("@/lib/channels/bot/connect", () => ({
 import { GET, POST } from "./route";
 
 const url = "http://localhost/api/v1/channels/bot";
-const conectar = () =>
+const connectRequest = () =>
   POST(new NextRequest(url, { method: "POST", body: JSON.stringify({ token: "123456789:AAH-um-token-bem-comprido" }) }));
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ beforeEach(() => {
 describe("/api/v1/channels/bot with the module disabled", () => {
   it("GET and POST return 404 without reading the session or connecting", async () => {
     expect((await GET(new NextRequest(url))).status).toBe(404);
-    expect((await conectar()).status).toBe(404);
+    expect((await connectRequest()).status).toBe(404);
     expect(h.lidas).toBe(0);
     expect(h.conexoes).toBe(0);
     expect(h.modulosPerguntados).toEqual(["canal_bot", "canal_bot"]);
@@ -66,7 +66,7 @@ describe("/api/v1/channels/bot with the module enabled (control)", () => {
     const g = await GET(new NextRequest(url));
     expect(g.status).toBe(200);
     expect(((await g.json()) as { data: { connected: boolean } }).data.connected).toBe(false);
-    expect((await conectar()).status).toBe(200);
+    expect((await connectRequest()).status).toBe(200);
     expect(h.conexoes).toBe(1);
   });
 });

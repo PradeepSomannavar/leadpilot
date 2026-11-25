@@ -1,8 +1,8 @@
 import type * as SocialClient from "@/lib/channels/social/client";
 import { beforeEach, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => {
-  // publicBase() exige uma origem https válida; sem `.env` no CI o default é
-  // http://localhost:3000 e a ação `resync` recusaria antes de chamar a store.
+  // publicBase() requires a valid https origin; without `.env` in CI, the default is
+  // http://localhost:3000 and the `resync` action would refuse before calling the store.
   process.env.NEXT_PUBLIC_APP_URL = "https://crm.test";
   return {
     role: vi.fn(),
@@ -178,7 +178,7 @@ it("ressincroniza o webhook sob o tenant confiável, com a origem atual, e audit
   h.resync.mockResolvedValue({ channel_id: "ch", resynced: true });
   const response = await call({ action: "resync", account_id: "a".repeat(24) });
   expect(response.status).toBe(200);
-  // publicBase() do env de teste: a ação grava a assinatura pela origem ATUAL.
+  // publicBase() for the test env: the action saves the subscription using the CURRENT origin.
   expect(h.resync).toHaveBeenCalledWith({}, "trusted", "a".repeat(24), "https://crm.test");
   expect(h.audit).toHaveBeenCalledWith(
     expect.objectContaining({
