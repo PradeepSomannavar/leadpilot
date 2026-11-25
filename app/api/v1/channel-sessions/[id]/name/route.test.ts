@@ -12,10 +12,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { PATCH } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
 function request(display_name: string) {
-  return new NextRequest(`http://localhost/api/v1/channel-sessions/${CANAL}/name`, {
+  return new NextRequest(`http://localhost/api/v1/channel-sessions/${CHANNEL}/name`, {
     method: "PATCH",
     body: JSON.stringify({ display_name }),
   });
@@ -33,8 +33,8 @@ beforeEach(() => {
 describe("PATCH …/channel-sessions/[id]/name", () => {
   it("grava o nome somente dentro da organização ativa e audita a troca", async () => {
     const calls: Array<[string, unknown]> = [];
-    // Filtros da GRAVAÇÃO à parte: o `.eq` da leitura não pode responder pelo update.
-    const filtrosDoUpdate: Array<[string, unknown]> = [];
+    // Write filters separately: the read's `.eq` must not be mistaken for the update filter.
+    const updateFilters: Array<[string, unknown]> = [];
     let mode: "read" | "update" = "read";
     const builder: Record<string, unknown> = {
       select: () => builder,
@@ -45,36 +45,36 @@ describe("PATCH …/channel-sessions/[id]/name", () => {
       },
       eq: (column: string, value: unknown) => {
         calls.push([column, value]);
-        if (mode === "update") filtrosDoUpdate.push([column, value]);
+        if (mode === "update") updateFilters.push([column, value]);
         return builder;
       },
       is: () => builder,
       maybeSingle: async () =>
         mode === "read"
           ? { data: { display_name: "Antigo" }, error: null }
-          : { data: { id: CANAL, display_name: "WA | 6592" }, error: null },
+          : { data: { id: CHANNEL, display_name: "WA | 6592" }, error: null },
     };
     vi.mocked(createAdminClient).mockReturnValue({ from: () => builder } as never);
 
     const response = await PATCH(request("  WA | 6592  "), {
-      params: Promise.resolve({ id: CANAL }),
+      params: Promise.resolve({ id: CHANNEL }),
     });
 
     expect(response.status).toBe(200);
     expect(calls).toContainEqual(["organization_id", ORG]);
-    expect(filtrosDoUpdate).toContainEqual(["organization_id", ORG]);
+    expect(updateFilters).toContainEqual(["organization_id", ORG]);
     expect(calls).toContainEqual(["update", { display_name: "WA | 6592" }]);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "channel.renamed",
         organizationId: ORG,
-        resourceId: CANAL,
+        resourceId: CHANNEL,
       }),
     );
   });
 
   it("recusa nome vazio antes de tocar no banco", async () => {
-    const response = await PATCH(request("   "), { params: Promise.resolve({ id: CANAL }) });
+    const response = await PATCH(request("   "), { params: Promise.resolve({ id: CHANNEL }) });
     expect(response.status).toBe(422);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
