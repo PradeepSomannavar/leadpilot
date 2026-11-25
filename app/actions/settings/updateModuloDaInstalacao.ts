@@ -83,16 +83,16 @@ export async function updateModuloDaInstalacao(
   }
 
   const hdrs = await headers();
-  const quem = {
+  const actorContext = {
     actorUserId: user.id,
     resourceType: "platform_config",
     requestId: hdrs.get("x-request-id"),
     ip: ipDoCliente(hdrs),
     userAgent: hdrs.get("user-agent"),
   };
-  await audit({ ...quem, action: "platform.modulo_updated", metadata: { modulo: module, de: before, para: enabled } });
+  await audit({ ...actorContext, action: "platform.modulo_updated", metadata: { modulo: module, de: before, para: enabled } });
   if (released !== null) {
-    await audit({ ...quem, action: "cobranca.modulo_desligado", metadata: { liberadas: released } });
+    await audit({ ...actorContext, action: "cobranca.modulo_desligado", metadata: { liberadas: released } });
   }
   revalidatePath("/admin/sistema");
   /** ⚠️ PREVENTIVE, BY ANALOGY — the effect has NOT been demonstrated. */
