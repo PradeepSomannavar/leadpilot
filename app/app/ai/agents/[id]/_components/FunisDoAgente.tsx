@@ -1,5 +1,5 @@
 "use client";
-/** EM QUE FUNIS ESTE ASSISTENTE PODE MEXER (spec 17 passo 3). */
+/** WHICH PIPELINES THIS ASSISTANT CAN CHANGE (spec 17 step 3). */
 import Link from "next/link";
 import * as React from "react";
 
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
 
-/** Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4). */
+/** How much of each pipeline the assistant can navigate (spec 17 step 4). */
 export interface CoberturaPorFunil {
   [pipelineId: string]: { traduzidos: number; total: number; mudo: boolean };
 }
@@ -16,8 +16,8 @@ export interface CoberturaPorFunil {
 interface Props {
   funis: FunilDaResposta[];
   /**
-   * Opcional: quando ausente, a tela não fala de tradução nenhuma. É melhor
-   * calar do que exibir "0 de 5" para todo funil só porque o dado não chegou.
+   * Optional: when absent, the screen says nothing about translation. Better
+   * to stay quiet than show "0 of 5" for every pipeline just because the data has not arrived.
    */
   cobertura?: CoberturaPorFunil;
   value: string[];
@@ -37,12 +37,12 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
   }
 
   const funilDeEntrada = funis.find((f) => f.is_default);
-  // O aviso mais importante desta tela, e o menos óbvio: o funil de entrada é
-  // onde o sistema cria um card por conversa nova (spec 17 passo 1).
+// The most important and least obvious notice on this screen: the intake pipeline is
+// where the system creates a card for every new conversation (spec 17 step 1).
   const entradaDeFora = Boolean(funilDeEntrada && !marcados.has(funilDeEntrada.id) && value.length > 0);
 
-  // Funis que o assistente cuida e não sabe percorrer: promessa que não se
-  // cumpre. O dono marcou achando que ele ia organizar, e ele não vai.
+// Pipelines assigned to the assistant that it cannot navigate: an unkept promise.
+// The owner checked them expecting it to organize them, but it cannot.
   const mudosMarcados = funis
     .filter((f) => marcados.has(f.id) && cobertura?.[f.id]?.mudo)
     .map((f) => f.name);

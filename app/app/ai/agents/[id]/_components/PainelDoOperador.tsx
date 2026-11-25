@@ -1,5 +1,5 @@
 "use client";
-/** O painel do papel OPERADOR (spec 16 §3.2 e §6). */
+/** The OPERATOR role panel (spec 16 §3.2 and §6). */
 import * as React from "react";
 
 import { Card } from "@/components/ui/card";
@@ -17,20 +17,20 @@ import type { Provider } from "@/hooks/ai/useCredentials";
 interface Props {
   enabled: boolean;
   onEnabledChange: (v: boolean) => void;
-  /** "" = herda o modelo do Conversador. */
+/** "" = inherits the Conversational role's model. */
   model: string;
   onModelChange: (v: string) => void;
   provider: Provider;
   toolIds: string[];
   onToolIdsChange: (ids: string[]) => void;
-  /** o modelo do Conversador, para dizer o que "herdar" significa na prática. */
+/** The Conversational role's model, to explain what "inherit" means in practice. */
   modeloDoConversador: string;
-  /** O agente desta página. A medida do papel é DELE — ver `ComoOPapelEstaIndo`. */
+/** The agent on this page. The role's metrics belong to IT — see `ComoOPapelEstaIndo`. */
   agentId: string | null;
   disabled?: boolean;
 }
 
-/** O PAPEL FUNCIONANDO — as três medidas que a spec 16 §7 prometeu. */
+/** THE ROLE IN ACTION — the three metrics promised by spec 16 §7. */
 function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
   const t = useT();
   const m = useOperatorMetrics(true, agentId);
@@ -38,8 +38,8 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
   const { turnos, agiu, promessas, quisAgirENaoPode, dias } = m.data;
 
   if (turnos === 0) {
-    // Zero não é "0" cru: num papel recém-ligado isso é o estado esperado, e um
-    // número solto pareceria falha.
+// Zero is not a bare "0": for a newly enabled role this is expected, and a
+// number on its own would look like a failure.
     return (
       <Card className="p-4" data-testid="operador-como-esta-indo">
         <p className="text-xs text-muted-foreground">
@@ -154,8 +154,8 @@ export function PainelDoOperador(props: Props) {
               value={props.model}
               onChange={props.onModelChange}
               disabled={desabilitado}
-              // O estado vazio é legítimo aqui e precisa ter NOME: chamá-lo de
-              // "Selecione um modelo" faria parecer pendência o que é escolha.
+// The empty state is valid here and needs a NAME: calling it
+// "Select a model" would make a choice look like an outstanding task.
               placeholder={
                 props.modeloDoConversador === ""
                   ? t("The same one that talks")
@@ -202,8 +202,8 @@ export function PainelDoOperador(props: Props) {
               )}
             </p>
             {props.toolIds.length === 0 ? (
-              // Estado legítimo, mas que precisa ser explicado: sem isto o
-              // usuário liga o papel, não escolhe nada, e conclui que quebrou.
+// A valid state, but one that needs explanation: without this, the
+// user enables the role, selects nothing, and concludes it is broken.
               <p data-testid="operador-sem-capacidade" className="text-xs text-muted-foreground">
                 {t(
                   "With nothing checked, it still notifies you when the assistant promises something to a client and nobody follows through — but it can't resolve it on its own.",

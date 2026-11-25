@@ -6,14 +6,14 @@ import { useT } from "@/hooks/i18n/useT";
 import { useSetStyleAdjustment, useStyleAdjustments } from "@/hooks/ai/useStyleAdjustments";
 
 /**
- * Configuração da ORGANIZAÇÃO, embora apareça junto do papel de segurança do
- * agente: todos os agentes publicados passam pela mesma borda de envio.
+ * ORGANIZATION configuration, although it appears alongside the agent's security
+ * role: all published agents pass through the same send boundary.
  */
 export function AjustesDeEstilo() {
   const t = useT();
   const consulta = useStyleAdjustments();
   const gravar = useSetStyleAdjustment();
-  // `?.ajustes?.find`: enquanto a consulta não volta, `data` existe sem `ajustes`
+// `?.ajustes?.find`: until the query returns, `data` exists without `ajustes`
   // no cache de outra chave, e o `.find` direto estourava a tela inteira …
   const atual = consulta.data?.ajustes?.find((item) => item.ajuste === "sem_travessao_longo");
   const ligado = atual?.enabled ?? false;

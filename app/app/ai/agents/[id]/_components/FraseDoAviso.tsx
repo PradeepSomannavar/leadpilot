@@ -17,12 +17,12 @@ import {
 
 interface Props {
   agentId: string;
-  /** `ai_agents.config.aviso_de_handoff` como está no banco (pode ser undefined). */
+/** `ai_agents.config.aviso_de_handoff` as stored in the database (may be undefined). */
   inicial?: unknown;
   disabled?: boolean;
 }
 
-/** Cartão "Frase do aviso de passagem" na tela do AGENTE (#3725, tela no #3816). */
+/** "Handoff notice phrase" card on the AGENT screen (#3725, screen in #3816). */
 export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
   const t = useT();
   const gravado = typeof inicial === "string" ? inicial : "";
@@ -34,8 +34,8 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
 
   async function salvar() {
     const limpa = frase.replace(/\s+/g, " ").trim();
-    // Frase vazia é o caminho de VOLTA ao padrão; qualquer outra precisa passar
-    // na validação do runtime antes de virar PATCH.
+// An empty phrase restores the default; any other value must pass runtime
+// validation before becoming a PATCH.
     if (limpa !== "" && normalizarFraseDoAviso(limpa) === null) {
       toast.error(
         t("The sentence must be between 3 and 320 characters, with at least one letter or number."),

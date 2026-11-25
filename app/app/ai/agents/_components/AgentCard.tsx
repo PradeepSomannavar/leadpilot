@@ -14,8 +14,8 @@ interface Props {
   canWrite: boolean;
 }
 
-/** A linha do modelo, dizendo o que está EM VIGOR. */
-/** De ONDE saiu a linha acima — para a tela poder dizer isso a quem olha. */
+/** The model row, indicating what is CURRENTLY ACTIVE. */
+/** WHERE the row above came from — so the screen can explain it to the viewer. */
 export function origemDoModelo(agent: AgentRow): "versao_publicada" | "cadastro" {
   return agent.versao_publicada?.model ? "versao_publicada" : "cadastro";
 }

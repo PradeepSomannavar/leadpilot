@@ -11,7 +11,7 @@ import type { SkillDisponivel } from "@/lib/ai/skills/skills-do-agente";
 
 interface Props {
   skills: SkillDisponivel[];
-  /** `null` = todas (o padrão); `[]` = nenhuma. */
+/** `null` = all (default); `[]` = none. */
   value: string[] | null;
   onChange: (nomes: string[] | null) => void;
   disabled?: boolean;

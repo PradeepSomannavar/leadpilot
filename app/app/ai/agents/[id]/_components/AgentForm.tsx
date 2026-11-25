@@ -1,5 +1,5 @@
 "use client";
-/** Form principal de configuração de um mcp_agent (Spec 12 §3 / S-13.11). */
+/** Main configuration form for an mcp_agent (Spec 12 §3 / S-13.11). */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -85,35 +85,35 @@ import {
 import type { EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
 
 /**
- * O canal oferecido no seletor é exatamente o que `listSelectableChannels`
- * devolve — alias, e não uma cópia da forma, para que a tela não possa divergir …
+ * The channel offered in the selector is exactly what `listSelectableChannels`
+ * returns — an alias, not a copy of the shape, so the screen cannot diverge …
  */
 export type { ChannelSessionLite };
 
-/** O id que liga o botão "Publicar" ao TEXTO que diz por que ele está desabilitado. */
+/** The id connecting the "Publish" button to the TEXT explaining why it is disabled. */
 const ID_DO_MOTIVO_DO_PUBLICAR = "motivo-do-publicar";
 
 /**
- * O id que liga o CAMPO de nome à frase que o servidor devolveu quando o nome já
- * existia na organização (#3952).
+ * The id connecting the name FIELD to the message returned by the server when the name
+ * already existed in the organization (#3952).
  */
 const ID_DO_ERRO_DO_NOME = "erro-do-nome";
 
 interface BaseProps {
   credentials: CredentialRow[];
   /**
-   * Provedores cujas chaves vieram na INSTALAÇÃO (o `.env`), e não da tela de
-   * Credenciais.
+   * Providers whose keys came with the INSTALLATION (`.env`), not from the
+   * Credentials screen.
    */
   provedoresDaInstalacao?: string[];
   /**
-   * O provedor que a organização já usa — `organizations.settings.llm.provider`,
-   * lido pela página de CRIAÇÃO junto com as credenciais.
+   * The provider the organization already uses — `organizations.settings.llm.provider`,
+   * read by the CREATE page together with the credentials.
    */
   provedorPadrao?: string;
   /**
-   * Os provedores que ESTA instalação oferece — o servidor filtra por
-   * `idsDosProvedoresOferecidos` (a assinatura do ChatGPT só com o módulo …
+   * The providers THIS installation offers — the server filters by
+   * `idsDosProvedoresOferecidos` (the ChatGPT subscription only with the module …
    */
   provedoresOferecidos?: readonly string[];
   channelSessions: ChannelSessionLite[];
@@ -121,8 +121,8 @@ interface BaseProps {
   readOnly?: boolean;
   organizationTimezone?: string;
   /**
-   * O módulo opcional `mcp_por_agente` (doc 252) está ligado nesta instalação.
-   * Ausente = desligado (falha fechada): a seção Servidores MCP não aparece.
+   * The optional `mcp_por_agente` module (doc 252) is enabled in this installation.
+   * Absent = disabled (fail closed): the MCP Servers section is hidden.
    */
   mcpPorAgente?: boolean;
 }
@@ -130,15 +130,15 @@ interface BaseProps {
 interface EditProps extends BaseProps {
   mode: "edit";
   agent: AgentRow;
-  /** Rascunho VIGENTE (mais novo que a publicada) — `null` se não há. */
+  /** CURRENT draft (newer than the published version) — `null` if absent. */
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
   /**
-   * A versão de onde o formulário se hidrata: rascunho vigente > publicada >
-   * última que existiu. Decidida em `lib/ai/agents/versoes-da-tela.ts`.
+   * The version used to hydrate the form: current draft > published >
+   * most recent existing version. Decided in `lib/ai/agents/versoes-da-tela.ts`.
    */
   base?: AgentVersionRow | null;
-  /** Rascunho anterior à publicada — mostrado como aviso, nunca aberto. */
+  /** Draft older than the published version — shown as a warning, never opened. */
   draftObsoleto?: AgentVersionRow | null;
 }
 
@@ -147,13 +147,13 @@ interface CreateProps extends BaseProps {
 }
 
 type Props = (EditProps | CreateProps) & {
-  /** Os funis da organização, para a marcação de escopo (spec 17 passo 3). */
+  /** The organization's pipelines, for scope selection (spec 17 step 3). */
   funis?: FunilDaResposta[];
-  /** Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4). */
+  /** How much of each pipeline the assistant can navigate (spec 17 step 4). */
   cobertura?: CoberturaPorFunil;
-  /** O acervo da organização, para o assistente escolher o que consulta (0181). */
+  /** The organization's knowledge base, for the assistant to choose what it consults (0181). */
   materiais?: MaterialDoAcervo[];
-  /** As skills que a organização tem (dela e de plataforma), para a escolha por agente (9107). */
+  /** The organization's skills (organization and platform), for per-agent selection (9107). */
   skills?: SkillDisponivel[];
 };
 
@@ -176,30 +176,30 @@ interface FormState {
   handoff_keywords: string[];
   handoff_tool_enabled: boolean;
   /**
-   * A chave por ASSUNTO JURÍDICO (#2097, #2156) — irmã da de cima, só que ela
-   * não remove a ferramenta:
+   * The key by LEGAL SUBJECT (#2097, #2156) — sibling to the one above, except it
+   * does not remove the tool:
    */
   handoff_legal_enabled: boolean;
-  /** Ver as fotos que o cliente envia (9108). Padrão LIGADO, como a coluna. */
+  /** View photos sent by the customer (9108). Default ON, matching the column. */
   image_vision_enabled: boolean;
   proposal_ai_draft_enabled: boolean;
   cases_enabled: boolean;
   split_messages: boolean;
   split_max_chars: number;
-  /** Janela de rajada (ms) do agente. `null` = usa a env da instalação. */
+  /** Agent burst window (ms). `null` = use the installation env. */
   inbound_debounce_ms: number | null;
   reply_min_interval_ms: number | null;
   followup: FollowupValue;
   voz_enabled: boolean;
   voz_quando: "nunca" | "espelhar" | "sempre" | "quando_pede";
-  // Papel OPERADOR (spec 16 §3.2) — o que mexe no sistema depois da conversa.
+  // OPERATOR role (spec 16 §3.2) — what changes the system after the conversation.
   operator_enabled: boolean;
-  /** "" = herda o modelo do Conversador (vira null no payload). */
+  /** "" = inherits the Conversational role's model (becomes null in the payload). */
   operator_model: string;
   operator_tool_ids: string[];
   pipeline_ids: string[];
   knowledge_source_ids: string[];
-  /** `null` = todas as skills (o padrão); `[]` = nenhuma. */
+  /** `null` = all skills (default); `[]` = none. */
   skill_names: string[] | null;
 }
 
@@ -207,9 +207,9 @@ interface FollowupValue {
   enabled: boolean;
   flow_pointer_ids: string[];
   callback_enabled: boolean;
-  /** Ausente em versões antigas; null = sem janela própria. */
+  /** Absent in older versions; null = no custom window. */
   send_window?: FollowupWindowValue | null;
-  /** #3813 — "Quando o contato tiver horário marcado" DESTE agente. */
+  /** #3813 — "When the contact has a scheduled appointment" for THIS agent. */
   quando_ha_compromisso?: EscolhaNoEnvio;
 }
 
@@ -235,7 +235,7 @@ const SEM_A_ASSINATURA: readonly string[] = PROVEDORES.map((p) => p.id).filter(
   (id) => id !== PROVEDOR_POR_ASSINATURA,
 );
 
-/** O provedor inicial de um agente que ainda não tem versão. */
+/** The initial provider for an agent that does not have a version yet. */
 export function provedorInicial(
   provedorPadrao?: string,
   oferecidos: readonly string[] = SEM_A_ASSINATURA,
@@ -250,7 +250,7 @@ export function buildState(args: {
   agent?: AgentRow;
   version: AgentVersionRow | null;
   t: (texto: string) => string;
-  /** O provedor que a ORGANIZAÇÃO já usa (`organizations.settings.llm.provider`). */
+  /** The provider the ORGANIZATION already uses (`organizations.settings.llm.provider`). */
   provedorPadrao?: string;
   provedoresOferecidos?: readonly string[];
 }): FormState {
@@ -261,12 +261,12 @@ export function buildState(args: {
     priority: agent?.priority ?? 0,
     provider: (version?.provider as Provider) ?? provedorInicial(provedorPadrao, provedoresOferecidos),
     model: version?.model ?? "",
-    // `null` gravado = a versão usa a chave da instalação. Sem esta tradução,
-    // reabrir o agente mostraria o campo em branco e pediria para escolher de novo.
+    // Stored `null` = the version uses the installation key. Without this mapping,
+    // reopening the agent would show a blank field and ask for a new selection.
     credential_id: version ? (version.credential_id ?? CHAVE_DA_INSTALACAO) : "",
     channel_session_id: version?.channel_session_id ?? "",
-    // O DEFAULT vira o prompt real do agente se ninguém editar — por isso é
-    // traduzido de verdade (não só a interface):
+    // The DEFAULT becomes the agent's actual prompt if no one edits it — so it is
+    // genuinely translated (not just the interface):
     system_prompt:
       version?.system_prompt ??
       t("You are a support agent. Respond politely and clearly, in English."),
@@ -284,7 +284,7 @@ export function buildState(args: {
     ],
     handoff_tool_enabled: version?.handoff_tool_enabled ?? true,
     handoff_legal_enabled: version?.handoff_legal_enabled ?? true,
-    // `?? true`: a versão de antes da 9108 via as fotos, e continua vendo.
+    // `?? true`: versions predating 9108 could see photos, and still can.
     image_vision_enabled: version?.image_vision_enabled ?? true,
     proposal_ai_draft_enabled: version?.proposal_ai_draft_enabled ?? true,
     cases_enabled: version?.cases_enabled ?? false,
@@ -302,25 +302,25 @@ export function buildState(args: {
     voz_enabled: version?.voz_enabled ?? false,
     voz_quando: version?.voz_quando ?? "espelhar",
     operator_enabled: version?.operator_enabled ?? false,
-    // O form usa "" onde o banco usa null — Select controlado não aceita null.
-    // A conversão de volta acontece em `toVersionPayload`, num ponto só.
+    // The form uses "" where the database uses null — a controlled Select does not accept null.
+    // The conversion back happens in `toVersionPayload`, in one place.
     operator_model: version?.operator_model ?? "",
     operator_tool_ids: version?.operator_tool_ids ?? [],
-    // `?? []` = nenhum funil. Agente novo nasce fechado, como o banco.
+    // `?? []` = no pipelines. A new agent starts with none, matching the database.
     pipeline_ids: version?.pipeline_ids ?? [],
-    // `?? []` = nenhum material. Mesma direção segura: agir de menos.
+    // `?? []` = no materials. Same safe direction: do less.
     knowledge_source_ids: version?.knowledge_source_ids ?? [],
-    // `?? null` = todas: a versão de antes da 9107 não escolheu, e o runtime lhe dá todas.
+    // `?? null` = all: versions predating 9107 made no selection, so the runtime provides all.
     skill_names: version?.skill_names ?? null,
   };
 }
 
-/** As três colunas que moram em `ai_agents`, não em `ai_agent_versions`. */
+/** The three columns that live in `ai_agents`, not `ai_agent_versions`. */
 function toCadastroPayload(s: FormState) {
   return {
     name: s.name.trim(),
-    // "" na tela é APAGAR, e apagar é `null` no banco — `undefined` seria
-    // "não mexi", e a descrição antiga sobreviveria a um campo esvaziado.
+    // "" in the screen means DELETE, and deletion is `null` in the database — `undefined` means
+    // "unchanged", and the old description would survive an emptied field.
     description: s.description.trim() === "" ? null : s.description.trim(),
     priority: s.priority,
   };
@@ -331,9 +331,9 @@ function toVersionPayload(s: FormState) {
     system_prompt: s.system_prompt,
     provider: s.provider,
     model: s.model,
-    // O token é da TELA; o contrato da versão é `null` = chave da instalação.
+    // The token belongs to the SCREEN; the version contract uses `null` = installation key.
     credential_id: s.credential_id === CHAVE_DA_INSTALACAO ? null : s.credential_id,
-    // "" na tela é "ainda não escolhi o número", e no contrato da versão isso é
+    // "" in the screen means "I have not chosen a number yet"; in the version contract this is
     // `null`.
     channel_session_id: s.channel_session_id === "" ? null : s.channel_session_id,
     tool_ids: s.tool_ids,
@@ -357,8 +357,8 @@ function toVersionPayload(s: FormState) {
     voz_enabled: s.voz_enabled,
     voz_quando: s.voz_quando,
     operator_enabled: s.operator_enabled,
-    // "" (não escolheu) → null (herda o do Conversador). São o mesmo conceito em
-    // camadas diferentes, e o mapeamento vive AQUI para não se espalhar.
+    // "" (not selected) → null (inherits the Conversational role's). Same concept in
+    // different layers; the mapping lives HERE so it does not spread.
     operator_model: s.operator_model.trim() === "" ? null : s.operator_model.trim(),
     operator_tool_ids: s.operator_tool_ids,
     pipeline_ids: s.pipeline_ids,
@@ -367,7 +367,7 @@ function toVersionPayload(s: FormState) {
   };
 }
 
-/** O que o payload da tela vira DEPOIS que o servidor o aceita. */
+/** What the screen payload becomes AFTER the server accepts it. */
 function payloadQueSeraGravado(s: FormState) {
   const cru = { cadastro: toCadastroPayload(s), versao: toVersionPayload(s) };
   const versao = versionCreateSchema.safeParse(cru.versao);
@@ -389,8 +389,8 @@ export function AgentForm(props: Props) {
 
   const baseline = React.useMemo(() => {
     if (isEdit) {
-      // `base` já traz a regra (rascunho vigente > publicada > última versão).
-      // O fallback existe para chamadores que ainda não a passam;
+      // `base` already carries the rule (current draft > published > latest version).
+      // The fallback is for callers that do not pass it yet;
       const ref = props.base ?? props.draft ?? props.published;
       return buildState({ agent: props.agent, version: ref, t });
     }
@@ -406,7 +406,7 @@ export function AgentForm(props: Props) {
   const [saving, setSaving] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
-  /** A chegada pelo link «Abrir o agente» da tela de Casos (`#cases_enabled`, #3975). */
+  /** Arrival via the "Open agent" link on the Cases screen (`#cases_enabled`, #3975). */
   const [chegada, setChegada] = React.useState<Chegada | null>(null);
   React.useEffect(() => {
     if (window.location.hash === "#cases_enabled") {
@@ -416,27 +416,27 @@ export function AgentForm(props: Props) {
   const terminarChegada = React.useCallback(() => setChegada(null), []);
   const catalogoChegando = useCatalogoDeFerramentas().isFetching;
   /**
-   * Qual papel está aberto. Estado LOCAL e não rota: trocar de papel não é
-   * navegação — o rascunho é um só, e uma URL por papel faria o usuário achar …
+   * Which role is open. LOCAL state, not a route: switching roles is not
+   * navigation — there is one draft, and a URL per role would make the user think …
    */
   const [papel, setPapel] = React.useState<"conversa" | "operacao" | "seguranca">("conversa");
 
   /**
-   * A recusa do SERVIDOR que mora num CAMPO — hoje, só "esse nome já existe"
+   * A SERVER rejection displayed in a FIELD — currently only "this name already exists"
    * (#3952).
    */
   const [erroDoServidorNoNome, setErroDoServidorNoNome] = React.useState<string | null>(null);
 
   /**
-   * A pergunta é "salvar mudaria alguma coisa?", e não "os dois objetos são
-   * idênticos".
+   * The question is "would saving change anything?", not "are the two objects
+   * identical".
    */
   const referenciaDoServidor = React.useMemo(
     () => payloadQueSeraGravado(baseline),
     [baseline],
   );
 
-  /** O rascunho que ESTA sessão acabou de gravar. */
+  /** The draft THIS session just saved. */
   const [salvo, setSalvo] = React.useState<{
     agentId: string;
     versionId: string;
@@ -447,8 +447,8 @@ export function AgentForm(props: Props) {
 
   const idDesteAgente = props.mode === "edit" ? props.agent.id : "";
   /**
-   * Vale enquanto a prop do servidor fala do MESMO rascunho que acabamos de
-   * gravar (ou de nenhum, antes do refresh chegar).
+   * Holds while the server prop refers to the SAME draft we just saved
+   * (or to none, before the refresh arrives).
    */
   const salvoDaqui =
     salvo &&
@@ -458,7 +458,7 @@ export function AgentForm(props: Props) {
       ? salvo
       : null;
 
-  /** O rascunho que o botão Publicar publica: o do servidor ou o recém-salvo. */
+  /** The draft the Publish button publishes: the server's or the one just saved. */
   const rascunhoParaPublicar =
     (props.mode === "edit" ? props.draft : null) ??
     (salvoDaqui
@@ -474,7 +474,7 @@ export function AgentForm(props: Props) {
     setForm((prev) => ({ ...prev, ...p }));
   }
 
-  // Quando provider muda, limpa credential e modelo (eles dependem do provider).
+  // When the provider changes, clear the credential and model (they depend on the provider).
   function changeProvider(p: Provider) {
     patch({ provider: p, credential_id: "", model: "" });
   }
@@ -483,26 +483,26 @@ export function AgentForm(props: Props) {
   const credSt = cred ? credentialStatus(cred) : null;
   const channelSession = props.channelSessions.find((c) => c.id === form.channel_session_id);
   /**
-   * O canal escolhido está em modo de teste e não responde ninguém? A tela dizia
-   * só o nome, o telefone e o estado da conexão;
+   * Is the selected channel in test mode and unable to respond to anyone? The screen showed
+   * only the name, phone number and connection status;
    */
   const avisoDoCanal = decidirAvisoDoModoDeTeste({ acesso: channelSession?.acessoDaAi ?? null });
   const modelMeta = useModelMeta(form.provider, form.model);
 
-  // Validação (espelha versionCreateSchema, no client; server revalida).
+  // Validation (mirrors versionCreateSchema on the client; the server revalidates).
   const validation = React.useMemo(() => {
     const errors: Record<string, string> = {};
-    // As mensagens abaixo aparecem embaixo do campo ANTES de a pessoa tentar
-    // salvar, então são escritas como INSTRUÇÃO ("dê um nome") e não como …
+    // The messages below appear under the field BEFORE the person tries to
+    // save, so they are written as INSTRUCTIONS ("give it a name"), not as …
     if (form.name.trim().length === 0) errors.name = t("Give this agent a name.");
     if (form.name.length > 120) errors.name = t("The name can have up to 120 characters.");
-    // A rota REST já cobra `0..1000` (`app/api/v1/ai/agents/[id]/route.ts:90`).
+    // The REST route already enforces `0..1000` (`app/api/v1/ai/agents/[id]/route.ts:90`).
     if (!Number.isInteger(form.priority) || form.priority < 0 || form.priority > 1000)
       errors.priority = t("The preference order ranges from 0 to 1000.");
     if (form.system_prompt.trim().length < 10)
       errors.system_prompt = t("Write the agent's instructions (at least one sentence).");
-    // `.trim()` porque é o que o servidor mede: `z.string().trim().max(20000)`
-    // em lib/ai/agents/validation.ts — o trim roda ANTES do max.
+    // `.trim()` because that is what the server measures: `z.string().trim().max(20000)`
+    // in lib/ai/agents/validation.ts — trim runs BEFORE max.
     const tamanhoDoPrompt = form.system_prompt.trim().length;
     if (tamanhoDoPrompt > 20000)
       errors.system_prompt =
@@ -511,18 +511,18 @@ export function AgentForm(props: Props) {
     if (!form.model) errors.model = t("Choose the AI model.");
     if (!form.credential_id)
       errors.credential_id = t("Choose the access key for the AI company.");
-    // Escolher "a chave desta instalação" para um provedor que a instalação NÃO
-    // tem seria publicar um agente que morre em toda mensagem.
+    // Choosing "this installation's key" for a provider the installation DOES NOT
+    // have would publish an agent that fails on every message.
     if (
       form.credential_id === CHAVE_DA_INSTALACAO &&
       !(props.provedoresDaInstalacao ?? []).includes(form.provider)
     )
       errors.credential_id = `${t("This installation doesn't have a key for")} ${form.provider}. ${t("Choose another AI company or add a key.")}`;
-    // ⚠️ O NÚMERO NÃO ENTRA AQUI — de propósito, e não por esquecimento.
+    // ⚠️ THE NUMBER DOES NOT GO HERE — by design, not by omission.
     if (form.tool_ids.length > TETO_TOOLS_POR_AGENTE)
       errors.tool_ids = `${t("Maximum of")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities per agent.")}`;
 
-    // Tenta o schema completo:
+    // Try the complete schema:
     if (Object.keys(errors).length === 0) {
       const parsed = versionCreateSchema.safeParse(toVersionPayload(form));
       if (!parsed.success) {
@@ -536,7 +536,7 @@ export function AgentForm(props: Props) {
 
   const isValid = Object.keys(validation).length === 0;
 
-  /** A dica do botão "Publicar" — uma frase, vinda de UM motivo. */
+  /** The "Publish" button hint — one sentence, from ONE reason. */
   const publishBlockReason = React.useMemo(() => {
     if (!isEdit) return t("Save the agent before publishing.");
     const motivo = bloqueioDePublicacao({
@@ -590,8 +590,8 @@ export function AgentForm(props: Props) {
     setSaving(true);
     try {
       if (isEdit) {
-        // A mesma régua do cadastro que a Server Action valida de novo
-        // (_actions.ts, `agentMcpPatchSchema` — não a da rota REST, que é …
+        // The same registry rule that the Server Action validates again
+        // (_actions.ts, `agentMcpPatchSchema` — not the REST route's, which is …
         const cadastro = agentMcpPatchSchema.safeParse(toCadastroPayload(form));
         if (!cadastro.success) {
           toast.error(t("Validation failed."));
@@ -603,8 +603,8 @@ export function AgentForm(props: Props) {
           cadastro.data,
         );
         if (!res.ok) {
-          // Nome repetido na organização (#3952): a frase vai para o CAMPO de
-          // nome, que é onde a pessoa olha e onde o conserto acontece — o toast …
+          // Name already used in the organization (#3952): the message goes in the name
+          // FIELD, where the person looks and fixes it — a toast …
           if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
             setErroDoServidorNoNome(`${t(NOME_DE_AGENTE_EM_USO)} ${t(RASCUNHO_SALVO_NOME_NAO_MUDOU)}`);
             return;
@@ -612,8 +612,8 @@ export function AgentForm(props: Props) {
           toast.error(res.message ?? `${t("Error")}: ${res.error}`);
           return;
         }
-        // A tela passa a saber, sem esperar o refresh, que o rascunho está
-        // salvo: Publicar acende e Salvar apaga agora (#3951).
+        // The screen now knows, without waiting for refresh, that the draft is
+        // saved: Publish becomes enabled and Save becomes disabled immediately (#3951).
         setSalvo({
           agentId: props.agent.id,
           versionId: res.data!.version_id,
@@ -637,7 +637,7 @@ export function AgentForm(props: Props) {
         }
         const res = await createMcpAgentAction(validated.data);
         if (!res.ok) {
-          // Mesmo tratamento do salvar: recusa de nome mora no campo (#3952).
+          // Same handling as save: name rejection belongs in the field (#3952).
           if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
             setErroDoServidorNoNome(t(NOME_DE_AGENTE_EM_USO));
             return;
@@ -672,8 +672,8 @@ export function AgentForm(props: Props) {
   }
 
   function handleReset() {
-    // "Descartar" volta para o que está SALVO — que, logo depois de um
-    // salvamento e antes do refresh, é o rascunho desta sessão e não a prop …
+    // "Discard" returns to what is SAVED — immediately after saving and before
+    // refresh, that is this session's draft, not the prop …
     setForm(salvoDaqui?.formulario ?? baseline);
   }
 
@@ -692,8 +692,8 @@ export function AgentForm(props: Props) {
       );
     }
     if (pubN) {
-      // O rascunho anterior à publicada não abre nem publica — mas some da tela
-      // sem explicação se ninguém o nomear, e aí o autor procura por um trabalho …
+      // The draft older than the published version cannot be opened or published — but disappears
+      // without explanation unless named, leaving the author looking for work …
       const obsoleta = props.draftObsoleto?.version_number;
       return (
         <Badge
@@ -710,8 +710,8 @@ export function AgentForm(props: Props) {
       );
     }
     if (draftN) return <Badge variant="outline">{t("Draft")} v{draftN}</Badge>;
-    // Sem rascunho e sem publicada: o formulário abriu da última versão que
-    // existiu (props.base), e não do texto padrão.
+    // No draft and no published version: the form opened from the latest version
+    // that existed (props.base), not from the default text.
     if (props.base) {
       return (
         <Badge variant="outline">
@@ -806,8 +806,8 @@ export function AgentForm(props: Props) {
           [
             ["conversa", t("Talks with the client")],
             ["operacao", t("Organizes the system")],
-            // O TERCEIRO PAPEL. O rótulo diz o que ele FAZ, como os outros dois:
-            // "Segurança" é o nosso nome;
+            // THE THIRD ROLE. The label says what it DOES, like the other two:
+            // "Security" is our name;
             ["seguranca", t("Checks before sending")],
           ] as const
         ).map(([id, rotulo]) => (
@@ -901,8 +901,8 @@ export function AgentForm(props: Props) {
                 id="name"
                 value={form.name}
                 onChange={(e) => {
-                  // Digitar é a resposta à recusa: o nome mudou, então a frase
-                  // "já existe" deixou de valer para o que está no campo.
+                  // Typing is the response to the rejection: the name changed, so the
+                  // "already exists" message no longer applies to the field value.
                   if (erroDoServidorNoNome) setErroDoServidorNoNome(null);
                   patch({ name: e.target.value });
                 }}
@@ -1203,8 +1203,8 @@ export function AgentForm(props: Props) {
                   }
                   onChange={(e) => {
                     const raw = e.target.value;
-                    // Vazio = usa a env da instalação (campo null). A UI fala em
-                    // SEGUNDOS;
+                    // Empty = use the installation env (null field). The UI speaks in
+                    // SECONDS;
                     patch({
                       inbound_debounce_ms:
                         raw === ""
@@ -1238,7 +1238,7 @@ export function AgentForm(props: Props) {
                   }
                   onChange={(e) => {
                     const raw = e.target.value;
-                    // Vazio = sem pausa (campo null). A UI fala em SEGUNDOS;
+                    // Empty = no pause (null field). The UI speaks in SECONDS;
                     patch({
                       reply_min_interval_ms:
                         raw === ""
@@ -1290,7 +1290,7 @@ export function AgentForm(props: Props) {
               onChange={(e) => patch({ system_prompt: e.target.value })}
               disabled={disabled}
               rows={12}
-              /** SEM `maxLength`, e é o conserto — não um esquecimento. */
+              /** NO `maxLength`, and that is the fix — not an oversight. */
               spellCheck={false}
               className="font-mono text-xs"
               aria-invalid={!!validation.system_prompt}

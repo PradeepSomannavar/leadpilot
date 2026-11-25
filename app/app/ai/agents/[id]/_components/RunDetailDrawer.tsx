@@ -1,5 +1,5 @@
 "use client";
-/** RunDetailDrawer — Sheet com trace completo de um run (S-13.12). */
+/** RunDetailDrawer — Sheet with the full trace of a run (S-13.12). */
 import * as React from "react";
 import Link from "next/link";
 

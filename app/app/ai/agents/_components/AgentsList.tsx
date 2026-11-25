@@ -28,8 +28,8 @@ export function AgentsList({ initialData, canWrite }: Props) {
   const agents = data ?? [];
 
   const filtered = useMemo(() => {
-    // #4165: o casamento do termo é de `lib/ai/agents/filtrar-agentes.ts`, fora
-    // do componente e testável sem DOM.
+// #4165: term matching lives in `lib/ai/agents/filtrar-agentes.ts`, outside
+// the component and testable without a DOM.
     const porStatus = agents.filter((a) => {
       const s = deriveAgentStatus(a);
       if (!showArchived && s === "archived") return false;

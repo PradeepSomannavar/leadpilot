@@ -18,8 +18,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 /**
- * Derivado de `lib/ai/pontos/provedores.ts` — a mesma lista única da tela de
- * Credenciais e da rota.
+ * Derived from `lib/ai/pontos/provedores.ts` — the same single list used by the
+ * Credentials screen and the route.
  */
 export type Provider = (typeof PROVEDORES)[number]["id"];
 
@@ -29,7 +29,7 @@ export interface ModelOption {
   display_name: string;
   context_window: number | null;
   is_default_for_provider: boolean;
-  /** Centavos de dólar por milhão de tokens. `null` = desconhecido, não grátis. */
+/** US cents per million tokens. `null` = unknown, not free. */
   input_price_per_million_cents?: number | null;
   output_price_per_million_cents?: number | null;
 }
@@ -41,8 +41,8 @@ interface Props {
   disabled?: boolean;
   id?: string;
   /**
-   * Texto do estado "nada escolhido". Existe porque nem todo uso deste seletor
-   * trata vazio como erro:
+   * Text for the "nothing selected" state. This exists because not every use of
+   * this selector treats an empty value as an error:
    */
   placeholder?: string;
 }
@@ -52,8 +52,8 @@ interface ApiResponse {
 }
 
 /**
- * A falha da listagem aparece na tela (#2602). Antes o erro era ignorado e o
- * seletor caía calado no campo livre:
+ * A listing failure is shown on screen (#2602). Previously the error was ignored and the
+ * selector silently fell back to the free-text field:
  */
 function avisoDaFalha(
   provider: Provider,
@@ -76,7 +76,7 @@ function avisoDaFalha(
   return t("Couldn't load the model list. Enter the identifier below.");
 }
 
-/** Sem acento e sem caixa: "gpt" acha "GPT-6", "opus" acha "Ópus". */
+/** Accent- and case-insensitive: "gpt" finds "GPT-6", "opus" finds "Ópus". */
 function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
@@ -91,8 +91,8 @@ function filtrarModelos(models: ModelOption[], busca: string): ModelOption[] {
 }
 
 /**
- * O custo do modelo, em dólares por milhão de tokens. Preço desconhecido
- * (`null`) diz "não informado" — nunca "grátis":
+ * Model cost in dollars per million tokens. An unknown price (`null`) means
+ * "not provided" — never "free":
  */
 function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
   const t = useT();
@@ -149,8 +149,8 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
   const aviso = avisoDaFalha(provider, query.error, t);
   const visiveis = React.useMemo(() => filtrarModelos(models, busca), [models, busca]);
   const escolhido = models.find((m) => m.model_id === value);
-  // O agente pode já ter salvo um id que a lista não oferece mais (a variante
-  // `:batch`, ou um id digitado à mão):
+  // The agent may already have a saved ID that the list no longer offers (the
+  // `:batch` variant, or an ID entered manually):
   const nomeDoEscolhido = escolhido ? escolhido.display_name : null;
   const rotuloDoGatilho = nomeDoEscolhido ?? (query.isLoading ? null : value || null);
 

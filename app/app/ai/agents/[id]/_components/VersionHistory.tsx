@@ -1,5 +1,5 @@
 "use client";
-/** VersionHistory — timeline de versions com diff e revert (S-13.12). */
+/** VersionHistory — timeline of versions with diff and revert (S-13.12). */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -41,7 +41,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
   archived: "destructive",
 };
 
-/** Rótulo em pt-BR para passar por `t()` no render — a chave do dicionário é sempre pt-BR. */
+/** pt-BR label passed through `t()` at render time — dictionary keys are always pt-BR. */
 const STATUS_LABEL_PT: Record<string, string> = {
   draft: "Draft",
   published: "Published",
@@ -61,7 +61,7 @@ function pickCounterpart(
   }
   const published = versions.find((v) => v.status === "published");
   if (published && published.id !== target.id) return published;
-  // Fallback: a versão imediatamente anterior na lista cronológica.
+// Fallback: the immediately preceding version in chronological order.
   const sorted = [...versions].sort((a, b) => b.version_number - a.version_number);
   const idx = sorted.findIndex((v) => v.id === target.id);
   if (idx >= 0 && idx + 1 < sorted.length) return sorted[idx + 1] ?? null;

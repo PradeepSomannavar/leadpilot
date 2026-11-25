@@ -1,6 +1,6 @@
 "use client";
 
-/** O QUE ESTE ASSISTENTE CONSULTA ANTES DE RESPONDER (0181). */
+/** WHAT THIS ASSISTANT CONSULTS BEFORE RESPONDING (0181). */
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -31,13 +31,13 @@ interface Props {
   onChange: (ids: string[]) => void;
   disabled?: boolean;
   /**
-   * `ai_agents.config.knowledge_mode` como está no banco (#4358) — a MESMA
-   * leitura do motor (`lerModoDeConhecimento`), para a tela não inventar um …
+   * `ai_agents.config.knowledge_mode` as stored in the database (#4358) — the SAME
+   * engine read (`lerModoDeConhecimento`), so the screen does not invent a …
    */
   modoInicial?: unknown;
   /**
-   * Id do agente. O modo mora em `config` do AGENTE, não da versão, então ele
-   * grava por PATCH imediato (como o limiar de sentimento e o servidor externo) …
+   * Agent ID. The mode lives in the AGENT's `config`, not the version, so it is
+   * saved with an immediate PATCH (like the sentiment threshold and external server) …
    */
   agentId?: string;
 }
@@ -58,8 +58,8 @@ export function BasesDoAgente({
   const [salvandoModo, setSalvandoModo] = React.useState(false);
 
   /**
-   * Troca o modo e grava no config do agente. Otimista de propósito: a
-   * explicação do modo escolhido aparece na hora.
+   * Changes the mode and saves it to the agent config. Optimistic by design: the
+   * explanation for the selected mode appears immediately.
    */
   async function trocarModo(proximo: ModoDeConhecimento): Promise<void> {
     if (proximo === modo || !agentId) return;
@@ -86,11 +86,11 @@ export function BasesDoAgente({
     onChange([...proximo]);
   }
 
-  // Arquivado só entra na lista quando está MARCADO — é o que devolve ao dono a
-  // caixinha para desmarcar. Arquivado e não marcado fica fora:
+// An archived item appears in the list only when CHECKED — that gives the owner the
+// checkbox to uncheck it. An archived, unchecked item stays out:
   const visiveis = materiais.filter((m) => m.is_active !== false || marcados.has(m.id));
-  // O acervo VIVO é a régua dos avisos e da contagem: um arquivado não pode
-  // virar "material que este assistente deixou de ler" nem entrar no "ainda não …
+// The LIVE collection is the basis for notices and counts: an archived item must not
+// become "material this assistant stopped reading" or appear in "not yet …
   const ativos = materiais.filter((m) => m.is_active !== false);
   const arquivadosMarcados = visiveis.filter((m) => m.is_active === false);
   const semPreparo = ativos.filter((m) => marcados.has(m.id) && (m.chunks_count ?? 0) === 0);

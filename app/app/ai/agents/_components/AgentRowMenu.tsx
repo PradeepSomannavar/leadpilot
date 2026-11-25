@@ -132,7 +132,7 @@ export function AgentRowMenu({ agent }: Props) {
               e.preventDefault();
               setArchiveOpen(true);
             }}
-            // O item desabilitado herda `pointer-events-none`, e sem hover o
+// The disabled item inherits `pointer-events-none`, and without hover the
             // `title` acima nunca aparece.
             className="text-destructive focus:text-destructive data-[disabled]:pointer-events-auto"
           >

@@ -1,7 +1,7 @@
 "use client";
 /**
- * O painel do papel SEGURANÇA (spec 16 §3.3 e §6) — o terceiro papel, que existia
- * no motor e não existia na tela.
+ * The SECURITY role panel (spec 16 §3.3 and §6) — the third role, which existed
+ * in the engine but not on screen.
  */
 import * as React from "react";
 
@@ -35,12 +35,12 @@ function Conferencia({
   estado: CamadaDeSeguranca | undefined;
   podeEditar: boolean;
   salvando: boolean;
-  /** Só o valor: QUAL camada gravar é decisão de quem monta o item, não do item. */
+/** Value only: WHICH layer to write is decided by the caller, not the item. */
   onToggle: (v: boolean) => void;
 }) {
   const t = useT();
-  // Prefixo próprio para o ITEM: os controles dentro dele têm testid começando em
-  // `conferencia-`, e contar por esse prefixo misturava os dois — a contagem …
+// A prefix unique to the ITEM: its controls have test IDs starting with
+// `conferencia-`, and counting with that prefix mixed the two — the count …
   return (
     <li data-testid={`item-conferencia-${c.nome}`} className="flex gap-3 py-3">
       <span
@@ -93,7 +93,7 @@ function Conferencia({
                 .
               </p>
             ) : (
-              // Sem modelo, sem link para Provedores: a camada não usa nenhum.
+// No model, no link to Providers: this layer uses none.
               <p className="text-xs text-muted-foreground">{t(c.escolha.custo)}</p>
             )}
           </div>
@@ -110,7 +110,7 @@ export function PainelDeSeguranca() {
 
   const porNome = new Map((camadas.data?.camadas ?? []).map((c) => [c.layer as string, c]));
   const podeEditar = camadas.data?.podeEditar ?? false;
-  // `camada` — a chave de `org_guardrail_layers` — e NÃO `nome`, que é o
+// `camada` — the key in `org_guardrail_layers` — NOT `nome`, which is the
   // identificador de tela.
   const props = (camada: ConferenciaDeSaida["camada"]) => ({
     estado: camada === null ? undefined : porNome.get(camada),

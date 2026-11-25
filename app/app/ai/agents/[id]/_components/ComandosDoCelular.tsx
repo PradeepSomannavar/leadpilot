@@ -12,13 +12,13 @@ import { apiClient } from "@/lib/api/client";
 
 interface Props {
   agentId: string;
-  /** `ai_agents.config.aceita_comandos_celular` como está no banco (pode ser undefined). */
+/** `ai_agents.config.aceita_comandos_celular` as stored in the database (may be undefined). */
   inicial: unknown;
   disabled?: boolean;
   aoSalvar?: (ligado: boolean) => void;
 }
 
-/** Cartão "Comandos pelo celular" na tela do AGENTE (C-076). */
+/** "Commands from mobile" card on the AGENT screen (C-076). */
 export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Props) {
   const t = useT();
   const [ligado, setLigado] = useState<boolean>(inicial === true);

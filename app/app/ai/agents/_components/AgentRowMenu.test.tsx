@@ -91,8 +91,8 @@ describe("AgentRowMenu — o agente padrão não se arquiva", () => {
 });
 
 describe("AgentRowMenu — o ⋯ cabe o dedo no celular", () => {
-  // `size-8` sem prefixo derrubava o `h-11 w-11` do size `icon` em toda largura:
-  // no celular o gatilho tinha 32px. Com `md:` o computador segue igual.
+// Unprefixed `size-8` overrode the `h-11 w-11` of the `icon` size at every width:
+// the mobile trigger was 32px. With `md:`, desktop stays the same.
   it("o gatilho não encolhe abaixo de md", () => {
     render(<AgentRowMenu agent={agente(false)} />);
     const classes = screen.getByRole("button", { name: "Actions menu" }).className.split(/\s+/);

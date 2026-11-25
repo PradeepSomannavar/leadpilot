@@ -98,8 +98,8 @@ function buildFieldChanges(a: AgentVersionRow, b: AgentVersionRow): FieldChange[
 export function VersionDiff({ versionA, versionB }: Props) {
   const t = useT();
   const tools = diffArr(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
-  // Skills por agente (9107): array, e não escalar — o `!==` de buildFieldChanges
-  // compararia referência. `null` (todas) → lista própria é a mudança que importa.
+// Per-agent skills (9107): an array, not a scalar — `!==` in buildFieldChanges
+// would compare references. `null` (all) → a custom list is the meaningful change.
   const skillsA = versionA.skill_names ?? null;
   const skillsB = versionB.skill_names ?? null;
   const skills = diffArr(skillsA ?? [], skillsB ?? []);
@@ -130,7 +130,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
           <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : (
           // `overflow-x-auto` isolado: campos como `channel_session_id`
-          // (uuid, monoespaçado) em 3 colunas passavam da largura de um …
+// (UUID, monospace) across 3 columns exceeded the width of a …
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>

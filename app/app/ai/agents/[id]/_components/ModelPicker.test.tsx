@@ -164,7 +164,7 @@ describe("ModelPicker — busca, preço e modelo salvo", () => {
     montar("openai/gpt-6-luna");
 
     const gatilho = await screen.findByRole("combobox");
-    // Primeiro "Carregando…" (nunca o id cru), depois o nome de exibição.
+    // First "Loading…" (never the raw ID), then the display name.
     expect(gatilho).toHaveTextContent("Loading…");
     await waitFor(() => expect(gatilho).toHaveTextContent("OpenAI: GPT-6 Luna"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

@@ -1,5 +1,5 @@
 "use client";
-/** RunTrace — render passo-a-passo dos `tool_calls` de um run (S-13.12). */
+/** RunTrace — step-by-step rendering of a run's `tool_calls` (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ interface ToolCallStep {
   ended_at?: string;
   latency_ms?: number;
   error?: string | { message?: string } | null;
-  /** Formato das ações propostas pela prévia do endpoint `:test` (#2550). */
+/** Shape of actions proposed by the `:test` endpoint preview (#2550). */
   tool?: string;
   arguments?: unknown;
 }

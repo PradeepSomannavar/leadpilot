@@ -136,7 +136,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(botaoAdiar()).toBeChecked();
     expect(botaoEnviar()).not.toBeChecked();
     expect(botaoNaoEnviar()).not.toBeChecked();
-    // O rótulo do grupo é o da issue, não o nome da chave.
+      // The group label is the one from the issue, not the key name.
     expect(screen.getByText("When the contact has an appointment booked")).toBeInTheDocument();
   });
 
@@ -147,7 +147,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     const enviado = await salvarEVerPayload();
 
     expect(enviado.followup?.quando_ha_compromisso).toBe("nao_enviar");
-    // E o zod da VERSÃO — o mesmo do servidor — não descarta a chave.
+      // And the VERSION's Zod schema — the same one used by the server — does not discard the key.
     const parsed = versionCreateSchema.safeParse(enviado);
     expect(parsed.success, "o servidor recusaria este envio").toBe(true);
     expect(parsed.success && parsed.data.followup.quando_ha_compromisso).toBe("nao_enviar");
@@ -167,7 +167,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
 
     expect(botaoAdiar()).toBeChecked();
     sujarOPrompt();
-    // Quem nunca mexeu não ganha a chave no jsonb — o payload é o de sempre.
+      // If no one changed it, the key is not added to jsonb — the payload stays as before.
     const enviado = await salvarEVerPayload();
     expect(enviado.followup).not.toHaveProperty("quando_ha_compromisso");
   });
@@ -178,8 +178,8 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     fireEvent.click(botaoAdiar());
     const enviado = await salvarEVerPayload();
 
-    // Omitir o padrão não apagaria a escolha antiga no servidor
-    // (`{...existing, ...patch}`): a pessoa ficaria presa em "enviar".
+      // Omitting the default would not clear the old server-side choice
+      // (`{...existing, ...patch}`): the person would be stuck with "send".
     expect(enviado.followup?.quando_ha_compromisso).toBe("adiar");
   });
 

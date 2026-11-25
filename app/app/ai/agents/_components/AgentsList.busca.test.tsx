@@ -6,7 +6,7 @@ import type { AgentRow } from "@/hooks/ai/useAgent";
 const estado = vi.hoisted(() => ({ agentes: [] as AgentRow[] }));
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
-// O menu de ações é outro assunto (e chama server actions); a busca da lista não passa por ele.
+// The actions menu is separate (and calls server actions); list search does not go through it.
 vi.mock("./AgentRowMenu", () => ({ AgentRowMenu: () => null }));
 vi.mock("@/hooks/ai/useAgents", () => ({
   useAgentsList: () => ({ data: estado.agentes, isLoading: false }),

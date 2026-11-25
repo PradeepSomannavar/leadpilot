@@ -33,8 +33,8 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
   const recarregarLista = useRecarregarListaDeAgentes();
   const [name, setName] = useState(agent.name);
   const [isPending, startTransition] = useTransition();
-  // Nome que a organização já usa (#3952): a frase fica no campo, e o diálogo
-  // continua aberto com o nome digitado para a pessoa trocar.
+// Name already used in the organization (#3952): the message stays in the field, and the dialog
+// remains open with the entered name so the person can change it.
   const [erroNoNome, setErroNoNome] = useState<string | null>(null);
 
   useEffect(() => {

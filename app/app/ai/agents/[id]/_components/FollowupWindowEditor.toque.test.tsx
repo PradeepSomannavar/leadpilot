@@ -32,7 +32,7 @@ describe("#3923 — alvo de toque dos dias", () => {
   it("o dia ativo continua marcado por escrito para quem lê a tela", () => {
     renderEditor();
 
-    // `aria-pressed` é o que o leitor de tela anuncia; estilo sozinho não conta.
+// `aria-pressed` is what the screen reader announces; styling alone does not count.
     expect(screen.getByRole("button", { name: "Mon" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Sun" }).getAttribute("aria-pressed")).toBe("false");
   });

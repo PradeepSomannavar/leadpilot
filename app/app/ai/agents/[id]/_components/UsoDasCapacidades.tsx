@@ -1,7 +1,7 @@
 "use client";
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-/** O painel que responde "o que eu liguei está funcionando?". */
+/** The panel that answers "are the capabilities I enabled working?". */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -56,7 +56,7 @@ const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
   },
 };
 
-/** `draft`/`published` são palavras do banco, não do dono da clínica. */
+/** `draft`/`published` are database terms, not terms used by the clinic owner. */
 const NOME_DA_VERSAO: Record<string, string> = {
   draft: "that you're editing",
   published: "that's live",

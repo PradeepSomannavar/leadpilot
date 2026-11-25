@@ -13,12 +13,12 @@ import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 
 interface Props {
   agentId: string;
-  /** `ai_agents.config.sentiment_threshold` como está no banco (pode ser undefined). */
+/** `ai_agents.config.sentiment_threshold` as stored in the database (may be undefined). */
   inicial?: unknown;
   disabled?: boolean;
 }
 
-/** Cartão "Limiar de sentimento" na tela do AGENTE (issue #2209). */
+/** "Sentiment threshold" card on the AGENT screen (issue #2209). */
 export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
   const t = useT();
   const gravado = typeof inicial === "number" ? inicial : DEFAULT_SENTIMENT_THRESHOLD;

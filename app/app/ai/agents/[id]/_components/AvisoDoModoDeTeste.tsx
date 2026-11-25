@@ -1,6 +1,6 @@
 "use client";
 /**
- * O aviso que explica, na TELA DO AGENTE, por que a IA publicada não responde
+ * The notice explaining, on the AGENT SCREEN, why the published AI does not respond
  * (#3976).
  */
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { Info } from "@/lib/ui/icons";
 import type { AvisoDoModoDeTeste as Aviso } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 
-/** Onde os números de teste se cadastram — o mesmo cartão do canal em Conexões. */
+/** Where test numbers are registered — the same channel card in Connections. */
 export const DESTINO_DO_ACESSO_DA_IA = "/app/connections";
 
 export function AvisoDoModoDeTeste({
@@ -18,9 +18,9 @@ export function AvisoDoModoDeTeste({
   notaDoSandbox = false,
 }: {
   aviso: Aviso;
-  /** `false` = sem permissão de editar o canal: motivo sem link que dá 403. */
+/** `false` = no permission to edit the channel: reason without a link that returns 403. */
   podeConfigurar: boolean;
-  /** Na aba Teste, lembra que o teste da tela não passa pelo canal. */
+/** On the Test tab, notes that the screen's test does not go through the channel. */
   notaDoSandbox?: boolean;
 }) {
   const t = useT();
