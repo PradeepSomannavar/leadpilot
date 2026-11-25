@@ -17,8 +17,8 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: async (_db: unknown, modulo: string) => {
-    h.modulosPerguntados.push(modulo);
+  moduloLigado: async (_db: unknown, module: string) => {
+    h.modulosPerguntados.push(module);
     return h.ligado;
   },
 }));
@@ -50,8 +50,8 @@ beforeEach(() => {
   h.conexoes = 0;
 });
 
-describe("/api/v1/channels/bot com o módulo desligado", () => {
-  it("GET e POST respondem 404, sem ler a sessão nem conectar", async () => {
+describe("/api/v1/channels/bot with the module disabled", () => {
+  it("GET and POST return 404 without reading the session or connecting", async () => {
     expect((await GET(new NextRequest(url))).status).toBe(404);
     expect((await conectar()).status).toBe(404);
     expect(h.lidas).toBe(0);
@@ -60,8 +60,8 @@ describe("/api/v1/channels/bot com o módulo desligado", () => {
   });
 });
 
-describe("/api/v1/channels/bot com o módulo ligado (controle)", () => {
-  it("GET devolve o estado e POST conecta", async () => {
+describe("/api/v1/channels/bot with the module enabled (control)", () => {
+  it("GET returns the status and POST connects", async () => {
     h.ligado = true;
     const g = await GET(new NextRequest(url));
     expect(g.status).toBe(200);
