@@ -27,34 +27,34 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 export const dynamic = "force-dynamic";
 
 /**
- * O que a exclusão deste canal vai fazer, e ao custo de quê — para o diálogo
- * poder dizer a verdade ANTES do clique.
+ * What deleting this channel will do, and at what cost — so the dialog
+ * can tell the truth BEFORE the click.
  */
 export interface ChannelDeletionImpact {
-  /** `delete` apaga a linha; `archive` esconde o canal e preserva tudo abaixo. */
+  /** `delete` removes the row; `archive` hides the channel and preserves everything below. */
   outcome: "delete" | "archive";
   /**
-   * Referências com ON DELETE RESTRICT: o Postgres RECUSA apagar a linha
-   * enquanto elas existirem.
+   * References with ON DELETE RESTRICT: Postgres REFUSES to delete the row
+   * while they exist.
    */
   history: {
     conversations: number;
     messages: number;
     agent_versions: number;
     /**
-     * Chamadas de voz (migration 0232). Entra em `history`, e não em
-     * `configuration`, porque é REGISTRO do que aconteceu com pessoas — não …
+     * Voice calls (migration 0232). Included in `history`, not
+     * `configuration`, because they are a RECORD of what happened with people — not …
      */
     voice_calls: number;
   };
   /**
-   * Referências com ON DELETE CASCADE que NÃO são estado de runtime: sumiriam em
-   * silêncio junto com a linha.
+   * References with ON DELETE CASCADE that are NOT runtime state: they would silently
+   * disappear along with the row.
    */
   configuration: { ai_routers: number; channel_knobs: number; before_send_traces: number };
 }
 
-/** Tabelas que apontam para `channel_sessions` e cujo conteúdo decide o desfecho. */
+/** Tables that reference `channel_sessions` and whose contents determine the outcome. */
 type DependentTable =
   | "conversations"
   | "messages"
@@ -65,16 +65,16 @@ type DependentTable =
   | "before_send_traces";
 
 /**
- * Conta tudo que está pendurado no canal, com o CLIENTE ADMIN e filtro explícito
- * de organização.
+ * Counts everything attached to the channel, using the ADMIN CLIENT and an explicit
+ * organization filter.
  */
 async function loadDeletionImpact(
   orgId: string,
   channelSessionId: string,
 ): Promise<ChannelDeletionImpact> {
   const admin = createAdminClient();
-  // `select("*")` com `head` não devolve linha nenhuma — só o contador. Pedir uma
-  // coluna concreta quebraria em `channel_knobs`, cuja chave é (org, sessão):
+  // `select("*")` with `head` returns no rows — only the count. Requesting a
+  // concrete column would break on `channel_knobs`, whose key is (organization, session):
   const count = async (table: DependentTable): Promise<number> => {
     const { count: n } = await admin
       .from(table)
@@ -145,13 +145,13 @@ export async function GET(
 
   if (user.support?.access_mode === "support_readonly") return ok(withImpact({ ...session, waha_configured: false }), { requestId });
   const waha = getWahaClient();
-  // Canal oficial não tem sessão no transporte para consultar — `waha_session_name`
-  // é NULL nele por CHECK, e perguntar assim mesmo pediria `/api/sessions/null`.
+  // An official channel has no transport session to query — `waha_session_name`
+  // is NULL by CHECK, and asking anyway would request `/api/sessions/null`.
   const sessionName =
     session.provider === CHANNEL_PROVIDER_WAHA ? session.waha_session_name : null;
   if (!waha || !sessionName) {
-    // Nada a checar ao vivo (transporte fora do ar, ou canal que não vive nele):
-    // devolve o que está no DB, sinalizando que o estado não foi confirmado agora.
+    // Nothing to check live (transport offline, or a channel that does not live there):
+    // return the database value, signaling that the state has not been confirmed now.
     return ok(withImpact({ ...session, waha_configured: false }), { requestId });
   }
 
@@ -160,8 +160,8 @@ export async function GET(
   try {
     const remote = await waha.getVerifiedSession(sessionName);
     liveStatus = remote?.status ?? "STOPPED";
-    // O número vem do JID (`<phone>@c.us`), e a regra de quando ele VALE mora
-    // em `numeroObservadoDaSessao` — inclusive por que não basta gravar sempre. …
+    // The number comes from the JID (`<phone>@c.us`), and the rule for when it is VALID lives
+    // in `numeroObservadoDaSessao` — including why it cannot simply always be saved. …
     phoneNumber = numeroObservadoDaSessao({
       jid: typeof remote?.me?.id === "string" ? remote.me.id : null,
       statusAoVivo: liveStatus,
@@ -171,7 +171,7 @@ export async function GET(
     return fail("connection_status_failed", "Couldn't check the connection. Try again.", 502, { requestId });
   }
 
-  // Sincroniza o DB: sempre carimba o health check; atualiza status/telefone só se válido.
+  // Sync the database: always record the health check; update status/phone only if valid.
   const checkedAt = new Date().toISOString();
   const patch: Record<string, unknown> = { last_health_check_at: checkedAt };
   if (isChannelStatus(liveStatus) && liveStatus !== session.status) {
@@ -190,14 +190,14 @@ export async function GET(
   let phoneConflict = false;
   const { error: syncErr } = await save(patch);
   if (syncErr) {
-    // 23505 aqui só pode ser a trava de número único (0106): ESTE número já está
-    // ligado em OUTRO canal ativo da org.
+    // 23505 here can only be the unique-number guard (0106): THIS number is already
+    // connected to ANOTHER active channel in the organization.
     if (syncErr.code !== "23505") {
       return fail("internal_error", syncErr.message, 500, { requestId });
     }
     phoneConflict = true;
     phoneNumber = session.phone_number as string | null;
-    const { phone_number: _descartado, semTelefone: withoutPhone } = patch;
+    const { phone_number: _discarded, semTelefone: withoutPhone } = patch;
     const { error: retryErr } = await save(withoutPhone);
     if (retryErr) return fail("internal_error", retryErr.message, 500, { requestId });
   }
@@ -211,7 +211,7 @@ export async function GET(
       status: liveStatus,
       last_health_check_at: checkedAt,
       waha_configured: true,
-      /** Verdadeiro = o número lido no canal já pertence a outro canal ativo desta org. */
+      /** True = the number read from the channel already belongs to another active channel in this organization. */
       phone_number_conflict: phoneConflict,
     }),
     { requestId },
@@ -260,12 +260,12 @@ export async function DELETE(
     last_status_change_at: now,
   };
 
-  /** O que terminou sendo a devolução do webhook do número à Meta (issue #1334). */
+  /** What became of returning the number's webhook to Meta (issue #1334). */
   let webhookOverride: "desfeito" | "sem_credencial" | "falhou" = "sem_credencial";
 
   /**
-   * O que terminou sendo a assinatura de webhook no Zernio (issue #2419).
-   * Fica declarado fora dos ramos pelo mesmo motivo:
+   * What became of the Zernio webhook subscription (issue #2419).
+   * Declared outside the branches for the same reason:
    */
   let socialWebhook: "apagada" | "sem_integracao" | "falhou" | "nao_social" = "nao_social";
   let partner: "desfeito" | "nada_a_desfazer" | "sem_credencial" | "falhou" | "nao_parceiro" = "nao_parceiro";
@@ -292,8 +292,8 @@ export async function DELETE(
       return fail("waha_error", wahaFriendlyError(err), 502, { requestId });
     }
   } else if (session.provider === CHANNEL_PROVIDER_SOCIAL) {
-    // A assinatura no Zernio é por chave, não por conta. Daqui para baixo a rota
-    // arquiva a linha e rotaciona o `webhook_path_token`:
+    // The Zernio subscription is keyed by key, not account. From here down, the route
+    // archives the row and rotates `webhook_path_token`:
     try {
       socialWebhook = await apagarAssinaturaSocial(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
@@ -306,12 +306,12 @@ export async function DELETE(
       });
     }
 
-    // A URL antiga precisa virar 404, como no `disconnect`: rotaciona o token
-    // DEPOIS de apagar a assinatura, que pode ter sido achada pela URL dele. …
+    // The old URL must return 404, as in `disconnect`: rotate the token
+    // AFTER deleting the subscription, which may have been found using that URL. …
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   } else if (session.provider === BOT_CHANNEL_PROVIDER) {
-    // O robô de mensagens (#3486): o webhook dele aponta para esta instalação.
-    // Apaga lá ANTES do patch, que gira o token do caminho;
+    // The message bot (#3486): its webhook points to this installation.
+    // Delete it there BEFORE the patch, which rotates the path token;
     try {
       bot = await desligarRoboNoFornecedor(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
@@ -325,8 +325,8 @@ export async function DELETE(
     }
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   } else if (session.provider === PARTNER_CHANNEL_PROVIDER) {
-    // A conexão por um clique pôs o perfil da organização no webhook ÚNICO da
-    // instalação e conectou o número na conta DELA;
+    // One-click connection put the organization's profile on the installation's
+    // SINGLE webhook and connected the number to ITS account;
     try {
       partner = await desfazerNoProvedor(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
@@ -348,8 +348,8 @@ export async function DELETE(
     }
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   } else {
-    // Conectar o canal oficial aponta o webhook DESTE número
-    // (`meta_phone_number_id`) para a URL desta instalação, no app da Meta …
+    // Connecting the official channel points THIS number's webhook
+    // (`meta_phone_number_id`) to this installation's URL in the Meta app …
     if (session.meta_token_encrypted && session.meta_phone_number_id) {
       try {
         const token = await decryptWebhookSecret(
@@ -357,8 +357,8 @@ export async function DELETE(
           session.meta_token_encrypted,
         );
         if (!token) {
-          // Credencial ilegível (cifra de outro ambiente, por exemplo): sem token
-          // não há como falar com a Meta pela linha.
+          // Unreadable credential (for example, encrypted in another environment): without a token
+          // there is no way to contact Meta using this row.
           logger.warn(
             "Canal oficial sem credencial legível — o override do webhook do número fica na Meta",
             {
@@ -398,13 +398,13 @@ export async function DELETE(
       }
     }
 
-    // Revogação do canal oficial: a credencial some e a URL do webhook muda, então
-    // o que a plataforma tem configurado do outro lado deixa de valer.
+    // Official channel revocation: the credential disappears and the webhook URL changes, so
+    // what the platform has configured on the other end is no longer valid.
     patch.meta_token_encrypted = null;
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   }
 
-  // A linha da conexão pela instalação só é arquivada ou apagada pelo service
+  // The installation-level connection row is only archived or deleted by the service
   // role (gatilho da migration 9093):
   const writer =
     session.zernio_credencial_da_instalacao === true || "meta_token_encrypted" in patch
@@ -426,7 +426,7 @@ export async function DELETE(
     if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });
   }
 
-  // Arquivar/excluir tira o ÚNICO emissor que existia: a sessão que manda
+  // Archiving/deleting removes the ONLY sender that existed: the session that sends
   // `session.status` para `sincronizarSaudeDaConexao` — e, no arquivamento, a …
   let closedAlerts: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
@@ -445,7 +445,7 @@ export async function DELETE(
     });
   }
 
-  // Mesma razão e mesma régua do bloco acima: arquivar/excluir tira o emissor.
+  // Same reason and same measure as the block above: archiving/deleting removes the sender.
   await sincronizarAvisoDePausa(
     createAdminClient(),
     { id, organization_id: activeOrg.orgId },
