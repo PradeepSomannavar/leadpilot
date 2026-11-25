@@ -1,4 +1,4 @@
-/** contact-phones — descobre o telefone por trás da identidade opaca. */
+/** contact-phones — finds the phone number behind the opaque identity. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -19,9 +19,9 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Contatos por invocação. Cada um é uma chamada de rede ao canal. */
+/** Contacts per invocation. Each one is a network call to the channel. */
 const SCAN_LIMIT = 40;
-/** Revisita quem já foi perguntado a cada 3 dias. */
+/** Revisits whoever was already asked every 3 days. */
 const RETRY_AFTER_DAYS = 3;
 
 interface ContactRow {
@@ -82,7 +82,7 @@ async function handle(req: NextRequest): Promise<Response> {
       return (afetadas ?? []).length > 0;
     };
 
-    // A sessão DESTE contato — pela conversa dele, não uma qualquer da org.
+    // THIS contact's session — through their conversation, not any one of the org's.
     const { data: conversa } = await admin
       .from("conversations")
       .select(`channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`)
@@ -97,7 +97,7 @@ async function handle(req: NextRequest): Promise<Response> {
       | null
       | undefined;
 
-    // Canal arquivado ou fora do ar não responde — carimba e tenta depois.
+    // An archived or offline channel doesn't answer — stamp it and try later.
     const s =
       sessaoDaConversa && !sessaoDaConversa.archived_at && sessaoDaConversa.status === "WORKING"
         ? (sessaoDaConversa as ChannelSessionRef)
@@ -109,8 +109,8 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     }
 
-    // Pergunta ao CANAL, não ao provider: quem sabe traduzir implementa o
-    // método; quem não sabe simplesmente não o tem, e o cron segue adiante.
+    // Ask the CHANNEL, not the provider: whoever can translate implements the
+    // method; whoever can't simply doesn't have it, and the cron moves on.
     const adapter = getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
     if (!adapter.resolvePhoneForIdentity || !c.wa_identity) {
       await carimbar(null);
@@ -126,8 +126,8 @@ async function handle(req: NextRequest): Promise<Response> {
         identity: c.wa_identity,
       });
     } catch (err) {
-      // Falha de rede não é "não existe": carimba e tenta de novo no ciclo
-      // seguinte, sem derrubar o lote inteiro por um contato.
+      // A network failure isn't "doesn't exist": stamp it and try again on the next
+      // cycle, without taking down the whole batch for one contact.
       logger.warn("[contact-phones] lookup falhou", {
         contactId: c.id,
         detail: err instanceof Error ? err.message : "erro",
@@ -138,8 +138,8 @@ async function handle(req: NextRequest): Promise<Response> {
     const gravou = await carimbar(phone);
     if (phone && gravou) {
       resolvidos++;
-      // (#3315) O cron acabou de tirar a ficha do vazio: `gravou` é o UPDATE ter
-      // casado UMA linha com `.is("phone_number", null)` no filtro — o MESMO …
+      // (#3315) The cron just pulled the record out of the void: `gravou` is the UPDATE having
+      // matched ONE row with `.is("phone_number", null)` in the filter — the SAME …
       await emitirTelefoneGanho(admin, {
         organizationId: c.organization_id,
         contactId: c.id,

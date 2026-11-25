@@ -1,4 +1,4 @@
-/** historico-import — anda as importações do histórico do WhatsApp (#999). */
+/** historico-import — walks the WhatsApp history imports (#999). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -20,9 +20,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Importações por chamada; as mais antigas (por `updated_at`) primeiro. */
+/** Imports per call; the oldest ones (by `updated_at`) first. */
 const LOTE = 10;
-/** Validade da trava: bem acima de uma rodada lenta, para não rodar em dobro. */
+/** Lock lifetime: well above a slow run, so it never runs twice. */
 const TRAVA_MS = 5 * 60_000;
 
 /** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
@@ -69,15 +69,15 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  // O PISO OCIOSO (#3731): a rodada de todo minuto lia `importacoes_de_historico`
-  // só para receber lista vazia em quem nunca importou o histórico.
+  // THE IDLE FLOOR (#3731): the every-minute run read `importacoes_de_historico`
+  // only to get an empty list for whoever never imported the history.
   if (await recursoOcioso("historico")) return ok({ pulado: "recurso_ocioso" }, { requestId });
-  // O sinal do portão cobre também o que os passos de baixo fazem (quedas do número
-  // e avisos abertos): sair aqui sem olhar para eles deixaria a recuperação muda.
+  // The gate signal also covers what the steps below do (number drops
+  // and open notices): leaving here without looking at them would silence recovery.
   const agora = new Date();
 
-  // Antes das rodadas (Spec 32): abre a importação de cada queda do número, confere
-  // ao vivo o número de cada espera e fecha os avisos de cliente que já foi …
+  // Before the runs (Spec 32): opens the import for each number drop, checks
+  // each waiting number live and closes the notices for a customer that already …
   const recuperacoes = { criadas: 0, promovidas: 0, canceladas: 0, avisosFechados: 0 };
   const passo = async (nome: string, executa: () => Promise<void>) => {
     try {
@@ -127,7 +127,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const status: Record<string, number> = {};
 
   for (const l of linhas) {
-    // Sem tempo para uma chamada ao canal, a rodada não avançaria: nem trava.
+    // With no time left for a channel call, the run wouldn't advance: it doesn't even lock.
     if (prazo - Date.now() < MARGEM_PARA_CHAMADA_MS) break;
     if (travada(l.cursor, Date.now())) {
       puladas++;
@@ -166,8 +166,8 @@ async function handle(req: NextRequest): Promise<Response> {
         });
       }
     } catch (err) {
-      // A rodada guarda o próprio erro na linha; o que chega aqui é o que ela
-      // não conseguiu nem ler/gravar. A trava vence sozinha em TRAVA_MS.
+      // The run stores its own error on the row; what arrives here is what it
+      // couldn't even read/write. The lock expires on its own in TRAVA_MS.
       falhas++;
       logger.warn("[historico-import] rodada falhou", {
         importacaoId: l.id,

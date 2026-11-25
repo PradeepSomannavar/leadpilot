@@ -1,4 +1,4 @@
-/** OS DOIS GATILHOS POR TEMPO (issue #1540) — a varredura. */
+/** THE TWO TIME-BASED TRIGGERS (issue #1540) — the sweep. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -33,7 +33,7 @@ type Rule = {
 
 type Candidate = { leadId: string; contactId: string | null; ancora: string };
 
-/** A mesma divisão dos crons irmãos: lotes de 50, teto por organização. */
+/** The same split as the sister crons: batches of 50, cap per organization. */
 function inBatches<T>(items: T[], size: number): T[][] {
   const batches: T[][] = [];
   for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
@@ -92,15 +92,15 @@ async function handle(req: NextRequest): Promise<Response> {
       const silence = isSilence ? configDoSilencio(rule.trigger_config) : null;
       const stalledStage = isSilence ? null : configDaEtapaParada(rule.trigger_config);
       if ((isSilence && !silence) || (!isSilence && !stalledStage)) {
-        // Linha torta (preenchida à mão, ou de antes de a tela existir) não
-        // casa com nada e não impede as irmãs de rodar.
+        // A crooked row (filled in by hand, or from before the screen existed) matches
+        // nothing and doesn't stop its sisters from running.
         skip("config_invalida");
         continue;
       }
 
       const candidates: Candidate[] = [];
 
-      // ═══ O TETO É O TAMANHO DA PÁGINA, NÃO O FIM DA VARREDURA (#1540) ═══
+      // ═══ THE CAP IS THE PAGE SIZE, NOT THE END OF THE SWEEP (#1540) ═══
       let queryFailed = false;
 
       if (silence) {
@@ -134,8 +134,8 @@ async function handle(req: NextRequest): Promise<Response> {
           if (!leads?.length) break;
 
           const contacts = [...new Set(leads.map((l) => l.contact_id as string))];
-          // As conversas da PÁGINA, não das páginas juntas: o `.in()` do
-          // PostgREST é uma lista na URL, e junção de páginas num só `in()` …
+          // The conversations of the PAGE, not of the pages together: PostgREST's `.in()`
+          // is a list in the URL, and joining pages into a single `in()` …
           const { data: conversations, error: conversationsError } = await admin
             .from("conversations")
             .select(`contact_id, ${column}`)
@@ -148,7 +148,7 @@ async function handle(req: NextRequest): Promise<Response> {
             break;
           }
 
-          // Um contato pode ter várias conversas: a âncora é a MAIS RECENTE delas.
+          // A contact can have several conversations: the anchor is the MOST RECENT of them.
           const latestByContact = new Map<string, string>();
           for (const conversation of (conversations ?? []) as unknown as Array<Record<string, unknown>>) {
             const value = conversation[column];
@@ -246,7 +246,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (candidates.length === 0) continue;
       examinados += candidates.length;
 
-      // Quem já disparou ESTA regra COM A MESMA ÂNCORA não dispara de novo.
+      // Whoever already fired THIS rule WITH THE SAME ANCHOR doesn't fire again.
       const alreadyEmitted = new Set<string>();
       for (const batch of inBatches(candidates, TAMANHO_DO_LOTE)) {
         const { data: previousEvents } = await admin
@@ -271,8 +271,8 @@ async function handle(req: NextRequest): Promise<Response> {
           p_event_type: rule.trigger_event,
           p_entity_kind: "crm_lead",
           p_entity_id: candidate.leadId,
-          // `rule_id` faz o evento valer só para a regra que o pediu; `ancora`
-          // é a trava — a varredura seguinte lê os dois do `event_log`.
+          // `rule_id` makes the event valid only for the rule that asked for it; `ancora`
+          // is the lock — the next sweep reads both from the `event_log`.
           p_payload: {
             rule_id: rule.id,
             dias: silence?.dias ?? stalledStage?.dias ?? null,
@@ -300,8 +300,8 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não emitiu NÃO é mutação e não audita — a lei está no CLAUDE.md
-  // §Audit log (`cron-audita-so-quando-ha-efeito` varre as rotas deste dir).
+  // A run that emitted nothing is NOT a mutation and doesn't audit — the law is in CLAUDE.md
+  // §Audit log (`cron-audita-so-quando-ha-efeito` sweeps the routes in this dir).
   if (emitidos > 0) {
     await audit({
       action: "lead.gatilho_de_tempo_emitido",
