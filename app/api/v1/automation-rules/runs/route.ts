@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/automation-rules/runs?limit=50 — histórico de execuções da ORG
- * inteira (cross-rule), desc. Usado pela aba Atividade (timeline global).
+ * GET /api/v1/automation-rules/runs?limit=50 — execution history for the ENTIRE
+ * organization (across rules), descending. Used by the Activity tab (global timeline).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
