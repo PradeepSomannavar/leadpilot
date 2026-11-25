@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/rodizio-devolucao — devolve À FILA a conversa que o
- * rodízio entregou e ninguém respondeu (issue #2985, fatia 1).
+  * GET/POST /api/v1/cron/rodizio-devolucao — returns to the QUEUE a conversation that
+  * rotation assigned but nobody answered (issue #2985, slice 1).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -24,16 +24,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de conversas lidas por rodada; o que sobrar entra na próxima. */
+/** Cap on conversations read per run; anything left is picked up next time. */
 const SCAN_LIMIT = 500;
 
 /**
- * Teto de eventos de atribuição lidos por rodada. É folgado de propósito (4 por
- * conversa), e o estouro é SEGURO:
+  * Cap on assignment events read per run. Intentionally generous (4 per
+  * conversation), and overflow is SAFE:
  */
 const ASSIGNMENT_EVENT_LIMIT = SCAN_LIMIT * 4;
 
-/** Quem age é o produto, não uma pessoa. */
+/** The product acts, not a person. */
 const ATOR_DO_CRON = { type: "webhook_source", id: "cron:rodizio-devolucao" } as const;
 
 export interface DevolucaoAoRodizioResultado {
@@ -44,8 +44,8 @@ export interface DevolucaoAoRodizioResultado {
 }
 
 /**
- * As organizações com o prazo ligado. O filtro de faixa é feito em memória pelo
- * mesmo motivo do cron irmão:
+  * Organizations with this deadline enabled. The range filter is applied in memory
+  * for the same reason as the sibling cron:
  */
 async function prazosPorOrganizacao(admin: SupabaseClient): Promise<Map<string, number>> {
   const { data, error } = await admin
@@ -61,7 +61,7 @@ async function prazosPorOrganizacao(admin: SupabaseClient): Promise<Map<string, 
   return prazos;
 }
 
-/** O motivo e o instante do ÚLTIMO evento de atribuição de cada conversa. */
+/** The reason and timestamp of each conversation's LAST assignment event. */
 async function ultimoEventoPorConversa(
   admin: SupabaseClient,
   conversationIds: string[],
@@ -76,15 +76,15 @@ async function ultimoEventoPorConversa(
     .limit(ASSIGNMENT_EVENT_LIMIT);
   if (error) throw new Error(`conversation_assignment_events: ${error.message}`);
   for (const e of (data ?? []) as Array<{ conversation_id: string; reason: string | null; created_at: string }>) {
-    // Ordem descendente: a PRIMEIRA linha de cada conversa é o último evento.
+        // Descending order: the FIRST row for each conversation is the latest event.
     if (!mapa.has(e.conversation_id)) mapa.set(e.conversation_id, { motivo: e.reason, em: e.created_at });
   }
   return mapa;
 }
 
 /**
- * A última resposta HUMANA na conversa, em qualquer tempo. O corte "depois da
- * entrega" é da regra pura (`houveRespostaHumanaDepoisDaEntrega`) — assim só há …
+  * The last HUMAN reply in the conversation, at any time. The "after assignment" cutoff
+  * belongs to the pure rule (`houveRespostaHumanaDepoisDaEntrega`) — so there is only …
  */
 async function ultimaRespostaHumana(
   admin: SupabaseClient,
@@ -112,8 +112,8 @@ async function ultimaRespostaHumana(
 }
 
 /**
- * Grava a marca de exclusão e devolve a conversa ao rodízio.
- * `false` = a conversa mudou desde a leitura (corrida
+  * Writes the exclusion marker and returns the conversation to rotation.
+  * `false` = the conversation changed since it was read (race
  */
 async function devolverAoRodizio(
   admin: SupabaseClient,
@@ -131,18 +131,18 @@ async function devolverAoRodizio(
       .eq("id", conversa.id)
       .eq("organization_id", conversa.organization_id);
 
-  // (1) A MARCA primeiro: aquela pessoa fora DESTA conversa por 24 h, e a
-  // devolução contada (é ela que faz a conversa sair do ciclo na segunda).
+    // (1) MARKER first: that person is excluded from THIS conversation for 24 h, and
+    // the return is counted (that's what removes the conversation from the cycle on the second run).
   const metadata = registrarDevolucaoAoRodizio(conversa.metadata, dono, agora.getTime());
   const { error: markErr } = await escreverMetadata(metadata);
   if (markErr) {
-    // Nada foi solto ainda: a falha não deixa conversa na fila sem marca.
+        // Nothing has been released yet: failure doesn't leave a conversation in the queue without a marker.
     return { ok: false, erro: "marca_nao_gravada", detalhe: markErr.message };
   }
 
   /**
-   * A marca foi escrita e a devolução NÃO aconteceu (corrida ou erro de banco):
-   * repõe o metadata lido.
+      * The marker was written, but the return did NOT happen (race or database error):
+      * restore the metadata that was read.
    */
   const desfazerMarca = async (erro: string, detalhe?: string) => {
     const { error: revertErr } = await escreverMetadata(conversa.metadata);
@@ -150,8 +150,8 @@ async function devolverAoRodizio(
     return { ok: false as const, erro, ...(detalhe ? { detalhe } : {}) };
   };
 
-  // (2) Solta o dono pela regra de sempre. `p_enforce_expected: true` com o dono
-  // LIDO:
+    // (2) Release the owner using the usual rule. `p_enforce_expected: true` with the
+    // owner READ:
   const { data: liberadas, error: releaseErr } = await admin.rpc("fn_conversation_assign", {
     p_organization_id: conversa.organization_id,
     p_conversation_id: conversa.id,
@@ -164,8 +164,8 @@ async function devolverAoRodizio(
   const liberada = Array.isArray(liberadas) ? liberadas[0] : liberadas;
   if (!liberada) return desfazerMarca("assignment_conflict");
 
-  // (3) Devolve a conversa AO RODÍZIO. Desde a 9346 (#3937) é ESTE passo quem
-  // pede — o gatilho do release deixou de emitir no unassign.
+    // (3) Return the conversation TO ROTATION. Since 9346 (#3937), THIS step requests it —
+    // the release trigger stopped emitting on unassign.
   const { error: routingErr } = await admin.rpc("fn_request_channel_routing", {
     p_org: conversa.organization_id,
     p_conversation: conversa.id,
@@ -190,10 +190,10 @@ export async function devolverConversasAoRodizio(
     .select("id, organization_id, status, assigned_to_user_id, metadata")
     .in("organization_id", orgIds)
     .in("status", ["open", "pending", "claimed", "ai_handling"])
-    // Grupo de WhatsApp é sempre de humano: o rodízio nunca o distribui, então
-    // não há entrega do rodízio para desfazer.
+        // WhatsApp groups are always human-owned: rotation never distributes them, so
+        // there is no rotation assignment to undo.
     .eq("is_group", false)
-    // Sem dono não há entrega para desfazer — a conversa já está na fila.
+        // With no owner, there is no assignment to undo — the conversation is already queued.
     .not("assigned_to_user_id", "is", null)
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`conversations: ${error.message}`);
@@ -220,7 +220,7 @@ export async function devolverConversasAoRodizio(
       entregueEm: evento?.em ?? null,
     };
 
-    // O portão barato primeiro: só quem passou por ele custa uma consulta de
+        // Cheap gate first: only those that pass it cost a message query.
     // mensagem.
     const portao = avaliarEntregaAoRodizio(conversa, { prazoPorOrg, agoraMs: agora.getTime() });
     if (!portao.candidata) continue;
@@ -232,8 +232,8 @@ export async function devolverConversasAoRodizio(
     const r = await devolverAoRodizio(admin, conversa, portao.minutos, agora);
     if (r.ok) {
       devolvidas++;
-      // Uma linha por conversa: a linha da RODADA diz que o cron rodou; esta diz
-      // O QUE aconteceu e com quem.
+            // One row per conversation: the RUN row says the cron ran; this says
+            // WHAT happened and to whom.
       await audit({
         action: "conversation.returned_to_routing_queue",
         organizationId: conversa.organization_id,
@@ -251,8 +251,8 @@ export async function devolverConversasAoRodizio(
       });
       continue;
     }
-    // Corrida benigna: a pessoa assumiu a conversa entre a leitura e a escrita e
-    // ganhou — o estado final é o que queríamos (a conversa tem quem atenda).
+        // Benign race: the person took over the conversation between read and write and
+        // won — the final state is what we wanted (the conversation has an owner).
     if (r.erro === "assignment_conflict") continue;
     falhas++;
     logger.error("[rodizio-devolucao] devolução ao rodízio falhou", {
@@ -267,7 +267,7 @@ export async function devolverConversasAoRodizio(
   return { organizacoes: prazoPorOrg.size, examinadas: linhas.length, devolvidas, falhas };
 }
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let resultado",
   "try",
@@ -283,7 +283,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Sem conversa atribuída não há entrega do rodízio para desfazer.
+    // IDLE FLOOR (#3731): with no assigned conversation, there is no rotation assignment to undo.
   if (await recursoOcioso("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let resultado: DevolucaoAoRodizioResultado;
@@ -297,8 +297,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to scan conversations.", 500, { requestId });
   }
 
-  // Cada devolução já audita por conversa. A linha da rodada existe para dizer
-  // que foi o prazo, e só quando houve rodada com efeito.
+    // Each return is audited per conversation. The run row exists to show that the
+    // deadline was reached, and only when the run had an effect.
   if (resultado.devolvidas > 0 || resultado.falhas > 0) {
     await audit({
       action: "conversation.routing_return_run",
