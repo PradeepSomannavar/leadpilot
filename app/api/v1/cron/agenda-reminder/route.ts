@@ -251,14 +251,14 @@ export function degrausPendentes(input: {
     /** Organization timezone — the "same day" rule used by `vesperaNoDiaDaMarcacao`. */
   timezone?: string | null;
 }): number[] {
-  const sent = new Set(input.jaEnviados ?? []);
+  const enviados = new Set(input.jaEnviados ?? []);
     // A stamped step becomes eligible again only when its NEW target time is
     // AFTER the last stamp:
   if (input.enviadoEm && input.remarcadoEm) {
-    for (const degrau of [...sent]) {
+    for (const degrau of [...enviados]) {
       const target = input.comeca.getTime() - degrau * 60_000;
       if (target - input.enviadoEm.getTime() >= (degrau * 60_000) / 2) {
-        sent.delete(degrau);
+        enviados.delete(degrau);
       }
     }
   }
@@ -269,7 +269,7 @@ export function degrausPendentes(input: {
   return [...all]
     .filter(
       (degrau) =>
-        !sent.has(degrau) &&
+        !enviados.has(degrau) &&
         estaNaHora(input.agora, input.comeca, degrau) &&
         !vencidoNaMarcacao(input.comeca, degrau, marcadoEm) &&
         !vesperaNoDiaDaMarcacao(input.comeca, degrau, marcadoEm, input.timezone),
@@ -278,7 +278,7 @@ export function degrausPendentes(input: {
 }
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
-const STEPS_AFTER_GATE = [
+const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
   "const {error}",
@@ -297,7 +297,7 @@ const STEPS_AFTER_GATE = [
   "if (enviados > 0)",
   "return",
 ] as const;
-void STEPS_AFTER_GATE;
+void PASSOS_DEPOIS_DO_PORTAO;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -310,11 +310,11 @@ async function handle(req: NextRequest): Promise<Response> {
   if (await recursoOcioso("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
-  const now = new Date();
-  const { error: cleanupError } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
-  if (cleanupError)
+  const agora = new Date();
+  const { error: erroLimpeza } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
+  if (erroLimpeza)
     logger.error("[agenda-reminder] falha ao resolver avisos vencidos", {
-      error: cleanupError.message,
+      error: erroLimpeza.message,
       requestId,
     });
 
@@ -341,8 +341,8 @@ async function handle(req: NextRequest): Promise<Response> {
     // mais distantes, que só precisam do degrau mais antecipado e voltam nas
     // próximas rodadas. Os próximos — os únicos com degrau curto vencendo —
     // estão sempre no começo da lista.
-    .gt("starts_at", now.toISOString())
-    .lte("starts_at", new Date(now.getTime() + MAXIMUM_LEAD_TIME_MS).toISOString())
+    .gt("starts_at", agora.toISOString())
+    .lte("starts_at", new Date(agora.getTime() + MAXIMUM_LEAD_TIME_MS).toISOString())
     .order("starts_at", { ascending: true })
     .limit(SCAN_LIMIT);
 
@@ -353,39 +353,39 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // A stopped organization (suspended, redacted, archived) does not receive a reminder:
 
-  const rows = (data ?? []) as unknown as AppointmentDue[];
-  let sent = 0;
-  let sentByTemplate = 0;
+  const linhas = (data ?? []) as unknown as AppointmentDue[];
+  let enviados = 0;
+  let enviadosPorModelo = 0;
   let pulados = 0;
-  const reasons: Record<string, number> = {};
+  const motivos: Record<string, number> = {};
   const pular = (motivo: string) => {
     pulados += 1;
-    reasons[motivo] = (reasons[motivo] ?? 0) + 1;
+    motivos[motivo] = (motivos[motivo] ?? 0) + 1;
   };
 
     // One query per organization per run, not per appointment: timezone is passed
     // to `degrausPendentes` before any other row lookup.
-  const organizations = new Map<string, { timezone: string | null; locale: string | null } | null>();
-  const organizationFrom = async (id: string) => {
-    if (!organizations.has(id)) {
+  const organizacoes = new Map<string, { timezone: string | null; locale: string | null } | null>();
+  const organizacaoDe = async (id: string) => {
+    if (!organizacoes.has(id)) {
       const { data: o } = await admin
         .from("organizations")
         .select("timezone, locale")
         .eq("id", id)
         .maybeSingle();
-      organizations.set(id, o ?? null);
+      organizacoes.set(id, o ?? null);
     }
-    return organizations.get(id) ?? null;
+    return organizacoes.get(id) ?? null;
   };
 
-  for (const linha of rows) {
+  for (const linha of linhas) {
     const appointmentType = getType(linha);
     if (!appointmentType) {
       pular("sem_tipo");
       continue;
     }
     const pending = degrausPendentes({
-      agora: now,
+      agora: agora,
       comeca: new Date(linha.starts_at),
       principal: appointmentType.reminder_minutes_before,
       extras: appointmentType.reminder_extra_offsets_minutes,
@@ -397,7 +397,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // Last send-stamp time (#2243): without it, clearing steps from the
             // old date is skipped and rescheduling further out doesn't rearm reminders.
       enviadoEm: linha.reminder_sent_at ? new Date(linha.reminder_sent_at) : null,
-      timezone: (await organizationFrom(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
+      timezone: (await organizacaoDe(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
     });
     if (pending.length === 0) {
       pular("ainda_nao");
@@ -407,7 +407,7 @@ async function handle(req: NextRequest): Promise<Response> {
         // MEET LINK STILL IN PROGRESS: hold the reminder step WITHOUT stamping it — the next run
         // finds it pending again.
     const link = linkDaReuniao(linha);
-    if (esperaPeloLink(link, new Date(linha.starts_at), now)) {
+    if (esperaPeloLink(link, new Date(linha.starts_at), agora)) {
       pular("link_da_reuniao_pendente");
       continue;
     }
@@ -448,7 +448,7 @@ async function handle(req: NextRequest): Promise<Response> {
       admin,
       linha,
       appointmentType.reminder_channel_session_id ?? null,
-      now,
+      agora,
       contact.phone_number,
     );
         // Outside the 24-hour window, with ONE correct number and its approved template on the
@@ -459,7 +459,7 @@ async function handle(req: NextRequest): Promise<Response> {
         ? await lerModeloDoLembrete(admin, org, appointmentType.reminder_meta_template_id, numberOutsideWindow.id)
         : null;
 
-    const organization = await organizationFrom(org);
+    const organization = await organizacaoDe(org);
     const reminderData = {
       nomeDoContato: nomeDoContato(contact),
       titulo: linha.title,
@@ -565,8 +565,8 @@ async function handle(req: NextRequest): Promise<Response> {
           typeof sendMessageHandler
         >[2],
       );
-      sent += 1;
-      if (templateDefinition) sentByTemplate += 1;
+      enviados += 1;
+      if (templateDefinition) enviadosPorModelo += 1;
     } catch (err) {
             // The org stopped between the run's read and send: this isn't an error, it's
             // suspension (the outbound gate throws `OrgNaoOperanteError`).
@@ -586,16 +586,16 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
     // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
-  if (sent > 0) {
+  if (enviados > 0) {
     await audit({
       action: "agenda.lembrete_enviado",
       resourceType: "calendar_appointment",
       requestId,
-      metadata: { enviados: sent, por_modelo: sentByTemplate, pulados, motivos: reasons },
+      metadata: { enviados: enviados, por_modelo: enviadosPorModelo, pulados, motivos: motivos },
     });
   }
 
-  return ok({ examinados: rows.length, enviados: sent, pulados, motivos: reasons }, { requestId });
+  return ok({ examinados: linhas.length, enviados: enviados, pulados, motivos: motivos }, { requestId });
 }
 
 export const GET = handle;
