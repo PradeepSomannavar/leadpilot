@@ -13,7 +13,7 @@ const ORG_LENTA = "22222222-2222-4222-8222-222222222222";
 
 const hAtras = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
-/** Captura o que o UPDATE recebeu, incluindo os filtros encadeados. */
+/** Captures what the UPDATE received, including the chained filters. */
 function admin(pendentes: Array<Record<string, unknown>>, capturado: Record<string, unknown>) {
   return {
     from(tabela: string) {
@@ -23,7 +23,7 @@ function admin(pendentes: Array<Record<string, unknown>>, capturado: Record<stri
             in: async () => ({
               data: [
                 { id: ORG_RAPIDA, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440, pending_expires_after_minutes: 60 } } },
-                // Sem o campo: cai no default de 1440 (24h).
+                // Without the field: it falls back to the default of 1440 (24h).
                 { id: ORG_LENTA, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440 } } },
               ],
             }),
@@ -75,11 +75,11 @@ describe("agenda-expira-pendentes", () => {
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
         [
-          // 2h de vida numa org com prazo de 1h → expira.
+          // 2h of life in an org with a 1h deadline → expires.
           { id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(2), starts_at: hAtras(-48) },
-          // 2h de vida numa org com prazo de 24h (default) → fica.
+          // 2h of life in an org with a 24h deadline (default) → stays.
           { id: "b", organization_id: ORG_LENTA, created_at: hAtras(2), starts_at: hAtras(-48) },
-          // 30h de vida na org lenta → expira.
+          // 30h of life in the slow org → expires.
           { id: "c", organization_id: ORG_LENTA, created_at: hAtras(30), starts_at: hAtras(-48) },
         ],
         capturado,
@@ -105,12 +105,12 @@ describe("agenda-expira-pendentes", () => {
     const { POST } = await import("./route");
     await POST(req());
 
-    // Se alguém confirmar entre a leitura e a escrita, o UPDATE não alcança a
-    // linha. Sem este `.eq` o compromisso recém-confirmado seria cancelado.
+    // If someone confirms between the read and the write, the UPDATE doesn't reach the
+    // row. Without this `.eq` the just-confirmed appointment would be cancelled.
     expect(capturado.selectEq).toEqual({ col: "status", val: "pending" });
     expect(capturado.updateEq).toEqual({ col: "status", val: "pending" });
     expect((capturado.patch as Record<string, string>).status).toBe("cancelled");
-    // A constraint real exige cancelled_at com status cancelled (o 500 de produção).
+    // The real constraint requires cancelled_at with status cancelled (the production 500).
     expect((capturado.patch as Record<string, string>).cancelled_at).toEqual(expect.any(String));
   });
 

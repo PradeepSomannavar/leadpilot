@@ -108,7 +108,7 @@ const fluxo = (id: string, kind: string, org = ORG, name = `Fluxo ${id}`): Ponte
   name,
   trigger_config: kind === "stage_change" ? { kind, params: { stage_id: id } } : { kind },
 });
-/** O que o gate real lê quando um agente publicado arma estes ponteiros. */
+/** What the real gate reads when a published agent arms these pointers. */
 const arma = (...ids: string[]) => ({ enabled: true, flow_pointer_ids: ids });
 
 beforeEach(() => vi.clearAllMocks());
@@ -132,8 +132,8 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
       ref_kind: "followup_flow",
       ref_id: "f1",
     });
-    // O aviso NOMEIA o fluxo e diz quando ele dispararia: sem isso, quem tem
-    // quatro modelos instalados não sabe qual está parado.
+    // The notice NAMES the flow and says when it would trigger: without that, whoever has
+    // four installed models doesn't know which one is stopped.
     expect(cap.avisos[0]!.title).toContain("Consulta · retomar quem sumiu");
     expect(cap.avisos[0]!.body).toContain("after a while without the contact replying");
     expect(cap.avisos[0]!.body).toContain("Open AI › Agents, choose the agent that serves this number, check «Consulta · retomar quem sumiu» under \"follow-ups it arms\" and publish the version.");
@@ -268,7 +268,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
         ponteiros: [fluxo("f1", "silence", OUTRA_ORG)],
-        // O vínculo existe, mas na organização errada.
+        // The link exists, but in the wrong organization.
         followupPorOrg: { [ORG]: arma("f1") },
         cap,
       }) as never,

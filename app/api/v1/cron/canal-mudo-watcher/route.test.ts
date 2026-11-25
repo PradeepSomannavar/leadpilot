@@ -106,7 +106,7 @@ describe("canal-mudo-watcher", () => {
       ref_kind: "channel_session",
       ref_id: CANAL,
     });
-    // O corpo diz a SAÍDA, não só o diagnóstico: quem lê precisa saber o que fazer.
+    // The body states the WAY OUT, not just the diagnosis: whoever reads it needs to know what to do.
     expect(String(cap.avisos[0]!.body)).toMatch(/Connections/);
   });
 
@@ -138,7 +138,7 @@ describe("canal-mudo-watcher", () => {
     expect(corpo.data.resolvidos).toBe(1);
     expect(cap.resolucoes[0]!.patch.status).toBe("resolved");
     expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/the channel got an authorized number/);
-    // O filtro por `status=open` é a trava contra duas rodadas simultâneas.
+    // The filter by `status=open` is the lock against two simultaneous runs.
     expect(cap.resolucoes[0]!.filtros).toContainEqual(["status", "open"]);
   });
 
@@ -155,8 +155,8 @@ describe("canal-mudo-watcher", () => {
   });
 
   it("aviso de canal que sumiu da varredura (arquivado) também fecha", async () => {
-    // A varredura só lê conexões não arquivadas. Sem este fechamento, arquivar
-    // um canal deixaria o aviso dele aberto para sempre.
+    // The sweep only reads connections that aren't archived. Without this closing, archiving
+    // a channel would leave its notice open forever.
     const cap = vazio();
     vi.mocked(createAdminClient).mockReturnValue(
       admin([], [{ id: "aviso-orfao", ref_id: "33333333-3333-4333-8333-333333333333" }], cap) as never,

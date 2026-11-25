@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { diasDeAniversarioAgora, HORA_DE_PARABENIZAR } from "./route";
 
-/** 12:00 UTC é 09:00 em São Paulo (UTC-3), a hora de parabenizar. */
+/** 12:00 UTC is 09:00 in São Paulo (UTC-3), the time to congratulate. */
 const AS_NOVE_EM_SP = new Date("2026-09-14T12:00:00.000Z");
 
 describe("diasDeAniversarioAgora", () => {
@@ -16,8 +16,8 @@ describe("diasDeAniversarioAgora", () => {
   });
 
   it("o MESMO instante age em um fuso e não em outro", () => {
-    // É a regra inteira em uma asserção: às 09:00 de São Paulo são 14:00 em
-    // Lisboa, e lá ninguém é parabenizado ainda.
+    // It's the whole rule in one assertion: at 09:00 in São Paulo it's 14:00 in
+    // Lisbon, and there nobody is congratulated yet.
     expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "America/Sao_Paulo")).toEqual([914]);
     expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "Europe/Lisbon")).toEqual([]);
   });
@@ -28,14 +28,14 @@ describe("diasDeAniversarioAgora", () => {
   });
 
   it("em ano NÃO bissexto, 28 de fevereiro responde também pelo 29", () => {
-    // 2027 não é bissexto: quem nasceu em 29/02 não seria parabenizado nunca.
+    // 2027 isn't a leap year: whoever was born on 02/29 would never be congratulated.
     const as9De28Fev2027 = new Date("2027-02-28T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9De28Fev2027, "America/Sao_Paulo")).toEqual([228, 229]);
   });
 
   it("em ano bissexto, 28 de fevereiro é só o 28 — e o 29 é o 29", () => {
-    // 2028 é bissexto: quem nasceu em 29/02 tem o dia dele, e antecipar seria
-    // parabenizar duas vezes.
+    // 2028 is a leap year: whoever was born on 02/29 has their day, and bringing it forward would
+    // congratulate them twice.
     const as9De28Fev2028 = new Date("2028-02-28T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9De28Fev2028, "America/Sao_Paulo")).toEqual([228]);
 
@@ -44,8 +44,8 @@ describe("diasDeAniversarioAgora", () => {
   });
 
   it("2100 não é bissexto, apesar de divisível por 4", () => {
-    // A regra do século: divisível por 100 e não por 400. Um `% 4 === 0` solto
-    // passaria em todo o resto da suíte e erraria aqui.
+    // The century rule: divisible by 100 and not by 400. A loose `% 4 === 0`
+    // would pass the whole rest of the suite and fail here.
     const as9De28Fev2100 = new Date("2100-02-28T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9De28Fev2100, "America/Sao_Paulo")).toEqual([228, 229]);
   });

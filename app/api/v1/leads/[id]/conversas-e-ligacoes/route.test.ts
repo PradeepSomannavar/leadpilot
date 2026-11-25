@@ -300,7 +300,7 @@ describe("GET /api/v1/leads/[id]/conversas-e-ligacoes (#3669)", () => {
   });
 
     it("whoever can't see the deal can't see its numbers: 404 and no conversation reads", async () => {
-    state.lead = null; // a RLS do caller não devolve a linha
+    state.lead = null; // the caller's RLS doesn't return the row
 
     const { status, corpo: body } = await ask();
 
