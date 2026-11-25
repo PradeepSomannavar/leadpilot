@@ -85,7 +85,7 @@ async function ownerPatchOrThrow(
   ctx: HandlerCtx,
   input: OwnerPatchInput,
   /** Na edição, o responsável que o lead JÁ tem: reenviá-lo não é atribuir. */
-  responsavelAtual: string | null = null,
+  currentOwner: string | null = null,
 ): Promise<OwnerPatch | null> {
   const result = resolveOwnerPatch(input);
   if (!result.ok) {
@@ -135,20 +135,20 @@ async function ownerPatchOrThrow(
   // Reenviar o responsável que o lead já tem não é atribuir: sem esta exceção,
   // um lead cujo dono foi desligado não poderia mais ser editado por quem manda
   // o formulário inteiro.
-  const responsavel = result.patch.owner_user_id;
-  if (responsavel !== null && responsavel !== responsavelAtual) {
-    const { data: membro, error: membroErr } = await createAdminClient()
+  const owner = result.patch.owner_user_id;
+  if (owner !== null && owner !== currentOwner) {
+    const { data: member, error: memberError } = await createAdminClient()
       .from("user_organizations")
       .select("role")
       .eq("organization_id", ctx.organization_id)
-      .eq("user_id", responsavel)
+      .eq("user_id", owner)
       .is("revoked_at", null)
       .maybeSingle();
 
-    if (membroErr) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, membroErr.message);
+    if (memberError) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, memberError.message);
     }
-    if (!membro || membro.role === "viewer") {
+    if (!member || member.role === "viewer") {
       throw new ApiError(
         422,
         "validation_failed",
@@ -175,18 +175,18 @@ async function ownerPatchOrThrow(
  * que o id existe noutro lugar. E responde ANTES do INSERT, para que um uuid
  * inexistente não vire 500 com a mensagem da FK.
  */
-async function contatoDaOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
-  const { data: contato, error: contatoErr } = await supabase
+async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
+  const { data: contact, error: contactError } = await supabase
     .from("contacts")
     .select("id, is_personal")
     .eq("id", contactId)
     .eq("organization_id", ctx.organization_id)
     .maybeSingle();
 
-  if (contatoErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, contatoErr.message);
+  if (contactError) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, contactError.message);
   }
-  if (!contato) {
+  if (!contact) {
     throw new ApiError(
       404,
       "not_found",
@@ -197,7 +197,7 @@ async function contatoDaOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: str
   }
   // Contato pessoal está fora da operação (spec 21, decisão 3): nenhum negócio
   // nasce nem muda de dono/etapa para ele — 403 sem vazar dado do contato.
-  if ((contato as { is_personal?: boolean }).is_personal === true) {
+  if ((contact as { is_personal?: boolean }).is_personal === true) {
     throw new ApiError(
       403,
       "forbidden",
@@ -217,7 +217,7 @@ async function contatoDaOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: str
  * abrir o negócio deixaria a escrita passar pela porta que já estava aberta.
  * Ausente = não é pessoal (o 404 de quem não existe é de outra guarda).
  */
-async function contatoEfetivoEhPessoal(
+async function isEffectiveContactPersonal(
   supabase: SB,
   ctx: HandlerCtx,
   contactId: string | null | undefined,
@@ -236,12 +236,12 @@ async function contatoEfetivoEhPessoal(
 }
 
 /** Recusa 403 padrão de escrita para pessoal (mesma mensagem do veto de envio). */
-async function recusaPessoalNaEscrita(
+async function refusePersonalWrite(
   supabase: SB,
   ctx: HandlerCtx,
   contactId: string | null | undefined,
 ): Promise<void> {
-  if (await contatoEfetivoEhPessoal(supabase, ctx, contactId)) {
+  if (await isEffectiveContactPersonal(supabase, ctx, contactId)) {
     throw new ApiError(
       403,
       "forbidden",
@@ -264,11 +264,11 @@ async function recusaPessoalNaEscrita(
  * de permissão, não falha do sistema: 403, e não 500 "tente de novo", que
  * tentar de novo nunca resolve.
  */
-function recusaDaGuardaDoBanco(
+function refuseDatabaseGuard(
   ctx: HandlerCtx,
-  erro: { code?: string; message?: string } | null,
+  error: { code?: string; message?: string } | null,
 ): ApiError | null {
-  if (erro?.code === "PT404") {
+  if (error?.code === "PT404") {
     return new ApiError(
       404,
       "not_found",
@@ -277,7 +277,7 @@ function recusaDaGuardaDoBanco(
       traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
-  if (erro?.code === "PT422") {
+  if (error?.code === "PT422") {
     return new ApiError(
       422,
       "validation_failed",
@@ -288,7 +288,7 @@ function recusaDaGuardaDoBanco(
   }
   // Só a policy de `crm_leads` (a régua mora no predicado); o 42501 de GRANT
   // faltando continua 500 com a mensagem do banco.
-  if (ehRecusaDaVisibilidadeDoFunil(erro)) {
+  if (ehRecusaDaVisibilidadeDoFunil(error)) {
     return new ApiError(
       403,
       "forbidden",
@@ -422,20 +422,20 @@ export async function listLeadsHandler(
   // querer em qualquer aba), mas `lost_reason` em lead aberto não existe.
   if (q.lost_reason) query = query.eq("lost_reason", q.lost_reason);
   if (q.lost_reason_category) {
-    const { data: funis, error: funisErr } = await supabase
+    const { data: pipelines, error: pipelinesError } = await supabase
       .from("crm_pipelines")
       .select("id, settings")
       .eq("organization_id", ctx.organization_id);
-    if (funisErr) throw new ApiError(500, "internal_error", undefined, ctx.requestId, funisErr.message);
+    if (pipelinesError) throw new ApiError(500, "internal_error", undefined, ctx.requestId, pipelinesError.message);
     const escopados = q.pipeline_id
-      ? (funis ?? []).filter((f) => f.id === q.pipeline_id)
-      : (funis ?? []);
-    const permitidos = motivosDaCategoria(
+      ? (pipelines ?? []).filter((f) => f.id === q.pipeline_id)
+      : (pipelines ?? []);
+    const allowed = motivosDaCategoria(
       escopados.map((f) => ({ settings: f.settings })),
       q.lost_reason_category,
     );
-    if (permitidos.length === 0) return { leads: [], cursor: null, has_more: false };
-    query = query.in("lost_reason", permitidos);
+    if (allowed.length === 0) return { leads: [], cursor: null, has_more: false };
+    query = query.in("lost_reason", allowed);
   }
 
   if (q.cursor) {
@@ -508,7 +508,7 @@ export async function getLeadHandler(
   // Negócio de pessoal some até por link direto (spec 21, etapa 12): o mesmo
   // 404 de "não existe", para não revelar que ele está lá — espelha o 404 da
   // conversa de pessoal em `conversations/_handler.ts`.
-  if (await contatoEfetivoEhPessoal(supabase, ctx, (data as { contact_id?: string | null }).contact_id)) {
+  if (await isEffectiveContactPersonal(supabase, ctx, (data as { contact_id?: string | null }).contact_id)) {
     throw new ApiError(
       404,
       "not_found",
@@ -574,7 +574,7 @@ export async function createLeadHandler(
      */
     custom_fields_da_origem?: Record<string, unknown> | null;
   },
-  opcoes: {
+  options: {
     /**
      * `false` SÓ no webhook de captação (`app/api/v1/webhooks/in/[token]`): o
      * lead de formulário entra no funil mesmo que a etapa padrão da fonte exija
@@ -644,13 +644,13 @@ export async function createLeadHandler(
   // que manda "sao paulo" tem de gravar o `value` da opção (`sp`), e para isso
   // é preciso conhecer a lista. Fora da lista, a captação grava o cru (ver
   // `manterForaDaLista`); API e MCP recusam.
-  const camposDoCorpo = input.custom_fields ?? {};
-  const recorteInicial =
+  const bodyFields = input.custom_fields ?? {};
+  const initialSlice =
     input.custom_fields_da_origem !== undefined
-      ? camposQueMudaram(camposDoCorpo, input.custom_fields_da_origem)
-      : camposDoCorpo;
-  const settingsDaCriacao =
-    opcoes.exigirCamposDaEtapa !== false || Object.keys(recorteInicial).length > 0
+      ? camposQueMudaram(bodyFields, input.custom_fields_da_origem)
+      : bodyFields;
+  const creationSettings =
+    options.exigirCamposDaEtapa !== false || Object.keys(initialSlice).length > 0
       ? await settingsDoFunil(supabase, input.pipeline_id)
       : null;
 
@@ -664,8 +664,8 @@ export async function createLeadHandler(
   //
   // ANTES do padrão, de propósito: o que a próxima régua tem de julgar é o que
   // VAI ser gravado (`sp`), não o texto que chegou (`São Paulo`).
-  if (Object.keys(recorteInicial).length > 0) {
-    const { mudados } = canonizaOpcoesDoFunil(settingsDaCriacao, recorteInicial, ctx, opcoes);
+  if (Object.keys(initialSlice).length > 0) {
+    const { mudados } = canonizaOpcoesDoFunil(creationSettings, initialSlice, ctx, options);
     if (Object.keys(mudados).length > 0) {
       input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
     }
@@ -673,8 +673,8 @@ export async function createLeadHandler(
 
   // O recorte do PADRÃO é o mesmo do início, recalculado sobre o que passou a
   // ser gravado — a diferença é só o `value` canônico dos campos que casaram.
-  const camposAJulgar =
-    opcoes.exigirPadraoDoCampo === false
+  const fieldsToJudge =
+    options.exigirPadraoDoCampo === false
       ? {}
       : input.custom_fields_da_origem !== undefined
         ? camposQueMudaram(input.custom_fields, input.custom_fields_da_origem)
@@ -690,13 +690,13 @@ export async function createLeadHandler(
   // Fail-open igual ao resto da casa: `settingsDoFunil` devolve `null` quando a
   // leitura falha, `defsDoPadraoDoFunil` devolve lista vazia e a criação segue
   // como hoje — a régua só tem poder sobre o que ela consegue ler.
-  if (Object.keys(camposAJulgar).length > 0) {
-    const recusas = recusasDePadrao(
-      defsDoPadraoDoFunil(settingsDaCriacao, "negocio"),
-      camposAJulgar,
+  if (Object.keys(fieldsToJudge).length > 0) {
+    const refusals = recusasDePadrao(
+      defsDoPadraoDoFunil(creationSettings, "negocio"),
+      fieldsToJudge,
       testaComPrazo,
     );
-    if (recusas.length > 0) throw erroDePadrao(recusas, ctx.requestId, ctx.idioma);
+    if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
   }
 
   // ── A ETAPA EM QUE O NEGÓCIO NASCE TAMBÉM É UMA ENTRADA (issue #1710) ──────
@@ -723,10 +723,10 @@ export async function createLeadHandler(
   // FAIL-OPEN igual ao resto da régua (`settingsDoFunil` devolve `null` quando a
   // leitura falha): um funil sem `obrigatorio_em` valida `faltando: []` e a
   // criação acontece byte a byte como antes — a regra continua opt-in.
-  if (opcoes.exigirCamposDaEtapa !== false) {
-    const vereditoDeCampos = validaCamposExigidos({
+  if (options.exigirCamposDaEtapa !== false) {
+    const fieldVerdict = validaCamposExigidos({
       lead: { custom_fields: input.custom_fields ?? {} },
-      settingsDoFunil: settingsDaCriacao,
+      settingsDoFunil: creationSettings,
       destino: { stageId: stage.id, desfecho: null },
       motivoDeGanho: null,
       // O ARQUIVO não é cobrado aqui (#3433): o anexo mora em
@@ -736,19 +736,19 @@ export async function createLeadHandler(
       // no lote ou no fechamento — lá `camposComAnexo` é lido de verdade.
       semAnexosAinda: true,
     });
-    if (vereditoDeCampos.faltando.length > 0) {
-      const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, ctx.idioma);
+    if (fieldVerdict.faltando.length > 0) {
+      const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, ctx.idioma);
       throw new ApiError(
         422,
         recusa.codigo,
-        { faltando: vereditoDeCampos.faltando },
+        { faltando: fieldVerdict.faltando },
         ctx.requestId,
         recusa.mensagem,
       );
     }
   }
 
-  if (input.contact_id) await contatoDaOrgOrThrow(supabase, ctx, input.contact_id);
+  if (input.contact_id) await contactFromOrgOrThrow(supabase, ctx, input.contact_id);
 
   // ── ONDE UM CARD NOVO ENTRA NA COLUNA (issue #3461, item 1) ────────────────
   //
@@ -757,7 +757,7 @@ export async function createLeadHandler(
   // primeiro (`posicaoDeEntradaNaEtapa`, MIN − 1000) — a régua que a resposta
   // rápida já usa desde a migration 0729. A leitura continua sendo UMA linha
   // pela mesma coluna; só muda a ponta.
-  const { data: primeiraRow, error: primeiraErr } = await supabase
+  const { data: firstRow, error: firstError } = await supabase
     .from("crm_leads")
     .select("position_in_stage")
     .eq("stage_id", input.stage_id)
@@ -771,24 +771,24 @@ export async function createLeadHandler(
     .limit(1)
     .maybeSingle();
 
-  if (primeiraErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, primeiraErr.message);
+  if (firstError) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, firstError.message);
   }
-  const nextPos = posicaoDeEntradaNaEtapa(
-    primeiraRow?.position_in_stage == null ? null : Number(primeiraRow.position_in_stage),
+  const nextPosition = posicaoDeEntradaNaEtapa(
+    firstRow?.position_in_stage == null ? null : Number(firstRow.position_in_stage),
   );
 
   // Nascer com dono e sem owner_kind é drift silencioso (o CHECK aceita kind
   // null): o lead teria dono e sumiria do filtro e das métricas por kind.
-  const semDono = { owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch;
-  let donoHerdadoDescartado = false;
+  const withoutOwner = { owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch;
+  let discardedInheritedOwner = false;
   let ownerPatch: OwnerPatch;
   try {
-    ownerPatch = (await ownerPatchOrThrow(supabase, ctx, input)) ?? semDono;
-  } catch (erro) {
-    if (!(input.dono_herdado && erro instanceof ApiError && erro.status === 422)) throw erro;
-    ownerPatch = semDono;
-    donoHerdadoDescartado = true;
+    ownerPatch = (await ownerPatchOrThrow(supabase, ctx, input)) ?? withoutOwner;
+  } catch (error) {
+    if (!(input.dono_herdado && error instanceof ApiError && error.status === 422)) throw error;
+    ownerPatch = withoutOwner;
+    discardedInheritedOwner = true;
   }
 
   // A moeda de um lead novo é a que a ORGANIZAÇÃO declarou, não um literal.
@@ -838,13 +838,13 @@ export async function createLeadHandler(
       custom_fields: input.custom_fields ?? {},
       retomado_de_lead_id: input.retomado_de_lead_id ?? null,
       status: "open",
-      position_in_stage: nextPos,
+      position_in_stage: nextPosition,
       created_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
     })
     .select(LEAD_COLS)
     .single();
 
-  const recusaNoInsert = recusaDaGuardaDoBanco(ctx, insErr);
+  const recusaNoInsert = refuseDatabaseGuard(ctx, insErr);
   if (recusaNoInsert) throw recusaNoInsert;
 
   // ── A PERDA SEM MOTIVO NA PRÓPRIA CRIAÇÃO (issue #2743) ────────────────────
@@ -883,9 +883,9 @@ export async function createLeadHandler(
     );
   }
 
-  if (donoHerdadoDescartado) {
+  if (discardedInheritedOwner) {
     const leadId = (lead as { id: string }).id;
-    const atividade = await emitLeadActivity(supabase, {
+    const activity = await emitLeadActivity(supabase, {
       organizationId: ctx.organization_id,
       leadId,
       contactId: input.contact_id ?? null,
@@ -896,13 +896,13 @@ export async function createLeadHandler(
       reason: "Created with no owner: whoever handled the original deal no longer works at this company",
       payload: { fields: ["owner_user_id", "owner_agent_id"], motivo: "dono_da_origem_inativo" },
     });
-    if (!atividade.ok) {
+    if (!activity.ok) {
       await registraFalhaDeAtividade(supabase, {
         organizationId: ctx.organization_id,
         leadId,
         tipo: "lead_edited",
         origem: "leads/_handler.createLeadHandler",
-        erro: atividade.error,
+        erro: activity.error,
         requestId: ctx.requestId,
       });
     }
@@ -958,7 +958,7 @@ export async function updateLeadHandler(
   ctx: HandlerCtx,
   leadId: string,
   input: UpdateLeadInput,
-  opcoes: { manterForaDaLista?: boolean } = {},
+  options: { manterForaDaLista?: boolean } = {},
 ): Promise<Record<string, unknown>> {
   // `*` e nao lista explicita DE PROPOSITO: `camposAlterados` compara o patch
   // contra isto, e uma lista fixa faria todo campo NOVO do patch cair contra
@@ -1004,42 +1004,42 @@ export async function updateLeadHandler(
   // fim do handler, precisa dos mesmos `settings` — o funil que declara a régua
   // é o mesmo que declara os campos. Ler duas vezes seria uma consulta a mais
   // por PATCH, e a segunda leitura poderia ver outra versão do funil.
-  let settingsDaEdicao: unknown;
+  let editSettings: unknown;
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
-    const alterados = camposQueMudaram(
+    const changedFields = camposQueMudaram(
       input.custom_fields,
       (existing as { custom_fields?: unknown }).custom_fields,
     );
-    if (Object.keys(alterados).length > 0) {
-      settingsDaEdicao = await settingsDoFunil(supabase, existing.pipeline_id);
+    if (Object.keys(changedFields).length > 0) {
+      editSettings = await settingsDoFunil(supabase, existing.pipeline_id);
       // ── A OPÇÃO (#3508) — a mesma régua da criação, no MESMO recorte ──────
       //
       // Só o que MUDOU é julgado (ver o bloco acima), e o que casa vira o
       // `value` da opção. O que não casa: 422 aqui, e `manterForaDaLista` na
       // captação. Roda ANTES do padrão porque o padrão tem de julgar o valor que
       // será gravado, não o texto que chegou.
-      const { mudados } = canonizaOpcoesDoFunil(settingsDaEdicao, alterados, ctx, opcoes);
+      const { mudados } = canonizaOpcoesDoFunil(editSettings, changedFields, ctx, options);
       if (Object.keys(mudados).length > 0) {
         input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
       }
-      const recusas = recusasDePadrao(
-        defsDoPadraoDoFunil(settingsDaEdicao, "negocio"),
+      const refusals = recusasDePadrao(
+        defsDoPadraoDoFunil(editSettings, "negocio"),
         // O `value` canônico já aplicado é o que a próxima régua lê.
         camposQueMudaram(input.custom_fields, (existing as { custom_fields?: unknown }).custom_fields),
         testaComPrazo,
       );
-      if (recusas.length > 0) throw erroDePadrao(recusas, ctx.requestId, ctx.idioma);
+      if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
     }
   }
 
   // Reenviar o contato que o lead já tem não é ligar a um contato novo.
   if (input.contact_id && input.contact_id !== existing.contact_id) {
-    await contatoDaOrgOrThrow(supabase, ctx, input.contact_id);
+    await contactFromOrgOrThrow(supabase, ctx, input.contact_id);
   }
   // ...mas o contato EFETIVO (trocado ou mantido) não pode ser pessoal: sem
   // esta linha, marcar depois de abrir o negócio deixava a edição passar pela
   // porta que já estava aberta (spec 21, etapa 12).
-  await recusaPessoalNaEscrita(
+  await refusePersonalWrite(
     supabase,
     ctx,
     (input.contact_id ?? (existing as { contact_id?: string | null }).contact_id) as
@@ -1060,15 +1060,15 @@ export async function updateLeadHandler(
   if (mencionaRecorrencia(input)) {
     // A chave ausente vale o que a linha JÁ tem: o MCP e a REST mandam só o que
     // mudou, e "a duração agora é 24" não pode apagar a mensalidade gravada.
-    const atual = existing as RecorrenciaNoPatch;
-    const valorDe = <K extends keyof RecorrenciaNoPatch>(k: K) =>
-      input[k] !== undefined ? input[k] : atual[k];
+    const current = existing as RecorrenciaNoPatch;
+    const valueOf = <K extends keyof RecorrenciaNoPatch>(k: K) =>
+      input[k] !== undefined ? input[k] : current[k];
     Object.assign(
       patch,
       recorrenciaParaGravar({
-        recurring_value_cents: valorDe("recurring_value_cents"),
-        recurring_period: valorDe("recurring_period"),
-        recurring_months: valorDe("recurring_months"),
+        recurring_value_cents: valueOf("recurring_value_cents"),
+        recurring_period: valueOf("recurring_period"),
+        recurring_months: valueOf("recurring_months"),
       }),
     );
   }
@@ -1131,7 +1131,7 @@ export async function updateLeadHandler(
     ctx.actor,
   ).maybeSingle();
 
-  const recusaNoUpdate = recusaDaGuardaDoBanco(ctx, updErr);
+  const recusaNoUpdate = refuseDatabaseGuard(ctx, updErr);
   if (recusaNoUpdate) throw recusaNoUpdate;
   if (updErr) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, updErr.message);
@@ -1151,17 +1151,17 @@ export async function updateLeadHandler(
   // roda com a chave de serviço (é a única a ter EXECUTE), então o filtro de
   // organização é o argumento `p_org`.
   if (input.custom_fields !== undefined) {
-    const { data: mesclados, error: anotarErr } = await createAdminClient().rpc(
+    const { data: mesclados, error: annotateError } = await createAdminClient().rpc(
       "fn_lead_anotar_campos",
       { p_org: ctx.organization_id, p_lead: leadId, p_campos: input.custom_fields },
     );
-    if (anotarErr) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, anotarErr.message);
+    if (annotateError) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, annotateError.message);
     }
     // A resposta é o que EXISTE no banco, não o que esta requisição mandou: sob
     // concorrência as duas coisas diferem, e é a do banco que vale.
-    const camposMesclados = (mesclados as Record<string, unknown> | null) ?? {};
-    (updated as Record<string, unknown>).custom_fields = camposMesclados;
+    const mergedFields = (mesclados as Record<string, unknown> | null) ?? {};
+    (updated as Record<string, unknown>).custom_fields = mergedFields;
 
     // ── A REVISÃO POR QUILOMETRAGEM (#4376) ────────────────────────────────
     //
@@ -1177,21 +1177,21 @@ export async function updateLeadHandler(
     // `lib/revisao-por-km/conta.ts`; aqui é só a porta, no fuso da organização.
     // Falha aqui NÃO derruba o PATCH: o km já está gravado, e a projeção é
     // consequência — o log diz que ela não saiu.
-    if (settingsDaEdicao !== undefined) {
+    if (editSettings !== undefined) {
       try {
-        const settingsDaLoja =
-          settingsDaEdicao !== null && typeof settingsDaEdicao === "object" && !Array.isArray(settingsDaEdicao)
-            ? (settingsDaEdicao as Record<string, unknown>)
+        const storeSettings =
+          editSettings !== null && typeof editSettings === "object" && !Array.isArray(editSettings)
+            ? (editSettings as Record<string, unknown>)
             : null;
         const armacao = await armarProximaRevisaoNoCard({
-          settings: settingsDaLoja,
+          settings: storeSettings,
           camposAnteriores:
             existing.custom_fields &&
             typeof existing.custom_fields === "object" &&
             !Array.isArray(existing.custom_fields)
               ? (existing.custom_fields as Record<string, unknown>)
               : {},
-          campos: camposMesclados,
+          campos: mergedFields,
           portas: {
             fusoDaOrganizacao: async () => {
               const { data } = await createAdminClient()
@@ -1201,11 +1201,11 @@ export async function updateLeadHandler(
                 .maybeSingle();
               return (data as { timezone?: string | null } | null)?.timezone ?? null;
             },
-            gravarCampos: async (campos) => {
+            gravarCampos: async (fields) => {
               const { data, error } = await createAdminClient().rpc("fn_lead_anotar_campos", {
                 p_org: ctx.organization_id,
                 p_lead: leadId,
-                p_campos: campos,
+                p_campos: fields,
               });
               if (error) return false;
               return data !== null && data !== undefined;
@@ -1220,11 +1220,11 @@ export async function updateLeadHandler(
             detalhe: armacao.detalhe,
           });
         }
-      } catch (erro) {
+      } catch (error) {
         logger.warn("[leads.update] revisão por km falhou", {
           organization_id: ctx.organization_id,
           lead_id: leadId,
-          error: erro instanceof Error ? erro.message : String(erro),
+          error: error instanceof Error ? error.message : String(error),
         });
       }
     }
@@ -1243,15 +1243,15 @@ export async function updateLeadHandler(
   // concorrente gravou: senão a chave do vizinho apareceria como minha.
   // ⛔ `patch` NÃO é tocado: já foi enviado ao banco, e escrever nele depois é
   // confundir "o que pedi" com "o que ficou".
-  const camposDaAuditoria: Record<string, unknown> = { ...patch };
+  const auditFields: Record<string, unknown> = { ...patch };
   if (input.custom_fields !== undefined) {
-    const anteriores =
+    const previousValues =
       existing.custom_fields && typeof existing.custom_fields === "object" && !Array.isArray(existing.custom_fields)
         ? (existing.custom_fields as Record<string, unknown>)
         : {};
-    camposDaAuditoria.custom_fields = { ...anteriores, ...input.custom_fields };
+    auditFields.custom_fields = { ...previousValues, ...input.custom_fields };
   }
-  const fields = camposAlterados(camposDaAuditoria, existing as Record<string, unknown>);
+  const fields = camposAlterados(auditFields, existing as Record<string, unknown>);
 
   // A EDIÇÃO HUMANA ENTRA NA TIMELINE (wave 6). Antes disto, mexer num campo
   // era invisível: a IA deixava rastro e o humano não — meia continuidade
@@ -1265,7 +1265,7 @@ export async function updateLeadHandler(
   // dossie e clicar Salvar geraria "Dados do negocio alterados" com a lista
   // vazia — ruido na timeline exatamente na superficie que promete contar a
   // vida do negocio.
-  const atividadeEdicao = fields.length === 0 ? { ok: true as const } : await emitLeadActivity(supabase, {
+  const editActivity = fields.length === 0 ? { ok: true as const } : await emitLeadActivity(supabase, {
     organizationId: existing.organization_id,
     leadId,
     contactId: (updated as { contact_id?: string | null }).contact_id ?? null,
@@ -1301,7 +1301,7 @@ export async function updateLeadHandler(
     reason: `Alterou ${listaLegivel(fields)}`,
     payload: { fields },
   });
-  if (!atividadeEdicao.ok) {
+  if (!editActivity.ok) {
     // Rastro de mutação já ocorrida: falha BAIXO, mas contada (ver
     // lib/leads/activity-write-failure.ts).
     await registraFalhaDeAtividade(supabase, {
@@ -1309,7 +1309,7 @@ export async function updateLeadHandler(
       leadId,
       tipo: "lead_edited",
       origem: "leads/_handler.updateLeadHandler",
-      erro: atividadeEdicao.error,
+      erro: editActivity.error,
       requestId: ctx.requestId,
     });
   }
@@ -1373,8 +1373,8 @@ export async function updateLeadHandler(
   // por que é branca (audit append-only que a cascata da LGPD não reescreve).
   // Título, descrição, tags e `custom_fields` ficam de fora por construção —
   // `fields`, com os NOMES, continua dizendo que eles mudaram.
-  const valores = valoresAntesDepois(
-    camposDaAuditoria,
+  const values = valoresAntesDepois(
+    auditFields,
     existing as Record<string, unknown>,
     fields,
   );
@@ -1390,7 +1390,7 @@ export async function updateLeadHandler(
       ...a.metadataActor,
       fields,
       // Omitido quando vazio: editar SÓ texto grava a mesma linha de antes.
-      ...(Object.keys(valores).length > 0 ? { valores } : {}),
+      ...(Object.keys(values).length > 0 ? { valores: values } : {}),
     },
   });
 
@@ -1450,7 +1450,7 @@ export async function moveLeadHandler(
     );
   }
   // Mover negócio de pessoal é escrita para fora da operação (spec 21, etapa 12).
-  await recusaPessoalNaEscrita(
+  await refusePersonalWrite(
     supabase,
     ctx,
     (lead as { contact_id?: string | null }).contact_id,
@@ -1525,20 +1525,20 @@ export async function moveLeadHandler(
     // é reordenação sem alvo — não há "chegada" a homenagear, e mandá-lo ao
     // topo transformaria um reordenar em "pular para o começo". Continua no
     // fim, como era.
-    const mesmaEtapaJa = stage.id === lead.stage_id;
+    const alreadySameStage = stage.id === lead.stage_id;
     const { data: ponta } = await supabase
       .from("crm_leads")
       .select("position_in_stage")
       .eq("stage_id", input.to_stage_id)
-      .order("position_in_stage", { ascending: mesmaEtapaJa ? false : true })
+      .order("position_in_stage", { ascending: alreadySameStage ? false : true })
       .limit(1)
       .maybeSingle();
-    const valorDaPonta = ponta?.position_in_stage == null ? null : Number(ponta.position_in_stage);
-    position = mesmaEtapaJa
-      ? valorDaPonta == null
+    const edgeValue = ponta?.position_in_stage == null ? null : Number(ponta.position_in_stage);
+    position = alreadySameStage
+      ? edgeValue == null
         ? 1000
-        : valorDaPonta + 1000
-      : posicaoDeEntradaNaEtapa(valorDaPonta);
+        : edgeValue + 1000
+      : posicaoDeEntradaNaEtapa(edgeValue);
   }
 
   // ── A MESMA ETAPA É REORDENAÇÃO, NÃO ENTRADA ────────────────────────────────
@@ -1553,7 +1553,7 @@ export async function moveLeadHandler(
   //
   // Fora da régua, e não dentro dela: `campos-exigidos.ts` segue sem saber o que
   // é "mesma etapa" — quem sabe é quem lê a etapa atual ao lado do destino.
-  const mesmaEtapa = stage.id === lead.stage_id;
+  const sameStage = stage.id === lead.stage_id;
 
   // ── OS CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────────────
   //
@@ -1562,7 +1562,7 @@ export async function moveLeadHandler(
   // arrasto, decidida pela MESMA função: o que falta vira 422 com
   // `details.faltando`, e a tool do MCP devolve a frase ao modelo — que pergunta
   // ao cliente ou passa para o humano, em vez de mover calado.
-  const vereditoDeCampos = mesmaEtapa
+  const fieldVerdict = sameStage
     ? { faltando: [] }
     : validaCamposExigidos({
         lead: lead as Record<string, unknown>,
@@ -1574,24 +1574,24 @@ export async function moveLeadHandler(
         },
         motivoDeGanho: input.won_reason ?? null,
       });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, ctx.idioma);
+  if (fieldVerdict.faltando.length > 0) {
+    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, ctx.idioma);
     throw new ApiError(
       422,
       recusa.codigo,
-      { faltando: vereditoDeCampos.faltando },
+      { faltando: fieldVerdict.faltando },
       ctx.requestId,
       recusa.mensagem,
     );
   }
   if (stage.is_won) {
-    const recusaGanho = recusaDeMotivoDoGanho({
+    const winRefusal = recusaDeMotivoDoGanho({
       motivo: input.won_reason,
       settingsDoFunil: settings,
       idioma: ctx.idioma,
     });
-    if (recusaGanho) {
-      throw new ApiError(422, recusaGanho.codigo, undefined, ctx.requestId, recusaGanho.mensagem);
+    if (winRefusal) {
+      throw new ApiError(422, winRefusal.codigo, undefined, ctx.requestId, winRefusal.mensagem);
     }
   }
 
@@ -1600,14 +1600,14 @@ export async function moveLeadHandler(
   // Este handler é o escritor de etapa de TODOS os clientes que não são o board
   // (MCP `crm_move_lead_stage`, ações de automação), e a regra é a mesma do
   // arrasto: etapa de perda exige motivo, e o motivo sai na mesma escrita.
-  const veredito = decideMotivoDaPerda({
+  const verdict = decideMotivoDaPerda({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
     motivoAtual: (lead as { lost_reason?: string | null }).lost_reason ?? null,
     idioma: ctx.idioma,
   });
-  if (!veredito.ok) {
-    throw new ApiError(422, veredito.codigo, undefined, ctx.requestId, veredito.mensagem);
+  if (!verdict.ok) {
+    throw new ApiError(422, verdict.codigo, undefined, ctx.requestId, verdict.mensagem);
   }
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, lead.contact_id);
@@ -1622,7 +1622,7 @@ export async function moveLeadHandler(
         stage_id: input.to_stage_id,
         position_in_stage: position,
         updated_at: nowIso,
-        ...veredito.patch,
+        ...verdict.patch,
         ...(stage.is_won && input.won_reason?.trim()
           ? { won_reason: input.won_reason.trim() }
           : {}),
@@ -1683,50 +1683,50 @@ export async function moveLeadHandler(
   // O card já moveu. Um financeiro que não nasceu vira log e um molde que
   // alguém cria à mão; derrubar o fecho do negócio por causa dele seria pior.
   // Não é silêncio: cada desfecho de erro sai no `console.error` com o request.
-  if (!mesmaEtapa && (stage.is_won || stage.is_lost)) {
-    const financeiro = createAdminClient();
+  if (!sameStage && (stage.is_won || stage.is_lost)) {
+    const finance = createAdminClient();
     try {
       if (stage.is_won) {
-        const valorRecorrente =
+        const recurringValue =
           (lead as { recurring_value_cents?: number | string | null }).recurring_value_cents ?? null;
         // Sem valor declarado não há receita mensal: nem chega ao banco (o
         // caminho comum é o ganho de valor único).
-        if (valorRecorrente !== null) {
-          const desfecho = await recorrenciaDoNegocio(financeiro, {
+        if (recurringValue !== null) {
+          const outcome = await recorrenciaDoNegocio(finance, {
             organizationId: lead.organization_id,
             leadId,
             pipelineId: lead.pipeline_id,
-            valorCents: valorRecorrente,
+            valorCents: recurringValue,
             criadoEm: (lead as { created_at?: string | null }).created_at ?? null,
             meses: (lead as { recurring_months?: number | null }).recurring_months ?? null,
             userId: ctx.actor.type === "user" ? ctx.actor.id : null,
           });
-          if (desfecho.estado === "falhou") {
+          if (outcome.estado === "falhou") {
             console.error("[lead.move] recorrência do negócio falhou", {
               request_id: ctx.requestId,
               lead_id: leadId,
-              erro: desfecho.erro,
+              erro: outcome.erro,
             });
           }
         }
       } else {
-        const desfecho = await desativaRecorrenciaDoNegocio(financeiro, {
+        const outcome = await desativaRecorrenciaDoNegocio(finance, {
           organizationId: lead.organization_id,
           leadId,
         });
-        if (desfecho.estado === "falhou") {
+        if (outcome.estado === "falhou") {
           console.error("[lead.move] desativação da recorrência falhou", {
             request_id: ctx.requestId,
             lead_id: leadId,
-            erro: desfecho.erro,
+            erro: outcome.erro,
           });
         }
       }
-    } catch (erro) {
+    } catch (error) {
       console.error("[lead.move] financeiro do fecho lançou", {
         request_id: ctx.requestId,
         lead_id: leadId,
-        erro: erro instanceof Error ? erro.message : String(erro),
+        erro: error instanceof Error ? error.message : String(error),
       });
     }
   }
@@ -1766,7 +1766,7 @@ export async function moveLeadHandler(
     .eq("id", lead.stage_id)
     .maybeSingle();
 
-  const atividade = await emitLeadActivity(supabase, {
+  const activity = await emitLeadActivity(supabase, {
     organizationId: lead.organization_id,
     leadId,
     contactId: (lead as { contact_id: string | null }).contact_id,
@@ -1792,7 +1792,7 @@ export async function moveLeadHandler(
   // Só para ator HUMANO: a IA reorganizando o próprio trabalho não é correção.
   if (ctx.actor.type === "user") {
     try {
-      const { data: historico } = await supabase
+      const { data: history } = await supabase
         .from("crm_lead_activities")
         .select("actor_kind, actor_agent_id, payload, performed_at")
         .eq("organization_id", lead.organization_id)
@@ -1801,7 +1801,7 @@ export async function moveLeadHandler(
         .order("performed_at", { ascending: false })
         .limit(5);
 
-      const anteriores = ((historico ?? []) as Array<{
+      const previousValues = ((history ?? []) as Array<{
         actor_kind: string | null;
         actor_agent_id: string | null;
         payload: { from_stage_id?: string; to_stage_id?: string } | null;
@@ -1818,13 +1818,13 @@ export async function moveLeadHandler(
           agentId: h.actor_agent_id,
         }));
 
-      const veredito = ehCorrecaoDeMovimentoDaIa({
-        anteriores,
+      const verdict = ehCorrecaoDeMovimentoDaIa({
+        anteriores: previousValues,
         deEtapa: lead.stage_id,
         paraEtapa: input.to_stage_id,
       });
 
-      if (veredito.ehCorrecao) {
+      if (verdict.ehCorrecao) {
         await emitLeadActivity(supabase, {
           organizationId: lead.organization_id,
           leadId,
@@ -1834,16 +1834,16 @@ export async function moveLeadHandler(
           sourceId: leadId,
           actor: ctx.actor,
           reason:
-            veredito.tipo === "devolucao"
+            verdict.tipo === "devolucao"
               ? "A person moved the deal back to where it was before the assistant"
               : "A person moved the deal to a different stage than the one the assistant chose",
           payload: {
-            tipo: veredito.tipo,
+            tipo: verdict.tipo,
             // A etapa da IA é o dado do agregado: é ela que aparece em "o
             // assistente está mandando gente para X cedo demais".
-            etapa_da_ia: veredito.etapaDaIa,
-            etapa_do_humano: veredito.etapaDoHumano,
-            agent_id: veredito.agentId,
+            etapa_da_ia: verdict.etapaDaIa,
+            etapa_do_humano: verdict.etapaDoHumano,
+            agent_id: verdict.agentId,
             pipeline_id: lead.pipeline_id,
           },
         });
@@ -1854,7 +1854,7 @@ export async function moveLeadHandler(
     }
   }
 
-  if (!atividade.ok) {
+  if (!activity.ok) {
     // Falha BAIXO: o card já moveu e bloquear deixaria o negócio refém da
     // timeline. Mas falhar baixo é escolher não bloquear, não escolher não
     // contar — o rastro perdido vira evento e alerta.
@@ -1863,7 +1863,7 @@ export async function moveLeadHandler(
       leadId,
       tipo: "stage_changed",
       origem: "leads/_handler.moveLeadHandler",
-      erro: atividade.error,
+      erro: activity.error,
       requestId: ctx.requestId,
     });
   }
@@ -1978,7 +1978,7 @@ export async function retomarLeadHandler(
   };
   // Retomar para pessoal abriria um negócio novo para fora da operação: a
   // retomada é escrita e recusa como as outras (spec 21, etapa 12).
-  await recusaPessoalNaEscrita(supabase, ctx, origemTipada.contact_id);
+  await refusePersonalWrite(supabase, ctx, origemTipada.contact_id);
   if (origemTipada.status === "open") {
     throw new ApiError(
       422,
@@ -2009,22 +2009,22 @@ export async function retomarLeadHandler(
   }
   if (jaRetomado) return ocultarProvaMetaNaResposta(jaRetomado as Record<string, unknown>);
 
-  const { data: funil, error: funilErr } = await supabase
+  const { data: pipeline, error: pipelineError } = await supabase
     .from("crm_pipelines")
     .select("settings")
     .eq("id", origemTipada.pipeline_id)
     .maybeSingle();
-  if (funilErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, funilErr.message);
+  if (pipelineError) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, pipelineError.message);
   }
-  const settings = (funil as { settings?: unknown } | null)?.settings;
+  const settings = (pipeline as { settings?: unknown } | null)?.settings;
 
   // A etapa da nova tentativa: a que o chamador pediu (se veio) ou a primeira
   // aberta do funil. Recusa junta para os dois casos em que ela não serve —
   // etapa de OUTRO funil, de fechamento ou arquivada — porque a ação é a mesma
   // (escolher outra), e `stage_pipeline_mismatch` é o código que o clone já
   // devolve para o mesmo "não está disponível".
-  let etapa: { id: string; is_won: boolean; is_lost: boolean; is_archived: boolean };
+  let stage: { id: string; is_won: boolean; is_lost: boolean; is_archived: boolean };
   if (input.stage_id) {
     const { data, error } = await supabase
       .from("crm_stages")
@@ -2050,7 +2050,7 @@ export async function retomarLeadHandler(
         traduzir(RECUSA_RETOMADA_ETAPA_INDISPONIVEL, idioma),
       );
     }
-    etapa = data;
+    stage = data;
   } else {
     const { data, error } = await supabase
       .from("crm_stages")
@@ -2062,8 +2062,8 @@ export async function retomarLeadHandler(
     if (error) {
       throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
     }
-    const aberta = (data ?? []).find((e) => !e.is_won && !e.is_lost);
-    if (!aberta) {
+    const openStage = (data ?? []).find((e) => !e.is_won && !e.is_lost);
+    if (!openStage) {
       throw new ApiError(
         422,
         "pipeline_without_initial_stage",
@@ -2072,11 +2072,11 @@ export async function retomarLeadHandler(
         traduzir(RECUSA_RETOMADA_SEM_ETAPA, idioma),
       );
     }
-    etapa = aberta;
+    stage = openStage;
   }
 
-  const campos = camposCopiadosNaRetomada(settings);
-  const copia = (campo: string): boolean => (campos as readonly string[]).includes(campo);
+  const fields = camposCopiadosNaRetomada(settings);
+  const copy = (field: string): boolean => (fields as readonly string[]).includes(field);
 
   const payload: CreateLeadInput & {
     custom_fields?: Record<string, unknown>;
@@ -2086,15 +2086,15 @@ export async function retomarLeadHandler(
     dono_herdado?: boolean;
   } = {
     pipeline_id: origemTipada.pipeline_id,
-    stage_id: etapa.id,
+    stage_id: stage.id,
     // O título é o da origem: ele nasce do resolvedor das telas e é o que o
     // operador reconhece no quadro — "Lead da automação" aqui seria um card
     // novo sem nome.
     title: origemTipada.title,
     contact_id: origemTipada.contact_id ?? null,
     source: "retomada",
-    tags: copia("tags") ? origemTipada.tags ?? [] : [],
-    custom_fields: copia("custom_fields") ? origemTipada.custom_fields ?? {} : {},
+    tags: copy("tags") ? origemTipada.tags ?? [] : [],
+    custom_fields: copy("custom_fields") ? origemTipada.custom_fields ?? {} : {},
     custom_fields_da_origem: origemTipada.custom_fields ?? {},
     retomado_de_lead_id: origemTipada.id,
     // O ponteiro da coluna é a cadeia; este registro guarda TAMBÉM o desfecho
@@ -2106,32 +2106,32 @@ export async function retomarLeadHandler(
         lost_reason: origemTipada.lost_reason ?? null,
       },
     },
-    ...(copia("description") ? { description: origemTipada.description ?? null } : {}),
-    ...(copia("value_cents") ? { value_cents: origemTipada.value_cents ?? null } : {}),
+    ...(copy("description") ? { description: origemTipada.description ?? null } : {}),
+    ...(copy("value_cents") ? { value_cents: origemTipada.value_cents ?? null } : {}),
     // O RECORRENTE acompanha o valor único quando a retomada copia valores
     // (fatia 1 da #3602): reabrir o negócio só com o setup entregaria um
     // contrato pela metade, e a mensalidade sumiria sem erro nenhum.
-    ...(copia("value_cents") && origemTipada.recurring_value_cents != null
+    ...(copy("value_cents") && origemTipada.recurring_value_cents != null
       ? {
           recurring_value_cents: origemTipada.recurring_value_cents,
           recurring_period: origemTipada.recurring_period ?? "monthly",
           recurring_months: origemTipada.recurring_months ?? null,
         }
       : {}),
-    ...(copia("currency") && origemTipada.currency ? { currency: origemTipada.currency } : {}),
-    ...(copia("expected_close_date")
+    ...(copy("currency") && origemTipada.currency ? { currency: origemTipada.currency } : {}),
+    ...(copy("expected_close_date")
       ? { expected_close_date: origemTipada.expected_close_date ?? null }
       : {}),
-    ...(copia("owner_user_id") && origemTipada.owner_user_id
+    ...(copy("owner_user_id") && origemTipada.owner_user_id
       ? { owner_user_id: origemTipada.owner_user_id }
       : {}),
-    ...(copia("owner_agent_id") && origemTipada.owner_agent_id
+    ...(copy("owner_agent_id") && origemTipada.owner_agent_id
       ? { owner_agent_id: origemTipada.owner_agent_id }
       : {}),
     // Dono copiado é HERDADO, como no clone: se ele saiu da empresa, a retomada
     // nasce sem dono em vez de virar 422.
-    ...((copia("owner_user_id") && origemTipada.owner_user_id) ||
-    (copia("owner_agent_id") && origemTipada.owner_agent_id)
+    ...((copy("owner_user_id") && origemTipada.owner_user_id) ||
+    (copy("owner_agent_id") && origemTipada.owner_agent_id)
       ? { dono_herdado: true }
       : {}),
   };
@@ -2147,19 +2147,19 @@ export async function retomarLeadHandler(
   // documento e o caminho do `createLeadHandler` (que pula o arquivo, #3433)
   // nunca era alcançado. A cobrança volta no próximo move, no lote ou no
   // fechamento, onde `camposComAnexo` é lido de verdade.
-  const vereditoDeCampos = validaCamposExigidos({
+  const fieldVerdict = validaCamposExigidos({
     lead: { custom_fields: payload.custom_fields ?? {} },
     settingsDoFunil: settings,
-    destino: { stageId: etapa.id, desfecho: null },
+    destino: { stageId: stage.id, desfecho: null },
     motivoDeGanho: null,
     semAnexosAinda: true,
   });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, idioma);
+  if (fieldVerdict.faltando.length > 0) {
+    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, idioma);
     throw new ApiError(
       422,
       recusa.codigo,
-      { faltando: vereditoDeCampos.faltando },
+      { faltando: fieldVerdict.faltando },
       ctx.requestId,
       recusa.mensagem,
     );
