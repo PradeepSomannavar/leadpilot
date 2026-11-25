@@ -1,6 +1,6 @@
 /**
- * Cron diário: propostas ENVIADAS cujo valid_until passou sem decisão viram
- * VENCIDAS e abrem aviso na Central.
+ * Daily cron: SENT proposals whose valid_until passed without a decision become
+ * EXPIRED and open a notice in Central.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -64,7 +64,7 @@ async function rodarVencimento(
       .update({ status: "vencida" })
       .eq("organization_id", p.organization_id)
       .eq("id", p.id)
-      .eq("status", "enviada"); // claim atomico — se ja decidiram entre o select e aqui, nao sobrescreve
+      .eq("status", "enviada"); // atomic claim — if they already decided between the select and here, it doesn't overwrite
     if (updErr) {
       logger.error("[proposal-expiry] update falhou", { error: updErr.message, proposal_id: p.id, requestId });
       continue;
@@ -77,7 +77,7 @@ async function rodarVencimento(
       reason: "Proposal expired without a decision from the customer",
     });
 
-    // Dedupe: não abre um segundo aviso se já existe um aberto para esta proposta.
+    // Dedupe: it doesn't open a second notice if one is already open for this proposal.
     const { data: existente } = await admin
       .from("agent_inbox_items")
       .select("id")
@@ -120,8 +120,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to expire proposals.", 500, { requestId });
   }
 
-  // Rodada que nao venceu nada NAO e mutacao e nao audita (CLAUDE.md, mesmo
-  // criterio de recover-stuck-messages) — a que venceu, audita.
+  // A run that expired nothing is NOT a mutation and doesn't audit (CLAUDE.md, same
+  // criterion as recover-stuck-messages) — the one that expired something does audit.
   if (result.vencidas > 0) {
     void audit({
       action: "proposal.expired_batch", organizationId: null, bypassedRls: true,

@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/cron/campaign-worker — uma rodada de campanha. */
+/** GET/POST /api/v1/cron/campaign-worker — one campaign run. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const r",
   "if (r.enviadas > 0 || r.pulados > 0 || r.concluidas > 0 || r.promovidas > 0)",
@@ -27,8 +27,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): instalação sem campanha em `running`/`scheduled` não
-  // tem o que esta rodada faça.
+  // THE IDLE FLOOR (#3731): an installation with no campaign in `running`/`scheduled` has
+  // nothing for this run to do.
   if (await recursoOcioso("campanhas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const r = await rodarUmaRodadaDeCampanha(createAdminClient());

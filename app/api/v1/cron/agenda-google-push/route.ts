@@ -9,7 +9,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const db",
   "const {data, error}",
@@ -28,8 +28,8 @@ async function executar(req: NextRequest) {
       { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
-  // O PISO OCIOSO (#3731): sem compromisso que `googlePushCandidates` pegaria
-  // (o mesmo `or`, sem filtro de status da conexão — a rota também não tem), a …
+  // THE IDLE FLOOR (#3731): with no appointment that `googlePushCandidates` would pick up
+  // (the same `or`, with no connection status filter — the route doesn't have one either), the …
   if (await recursoOcioso("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
   const { data, error } = await googlePushCandidates(db);

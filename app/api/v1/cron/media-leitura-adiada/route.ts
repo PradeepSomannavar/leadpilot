@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/media-leitura-adiada — a descrição volta para a foto
- * adiada quando a empresa ganha quem a leia.
+  * GET/POST /api/v1/cron/media-leitura-adiada — the description goes back to the deferred
+  * photo when the company gains someone to read it.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -43,7 +43,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const porOrganizacao: Record<string, number> = {};
   let reabertas = 0;
   for (const organizationId of organizacoes) {
-    // Uma empresa que falha não segura as outras: a rodada seguinte tenta de novo.
+    // A company that fails doesn't hold up the others: the next run tries again.
     try {
       if (travaLigada && !(await haLeitorDaDescricao(pool, organizationId))) continue;
       const n = await reabrirLeituraAdiada(pool, organizationId, {
@@ -63,7 +63,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não reabriu nada não é mutação e não ocupa linha de auditoria.
+  // A run that reopened nothing isn't a mutation and doesn't take an audit line.
   if (reabertas > 0) {
     void audit({
       action: "media.deferred_reading_run",
