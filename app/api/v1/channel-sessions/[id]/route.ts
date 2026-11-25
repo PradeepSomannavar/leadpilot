@@ -122,9 +122,9 @@ export async function GET(
 
   const user = await loadAuthUser();
   if (!user) return fail("unauthenticated", "Auth required.", 401, { requestId });
-  const ativa = await orgAtivaDaApi(user, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const active = await orgAtivaDaApi(user, requestId);
+  if (!active.ok) return active.response;
+  const activeOrg = active.org;
   if (!activeOrg) return fail("forbidden_tenant", "No active organization.", 403, { requestId });
 
   const supabase = await createClient();
@@ -140,25 +140,25 @@ export async function GET(
     req.nextUrl.searchParams.get("impact") === "1"
       ? await loadDeletionImpact(activeOrg.orgId, id)
       : null;
-  const comImpacto = <T extends object>(corpo: T): T & { deletion_impact?: ChannelDeletionImpact } =>
-    impact ? { ...corpo, deletion_impact: impact } : corpo;
+  const withImpact = <T extends object>(body: T): T & { deletion_impact?: ChannelDeletionImpact } =>
+    impact ? { ...body, deletion_impact: impact } : body;
 
-  if (user.support?.access_mode === "support_readonly") return ok(comImpacto({ ...session, waha_configured: false }), { requestId });
+  if (user.support?.access_mode === "support_readonly") return ok(withImpact({ ...session, waha_configured: false }), { requestId });
   const waha = getWahaClient();
   // Canal oficial não tem sessão no transporte para consultar — `waha_session_name`
   // é NULL nele por CHECK, e perguntar assim mesmo pediria `/api/sessions/null`.
-  const nomeSessao =
+  const sessionName =
     session.provider === CHANNEL_PROVIDER_WAHA ? session.waha_session_name : null;
-  if (!waha || !nomeSessao) {
+  if (!waha || !sessionName) {
     // Nada a checar ao vivo (transporte fora do ar, ou canal que não vive nele):
     // devolve o que está no DB, sinalizando que o estado não foi confirmado agora.
-    return ok(comImpacto({ ...session, waha_configured: false }), { requestId });
+    return ok(withImpact({ ...session, waha_configured: false }), { requestId });
   }
 
   let liveStatus = session.status as string;
   let phoneNumber = session.phone_number as string | null;
   try {
-    const remote = await waha.getVerifiedSession(nomeSessao);
+    const remote = await waha.getVerifiedSession(sessionName);
     liveStatus = remote?.status ?? "STOPPED";
     // O número vem do JID (`<phone>@c.us`), e a regra de quando ele VALE mora
     // em `numeroObservadoDaSessao` — inclusive por que não basta gravar sempre. …
@@ -180,15 +180,15 @@ export async function GET(
   }
   if (phoneNumber && phoneNumber !== session.phone_number) patch.phone_number = phoneNumber;
 
-  const gravar = (corpo: Record<string, unknown>) =>
+  const save = (body: Record<string, unknown>) =>
     supabase
       .from("channel_sessions")
-      .update(corpo)
+      .update(body)
       .eq("organization_id", activeOrg.orgId)
       .eq("id", id);
 
   let phoneConflict = false;
-  const { error: syncErr } = await gravar(patch);
+  const { error: syncErr } = await save(patch);
   if (syncErr) {
     // 23505 aqui só pode ser a trava de número único (0106): ESTE número já está
     // ligado em OUTRO canal ativo da org.
@@ -197,13 +197,13 @@ export async function GET(
     }
     phoneConflict = true;
     phoneNumber = session.phone_number as string | null;
-    const { phone_number: _descartado, ...semTelefone } = patch;
-    const { error: retryErr } = await gravar(semTelefone);
+    const { phone_number: _descartado, semTelefone: withoutPhone } = patch;
+    const { error: retryErr } = await save(withoutPhone);
     if (retryErr) return fail("internal_error", retryErr.message, 500, { requestId });
   }
 
   return ok(
-    comImpacto({
+    withImpact({
       id: session.id,
       waha_session_name: session.waha_session_name,
       display_name: session.display_name,
@@ -235,7 +235,7 @@ export async function DELETE(
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
   if (await mfaEmDivida()) return fail("mfa_required", "Confirm two-step verification.", 403, { requestId });
 
@@ -251,7 +251,7 @@ export async function DELETE(
   if (!session) return fail("not_found", t("Channel not found."), 404, { requestId });
 
   const impact = await loadDeletionImpact(activeOrg.orgId, id);
-  const arquivar = impact.outcome === "archive";
+  const archive = impact.outcome === "archive";
 
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = {
@@ -268,8 +268,8 @@ export async function DELETE(
    * Fica declarado fora dos ramos pelo mesmo motivo:
    */
   let socialWebhook: "apagada" | "sem_integracao" | "falhou" | "nao_social" = "nao_social";
-  let parceiro: "desfeito" | "nada_a_desfazer" | "sem_credencial" | "falhou" | "nao_parceiro" = "nao_parceiro";
-  let robo: "desfeito" | "sem_credencial" | "falhou" | "nao_robo" = "nao_robo";
+  let partner: "desfeito" | "nada_a_desfazer" | "sem_credencial" | "falhou" | "nao_parceiro" = "nao_parceiro";
+  let bot: "desfeito" | "sem_credencial" | "falhou" | "nao_robo" = "nao_robo";
 
   if (session.provider === CHANNEL_PROVIDER_WAHA) {
     const waha = getWahaClient();
@@ -313,9 +313,9 @@ export async function DELETE(
     // O robô de mensagens (#3486): o webhook dele aponta para esta instalação.
     // Apaga lá ANTES do patch, que gira o token do caminho;
     try {
-      robo = await desligarRoboNoFornecedor(createAdminClient(), activeOrg.orgId, id);
+      bot = await desligarRoboNoFornecedor(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
-      robo = "falhou";
+      bot = "falhou";
       logger.warn("Falha ao apagar o webhook do robô no fornecedor", {
         requestId,
         channel_session_id: id,
@@ -328,9 +328,9 @@ export async function DELETE(
     // A conexão por um clique pôs o perfil da organização no webhook ÚNICO da
     // instalação e conectou o número na conta DELA;
     try {
-      parceiro = await desfazerNoProvedor(createAdminClient(), activeOrg.orgId, id);
+      partner = await desfazerNoProvedor(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
-      parceiro = "falhou";
+      partner = "falhou";
       logger.warn("Falha ao desfazer a conexão no provedor parceiro", {
         requestId,
         channel_session_id: id,
@@ -369,11 +369,11 @@ export async function DELETE(
             },
           );
         } else {
-          const desfecho = await desfazerWebhookDoNumero({
+          const outcome = await desfazerWebhookDoNumero({
             phoneNumberId: session.meta_phone_number_id,
             token,
           });
-          if (desfecho.ok) {
+          if (outcome.ok) {
             webhookOverride = "desfeito";
           } else {
             webhookOverride = "falhou";
@@ -382,8 +382,8 @@ export async function DELETE(
               channel_session_id: id,
               organization_id: activeOrg.orgId,
               phone_number_id: session.meta_phone_number_id,
-              etapa: desfecho.etapa,
-              motivo: desfecho.motivo,
+              etapa: outcome.etapa,
+              motivo: outcome.motivo,
             });
           }
         }
@@ -406,37 +406,37 @@ export async function DELETE(
 
   // A linha da conexão pela instalação só é arquivada ou apagada pelo service
   // role (gatilho da migration 9093):
-  const escritor =
+  const writer =
     session.zernio_credencial_da_instalacao === true || "meta_token_encrypted" in patch
       ? createAdminClient()
       : supabase;
-  if (arquivar) {
-    const { error: archErr } = await escritor
+  if (archive) {
+    const { error: archErr } = await writer
       .from("channel_sessions")
       .update(patch)
       .eq("organization_id", activeOrg.orgId)
       .eq("id", id);
     if (archErr) return fail("internal_error", archErr.message, 500, { requestId });
   } else {
-    const { error: delErr } = await escritor
+    const { error: deleteError } = await writer
       .from("channel_sessions")
       .delete()
       .eq("organization_id", activeOrg.orgId)
       .eq("id", id);
-    if (delErr) return fail("internal_error", delErr.message, 500, { requestId });
+    if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });
   }
 
   // Arquivar/excluir tira o ÚNICO emissor que existia: a sessão que manda
   // `session.status` para `sincronizarSaudeDaConexao` — e, no arquivamento, a …
-  let avisosFechados: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
+  let closedAlerts: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
-    avisosFechados = await resolverSaudeDaConexaoRemovida(createAdminClient(), {
+    closedAlerts = await resolverSaudeDaConexaoRemovida(createAdminClient(), {
       id,
       organization_id: activeOrg.orgId,
       status: "STOPPED",
     });
   } catch (err) {
-    avisosFechados = "falhou";
+    closedAlerts = "falhou";
     logger.warn("Falha ao fechar os avisos de saúde da conexão removida", {
       requestId,
       channel_session_id: id,
@@ -453,7 +453,7 @@ export async function DELETE(
   );
 
   void audit({
-    action: arquivar ? "channel.archived" : "channel.deleted",
+    action: archive ? "channel.archived" : "channel.deleted",
     actorUserId: user.id,
     organizationId: activeOrg.orgId,
     resourceType: "channel_session",
@@ -463,15 +463,15 @@ export async function DELETE(
       waha_session_name: session.waha_session_name,
       phone_number: session.phone_number,
       provider: session.provider,
-      avisos_fechados: avisosFechados,
+      avisos_fechados: closedAlerts,
       webhook_override: webhookOverride,
       social_webhook: socialWebhook,
-      parceiro,
-      robo,
+      parceiro: partner,
+      robo: bot,
       ...impact.history,
       ...impact.configuration,
     },
   });
 
-  return ok({ id, archived: arquivar, impact }, { requestId });
+  return ok({ id, archived: archive, impact }, { requestId });
 }
