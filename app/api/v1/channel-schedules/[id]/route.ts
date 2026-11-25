@@ -1,4 +1,4 @@
-/** Editar e cancelar uma janela de manutenção (#2388). */
+/** Edit and cancel a maintenance window (#2388). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -14,7 +14,7 @@ import { validarJanela } from "../route";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
-/** O que o operador PODE mudar numa janela agendada: os dois horários. */
+/** What an operator CAN change in a scheduled window: the two timestamps. */
 const editarSchema = z
   .object({
     starts_at: z.string().min(1),
@@ -22,7 +22,7 @@ const editarSchema = z
   })
   .strict();
 
-/** Editar uma janela que AINDA NÃO começou (#2388). */
+/** Edit a window that HAS NOT started yet (#2388). */
 export async function PATCH(req: NextRequest, { params }: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -47,23 +47,23 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     );
   }
 
-  const inicio = new Date(parsed.data.starts_at);
-  const fim = new Date(parsed.data.ends_at);
-  const recusa = validarJanela(inicio, fim);
+  const startAt = new Date(parsed.data.starts_at);
+  const endAt = new Date(parsed.data.ends_at);
+  const recusa = validarJanela(startAt, endAt);
   if (recusa) return fail("validation_failed", recusa, 422, { requestId });
 
   const db = createAdminClient();
-  const { data: atual, error } = await db
+  const { data: current, error } = await db
     .from("channel_schedules")
     .select("id, status")
     .eq("organization_id", auth.org.orgId)
     .eq("id", id)
     .maybeSingle();
   if (error) return fail("internal_error", "Couldn't load the window.", 500, { requestId });
-  if (!atual) return fail("not_found", "Window not found.", 404, { requestId });
+  if (!current) return fail("not_found", "Window not found.", 404, { requestId });
 
-  const statusAtual = (atual as { status: string }).status;
-  if (statusAtual !== "scheduled") {
+  const currentStatus = (current as { status: string }).status;
+  if (currentStatus !== "scheduled") {
     return fail(
       "conflict",
       "You can only edit a window that hasn't started yet — a window in progress has already paused connections, and a finished one is in the past.",
@@ -72,23 +72,23 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     );
   }
 
-  // O filtro de status é a trava: uma corrida com o próprio cron (que virou a
-  // janela para `running` no minuto em que ela abriu) perde o claim e recebe …
-  const { data, error: erroUpdate } = await db
+  // The status filter is the guard: a race with the cron (which changed the
+  // window to `running` at its start minute) loses the claim and receives …
+  const { data, error: updateError } = await db
     .from("channel_schedules")
     .update({
-      starts_at: inicio.toISOString(),
-      ends_at: fim.toISOString(),
+      starts_at: startAt.toISOString(),
+      ends_at: endAt.toISOString(),
       updated_at: new Date().toISOString(),
     })
     .eq("organization_id", auth.org.orgId)
     .eq("id", id)
     .eq("status", "scheduled")
     .select("id, starts_at, ends_at, status");
-  if (erroUpdate) return fail("internal_error", "Couldn't save the window.", 500, { requestId });
+  if (updateError) return fail("internal_error", "Couldn't save the window.", 500, { requestId });
 
-  const mudou = ((data ?? []) as Array<{ id: string }>).length > 0;
-  if (!mudou) {
+  const changed = ((data ?? []) as Array<{ id: string }>).length > 0;
+  if (!changed) {
     return fail(
       "conflict",
       "The window changed status while you were editing — reload to see the current status.",
@@ -104,10 +104,10 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     resourceType: "channel_schedule",
     resourceId: id,
     requestId,
-    metadata: { starts_at: inicio.toISOString(), ends_at: fim.toISOString() },
+    metadata: { starts_at: startAt.toISOString(), ends_at: endAt.toISOString() },
   });
 
-  return ok({ id, starts_at: inicio.toISOString(), ends_at: fim.toISOString(), mudou: true }, { requestId });
+  return ok({ id, starts_at: startAt.toISOString(), ends_at: endAt.toISOString(), mudou: true }, { requestId });
 }
 
 export async function DELETE(req: NextRequest, { params }: Context): Promise<Response> {
@@ -122,8 +122,8 @@ export async function DELETE(req: NextRequest, { params }: Context): Promise<Res
   if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  // Depois do papel: sem ele, 403; com ele, id que não é uuid é janela que não
-  // existe (404), e não o 500 do Postgres (22P02).
+  // After role authorization: without it, 403; with it, an ID that is not a UUID means the window does not
+  // exist (404), rather than a Postgres error (22P02).
   if (!z.uuid().safeParse(id).success) return fail("not_found", "Window not found.", 404, { requestId });
   const db = createAdminClient();
 
@@ -136,26 +136,26 @@ export async function DELETE(req: NextRequest, { params }: Context): Promise<Res
   if (error) return fail("internal_error", "Couldn't load the window.", 500, { requestId });
   if (!agenda) return fail("not_found", "Window not found.", 404, { requestId });
 
-  const statusAtual = (agenda as { status: string }).status;
-  if (statusAtual === "cancelled") {
+  const currentStatus = (agenda as { status: string }).status;
+  if (currentStatus === "cancelled") {
     return ok({ id, status: "cancelled", mudou: false }, { requestId });
   }
-  if (statusAtual === "done") {
+  if (currentStatus === "done") {
     return fail("conflict", "This window has already ended — canceling doesn't undo what it did.", 409, { requestId });
   }
 
-  // O filtro de status é a trava de duas mãos: uma corrida com outra corrida
-  // (ou com o próprio cron) não aplica duas vezes; só uma "ganha" a linha.
-  const { data, error: erroUpdate } = await db
+  // The status filter is the two-way guard: a race with another request
+  // (or with the cron itself) cannot apply twice; only one request "wins" the row.
+  const { data, error: updateError } = await db
     .from("channel_schedules")
     .update({ status: "cancelled", updated_at: new Date().toISOString() })
     .eq("organization_id", auth.org.orgId)
     .eq("id", id)
     .in("status", ["scheduled", "running"])
     .select("id");
-  if (erroUpdate) return fail("internal_error", "Could not cancel the window.", 500, { requestId });
-  const mudou = ((data ?? []) as Array<{ id: string }>).length > 0;
-  if (mudou) {
+  if (updateError) return fail("internal_error", "Could not cancel the window.", 500, { requestId });
+  const changed = ((data ?? []) as Array<{ id: string }>).length > 0;
+  if (changed) {
     void audit({
       action: "channel.schedule_cancelled",
       actorUserId: auth.user.id,
@@ -163,9 +163,9 @@ export async function DELETE(req: NextRequest, { params }: Context): Promise<Res
       resourceType: "channel_schedule",
       resourceId: id,
       requestId,
-      metadata: { status_anterior: statusAtual },
+      metadata: { status_anterior: currentStatus },
     });
   }
 
-  return ok({ id, status: "cancelled", mudou }, { requestId });
+  return ok({ id, status: "cancelled", mudou: changed }, { requestId });
 }
