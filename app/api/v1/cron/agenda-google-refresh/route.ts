@@ -15,10 +15,10 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-/** Quanto à frente do vencimento a rodada já renova. Uma rodada de folga. */
+/** How far ahead of expiry the run already renews. One run of slack. */
 export const JANELA_DE_RENOVACAO_MS = 15 * 60 * 1000;
 
-/** Teto por rodada: renovar mil agendas num tick estouraria a cota do Google. */
+/** Cap per run: renewing a thousand calendars in one tick would blow the Google quota. */
 export const TETO_POR_RODADA = 50;
 
 export interface ResumoDaRodada {
@@ -55,8 +55,8 @@ export async function renovarAgendasDoGoogle(
 
   const app = await configuracaoDoGoogle();
   if (!app) {
-    // Instalação sem app OAuth não tem conexão para renovar. Não é falha, e não
-    // audita — é o estado de quem nunca conectou o Google.
+    // An installation without an OAuth app has no connection to renew. It isn't a failure, and it
+    // doesn't audit — it's the state of someone who never connected Google.
     resumo.semAppOAuth = true;
     return resumo;
   }
@@ -74,20 +74,20 @@ export async function renovarAgendasDoGoogle(
     .limit(TETO_POR_RODADA);
 
   if (error || !data) return resumo;
-  // A agenda de quem SAIU da organização para de ser lida. O token do Google
-  // continua válido — ele não sabe nada de RH —, então o corte é aqui.
+  // The calendar of whoever LEFT the organization stops being read. The Google token
+  // stays valid — it knows nothing about HR — so the cutoff is here.
   const linhas = await apenasDeMembrosAtivos(admin, data as unknown as LinhaDeConexao[]);
 
   for (const linha of linhas) {
     resumo.examinadas += 1;
 
-    // A varredura já filtrou pelo banco, mas a régua de "está na hora" é uma só
-    // — a mesma que o caminho de uso aplica. Duas réguas divergiriam em silêncio.
+    // The scan already filtered by the database, but the "is it time" rule is a single one
+    // — the same one the usage path applies. Two rules would diverge in silence.
     if (!precisaRenovar(linha.token_expires_at, opcoes.agora, JANELA_DE_RENOVACAO_MS)) continue;
 
     if (!linha.oauth_refresh_token_encrypted) {
-      // Conexão sem chave de renovação não se recupera sozinha. Desde a rota de
-      // callback isso não nasce mais; linhas antigas podem existir.
+      // A connection without a refresh key doesn't recover on its own. Since the
+      // callback route it is no longer born this way; old rows may exist.
       await marcarConexao(admin, linha, "token_expired", "no stored refresh key");
       resumo.reautenticar += 1;
       continue;
@@ -95,16 +95,16 @@ export async function renovarAgendasDoGoogle(
 
     const refresh = await decryptWebhookSecret(admin, linha.oauth_refresh_token_encrypted);
     if (!refresh) {
-      // Decifra que falha é a chave de cifra da instalação ausente ou trocada.
-      // Não rebaixa a conexão:
+      // A decryption that fails means the installation's cipher key is missing or was changed.
+      // It doesn't demote the connection:
       resumo.falhas += 1;
       continue;
     }
 
     const leitura = await renovarToken(app, refresh, { agora: opcoes.agora });
     if (!leitura.ok) {
-      // O status vai junto (#2393): sem ele, uma recusa 400 do Google virava
-      // "sem resposta" na tela e `transitorio` na classificação.
+      // The status goes along (#2393): without it, a 400 refusal from Google became
+      // "no response" on the screen and `transitorio` in the classification.
       const classificacao = classificarErroDoGoogle(
         { error: leitura.detalhe, status: leitura.status },
         "token",
@@ -120,8 +120,8 @@ export async function renovarAgendasDoGoogle(
       continue;
     }
 
-    // ⚠️ A FUSÃO É OBRIGATÓRIA. A resposta da renovação vem sem `refresh_token`;
-    // gravar o que chegou apagaria a chave que acabou de renovar.
+    // ⚠️ THE MERGE IS MANDATORY. The renewal response comes without `refresh_token`;
+    // writing what arrived would erase the key that was just renewed.
     const anterior: TokenDoGoogle = {
       access_token: "",
       refresh_token: refresh,
@@ -151,7 +151,7 @@ export async function renovarAgendasDoGoogle(
     else resumo.renovadas += 1;
   }
 
-  // Só audita rodada que fez alguma coisa. Rodada vazia não é mutação.
+  // It only audits a run that did something. An empty run isn't a mutation.
   if (resumo.renovadas > 0 || resumo.reautenticar > 0 || resumo.falhas > 0) {
     await audit({
       action: "agenda.google.renovacao_executada",
