@@ -28,9 +28,9 @@ import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 
 /** Per-run cap. Each session is a network call to the transport. */
-const LIMITE = 50;
+const LIMIT = 50;
 
-type LinhaDeSessao = ChannelSessionRef & {
+type SessionRow = ChannelSessionRef & {
   id: string;
   organization_id: string;
   status: string | null;
@@ -44,7 +44,7 @@ type LinhaDeSessao = ChannelSessionRef & {
 };
 
 /** On read failure, the alert is sent in Portuguese — it is never suppressed. */
-async function idiomaDaOrganizacao(
+async function organizationLanguage(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
 ): Promise<Idioma> {
@@ -57,11 +57,11 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const {data, error}",
   "if (error)",
-  "const sessoes",
-  "let verificadas",
-  "const desfechos",
-  "let ignoradas",
-  "for (s of sessoes)",
+  "const sessions",
+  "let checked",
+  "const outcomes",
+  "let ignored",
+  "for (s of sessions)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -86,23 +86,23 @@ async function handle(req: NextRequest): Promise<Response> {
       `id, organization_id, status, status_reason, display_name, phone_number, archived_at, consecutive_health_fails, ${CHANNEL_SESSION_REF_COLUMNS}`,
     )
     .is("archived_at", null)
-    .limit(LIMITE);
+    .limit(LIMIT);
 
   if (error) {
     logger.error("[channel-health] query falhou", { detail: error.message, requestId });
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const sessoes = (data ?? []) as LinhaDeSessao[];
-  let verificadas = 0;
-  const desfechos: Record<string, number> = {};
-  let ignoradas = 0;
+  const sessions = (data ?? []) as SessionRow[];
+  let checked = 0;
+  const outcomes: Record<string, number> = {};
+  let ignored = 0;
 
-  for (const s of sessoes) {
+  for (const s of sessions) {
         // A KNOWN channel that doesn't transport messages has no message health to
         // monitor — the voice-call row (spec 18) is one such channel.
     if (canalConhecidoSemMensagem(s.provider)) {
-      ignoradas++;
+      ignored++;
       continue;
     }
 
@@ -111,7 +111,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // write to `channel_sessions` and nothing deletes the row, so it remains …
       const sessionRef = resolveSessionRef(s);
       if (ehNomeDeSessaoE2E(sessionRef)) {
-        ignoradas++;
+        ignored++;
         continue;
       }
 
@@ -120,65 +120,65 @@ async function handle(req: NextRequest): Promise<Response> {
       const adapter = getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
       if (!adapter.checkHealth || !sessionRef) continue;
 
-      const saude = await adapter.checkHealth({
+      const health = await adapter.checkHealth({
         organizationId: s.organization_id,
         sessionRef,
       });
-      verificadas++;
+      checked++;
 
             // Measured: the official connection flapped for 5 minutes and the two messages
             // sent during that interval stayed `queued` forever.
-      const contadorAnterior = s.consecutive_health_fails ?? 0;
-      const julgamento = julgarQueda(saude, contadorAnterior);
-      if (julgamento.contador !== contadorAnterior) {
+      const previousCount = s.consecutive_health_fails ?? 0;
+      const verdict = julgarQueda(health, previousCount);
+      if (verdict.contador !== previousCount) {
         await admin
           .from("channel_sessions")
-          .update({ consecutive_health_fails: julgamento.contador })
+          .update({ consecutive_health_fails: verdict.contador })
           .eq("id", s.id)
           .eq("organization_id", s.organization_id);
       }
 
             // Until confirmed, the world stays as it was: no new status in the
             // database, no alert. This absorbs the flap.
-      if (julgamento.contador > 0 && !julgamento.confirmada) {
-        desfechos.aguardando_confirmacao = (desfechos.aguardando_confirmacao ?? 0) + 1;
+      if (verdict.contador > 0 && !verdict.confirmada) {
+        outcomes.aguardando_confirmacao = (outcomes.aguardando_confirmacao ?? 0) + 1;
         continue;
       }
 
             // The new status applies to the database, but ONLY when the check succeeded:
-      let statusFinal = s.status;
-      if (saude.reachable && saude.status && saude.status !== s.status) {
-        statusFinal = saude.status;
+      let finalStatus = s.status;
+      if (health.reachable && health.status && health.status !== s.status) {
+        finalStatus = health.status;
         const agora = new Date().toISOString();
         await admin
           .from("channel_sessions")
-          .update({ status: saude.status, last_status_change_at: agora })
+          .update({ status: health.status, last_status_change_at: agora })
           .eq("id", s.id)
           .eq("organization_id", s.organization_id);
       }
 
             // An unhealthy connected number (can't receive, restricted sending) doesn't change
             // status — blocking sending would be worse — so the issue goes to …
-      const motivo = motivoParaGravar(saude, s.status_reason);
-      if (motivo !== undefined) {
+      const reason = motivoParaGravar(health, s.status_reason);
+      if (reason !== undefined) {
         await admin
           .from("channel_sessions")
-          .update({ status_reason: motivo })
+          .update({ status_reason: reason })
           .eq("id", s.id)
           .eq("organization_id", s.organization_id);
       }
 
-      const apelido = s.display_name ?? s.phone_number ?? "no name";
-      const desfecho = await sincronizarSaudeDaConexao(
+      const label = s.display_name ?? s.phone_number ?? "no name";
+      const outcome = await sincronizarSaudeDaConexao(
         admin,
-        { id: s.id, organization_id: s.organization_id, status: statusFinal, status_reason: s.status_reason },
-        saude,
-        apelido,
+        { id: s.id, organization_id: s.organization_id, status: finalStatus, status_reason: s.status_reason },
+        health,
+        label,
         "varredura",
                 // The unhealthy-number alert uses the organization's locale.
-        defeitoDoNumero(saude.detail) ? await idiomaDaOrganizacao(admin, s.organization_id) : "en",
+        defeitoDoNumero(health.detail) ? await organizationLanguage(admin, s.organization_id) : "en",
       );
-      desfechos[desfecho] = (desfechos[desfecho] ?? 0) + 1;
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
     } catch (err) {
             // One problematic session doesn't abort the batch — the others still need
             // monitoring, and this is exactly the kind of run where another may have gone down.
@@ -190,7 +190,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok({ sessoes: sessoes.length, verificadas, ignoradas, ...desfechos }, { requestId });
+  return ok({ sessoes: sessions.length, verificadas: checked, ignoradas: ignored, ...outcomes }, { requestId });
 }
 
 export const GET = handle;
