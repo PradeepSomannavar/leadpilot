@@ -12,16 +12,16 @@ import { neutralizarFormula } from "@/lib/csv/neutralizar-formula";
 export const dynamic = "force-dynamic";
 
 /**
- * Página = `max_rows` (1000, `supabase/config.toml`): pedir mais devolve 1000
- * caladas.
+ * Page = `max_rows` (1000, `supabase/config.toml`): asking for more returns 1000
+ * silently.
  */
-const TAMANHO_DA_PAGINA = 1000;
-const TETO_DO_EXPORT = 10_000;
+const PAGE_SIZE = 1000;
+const EXPORT_CAP = 10_000;
 
-const COLUNAS =
+const COLUMNS =
   "id, created_at, actor_user_id, action, resource_type, resource_id, request_id, actor_ip, metadata";
 
-interface LinhaDeAuditoria {
+interface AuditRow {
   id: string;
   created_at: string;
   actor_user_id: string | null;
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: "leitura",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
@@ -76,15 +76,15 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  const rows: LinhaDeAuditoria[] = [];
-  let totalNaJanela: number | null = null;
-  let acabou = false;
-  for (let pagina = 0; rows.length < TETO_DO_EXPORT && !acabou; pagina++) {
-    const inicio = rows.length;
-    const ultima = rows[inicio - 1];
+  const rows: AuditRow[] = [];
+  let totalInWindow: number | null = null;
+  let finished = false;
+  for (let page = 0; rows.length < EXPORT_CAP && !finished; page++) {
+    const start = rows.length;
+    const lastRow = rows[start - 1];
     let query = supabase
       .from("api_audit_log")
-      .select(COLUNAS, pagina === 0 ? { count: "exact" } : undefined)
+      .select(COLUMNS, page === 0 ? { count: "exact" } : undefined)
       .eq("organization_id", activeOrg.orgId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false });
@@ -95,40 +95,40 @@ export async function GET(req: NextRequest): Promise<Response> {
     if (q.from) query = query.gte("created_at", q.from);
     if (q.to) query = query.lte("created_at", q.to);
 
-    // Um evento novo no topo não desloca a página seguinte. A continuação
-    // parte da última chave lida, com ID como desempate para a mesma data.
-    if (ultima) {
+    // A new event at the top does not shift the next page. The continuation
+    // starts from the last key read, with ID as a tiebreaker for the same date.
+    if (lastRow) {
       query = query.or(
-        `created_at.lt.${ultima.created_at},and(created_at.eq.${ultima.created_at},id.lt.${ultima.id})`,
+        `created_at.lt.${lastRow.created_at},and(created_at.eq.${lastRow.created_at},id.lt.${lastRow.id})`,
       );
     }
 
-    // `range` fecha a cadeia (dispara a requisição) — depois dele só o `await`.
-    // A última página pede só o que falta até o teto:
-    const pedaco = Math.min(TAMANHO_DA_PAGINA, TETO_DO_EXPORT - inicio);
-    query = query.range(0, pedaco - 1);
+    // `range` closes the chain (triggers the request) — after it, only the `await`.
+    // The last page requests only what is missing up to the cap:
+    const batchSize = Math.min(PAGE_SIZE, EXPORT_CAP - start);
+    query = query.range(0, batchSize - 1);
 
     const { data, error, count } = await query;
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    if (pagina === 0) totalNaJanela = count;
-    const lote = (data ?? []) as unknown as LinhaDeAuditoria[];
-    rows.push(...lote);
-    acabou = lote.length === 0 || (totalNaJanela !== null && rows.length >= totalNaJanela);
+    if (page === 0) totalInWindow = count;
+    const batch = (data ?? []) as unknown as AuditRow[];
+    rows.push(...batch);
+    finished = batch.length === 0 || (totalInWindow !== null && rows.length >= totalInWindow);
   }
 
   const lines = [HEADER.join(",")];
-  for (const r of rows) {
+  for (const row of rows) {
     lines.push(
       [
-        r.id,
-        r.created_at,
-        r.actor_user_id,
-        r.action,
-        r.resource_type,
-        r.resource_id,
-        r.request_id,
-        r.actor_ip,
-        r.metadata,
+        row.id,
+        row.created_at,
+        row.actor_user_id,
+        row.action,
+        row.resource_type,
+        row.resource_id,
+        row.request_id,
+        row.actor_ip,
+        row.metadata,
       ]
         .map(csvEscape)
         .join(","),

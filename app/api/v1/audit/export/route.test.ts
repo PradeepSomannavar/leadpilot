@@ -15,11 +15,11 @@ const URL_BASE = "http://localhost/api/v1/audit/export";
 
 /** `max_rows = 1000` do PostgREST. */
 const MAX_ROWS = 1000;
-const TETO_DO_EXPORT = 10_000;
+const EXPORT_CAP = 10_000;
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Consulta {
+interface QueryLog {
   tabela: string;
   filtros: Array<[string, unknown]>;
   ordens: string[];
@@ -28,102 +28,102 @@ interface Consulta {
 }
 
 function fakeSupabase(
-  dados: Record<string, Linha[]>,
+  dataByTable: Record<string, Row[]>,
   maxRows = MAX_ROWS,
-  aposPrimeiraPagina?: () => void,
+  afterFirstPage?: () => void,
 ) {
-  const consultas: Consulta[] = [];
-  let paginasLidas = 0;
+  const queries: QueryLog[] = [];
+  let pagesRead = 0;
 
   const client = {
-    from(tabela: string) {
-      const registro: Consulta = { tabela, filtros: [], ordens: [], faixas: [], contou: false };
-      consultas.push(registro);
+    from(table: string) {
+      const record: QueryLog = { tabela: table, filtros: [], ordens: [], faixas: [], contou: false };
+      queries.push(record);
 
-      const filtros: Array<(linha: Linha) => boolean> = [];
-      const ordens: Array<{ coluna: string; asc: boolean }> = [];
-      let pediuCount = false;
+      const filters: Array<(row: Row) => boolean> = [];
+      const orders: Array<{ coluna: string; asc: boolean }> = [];
+      let requestedCount = false;
 
-      const executar = (faixa: [number, number] | null) => {
-        const base = (dados[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+      const run = (range: [number, number] | null) => {
+        const base = (dataByTable[table] ?? []).filter((l) => filters.every((f) => f(l)));
         base.sort((a, b) => {
-          for (const ordem of ordens) {
-            const av = String(a[ordem.coluna]);
-            const bv = String(b[ordem.coluna]);
+          for (const order of orders) {
+            const av = String(a[order.coluna]);
+            const bv = String(b[order.coluna]);
             if (av === bv) continue;
-            return (av < bv ? -1 : 1) * (ordem.asc ? 1 : -1);
+            return (av < bv ? -1 : 1) * (order.asc ? 1 : -1);
           }
           return 0;
         });
-        const fatia = faixa ? base.slice(faixa[0], faixa[1] + 1) : base;
-        const resposta = {
-          data: fatia.slice(0, maxRows),
-          count: pediuCount ? base.length : null,
+        const pageRows = range ? base.slice(range[0], range[1] + 1) : base;
+        const response = {
+          data: pageRows.slice(0, maxRows),
+          count: requestedCount ? base.length : null,
           error: null,
         } as const;
-        paginasLidas++;
-        if (paginasLidas === 1) aposPrimeiraPagina?.();
-        return resposta;
+        pagesRead++;
+        if (pagesRead === 1) afterFirstPage?.();
+        return response;
       };
 
       const builder: Record<string, unknown> = {};
-      builder.select = (_colunas: string, opcoes?: { count?: string }) => {
-        pediuCount = opcoes?.count === "exact";
-        registro.contou = pediuCount;
+      builder.select = (_columns: string, options?: { count?: string }) => {
+        requestedCount = options?.count === "exact";
+        record.contou = requestedCount;
         return builder;
       };
-      builder.eq = (coluna: string, valor: unknown) => {
-        registro.filtros.push([coluna, valor]);
-        filtros.push((l) => !(coluna in l) || l[coluna] === valor);
+      builder.eq = (column: string, value: unknown) => {
+        record.filtros.push([column, value]);
+        filters.push((l) => !(column in l) || l[column] === value);
         return builder;
       };
-      builder.ilike = (coluna: string, padrao: string) => {
-        registro.filtros.push([`${coluna} ilike`, padrao]);
-        const alvo = padrao.replace(/%/g, "").toLowerCase();
-        filtros.push((l) => String(l[coluna] ?? "").toLowerCase().includes(alvo));
+      builder.ilike = (column: string, pattern: string) => {
+        record.filtros.push([`${column} ilike`, pattern]);
+        const target = pattern.replace(/%/g, "").toLowerCase();
+        filters.push((l) => String(l[column] ?? "").toLowerCase().includes(target));
         return builder;
       };
-      builder.gte = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} >=`, valor]);
-        filtros.push((l) => l[coluna] !== null && l[coluna] !== undefined && String(l[coluna]) >= String(valor));
+      builder.gte = (column: string, value: unknown) => {
+        record.filtros.push([`${column} >=`, value]);
+        filters.push((l) => l[column] !== null && l[column] !== undefined && String(l[column]) >= String(value));
         return builder;
       };
-      builder.lte = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} <=`, valor]);
-        filtros.push((l) => l[coluna] !== null && l[coluna] !== undefined && String(l[coluna]) <= String(valor));
+      builder.lte = (column: string, value: unknown) => {
+        record.filtros.push([`${column} <=`, value]);
+        filters.push((l) => l[column] !== null && l[column] !== undefined && String(l[column]) <= String(value));
         return builder;
       };
-      builder.or = (expressao: string) => {
-        const chave = /^(\w+)\.lt\.(.+),and\(\1\.eq\.\2,(\w+)\.lt\.(.+)\)$/.exec(expressao);
-        if (!chave) throw new Error(`Filtro não implementado no dublê: ${expressao}`);
-        const [, coluna, valor, desempate, id] = chave;
-        filtros.push((linha) =>
-          String(linha[coluna!]) < valor! ||
-          (String(linha[coluna!]) === valor && String(linha[desempate!]) < id!),
+      builder.or = (expression: string) => {
+        const match = /^(\w+)\.lt\.(.+),and\(\1\.eq\.\2,(\w+)\.lt\.(.+)\)$/.exec(expression);
+        if (!match) throw new Error(`Filtro não implementado no dublê: ${expression}`);
+        const [, column, value, tiebreaker, id] = match;
+        filters.push((row) =>
+          String(row[column!]) < value! ||
+          (String(row[column!]) === value && String(row[tiebreaker!]) < id!),
         );
         return builder;
       };
-      builder.order = (coluna: string, opcoes: { ascending: boolean }) => {
-        registro.ordens.push(coluna);
-        ordens.push({ coluna, asc: opcoes.ascending });
+      builder.order = (column: string, options: { ascending: boolean }) => {
+        record.ordens.push(column);
+        orders.push({ coluna: column, asc: options.ascending });
         return builder;
       };
-      builder.range = (inicio: number, fim: number) => {
-        registro.faixas.push([inicio, fim]);
-        return Promise.resolve(executar([inicio, fim]));
+      builder.range = (start: number, end: number) => {
+        record.faixas.push([start, end]);
+        return Promise.resolve(run([start, end]));
       };
-      // O caminho de quem NÃO paginou (e o da sabotagem): também cortado.
+      // The path for a caller that does NOT paginate (and the sabotage path): also capped.
       builder.limit = (n: number) => {
-        const resposta = executar(null);
-        return Promise.resolve({ ...resposta, data: (resposta.data ?? []).slice(0, Math.min(n, maxRows)) });
+        const response = run(null);
+        return Promise.resolve({ ...response, data: (response.data ?? []).slice(0, Math.min(n, maxRows)) });
       };
       return builder;
     },
   };
-  return { consultas, client };
+  return { consultas: queries, client };
 }
 
-function auditoria(i: number, parcial: Linha = {}): Linha {
+function makeAuditRow(i: number, overrides: Row = {}): Row {
   const n = String(i).padStart(6, "0");
   return {
     id: `aud-${n}`,
@@ -135,11 +135,11 @@ function auditoria(i: number, parcial: Linha = {}): Linha {
     request_id: null,
     actor_ip: null,
     metadata: { n },
-    ...parcial,
+    ...overrides,
   };
 }
 
-function usuario(): AuthUser {
+function makeUser(): AuthUser {
   return {
     id: ACTOR_A,
     email: "a@example.com",
@@ -151,124 +151,124 @@ function usuario(): AuthUser {
   } as AuthUser;
 }
 
-async function chamar(url = URL_BASE): Promise<Response> {
+async function callExport(url = URL_BASE): Promise<Response> {
   const { GET } = await import("./route");
   return GET(new NextRequest(url));
 }
 
-/** Linhas de DADOS do CSV (fora o cabeçalho). */
-function dadosDoCsv(csv: string): string[] {
-  const linhas = csv.trimEnd().split("\n");
-  return linhas.slice(1);
+/** CSV DATA rows (excluding the header). */
+function csvDataRows(csv: string): string[] {
+  const rows = csv.trimEnd().split("\n");
+  return rows.slice(1);
 }
 
 beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: usuario(),
+    user: makeUser(),
     org: { orgId: ORG_ID, name: "Org", role: "manager" },
   } as never);
 });
 
-describe("célula que a planilha leria como fórmula", () => {
-  it("texto dentro do metadata que vira célula no Excel pt-BR sai com aspa; o JSON segue legível", async () => {
-    const linhas = [auditoria(1, { metadata: { nome: "x;=1+1", v: [1, -2] } })];
-    const { client } = fakeSupabase({ api_audit_log: linhas });
+describe("a cell the spreadsheet would read as a formula", () => {
+  it("text inside metadata that becomes a cell in pt-BR Excel is quoted; the JSON remains readable", async () => {
+    const rows = [makeAuditRow(1, { metadata: { nome: "x;=1+1", v: [1, -2] } })];
+    const { client } = fakeSupabase({ api_audit_log: rows });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const csv = await (await chamar()).text();
-    const [linha] = dadosDoCsv(csv);
+    const csv = await (await callExport()).text();
+    const [row] = csvDataRows(csv);
 
-    expect(linha).toContain(`""x;'=1+1""`);
-    expect(linha).toContain("[1,-2]");
+    expect(row).toContain(`""x;'=1+1""`);
+    expect(row).toContain("[1,-2]");
   });
 });
 
-describe("o CSV de auditoria lê além de 1.000", () => {
-  it("um evento novo entre páginas não repete uma linha nem exclui a mais antiga", async () => {
-    const linhas = Array.from({ length: 2000 }, (_, k) => auditoria(k + 1));
-    const esperados = linhas.map((linha) => linha.id).reverse();
+describe("the audit CSV reads beyond 1,000", () => {
+  it("a new event between pages neither repeats a row nor drops the oldest one", async () => {
+    const rows = Array.from({ length: 2000 }, (_, k) => makeAuditRow(k + 1));
+    const expectedIds = rows.map((row) => row.id).reverse();
     const { client } = fakeSupabase(
-      { api_audit_log: linhas },
+      { api_audit_log: rows },
       MAX_ROWS,
-      () => linhas.push(auditoria(2001)),
+      () => rows.push(makeAuditRow(2001)),
     );
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
-    const ids = dadosDoCsv(await res.text()).map((linha) => linha.split(",")[0]);
+    const res = await callExport();
+    const ids = csvDataRows(await res.text()).map((row) => row.split(",")[0]);
 
     expect(res.status).toBe(200);
     expect(ids).toHaveLength(2000);
     expect(new Set(ids).size).toBe(2000);
-    expect(ids).toEqual(esperados);
+    expect(ids).toEqual(expectedIds);
   });
 
-  it("o desempate por ID conserva todos os eventos com a mesma data", async () => {
-    const linhas = Array.from({ length: 1500 }, (_, k) =>
-      auditoria(k + 1, { created_at: "2026-11-12T10:00:00.000Z" }),
+  it("the ID tiebreaker keeps every event with the same date", async () => {
+    const rows = Array.from({ length: 1500 }, (_, k) =>
+      makeAuditRow(k + 1, { created_at: "2026-11-12T10:00:00.000Z" }),
     );
-    const { client } = fakeSupabase({ api_audit_log: linhas });
+    const { client } = fakeSupabase({ api_audit_log: rows });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const ids = dadosDoCsv(await (await chamar()).text()).map((linha) => linha.split(",")[0]);
+    const ids = csvDataRows(await (await callExport()).text()).map((row) => row.split(",")[0]);
 
-    expect(ids).toEqual(linhas.map((linha) => linha.id).reverse());
+    expect(ids).toEqual(rows.map((row) => row.id).reverse());
   });
 
-  it("⭐ 2.500 registros saem inteiros (antes: 1.000 calados)", async () => {
-    const linhas = Array.from({ length: 2500 }, (_, k) => auditoria(k + 1));
-    const { consultas, client } = fakeSupabase({ api_audit_log: linhas });
+  it("⭐ 2,500 records come out whole (previously: 1,000 silently)", async () => {
+    const rows = Array.from({ length: 2500 }, (_, k) => makeAuditRow(k + 1));
+    const { consultas, client } = fakeSupabase({ api_audit_log: rows });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await callExport();
     const csv = await res.text();
 
     expect(res.status).toBe(200);
-    expect(dadosDoCsv(csv), "o arquivo saiu com um décimo do que o cabeçalho promete").toHaveLength(2500);
-    const audit = consultas.filter((c) => c.tabela === "api_audit_log");
-    expect(audit[0]!.ordens, "ordem estável: created_at e id").toEqual(["created_at", "id"]);
-    expect(audit.flatMap((c) => c.faixas)).toEqual([
+    expect(csvDataRows(csv), "o arquivo saiu com um décimo do que o cabeçalho promete").toHaveLength(2500);
+    const auditQueries = consultas.filter((c) => c.tabela === "api_audit_log");
+    expect(auditQueries[0]!.ordens, "ordem estável: created_at e id").toEqual(["created_at", "id"]);
+    expect(auditQueries.flatMap((c) => c.faixas)).toEqual([
       [0, 999],
       [0, 999],
       [0, 999],
     ]);
-    expect(audit[0]!.contou).toBe(true);
+    expect(auditQueries[0]!.contou).toBe(true);
   });
 
-  it("o teto de 10.000 continua respeitado (a leitura para lá dele)", async () => {
-    const linhas = Array.from({ length: 15_000 }, (_, k) => auditoria(k + 1));
-    const { client } = fakeSupabase({ api_audit_log: linhas });
+  it("the 10,000 cap is still respected (reading stops there)", async () => {
+    const rows = Array.from({ length: 15_000 }, (_, k) => makeAuditRow(k + 1));
+    const { client } = fakeSupabase({ api_audit_log: rows });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const csv = await (await chamar()).text();
+    const csv = await (await callExport()).text();
 
-    expect(dadosDoCsv(csv)).toHaveLength(TETO_DO_EXPORT);
+    expect(csvDataRows(csv)).toHaveLength(EXPORT_CAP);
   });
 
-  it("os filtros sobrevivem à paginação: `actor_id` traz só o ator, com mais de 1.000 linhas", async () => {
-    const linhas = [
-      ...Array.from({ length: 1300 }, (_, k) => auditoria(k + 1, { actor_user_id: ACTOR_A })),
-      ...Array.from({ length: 1400 }, (_, k) => auditoria(10_000 + k, { actor_user_id: ACTOR_B })),
+  it("filters survive pagination: `actor_id` returns only that actor, with more than 1,000 rows", async () => {
+    const rows = [
+      ...Array.from({ length: 1300 }, (_, k) => makeAuditRow(k + 1, { actor_user_id: ACTOR_A })),
+      ...Array.from({ length: 1400 }, (_, k) => makeAuditRow(10_000 + k, { actor_user_id: ACTOR_B })),
     ];
-    const { client } = fakeSupabase({ api_audit_log: linhas });
+    const { client } = fakeSupabase({ api_audit_log: rows });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const csv = await (await chamar(`${URL_BASE}?actor_id=${ACTOR_A}`)).text();
+    const csv = await (await callExport(`${URL_BASE}?actor_id=${ACTOR_A}`)).text();
 
-    const dados = dadosDoCsv(csv);
-    expect(dados).toHaveLength(1300);
-    expect(dados.every((linha) => linha.includes(ACTOR_A))).toBe(true);
-    expect(dados.some((linha) => linha.includes(ACTOR_B))).toBe(false);
+    const csvRows = csvDataRows(csv);
+    expect(csvRows).toHaveLength(1300);
+    expect(csvRows.every((row) => row.includes(ACTOR_A))).toBe(true);
+    expect(csvRows.some((row) => row.includes(ACTOR_B))).toBe(false);
   });
 
-  it("instalação com `max_rows` MENOR que a página: página curta não vira fim, e o teto fica em 10.000 exatos", async () => {
-    const linhas = Array.from({ length: 15_000 }, (_, k) => auditoria(k + 1));
-    const { client } = fakeSupabase({ api_audit_log: linhas }, 300);
+  it("an installation with `max_rows` SMALLER than the page: a short page is not the end, and the cap stays at exactly 10,000", async () => {
+    const rows = Array.from({ length: 15_000 }, (_, k) => makeAuditRow(k + 1));
+    const { client } = fakeSupabase({ api_audit_log: rows }, 300);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const csv = await (await chamar()).text();
+    const csv = await (await callExport()).text();
 
-    expect(dadosDoCsv(csv)).toHaveLength(TETO_DO_EXPORT);
+    expect(csvDataRows(csv)).toHaveLength(EXPORT_CAP);
   });
 });
