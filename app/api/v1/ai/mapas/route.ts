@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** A chave de MAPAS da organização (Configurações › Provedores, cartão "Mapas"). */
+/** The organization's MAPS key (Settings › Providers, "Maps" card). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -19,7 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const putSchema = z.object({ api_key: chaveDeMapasSchema }).strict();
 
-function corpoDoEstado(e: Awaited<ReturnType<typeof estadoDaChaveDeMapas>>) {
+function stateBody(e: Awaited<ReturnType<typeof estadoDaChaveDeMapas>>) {
   return { provider: PROVEDOR_DE_MAPAS, configurada: e.configurada, ultimos4: e.ultimos4, atualizada_em: e.atualizadaEm };
 }
 
@@ -28,8 +28,8 @@ export async function GET(): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "ai_maps" });
   if (!authz.ok) return authz.response;
   try {
-    const estado = await estadoDaChaveDeMapas(createAdminClient(), authz.org.orgId);
-    return ok(corpoDoEstado(estado), { requestId });
+    const state = await estadoDaChaveDeMapas(createAdminClient(), authz.org.orgId);
+    return ok(stateBody(state), { requestId });
   } catch {
     return fail("internal_error", traduzir("I couldn't read the maps settings.", authz.user.idioma), 500, { requestId });
   }
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_maps" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -58,7 +58,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const anterior = await estadoDaChaveDeMapas(admin, authz.org.orgId).catch(() => null);
+  const previous = await estadoDaChaveDeMapas(admin, authz.org.orgId).catch(() => null);
   const r = await guardarChaveDeMapas(admin, {
     organizationId: authz.org.orgId,
     chave: parsed.data.api_key,
@@ -82,12 +82,12 @@ export async function PUT(req: NextRequest): Promise<Response> {
     resourceType: "map_provider_credential",
     resourceId: null,
     requestId,
-    // O QUE mudou, jamais o valor.
-    metadata: { provider: PROVEDOR_DE_MAPAS, last4: r.ultimos4, trocou: Boolean(anterior?.configurada) },
+    // WHAT changed, never the value.
+    metadata: { provider: PROVEDOR_DE_MAPAS, last4: r.ultimos4, trocou: Boolean(previous?.configurada) },
   });
 
-  const estado = await estadoDaChaveDeMapas(admin, authz.org.orgId);
-  return ok(corpoDoEstado(estado), { requestId });
+  const state = await estadoDaChaveDeMapas(admin, authz.org.orgId);
+  return ok(stateBody(state), { requestId });
 }
 
 export async function DELETE(): Promise<Response> {
@@ -99,13 +99,13 @@ export async function DELETE(): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const admin = createAdminClient();
-  let removeu: boolean;
+  let removed: boolean;
   try {
-    removeu = await removerChaveDeMapas(admin, authz.org.orgId);
+    removed = await removerChaveDeMapas(admin, authz.org.orgId);
   } catch {
     return fail("internal_error", traduzir("I couldn't remove the key.", authz.user.idioma), 500, { requestId });
   }
-  if (removeu) {
+  if (removed) {
     await audit({
       action: "ai.maps_credential_removed",
       actorUserId: authz.user.id,
@@ -116,5 +116,5 @@ export async function DELETE(): Promise<Response> {
       metadata: { provider: PROVEDOR_DE_MAPAS },
     });
   }
-  return ok({ provider: PROVEDOR_DE_MAPAS, configurada: false, removida: removeu }, { requestId });
+  return ok({ provider: PROVEDOR_DE_MAPAS, configurada: false, removida: removed }, { requestId });
 }
