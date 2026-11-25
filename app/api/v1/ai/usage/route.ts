@@ -54,7 +54,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_usage" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const parsed = querySchema.safeParse(
@@ -73,14 +73,14 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // A soma é feita NO BANCO (`fn_uso_de_ia`, migration 0586). Esta rota buscava
-  // as linhas de `llm_calls` e somava aqui — e o PostgREST entrega no máximo …
+  // The sum is done IN THE DATABASE (`fn_uso_de_ia`, migration 0586). This route used to fetch
+  // the `llm_calls` rows and add them up here — and PostgREST delivers at most …
   const { data, error } = await supabase.rpc("fn_uso_de_ia", {
     p_org: activeOrg.orgId,
     p_desde: fromIso,
     p_ate: toIso,
-    // O filtro por agente continua existindo: a 0130 levou `agent_id` para
-    // `llm_calls` justamente para a unificação não custar essa capacidade.
+    // The filter by agent still exists: 0130 moved `agent_id` into
+    // `llm_calls` precisely so the unification wouldn't cost that capability.
     p_agent_id: parsed.data.agent_id,
     p_purpose: parsed.data.invocation_kind,
   });
@@ -88,13 +88,13 @@ export async function GET(req: NextRequest): Promise<Response> {
     logger.warn("ai_usage.rpc_falhou", { requestId, error: error.message });
     return fail("internal_error", t("Error aggregating AI usage."), 500, { requestId });
   }
-  const uso = usoDeIaSchema.safeParse(data);
-  if (!uso.success) {
-    logger.warn("ai_usage.formato_inesperado", { requestId, issues: uso.error.issues.length });
+  const usage = usoDeIaSchema.safeParse(data);
+  if (!usage.success) {
+    logger.warn("ai_usage.formato_inesperado", { requestId, issues: usage.error.issues.length });
     return fail("internal_error", t("Error aggregating AI usage."), 500, { requestId });
   }
 
-  const payload = montarPayloadDeUso(uso.data, range);
+  const payload = montarPayloadDeUso(usage.data, range);
 
   return ok(payload, { requestId });
 }
