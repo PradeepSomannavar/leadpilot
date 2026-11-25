@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/campaigns/:id/:acao — preparar, iniciar, agendar, pausar,
- * retomar, cancelar, duplicar e testar.
+ * POST /api/v1/campaigns/:id/:action — prepare, start, schedule, pause,
+ * resume, cancel, duplicate, and test.
  */
 import { randomUUID } from "node:crypto";
 
@@ -29,7 +29,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const ACOES = [
+const ACTIONS = [
   "preparar",
   "iniciar",
   "agendar",
@@ -40,54 +40,54 @@ const ACOES = [
   "testar",
 ] as const;
 
-type Acao = (typeof ACOES)[number];
+type Action = (typeof ACTIONS)[number];
 
-function ehAcao(valor: string): valor is Acao {
-  return (ACOES as readonly string[]).includes(valor);
+function isAction(value: string): value is Action {
+  return (ACTIONS as readonly string[]).includes(value);
 }
 
 export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ id: string; acao: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
-  const { id, acao } = await ctx.params;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const { id, acao: action } = await ctx.params;
 
-  if (!ehAcao(acao)) {
+  if (!isAction(action)) {
     return fail("not_found", t("Unknown campaign action."), 404, { requestId });
   }
 
-  // Admin client porque duas ações ENVIAM (teste e, por tabela, a preparação
-  // lê contatos de toda a organização).
+  // Admin client because two actions SEND (test and, by extension, preparation
+  // reads contacts across the whole organization).
   const admin = createAdminClient();
-  const carregada = await carregarCampanha(admin, authz.org.orgId, id);
-  if (!carregada.ok) {
-    return fail(carregada.codigo, t(carregada.mensagem), carregada.status, { requestId });
+  const loaded = await carregarCampanha(admin, authz.org.orgId, id);
+  if (!loaded.ok) {
+    return fail(loaded.codigo, t(loaded.mensagem), loaded.status, { requestId });
   }
-  const campanha = carregada.campanha;
-  const agora = new Date();
+  const campaign = loaded.campanha;
+  const now = new Date();
 
-  let desfecho: Desfecho<Record<string, unknown>>;
-  let acaoAuditada: AuditAction | null = null;
+  let outcome: Desfecho<Record<string, unknown>>;
+  let auditedAction: AuditAction | null = null;
   let extra: Record<string, unknown> = {};
 
-  switch (acao) {
+  switch (action) {
     case "preparar": {
-      desfecho = await prepararAcao(admin, campanha, agora);
-      acaoAuditada = "campaign.prepared";
+      outcome = await prepararAcao(admin, campaign, now);
+      auditedAction = "campaign.prepared";
       break;
     }
     case "iniciar":
     case "retomar": {
-      const r = await iniciarAcao(admin, campanha, agora);
-      desfecho = r;
-      acaoAuditada = r.ok && r.retomada ? "campaign.resumed" : "campaign.started";
+      const r = await iniciarAcao(admin, campaign, now);
+      outcome = r;
+      auditedAction = r.ok && r.retomada ? "campaign.resumed" : "campaign.started";
       break;
     }
     case "agendar": {
@@ -95,28 +95,28 @@ export async function POST(
       if (!parsed.success) {
         return fail("validation_failed", t("Enter the scheduled date."), 422, { requestId });
       }
-      desfecho = await agendarAcao(admin, campanha, new Date(parsed.data.scheduled_at), agora);
-      acaoAuditada = "campaign.scheduled";
+      outcome = await agendarAcao(admin, campaign, new Date(parsed.data.scheduled_at), now);
+      auditedAction = "campaign.scheduled";
       extra = { scheduled_at: parsed.data.scheduled_at };
       break;
     }
     case "pausar": {
-      desfecho = await pausarAcao(admin, campanha, agora);
-      acaoAuditada = "campaign.paused";
+      outcome = await pausarAcao(admin, campaign, now);
+      auditedAction = "campaign.paused";
       break;
     }
     case "cancelar": {
-      desfecho = await cancelarAcao(admin, campanha, agora);
-      acaoAuditada = "campaign.cancelled";
+      outcome = await cancelarAcao(admin, campaign, now);
+      auditedAction = "campaign.cancelled";
       break;
     }
     case "duplicar": {
-      desfecho = await duplicarAcao(admin, campanha, authz.user.id);
-      acaoAuditada = "campaign.duplicated";
+      outcome = await duplicarAcao(admin, campaign, authz.user.id);
+      auditedAction = "campaign.duplicated";
       break;
     }
     case "testar": {
-      if (campanha.channel_session_id === null) {
+      if (campaign.channel_session_id === null) {
         return fail(
           "campanha_conteudo_invalido",
           t("Email campaigns aren't sent yet: this delivery stores the subject, body and audience. Sending comes in the next slice."),
@@ -128,51 +128,51 @@ export async function POST(
       if (!parsed.success) {
         return fail("validation_failed", t("Choose a contact for the test."), 422, { requestId });
       }
-      // O fuso é o do NÚMERO (channel_knobs), que é o mesmo que a janela de
-      // envio usa — a saudação do teste tem de ser a que o destinatário veria.
-      const knobs = await knobsDoCanal(admin, authz.org.orgId, campanha.channel_session_id);
-      desfecho = await testarAcao(admin, campanha, parsed.data.contact_id, agora, knobs.timezone);
-      acaoAuditada = "campaign.test_sent";
+      // The time zone is the NUMBER's (`channel_knobs`), the same one used by the sending
+      // window — the test greeting must be what the recipient would see.
+      const knobs = await knobsDoCanal(admin, authz.org.orgId, campaign.channel_session_id);
+      outcome = await testarAcao(admin, campaign, parsed.data.contact_id, now, knobs.timezone);
+      auditedAction = "campaign.test_sent";
       break;
     }
   }
 
-  if (!desfecho.ok) {
-    // Falha depois de gravar (o cancelamento sem a fila fechada): o estado
-    // mudou, então a trilha registra o que ficou gravado — e a resposta, o erro.
-    if (acaoAuditada && desfecho.gravado) {
+  if (!outcome.ok) {
+    // Failure after saving (cancellation without the queue closed): the state
+    // changed, so the audit trail records what was saved — and the response, the error.
+    if (auditedAction && outcome.gravado) {
       void audit({
-        action: acaoAuditada,
+        action: auditedAction,
         actorUserId: authz.user.id,
         organizationId: authz.org.orgId,
         resourceType: "campaign",
-        resourceId: campanha.id,
+        resourceId: campaign.id,
         requestId,
-        metadata: { ...extra, ...desfecho.gravado },
+        metadata: { ...extra, ...outcome.gravado },
       });
     }
-    return fail(desfecho.codigo, t(desfecho.mensagem), desfecho.status, { requestId });
+    return fail(outcome.codigo, t(outcome.mensagem), outcome.status, { requestId });
   }
 
-  if (acaoAuditada) {
+  if (auditedAction) {
     void audit({
-      action: acaoAuditada,
+      action: auditedAction,
       actorUserId: authz.user.id,
       organizationId: authz.org.orgId,
       resourceType: "campaign",
-      resourceId: campanha.id,
+      resourceId: campaign.id,
       requestId,
-      // Sem telefone, sem texto: id e contagem bastam para responder "quem
-      // mandou isso, e quando?".
-      metadata: { ...extra, ...semOk(desfecho) },
+      // No phone number, no message text: an ID and count are enough to answer "who
+      // sent this, and when?".
+      metadata: { ...extra, ...withoutOk(outcome) },
     });
   }
 
-  return ok(semOk(desfecho), { requestId });
+  return ok(withoutOk(outcome), { requestId });
 }
 
-/** O corpo da resposta sem o `ok`, que é ruído para quem lê `{ data }`. */
-function semOk(d: { ok: true } & Record<string, unknown>): Record<string, unknown> {
-  const { ok: _ignorado, ...resto } = d;
-  return resto;
+/** The response body without `ok`, which is noise for anyone reading `{ data }`. */
+function withoutOk(d: { ok: true } & Record<string, unknown>): Record<string, unknown> {
+  const { ok: _ignored, ...rest } = d;
+  return rest;
 }
