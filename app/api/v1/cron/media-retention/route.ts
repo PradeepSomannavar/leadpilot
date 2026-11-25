@@ -24,7 +24,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   // `expurgadas` is the count of what left the QUEUE (a `deleted` retention
   // row older than 90 days), and it goes into the effect sum because …
-  const total = { vencidas: 0, orfas: 0, expurgadas: 0, tandas: 0 };
+  const totals = { vencidas: 0, orfas: 0, expurgadas: 0, tandas: 0 };
   for (let i = 0; i < MAX_TANDAS; i++) {
     const { data, error } = await admin.rpc("fn_enfileirar_midia_vencida" as never, { p_limite: TANDA } as never);
     if (error) {
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         action: "retention.sweep_run",
         organizationId: null,
         bypassedRls: true,
-        metadata: { origem: "media-retention", falhou: true, erro: error.message.slice(0, 300), ...total },
+        metadata: { origem: "media-retention", falhou: true, erro: error.message.slice(0, 300), ...totals },
         requestId,
       });
       return fail("internal_error", "media_retention_failed", 500, { requestId });
@@ -41,29 +41,29 @@ export async function GET(req: NextRequest): Promise<Response> {
     // `expurgadas` is the only new field (#1765); the `?? 0` also protects
     // reading an old function in case 0435 hasn't run yet …
     const r = (data ?? {}) as { vencidas?: number; orfas?: number; expurgadas?: number };
-    const vencidas = r.vencidas ?? 0;
-    const orfas = r.orfas ?? 0;
-    const expurgadas = r.expurgadas ?? 0;
-    total.vencidas += vencidas;
-    total.orfas += orfas;
-    total.expurgadas += expurgadas;
-    total.tandas += 1;
+    const expired = r.vencidas ?? 0;
+    const orphans = r.orfas ?? 0;
+    const purged = r.expurgadas ?? 0;
+    totals.vencidas += expired;
+    totals.orfas += orphans;
+    totals.expurgadas += purged;
+    totals.tandas += 1;
     // An incomplete round in both categories = nothing left for this run.
     // The purge doesn't go into the loop:
-    if (vencidas < TANDA && orfas < TANDA) break;
+    if (expired < TANDA && orphans < TANDA) break;
   }
 
-  if (total.vencidas + total.orfas + total.expurgadas > 0) {
-    logger.info("[media-retention] arquivos enfileirados para remoção", { request_id: requestId, ...total });
+  if (totals.vencidas + totals.orfas + totals.expurgadas > 0) {
+    logger.info("[media-retention] arquivos enfileirados para remoção", { request_id: requestId, ...totals });
     void audit({
       action: "retention.sweep_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { origem: "media-retention", ...total },
+      metadata: { origem: "media-retention", ...totals },
       requestId,
     });
   }
-  return ok(total, { requestId });
+  return ok(totals, { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {

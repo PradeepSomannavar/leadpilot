@@ -21,9 +21,9 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let resultado;
+  let outcome;
   try {
-    resultado = await processarCadencias(createAdminClient(), new Date(), requestId);
+    outcome = await processarCadencias(createAdminClient(), new Date(), requestId);
   } catch {
     logger.error("[cadencia-worker] rodada falhou", { codigo: "cadencia_tick_failed", requestId });
     return fail("internal_error", "Failed to process cadencia enrollments.", 500, { requestId });
@@ -31,17 +31,17 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // A run that touched no enrollment isn't a mutation and doesn't audit —
   // same criterion as `recover-stuck-messages`/`data-retention` (CLAUDE.md …
-  if (resultado.processadas > 0) {
+  if (outcome.processadas > 0) {
     void audit({
       action: "cron.cadencia_worker",
       organizationId: null,
       bypassedRls: true,
-      metadata: resultado as unknown as Record<string, unknown>,
+      metadata: outcome as unknown as Record<string, unknown>,
       requestId,
     });
   }
 
-  return ok(resultado, { requestId });
+  return ok(outcome, { requestId });
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

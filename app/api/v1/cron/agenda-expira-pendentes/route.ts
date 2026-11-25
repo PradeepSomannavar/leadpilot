@@ -24,11 +24,11 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const agora = new Date();
+  const now = new Date();
 
   // The slot-fit offer has its own deadline, shorter than the pending one. With the
   // module off this call doesn't touch the table.
-  const encaixes = await varrerOfertasVencidas(admin, { agora });
+  const encaixes = await varrerOfertasVencidas(admin, { agora: now });
 
   // The deadline is PER ORGANIZATION, so the sweep can't use a single `created_at`
   // cut in SQL.
@@ -44,8 +44,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to fetch pending items.", 500, { requestId });
   }
 
-  const linhas = data ?? [];
-  if (linhas.length === 0) {
+  const rows = data ?? [];
+  if (rows.length === 0) {
     return ok(
       { examinados: 0, expirados: 0, mantidos: 0, encaixes: encaixes.vencidas, reoferecidos: encaixes.reoferecidas },
       { requestId },
@@ -53,85 +53,85 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // One SELECT per organization present, not one per row.
-  const orgs = [...new Set(linhas.map((l) => l.organization_id))];
+  const orgs = [...new Set(rows.map((l) => l.organization_id))];
   const { data: configs } = await admin
     .from("organizations")
     .select("id, settings")
     .in("id", orgs);
 
-  const prazoPorOrg = new Map<string, number>();
+  const deadlineByOrg = new Map<string, number>();
   for (const o of configs ?? []) {
     const s = (o.settings as { agenda?: unknown } | null)?.agenda;
-    prazoPorOrg.set(o.id, agendaSettingsSchema.parse(s ?? {}).pending_expires_after_minutes);
+    deadlineByOrg.set(o.id, agendaSettingsSchema.parse(s ?? {}).pending_expires_after_minutes);
   }
 
-  const expirados: string[] = [];
-  let mantidos = 0;
-  for (const linha of linhas) {
-    const prazo = prazoPorOrg.get(linha.organization_id);
-    if (prazo === undefined) {
+  const expired: string[] = [];
+  let kept = 0;
+  for (const row of rows) {
+    const deadline = deadlineByOrg.get(row.organization_id);
+    if (deadline === undefined) {
       // An organization that vanished between the two queries: nothing is decided for it.
-      mantidos += 1;
+      kept += 1;
       continue;
     }
-    const nasceu = Date.parse(linha.created_at);
-    if (Number.isNaN(nasceu) || nasceu + prazo * 60_000 > agora.getTime()) {
-      mantidos += 1;
+    const createdAt = Date.parse(row.created_at);
+    if (Number.isNaN(createdAt) || createdAt + deadline * 60_000 > now.getTime()) {
+      kept += 1;
       continue;
     }
-    expirados.push(linha.id);
+    expired.push(row.id);
   }
 
-  if (expirados.length === 0) {
+  if (expired.length === 0) {
     return ok(
-      { examinados: linhas.length, expirados: 0, mantidos, encaixes: encaixes.vencidas, reoferecidos: encaixes.reoferecidas },
+      { examinados: rows.length, expirados: 0, mantidos: kept, encaixes: encaixes.vencidas, reoferecidos: encaixes.reoferecidas },
       { requestId },
     );
   }
 
   // `.eq("status","pending")` again: if someone confirmed between the read and
   // here, the UPDATE doesn't reach the row — and that is what we want.
-  const { data: efetivados, error: erroUpdate } = await admin
+  const { data: efetivados, error: updateError } = await admin
     .from("calendar_appointments")
-    .update(patchDeExpiracao(agora))
-    .in("id", expirados)
+    .update(patchDeExpiracao(now))
+    .in("id", expired)
     .eq("status", "pending")
     .select("id");
 
-  if (erroUpdate) {
+  if (updateError) {
     logger.error("[agenda-expira-pendentes] update falhou", {
-      error: erroUpdate.message,
-      tentados: expirados.length,
+      error: updateError.message,
+      tentados: expired.length,
       requestId,
     });
     return fail("internal_error", "Failed to expire pending items.", 500, { requestId });
   }
 
-  const quantos = efetivados?.length ?? 0;
+  const howMany = efetivados?.length ?? 0;
 
   // A pending item that expired is a slot that opened, and the held slot from the
   // waitlist also falls here if the organization's deadline is shorter than the offer's.
   for (const { id } of efetivados ?? []) {
-    const organizationId = linhas.find((l) => l.id === id)?.organization_id;
-    if (organizationId) await aposVagaLiberada({ organizationId, appointmentId: id, agora });
+    const organizationId = rows.find((l) => l.id === id)?.organization_id;
+    if (organizationId) await aposVagaLiberada({ organizationId, appointmentId: id, agora: now });
   }
 
   // A run that expired nothing is NOT a mutation and doesn't audit — the law is in
   // CLAUDE.md §Audit log, and `cron-audita-so-quando-ha-efeito.test.ts` sweeps the …
-  if (quantos > 0) {
+  if (howMany > 0) {
     await audit({
       action: "agenda.pendente_expirado",
       resourceType: "calendar_appointment",
       requestId,
-      metadata: { expirados: quantos, examinados: linhas.length },
+      metadata: { expirados: howMany, examinados: rows.length },
     });
   }
 
   return ok(
     {
-      examinados: linhas.length,
-      expirados: quantos,
-      mantidos,
+      examinados: rows.length,
+      expirados: howMany,
+      mantidos: kept,
       encaixes: encaixes.vencidas,
       reoferecidos: encaixes.reoferecidas,
     },

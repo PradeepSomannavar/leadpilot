@@ -22,8 +22,8 @@ async function handle(req: NextRequest): Promise<Response> {
   try {
     // 200 also when another pass is draining (`pulado: "outro_dreno"`):
     // both crons treat non-2xx as a failure. See `trava-do-dreno.ts`.
-    const resumo = await drenarSozinho(createAdminClient());
-    return ok(resumo, { requestId });
+    const summary = await drenarSozinho(createAdminClient());
+    return ok(summary, { requestId });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[event-log-drain.cron] threw", { error: detail, requestId });
