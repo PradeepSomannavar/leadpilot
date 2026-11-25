@@ -15,63 +15,63 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const CAMPANHA = "33333333-3333-4333-8333-333333333333";
-const CANCELADA_EM = "2026-11-01T10:00:00.000Z";
-type Linha = Record<string, unknown>;
+const CAMPAIGN = "33333333-3333-4333-8333-333333333333";
+const CANCELLED_AT = "2026-11-01T10:00:00.000Z";
+type Row = Record<string, unknown>;
 
-function bancada(opcoes: {
+function bancada(options: {
   statusDaCampanha?: string;
   destinatarios?: string[];
   /** Quantas gravações em `campaign_recipients` falham, a partir da primeira. */
   falhas?: number;
 }) {
-  let falhas = opcoes.falhas ?? 0;
-  const campanha: Linha = {
-    id: CAMPANHA,
+  let failures = options.falhas ?? 0;
+  const campaign: Row = {
+    id: CAMPAIGN,
     organization_id: ORG,
-    status: opcoes.statusDaCampanha ?? "ready",
-    cancelled_at: opcoes.statusDaCampanha === "cancelled" ? CANCELADA_EM : null,
+    status: options.statusDaCampanha ?? "ready",
+    cancelled_at: options.statusDaCampanha === "cancelled" ? CANCELLED_AT : null,
     provider_broadcast_id: null,
   };
-  const destinatarios: Linha[] = (opcoes.destinatarios ?? ["pending"]).map((status, i) => ({
+  const recipients: Row[] = (options.destinatarios ?? ["pending"]).map((status, i) => ({
     id: `r-${i + 1}`,
-    campaign_id: CAMPANHA,
+    campaign_id: CAMPAIGN,
     status,
   }));
-  const transporte: typeof fetch = async (input, init) => {
+  const transport: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
-    const tabela = url.pathname.split("/").at(-1);
-    expect(["campaigns", "campaign_recipients"]).toContain(tabela);
-    if (init?.method === "PATCH" && tabela === "campaign_recipients" && falhas > 0) {
-      falhas -= 1;
+    const table = url.pathname.split("/").at(-1);
+    expect(["campaigns", "campaign_recipients"]).toContain(table);
+    if (init?.method === "PATCH" && table === "campaign_recipients" && failures > 0) {
+      failures -= 1;
       return Response.json({ code: "57014", message: "canceling statement due to statement timeout" }, { status: 500 });
     }
-    const linhas = tabela === "campaigns" ? [campanha] : destinatarios;
-    const atendem = linhas.filter((linha) =>
-      [...url.searchParams].every(([coluna, filtro]) => {
-        if (filtro.startsWith("eq.")) return String(linha[coluna]) === filtro.slice(3);
-        if (filtro.startsWith("in.(")) return filtro.slice(4, -1).split(",").includes(String(linha[coluna]));
+    const rows = table === "campaigns" ? [campaign] : recipients;
+    const match = rows.filter((row) =>
+      [...url.searchParams].every(([column, filter]) => {
+        if (filter.startsWith("eq.")) return String(row[column]) === filter.slice(3);
+        if (filter.startsWith("in.(")) return filter.slice(4, -1).split(",").includes(String(row[column]));
         return true;
       }),
     );
-    if (init?.method === "PATCH") for (const l of atendem) Object.assign(l, JSON.parse(String(init.body)));
-    return Response.json(atendem.map((l) => ({ ...l })));
+    if (init?.method === "PATCH") for (const l of match) Object.assign(l, JSON.parse(String(init.body)));
+    return Response.json(match.map((l) => ({ ...l })));
   };
   const client = criarSupabase("http://postgrest.invalid", "chave-sintetica", {
-    global: { fetch: transporte },
+    global: { fetch: transport },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   vi.mocked(createAdminClient).mockReturnValue(client as never);
-  return { campanha, destinatarios };
+  return { campanha: campaign, destinatarios: recipients };
 }
 
-async function cancelar() {
-  return POST(new NextRequest(`http://localhost/api/v1/campaigns/${CAMPANHA}/cancelar`, { method: "POST" }), {
-    params: Promise.resolve({ id: CAMPANHA, acao: "cancelar" }),
+async function cancel() {
+  return POST(new NextRequest(`http://localhost/api/v1/campaigns/${CAMPAIGN}/cancelar`, { method: "POST" }), {
+    params: Promise.resolve({ id: CAMPAIGN, acao: "cancelar" }),
   });
 }
 
-describe("cancelar com falha ao fechar a fila (#4498)", () => {
+describe("cancellation with a failure closing the queue (#4498)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireRole).mockResolvedValue({
@@ -81,61 +81,61 @@ describe("cancelar com falha ao fechar a fila (#4498)", () => {
     } as never);
   });
 
-  it("a falha na fila responde erro, não «0 cancelados», e a auditoria diz que a fila ficou aberta", async () => {
-    const { campanha, destinatarios } = bancada({ falhas: 1 });
-    const resposta = await cancelar();
-    expect(resposta.status).toBe(500);
-    const corpo = await resposta.json();
-    expect(corpo.data).toBeUndefined();
-    expect(JSON.stringify(corpo)).toContain("Cancel again to finish.");
-    expect(campanha.status).toBe("cancelled");
-    expect(destinatarios[0]!.status).toBe("pending");
+  it("queue failure returns an error, not «0 cancelled», and the audit says the queue remained open", async () => {
+    const { campanha: campaign, destinatarios: recipients } = bancada({ falhas: 1 });
+    const response = await cancel();
+    expect(response.status).toBe(500);
+    const body = await response.json();
+    expect(body.data).toBeUndefined();
+    expect(JSON.stringify(body)).toContain("Cancel again to finish.");
+    expect(campaign.status).toBe("cancelled");
+    expect(recipients[0]!.status).toBe("pending");
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "campaign.cancelled", metadata: { cancelados: 0, fila_fechada: false } }),
     );
   });
 
-  it("repetir depois que o banco volta fecha a fila e preserva a data do cancelamento", async () => {
-    const { campanha, destinatarios } = bancada({ falhas: 1, destinatarios: ["pending", "queued", "sent"] });
-    expect((await cancelar()).status).toBe(500);
-    const cancelouEm = campanha.cancelled_at;
+  it("retry after the database recovers closes the queue and preserves the cancellation date", async () => {
+    const { campanha: campaign, destinatarios: recipients } = bancada({ falhas: 1, destinatarios: ["pending", "queued", "sent"] });
+    expect((await cancel()).status).toBe(500);
+    const cancelledAt = campaign.cancelled_at;
     vi.mocked(audit).mockClear();
 
-    const tentativa = await cancelar();
-    expect(tentativa.status).toBe(200);
-    expect(await tentativa.json()).toMatchObject({ data: { cancelados: 2, reconciliado: true } });
-    expect(destinatarios.map((d) => d.status)).toEqual(["cancelled", "cancelled", "sent"]);
-    expect(campanha.status).toBe("cancelled");
-    expect(campanha.cancelled_at).toBe(cancelouEm);
+    const attempt = await cancel();
+    expect(attempt.status).toBe(200);
+    expect(await attempt.json()).toMatchObject({ data: { cancelados: 2, reconciliado: true } });
+    expect(recipients.map((d) => d.status)).toEqual(["cancelled", "cancelled", "sent"]);
+    expect(campaign.status).toBe("cancelled");
+    expect(campaign.cancelled_at).toBe(cancelledAt);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "campaign.cancelled", metadata: { cancelados: 2, reconciliado: true } }),
     );
   });
 
-  it("repetir com o banco ainda fora responde erro de novo, sem auditar nada", async () => {
-    const { destinatarios } = bancada({ statusDaCampanha: "cancelled", falhas: 1 });
-    const tentativa = await cancelar();
-    expect(tentativa.status).toBe(500);
-    expect(destinatarios[0]!.status).toBe("pending");
+  it("retry while the database is still down returns another error without auditing", async () => {
+    const { destinatarios: recipients } = bancada({ statusDaCampanha: "cancelled", falhas: 1 });
+    const attempt = await cancel();
+    expect(attempt.status).toBe(500);
+    expect(recipients[0]!.status).toBe("pending");
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("cancelada sem ninguém na fila continua 409, e quem está `sending` não é tocado", async () => {
-    const { destinatarios } = bancada({ statusDaCampanha: "cancelled", destinatarios: ["sending", "cancelled"] });
-    const tentativa = await cancelar();
-    expect(tentativa.status).toBe(409);
-    expect(destinatarios.map((d) => d.status)).toEqual(["sending", "cancelled"]);
+  it("already-cancelled with no queued recipients stays 409, and `sending` is untouched", async () => {
+    const { destinatarios: recipients } = bancada({ statusDaCampanha: "cancelled", destinatarios: ["sending", "cancelled"] });
+    const attempt = await cancel();
+    expect(attempt.status).toBe(409);
+    expect(recipients.map((d) => d.status)).toEqual(["sending", "cancelled"]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("controle: sem erro, cancela campanha e fila de uma vez, sem marca de reconciliação", async () => {
-    const { campanha, destinatarios } = bancada({ destinatarios: ["pending", "queued", "sending"] });
-    const resposta = await cancelar();
-    expect(resposta.status).toBe(200);
-    const corpo = await resposta.json();
-    expect(corpo.data).toEqual({ cancelados: 2 });
-    expect(campanha.status).toBe("cancelled");
-    expect(destinatarios.map((d) => d.status)).toEqual(["cancelled", "cancelled", "sending"]);
+  it("control: without errors, cancels the campaign and queue together, with no reconciliation marker", async () => {
+    const { campanha: campaign, destinatarios: recipients } = bancada({ destinatarios: ["pending", "queued", "sending"] });
+    const response = await cancel();
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.data).toEqual({ cancelados: 2 });
+    expect(campaign.status).toBe("cancelled");
+    expect(recipients.map((d) => d.status)).toEqual(["cancelled", "cancelled", "sending"]);
   });
 });
