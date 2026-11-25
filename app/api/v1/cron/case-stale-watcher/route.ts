@@ -1,4 +1,4 @@
-/** O CASO QUE NINGUÉM ABRIU VOLTA A PEDIR PASSAGEM. */
+/** THE CASE NO ONE OPENED ASKS FOR A HANDOFF AGAIN. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -12,7 +12,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Uma linha de `fn_casos_parados_para_lembrar` (migration 0766). */
+/** One row from `fn_casos_parados_para_lembrar` (migration 0766). */
 interface CasoVencido {
   id: string;
   organization_id: string;
@@ -24,15 +24,15 @@ interface CasoVencido {
 }
 
 /**
- * Quanto tempo uma PASSAGEM pode ficar sem ninguém assumir antes do primeiro
- * aviso. O braço dos casos não usa mais esta constante:
+  * How long a HANDOFF can go without anyone taking ownership before the first
+  * alert. The case branch no longer uses this constant:
  */
 const SILENCIO_ATE_COBRAR_MS = 24 * 60 * 60 * 1000;
 
-/** Teto do braço das PASSAGENS. O dos casos é `organizations.lembrete_caso_teto`. */
+/** Cap for the HANDOFF branch. The case cap is `organizations.lembrete_caso_teto`. */
 const TETO_DE_COBRANCAS = 3;
 
-/** Teto por rodada. Roda de hora em hora; sobra volta na seguinte. */
+/** Per-run cap. Runs hourly; anything left is picked up next time. */
 const LIMITE_DA_VARREDURA = 200;
 
 function comoFaz(horas: number): string {
@@ -41,7 +41,7 @@ function comoFaz(horas: number): string {
   return `${Math.max(1, Math.round(horas))} hours ago`;
 }
 
-/** O MESMO "há N dias", mas montado a partir de PEDAÇOS TRADUZÍVEIS. */
+/** The SAME "N days ago", assembled from TRANSLATABLE PARTS. */
 function esperaEmPalavras(horas: number, t: (texto: string) => string): string {
   const dias = Math.floor(horas / 24);
   if (dias >= 1) return t("{tempo} ago").replace("{tempo}", `${dias} ${dias === 1 ? t("day") : t("days")}`);
@@ -60,8 +60,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const agora = Date.now();
   const corte = new Date(agora - SILENCIO_ATE_COBRAR_MS).toISOString();
 
-  // A conta do vencimento cruza o caso com a cadência da organização, e por isso
-  // mora no banco:
+    // The overdue calculation combines the case with the organization's cadence, so it
+    // lives in the database:
   const { data, error } = await admin.rpc("fn_casos_parados_para_lembrar", {
     p_limite: LIMITE_DA_VARREDURA,
   });
@@ -79,8 +79,8 @@ async function handle(req: NextRequest): Promise<Response> {
     const horas = (agora - Date.parse(caso.opened_at)) / 3_600_000;
     const tentativa = caso.cobrancas_na_espera + 1;
 
-    // Um aviso ABERTO por caso: enquanto o anterior não for resolvido, não
-    // nasce outro.
+        // One OPEN alert per case: while the previous one is unresolved, no
+        // new one is created.
     const { data: jaTem } = await admin
       .from("agent_inbox_items")
       .select("id")
@@ -98,8 +98,8 @@ async function handle(req: NextRequest): Promise<Response> {
     const { error: erroAviso } = await admin.from("agent_inbox_items").insert({
       organization_id: caso.organization_id,
       kind: "case_stale",
-      // `warn` e não `critical`: há um cliente esperando, mas nada quebrou. O
-      // vermelho é para o que está fora do ar — usá-lo aqui o desvaloriza.
+            // `warn`, not `critical`: a customer is waiting, but nothing is broken. Red
+            // is for outages — using it here devalues it.
       severity: "warn",
       title: `A conversation is waiting for a decision ${comoFaz(horas)}`,
       body:
@@ -120,8 +120,8 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     }
 
-    // Os DOIS contadores sobem: `cobrancas_na_espera` segura o teto desta
-    // espera, e `followup_attempts` continua sendo o total da vida do caso, que …
+        // BOTH counters increment: `cobrancas_na_espera` enforces the cap for this
+        // wait, while `followup_attempts` remains the case's lifetime total, which …
     const { error: erroContador } = await admin
       .from("agent_cases")
       .update({ followup_attempts: caso.followup_attempts + 1, cobrancas_na_espera: tentativa })
@@ -139,8 +139,8 @@ async function handle(req: NextRequest): Promise<Response> {
     avisados += 1;
   }
 
-  // Rodada que não avisou ninguém NÃO é mutação e não audita (CLAUDE.md §Audit
-  // log, vigiado por `cron-audita-so-quando-ha-efeito.test.ts`).
+    // A run that alerted nobody is NOT a mutation and isn't audited (CLAUDE.md §Audit
+    // log, covered by `cron-audita-so-quando-ha-efeito.test.ts`).
   if (avisados > 0) {
     await audit({
       action: "ai.caso_parado_cobrado",
@@ -173,9 +173,9 @@ async function handle(req: NextRequest): Promise<Response> {
   );
 }
 
-/* O SEGUNDO BRAÇO — a passagem que ninguém assumiu */
+/* THE SECOND BRANCH — a handoff no one acknowledged */
 
-/** O idioma da ORGANIZAÇÃO, com cache por rodada. */
+/** The ORGANIZATION's locale, cached per run. */
 async function idiomaDaOrganizacao(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -198,7 +198,7 @@ async function idiomaDaOrganizacao(
   return idioma;
 }
 
-/** VARRE AS PASSAGENS QUE NINGUÉM RECONHECEU E TRAZ O AVISO DE VOLTA. */
+/** SCAN UNACKNOWLEDGED HANDOFFS AND BRING THE ALERT BACK. */
 async function cobrarPassagensEsquecidas(
   admin: ReturnType<typeof createAdminClient>,
   corte: string,
@@ -243,8 +243,8 @@ async function cobrarPassagensEsquecidas(
         ? ` ${t("This is the last automatic alert about this conversation.")}`
         : "");
 
-    // O aviso mais recente daquela conversa, em QUALQUER estado: um resolvido
-    // sem ninguém ter assumido é o caso que mais importa — ele sumiu da tela sem …
+        // The latest alert for that conversation, in ANY state: one resolved
+        // without anyone taking ownership matters most — it disappeared from the screen …
     const { data: existente } = await admin
       .from("agent_inbox_items")
       .select("id, status")
@@ -286,8 +286,8 @@ async function cobrarPassagensEsquecidas(
       continue;
     }
 
-    // O contador sobe DEPOIS do aviso: subir antes faria uma falha de insert
-    // gastar uma das três tentativas sem ninguém ter sido avisado de nada.
+        // Increment the counter AFTER the alert: incrementing first would make a failed insert
+        // consume one of the three attempts without alerting anyone.
     const { error: erroContador } = await admin
       .from("passagens_de_atendimento")
       .update({ cobrancas: tentativa })
