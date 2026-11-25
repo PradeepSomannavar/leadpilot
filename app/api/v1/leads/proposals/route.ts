@@ -15,7 +15,7 @@ import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 export const dynamic = "force-dynamic";
 
 /** How many past decisions the tab shows. History is context, not an archive. */
-const LIMITE_HISTORICO = 50;
+const HISTORY_LIMIT = 50;
 
 export interface PropostaPendente {
   lead_id: string;
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // ── PENDING ─────────────────────────────────────────────────────────────
-  const [{ data: estados, error: estadosErr }, { data: candidatos, error: candErr }] =
+  const [{ data: states, error: statesError }, { data: candidates, error: candErr }] =
     await Promise.all([
       supabase
         .from("lead_state")
@@ -68,17 +68,17 @@ export async function GET(req: NextRequest): Promise<Response> {
         .eq("organization_id", orgId)
         .eq("status", "open"),
     ]);
-  if (estadosErr) return fail("internal", estadosErr.message, 500, { requestId });
+  if (statesError) return fail("internal", statesError.message, 500, { requestId });
   if (candErr) return fail("internal", candErr.message, 500, { requestId });
 
-  const { porLead } = roteiaProximasAcoes(
-    (estados ?? []) as EstadoDoContato[],
-    (candidatos ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
+  const { porLead: byLead } = roteiaProximasAcoes(
+    (states ?? []) as EstadoDoContato[],
+    (candidates ?? []) as Array<LeadCandidate & { contact_id: string | null }>,
   );
 
   // Ambiguous proposals DON'T enter this list: they already appear in the alerts box,
   // and repeating them here would make the same case demand action in two places.
-  const leadIds = [...porLead.keys()];
+  const leadIds = [...byLead.keys()];
   const pending: PropostaPendente[] = [];
 
   if (leadIds.length > 0) {
@@ -95,7 +95,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       crm_stages: { name: string | null } | null;
       contacts: { name: string | null; display_name: string | null } | null;
     }>) {
-      const proposal = porLead.get(l.id);
+      const proposal = byLead.get(l.id);
       if (!proposal) continue;
       pending.push({
         lead_id: l.id,
@@ -114,16 +114,16 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // History PROVES that dismissal became a record. Without it, the tab
   // would show only what remains undecided, making dismissal look like absence …
-  const { data: decididas, error: decErr } = await supabase
+  const { data: decided, error: decErr } = await supabase
     .from("crm_lead_activities")
     .select("id, lead_id, type, payload, performed_at, performed_by_user_id, crm_leads(title)")
     .eq("organization_id", orgId)
     .in("type", ["next_action_approved", "next_action_dismissed"])
     .order("performed_at", { ascending: false })
-    .limit(LIMITE_HISTORICO);
+    .limit(HISTORY_LIMIT);
   if (decErr) return fail("internal", decErr.message, 500, { requestId });
 
-  const rows = (decididas ?? []) as unknown as Array<{
+  const rows = (decided ?? []) as unknown as Array<{
     id: string;
     lead_id: string | null;
     type: string;

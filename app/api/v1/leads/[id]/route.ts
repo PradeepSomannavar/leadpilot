@@ -26,7 +26,7 @@ export async function GET(
   const { id } = await ctx.params;
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -75,8 +75,8 @@ export async function PATCH(
   if (!authz.ok) return authz.response;
   const { supabase, organizationId, actor, idioma } = authz;
 
-  const tetoEstourado = await tetoDeEscritaDoToken(authz, "leads", requestId);
-  if (tetoEstourado) return tetoEstourado;
+  const ceilingExceeded = await tetoDeEscritaDoToken(authz, "leads", requestId);
+  if (ceilingExceeded) return ceilingExceeded;
 
   let input;
   try {

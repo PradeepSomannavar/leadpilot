@@ -43,7 +43,7 @@ export async function POST(
   // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const user = authz.user;
 
   let input;
@@ -116,10 +116,10 @@ export async function POST(
 
   // A card already IN the destination column is not ENTERING it: dragging
   // within the same column only changes its position.
-  const mesmaEtapa = input.stage_id === lead.stage_id;
+  const sameStage = input.stage_id === lead.stage_id;
 
   // The same question as the other five paths, answered by the SAME function:
-  const vereditoDeCampos = mesmaEtapa
+  const fieldVerdict = sameStage
     ? { faltando: [] }
     : validaCamposExigidos({
         lead: lead as Record<string, unknown>,
@@ -132,11 +132,11 @@ export async function POST(
         motivoDeGanho: input.won_reason ?? null,
         customFieldsPropostos: input.custom_fields ?? null,
       });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, user.idioma);
+  if (fieldVerdict.faltando.length > 0) {
+    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, user.idioma);
     return fail(recusa.codigo, recusa.mensagem, 422, {
       requestId,
-      details: { faltando: vereditoDeCampos.faltando },
+      details: { faltando: fieldVerdict.faltando },
     });
   }
 
@@ -157,34 +157,34 @@ export async function POST(
 
   // Is the destination stage a loss stage? Then this write closes the deal, and the database
   // requires a reason.
-  const veredito = decideMotivoDaPerda({
+  const verdict = decideMotivoDaPerda({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
     motivoAtual: (lead as { lost_reason?: string | null }).lost_reason ?? null,
     idioma: user.idioma,
   });
-  if (!veredito.ok) {
-    return fail(veredito.codigo, veredito.mensagem, 422, { requestId });
+  if (!verdict.ok) {
+    return fail(verdict.codigo, verdict.mensagem, 422, { requestId });
   }
 
   // OCC update (Pattern B / Spec 09 §7.2). The loss reason goes in THE SAME
   // write that changes the stage — never a second write with a race window.
   let position = input.position_in_stage;
   if (position === undefined) {
-    const mesmaEtapaJa = input.stage_id === lead.stage_id;
+    const alreadySameStage = input.stage_id === lead.stage_id;
     const { data: ponta } = await supabase
       .from("crm_leads")
       .select("position_in_stage")
       .eq("stage_id", input.stage_id)
-      .order("position_in_stage", { ascending: mesmaEtapaJa ? false : true })
+      .order("position_in_stage", { ascending: alreadySameStage ? false : true })
       .limit(1)
       .maybeSingle();
-    const valorDaPonta = ponta?.position_in_stage == null ? null : Number(ponta.position_in_stage);
-    position = mesmaEtapaJa
-      ? valorDaPonta == null
+    const edgeValue = ponta?.position_in_stage == null ? null : Number(ponta.position_in_stage);
+    position = alreadySameStage
+      ? edgeValue == null
         ? 1000
-        : valorDaPonta + 1000
-      : posicaoDeEntradaNaEtapa(valorDaPonta);
+        : edgeValue + 1000
+      : posicaoDeEntradaNaEtapa(edgeValue);
   }
   const { data: updated, error: updErr } = await supabase
     .from("crm_leads")
@@ -192,7 +192,7 @@ export async function POST(
       stage_id: input.stage_id,
       position_in_stage: position,
       updated_at: new Date().toISOString(),
-      ...veredito.patch,
+      ...verdict.patch,
       // The win reason goes in THE SAME write that changes the stage — the same
       // design as the loss reason (#917): a second write would create a race window.
       ...(stage.is_won && input.won_reason?.trim()
@@ -249,7 +249,7 @@ export async function POST(
     .eq("id", lead.stage_id)
     .maybeSingle();
 
-  const atividade = await emitLeadActivity(supabase, {
+  const activity = await emitLeadActivity(supabase, {
     organizationId: lead.organization_id,
     leadId,
     contactId: (lead as { contact_id?: string | null }).contact_id ?? null,
@@ -264,7 +264,7 @@ export async function POST(
       pipeline_id: lead.pipeline_id,
     },
   });
-  if (!atividade.ok) {
+  if (!activity.ok) {
     // Same policy as the handler: an already-completed mutation doesn't block, but a lost trail
     // is counted instead of disappearing into a process log.
     await registraFalhaDeAtividade(supabase, {
@@ -272,7 +272,7 @@ export async function POST(
       leadId,
       tipo: "stage_changed",
       origem: "leads/[id]/move",
-      erro: atividade.error,
+      erro: activity.error,
       requestId,
     });
   }

@@ -12,13 +12,13 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 /** The only deal events that become in-app notifications — see `aviso-de-negocio.ts`. */
-const EVENTOS_DO_AVISO = ["lead.assigned", "lead.won", "lead.lost"];
+const NOTICE_EVENTS = ["lead.assigned", "lead.won", "lead.lost"];
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-interface LinhaDoEvento {
+interface EventRow {
   organization_id?: unknown;
   event_type?: unknown;
   entity_id?: unknown;
@@ -27,7 +27,7 @@ interface LinhaDoEvento {
 }
 
 /** Raw row becomes `EventoDeNegocio`; malformed data becomes `null`. */
-function reduzir(linha: LinhaDoEvento): {
+function reduce(row: EventRow): {
   organization_id: string;
   event_type: string;
   entity_id: string | null;
@@ -35,16 +35,16 @@ function reduzir(linha: LinhaDoEvento): {
   to_user_id: string | null;
 } {
   const payload =
-    linha.payload && typeof linha.payload === "object" && !Array.isArray(linha.payload)
-      ? (linha.payload as Record<string, unknown>)
+    row.payload && typeof row.payload === "object" && !Array.isArray(row.payload)
+      ? (row.payload as Record<string, unknown>)
       : {};
-  const para = payload.to_user_id;
+  const to = payload.to_user_id;
   return {
-    organization_id: typeof linha.organization_id === "string" ? linha.organization_id : "",
-    event_type: typeof linha.event_type === "string" ? linha.event_type : "",
-    entity_id: typeof linha.entity_id === "string" ? linha.entity_id : null,
-    created_at: typeof linha.created_at === "string" ? linha.created_at : "",
-    to_user_id: typeof para === "string" && para.length > 0 ? para : null,
+    organization_id: typeof row.organization_id === "string" ? row.organization_id : "",
+    event_type: typeof row.event_type === "string" ? row.event_type : "",
+    entity_id: typeof row.entity_id === "string" ? row.entity_id : null,
+    created_at: typeof row.created_at === "string" ? row.created_at : "",
+    to_user_id: typeof to === "string" && to.length > 0 ? to : null,
   };
 }
 
@@ -54,7 +54,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   // ask whether the database attested a change for them.
   const authz = await requireRole("viewer", { requestId, resource: "leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) {
@@ -79,17 +79,17 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
       .eq("organization_id", org.orgId)
       .eq("entity_kind", "lead")
       .eq("entity_id", id)
-      .in("event_type", EVENTOS_DO_AVISO)
+      .in("event_type", NOTICE_EVENTS)
       // No clock window: matching the transaction is done by
       // `avisosDoBanco` (created_at x updated_at), and taking the latest
       // rows is enough to find this transaction's event.
       .order("created_at", { ascending: false })
       .limit(10);
     if (error) throw new Error(error.message);
-    const eventos = (data ?? [])
-      .map((linha) => reduzir(linha as LinhaDoEvento))
-      .filter((evento) => evento.organization_id === org.orgId);
-    return ok({ eventos }, { requestId });
+    const events = (data ?? [])
+      .map((row) => reduce(row as EventRow))
+      .filter((event) => event.organization_id === org.orgId);
+    return ok({ eventos: events }, { requestId });
   } catch (err) {
     logger.error("[leads/eventos] leitura falhou", {
       lead_id: id,

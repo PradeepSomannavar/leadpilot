@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // `viewer` reads the board and sees the proposal, but can't accept or dismiss it.
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user } = authz;
 
   const supabase = await createClient();
@@ -71,34 +71,34 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   }
 
-  const { data: estado, error: estadoErr } = await supabase
+  const { data: state, error: stateError } = await supabase
     .from("lead_state")
     .select("next_action, next_action_seq")
     .eq("organization_id", row.organization_id)
     .eq("contact_id", row.contact_id)
     .maybeSingle();
-  if (estadoErr) return fail("internal_error", estadoErr.message, 500, { requestId });
+  if (stateError) return fail("internal_error", stateError.message, 500, { requestId });
 
-  const linha = estado as { next_action: string | null; next_action_seq: number } | null;
-  const atual = linha?.next_action?.trim() ?? null;
-  if (!atual) {
+  const row = state as { next_action: string | null; next_action_seq: number } | null;
+  const current = row?.next_action?.trim() ?? null;
+  if (!current) {
     return fail("next_action_absent", t("There's no pending proposal for this deal."), 409, {
       requestId,
     });
   }
 
-  if (linha!.next_action_seq !== approved_seq) {
+  if (row!.next_action_seq !== approved_seq) {
         // Stale authorization: the click authorized a DIFFERENT proposal. Comparing
         // identity, not text, catches a rewrite with the same words.
     return fail(
       "next_action_changed",
       t("The proposal changed since you read it. Check the new one before deciding."),
       409,
-      { requestId, details: { current_text: atual, current_seq: linha!.next_action_seq } },
+      { requestId, details: { current_text: current, current_seq: row!.next_action_seq } },
     );
   }
 
-  const atividade = await emitLeadActivity(supabase, {
+  const activity = await emitLeadActivity(supabase, {
     organizationId: row.organization_id,
     leadId: row.id,
     contactId: row.contact_id,
@@ -106,23 +106,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     sourceModule: "crm",
     sourceId: row.id,
     actor: { type: "user", id: user.id },
-    reason: decision === "approve" ? `Aprovou: ${atual}` : `Descartou: ${atual}`,
-    payload: { next_action: atual, decision },
+    reason: decision === "approve" ? `Aprovou: ${current}` : `Descartou: ${current}`,
+    payload: { next_action: current, decision },
   });
-  if (!atividade.ok) {
-    return fail("internal_error", atividade.error ?? "activity insert failed", 500, {
+  if (!activity.ok) {
+    return fail("internal_error", activity.error ?? "activity insert failed", 500, {
       requestId,
     });
   }
 
   // Decidida é decidida: a proposta sai de cena nos dois casos, senão o card
   // continuaria pedindo a mesma decisão que a pessoa acabou de tomar.
-  const { error: limpaErr } = await supabase
+  const { error: clearError } = await supabase
     .from("lead_state")
     .update({ next_action: null })
     .eq("organization_id", row.organization_id)
     .eq("contact_id", row.contact_id);
-  if (limpaErr) return fail("internal_error", limpaErr.message, 500, { requestId });
+  if (clearError) return fail("internal_error", clearError.message, 500, { requestId });
 
-  return ok({ lead_id: row.id, decision, next_action: atual }, { requestId });
+  return ok({ lead_id: row.id, decision, next_action: current }, { requestId });
 }

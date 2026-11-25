@@ -39,12 +39,12 @@ vi.mock("@/app/api/v1/leads/_handler", () => ({ createLeadHandler: vi.fn() }));
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const FUNIL = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const ETAPA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const CONTATO_NOVO = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const LEAD_NOVO = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const PIPELINE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const STAGE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const NEW_CONTACT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const NEW_LEAD = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
-const PLANILHA = "nome,telefone\nMaria Silva,11999998888\n";
+const SPREADSHEET = "nome,telefone\nMaria Silva,11999998888\n";
 
 function supabaseFake({ contatosComNegocio: contactsWithDeals = [] as string[] } = {}) {
   const insertedRows: Record<string, unknown>[] = [];
@@ -59,7 +59,7 @@ function supabaseFake({ contatosComNegocio: contactsWithDeals = [] as string[] }
     chain.eq = () => chain;
     chain.limit = () => chain;
     chain.order = () => chain;
-    chain.in = (_coluna: string, ids: string[]) => {
+    chain.in = (_column: string, ids: string[]) => {
       selectedIds = ids;
       return chain;
     };
@@ -72,7 +72,7 @@ function supabaseFake({ contatosComNegocio: contactsWithDeals = [] as string[] }
       return chain;
     };
     chain.maybeSingle = async () => ({ data: null, error: null });
-    chain.single = async () => ({ data: { id: CONTATO_NOVO }, error: null });
+    chain.single = async () => ({ data: { id: NEW_CONTACT }, error: null });
     // The PostgREST chain is awaitable (the final `.in()` is awaited).
     chain.then = (ok: (value: unknown) => void) => {
       if (deleting && table === "contacts") {
@@ -97,9 +97,9 @@ function supabaseFake({ contatosComNegocio: contactsWithDeals = [] as string[] }
 
 function request(): Promise<NextRequest> {
   const form = new FormData();
-  form.append("file", new File([PLANILHA], "leads.csv", { type: "text/csv" }));
-  form.append("pipeline_id", FUNIL);
-  form.append("stage_id", ETAPA);
+  form.append("file", new File([SPREADSHEET], "leads.csv", { type: "text/csv" }));
+  form.append("pipeline_id", PIPELINE);
+  form.append("stage_id", STAGE);
   return pedidoComTamanho("http://localhost/api/v1/leads/import", { method: "POST", body: form });
 }
 
@@ -116,7 +116,7 @@ async function importFile(entrada: {
   vi.mocked(createClient).mockResolvedValue(fake.cliente as never);
   vi.mocked(createLeadHandler).mockImplementation(async () => {
     if (entrada.recusa) throw entrada.recusa;
-    return { id: LEAD_NOVO } as never;
+    return { id: NEW_LEAD } as never;
   });
 
   const { POST } = await import("./route");
@@ -144,7 +144,7 @@ describe("POST /api/v1/leads/import — refusal leaves no residue (#2297)", () =
     // The contact WAS CREATED (that's the faulty order)…
     expect(fake.inseridos.filter((i) => i.tabela === "contacts")).toHaveLength(1);
     // …and is removed along with the import: it must not remain.
-    expect(fake.remocoes).toEqual([{ tabela: "contacts", ids: [CONTATO_NOVO] }]);
+    expect(fake.remocoes).toEqual([{ tabela: "contacts", ids: [NEW_CONTACT] }]);
   });
 
     it("a successful import deletes nothing (control)", async () => {
@@ -158,7 +158,7 @@ describe("POST /api/v1/leads/import — refusal leaves no residue (#2297)", () =
     it("a contact ALREADY in `crm_leads` is never sent to `delete`", async () => {
     const { status, fake } = await importFile({
       recusa: new ApiError(404, "not_found", undefined, "req-1", "Stage not found."),
-      contatosComNegocio: [CONTATO_NOVO],
+      contatosComNegocio: [NEW_CONTACT],
     });
 
     expect(status).toBe(404);

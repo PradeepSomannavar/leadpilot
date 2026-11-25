@@ -45,13 +45,13 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // the card already shows to anyone who can see the deal (current value, excerpt, attachment), and …
   const guard = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => traduzir(text, guard.user.idioma);
   const orgId = guard.org.orgId;
 
   const supabase = await createClient();
   // Read the SERVER clock once: reading and deciding must be compared against
   // the same instant inside this handler.
-  const agora = new Date();
+  const now = new Date();
 
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
@@ -76,7 +76,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   );
   const byKey = new Map(defs.map((d) => [d.key, d]));
 
-  const { data: linhas, error } = await supabase
+  const { data: rows, error } = await supabase
     .from("lead_field_proposals")
     .select(
       "id, campo, valor_proposto, valor_anterior, trecho, attachment_id, proposed_at, expires_at, " +
@@ -90,16 +90,16 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // The filter belongs in the DATABASE, not the screen: an expired proposal that hasn't
     // yet been swept must not render, and `>` here is the same
     // condition as `propostaVencida` (expired = `expires_at <= now`).
-    .gt("expires_at", agora.toISOString())
+    .gt("expires_at", now.toISOString())
     .order("proposed_at", { ascending: true });
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const gravados = ((lead as { custom_fields?: unknown }).custom_fields ??
+  const stored = ((lead as { custom_fields?: unknown }).custom_fields ??
     {}) as Record<string, unknown>;
 
-  const propostas: DealFieldProposal[] = (linhas ?? []).map((l) => {
-    const linha = l as unknown as {
+  const proposals: DealFieldProposal[] = (rows ?? []).map((l) => {
+    const row = l as unknown as {
       id: string;
       campo: string;
       valor_proposto: unknown;
@@ -109,28 +109,28 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       expires_at: string;
       crm_lead_attachments: { id: string; file_name: string } | null;
     };
-    const def = byKey.get(linha.campo);
-    const anexo = linha.crm_lead_attachments;
+    const def = byKey.get(row.campo);
+    const attachment = row.crm_lead_attachments;
     return {
-      id: linha.id,
-      campo: linha.campo,
-      rotulo: def?.label ?? linha.campo,
+      id: row.id,
+      campo: row.campo,
+      rotulo: def?.label ?? row.campo,
       tipo: def?.type,
       ...(def?.options ? { opcoes: def.options } : {}),
-      valor_atual: gravados[linha.campo] ?? null,
-      valor_proposto: linha.valor_proposto,
-      trecho: linha.trecho,
-      documento: anexo
+      valor_atual: stored[row.campo] ?? null,
+      valor_proposto: row.valor_proposto,
+      trecho: row.trecho,
+      documento: attachment
         ? {
-            id: anexo.id,
-            nome: anexo.file_name,
-            url: `/api/v1/leads/${leadId}/attachments/${anexo.id}/media`,
+            id: attachment.id,
+            nome: attachment.file_name,
+            url: `/api/v1/leads/${leadId}/attachments/${attachment.id}/media`,
           }
         : null,
-      proposed_at: linha.proposed_at,
-      expires_at: linha.expires_at,
+      proposed_at: row.proposed_at,
+      expires_at: row.expires_at,
     };
   });
 
-  return ok({ propostas }, { requestId });
+  return ok({ propostas: proposals }, { requestId });
 }

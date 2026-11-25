@@ -12,13 +12,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!parsed.success) return fail("validation_failed", "Invalid deal.", 400, { requestId });
   // Purchase, legacy qualification (0402), and the Google (0436) and Meta (0524)
   // configured stages.
-  const evento = z
+  const event = z
     .union([
       z.enum(["Purchase", "QualifiedLead", "LeadSubmitted"]),
       z.string().regex(/^(Meta)?Etapa:[0-9a-f-]{36}$/),
     ])
     .safeParse(new URL(req.url).searchParams.get("event_name") ?? "Purchase");
-  if (!evento.success) return fail("validation_failed", "Invalid event.", 400, { requestId });
+  if (!event.success) return fail("validation_failed", "Invalid event.", 400, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("admin", { requestId, resource: "ad_conversion_dispatches" });
@@ -27,7 +27,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { data, error } = await admin.rpc("fn_solicitar_reenvio_conversao", {
     p_org: authz.org.orgId,
     p_lead: parsed.data.id,
-    ...(evento.data !== "Purchase" ? { p_event: evento.data } : {}),
+    ...(event.data !== "Purchase" ? { p_event: event.data } : {}),
   });
   if (error)
     return fail("internal_error", "Couldn't schedule the reprocessing.", 500, {
@@ -41,7 +41,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       resourceType: "crm_leads",
       resourceId: parsed.data.id,
       requestId,
-      metadata: { event_name: evento.data },
+      metadata: { event_name: event.data },
     });
   return ok({ queued: Boolean(data) }, { requestId });
 }

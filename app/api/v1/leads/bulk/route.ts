@@ -52,7 +52,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const user = authz.user;
 
   let input;
@@ -143,12 +143,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     case "move": {
       // The batch closes N deals at once, and the database function is one transaction
       // ("move all or none"):
-      const { data: destinationStage, error: etapaErr } = await supabase
+      const { data: destinationStage, error: stageError } = await supabase
         .from("crm_stages")
         .select("id, name, is_lost, is_won")
         .eq("id", input.params.stage_id)
         .maybeSingle();
-      if (etapaErr) return fail("internal_error", etapaErr.message, 500, { requestId });
+      if (stageError) return fail("internal_error", stageError.message, 500, { requestId });
       if (!destinationStage) {
         return fail("not_found", t("Stage not found."), 404, { requestId });
       }

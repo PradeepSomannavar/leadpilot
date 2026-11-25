@@ -23,14 +23,14 @@ import { createClient } from "@/lib/supabase/server";
 import { POST } from "./route";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const OTHER_ORG = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 const USER = "11111111-1111-4111-8111-111111111111";
-const FUNIL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const FUNIL_OUTRO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const ETAPA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const STAGE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const CONTATO = "22222222-2222-4222-8222-222222222222";
 
-type Negocio = {
+type Deal = {
   id: string;
   title: string;
   organization_id: string;
@@ -39,19 +39,19 @@ type Negocio = {
   status: string;
 };
 
-function deal(overrides: Partial<Negocio> = {}): Negocio {
+function deal(overrides: Partial<Deal> = {}): Deal {
   return {
     id: "lead-ja-aberto",
     title: "Michelle — contrato antigo",
     organization_id: ORG,
     contact_id: CONTATO,
-    pipeline_id: FUNIL,
+    pipeline_id: PIPELINE,
     status: "open",
     ...overrides,
   };
 }
 
-function supabaseCom(negocios: Negocio[]) {
+function supabaseWith(deals: Deal[]) {
   const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
 
   const client = {
@@ -67,7 +67,7 @@ function supabaseCom(negocios: Negocio[]) {
         limit: () => q,
         maybeSingle: async () => {
           const found =
-            negocios.find((n) =>
+            deals.find((n) =>
               mine.every((f) => (n as unknown as Record<string, unknown>)[f.coluna] === f.valor),
             ) ?? null;
           return { data: found, error: null };
@@ -96,10 +96,10 @@ function req(body: Record<string, unknown>) {
   });
 }
 
-function criarBody(overrides: Record<string, unknown> = {}) {
+function createBody(overrides: Record<string, unknown> = {}) {
   return {
-    pipeline_id: FUNIL,
-    stage_id: ETAPA,
+    pipeline_id: PIPELINE,
+    stage_id: STAGE,
     title: "Segundo negócio da Michelle",
     contact_id: CONTATO,
     source: "manual",
@@ -114,10 +114,10 @@ beforeEach(() => {
 
 describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
     it("same contact AND same open pipeline → creates AND returns meta.warnings", async () => {
-    const { cliente: client, filtros: filters } = supabaseCom([deal()]);
+    const { cliente: client, filtros: filters } = supabaseWith([deal()]);
     vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     // It created anyway — migration 0256 prohibits blocking.
@@ -138,10 +138,10 @@ describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
   });
 
     it("same OPEN contact in ANOTHER pipeline → creates WITHOUT warning", async () => {
-    const { cliente: client } = supabaseCom([deal({ pipeline_id: FUNIL_OUTRO })]);
+    const { cliente: client } = supabaseWith([deal({ pipeline_id: FUNIL_OUTRO })]);
     vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     expect(res.status).toBe(201);
@@ -153,10 +153,10 @@ describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
     it("same contact AND same pipeline, but CLOSED → creates without warning", async () => {
     // Closed isn't a duplicate: losing and trying again is the normal flow
     // (issue #1538), and warning here would teach the operator to ignore it.
-    const { cliente: client } = supabaseCom([deal({ status: "lost" })]);
+    const { cliente: client } = supabaseWith([deal({ status: "lost" })]);
     vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     expect(res.status).toBe(201);
@@ -164,10 +164,10 @@ describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
   });
 
     it("deal WITHOUT a contact → creates without warning (there's nobody to duplicate)", async () => {
-    const { cliente: client, filtros: filters } = supabaseCom([deal()]);
+    const { cliente: client, filtros: filters } = supabaseWith([deal()]);
     vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody({ contact_id: undefined })));
+    const res = await POST(req(createBody({ contact_id: undefined })));
     const body = await res.json();
 
     expect(res.status).toBe(201);
@@ -178,10 +178,10 @@ describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
 
     it("contact from ANOTHER organization → the warning never crosses tenants", async () => {
     // The other tenant's row would only match if `organization_id` weren't filtered.
-    const { cliente: client } = supabaseCom([deal({ organization_id: OUTRA_ORG })]);
+    const { cliente: client } = supabaseWith([deal({ organization_id: OTHER_ORG })]);
     vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     expect(res.status).toBe(201);
@@ -190,9 +190,9 @@ describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
 });
 
 describe("POST /api/v1/leads — attendant default owner in 'own' mode (#2547)", () => {
-  const COLEGA = "33333333-3333-4333-8333-333333333333";
+  const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 
-  function papel(role: string) {
+  function role(role: string) {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: USER, idioma: "pt-BR" },
@@ -201,7 +201,7 @@ describe("POST /api/v1/leads — attendant default owner in 'own' mode (#2547)",
   }
 
   /** Org with the given `settings`; records filters to prove where the mode comes from. */
-  function orgCom(settings: Record<string, unknown> | null, error: { message: string } | null = null) {
+  function orgWith(settings: Record<string, unknown> | null, error: { message: string } | null = null) {
     const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
     const admin = {
       from(table: string) {
@@ -220,23 +220,23 @@ describe("POST /api/v1/leads — attendant default owner in 'own' mode (#2547)",
     return filters;
   }
 
-  function donoEnviado(): unknown {
+  function sentOwner(): unknown {
     const call = vi.mocked(createLeadHandler).mock.calls[0];
     return (call?.[2] as { owner_user_id?: unknown }).owner_user_id;
   }
 
   beforeEach(() => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom([]).cliente);
+    vi.mocked(createClient).mockResolvedValue(supabaseWith([]).cliente);
   });
 
     it("attendant in 'own' without an owner → self is assigned, read from the cookie's org", async () => {
-    papel("agent");
-    const filters = orgCom({ visibility_mode: "own" });
+    role("agent");
+    const filters = orgWith({ visibility_mode: "own" });
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
 
     expect(res.status).toBe(201);
-    expect(donoEnviado()).toBe(USER);
+    expect(sentOwner()).toBe(USER);
     expect(filters).toEqual([
       { tabela: "organizations", coluna: "id", valor: ORG },
       { tabela: "contacts", coluna: "id", valor: CONTATO },
@@ -245,60 +245,60 @@ describe("POST /api/v1/leads — attendant default owner in 'own' mode (#2547)",
   });
 
     it("attendant in 'own' requesting a COLLEAGUE as owner → request is passed through (the rule refuses it)", async () => {
-    papel("agent");
-    orgCom({ visibility_mode: "own" });
+    role("agent");
+    orgWith({ visibility_mode: "own" });
 
-    await POST(req(criarBody({ owner_user_id: COLEGA })));
+    await POST(req(createBody({ owner_user_id: COLLEAGUE })));
 
-    expect(donoEnviado()).toBe(COLEGA);
+    expect(sentOwner()).toBe(COLLEAGUE);
   });
 
     it("attendant in 'own' explicitly sending null owner → null passes through (not omission)", async () => {
-    papel("agent");
-    orgCom({ visibility_mode: "own" });
+    role("agent");
+    orgWith({ visibility_mode: "own" });
 
-    await POST(req(criarBody({ owner_user_id: null })));
+    await POST(req(createBody({ owner_user_id: null })));
 
-    expect(donoEnviado()).toBeNull();
+    expect(sentOwner()).toBeNull();
   });
 
     it("attendant in 'own_and_unassigned' (the default) → creates without an owner, as before", async () => {
-    papel("agent");
-    orgCom({ visibility_mode: "own_and_unassigned" });
+    role("agent");
+    orgWith({ visibility_mode: "own_and_unassigned" });
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
   });
 
     it("attendant in an org with no stored visibility_mode → default, no owner", async () => {
-    papel("agent");
-    orgCom({});
+    role("agent");
+    orgWith({});
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
   });
 
     it("manager in 'own' → creates as today, without an owner and without reading the org", async () => {
-    papel("manager");
-    orgCom({ visibility_mode: "own" });
+    role("manager");
+    orgWith({ visibility_mode: "own" });
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
     it("org read fails → proceeds without the default (RLS decides) and logs it", async () => {
-    papel("agent");
-    orgCom(null, { message: "boom" });
+    role("agent");
+    orgWith(null, { message: "boom" });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
     expect(createLeadHandler).toHaveBeenCalledTimes(1);
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
     expect(error.mock.calls.flat().join(" ")).toContain("leitura do modo de visibilidade falhou");
     error.mockRestore();
   });

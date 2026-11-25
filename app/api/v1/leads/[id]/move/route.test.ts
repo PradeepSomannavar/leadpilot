@@ -23,21 +23,21 @@ const PIPELINE_ID = "44444444-4444-4444-8444-444444444444";
 const STAGE_A = "55555555-5555-4555-8555-555555555555";
 const STAGE_B = "66666666-6666-4666-8666-666666666666";
 
-const CARREGADO = "2026-09-15T12:00:00.000Z";
+const LOADED = "2026-09-15T12:00:00.000Z";
 /** `updated_at` after the move UPDATE. */
-const DEPOIS_DO_MOVE = "2026-09-15T12:00:01.000Z";
+const AFTER_MOVE = "2026-09-15T12:00:01.000Z";
 /** `updated_at` after the activity writes to the lead again through the `last_activity_at` trigger. */
-const DEPOIS_DA_ATIVIDADE = "2026-09-15T12:00:01.500Z";
+const AFTER_ACTIVITY = "2026-09-15T12:00:01.500Z";
 
-function bancoFalso(
-  settingsDoFunil: unknown = null,
+function fakeDatabase(
+  pipelineSettings: unknown = null,
   stageExtra: Record<string, unknown> = {},
   /** Lead `status` (issue #1538); defaults to open. */
   statusDoLead = "open",
 ) {
-  const banco = { updatedAt: CARREGADO, stageId: STAGE_A, ultimoPatch: null as Record<string, unknown> | null };
+  const database = { updatedAt: LOADED, stageId: STAGE_A, ultimoPatch: null as Record<string, unknown> | null };
   vi.mocked(emitLeadActivity).mockImplementation(async () => {
-    banco.updatedAt = DEPOIS_DA_ATIVIDADE;
+    database.updatedAt = AFTER_ACTIVITY;
     return { ok: true } as never;
   });
 
@@ -45,24 +45,24 @@ function bancoFalso(
     id: LEAD_ID,
     organization_id: ORG_ID,
     pipeline_id: PIPELINE_ID,
-    stage_id: banco.stageId,
+    stage_id: database.stageId,
     contact_id: null,
     status: statusDoLead,
-    updated_at: banco.updatedAt,
+    updated_at: database.updatedAt,
     custom_fields: {} as Record<string, unknown>,
     won_reason: null,
   });
 
-  const from = (tabela: string) => {
-    if (tabela === "crm_pipelines") {
+  const from = (table: string) => {
+    if (table === "crm_pipelines") {
       const chain = {
         select: () => chain,
         eq: () => chain,
-        maybeSingle: async () => ({ data: { settings: settingsDoFunil }, error: null }),
+        maybeSingle: async () => ({ data: { settings: pipelineSettings }, error: null }),
       };
       return chain;
     }
-    if (tabela === "crm_stages") {
+    if (table === "crm_stages") {
       const chain = {
         select: () => chain,
         eq: (_col: string, id: string) => {
@@ -83,31 +83,31 @@ function bancoFalso(
       };
       return chain;
     }
-    if (tabela === "crm_leads") {
+    if (table === "crm_leads") {
       return {
         select: () => {
           const leitura = { eq: () => leitura, maybeSingle: async () => ({ data: lead(), error: null }) };
           return leitura;
         },
-        update: (valores: { stage_id: string } & Record<string, unknown>) => {
-          const escrita = {
-            eq: () => escrita,
-            select: () => escrita,
+        update: (values: { stage_id: string } & Record<string, unknown>) => {
+          const write = {
+            eq: () => write,
+            select: () => write,
             maybeSingle: async () => {
-              banco.stageId = valores.stage_id;
-              banco.updatedAt = DEPOIS_DO_MOVE;
-              banco.ultimoPatch = valores;
+              database.stageId = values.stage_id;
+              database.updatedAt = AFTER_MOVE;
+              database.ultimoPatch = values;
               return { data: { id: LEAD_ID }, error: null };
             },
           };
-          return escrita;
+          return write;
         },
       };
     }
-    throw new Error(`tabela inesperada: ${tabela}`);
+    throw new Error(`tabela inesperada: ${table}`);
   };
 
-  return { from, rpc: vi.fn(() => Promise.resolve({ error: null })), banco };
+  return { from, rpc: vi.fn(() => Promise.resolve({ error: null })), banco: database };
 }
 
 beforeEach(() => {
@@ -117,7 +117,7 @@ beforeEach(() => {
     user: { id: USER_ID, idioma: "pt-BR" },
     org: { orgId: ORG_ID },
   } as never);
-  vi.mocked(createClient).mockResolvedValue(bancoFalso() as never);
+  vi.mocked(createClient).mockResolvedValue(fakeDatabase() as never);
 });
 
 function request(body: Record<string, unknown>): NextRequest {
@@ -133,17 +133,17 @@ describe("POST /api/v1/leads/[id]/move", () => {
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(200);
-    const corpo = (await response.json()) as { data: { updated_at: string; stage_id: string } };
-    expect(corpo.data.stage_id).toBe(STAGE_B);
-    expect(corpo.data.updated_at).toBe(DEPOIS_DA_ATIVIDADE);
+    const body = (await response.json()) as { data: { updated_at: string; stage_id: string } };
+    expect(body.data.stage_id).toBe(STAGE_B);
+    expect(body.data.updated_at).toBe(AFTER_ACTIVITY);
   });
 
-  const CAMPOS_EXIGIDOS = {
+  const REQUIRED_FIELDS = {
     fields: [
       {
         key: "concorrente",
@@ -155,43 +155,43 @@ describe("POST /api/v1/leads/[id]/move", () => {
   };
 
     it("stage requires a missing field: 422 with missing fields, and NOTHING is written", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(CAMPOS_EXIGIDOS) as never);
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(REQUIRED_FIELDS) as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(422);
-    const corpo = (await response.json()) as {
+    const body = (await response.json()) as {
       error?: { code?: string; details?: { faltando?: { chave: string; rotulo: string }[] } };
     };
-    expect(corpo.error?.code).toBe("required_fields_missing");
-    expect(corpo.error?.details?.faltando).toEqual([
+    expect(body.error?.code).toBe("required_fields_missing");
+    expect(body.error?.details?.faltando).toEqual([
       { chave: "concorrente", rotulo: "Concorrente", tipo: "text" },
     ]);
     // Proof the refusal came BEFORE the update: the stage didn't change.
-    const falso = bancoFalso(CAMPOS_EXIGIDOS);
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    const falseValue = fakeDatabase(REQUIRED_FIELDS);
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
-    expect(falso.banco.stageId).toBe(STAGE_A);
-    expect(falso.banco.ultimoPatch).toBeNull();
+    expect(falseValue.banco.stageId).toBe(STAGE_A);
+    expect(falseValue.banco.ultimoPatch).toBeNull();
   });
 
     it("retry with collected fields: succeeds and writes stage + custom_fields in the SAME update", async () => {
-    const falso = bancoFalso(CAMPOS_EXIGIDOS);
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    const falseValue = fakeDatabase(REQUIRED_FIELDS);
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("./route");
 
     const response = await POST(
       request({
         stage_id: STAGE_B,
         position_in_stage: 1500,
-        expected_updated_at: CARREGADO,
+        expected_updated_at: LOADED,
         custom_fields: { concorrente: "ACME" },
       }),
       { params: Promise.resolve({ id: LEAD_ID }) },
@@ -199,8 +199,8 @@ describe("POST /api/v1/leads/[id]/move", () => {
 
     expect(response.status).toBe(200);
     // ONE update, with both: the new stage and the filled field.
-    expect(falso.banco.stageId).toBe(STAGE_B);
-    expect(falso.banco.ultimoPatch).toMatchObject({
+    expect(falseValue.banco.stageId).toBe(STAGE_B);
+    expect(falseValue.banco.ultimoPatch).toMatchObject({
       stage_id: STAGE_B,
       custom_fields: { concorrente: "ACME" },
     });
@@ -212,11 +212,11 @@ describe("POST /api/v1/leads/[id]/move", () => {
     const soAsterisco = {
       fields: [{ key: "concorrente", label: "Concorrente", type: "text", required: true }],
     };
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(soAsterisco) as never);
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(soAsterisco) as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
     expect(response.status).toBe(200);
@@ -233,35 +233,35 @@ describe("POST /api/v1/leads/[id]/move", () => {
         },
       ],
     };
-    const falso = bancoFalso(exigenteNaOrigem);
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    const falseValue = fakeDatabase(exigenteNaOrigem);
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_A, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_A, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(200);
     // The write happened (position changed) — the card wasn't rolled back.
-    expect(falso.banco.ultimoPatch).toMatchObject({ stage_id: STAGE_A });
+    expect(falseValue.banco.ultimoPatch).toMatchObject({ stage_id: STAGE_A });
   });
 
     it("same stage in the Won column: `won_reason_required` doesn't block reordering", async () => {
     // The old card in the column has null `won_reason` — requiring ITS reason to
     // reorder would make Won impossible to reorder forever.
-    const falso = bancoFalso({ won_reason_required: true }, { is_won: true });
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    const falseValue = fakeDatabase({ won_reason_required: true }, { is_won: true });
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_A, position_in_stage: 2500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_A, position_in_stage: 2500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(200);
     // And reordering DOESN'T write a reason: no new closure happened.
-    expect(falso.banco.ultimoPatch?.won_reason).toBeUndefined();
+    expect(falseValue.banco.ultimoPatch?.won_reason).toBeUndefined();
   });
 
     it("a real stage change remains blocked by the rule (the shortcut doesn't become a hole)", async () => {
@@ -276,11 +276,11 @@ describe("POST /api/v1/leads/[id]/move", () => {
         },
       ],
     };
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(exigenteNoDestino) as never);
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(exigenteNoDestino) as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
     expect(response.status).toBe(422);
@@ -289,56 +289,56 @@ describe("POST /api/v1/leads/[id]/move", () => {
 
 describe("POST /move in a pipeline that resumes as a new deal", () => {
     it("closed → open stage returns 409 reabertura_cria_novo and DOES NOT touch the card", async () => {
-    const falso = bancoFalso({ reabertura: "novo_negocio" }, {}, "lost");
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    const falseValue = fakeDatabase({ reabertura: "novo_negocio" }, {}, "lost");
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(409);
-    const corpo = (await response.json()) as { error: { code: string; details?: Record<string, unknown> } };
-    expect(corpo.error.code).toBe("reabertura_cria_novo");
+    const body = (await response.json()) as { error: { code: string; details?: Record<string, unknown> } };
+    expect(body.error.code).toBe("reabertura_cria_novo");
     // The resolution path travels in details, as in the clone's 422.
-    expect(corpo.error.details?.use).toBe("/api/v1/leads/{id}/retomar");
+    expect(body.error.details?.use).toBe("/api/v1/leads/{id}/retomar");
     // No writes: the card remains in its current stage.
-    expect(falso.banco.stageId).toBe(STAGE_A);
+    expect(falseValue.banco.stageId).toBe(STAGE_A);
   });
 
     it("a required stage doesn't open the field dialog before 409: the resume refusal comes first", async () => {
-    const funil = {
+    const pipeline = {
       reabertura: "novo_negocio",
       fields: [
         { key: "concorrente", label: "Concorrente", type: "text", obrigatorio_em: { etapas: [STAGE_B] } },
       ],
     };
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(funil, {}, "lost") as never);
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(pipeline, {}, "lost") as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(409);
-    const corpo = (await response.json()) as { error: { code: string } };
-    expect(corpo.error.code).toBe("reabertura_cria_novo");
+    const body = (await response.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("reabertura_cria_novo");
   });
 
     it("the same scenario in a same_record pipeline resumes as before the issue", async () => {
-    const falso = bancoFalso(null, {}, "lost");
-    vi.mocked(createClient).mockResolvedValue(falso as never);
+    const falseValue = fakeDatabase(null, {}, "lost");
+    vi.mocked(createClient).mockResolvedValue(falseValue as never);
     const { POST } = await import("./route");
 
     const response = await POST(
-      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: CARREGADO }),
+      request({ stage_id: STAGE_B, position_in_stage: 1500, expected_updated_at: LOADED }),
       { params: Promise.resolve({ id: LEAD_ID }) },
     );
 
     expect(response.status).toBe(200);
-    expect(falso.banco.stageId).toBe(STAGE_B);
+    expect(falseValue.banco.stageId).toBe(STAGE_B);
   });
 });
 

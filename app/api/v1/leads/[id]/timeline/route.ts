@@ -35,7 +35,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);

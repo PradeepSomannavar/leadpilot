@@ -44,18 +44,18 @@ const Body = z.object({
 });
 
 /** The value to write, already converted to the pipeline field TYPE. */
-function valorConfirmado(
+function confirmedValue(
   def: CustomFieldDef,
-  proposto: unknown,
-  correcao: string | undefined,
+  proposed: unknown,
+  correction: string | undefined,
 ): { ok: true; valor: unknown } | { ok: false; recusa: RecusaDePadrao } {
-  const entrada = correcao ?? (
-    typeof proposto === "number"
-      ? proposto
-      : Array.isArray(proposto) ? proposto.join(", ") : String(proposto ?? "")
+  const entrada = correction ?? (
+    typeof proposed === "number"
+      ? proposed
+      : Array.isArray(proposed) ? proposed.join(", ") : String(proposed ?? "")
   );
-  const veredito = confereCampoLido(def, entrada);
-  if (veredito.ok) return veredito;
+  const verdict = confereCampoLido(def, entrada);
+  if (verdict.ok) return verdict;
   return {
     ok: false,
     recusa: {
@@ -63,7 +63,7 @@ function valorConfirmado(
       rotulo: def.label ?? def.key,
       // `RecusaDePadrao` only accepts the `padrao` pair; format/list rejections
       // are raised as `fora_do_padrao` — the phrase `mensagemDaRecusa` already returns …
-      motivo: veredito.motivo === "padrao_invalido" ? "padrao_invalido" : "fora_do_padrao",
+      motivo: verdict.motivo === "padrao_invalido" ? "padrao_invalido" : "fora_do_padrao",
       ...(def.mensagem_padrao ? { mensagemPadrao: def.mensagem_padrao } : {}),
     },
   };
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // edits the dossier, and dossier edits belong to the attendant.
   const guard = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => traduzir(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
@@ -88,12 +88,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!parsed.success) {
     return fail("invalid_body", t("decision is required (accept | dismiss)."), 400, { requestId });
   }
-  const { decision, motivo, valor: correcao } = parsed.data;
+  const { decision, motivo, valor: correction } = parsed.data;
 
   const supabase = await createClient();
   // Read the SERVER clock once: proposal expiry and the decision are
   // compared against the same instant inside this handler.
-  const agora = new Date();
+  const now = new Date();
 
   interface ReadProposal {
     id: string;
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     attachment_id: string | null;
   }
 
-  const { data: proposta, error: erroLeitura } = await supabase
+  const { data: proposal, error: readError } = await supabase
     .from("lead_field_proposals")
     .select("id, lead_id, campo, valor_proposto, status, expires_at, attachment_id")
     .eq("id", pid)
@@ -113,23 +113,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
 
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
-  if (!proposta) return fail("not_found", t("Suggestion not found."), 404, { requestId });
-  const p = proposta as ReadProposal;
+  if (readError) return fail("internal_error", readError.message, 500, { requestId });
+  if (!proposal) return fail("not_found", t("Suggestion not found."), 404, { requestId });
+  const p = proposal as ReadProposal;
 
   // `expires_at` MATTERS AT DECISION TIME (bug measured in #3415: nothing checked
   // the column, so an expired proposal could still be decided — and confirming one …
-  if (p.status === "pending" && propostaVencida(p, agora)) {
-    const { data: encerrada } = await supabase
+  if (p.status === "pending" && propostaVencida(p, now)) {
+    const { data: closed } = await supabase
       .from("lead_field_proposals")
-      .update({ status: "expired", decided_at: agora.toISOString() })
+      .update({ status: "expired", decided_at: now.toISOString() })
       .eq("id", p.id)
       .eq("status", "pending")
       .select("id")
       .maybeSingle();
     // If `encerrada` is null, someone decided at the same instant: the response below
     // still applies at this tick (the deadline had already passed), and the record …
-    void encerrada;
+    void closed;
     await audit({
       action: "lead.field_rejected",
       actorUserId: userId,
@@ -222,15 +222,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   }
 
-  const conferido = valorConfirmado(def, p.valor_proposto, correcao);
-  if (!conferido.ok) {
-    const recusas: RecusaDePadrao[] = [conferido.recusa];
+  const checked = confirmedValue(def, p.valor_proposto, correction);
+  if (!checked.ok) {
+    const refusals: RecusaDePadrao[] = [checked.recusa];
     const codigo =
-      conferido.recusa.motivo === "padrao_invalido"
+      checked.recusa.motivo === "padrao_invalido"
         ? "custom_field_pattern_invalid"
         : "custom_field_pattern_mismatch";
-    return fail(codigo, mensagemDaRecusa(conferido.recusa), 422, {
-      details: { recusas: recusas.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
+    return fail(codigo, mensagemDaRecusa(checked.recusa), 422, {
+      details: { recusas: refusals.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
       requestId,
     });
   }
@@ -250,15 +250,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (decisionError) return fail("internal_error", decisionError.message, 500, { requestId });
   if (!decided) {
-    const { data: existe } = await supabase
+    const { data: exists } = await supabase
       .from("lead_field_proposals")
       .select("status")
       .eq("id", p.id)
       .eq("lead_id", leadId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (existe) {
-      const st = (existe as { status: string }).status;
+    if (exists) {
+      const st = (exists as { status: string }).status;
       return fail(
         "proposal_not_pending",
         st === "expired"
@@ -278,7 +278,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       supabase,
       { organization_id: orgId, actor: { type: "user", id: userId }, requestId, idioma: guard.user.idioma },
       leadId,
-      { custom_fields: { [p.campo]: conferido.valor } },
+      { custom_fields: { [p.campo]: checked.valor } },
     );
   } catch (err) {
     await supabase
@@ -306,9 +306,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       campo: p.campo,
       origem: "documento",
       attachment_id: p.attachment_id,
-      corrigido_pela_pessoa: correcao !== undefined,
+      corrigido_pela_pessoa: correction !== undefined,
     },
   });
 
-  return ok({ decision: "accepted", campo: p.campo, valor: conferido.valor }, { requestId });
+  return ok({ decision: "accepted", campo: p.campo, valor: checked.valor }, { requestId });
 }

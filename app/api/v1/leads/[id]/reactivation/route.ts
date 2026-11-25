@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const guard = await requireRole("agent", { requestId });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => traduzir(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // The conditional UPDATE is the lock: `status = 'pending'` in the WHERE. Read-then-
   // write would leave a window for the watcher to win the proposal in between.
-  const { data: decidida, error } = await supabase
+  const { data: decided, error } = await supabase
     .from("crm_lead_reactivations")
     .update({
       status: decision === "accept" ? "accepted" : "dismissed",
@@ -61,20 +61,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!decidida) {
+  if (!decided) {
     // We don't distinguish "doesn't exist" from "is no longer pending" in the MESSAGE
     // to avoid leakage? No:
-    const { data: existe } = await supabase
+    const { data: exists } = await supabase
       .from("crm_lead_reactivations")
       .select("status")
       .eq("id", proposal_id)
       .eq("lead_id", leadId)
       .maybeSingle();
-    if (existe) {
+    if (exists) {
       return fail(
         "reactivation_not_pending",
         `${t("This suggestion has already been")} ${
-          (existe as { status: string }).status === "expired" ? t("closed due to deadline") : t("decided")
+          (exists as { status: string }).status === "expired" ? t("closed due to deadline") : t("decided")
         }.`,
         409,
         { requestId },
@@ -92,9 +92,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // `cron_jobs` + `followup_turn` is how every scheduled message leaves this
   // product.
-  let envioAgendado = false;
+  let scheduledSend = false;
   if (decision === "accept" && contactId) {
-    const { data: pendente } = await supabase
+    const { data: pending } = await supabase
       .from("cron_jobs")
       .select("id")
       .eq("organization_id", orgId)
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .eq("enabled", true)
       .gt("next_run_at", new Date().toISOString())
       .maybeSingle();
-    if (!pendente) {
+    if (!pending) {
       const { error: cronErr } = await supabase.from("cron_jobs").insert({
         organization_id: orgId,
         contact_id: contactId,
@@ -121,11 +121,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           proposal_id,
         },
       });
-      envioAgendado = !cronErr;
+      scheduledSend = !cronErr;
     }
   }
 
-  const atividade = await emitLeadActivity(supabase, {
+  const activity = await emitLeadActivity(supabase, {
     organizationId: orgId,
     leadId,
     contactId,
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         : "Contact follow-up discarded — decision recorded",
     payload: { proposal_id },
   });
-  if (!atividade.ok) {
+  if (!activity.ok) {
     // HIGH: this activity IS THE DECISION RECORD, not a trail of something already
     // visible.
     await registraFalhaDeAtividade(supabase, {
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       leadId,
       tipo: decision === "accept" ? "reactivation_accepted" : "reactivation_dismissed",
       origem: "api/v1/leads/[id]/reactivation",
-      erro: atividade.error,
+      erro: activity.error,
       requestId,
     });
     return fail(
@@ -162,11 +162,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   return ok(
     {
-      id: (decidida as { id: string }).id,
+      id: (decided as { id: string }).id,
       status: decision === "accept" ? "accepted" : "dismissed",
       // The field CAME BACK, and now tells the truth: it reflects whether a
       // `followup_turn` was actually enqueued.
-      envio_agendado: envioAgendado,
+      envio_agendado: scheduledSend,
     },
     { requestId },
   );

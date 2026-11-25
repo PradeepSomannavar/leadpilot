@@ -155,7 +155,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (row.telefone) {
         contactId = contactByPhone.get(row.telefone) ?? null;
         if (!contactId) {
-          const { data: existente } = await supabase
+          const { data: existing } = await supabase
             .from("contacts")
             .select("id")
             .eq("organization_id", orgId)
@@ -165,14 +165,14 @@ export async function POST(req: NextRequest): Promise<Response> {
 
           // Without a primary contact for this number, the record that has it as EXTRA is the contact:
           // the deal is linked to it, rather than attempting an insert the database would reject.
-          const ownerOfExtra = existente
+          const ownerOfExtra = existing
             ? null
             : ((await contatosDonosDosExtras(supabase, orgId, [row.telefone])).get(
                 canonicalPhoneBR(row.telefone),
               ) ?? null);
 
-          if (existente) {
-            contactId = (existente as { id: string }).id;
+          if (existing) {
+            contactId = (existing as { id: string }).id;
           } else if (ownerOfExtra) {
             contactId = ownerOfExtra;
           } else {

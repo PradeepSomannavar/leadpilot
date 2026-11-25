@@ -12,23 +12,23 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     rpc: async () => ({ error: null }),
-    from: (tabela: string) => {
-      const consulta = (db.client as unknown as { from: (t: string) => Record<string, (linha: Row) => unknown> }).from(
-        tabela,
+    from: (table: string) => {
+      const query = (db.client as unknown as { from: (t: string) => Record<string, (row: Row) => unknown> }).from(
+        table,
       );
       for (const metodo of ["insert", "update"]) {
-        const original = consulta[metodo]!;
-        consulta[metodo] = (linha: Row) => {
-          serviceWrites.push(`${tabela}:${metodo}`);
-          if (linkFailure && tabela === "crm_leads" && metodo === "update") {
+        const original = query[metodo]!;
+        query[metodo] = (row: Row) => {
+          serviceWrites.push(`${table}:${metodo}`);
+          if (linkFailure && table === "crm_leads" && metodo === "update") {
             const recusa = { data: null, error: { message: "falha simulada no vínculo" } };
-            const cadeia = { eq: () => cadeia, select: () => cadeia, maybeSingle: async () => recusa };
-            return cadeia;
+            const chain = { eq: () => chain, select: () => chain, maybeSingle: async () => recusa };
+            return chain;
           }
-          return original(linha);
+          return original(row);
         };
       }
-      return consulta;
+      return query;
     },
   }),
 }));
@@ -81,8 +81,8 @@ function fakeDb(seed: Record<string, Row[]>) {
       return matches()
         .sort((a, b) => {
           for (const [column, ascending] of orders) {
-            const diff = Number(a[column] ?? 0) - Number(b[column] ?? 0);
-            if (diff !== 0) return ascending ? diff : -diff;
+            const difference = Number(a[column] ?? 0) - Number(b[column] ?? 0);
+            if (difference !== 0) return ascending ? difference : -difference;
           }
           return 0;
         })
@@ -100,11 +100,11 @@ function fakeDb(seed: Record<string, Row[]>) {
           Object.assign(row, patch);
                     // The database closes through trigger `fn_crm_lead_close_on_stage`: the
                     // outcome is determined by the STAGE, not a `status` field in the patch.
-          const etapa = (tables.crm_stages ?? []).find((candidate) => candidate.id === row.stage_id);
-          if (etapa?.is_won === true) {
+          const stage = (tables.crm_stages ?? []).find((candidate) => candidate.id === row.stage_id);
+          if (stage?.is_won === true) {
             row.status = "won";
             row.closed_at ??= "2026-09-15T10:05:00.000Z";
-          } else if (etapa?.is_lost === true) {
+          } else if (stage?.is_lost === true) {
             row.status = "lost";
             row.closed_at ??= "2026-09-15T10:05:00.000Z";
           }
@@ -273,10 +273,10 @@ describe("GET /api/v1/leads/[id]/clone", () => {
     const base = seed();
     db = fakeDb({
       ...base,
-      crm_pipelines: (base.crm_pipelines ?? []).map((funil) =>
-        funil.id === P2
-          ? { ...funil, description: "Interno", settings: { lost_reasons: ["x"] } }
-          : funil,
+      crm_pipelines: (base.crm_pipelines ?? []).map((pipeline) =>
+        pipeline.id === P2
+          ? { ...pipeline, description: "Interno", settings: { lost_reasons: ["x"] } }
+          : pipeline,
       ),
     });
     vi.mocked(createClient).mockResolvedValue(db.client);
@@ -323,8 +323,8 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(response.status).toBe(201);
     expect(body.data.lead.source_metadata).not.toHaveProperty("meta_capi_lead_birth_v1");
     expect(body.data.origem.source_metadata).not.toHaveProperty("meta_capi_lead_birth_v1");
-    const gravada = (db.tables.crm_leads ?? []).find((lead) => lead.id === LEAD_ID);
-    expect(gravada?.source_metadata).toHaveProperty("meta_capi_lead_birth_v1");
+    const stored = (db.tables.crm_leads ?? []).find((lead) => lead.id === LEAD_ID);
+    expect(stored?.source_metadata).toHaveProperty("meta_capi_lead_birth_v1");
   });
 
   it("cria o negócio no funil destino e fecha a origem como perdida", async () => {
@@ -358,40 +358,40 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   function inspectedSession(recusaInsert = false) {
-    const sessao = db.client as unknown as {
-      from: (t: string) => Record<string, (linha: Row) => unknown>;
+    const session = db.client as unknown as {
+      from: (t: string) => Record<string, (row: Row) => unknown>;
     };
-    const inseridos: Row[] = [];
+    const inserted: Row[] = [];
     const withLink: string[] = [];
     vi.mocked(createClient).mockResolvedValue({
-      from: (tabela: string) => {
-        const consulta = sessao.from(tabela);
-        if (tabela !== "crm_leads") return consulta;
+      from: (table: string) => {
+        const query = session.from(table);
+        if (table !== "crm_leads") return query;
         for (const metodo of ["insert", "update"]) {
-          const original = consulta[metodo]!;
-          consulta[metodo] = (linha: Row) => {
-            const meta = (linha?.source_metadata ?? {}) as Row;
-            for (const chave of ["clonado_de", "movido_para"]) {
-              if (chave in meta) withLink.push(`${metodo}:${chave}`);
+          const original = query[metodo]!;
+          query[metodo] = (row: Row) => {
+            const meta = (row?.source_metadata ?? {}) as Row;
+            for (const key of ["clonado_de", "movido_para"]) {
+              if (key in meta) withLink.push(`${metodo}:${key}`);
             }
             if (metodo === "insert") {
-              inseridos.push(linha);
+              inserted.push(row);
               if (recusaInsert) {
                 const recusa = {
                   data: null,
                   error: { code: "42501", message: 'new row violates row-level security policy for table "crm_leads"' },
                 };
-                const cadeia = { select: () => cadeia, single: async () => recusa, maybeSingle: async () => recusa };
-                return cadeia;
+                const chain = { select: () => chain, single: async () => recusa, maybeSingle: async () => recusa };
+                return chain;
               }
             }
-            return original(linha);
+            return original(row);
           };
         }
-        return consulta;
+        return query;
       },
     } as never);
-    return { inseridos, comVinculo: withLink };
+    return { inseridos: inserted, comVinculo: withLink };
   }
 
   it("o INSERT do clone vai pela SESSÃO, sem o vínculo; `clonado_de` e `movido_para` entram pelo serviço (migration 9389)", async () => {
@@ -435,7 +435,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
 
   it("o UPDATE do vínculo falha: 500 com o id do clone, registro no log, e a origem NÃO é encerrada", async () => {
     linkFailure = true;
-    const erro = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
@@ -444,14 +444,14 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(response.status).toBe(500);
     const clone = (db.tables.crm_leads ?? []).find((row) => row.id !== LEAD_ID) as Row;
     expect(body.error.details).toEqual({ cloned_lead_id: clone.id });
-    expect(erro).toHaveBeenCalledWith(
+    expect(error).toHaveBeenCalledWith(
       expect.stringContaining("vínculo"),
       expect.objectContaining({ lead_id: LEAD_ID, cloned_lead_id: clone.id }),
     );
     const origem = (db.tables.crm_leads ?? []).find((row) => row.id === LEAD_ID) as Row;
     expect(origem.status).toBe("open");
     expect(origem.source_metadata).toEqual({ canal: "whatsapp" });
-    erro.mockRestore();
+    error.mockRestore();
   });
 
   it("cada lado conta a troca na LINHA DO TEMPO — e a origem não diz 'Perdido — other'", async () => {
@@ -462,8 +462,8 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(response.status).toBe(201);
     const cloneId = (body.data.lead as Row).id;
 
-    const linhas = vi.mocked(emitLeadActivity).mock.calls.map(([, entrada]) => entrada);
-    expect(linhas).toContainEqual(
+    const rows = vi.mocked(emitLeadActivity).mock.calls.map(([, entrada]) => entrada);
+    expect(rows).toContainEqual(
       expect.objectContaining({
         leadId: cloneId,
         type: "moved_from_pipeline",
@@ -471,7 +471,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
         payload: { from_pipeline_id: P1, from_lead_id: LEAD_ID },
       }),
     );
-    expect(linhas).toContainEqual(
+    expect(rows).toContainEqual(
       expect.objectContaining({
         leadId: LEAD_ID,
         type: "demand_closed",
@@ -479,7 +479,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
         payload: expect.objectContaining({ to_pipeline_id: P2, to_lead_id: cloneId }),
       }),
     );
-    expect(linhas.map((l) => l.reason)).not.toContain("Perdido — other");
+    expect(rows.map((l) => l.reason)).not.toContain("Perdido — other");
   });
 
   it("aceita a etapa destino informada pelo cliente", async () => {
@@ -493,7 +493,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
   });
 
   it("motivo fora do vocabulário do funil: 422 e NENHUMA escrita", async () => {
-    const antes = (db.tables.crm_leads ?? []).length;
+    const previous = (db.tables.crm_leads ?? []).length;
     const { POST } = await import("./route");
 
     const response = await POST(
@@ -504,7 +504,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
 
     expect(response.status).toBe(422);
     expect(body.error.code).toBe("lost_reason_invalid");
-    expect((db.tables.crm_leads ?? []).length).toBe(antes);
+    expect((db.tables.crm_leads ?? []).length).toBe(previous);
     const origem = (db.tables.crm_leads ?? []).find((row) => row.id === LEAD_ID) as Row;
     expect(origem.status).toBe("open");
   });
@@ -513,8 +513,8 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     const base = seed();
     db = fakeDb({
       ...base,
-      crm_pipelines: (base.crm_pipelines ?? []).map((funil) =>
-        funil.id === P1 ? { ...funil, settings: { lost_reasons: ["mudou de funil"] } } : funil,
+      crm_pipelines: (base.crm_pipelines ?? []).map((pipeline) =>
+        pipeline.id === P1 ? { ...pipeline, settings: { lost_reasons: ["mudou de funil"] } } : pipeline,
       ),
     });
     vi.mocked(createClient).mockResolvedValue(db.client);
@@ -561,9 +561,9 @@ describe("POST /api/v1/leads/[id]/clone", () => {
 
   it("recusa negócio já encerrado", async () => {
     const { POST } = await import("./route");
-    const negocio = (db.tables.crm_leads ?? [])[0];
-    if (!negocio) throw new Error("o teste espera um crm_leads semeado neste ponto");
-    negocio.status = "won";
+    const deal = (db.tables.crm_leads ?? [])[0];
+    if (!deal) throw new Error("o teste espera um crm_leads semeado neste ponto");
+    deal.status = "won";
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
     const body = await response.json();
@@ -634,10 +634,10 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     origem.custom_fields = { metragem: "120m2", numero_da_os: "OS-99" };
     db = fakeDb({
       ...base,
-      crm_pipelines: (base.crm_pipelines ?? []).map((funil) =>
-        funil.id === P2
-          ? { ...funil, settings: { fields: [{ key: "metragem", label: "Metragem", type: "text" }] } }
-          : funil,
+      crm_pipelines: (base.crm_pipelines ?? []).map((pipeline) =>
+        pipeline.id === P2
+          ? { ...pipeline, settings: { fields: [{ key: "metragem", label: "Metragem", type: "text" }] } }
+          : pipeline,
       ),
     });
     vi.mocked(createClient).mockResolvedValue(db.client);
@@ -656,10 +656,10 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     const base = seed();
     db = fakeDb({
       ...base,
-      crm_pipelines: (base.crm_pipelines ?? []).map((funil) =>
-        funil.id === P2
+      crm_pipelines: (base.crm_pipelines ?? []).map((pipeline) =>
+        pipeline.id === P2
           ? {
-              ...funil,
+              ...pipeline,
               settings: {
                 fields: [
                   {
@@ -671,7 +671,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
                 ],
               },
             }
-          : funil,
+          : pipeline,
       ),
     });
     vi.mocked(createClient).mockResolvedValue(db.client);
@@ -697,10 +697,10 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     const base = seed();
     db = fakeDb({
       ...base,
-      crm_pipelines: (base.crm_pipelines ?? []).map((funil) =>
-        funil.id === P2
+      crm_pipelines: (base.crm_pipelines ?? []).map((pipeline) =>
+        pipeline.id === P2
           ? {
-              ...funil,
+              ...pipeline,
               settings: {
                 fields: [
                   {
@@ -712,7 +712,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
                 ],
               },
             }
-          : funil,
+          : pipeline,
       ),
     });
     vi.mocked(createClient).mockResolvedValue(db.client);
@@ -723,7 +723,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(response.status).toBe(201);
         // The deal was born in the destination — with no attachments, the only state
         // possible at this point.
-    const clone = (db.tables.crm_leads ?? []).find((linha) => linha.pipeline_id === P2) as Row;
+    const clone = (db.tables.crm_leads ?? []).find((row) => row.pipeline_id === P2) as Row;
     expect(clone?.stage_id).toBe(S2_B);
   });
 
@@ -734,10 +734,10 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     origem.custom_fields = { concorrente: "Loja do bairro" };
     db = fakeDb({
       ...base,
-      crm_pipelines: (base.crm_pipelines ?? []).map((funil) =>
-        funil.id === P2
+      crm_pipelines: (base.crm_pipelines ?? []).map((pipeline) =>
+        pipeline.id === P2
           ? {
-              ...funil,
+              ...pipeline,
               settings: {
                 fields: [
                   {
@@ -749,7 +749,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
                 ],
               },
             }
-          : funil,
+          : pipeline,
       ),
     });
     vi.mocked(createClient).mockResolvedValue(db.client);

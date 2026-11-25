@@ -23,7 +23,7 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-interface LinhaDeContato {
+interface ContactRow {
   id: string;
   organization_id: string;
   name: string | null;
@@ -105,8 +105,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .in("id", targets);
   if (contactsError) return fail("internal_error", contactsError.message, 500, { requestId });
 
-  const byId = new Map<string, LinhaDeContato>();
-  for (const c of (contacts ?? []) as unknown as LinhaDeContato[]) byId.set(c.id, c);
+  const byId = new Map<string, ContactRow>();
+  for (const c of (contacts ?? []) as unknown as ContactRow[]) byId.set(c.id, c);
 
     // Follow the tombstone chain until the pointer stops. 5 iterations max:
   for (let volta = 0; volta < 5; volta++) {
@@ -123,7 +123,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .select("id, organization_id, name, display_name, is_merged_into, is_anonymized, phone_number")
       .in("id", ponteiros);
     if (vencedoresErr) return fail("internal_error", vencedoresErr.message, 500, { requestId });
-    const newRows = (vencedores ?? []) as unknown as LinhaDeContato[];
+    const newRows = (vencedores ?? []) as unknown as ContactRow[];
     if (newRows.length === 0) break;
     for (const v of newRows) byId.set(v.id, v);
   }
@@ -241,7 +241,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       details: { issues: parsed.error.issues },
     });
   }
-  const { contact_id: contactId, papel } = parsed.data;
+  const { contact_id: contactId, papel: role } = parsed.data;
 
   const supabase = await createClient();
 
@@ -263,12 +263,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
     // DEFENSE IN DEPTH BEYOND RLS, on the WRITE side — the same reasoning
     // as the reader, and this is the check the #3083 test sabotages.
-  const { data: contact, error: contatoErr } = await supabase
+  const { data: contact, error: contactError } = await supabase
     .from("contacts")
     .select("id, organization_id")
     .eq("id", contactId)
     .maybeSingle();
-  if (contatoErr) return fail("internal_error", contatoErr.message, 500, { requestId });
+  if (contactError) return fail("internal_error", contactError.message, 500, { requestId });
   if (
     !contact ||
     (contact as { organization_id: string }).organization_id !== lead.organization_id
@@ -287,7 +287,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       link_kind: VINCULO_DE_CONTATO,
             // `metadata` is NOT NULL with default `{}`: a blank role is an empty object,
             // never null.
-      metadata: papel ? { papel } : {},
+      metadata: role ? { papel: role } : {},
             // Who assigned the role — the last writer, who is accountable for it.
       created_by_user_id: authz.user.id,
     },
@@ -303,10 +303,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceType: "crm_lead",
     resourceId: leadId,
     requestId,
-    metadata: { contact_id: contactId, com_papel: !!papel },
+    metadata: { contact_id: contactId, com_papel: !!role },
   });
 
-  return ok({ contact_id: contactId, papel: papel || null }, { status: 201, requestId });
+  return ok({ contact_id: contactId, papel: role || null }, { status: 201, requestId });
 }
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -340,7 +340,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
     // EXPLICIT organization filter, as in the reader: DELETE removes the link
     // for the deal proven by the caller — never "every link to this contact".
-  const { data: deletedRows, error: delErr } = await supabase
+  const { data: deletedRows, error: deleteError } = await supabase
     .from("crm_lead_links")
     .delete()
     .eq("lead_id", leadId)
@@ -349,7 +349,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("link_kind", VINCULO_DE_CONTATO)
     .eq("target_id", contactId)
     .select("target_id");
-  if (delErr) return fail("internal_error", delErr.message, 500, { requestId });
+  if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });
 
     // Deleting a nonexistent link isn't a mutation: no audit, and the response
     // doesn't claim a removal that didn't happen.

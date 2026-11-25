@@ -34,7 +34,7 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const LEAD_ID = "33333333-3333-4333-8333-333333333333";
 
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 const FAKE_SESSION_CLIENT = { session: true } as never;
 const FAKE_ADMIN_CLIENT = { admin: true } as never;
 
@@ -48,7 +48,7 @@ function patchReq(body: unknown, headers?: HeadersInit): NextRequest {
   });
 }
 
-function sessaoOk(): void {
+function validSession(): void {
   const user: AuthUser = {
     id: USER_ID,
     email: "a@example.com",
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 describe("PATCH /api/v1/leads/[id] — browser session", () => {
     it("valid session → 200, updates (cookie client)", async () => {
-    sessaoOk();
+    validSession();
     const { PATCH } = await import("./route");
     const res = await PATCH(patchReq({ title: "Novo título" }), params);
 
@@ -219,7 +219,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer write ceiling", () => {
     const mod = await import("./route");
     const res = await mod.PATCH(
       patchReq(
-        { title: "Novo título", organization_id: OUTRA_ORG },
+        { title: "Novo título", organization_id: OTHER_ORG },
         { authorization: "Bearer dsk_abc_def" },
       ),
       params,
@@ -232,7 +232,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer write ceiling", () => {
   });
 
     it("session path has no ceiling — counter isn't touched", async () => {
-    sessaoOk();
+    validSession();
     const mod = await import("./route");
     const res = await mod.PATCH(patchReq({ title: "Novo título" }), params);
 
@@ -243,22 +243,22 @@ describe("PATCH /api/v1/leads/[id] — Bearer write ceiling", () => {
 
 describe("GET /api/v1/leads/[id] — fresh read of the deal page (#4151)", () => {
   /** `select().eq().eq().maybeSingle()` — the one-row read chain. */
-  function clienteQueDevolve(resposta: { data: unknown; error: { message: string } | null }) {
-    const corrente = {
-      eq: vi.fn(() => corrente),
-      maybeSingle: vi.fn(async () => resposta),
+  function clientReturning(response: { data: unknown; error: { message: string } | null }) {
+    const current = {
+      eq: vi.fn(() => current),
+      maybeSingle: vi.fn(async () => response),
     };
     vi.mocked(createClient).mockResolvedValue({
-      from: () => ({ select: () => corrente }),
+      from: () => ({ select: () => current }),
     } as never);
-    return corrente;
+    return current;
   }
 
   const getReq = () => new NextRequest(`http://localhost/api/v1/leads/${LEAD_ID}`);
 
     it("uses the same projection as sibling routes: internal proof isn't returned", async () => {
-    sessaoOk();
-    const corrente = clienteQueDevolve({
+    validSession();
+    const current = clientReturning({
       data: {
         id: LEAD_ID,
         updated_at: "2026-11-10T12:00:00.000Z",
@@ -268,32 +268,32 @@ describe("GET /api/v1/leads/[id] — fresh read of the deal page (#4151)", () =>
     });
     const { GET } = await import("./route");
     const res = await GET(getReq(), params);
-    const texto = await res.text();
+    const text = await res.text();
 
     expect(res.status).toBe(200);
-    expect(texto).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
-    const corpo = JSON.parse(texto) as { data: { updated_at: string; source_metadata: unknown } };
+    expect(text).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
+    const body = JSON.parse(text) as { data: { updated_at: string; source_metadata: unknown } };
     // Commercial data remains, and so does the OCC rule (the route's purpose).
-    expect(corpo.data.source_metadata).toEqual({ campanha: "ads" });
-    expect(corpo.data.updated_at).toBe("2026-11-10T12:00:00.000Z");
-    expect(corrente.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
+    expect(body.data.source_metadata).toEqual({ campanha: "ads" });
+    expect(body.data.updated_at).toBe("2026-11-10T12:00:00.000Z");
+    expect(current.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
   });
 
     it("database failure → 500 with a generic message, not the error text", async () => {
-    sessaoOk();
-    clienteQueDevolve({ data: null, error: { message: "relation crm_leads segredo-do-banco" } });
+    validSession();
+    clientReturning({ data: null, error: { message: "relation crm_leads segredo-do-banco" } });
     const { GET } = await import("./route");
     const res = await GET(getReq(), params);
-    const texto = await res.text();
+    const text = await res.text();
 
     expect(res.status).toBe(500);
-    expect(texto).not.toContain("segredo-do-banco");
-    expect((JSON.parse(texto) as { error: { code: string } }).error.code).toBe("internal_error");
+    expect(text).not.toContain("segredo-do-banco");
+    expect((JSON.parse(text) as { error: { code: string } }).error.code).toBe("internal_error");
   });
 
     it("deal that doesn't exist (or belongs to another organization) → 404", async () => {
-    sessaoOk();
-    clienteQueDevolve({ data: null, error: null });
+    validSession();
+    clientReturning({ data: null, error: null });
     const { GET } = await import("./route");
     const res = await GET(getReq(), params);
 

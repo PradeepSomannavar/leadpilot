@@ -63,7 +63,7 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-interface LinhaDeContato {
+interface ContactRow {
   id: string;
   organization_id: string;
   name: string | null;
@@ -73,12 +73,12 @@ interface LinhaDeContato {
 }
 
 /** `metadata.papel` is free text, capped at 40 (same rule as POST). */
-function papelDo(metadata: unknown): string | null {
+function roleOf(metadata: unknown): string | null {
   const bruto = (metadata as { papel?: unknown } | null | undefined)?.papel;
   return typeof bruto === "string" && bruto.trim() !== "" ? bruto.trim() : null;
 }
 
-function limiteDaQuery(raw: string | null): number {
+function queryLimit(raw: string | null): number {
   const n = Number(raw ?? LIMITE_PADRAO);
   if (!Number.isFinite(n)) return LIMITE_PADRAO;
   return Math.min(TETO_DO_LIMITE, Math.max(1, Math.trunc(n)));
@@ -97,9 +97,9 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
 
-  const limite = limiteDaQuery(new URL(req.url).searchParams.get("limit"));
+  const limit = queryLimit(new URL(req.url).searchParams.get("limit"));
 
   // 1/5 — THE DEAL, through the caller's RLS. This row proves the organization.
   const { data: lead, error: leadErr } = await supabase
@@ -109,13 +109,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
-  const { organization_id: orgId, contact_id: principalId } = lead as {
+  const { organization_id: orgId, contact_id: primaryId } = lead as {
     organization_id: string;
     contact_id: string | null;
   };
 
   // 2/5 — Related people (#1506/#3083), with an explicit organization filter.
-  const { data: links, error: linksErr } = await supabase
+  const { data: linkRows, error: linksErr } = await supabase
     .from("crm_lead_links")
     .select("target_id, metadata")
     .eq("lead_id", leadId)
@@ -127,91 +127,91 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("created_at", { ascending: true });
   if (linksErr) return fail("internal_error", linksErr.message, 500, { requestId });
 
-  const vinculos = (links ?? []) as unknown as { target_id: string; metadata: unknown }[];
-  const alvos = [...new Set([...(principalId ? [principalId] : []), ...vinculos.map((l) => l.target_id)])];
+  const links = (linkRows ?? []) as unknown as { target_id: string; metadata: unknown }[];
+  const alvos = [...new Set([...(primaryId ? [primaryId] : []), ...links.map((l) => l.target_id)])];
 
   // With no contact, the deal has no number — and without a number there is no conversation
   // or call to look up. Empty response, not 404: the deal exists.
   if (alvos.length === 0) {
     return ok<NumerosDoNegocio>({ numeros: [], conversas: [], ligacoes: [] }, {
       requestId,
-      meta: { limite, tem_mais_conversas: false, tem_mais_ligacoes: false },
+      meta: { limite: limit, tem_mais_conversas: false, tem_mais_ligacoes: false },
     });
   }
 
   // 3/5 — All people at once.
-  const { data: contatos, error: contatosErr } = await supabase
+  const { data: contacts, error: contactsError } = await supabase
     .from("contacts")
     .select("id, organization_id, name, display_name, phone_number, is_anonymized")
     .eq("organization_id", orgId)
     .in("id", alvos);
-  if (contatosErr) return fail("internal_error", contatosErr.message, 500, { requestId });
+  if (contactsError) return fail("internal_error", contactsError.message, 500, { requestId });
 
-  const porId = new Map<string, LinhaDeContato>();
-  for (const c of (contatos ?? []) as unknown as LinhaDeContato[]) porId.set(c.id, c);
+  const byId = new Map<string, ContactRow>();
+  for (const c of (contacts ?? []) as unknown as ContactRow[]) byId.set(c.id, c);
 
-  const numeros: NumeroDoNegocio[] = [];
-  const vistos = new Set<string>();
-  const empurrar = (contactId: string, papel: "principal" | "relacionado", papelDoVinculo: string | null) => {
-    if (vistos.has(contactId)) return;
-    const contato = porId.get(contactId);
+  const numbers: NumeroDoNegocio[] = [];
+  const seen = new Set<string>();
+  const empurrar = (contactId: string, role: "principal" | "relacionado", linkRole: string | null) => {
+    if (seen.has(contactId)) return;
+    const contact = byId.get(contactId);
     // Deleted target (or another organization's forged link): without a contact row it isn't included
     // — and without inclusion, its id never goes into any conversation `.in()`.
-    if (!contato || contato.organization_id !== orgId) return;
-    vistos.add(contactId);
-    const anonimizado = contato.is_anonymized === true;
-    numeros.push({
-      contact_id: contato.id,
-      nome: nomeDoContato(contato),
-      papel,
-      papel_do_vinculo: papelDoVinculo,
-      ...(!anonimizado && contato.phone_number ? { telefone: contato.phone_number } : {}),
+    if (!contact || contact.organization_id !== orgId) return;
+    seen.add(contactId);
+    const anonimizado = contact.is_anonymized === true;
+    numbers.push({
+      contact_id: contact.id,
+      nome: nomeDoContato(contact),
+      papel: role,
+      papel_do_vinculo: linkRole,
+      ...(!anonimizado && contact.phone_number ? { telefone: contact.phone_number } : {}),
     });
   };
 
   // Primary contact first: that's the card's number, and the screen opens on it.
-  if (principalId) empurrar(principalId, "principal", null);
-  for (const vinculo of vinculos) {
-    empurrar(vinculo.target_id, "relacionado", papelDo(vinculo.metadata));
+  if (primaryId) empurrar(primaryId, "principal", null);
+  for (const vinculo of links) {
+    empurrar(vinculo.target_id, "relacionado", roleOf(vinculo.metadata));
   }
 
-  const ids = numeros.map((n) => n.contact_id);
+  const ids = numbers.map((n) => n.contact_id);
   if (ids.length === 0) {
     return ok<NumerosDoNegocio>({ numeros: [], conversas: [], ligacoes: [] }, {
       requestId,
-      meta: { limite, tem_mais_conversas: false, tem_mais_ligacoes: false },
+      meta: { limite: limit, tem_mais_conversas: false, tem_mais_ligacoes: false },
     });
   }
 
   // 4/5 — ALL conversations for the numbers, in one query. `limit + 1` to
   // tell whether more exist without a `count(*)` (which would scan the whole table).
-  const { data: conversasBrutas, error: conversasErr } = await supabase
+  const { data: rawConversations, error: conversationsError } = await supabase
     .from("conversations")
     .select("id, contact_id, last_message_preview, last_message_at, unread_count_for_assignee")
     .eq("organization_id", orgId)
     .in("contact_id", ids)
     .order("last_message_at", { ascending: false, nullsFirst: false })
-    .limit(limite + 1);
-  if (conversasErr) return fail("internal_error", conversasErr.message, 500, { requestId });
+    .limit(limit + 1);
+  if (conversationsError) return fail("internal_error", conversationsError.message, 500, { requestId });
 
   // 5/5 — ALL calls for the numbers, also in one query.
-  const { data: ligacoesBrutas, error: ligacoesErr } = await supabase
+  const { data: rawCalls, error: callsError } = await supabase
     .from("voice_calls")
     .select("id, contact_id, direction, status, started_at, answered_at, duration_ms, end_reason")
     .eq("organization_id", orgId)
     .in("contact_id", ids)
     .order("started_at", { ascending: false })
-    .limit(limite + 1);
-  if (ligacoesErr) return fail("internal_error", ligacoesErr.message, 500, { requestId });
+    .limit(limit + 1);
+  if (callsError) return fail("internal_error", callsError.message, 500, { requestId });
 
-  const conversasTodas = (conversasBrutas ?? []) as unknown as {
+  const allConversations = (rawConversations ?? []) as unknown as {
     id: string;
     contact_id: string;
     last_message_preview: string | null;
     last_message_at: string | null;
     unread_count_for_assignee: number | null;
   }[];
-  const ligacoesTodas = (ligacoesBrutas ?? []) as unknown as {
+  const allCalls = (rawCalls ?? []) as unknown as {
     id: string;
     contact_id: string;
     direction: string;
@@ -222,7 +222,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     end_reason: string | null;
   }[];
 
-  const conversas: ConversaDoNumero[] = conversasTodas.slice(0, limite).map((c) => ({
+  const conversations: ConversaDoNumero[] = allConversations.slice(0, limit).map((c) => ({
     id: c.id,
     contact_id: c.contact_id,
     previa: c.last_message_preview,
@@ -230,7 +230,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     nao_lidas: c.unread_count_for_assignee ?? 0,
   }));
 
-  const ligacoes: LigacaoDoNumero[] = ligacoesTodas.slice(0, limite).map((l) => ({
+  const calls: LigacaoDoNumero[] = allCalls.slice(0, limit).map((l) => ({
     id: l.id,
     contact_id: l.contact_id,
     direcao: l.direction === "inbound" ? "inbound" : "outbound",
@@ -242,15 +242,15 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }));
 
   return ok<NumerosDoNegocio>(
-    { numeros, conversas, ligacoes },
+    { numeros: numbers, conversas: conversations, ligacoes: calls },
     {
       requestId,
       meta: {
-        limite,
+        limite: limit,
         // The cap applies to the TOTAL: `limit` conversations and `limit` calls, not
         // `limit` per person.
-        tem_mais_conversas: conversasTodas.length > limite,
-        tem_mais_ligacoes: ligacoesTodas.length > limite,
+        tem_mais_conversas: allConversations.length > limit,
+        tem_mais_ligacoes: allCalls.length > limit,
       },
     },
   );

@@ -28,10 +28,10 @@ export async function POST(
 
   // THE WIN REASON (issue #1536): optional body. An empty/absent body is the
   // old contract — winning without a reason remains valid unless the pipeline …
-  const corpo = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
   const wonReason =
-    typeof (corpo as { won_reason?: unknown }).won_reason === "string"
-      ? ((corpo as { won_reason: string }).won_reason as string)
+    typeof (body as { won_reason?: unknown }).won_reason === "string"
+      ? ((body as { won_reason: string }).won_reason as string)
       : null;
 
   try {

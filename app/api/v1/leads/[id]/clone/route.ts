@@ -70,7 +70,7 @@ export async function GET(
   const supabase = await createClient();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { data: origem, error: selErr } = await supabase
     .from("crm_leads")
@@ -93,7 +93,7 @@ export async function GET(
 
     // A single pipeline (new installation) isn't an error: the screen explains there's no destination.
     // Without this guard `.in("pipeline_id", [])` would ask the database for nothing.
-  const { data: etapas, error: stagesErr } =
+  const { data: stages, error: stagesErr } =
     destinationIds.length === 0
       ? { data: [] as DestinationStage[], error: null }
       : await supabase
@@ -107,16 +107,16 @@ export async function GET(
   if (stagesErr) return fail("internal_error", stagesErr.message, 500, { requestId });
 
   const stagesByPipeline = new Map<string, ResponseStage[]>();
-  for (const etapa of (etapas ?? []) as DestinationStage[]) {
-    const lista = stagesByPipeline.get(etapa.pipeline_id) ?? [];
-    lista.push({
-      id: etapa.id,
-      name: etapa.name,
-      position: etapa.position,
-      is_won: etapa.is_won,
-      is_lost: etapa.is_lost,
+  for (const stage of (stages ?? []) as DestinationStage[]) {
+    const list = stagesByPipeline.get(stage.pipeline_id) ?? [];
+    list.push({
+      id: stage.id,
+      name: stage.name,
+      position: stage.position,
+      is_won: stage.is_won,
+      is_lost: stage.is_lost,
     });
-    stagesByPipeline.set(etapa.pipeline_id, lista);
+    stagesByPipeline.set(stage.pipeline_id, list);
   }
 
   const destinos = pipelines
@@ -140,7 +140,7 @@ export async function POST(
   // spec 13 §4: escrita é agent+ (viewer é read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const handlerCtx: HandlerCtx = {
     organization_id: authz.org.orgId,
@@ -207,16 +207,16 @@ export async function POST(
 
         // `lost_reason` arrives from the caller as a free-form string (cloneLeadSchema only requires
         // non-empty), and `fn_validate_lost_reason_required` refuses it — …
-    const motivoRecusado = recusaDeMotivoForaDoVocabulario({
+    const rejectedReason = recusaDeMotivoForaDoVocabulario({
       motivo: input.lost_reason,
       settingsDoFunil: (sourcePipeline as { settings?: unknown } | null)?.settings ?? null,
       idioma: authz.user.idioma,
     });
-    if (motivoRecusado) {
-      return fail(motivoRecusado.codigo, motivoRecusado.mensagem, 422, { requestId });
+    if (rejectedReason) {
+      return fail(rejectedReason.codigo, rejectedReason.mensagem, 422, { requestId });
     }
 
-    const { data: etapas, error: stagesErr } = await supabase
+    const { data: stages, error: stagesErr } = await supabase
       .from("crm_stages")
       .select("id, pipeline_id, position, is_won, is_lost, is_archived")
       .eq("organization_id", handlerCtx.organization_id)
@@ -229,7 +229,7 @@ export async function POST(
     }
 
     const destino = escolheEtapaDeDestino(
-      (etapas ?? []) as EtapaDoFunil[],
+      (stages ?? []) as EtapaDoFunil[],
       input.stage_id ?? null,
     );
     if (!destino.ok) {
@@ -259,8 +259,8 @@ export async function POST(
 
         // `encerraDemanda` refuses with 422 `pipeline_no_lost_stage` when the SOURCE pipeline
         // has no unarchived lost stage — and it runs AFTER creation …
-    const origemJaEncerrada = (origem as OrigemParaClonar).status !== "open";
-    if (!origemJaEncerrada) {
+    const sourceAlreadyClosed = (origem as OrigemParaClonar).status !== "open";
+    if (!sourceAlreadyClosed) {
       const { data: sourceLossStage, error: lossError } = await supabase
         .from("crm_stages")
         .select("id")
@@ -292,7 +292,7 @@ export async function POST(
         // A source that was already moved (a retry of `novo_negocio`) carries
         // its `movido_para`, and the clone inherits it as it always has — through the UPDATE.
     delete withoutLink.movido_para;
-    const { clone, anexos } = await criarCloneNoFunil(
+    const { clone, anexos: attachments } = await criarCloneNoFunil(
       supabase,
       handlerCtx,
       origem as OrigemParaClonar,
@@ -359,12 +359,12 @@ export async function POST(
 
         // Writing `lost` over `won` — or over `lost` with a DIFFERENT reason
         // — would erase the previous outcome, which is exactly half the value of this …
-    const motivo = origemJaEncerrada
+    const motivo = sourceAlreadyClosed
       ? ((origem as { lost_reason?: string | null }).lost_reason ?? null)
       : motivoDaPerdaDaOrigem(input.lost_reason);
-    let origemEncerrada: Record<string, unknown> | null = null;
-    if (!origemJaEncerrada) {
-      const encerrada = await encerraDemanda(supabase, handlerCtx, {
+    let sourceClosed: Record<string, unknown> | null = null;
+    if (!sourceAlreadyClosed) {
+      const closed = await encerraDemanda(supabase, handlerCtx, {
         leadId,
         desfecho: "lost",
         motivo,
@@ -376,7 +376,7 @@ export async function POST(
           to_lead_id: destination.lead_id,
         },
       });
-      origemEncerrada = encerrada.lead as Record<string, unknown>;
+      sourceClosed = closed.lead as Record<string, unknown>;
     }
 
         // Where the source ended up. It stays on the SOURCE because the clone already carries
@@ -420,10 +420,10 @@ export async function POST(
     return ok(
       {
         lead: clone,
-        origem: ocultarProvaMetaNaResposta((origemFinal ?? origemEncerrada ?? origem) as Record<string, unknown>),
+        origem: ocultarProvaMetaNaResposta((origemFinal ?? sourceClosed ?? origem) as Record<string, unknown>),
                 // How many attachments the new card inherited from the source (#4544). Additive to the
                 // contract: existing readers of `lead`/`origem` don't change.
-        anexos: anexos.copiados,
+        anexos: attachments.copiados,
       },
       { requestId, status: 201 },
     );
