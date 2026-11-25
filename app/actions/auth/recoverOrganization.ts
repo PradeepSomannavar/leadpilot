@@ -102,7 +102,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
       // account (`decide.ts`): the user's own session saves the choice there.
       if (plano.data) {
         const { error: planError } = await supabase.auth.updateUser({ data: withPlan });
-        invalidarUsuario(authUser.id); // #3696: o metadata da sessão vai para o cache curto
+        invalidarUsuario(authUser.id); // #3696: session metadata goes into the short-lived cache
         if (planError) throw new Error(`order plan not saved: ${planError.message}`);
       }
       const request = await createRegistrationRequest(authUser.id, parsed.data);
