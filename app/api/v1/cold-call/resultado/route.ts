@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/cold-call/resultado — o que aconteceu na ligação. */
+/** POST /api/v1/cold-call/resultado — what happened on the call. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -25,11 +25,11 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 /**
- * Funil criado antes de nascer com os motivos do Cold Call recusava todo encerramento com 422
- * `lost_reason_invalid` (#3941). Aqui eles entram antes de encerrar, uma vez só.
+ * A pipeline created before Cold Call reasons existed rejected every closure with 422
+ * `lost_reason_invalid` (#3941). Add them here once, before closing.
  */
-async function garanteMotivosDoColdCall(orgId: string, pipelineId: string, lidos: unknown): Promise<boolean> {
-  if (!comMotivosDoColdCall(lidos)) return false;
+async function ensureColdCallReasons(orgId: string, pipelineId: string, existingSettings: unknown): Promise<boolean> {
+  if (!comMotivosDoColdCall(existingSettings)) return false;
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("crm_pipelines")
@@ -39,16 +39,16 @@ async function garanteMotivosDoColdCall(orgId: string, pipelineId: string, lidos
     .maybeSingle();
   if (error) throw new Error(error.message);
   const settings = (data as { settings?: unknown } | null)?.settings;
-  const novos = configDoFunil(settings) ? comMotivosDoColdCall(settings) : null;
-  if (!novos) return false;
-  // ponytail: ler e regravar `settings`; um salvar de Configurações no mesmo instante pode ser
-  // sobrescrito. Merge atômico por RPC se isso aparecer.
-  const { error: erroGravar } = await admin
+  const newSettings = configDoFunil(settings) ? comMotivosDoColdCall(settings) : null;
+  if (!newSettings) return false;
+  // Ponytail: read and rewrite `settings`; a simultaneous save from Settings could be
+  // overwritten. Use an atomic RPC merge if that becomes an issue.
+  const { error: saveError } = await admin
     .from("crm_pipelines")
-    .update({ settings: novos })
+    .update({ settings: newSettings })
     .eq("id", pipelineId)
     .eq("organization_id", orgId);
-  if (erroGravar) throw new Error(erroGravar.message);
+  if (saveError) throw new Error(saveError.message);
   return true;
 }
 
@@ -59,15 +59,15 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const desligado = await seColdCallDesligado(requestId);
-  if (desligado) return desligado;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await seColdCallDesligado(requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const lido = resultadoSchema.safeParse(await req.json().catch(() => null));
-  if (!lido.success) return fail("unprocessable_entity", t("Choose the call outcome."), 422, { requestId });
-  const { lead_id: leadId, resultado, nota } = lido.data;
-  const regra = RESULTADOS[resultado];
+  const parsedResult = resultadoSchema.safeParse(await req.json().catch(() => null));
+  if (!parsedResult.success) return fail("unprocessable_entity", t("Choose the call outcome."), 422, { requestId });
+  const { lead_id: leadId, resultado: outcome, nota: note } = parsedResult.data;
+  const outcomeRule = RESULTADOS[outcome];
 
   const supabase = await createClient();
   const { data: lead, error } = await supabase
@@ -79,22 +79,22 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!lead) return fail("not_found", t("Lead not found."), 404, { requestId });
 
-  const funil = lead.crm_pipelines as unknown as { settings: unknown } | null;
-  if (!configDoFunil(funil?.settings)) {
+  const pipeline = lead.crm_pipelines as unknown as { settings: unknown } | null;
+  if (!configDoFunil(pipeline?.settings)) {
     return fail("unprocessable_entity", t("This lead isn't in the cold call pipeline."), 422, { requestId });
   }
 
-  // Quem pediu para não ser incomodado não recebe ligação — a regra da rota de voz
-  // (app/api/v1/voice/calls/route.ts), com os mesmos códigos.
-  if (resultado !== "removido" && lead.contact_id) {
-    const { data: contato, error: erroContato } = await supabase
+  // A contact who asked not to be disturbed must not receive a call — same rule as the voice route
+  // (app/api/v1/voice/calls/route.ts), with the same codes.
+  if (outcome !== "removido" && lead.contact_id) {
+    const { data: contact, error: contactError } = await supabase
       .from("contacts")
       .select("is_blocked, is_personal, is_anonymized")
       .eq("id", lead.contact_id)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (erroContato) return fail("internal_error", erroContato.message, 500, { requestId });
-    const motivo = motivoParaNaoLigar(contato);
+    if (contactError) return fail("internal_error", contactError.message, 500, { requestId });
+    const motivo = motivoParaNaoLigar(contact);
     if (motivo === "bloqueado") return fail("forbidden", t("Contact blocked support."), 403, { requestId });
     if (motivo === "pessoal") return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
     if (motivo === "anonimizado") {
@@ -104,40 +104,40 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const ctx = { organization_id: orgId, actor: { type: "user" as const, id: authz.user.id }, requestId };
   const actor = ctx.actor;
-  let motivosAcrescentados = false;
+  let reasonsAdded = false;
 
   try {
-    if ("etapa" in regra) {
-      const { data: etapa, error: erroEtapa } = await supabase
+    if ("etapa" in outcomeRule) {
+      const { data: stage, error: stageError } = await supabase
         .from("crm_stages")
         .select("id")
         .eq("organization_id", orgId)
         .eq("pipeline_id", lead.pipeline_id)
-        .eq("slug", regra.etapa)
+        .eq("slug", outcomeRule.etapa)
         .maybeSingle();
-      if (erroEtapa) return fail("internal_error", erroEtapa.message, 500, { requestId });
-      if (!etapa) {
-        return fail("unprocessable_entity", `${t("Missing stage in the pipeline:")} ${t(regra.rotulo)}`, 422, { requestId });
+      if (stageError) return fail("internal_error", stageError.message, 500, { requestId });
+      if (!stage) {
+        return fail("unprocessable_entity", `${t("Missing stage in the pipeline:")} ${t(outcomeRule.rotulo)}`, 422, { requestId });
       }
-      if (etapa.id !== lead.stage_id) await moveLeadHandler(supabase, ctx, leadId, { to_stage_id: etapa.id });
+      if (stage.id !== lead.stage_id) await moveLeadHandler(supabase, ctx, leadId, { to_stage_id: stage.id });
     } else {
-      motivosAcrescentados = await garanteMotivosDoColdCall(orgId, lead.pipeline_id, funil?.settings);
-      await encerraDemanda(supabase, ctx, { leadId, desfecho: "lost", motivo: regra.rotulo });
+      reasonsAdded = await ensureColdCallReasons(orgId, lead.pipeline_id, pipeline?.settings);
+      await encerraDemanda(supabase, ctx, { leadId, desfecho: "lost", motivo: outcomeRule.rotulo });
     }
   } catch (err) {
     if (err instanceof ApiError) return fail(err.code, err.message, err.status, { requestId });
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
-  const gravada = await emitLeadActivity(supabase, {
+  const activityResult = await emitLeadActivity(supabase, {
     organizationId: orgId,
     leadId,
     contactId: lead.contact_id,
     type: "cold_call_result",
     sourceModule: "cold_call",
     actor,
-    reason: nota ? `${regra.rotulo}: ${nota}` : regra.rotulo,
-    payload: { resultado },
+    reason: note ? `${outcomeRule.rotulo}: ${note}` : outcomeRule.rotulo,
+    payload: { resultado: outcome },
   });
 
   void audit({
@@ -147,7 +147,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "crm_leads",
     resourceId: leadId,
     requestId,
-    metadata: { resultado, historico_gravado: gravada.ok, motivos_acrescentados_ao_funil: motivosAcrescentados },
+    metadata: { resultado: outcome, historico_gravado: activityResult.ok, motivos_acrescentados_ao_funil: reasonsAdded },
   });
-  return ok({ resultado, historico_gravado: gravada.ok }, { requestId });
+  return ok({ resultado: outcome, historico_gravado: activityResult.ok }, { requestId });
 }
