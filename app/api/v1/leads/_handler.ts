@@ -6,10 +6,10 @@ import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
 import { logger } from "@/lib/logger";
 import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
 /**
- * Core handlers para /api/v1/leads.
+ * Core handlers for /api/v1/leads.
  *
- * REST cobre: createLeadHandler (POST), updateLeadHandler (PATCH).
- * MCP usa: listLeadsHandler, getLeadHandler além dos acima (S-13.04).
+ * REST covers: createLeadHandler (POST), updateLeadHandler (PATCH).
+ * MCP uses: listLeadsHandler, getLeadHandler, and the above (S-13.04).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -74,17 +74,17 @@ type SB = SupabaseClient;
 const LEAD_COLS = "*";
 
 /**
- * Aplica a regra de posse (0070) e valida a tenancy do agente.
+ * Applies the ownership rule (0070) and validates agent tenancy.
  *
- * A FK garante que o agente EXISTE, não que é da MESMA org — sem este check um
- * id vazado atribuiria o negócio a um agente de outro tenant. `null` de retorno
- * = o chamador não mencionou dono.
+ * The FK guarantees the agent EXISTS, not that it's in the SAME org — without this check, a
+ * leaked id would assign the deal to an agent from another tenant. A `null` return
+ * means the caller did not mention an owner.
  */
 async function ownerPatchOrThrow(
   supabase: SB,
   ctx: HandlerCtx,
   input: OwnerPatchInput,
-  /** Na edição, o responsável que o lead JÁ tem: reenviá-lo não é atribuir. */
+  /** During an edit, the owner the lead ALREADY has: resending it isn't an assignment. */
   currentOwner: string | null = null,
 ): Promise<OwnerPatch | null> {
   const result = resolveOwnerPatch(input);
@@ -122,19 +122,19 @@ async function ownerPatchOrThrow(
     }
   }
 
-  // O responsável humano passa pela mesma pergunta que o agente acima: é desta
-  // organização? A FK de `owner_user_id` só garante que a pessoa EXISTE — sem
-  // isto, um id de outra empresa (ou de quem foi desligado) virava dono do
-  // negócio. Régua G3-04, a mesma do bulk-assign e da automação `assign_owner`:
-  // vínculo não revogado e papel acima de viewer.
+  // The human owner goes through the same question as the agent above: does this belong to this
+  // organization? The `owner_user_id` FK only guarantees the person EXISTS — without
+  // this, an id from another company (or someone who was offboarded) would become the
+  // deal owner. G3-04 rule, same as bulk-assign and the `assign_owner` automation:
+  // non-revoked membership and a role above viewer.
   //
-  // Cliente ADMIN, filtrado pela org do contexto: a RLS de `user_organizations`
-  // só mostra a um `agent` a própria linha, e o cliente de sessão recusaria
-  // todo colega legítimo.
+  // ADMIN client, filtered by the context org: RLS on `user_organizations`
+  // only shows an `agent` their own row, and the session client would reject
+  // every legitimate colleague.
   //
-  // Reenviar o responsável que o lead já tem não é atribuir: sem esta exceção,
-  // um lead cujo dono foi desligado não poderia mais ser editado por quem manda
-  // o formulário inteiro.
+  // Resending the lead's existing owner isn't an assignment: without this exception,
+  // a lead whose owner was offboarded could no longer be edited by someone sending
+  // the full form.
   const owner = result.patch.owner_user_id;
   if (owner !== null && owner !== currentOwner) {
     const { data: member, error: memberError } = await createAdminClient()
@@ -163,17 +163,17 @@ async function ownerPatchOrThrow(
 }
 
 /**
- * O contato do lead tem de ser DESTA organização.
+ * A lead's contact must belong to THIS organization.
  *
- * A FK `crm_leads_contact_id_fkey` referencia só `contacts(id)`: ela aceita o
- * contato de qualquer empresa. Todo escritor de lead — tela, MCP, token de
- * servidor, automação, importação, webhook de entrada, prospecção, clone —
- * passa por `createLeadHandler`/`updateLeadHandler`, então a pergunta mora aqui.
+ * The `crm_leads_contact_id_fkey` references only `contacts(id)`: it accepts a
+ * contact from any company. Every lead writer — UI, MCP, server
+ * token, automation, import, inbound webhook, prospecting, clone —
+ * goes through `createLeadHandler`/`updateLeadHandler`, so the check belongs here.
  *
- * 404 igual para "não existe" e "é de outra organização" (molde de
- * `app/api/v1/agenda/agendamentos/_handler.ts`): a resposta não pode confirmar
- * que o id existe noutro lugar. E responde ANTES do INSERT, para que um uuid
- * inexistente não vire 500 com a mensagem da FK.
+ * Same 404 for "doesn't exist" and "belongs to another organization" (pattern from
+ * `app/api/v1/agenda/agendamentos/_handler.ts`): the response must not confirm
+ * that the id exists elsewhere. It also runs BEFORE the INSERT, so a nonexistent UUID
+ * doesn't become a 500 with the FK message.
  */
 async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
   const { data: contact, error: contactError } = await supabase
@@ -195,8 +195,8 @@ async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: s
       traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
-  // Contato pessoal está fora da operação (spec 21, decisão 3): nenhum negócio
-  // nasce nem muda de dono/etapa para ele — 403 sem vazar dado do contato.
+  // Personal contacts are outside the operation (spec 21, decision 3): no deal
+  // is created or changes owner/stage for one — 403 without leaking contact data.
   if ((contact as { is_personal?: boolean }).is_personal === true) {
     throw new ApiError(
       403,
@@ -209,13 +209,13 @@ async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: s
 }
 
 /**
- * O contato EFETIVO do negócio é pessoal? (spec 21, decisão 3).
+ * Is the deal's EFFECTIVE contact personal? (spec 21, decision 3).
  *
- * `contatoDaOrgOrThrow` cobre o contato NOVO que o corpo pede; aqui fica o que
- * ela não vê: o contato que o negócio JÁ tem (update sem trocar contato, mover,
- * retomar) e a leitura (get lista/ficha). Sem esta pergunta, marcar depois de
- * abrir o negócio deixaria a escrita passar pela porta que já estava aberta.
- * Ausente = não é pessoal (o 404 de quem não existe é de outra guarda).
+ * `contactFromOrgOrThrow` covers the NEW contact requested by the body; this covers what
+ * it doesn't see: the contact the deal ALREADY has (update without changing contact, move,
+ * resume) and reads (get list/record). Without this check, marking it personal after
+ * opening the deal would let the write through a door that was already open.
+ * Missing = not personal (the 404 for a nonexistent contact comes from another guard).
  */
 async function isEffectiveContactPersonal(
   supabase: SB,
@@ -235,7 +235,7 @@ async function isEffectiveContactPersonal(
   return (data as { is_personal?: boolean } | null)?.is_personal === true;
 }
 
-/** Recusa 403 padrão de escrita para pessoal (mesma mensagem do veto de envio). */
+/** Standard 403 refusal for writes to personal contacts (same message as the send veto). */
 async function refusePersonalWrite(
   supabase: SB,
   ctx: HandlerCtx,
@@ -253,16 +253,16 @@ async function refusePersonalWrite(
 }
 
 /**
- * O gatilho `trg_lead_so_liga_a_propria_empresa` (migration 0403) recusa com
- * SQLSTATE `PT404`/`PT422` o contato ou responsável de fora da organização. As
- * guardas acima respondem antes; isto cobre a janela entre conferir e gravar
- * (um vínculo revogado nesse meio) com a MESMA resposta, e não um 500.
+ * The `trg_lead_so_liga_a_propria_empresa` trigger (migration 0403) rejects with
+ * SQLSTATE `PT404`/`PT422` a contact or owner from outside the organization. The
+ * guards above respond first; this covers the window between checking and writing
+ * (a membership revoked in between) with the SAME response, not a 500.
  *
- * `42501` é a policy de `crm_leads` (`fn_can_view_lead`) recusando a linha:
- * quem grava não enxergaria o negócio depois de gravado — no modo "own" um
- * Atendente nasce sem dono, e no "own_and_unassigned" um dono colega. É falta
- * de permissão, não falha do sistema: 403, e não 500 "tente de novo", que
- * tentar de novo nunca resolve.
+ * `42501` is the `crm_leads` policy (`fn_can_view_lead`) rejecting the row:
+ * the writer wouldn't be able to see the deal after it was written — in "own" mode an
+ * attendant starts without an owner, and in "own_and_unassigned" mode with a colleague as owner. It's a permission
+ * issue, not a system failure: 403, not 500 "try again," because
+ * trying again will never fix it.
  */
 function refuseDatabaseGuard(
   ctx: HandlerCtx,
@@ -286,8 +286,8 @@ function refuseDatabaseGuard(
       traduzir("The owner isn't an active agent in this organization.", ctx.idioma ?? "en"),
     );
   }
-  // Só a policy de `crm_leads` (a régua mora no predicado); o 42501 de GRANT
-  // faltando continua 500 com a mensagem do banco.
+  // Only the `crm_leads` policy (the rule lives in the predicate); a missing GRANT's 42501
+  // remains a 500 with the database message.
   if (ehRecusaDaVisibilidadeDoFunil(error)) {
     return new ApiError(
       403,
@@ -313,14 +313,14 @@ function actorAuditPayload(actor: Actor): {
   if (actor.type === "webhook_source") {
     return {
       actorUserId: null,
-      // A marca HERDADA (doc 301 = B): a regra rodou por causa da IA no assistido.
+      // The INHERITED mark (doc 301 = B): the rule ran because of AI in assisted mode.
       metadataActor: { actor_type: "webhook_source", actor_id: actor.id, ...marcaDoAssistido(actor) },
     };
   }
-  // TOKEN DE SERVIDOR é caso próprio, e não o `else` de `ai_agent`: sem esta
-  // linha ele seria auditado como agente de IA, e o audit passaria a afirmar que
-  // uma integração é um agente — a única coisa que o audit não pode fazer é
-  // mentir sobre quem agiu.
+  // SERVER TOKEN is its own case, not the `else` for `ai_agent`: without this
+  // line it would be audited as an AI agent, and the audit would claim an
+  // integration is an agent — the one thing audit must not do is
+  // lie about who acted.
   if (actor.type === "api_token") {
     return {
       actorUserId: null,
@@ -333,14 +333,14 @@ function actorAuditPayload(actor: Actor): {
       actor_type: "ai_agent",
       actor_id: actor.id,
       ...(actor.api_token_id ? { actor_api_token_id: actor.api_token_id } : {}),
-      // Doc 301 = B: a ação da IA no assistido segura a automação que fala com o cliente.
+      // Doc 301 = B: the AI action in assisted mode holds the automation that speaks to the customer.
       ...marcaDoAssistido(actor),
     },
   };
 }
 
 // ---------------------------------------------------------------------------
-// list (MCP-only por enquanto; sem GET REST nesta wave)
+// list (MCP-only for now; no REST GET in this wave)
 // ---------------------------------------------------------------------------
 
 export interface ListLeadsQuery {
@@ -348,11 +348,11 @@ export interface ListLeadsQuery {
   stage_id?: string;
   status?: "open" | "won" | "lost";
   owner_user_id?: string;
-  /** `lost_reason` exato (issue #1537) — o filtro de perda por motivo. */
+  /** Exact `lost_reason` (issue #1537) — filter lost deals by reason. */
   lost_reason?: string;
-  /** Categoria do motivo de perda (issue #1537), resolvida no funil. */
+  /** Loss-reason category (issue #1537), resolved from the pipeline. */
   lost_reason_category?: string;
-  /** Só os negócios deste contato — o escopo do turno do agente, no WHERE, antes do limite. */
+  /** Only this contact's deals — the agent turn's scope, in the WHERE, before the limit. */
   contact_id?: string;
   limit?: number;
   cursor?: string | null;
@@ -387,14 +387,14 @@ export async function listLeadsHandler(
   q: ListLeadsQuery,
 ): Promise<ListLeadsResult> {
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 100);
-  // ⚠️ O filtro de organização é a PRIMEIRA cláusula, e não uma opcional entre
-  // as de baixo. Pelo MCP o client é service-role e a RLS não vale: sem ele, a
-  // listagem entregava ao modelo os negócios de TODAS as organizações do banco.
+  // ⚠️ The organization filter is the FIRST clause, not an optional one among
+  // the following clauses. MCP uses a service-role client, so RLS doesn't apply: without it,
+  // the listing exposed deals from EVERY organization in the database to the model.
   //
-  // Foi o terceiro furo da mesma família neste arquivo, e o mais silencioso —
-  // ler não devolve erro, então nada quebrava; o agente só passava a "saber"
-  // coisas que não são da casa dele. Escopo de funil montado por cima de um
-  // caminho que vaza ORG seria porta trancada em casa sem parede.
+  // This was the third hole of the same family in this file, and the quietest —
+  // reading doesn't return an error, so nothing broke; the agent just started to "know"
+  // things that aren't its own. Pipeline scope built on top of an
+  // organization-leaking path would be a locked door in a house without walls.
   let query = supabase
     .from("crm_leads")
     .select(LEAD_COLS)
@@ -408,18 +408,18 @@ export async function listLeadsHandler(
   if (q.status) query = query.eq("status", q.status);
   if (q.owner_user_id) query = query.eq("owner_user_id", q.owner_user_id);
   if (q.contact_id) query = query.eq("contact_id", q.contact_id);
-  // Negócio de pessoal não é listado (spec 21, etapa 12 — leitura exclui):
-  // a MESMA primitiva de ids da lista do inbox (`conversations/_handler.ts`),
-  // antes do limite, para cursor e `has_more` descreverem o conjunto visível.
+  // Personal-contact deals are not listed (spec 21, step 12 — excluded from reads):
+  // the SAME id primitive as the inbox list (`conversations/_handler.ts`),
+  // before the limit, so the cursor and `has_more` describe the visible set.
   const pessoais = await idsDeContatosPessoais(supabase, ctx.organization_id);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }
-  // #1537 — perda por motivo e por categoria. A categoria NÃO é coluna: ela
-  // sai do `settings.lost_reasons` do funil, então o caminho é achar os rótulos
-  // da categoria e filtrar por eles. Só os PERDIDOS têm motivo que valha; um
-  // filtro de categoria sozinho não força status (quem quer "Cliente" pode
-  // querer em qualquer aba), mas `lost_reason` em lead aberto não existe.
+  // #1537 — filter by loss reason and category. Category is NOT a column: it
+  // comes from the pipeline's `settings.lost_reasons`, so find its labels
+  // and filter by them. Only LOST deals have a meaningful reason; a
+  // category filter alone doesn't force status (someone looking for "Customer" may
+  // want any tab), but an open lead has no `lost_reason`.
   if (q.lost_reason) query = query.eq("lost_reason", q.lost_reason);
   if (q.lost_reason_category) {
     const { data: pipelines, error: pipelinesError } = await supabase
@@ -478,13 +478,13 @@ export async function getLeadHandler(
   ctx: HandlerCtx,
   leadId: string,
 ): Promise<Record<string, unknown>> {
-  // ⚠️ `.eq("organization_id")` NÃO é redundante com a RLS — é o que segura o
-  // caminho do AGENTE. Esta função é chamada por dois lados com garantias
-  // opostas: pela rota HTTP com client de sessão (a RLS protege sozinha) e pelas
-  // ferramentas MCP com `createAdminClient()` (lib/mcp/server.ts:39), que
-  // **bypassa RLS**. Sem esta linha, o agente de uma organização LIA o negócio
-  // de outra — medido, não suposto: `tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`
-  // reprovava aqui antes deste filtro. É o anti-pattern 10 do CLAUDE.md.
+  // ⚠️ `.eq("organization_id")` is NOT redundant with RLS — it protects the
+  // AGENT path. This function is called from two sides with opposite guarantees:
+  // the HTTP route with a session client (RLS protects it) and MCP
+  // tools with `createAdminClient()` (`lib/mcp/server.ts:39`), which
+  // **bypasses RLS**. Without this line, an agent from one organization could READ another's deal
+  // — measured, not assumed: `tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`
+  // failed here before this filter. This is anti-pattern 10 in CLAUDE.md.
   const { data, error } = await supabase
     .from("crm_leads")
     .select(LEAD_COLS)
@@ -495,8 +495,8 @@ export async function getLeadHandler(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   }
   if (!data) {
-    // 404, e não 403: dizer "existe, mas não é seu" confirmaria a existência de
-    // um recurso alheio a quem tentou adivinhar o id.
+    // 404, not 403: saying "it exists, but isn't yours" would confirm the existence of
+    // someone else's resource to a caller who guessed its id.
     throw new ApiError(
       404,
       "not_found",
@@ -505,9 +505,9 @@ export async function getLeadHandler(
       traduzir("Lead not found.", ctx.idioma ?? "en"),
     );
   }
-  // Negócio de pessoal some até por link direto (spec 21, etapa 12): o mesmo
-  // 404 de "não existe", para não revelar que ele está lá — espelha o 404 da
-  // conversa de pessoal em `conversations/_handler.ts`.
+  // Personal-contact deals disappear even by direct link (spec 21, step 12): the same
+  // 404 as "doesn't exist," to avoid revealing that it's there — mirrors the 404 for
+  // a personal contact conversation in `conversations/_handler.ts`.
   if (await isEffectiveContactPersonal(supabase, ctx, (data as { contact_id?: string | null }).contact_id)) {
     throw new ApiError(
       404,
