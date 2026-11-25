@@ -1,6 +1,6 @@
 /**
- * GET  /api/v1/campaign-templates — a copy guardada da organização.
- * POST /api/v1/campaign-templates — guarda uma.
+ * GET  /api/v1/campaign-templates — the organization's saved copy.
+ * POST /api/v1/campaign-templates — saves one.
  */
 import { randomUUID } from "node:crypto";
 
@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS = "id, name, body, created_at, updated_at, created_by";
+const COLUMNS = "id, name, body, created_at, updated_at, created_by";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -26,7 +26,7 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("campaign_templates")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .order("name", { ascending: true })
     .limit(200);
@@ -36,13 +36,13 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const parsed = criarTemplateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -62,11 +62,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       created_by: authz.user.id,
       updated_by: authz.user.id,
     })
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
   if (error) {
-    // 23505 é a unicidade `(organization_id, name)`: dois templates com o mesmo
-    // nome é a receita para usar o errado, porque quem escolhe escolhe pelo nome.
+    // 23505 is the `(organization_id, name)` uniqueness constraint: two templates with the same
+    // name are a recipe for using the wrong one, because people choose by name.
     if (error.code === "23505") {
       return fail("campanha_conteudo_invalido", t("There's already a saved text with that name."), 409, {
         requestId,

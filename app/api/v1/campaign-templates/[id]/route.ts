@@ -15,19 +15,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS = "id, name, body, created_at, updated_at, created_by";
+const COLUMNS = "id, name, body, created_at, updated_at, created_by";
 
 export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = editarTemplateSchema.safeParse(await req.json().catch(() => null));
@@ -35,17 +35,17 @@ export async function PATCH(
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
-  const mudanca: Record<string, unknown> = { updated_by: authz.user.id };
-  if (parsed.data.name !== undefined) mudanca.name = parsed.data.name;
-  if (parsed.data.body !== undefined) mudanca.body = parsed.data.body;
+  const change: Record<string, unknown> = { updated_by: authz.user.id };
+  if (parsed.data.name !== undefined) change.name = parsed.data.name;
+  if (parsed.data.body !== undefined) change.body = parsed.data.body;
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("campaign_templates")
-    .update(mudanca)
+    .update(change)
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
-    .select(COLUNAS)
+    .select(COLUMNS)
     .maybeSingle();
   if (error) {
     if (error.code === "23505") {
@@ -64,13 +64,13 @@ export async function DELETE(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const admin = createAdminClient();
