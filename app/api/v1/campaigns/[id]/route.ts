@@ -1,6 +1,6 @@
 /**
- * GET   /api/v1/campaigns/:id — a campanha, com os números do snapshot.
- * PATCH /api/v1/campaigns/:id — edita o RASCUNHO.
+ * GET   /api/v1/campaigns/:id — the campaign, with snapshot counts.
+ * PATCH /api/v1/campaigns/:id — edits the DRAFT.
  */
 import { randomUUID } from "node:crypto";
 
@@ -27,7 +27,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, name, description, status, channel_session_id, message_body, base_legal, lia_ref, " +
   "audience_filter, audience_version, content_version, snapshot_total, snapshot_eligible, " +
   "snapshot_excluded, scheduled_at, prepared_at, started_at, paused_at, completed_at, " +
@@ -43,20 +43,20 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("campaigns")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
   if (!data) return fail("campanha_nao_encontrada", t("Campaign not found."), 404, { requestId });
 
-  // O pool vem junto: a tela precisa dele para mostrar por quantos números a
-  // campanha fala, e uma segunda chamada para isso seria round-trip à toa.
+  // The pool comes with it: the screen needs it to show how many numbers the
+  // campaign uses, and a second request would be an unnecessary round trip.
   const extras = await lerPoolExtra(createAdminClient(), authz.org.orgId, id);
   return ok({ ...(data as object), channel_session_ids: extras }, { requestId });
 }
@@ -65,13 +65,13 @@ export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = editarCampanhaSchema.safeParse(await req.json().catch(() => null));
@@ -83,17 +83,17 @@ export async function PATCH(
   }
   const entrada = parsed.data;
 
-  // Client ADMIN na escrita (ver o comentário em `campaigns/route.ts`): o papel
+  // ADMIN client for writes (see the comment in `campaigns/route.ts`): the role
   // `authenticated` só tem SELECT.
   const supabase = createAdminClient();
-  const carregada = await carregarCampanha(supabase, authz.org.orgId, id);
-  if (!carregada.ok) {
-    return fail(carregada.codigo, t(carregada.mensagem), carregada.status, { requestId });
+  const loaded = await carregarCampanha(supabase, authz.org.orgId, id);
+  if (!loaded.ok) {
+    return fail(loaded.codigo, t(loaded.mensagem), loaded.status, { requestId });
   }
-  const campanha = carregada.campanha;
+  const campaign = loaded.campanha;
 
-  // ═══ Duas classes de campo, duas permissões ═══
-  const CAMPOS_DE_RITMO = [
+  // ═══ Two field classes, two permissions ═══
+  const PACING_FIELDS = [
     "channel_session_ids",
     "intervalo_segundos",
     "janela_inicio_hora",
@@ -103,12 +103,12 @@ export async function PATCH(
     "velocidade",
     "split_messages",
   ] as const;
-  const mexeEmConteudo = Object.entries(entrada).some(
-    ([campo, valor]) =>
-      valor !== undefined && !(CAMPOS_DE_RITMO as readonly string[]).includes(campo),
+  const changesContent = Object.entries(entrada).some(
+    ([field, value]) =>
+      value !== undefined && !(PACING_FIELDS as readonly string[]).includes(field),
   );
 
-  if (ehTerminal(campanha.status)) {
+  if (ehTerminal(campaign.status)) {
     return fail(
       "campanha_nao_editavel",
       t("A completed or canceled campaign can't change anymore. Duplicate it to send again."),
@@ -116,7 +116,7 @@ export async function PATCH(
       { requestId },
     );
   }
-  if (mexeEmConteudo && !ehEditavel(campanha.status)) {
+  if (changesContent && !ehEditavel(campaign.status)) {
     return fail(
       "campanha_nao_editavel",
       t("Only a draft can have its text and audience changed. You can adjust the pace at any time."),
@@ -125,8 +125,8 @@ export async function PATCH(
     );
   }
 
-  const baseLegal = entrada.base_legal ?? campanha.base_legal;
-  const liaRef = entrada.lia_ref === undefined ? campanha.lia_ref : entrada.lia_ref;
+  const baseLegal = entrada.base_legal ?? campaign.base_legal;
+  const liaRef = entrada.lia_ref === undefined ? campaign.lia_ref : entrada.lia_ref;
   if (baseLegal === "legitimate_interest" && (liaRef ?? "").trim() === "") {
     return fail(
       "campanha_base_legal_invalida",
@@ -136,8 +136,8 @@ export async function PATCH(
     );
   }
 
-  const mudanca: Record<string, unknown> = { updated_by: authz.user.id };
-  for (const campo of [
+  const change: Record<string, unknown> = { updated_by: authz.user.id };
+  for (const field of [
     "name",
     "description",
     "message_body",
@@ -153,18 +153,18 @@ export async function PATCH(
     "stage_id",
     "agent_id",
   ] as const) {
-    if (entrada[campo] !== undefined) mudanca[campo] = entrada[campo];
+    if (entrada[field] !== undefined) change[field] = entrada[field];
   }
-  if (entrada.base_legal !== undefined) mudanca.base_legal = entrada.base_legal;
-  if (entrada.lia_ref !== undefined) mudanca.lia_ref = entrada.lia_ref;
-  // Mexer no TEXTO sobe a versão do conteúdo: é ela que o destinatário carrega,
-  // e é por ela que se sabe se a mensagem preparada é a mensagem de hoje.
-  if (entrada.message_body !== undefined && entrada.message_body !== campanha.message_body) {
-    mudanca.content_version = campanha.content_version + 1;
+  if (entrada.base_legal !== undefined) change.base_legal = entrada.base_legal;
+  if (entrada.lia_ref !== undefined) change.lia_ref = entrada.lia_ref;
+  // Changing the TEXT increments the content version: that is what the recipient carries,
+  // and what tells us whether the prepared message is today's message.
+  if (entrada.message_body !== undefined && entrada.message_body !== campaign.message_body) {
+    change.content_version = campaign.content_version + 1;
   }
 
-  // ═══ O conteúdo segue o que o número aceita (migration 0710) ═══
-  const tocaConteudo = (
+  // ═══ Content follows what the number accepts (migration 0710) ═══
+  const touchesContent = (
     [
       "channel_session_id",
       "channel_session_ids",
@@ -174,11 +174,11 @@ export async function PATCH(
       "provider_template_language",
       "provider_template_variables",
     ] as const
-  ).some((campo) => entrada[campo] !== undefined);
-  if (tocaConteudo) {
-    const canalAlvo = entrada.channel_session_id ?? campanha.channel_session_id;
-    const canal = await lerModoDoCanal(supabase, authz.org.orgId, canalAlvo);
-    if (!canal.existe) {
+  ).some((field) => entrada[field] !== undefined);
+  if (touchesContent) {
+    const targetChannel = entrada.channel_session_id ?? campaign.channel_session_id;
+    const channel = await lerModoDoCanal(supabase, authz.org.orgId, targetChannel);
+    if (!channel.existe) {
       return fail(
         "campanha_canal_indisponivel",
         t("Choose a WhatsApp connection from this organization."),
@@ -186,73 +186,73 @@ export async function PATCH(
         { requestId },
       );
     }
-    const trocouDeNumero = canalAlvo !== campanha.channel_session_id;
-    const antigo = <T,>(novo: T | undefined, velho: T): T | null =>
-      novo !== undefined ? novo : trocouDeNumero ? null : velho;
-    const variaveisAntigas = variaveisDaCampanhaSchema.safeParse(campanha.provider_template_variables ?? {});
+    const switchedNumber = targetChannel !== campaign.channel_session_id;
+    const previous = <T,>(next: T | undefined, old: T): T | null =>
+      next !== undefined ? next : switchedNumber ? null : old;
+    const previousVariables = variaveisDaCampanhaSchema.safeParse(campaign.provider_template_variables ?? {});
     const decisao = await decidirConteudo(supabase, {
       organizationId: authz.org.orgId,
-      channelSessionId: canalAlvo,
+      channelSessionId: targetChannel,
       extras: entrada.channel_session_ids ?? (await lerPoolExtra(supabase, authz.org.orgId, id)),
-      modoDoCanal: canal.modo,
+      modoDoCanal: channel.modo,
       pedido: {
         message_mode: entrada.message_mode,
-        email_subject: antigo(entrada.email_subject, campanha.email_subject),
-        provider_template_name: antigo(entrada.provider_template_name, campanha.provider_template_name),
-        provider_template_language: antigo(entrada.provider_template_language, campanha.provider_template_language),
+        email_subject: previous(entrada.email_subject, campaign.email_subject),
+        provider_template_name: previous(entrada.provider_template_name, campaign.provider_template_name),
+        provider_template_language: previous(entrada.provider_template_language, campaign.provider_template_language),
         provider_template_variables:
           entrada.provider_template_variables ??
-          (trocouDeNumero || !variaveisAntigas.success ? {} : variaveisAntigas.data),
+          (switchedNumber || !previousVariables.success ? {} : previousVariables.data),
       },
     });
     if (!decisao.ok) {
       return fail(decisao.codigo, t(decisao.mensagem), decisao.status, { requestId });
     }
-    Object.assign(mudanca, decisao.colunas);
-    if (decisao.modo === "template") mudanca.message_body = null;
-    // No e-mail, o corpo gravado é o que a conferência aparou — a mesma função
+    Object.assign(change, decisao.colunas);
+    if (decisao.modo === "template") change.message_body = null;
+    // For email, the saved body is what the check trimmed — the same function
     // que a tela usa (`conferirConteudoDeEmail`).
-    if (decisao.conteudoDeEmail) mudanca.message_body = decisao.conteudoDeEmail.corpo;
-    // Trocar o modelo, o mapa, o assunto ou o corpo do e-mail é trocar o texto:
-    // sobe a versão do conteúdo.
-    const mudouOModelo =
-      decisao.colunas.provider_template_name !== campanha.provider_template_name ||
-      decisao.colunas.provider_template_language !== campanha.provider_template_language ||
-      decisao.colunas.email_subject !== campanha.email_subject ||
+    if (decisao.conteudoDeEmail) change.message_body = decisao.conteudoDeEmail.corpo;
+    // Changing the template, map, subject, or email body means changing the text:
+    // increment the content version.
+    const templateChanged =
+      decisao.colunas.provider_template_name !== campaign.provider_template_name ||
+      decisao.colunas.provider_template_language !== campaign.provider_template_language ||
+      decisao.colunas.email_subject !== campaign.email_subject ||
       (decisao.conteudoDeEmail !== undefined &&
-        decisao.conteudoDeEmail.corpo !== (campanha.message_body ?? "").trim()) ||
+        decisao.conteudoDeEmail.corpo !== (campaign.message_body ?? "").trim()) ||
       JSON.stringify(decisao.colunas.provider_template_variables) !==
-        JSON.stringify(campanha.provider_template_variables ?? {});
-    if (mudouOModelo && mudanca.content_version === undefined) {
-      mudanca.content_version = campanha.content_version + 1;
+        JSON.stringify(campaign.provider_template_variables ?? {});
+    if (templateChanged && change.content_version === undefined) {
+      change.content_version = campaign.content_version + 1;
     }
   }
 
-  // ═══ A velocidade segue o conteúdo (migrations 0711 e 0712) ═══
-  // Rápida e broadcast só com modelo. Pedida num número por QR,
-  if (entrada.velocidade !== undefined || tocaConteudo) {
-    const canalAlvo =
-      (mudanca.channel_session_id as string | null | undefined) ?? campanha.channel_session_id;
-    const canal = await lerModoDoCanal(supabase, authz.org.orgId, canalAlvo);
-    const variaveis = variaveisDaCampanhaSchema.safeParse(
-      mudanca.provider_template_variables ?? campanha.provider_template_variables ?? {},
+  // ═══ Speed follows the content (migrations 0711 and 0712) ═══
+  // Fast and broadcast only with a template. Requested on a QR number,
+  if (entrada.velocidade !== undefined || touchesContent) {
+    const targetChannel =
+      (change.channel_session_id as string | null | undefined) ?? campaign.channel_session_id;
+    const channel = await lerModoDoCanal(supabase, authz.org.orgId, targetChannel);
+    const variables = variaveisDaCampanhaSchema.safeParse(
+      change.provider_template_variables ?? campaign.provider_template_variables ?? {},
     );
-    const velocidade = decidirVelocidade({
+    const speed = decidirVelocidade({
       pedida: entrada.velocidade,
-      atual: ehVelocidadeDaCampanha(campanha.velocidade) ? campanha.velocidade : "gradual",
+      atual: ehVelocidadeDaCampanha(campaign.velocidade) ? campaign.velocidade : "gradual",
       modo: (() => {
-        const modo = mudanca.message_mode ?? campanha.message_mode;
+        const modo = change.message_mode ?? campaign.message_mode;
         return modo === "template" ? "template" : modo === "email" ? "email" : "text";
       })(),
-      transmissao: canal.existe && canal.transmissao,
-      variaveis: variaveis.success ? variaveis.data : {},
+      transmissao: channel.existe && channel.transmissao,
+      variaveis: variables.success ? variables.data : {},
     });
-    if (!velocidade.ok) {
-      return fail(velocidade.codigo, fraseDaRecusa(velocidade, t), velocidade.status, { requestId });
+    if (!speed.ok) {
+      return fail(speed.codigo, fraseDaRecusa(speed, t), speed.status, { requestId });
     }
-    // A lista já está com o provedor: trocar a velocidade agora deixaria quem
-    // está nela sem ninguém acompanhando o relatório. Para parar, cancele.
-    if (campanha.provider_broadcast_id && velocidade.velocidade !== campanha.velocidade) {
+    // The list has already been delivered to the provider: changing the speed now would leave recipients
+    // on it without anyone tracking the report. Cancel to stop it.
+    if (campaign.provider_broadcast_id && speed.velocidade !== campaign.velocidade) {
       return fail(
         "campanha_transmissao_entregue",
         t("The list has already been delivered to the provider by broadcast. To stop sending, cancel the campaign."),
@@ -260,18 +260,18 @@ export async function PATCH(
         { requestId },
       );
     }
-    mudanca.velocidade = velocidade.velocidade;
+    change.velocidade = speed.velocidade;
   }
 
-  // O compare-and-set prende o estado que foi CONFERIDO acima — não o literal
+  // Compare-and-set pins the state that was CHECKED above — not the literal
   // `draft`:
   const { data, error } = await supabase
     .from("campaigns")
-    .update(mudanca)
+    .update(change)
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
-    .eq("status", campanha.status)
-    .select(COLUNAS)
+    .eq("status", campaign.status)
+    .select(COLUMNS)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!data) {
@@ -300,7 +300,7 @@ export async function PATCH(
     }
   }
 
-  // Editar rascunho NÃO audita: nada saiu dele, e auditar cada tecla encheria o
-  // log com o que não tem consequência. Quem audita são as mudanças de estado.
+  // Editing a draft is NOT audited: nothing has gone out, and auditing every keystroke would fill the
+  // log with events that have no consequence. State changes are what get audited.
   return ok({ ...(data as object), channel_session_ids: await lerPoolExtra(supabase, authz.org.orgId, id) }, { requestId });
 }
