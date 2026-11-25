@@ -16,7 +16,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const corpoDoPut = z
+const putBodySchema = z
   .object({
     ajuste: z.enum(AJUSTES_DE_ESTILO),
     enabled: z.boolean(),
@@ -38,17 +38,17 @@ export async function GET(): Promise<Response> {
 
   if (error) return fail("read_failed", error.message, 500);
 
-  const escolhas = new Map(
+  const choices = new Map(
     (data ?? []).flatMap((row) => {
-      const ajuste = ajusteDaChavePersistida(row.layer as string);
-      return ajuste === null ? [] : [[ajuste, row.enabled === true] as const];
+      const adjustment = ajusteDaChavePersistida(row.layer as string);
+      return adjustment === null ? [] : [[adjustment, row.enabled === true] as const];
     }),
   );
 
   return ok({
-    ajustes: AJUSTES_DE_ESTILO.map((ajuste) => ({
-      ajuste,
-      enabled: escolhas.get(ajuste) ?? false,
+    ajustes: AJUSTES_DE_ESTILO.map((adjustment) => ({
+      ajuste: adjustment,
+      enabled: choices.get(adjustment) ?? false,
     })),
     podeEditar: roleAtLeast(org.role, "admin"),
   });
@@ -60,17 +60,17 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { resource: "ai_style_adjustments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
+  const parsed = putBodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("invalid_body", t("invalid body"), 422, { details: parsed.error.issues });
   }
 
   const db = await createClient();
   const layer = chavePersistidaDoAjuste(parsed.data.ajuste);
-  const { data: gravado, error } = await db
+  const { data: saved, error } = await db
     .from("org_guardrail_layers")
     .upsert(
       {
@@ -85,7 +85,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("save_failed", error.message, 500);
-  if (!gravado) {
+  if (!saved) {
     return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500);
   }
 
@@ -98,5 +98,5 @@ export async function PUT(req: NextRequest): Promise<Response> {
     metadata: { ajuste: parsed.data.ajuste, enabled: parsed.data.enabled },
   });
 
-  return ok({ ajuste: parsed.data.ajuste, enabled: gravado.enabled === true });
+  return ok({ ajuste: parsed.data.ajuste, enabled: saved.enabled === true });
 }
