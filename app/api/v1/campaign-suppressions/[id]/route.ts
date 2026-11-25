@@ -16,13 +16,13 @@ export async function DELETE(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_suppressions" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const admin = createAdminClient();

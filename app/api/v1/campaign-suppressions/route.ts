@@ -1,6 +1,6 @@
 /**
- * GET  /api/v1/campaign-suppressions — quem está fora de toda campanha.
- * POST /api/v1/campaign-suppressions — põe um número na lista.
+ * GET  /api/v1/campaign-suppressions — who is excluded from all campaigns.
+ * POST /api/v1/campaign-suppressions — adds a number to the list.
  */
 import { randomUUID } from "node:crypto";
 
@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS = "id, contact_id, address_tail, reason, source, created_at, created_by";
+const COLUMNS = "id, contact_id, address_tail, reason, source, created_at, created_by";
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -28,7 +28,7 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("campaign_suppressions")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .order("created_at", { ascending: false })
     .limit(500);
@@ -38,13 +38,13 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaign_suppressions" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const parsed = criarExclusaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -73,11 +73,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       source: "manual",
       created_by: authz.user.id,
     })
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
   if (error) {
-    // Já estar na lista é o resultado que a pessoa queria: responder 409 aqui
-    // faria uma ação idempotente parecer erro.
+    // Already being on the list is the outcome the person wanted: returning 409 here
+    // would make an idempotent action look like an error.
     if (error.code === "23505") {
       return ok({ ja_estava: true }, { requestId });
     }
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "campaign_suppression",
     resourceId: (data as unknown as { id: string }).id,
     requestId,
-    // Sem telefone no audit: os últimos dígitos bastam para reconhecer a linha.
+    // No phone number in the audit: the last digits are enough to identify the row.
     metadata: { final: finalDoEndereco(address) },
   });
 
