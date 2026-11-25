@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/channels/official/webhook — "tentar de novo" o registro do webhook. */
+/** POST /api/v1/channels/official/webhook — "retry" webhook registration. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 
@@ -14,7 +14,7 @@ import { basePublicaDoWebhookMeta } from "@/lib/webhooks/url-publica";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const COLUNAS =
+const COLUMNS =
   "id, meta_phone_number_id, meta_waba_id, meta_token_encrypted, webhook_path_token";
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -27,21 +27,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const orgId = authz.org.orgId;
 
   const admin = createAdminClient();
-  const consultar = () =>
+  const queryRows = () =>
     admin
       .from("channel_sessions")
-      .select(COLUNAS)
+      .select(COLUMNS)
       .eq("organization_id", orgId)
       .eq("provider", CHANNEL_PROVIDER_META);
 
-  // Só a sessão VIVA: reaplicar o webhook de um canal arquivado apontaria a Meta para
-  // uma URL cujo `webhook_path_token` já foi rotacionado — ou seja, registraria uma …
+  // Only the LIVE session: reapplying the webhook for an archived channel would point Meta to
+  // a URL whose `webhook_path_token` has already been rotated — in other words, it would register a …
   const { data } = await queryTolerantToMissingArchived(
-    () => consultar().is(ARCHIVED_AT, null).maybeSingle(),
-    () => consultar().maybeSingle(),
+    () => queryRows().is(ARCHIVED_AT, null).maybeSingle(),
+    () => queryRows().maybeSingle(),
   );
 
-  const sessao = data as {
+  const session = data as {
     id: string;
     meta_phone_number_id: string | null;
     meta_waba_id: string | null;
@@ -49,33 +49,33 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     webhook_path_token: string | null;
   } | null;
 
-  if (!sessao || !sessao.meta_phone_number_id || !sessao.meta_waba_id || !sessao.meta_token_encrypted) {
+  if (!session || !session.meta_phone_number_id || !session.meta_waba_id || !session.meta_token_encrypted) {
     return fail("invalid_request", "no_meta_channel", 422, { requestId });
   }
-  if (!sessao.webhook_path_token) {
-    // Sessão sem token de caminho é sessão que a migration 0099 (ou o gerador do
-    // INSERT) não alcançou: sem ele não há URL a registrar.
+  if (!session.webhook_path_token) {
+    // A session without a path token is a session migration 0099 (or the
+    // INSERT generator) missed: without it, there's no URL to register.
     return fail("invalid_request", "channel_without_webhook_path", 422, { requestId });
   }
 
-  const desfecho = await registrarWebhookDaSessao({
+  const outcome = await registrarWebhookDaSessao({
     admin,
-    channelSessionId: sessao.id,
-    phoneNumberId: sessao.meta_phone_number_id,
-    wabaId: sessao.meta_waba_id,
-    tokenCifrado: sessao.meta_token_encrypted,
-    webhookPathToken: sessao.webhook_path_token,
+    channelSessionId: session.id,
+    phoneNumberId: session.meta_phone_number_id,
+    wabaId: session.meta_waba_id,
+    tokenCifrado: session.meta_token_encrypted,
+    webhookPathToken: session.webhook_path_token,
     base: basePublicaDoWebhookMeta(req),
     requestId,
   });
 
-  // 200 mesmo quando a Meta recusou: a TENTATIVA foi feita e o desfecho é um estado
-  // (com motivo), não um erro de requisição.
+  // 200 even when Meta refused: the ATTEMPT was made, and the outcome is a state
+  // (with a reason), not a request error.
   return ok({
-    registrado: desfecho.registrado,
-    url: desfecho.url,
-    erro: desfecho.erro,
-    em: desfecho.em,
-    callbackUrl: `${basePublicaDoWebhookMeta(req)}/api/v1/webhooks/meta/${sessao.webhook_path_token}`,
+    registrado: outcome.registrado,
+    url: outcome.url,
+    erro: outcome.erro,
+    em: outcome.em,
+    callbackUrl: `${basePublicaDoWebhookMeta(req)}/api/v1/webhooks/meta/${session.webhook_path_token}`,
   });
 }
