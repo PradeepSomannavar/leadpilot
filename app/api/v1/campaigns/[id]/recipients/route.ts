@@ -1,4 +1,4 @@
-/** GET /api/v1/campaigns/:id/recipients — quem recebeu, quem não, e por quê. */
+/** GET /api/v1/campaigns/:id/recipients — who received it, who didn't, and why. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, contact_id, channel_session_id, status, eligibility_status, exclusion_reason, sent_at, delivered_at, " +
   "read_at, replied_at, opted_out_at, last_error_code, last_error_detail, created_at, contacts(name, display_name)";
 
@@ -28,7 +28,7 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
@@ -41,7 +41,7 @@ export async function GET(
   const supabase = await createClient();
   let query = supabase
     .from("campaign_recipients")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .eq("campaign_id", id)
     .order("created_at", { ascending: true })
@@ -60,17 +60,17 @@ export async function GET(
   const { data, error } = await query;
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const linhas = (data ?? []) as unknown as Array<Record<string, unknown>>;
-  const temMais = linhas.length > q.limit;
-  const pagina = temMais ? linhas.slice(0, q.limit) : linhas;
-  const ultima = pagina[pagina.length - 1] as { created_at: string; id: string } | undefined;
+  const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
+  const hasMore = rows.length > q.limit;
+  const page = hasMore ? rows.slice(0, q.limit) : rows;
+  const last = page[page.length - 1] as { created_at: string; id: string } | undefined;
 
   return ok(
-    pagina.map((l) => ({
+    page.map((l) => ({
       ...l,
-      legenda_da_exclusao: rotulo(l.exclusion_reason),
-      // A falha em frase, quando a plataforma disse por quê (131050, 131049…):
-      // "falhou" sozinho não diz se tentar de novo adianta.
+      legenda_da_exclusao: label(l.exclusion_reason),
+      // The failure as a sentence, when the platform gave a reason (131050, 131049…):
+      // "failed" alone doesn't say whether trying again will help.
       motivo_da_falha:
         l.status === "failed"
           ? fraseDaFalha(
@@ -84,12 +84,12 @@ export async function GET(
     })),
     {
       requestId,
-      meta: { cursor: temMais && ultima ? codificarCursor(ultima) : null, has_more: temMais },
+      meta: { cursor: hasMore && last ? codificarCursor(last) : null, has_more: hasMore },
     },
   );
 }
 
-function rotulo(motivo: unknown): string | null {
+function label(motivo: unknown): string | null {
   if (typeof motivo !== "string") return null;
   return (TEXTO_DA_EXCLUSAO as Record<string, string>)[motivo] ?? motivo;
 }
