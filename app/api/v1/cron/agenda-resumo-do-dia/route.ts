@@ -1,4 +1,4 @@
-/** O RESUMO DAS 7H do aviso de agendamento no WhatsApp do dono (migration 0753). */
+/** The 7 AM SUMMARY of the appointment notice on the owner's WhatsApp (migration 0753). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -14,7 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Quantas organizações uma rodada atende. O resto fica para a de daqui a 10 min. */
+/** How many organizations one run serves. The rest waits for the one 10 min from now. */
 const TETO_DE_ORGANIZACOES = 200;
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -36,11 +36,11 @@ async function handle(req: NextRequest): Promise<Response> {
   const ligadas = ((data ?? []) as Array<{ organization_id: string }>).map((l) => l.organization_id);
   if (ligadas.length === 0) return ok({ organizacoes: 0, enviados: 0, desfechos: {} }, { requestId });
 
-  // Organização parada (suspensa, redigida, arquivada) não gasta nem fala.
+  // A stopped organization (suspended, redacted, archived) neither spends nor speaks.
   const paradas = new Set(await idsDeOrgsParadas(admin));
   const deps = await criarDepsDoAvisoDeAgendamento();
-  // O LEMBRETE AO DONO (migration 9326) roda na MESMA rodada e pelo MESMO
-  // caminho de envio: quem não ligou `lembrar_antes` sai no primeiro passo.
+  // THE REMINDER TO THE OWNER (migration 9326) runs in the SAME run and through the SAME
+  // send path: whoever didn't turn on `lembrar_antes` leaves on the first step.
   const dbDoLembrete = createSupabaseLembreteAoDonoDb(admin);
 
   let enviados = 0;
@@ -72,11 +72,11 @@ async function handle(req: NextRequest): Promise<Response> {
     try {
       const desfecho = await aplicaResumoDoDia(deps, orgId);
       if (desfecho.status === "ok") enviados += 1;
-      // Só o prefixo do detalhe: `ja_resolvido:enviado` e `ja_resolvido:falhou`
-      // são o mesmo número na contagem da rodada.
+      // Only the detail prefix: `ja_resolvido:enviado` and `ja_resolvido:falhou`
+      // are the same number in the run's count.
       contar(`${desfecho.status}:${(desfecho.detail ?? "").split(":")[0]}`);
     } catch (err) {
-      // Uma organização com defeito não pode derrubar o resumo das outras.
+      // A faulty organization can't take down the summary of the others.
       contar("erro");
       logger.error("[agenda-resumo-do-dia] resumo falhou", {
         organization_id: orgId,
