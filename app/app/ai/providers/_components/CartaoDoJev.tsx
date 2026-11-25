@@ -1,6 +1,6 @@
 "use client";
 
-/** O cartão "Jev — decisões rápidas", no painel de provedores. */
+/** The "Jev — quick decisions" card in the providers panel. */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -29,7 +29,7 @@ import { ROTEADOR_SOB_DEMANDA, ROTEADOR_SOB_DEMANDA_SEM_IA, TAREFA_DO_CLIMA, TAR
 import { O_QUE_FAZER_DO_JEV } from "@/lib/ai/decisao/textos";
 import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
 
-/** O corpo de `GET /api/v1/ai/jev` (`app/api/v1/ai/jev/route.ts`). */
+/** Response shape for `GET /api/v1/ai/jev` (`app/api/v1/ai/jev/route.ts`). */
 export interface DadosDoJev {
   provedor: { rotulo: string; quandoUsar: string; ondePegarAChave: string; prefixoDaChave: string };
   chave: {
@@ -47,47 +47,47 @@ export interface DadosDoJev {
   };
   tarefas: Array<{ id: string; rotulo: string; oQueOJevFaz: string }>;
   /**
-   * O estado de cada tarefa, como a rota o resolve. Ausente na resposta da
-   * imagem anterior (a página aberta durante um rollback):
+   * State of each task, as resolved by the route. Missing from the previous
+   * image response (a page left open during rollback):
    */
   por_tarefa?: TarefaNoCartao[];
   tem_ia_de_sempre: boolean;
   /**
-   * A IA de sempre do ROTEADOR, a mesma pergunta que o turno faz antes de deixar
-   * o Jev rotear sozinho (`temIaDeSempre`).
+   * The router's usual AI, checked by the turn before letting Jev route alone
+   * (`temIaDeSempre`).
    */
   roteador_tem_ia_de_sempre?: boolean;
   numeros: {
     dias: number;
     decisoes: number;
-    /** `null` quando nenhuma medição tem preço conhecido. */
+    /** `null` when no measurement has a known price. */
     custo_cents: number | null;
-    /** Alguma medição veio de uma versão sem preço na tabela: a soma é parcial. */
+    /** Some measurements came from versions without a table price, so the sum is partial. */
     custo_incompleto: boolean;
     latencia_media_ms: number | null;
     reservas: number;
-    /** Conversas em que a nota do Jev ficou abaixo do corte da passagem para humano. */
+    /** Conversations where Jev's score fell below the human handoff threshold. */
     irritados: number;
     observacao: {
       dias: number;
       comparadas: number;
       concordaram: number;
-      /** Só a manipulação: em quantas das comparadas SÓ o Jev deu o alerta forte. */
+      /** Manipulation only: how many comparisons had a strong alert from Jev alone. */
       so_o_jev_alto?: number;
-      /** Só o clima: a conta usou as N mensagens mais recentes, não o período inteiro. */
+      /** Climate only: calculation used the N most recent messages, not the full period. */
       teto_da_amostra?: number;
     };
   };
-  /** `tarefa`: o rótulo da tarefa que falhou. Ausente na imagem anterior. */
+  /** `tarefa`: label of the failed task. Missing from the previous image. */
   ultima_falha: { motivo: string | null; em: string; tarefa?: string | null } | null;
   /**
-   * DE ONDE O JEV RESPONDE hoje (`@/lib/ai/decisao/origem`): a TypeSafe direto,
-   * ou via OpenRouter.
+   * WHERE JEV currently responds from (`@/lib/ai/decisao/origem`): TypeSafe
+   * directly or through OpenRouter.
    */
   origem?: OrigemDoJev;
   /**
-   * O que a empresa já tem na OpenRouter, para o cartão oferecer REAPROVEITAR
-   * em vez de exigir uma chave TypeSafe separada.
+   * What the organization already has in OpenRouter, so the card can offer
+   * REUSE instead of requiring a separate TypeSafe key.
    */
   openrouter?: { disponivel: boolean; rotulo: string | null };
   pode_editar: boolean;
@@ -99,67 +99,65 @@ export interface TarefaNoCartao {
   rotulo: string;
   oQueFaz: string;
   estado: EstadoDaTarefa;
-  /** O estado em que ela fica se o Jev for ligado agora. Ausente, o clima volta pelo `modo`. */
+  /** State it will enter if Jev is enabled now. If absent, climate uses `modo`. */
   ao_ligar?: EstadoDaTarefa;
-  /** Começou sozinha e ninguém escolheu nada ainda. */
+  /** Started automatically; no one has chosen a state yet. */
   novo: boolean;
   /**
-   * A concordância dela com a IA de sempre nos últimos dias. Ausente na
-   * resposta da imagem anterior: lá só o clima a tinha, em `numeros.observacao`.
+   * Agreement with the usual AI over the last few days. Missing from the
+   * previous image response, where only climate had it in `numeros.observacao`.
    */
-  observacao?: Concordancia | null;
-  /** Só as tarefas em cascata, que o Jev responde onde a regra de hoje disse não: */
+  observacao?: Agreement | null;
+  /** Only cascading tasks, which Jev answers where today's rule said no: */
   percebidos?: { dias: number; mensagens: number; conversas: Array<{ href: string; em: string }> } | null;
   /**
-   * A camada de segurança que ela acompanha está desligada para a empresa: o
-   * turno não pergunta, e ela não roda em estado nenhum. Ausente na imagem anterior.
+   * The safety layer it monitors is disabled for the organization: the turn
+   * does not ask, and the task never runs. Missing from the previous image.
    */
   sem_camada?: boolean;
   /**
-   * A do roteador numa empresa sem roteador de intenção ativo: o turno não
-   * escolhe agente, e ela não tem o que comparar. Ausente na imagem anterior.
+   * Router task when the organization has no active intent router: the turn
+   * does not choose an agent, leaving nothing to compare. Missing previously.
    */
   sem_roteador?: boolean;
   /**
-   * As de pedido numa empresa em que o atendimento automático não roda em
-   * número nenhum:
+   * Request tasks when automated support does not run on any number:
    */
   sem_atendente?: "externo" | "ninguem_no_ar" | null;
   /**
-   * A do follow-up numa empresa sem follow-up publicado com o passo
-   * "Classificar (IA)":
+   * Follow-up task when no published follow-up has the "Classify (AI)" step:
    */
   sem_fluxo?: boolean;
 }
 
-/** Algo fora do Jev a impede de rodar em qualquer estado — a camada, o roteador, quem atende ou o fluxo. */
-const parada = (t: TarefaNoCartao) =>
+  /** Something outside Jev prevents it from running in any state: layer, router, responder, or flow. */
+const stopped = (t: TarefaNoCartao) =>
   t.sem_camada === true ||
   t.sem_roteador === true ||
   t.sem_fluxo === true ||
   (t.sem_atendente !== undefined && t.sem_atendente !== null);
 
-/** A tarefa pode rodar agora — não está desligada nem parada. */
-const roda = (t: TarefaNoCartao) => t.estado !== "desligada" && !parada(t);
+  /** The task can run now; it is neither disabled nor paused. */
+const runs = (t: TarefaNoCartao) => t.estado !== "desligada" && !stopped(t);
 
-type Concordancia = DadosDoJev["numeros"]["observacao"];
+type Agreement = DadosDoJev["numeros"]["observacao"];
 
-/** A concordância da tarefa — a do clima ainda vem em `numeros` na imagem anterior. */
-function concordanciaDa(tarefa: TarefaNoCartao, d: DadosDoJev): Concordancia | null {
-  return tarefa.observacao ?? (tarefa.id === TAREFA_DO_CLIMA.id ? d.numeros.observacao : null);
+  /** Task agreement; climate's still comes in `numeros` in the previous image. */
+function taskAgreement(task: TarefaNoCartao, d: DadosDoJev): Agreement | null {
+  return task.observacao ?? (task.id === TAREFA_DO_CLIMA.id ? d.numeros.observacao : null);
 }
 
 /**
- * Como a tarefa volta ao ligar o Jev (`ao_ligar`, da rota). Na resposta da
- * imagem anterior só o clima existe, pelo `modo` — que sozinho mentia:
+ * How the task resumes when Jev is enabled (`ao_ligar`, from the route).
+ * The previous image only had climate's `modo`, which was misleading on its own:
  */
-function estadoAoLigar(tarefa: TarefaNoCartao, d: DadosDoJev): EstadoDaTarefa {
-  if (tarefa.ao_ligar) return tarefa.ao_ligar;
-  if (tarefa.id === TAREFA_DO_CLIMA.id) return d.config.modo === "decide" ? "decidindo" : "observando";
+function stateWhenEnabled(task: TarefaNoCartao, d: DadosDoJev): EstadoDaTarefa {
+  if (task.ao_ligar) return task.ao_ligar;
+  if (task.id === TAREFA_DO_CLIMA.id) return d.config.modo === "decide" ? "decidindo" : "observando";
   return "observando";
 }
 
-function tarefasDoCartao(d: DadosDoJev): TarefaNoCartao[] {
+function cardTasks(d: DadosDoJev): TarefaNoCartao[] {
   if (d.por_tarefa) return d.por_tarefa;
   return [
     {
@@ -174,17 +172,17 @@ function tarefasDoCartao(d: DadosDoJev): TarefaNoCartao[] {
 }
 
 /**
- * O corpo do PATCH que põe a tarefa num estado. O clima muda pelo `modo`, o
- * nome da onda 1:
+ * PATCH body that sets a task's state. Climate changes through `modo`, the
+ * field introduced in wave 1:
  */
-function corpoDaMudanca(tarefa: TarefaNoCartao, estado: EstadoDaTarefa) {
-  if (tarefa.id === TAREFA_DO_CLIMA.id && estado !== "desligada") {
-    return { modo: estado === "decidindo" ? "decide" : "observacao" };
+function changeBody(task: TarefaNoCartao, state: EstadoDaTarefa) {
+  if (task.id === TAREFA_DO_CLIMA.id && state !== "desligada") {
+    return { modo: state === "decidindo" ? "decide" : "observacao" };
   }
-  return { tarefa: tarefa.id, estado };
+  return { tarefa: task.id, estado: state };
 }
 
-type Estado =
+type State =
   | "sem_chave"
   | "chave_nao_validada"
   | "pronto"
@@ -194,22 +192,22 @@ type Estado =
   | "em_pausa"
   | "parado";
 
-function estadoDoJev(d: DadosDoJev): Estado {
+function jevState(d: DadosDoJev): State {
   if (d.config.ligado) {
-    // Ligado sem chave que passou no teste, o Jev não mede nada (o worker só
-    // usa chave validada). Um selo "Decidindo" aqui afirmaria o contrário.
+    // Without a key that passed validation, enabled Jev measures nothing
+    // (the worker uses only validated keys). A "Deciding" badge would be false.
     if (!d.chave.validada) return "parado";
-    // Pelo estado de cada TAREFA, e não pelo `modo`: o clima desligado sozinho
-    // guarda o `modo` de antes, e um "Observando" aqui afirmaria que ele mede.
-    const tarefas = tarefasDoCartao(d);
-    const clima = tarefas.find((t) => t.id === TAREFA_DO_CLIMA.id);
-    // Sem a IA de sempre não há com quem comparar nem quem cubra: o worker
-    // deixa o Jev decidir o clima qualquer que seja o estado — menos desligado.
-    if (!d.tem_ia_de_sempre && clima && clima.estado !== "desligada") return "sozinho";
-    // A tarefa parada pela camada não mede nada: não faz o cartão observar nem decidir.
-    const rodando = tarefas.filter(roda);
-    if (rodando.some(decide)) return "decidindo";
-    if (rodando.length > 0) return "observando";
+    // Use each TASK's state, not `modo`: disabled climate retains its previous
+    // `modo`, and "Observing" here would falsely imply it is measuring.
+    const tasks = cardTasks(d);
+    const climateTask = tasks.find((t) => t.id === TAREFA_DO_CLIMA.id);
+    // Without the usual AI there is no comparison or fallback: the worker
+    // lets Jev decide climate in any state except disabled.
+    if (!d.tem_ia_de_sempre && climateTask && climateTask.estado !== "desligada") return "sozinho";
+    // A task paused by its layer does not measure and should not affect the card state.
+    const running = tasks.filter(runs);
+    if (running.some(decide)) return "decidindo";
+    if (running.length > 0) return "observando";
     return "em_pausa";
   }
   if (!d.chave.existe) return "sem_chave";
@@ -218,58 +216,58 @@ function estadoDoJev(d: DadosDoJev): Estado {
 }
 
 /**
- * "Decidindo" com uma tarefa ainda só observando. O selo e a frase do cartão
- * inteiro não podem falar por todas:
+ * Jev may be "Deciding" while a task is still only observing. The badge and
+ * card-wide message cannot speak for every task:
  */
-function decideEmParte(d: DadosDoJev): boolean {
-  return tarefasDoCartao(d).some((t) => roda(t) && !decide(t));
+function decidesPartly(d: DadosDoJev): boolean {
+  return cardTasks(d).some((t) => runs(t) && !decide(t));
 }
 
 /**
- * A tarefa no registro: é dela a frase do "Decide" (`aoDecidir`,
- * `aoDecidirNoPonto`) — o que decidir quer dizer muda de uma tarefa para outra.
+ * Get the registered task: its "Decide" copy (`aoDecidir`, `aoDecidirNoPonto`)
+ * varies because the meaning of deciding differs by task.
  */
-const doRegistro = (tarefaId: string) => TAREFAS_DO_JEV.find((x) => x.id === tarefaId);
+const fromRegistry = (taskId: string) => TAREFAS_DO_JEV.find((x) => x.id === taskId);
 
-/** A tarefa em cascata não decide nada no lugar da regra de hoje: */
-const avisaAEquipe = (tarefaId: string) => doRegistro(tarefaId)?.familia === "cascata";
+/** A cascading task does not decide in place of today's rule. */
+const notifiesTeam = (taskId: string) => fromRegistry(taskId)?.familia === "cascata";
 
 /**
- * A tarefa oferece "Deixar o Jev decidir" (ou "Avisar a equipe")? A que só
- * observa nesta versão, não — e a rota recusaria o pedido.
+ * Does the task offer "Let Jev decide" (or "Notify the team")? A task that
+ * only observes in this version does not; the route would reject the request.
  */
-const podeDecidir = (tarefaId: string) => {
-  const registro = doRegistro(tarefaId);
-  return registro === undefined || tarefaPodeDecidir(registro);
+const canDecide = (taskId: string) => {
+  const registry = fromRegistry(taskId);
+  return registry === undefined || tarefaPodeDecidir(registry);
 };
 
 /**
- * A tarefa DECIDE algo no lugar do mecanismo de hoje. A em cascata, avisando a
- * equipe, não:
+ * The task DECIDES in place of today's mechanism. A cascading task that
+ * notifies the team does not:
  */
-const decide = (t: TarefaNoCartao) => t.estado === "decidindo" && !avisaAEquipe(t.id);
+const decide = (t: TarefaNoCartao) => t.estado === "decidindo" && !notifiesTeam(t.id);
 
 /**
- * As tarefas que rodam, pela família: as que o Jev compara com a IA de sempre,
- * e as em cascata, que só contam as mensagens com um pedido que a regra de hoje …
+ * Running tasks by family: those Jev compares with the usual AI, and
+ * cascading tasks that only count messages containing a request today's rule ...
  */
-function oQueRoda(d: DadosDoJev): { comparam: number; daParaDeixarDecidir: boolean; cascata: number; avisando: boolean } {
-  const rodando = tarefasDoCartao(d).filter(roda);
-  const cascata = rodando.filter((t) => avisaAEquipe(t.id));
-  const comparam = rodando.filter((t) => !avisaAEquipe(t.id));
+function runningTasks(d: DadosDoJev): { comparam: number; daParaDeixarDecidir: boolean; cascata: number; avisando: boolean } {
+  const running = cardTasks(d).filter(runs);
+  const cascata = running.filter((t) => notifiesTeam(t.id));
+  const comparam = running.filter((t) => !notifiesTeam(t.id));
   return {
     comparam: comparam.length,
-    // Com todas as que comparam só observando sem como decidir (a do
-    // follow-up), "antes de deixar o Jev decidir" prometeria um botão que não há.
-    daParaDeixarDecidir: comparam.some((t) => podeDecidir(t.id)),
+    // If all comparable tasks can only observe (such as follow-up),
+    // "before letting Jev decide" would promise a button that does not exist.
+    daParaDeixarDecidir: comparam.some((t) => canDecide(t.id)),
     cascata: cascata.length,
     avisando: cascata.some((t) => t.estado === "decidindo"),
   };
 }
 
-/** A frase do cartão observando — verdadeira para o que de fato roda. */
-function fraseObservando(d: DadosDoJev, t: (texto: string) => string): string {
-  const r = oQueRoda(d);
+/** Card message for observe mode, accurate for the tasks that actually run. */
+function observingCopy(d: DadosDoJev, t: (text: string) => string): string {
+  const r = runningTasks(d);
   if (r.comparam === 0) {
     return r.avisando
       ? t("Observing — Jev counts the messages in which the client makes a request that today's rule didn't recognize, and notifies the team in the Notification center. It decides nothing in the conversation.")
@@ -287,60 +285,61 @@ function fraseObservando(d: DadosDoJev, t: (texto: string) => string): string {
     : t("Observing — where Jev compares, your usual AI still decides: compare the two before letting Jev decide. For client requests, it only counts the messages in which today's rule didn't recognize the request.");
 }
 
-/** A frase do cartão decidindo: "em parte" nomeia também quem só avisa a equipe. */
-function fraseDecidindo(d: DadosDoJev, t: (texto: string) => string): string {
-  if (!decideEmParte(d)) return t("Deciding — each task below says what Jev decides in it.");
-  return oQueRoda(d).avisando
+/** Card message for decide mode; "partly" also includes tasks that only notify the team. */
+function decidingCopy(d: DadosDoJev, t: (text: string) => string): string {
+  if (!decidesPartly(d)) return t("Deciding — each task below says what Jev decides in it.");
+  return runningTasks(d).avisando
     ? t("Partly deciding — each task below says whether Jev decides, only observes, or notifies the team in it.")
     : t("Deciding in part — each task below says whether Jev decides or only observes in it.");
 }
 
 /**
- * Como o Jev está no ponto `pontoId`, para a linha do cartão do ponto — pelo
- * estado da tarefa dele.
+ * Jev's state for `pontoId`, used by that point's card row.
  */
 /**
- * O modo do roteador que VALE: sob demanda só onde a empresa tem a IA de sempre
- * (decisão B do doc 89). Sem ela o turno compara, e o cartão diz o mesmo.
+ * The effective router mode: on-demand applies only when the organization has
+ * the usual AI (decision B in doc 89). Without it, the turn compares and the
+ * card must say the same.
  */
-function roteadorSobDemanda(d: DadosDoJev): boolean {
+function routerOnDemand(d: DadosDoJev): boolean {
   return d.config.modo_roteador === "sob_demanda" && d.roteador_tem_ia_de_sempre === true;
 }
 
-/** A origem que a resposta diz — ausente (imagem anterior) é o caminho de sempre. */
-const origemDoCartao = (d: DadosDoJev): OrigemDoJev => d.origem ?? "typesafe";
+/** Origin from the response; if missing (previous image), use the default path. */
+const cardOrigin = (d: DadosDoJev): OrigemDoJev => d.origem ?? "typesafe";
 
 /**
- * O provedor da credencial que ESTA origem consome (`lib/ai/decisao/origem`): a
- * chave do Jev na TypeSafe, ou a credencial OpenRouter da empresa.
+ * Credential provider used by THIS origin (`lib/ai/decisao/origem`): Jev's
+ * TypeSafe key or the organization's OpenRouter credential.
  */
-const provedorDaCredencialDoCartao = (d: DadosDoJev): ProvedorComChave =>
-  origemDoCartao(d) === "openrouter" ? "openrouter" : PROVEDOR_DO_JEV;
+const cardCredentialProvider = (d: DadosDoJev): ProvedorComChave =>
+  cardOrigin(d) === "openrouter" ? "openrouter" : PROVEDOR_DO_JEV;
 
 export function jevNoPonto(
   d: DadosDoJev | null,
-  pontoId: string,
+  pointId: string,
 ): "observacao" | "sozinho" | { decide: string } | null {
   if (!d?.config.ligado || !d.chave.validada) return null;
-  const tarefa = tarefasDoCartao(d).find((t) => t.ponto === pontoId);
-  if (!tarefa || !roda(tarefa)) return null;
-  // A IA de sempre é a do clima (`tem_ia_de_sempre`), e só o clima decide sem ela (DEC-012 #5).
-  if (!d.tem_ia_de_sempre && tarefa.id === TAREFA_DO_CLIMA.id) return "sozinho";
-  if (tarefa.estado !== "decidindo") return "observacao";
-  const frase = tarefa.id === "roteador" && roteadorSobDemanda(d)
-    ? ROTEADOR_SOB_DEMANDA : doRegistro(tarefa.id)?.aoDecidirNoPonto;
+  const task = cardTasks(d).find((t) => t.ponto === pointId);
+  if (!task || !runs(task)) return null;
+  // The usual AI is climate's (`tem_ia_de_sempre`), and only climate decides
+  // without it (DEC-012 #5).
+  if (!d.tem_ia_de_sempre && task.id === TAREFA_DO_CLIMA.id) return "sozinho";
+  if (task.estado !== "decidindo") return "observacao";
+  const frase = task.id === "roteador" && routerOnDemand(d)
+    ? ROTEADOR_SOB_DEMANDA : fromRegistry(task.id)?.aoDecidirNoPonto;
   return frase === undefined ? null : { decide: frase };
 }
 
-type Resposta = { data?: DadosDoJev; error?: { message?: string } };
+type Response = { data?: DadosDoJev; error?: { message?: string } };
 
-/** Uma leitura da rota. A recusa dela já vem escrita para leigo; */
-async function buscarDadosDoJev(
-  t: (texto: string) => string,
+/** One route read. Its error message is already written for operators. */
+async function fetchJevData(
+  t: (text: string) => string,
 ): Promise<{ dados: DadosDoJev } | { erro: string }> {
   try {
     const res = await fetch("/api/v1/ai/jev");
-    const json = (await res.json().catch(() => null)) as Resposta | null;
+    const json = (await res.json().catch(() => null)) as Response | null;
     if (res.ok && json?.data) return { dados: json.data };
     return { erro: json?.error?.message ? t(json.error.message) : t("Couldn't load the card right now.") };
   } catch {
@@ -348,42 +347,42 @@ async function buscarDadosDoJev(
   }
 }
 
-/** Carrega o cartão. Mora no painel porque o cartão do ponto também o lê. */
+/** Load the card. Kept here because the point card also reads it. */
 export function useDadosDoJev() {
   const t = useT();
-  const [dados, setDados] = useState<DadosDoJev | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const [data, setData] = useState<DadosDoJev | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const aplicar = useCallback((r: { dados: DadosDoJev } | { erro: string }) => {
+  const apply = useCallback((r: { dados: DadosDoJev } | { erro: string }) => {
     if ("erro" in r) {
-      setErro(r.erro);
+      setError(r.erro);
       return;
     }
-    setErro(null);
-    setDados(r.dados);
+    setError(null);
+    setData(r.dados);
   }, []);
 
-  const recarregar = useCallback(async () => aplicar(await buscarDadosDoJev(t)), [aplicar, t]);
+  const reload = useCallback(async () => apply(await fetchJevData(t)), [apply, t]);
 
   useEffect(() => {
-    // A primeira leitura resolve DEPOIS do efeito (nada de setState no corpo
-    // dele), e a resposta de um cartão já desmontado é descartada.
+    // The first read resolves AFTER the effect (no setState in its body);
+    // discard responses for a card that has already unmounted.
     let vivo = true;
-    void buscarDadosDoJev(t).then((r) => {
-      if (vivo) aplicar(r);
+    void fetchJevData(t).then((r) => {
+      if (vivo) apply(r);
     });
     return () => {
       vivo = false;
     };
-  }, [aplicar, t]);
+  }, [apply, t]);
 
-  return { dados, erro, recarregar };
+  return { dados: data, erro: error, recarregar: reload };
 }
 
 export function CartaoDoJev({
-  dados,
-  erro,
-  recarregar,
+  dados: data,
+  erro: error,
+  recarregar: reload,
 }: {
   dados: DadosDoJev | null;
   erro: string | null;
@@ -391,34 +390,34 @@ export function CartaoDoJev({
 }) {
   const t = useT();
 
-  if (erro) {
+  if (error) {
     return (
       <Card className="mb-6 border-destructive/40 p-4" data-testid="cartao-do-jev">
         <h2 className="text-base font-semibold">{t("Couldn't load Jev's card")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{erro}</p>
-        <Button className="mt-3" size="sm" variant="outline" onClick={() => void recarregar()}>
+        <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+        <Button className="mt-3" size="sm" variant="outline" onClick={() => void reload()}>
           {t("Try again")}
         </Button>
       </Card>
     );
   }
-  // Sem esqueleto: o cartão entra pronto, e o resto do painel não espera por ele.
-  if (!dados) return null;
+  // No skeleton: the card renders when ready without blocking the rest of the panel.
+  if (!data) return null;
 
-  const estado = estadoDoJev(dados);
-  const ligado = dados.config.ligado;
+  const state = jevState(data);
+  const enabled = data.config.ligado;
 
   return (
-    <Card className="mb-6 p-4" data-testid="cartao-do-jev" data-estado={estado}>
+    <Card className="mb-6 p-4" data-testid="cartao-do-jev" data-estado={state}>
       {/* No celular o selo desce para baixo do título e a descrição ocupa a
           largura toda: lado a lado, o selo espremia o texto numa coluna
           estreita (medido a 375 px). Do `sm` para cima, selo à direita. */}
       <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
         <h2 className="text-base font-semibold">{t("Jev — quick decisions")}</h2>
         <div className="sm:col-start-2 sm:row-start-1">
-          <SeloDoEstado estado={estado} emParte={estado === "decidindo" && decideEmParte(dados)} />
+          <StateBadge estado={state} emParte={state === "decidindo" && decidesPartly(data)} />
         </div>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t(dados.provedor.quandoUsar)}</p>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t(data.provedor.quandoUsar)}</p>
       </div>
 
       {/* DEC-012 #2: quem é da área da saúde manda dado sensível (LGPD), e o
@@ -435,69 +434,69 @@ export function CartaoDoJev({
           o resultado do teste, dito em palavras (o ✓ é enfeite). O nome do
           provedor acompanha a origem: via OpenRouter, quem conferiu foi a
           OpenRouter, e a chave é a mesma da conversa. */}
-      {dados.chave.validada && (
+      {data.chave.validada && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-success-fg" data-testid="jev-chave-conferida">
           <span aria-hidden>✓</span>
-          {origemDoCartao(dados) === "openrouter"
+          {cardOrigin(data) === "openrouter"
             ? t("Key verified at OpenRouter")
             : t("Key verified with TypeSafe")}
         </p>
       )}
 
-      <DeOndeResponde dados={dados} recarregar={recarregar} />
+      <ResponseOrigin dados={data} recarregar={reload} />
 
-      {estado === "sem_chave" && <SemChave dados={dados} recarregar={recarregar} />}
+      {state === "sem_chave" && <NoKey dados={data} recarregar={reload} />}
 
       {/* Também com o Jev ligado: chave girada para uma que não passa, ou
           desativada, deixa-o mudo, e é aqui que a pessoa descobre por quê. */}
-      {!dados.chave.validada && (dados.chave.existe || ligado) && (
-        <ProblemaDaChave dados={dados} recarregar={recarregar} />
+      {!data.chave.validada && (data.chave.existe || enabled) && (
+        <KeyProblem dados={data} recarregar={reload} />
       )}
 
-      {estado === "pronto" && <ProntoParaLigar dados={dados} recarregar={recarregar} />}
+      {state === "pronto" && <ReadyToEnable dados={data} recarregar={reload} />}
 
       {/* A falta da IA principal NÃO é avisada aqui: o topo da página já a
           avisa, e a linha de estado ("Decidindo sozinho — …") explica o efeito
           no Jev. Repetida dentro do cartão, com o Jev funcionando, lia-se como
           erro dele. */}
 
-      {ligado && <Ligado dados={dados} estado={estado} recarregar={recarregar} />}
+      {enabled && <Enabled dados={data} estado={state} recarregar={reload} />}
 
-      {!dados.pode_editar && estado !== "sem_chave" && (
+      {!data.pode_editar && state !== "sem_chave" && (
         <p className="mt-3 text-xs text-muted-foreground">{t("Only those who administer the company can change Jev.")}</p>
       )}
     </Card>
   );
 }
 
-function SeloDoEstado({ estado, emParte }: { estado: Estado; emParte: boolean }) {
+function StateBadge({ estado: state, emParte: partly }: { estado: State; emParte: boolean }) {
   const t = useT();
-  if (estado === "observando") return <Badge variant="info">{t("Observing")}</Badge>;
-  if (estado === "decidindo") return <Badge variant="success">{emParte ? t("Decides partly") : t("Deciding")}</Badge>;
-  if (estado === "sozinho") return <Badge variant="warning">{t("Deciding on its own")}</Badge>;
-  if (estado === "parado") return <Badge variant="warning">{t("Stopped")}</Badge>;
-  if (estado === "em_pausa") return <Badge variant="neutral">{t("Paused")}</Badge>;
+  if (state === "observando") return <Badge variant="info">{t("Observing")}</Badge>;
+  if (state === "decidindo") return <Badge variant="success">{partly ? t("Decides partly") : t("Deciding")}</Badge>;
+  if (state === "sozinho") return <Badge variant="warning">{t("Deciding on its own")}</Badge>;
+  if (state === "parado") return <Badge variant="warning">{t("Stopped")}</Badge>;
+  if (state === "em_pausa") return <Badge variant="neutral">{t("Paused")}</Badge>;
   return <Badge variant="neutral">{t("Off")}</Badge>;
 }
 
 /** DE ONDE O JEV RESPONDE (`lib/ai/decisao/origem`). */
-function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function ResponseOrigin({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
   const t = useT();
-  const { mudar, enviando } = useMudarOJev(recarregar);
-  const origem = origemDoCartao(dados);
-  const podeReaproveitar = dados.openrouter?.disponivel === true;
-  // O aceite gravado nomeava só a TypeSafe AI: ir para a OpenRouter pede o
-  // aceite de novo antes do PATCH (a rota recusa sem ele).
-  const [confirmandoOpenRouter, setConfirmandoOpenRouter] = useState(false);
-  const [concordo, setConcordo] = useState(false);
-  const escolher = (nova: string) => {
-    if (nova === "openrouter" && dados.config.aceite !== null) {
-      setConcordo(false);
-      setConfirmandoOpenRouter(true);
+  const { mudar: change, enviando: submitting } = useChangeJev(reload);
+  const origem = cardOrigin(data);
+  const canReuse = data.openrouter?.disponivel === true;
+  // The saved consent covered only TypeSafe AI. Switching to OpenRouter
+  // requires consent again before PATCH (the route rejects it without consent).
+  const [confirmingOpenRouter, setConfirmingOpenRouter] = useState(false);
+  const [consented, setConsented] = useState(false);
+  const choose = (newKey: string) => {
+    if (newKey === "openrouter" && data.config.aceite !== null) {
+      setConsented(false);
+      setConfirmingOpenRouter(true);
       return;
     }
-    setConfirmandoOpenRouter(false);
-    void mudar({ origem: nova }, t("Jev source saved."));
+    setConfirmingOpenRouter(false);
+    void change({ origem: newKey }, t("Jev source saved."));
   };
 
   return (
@@ -508,22 +507,22 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
       <select
         id="jev-origem-escolha"
         className="block w-full max-w-md rounded-md border bg-background p-2 text-sm"
-        value={confirmandoOpenRouter ? "openrouter" : origem}
-        disabled={!dados.pode_editar || enviando}
-        onChange={(e) => escolher(e.target.value)}
+        value={confirmingOpenRouter ? "openrouter" : origem}
+        disabled={!data.pode_editar || submitting}
+        onChange={(e) => choose(e.target.value)}
       >
         <option value="typesafe">{t("TypeSafe AI (own key)")}</option>
         <option value="openrouter">{t("OpenRouter (reuses the OpenRouter credential)")}</option>
       </select>
-      {confirmandoOpenRouter && (
+      {confirmingOpenRouter && (
         <div className="max-w-2xl rounded-md border border-border p-3 text-sm" data-testid="jev-origem-aceite">
           <div className="flex items-start gap-2">
             <input
               id="jev-origem-aceite"
               type="checkbox"
               className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
-              checked={concordo}
-              onChange={(e) => setConcordo(e.target.checked)}
+              checked={consented}
+              onChange={(e) => setConsented(e.target.checked)}
             />
             <label htmlFor="jev-origem-aceite" className="text-sm">
               {t(
@@ -534,15 +533,15 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
               size="sm"
-              disabled={!concordo || enviando}
+              disabled={!consented || submitting}
               onClick={() => {
-                setConfirmandoOpenRouter(false);
-                void mudar({ origem: "openrouter", aceite_lgpd: true }, t("Jev source saved."));
+                setConfirmingOpenRouter(false);
+                void change({ origem: "openrouter", aceite_lgpd: true }, t("Jev source saved."));
               }}
             >
               {t("Switch to OpenRouter")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setConfirmandoOpenRouter(false)}>
+            <Button size="sm" variant="outline" onClick={() => setConfirmingOpenRouter(false)}>
               {t("Cancel")}
             </Button>
           </div>
@@ -550,7 +549,7 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
       )}
       {origem === "openrouter" ? (
         <p className="max-w-2xl text-xs text-muted-foreground" data-testid="jev-origem-openrouter">
-          {podeReaproveitar
+          {canReuse
             ? t(
                 "Jev answers through OpenRouter using this company's OpenRouter credential — the same key as the conversation, with no second account and no second key.",
               )
@@ -563,7 +562,7 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
           {t("Jev answers directly on TypeSafe AI, with its key added in Credentials.")}
         </p>
       )}
-      {podeReaproveitar && origem === "typesafe" && (
+      {canReuse && origem === "typesafe" && (
         <p className="max-w-2xl text-xs text-muted-foreground" data-testid="jev-origem-pode-reaproveitar">
           {t("This company already has a verified OpenRouter credential: Jev can use it without adding a new key.")}
         </p>
@@ -572,33 +571,33 @@ function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: 
   );
 }
 
-function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function NoKey({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
   const t = useT();
-  const [colando, setColando] = useState(false);
-  const pelaOpenRouter = origemDoCartao(dados) === "openrouter";
+  const [pasting, setPasting] = useState(false);
+  const viaOpenRouter = cardOrigin(data) === "openrouter";
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3">
       <Button asChild size="sm" variant="outline">
-        <a href={dados.provedor.ondePegarAChave} target="_blank" rel="noreferrer">
-          {pelaOpenRouter ? t("Get the key at OpenRouter") : t("Get the key from TypeSafe")}
+        <a href={data.provedor.ondePegarAChave} target="_blank" rel="noreferrer">
+          {viaOpenRouter ? t("Get the key at OpenRouter") : t("Get the key from TypeSafe")}
         </a>
       </Button>
-      {dados.pode_editar ? (
+      {data.pode_editar ? (
         <>
-          <Button size="sm" onClick={() => setColando(true)}>
+          <Button size="sm" onClick={() => setPasting(true)}>
             {t("Paste the key")}
           </Button>
           <AddCredentialDialog
-            open={colando}
-            onOpenChange={setColando}
-            providerInicial={provedorDaCredencialDoCartao(dados)}
+            open={pasting}
+            onOpenChange={setPasting}
+            providerInicial={cardCredentialProvider(data)}
             aoSalvar={() => {
-              void recarregar();
-              // O teste da chave roda depois da resposta (ver a rota de criar), com
+              void reload();
+  // Key validation runs after the response (see the create route), with
               // teto de 5 s:
-              setTimeout(() => void recarregar(), 3000);
-              setTimeout(() => void recarregar(), 8000);
+              setTimeout(() => void reload(), 3000);
+              setTimeout(() => void reload(), 8000);
             }}
           />
         </>
@@ -611,7 +610,7 @@ function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => 
           só descobria o crédito pela falha. Via OpenRouter, quem cobra é a
           OpenRouter, pela chave que a empresa já tem — e a frase muda. */}
       <p className="w-full text-xs text-muted-foreground" data-testid="jev-como-pegar-a-chave">
-        {pelaOpenRouter ? (
+        {viaOpenRouter ? (
           t(
             "You don't need a second account: Jev via OpenRouter uses this company's OpenRouter credential, and OpenRouter itself bills the usage. The key starts with",
           )
@@ -620,33 +619,34 @@ function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => 
             "To get the key, you create an account on TypeSafe AI and add credit: each message measured costs a fraction of a cent, charged there. The key starts with",
           )
         )}{" "}
-        <span className="font-mono">{dados.provedor.prefixoDaChave}</span>
+        <span className="font-mono">{data.provedor.prefixoDaChave}</span>
       </p>
     </div>
   );
 }
 
-function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function KeyProblem({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
   const t = useT();
-  const [testando, setTestando] = useState(false);
-  // O nome na frase de recusa acompanha a origem: via OpenRouter, quem recusou
-  // foi a OpenRouter (issue #2947) — dizer "a TypeSafe recusou" à chave errada …
-  const pelaOpenRouter = origemDoCartao(dados) === "openrouter";
-  const erro = descreverErroDeValidacao(dados.chave.erro_de_validacao, provedorDaCredencialDoCartao(dados));
-  const motivo = !dados.chave.existe
+  const [testing, setTesting] = useState(false);
+  // Name the rejecting provider according to the credential origin. For
+  // OpenRouter, OpenRouter rejected it (issue #2947); blaming TypeSafe would
+  // point to the wrong key.
+  const viaOpenRouter = cardOrigin(data) === "openrouter";
+  const error = descreverErroDeValidacao(data.chave.erro_de_validacao, cardCredentialProvider(data));
+  const motivo = !data.chave.existe
     ? t("Jev is turned on, but without an active key: in the meantime, it doesn’t measure anything.")
-    : !dados.chave.erro_de_validacao
-      ? dados.pode_editar
+    : !data.chave.erro_de_validacao
+      ? data.pode_editar
         ? t("The key is being tested. If this message doesn’t disappear in a few seconds, click “Test again”.")
         : t("The key is being tested. If this message doesn't go away in a few seconds, reload the page.")
-      : erro.generico
+      : error.generico
         ? t("Couldn't test the key. Try again in a moment.")
-        : t(erro.frase);
+        : t(error.frase);
 
-  async function testar() {
-    setTestando(true);
+  async function test() {
+    setTesting(true);
     try {
-      const res = await fetch(`/api/v1/ai/credentials/${dados.chave.credencial_id}/revalidate`, {
+      const res = await fetch(`/api/v1/ai/credentials/${data.chave.credencial_id}/revalidate`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}",
@@ -664,34 +664,34 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
       }
       else if (json?.data?.validated_at) toast.success(t("The key passed the test."));
       else toast.error(t("The key did not pass the test."));
-      await recarregar();
+      await reload();
     } catch {
       toast.error(t("couldn't reach the server"));
     } finally {
-      setTestando(false);
+      setTesting(false);
     }
   }
 
   return (
     <div className="mt-4 rounded-md bg-warning-bg p-3 text-sm text-warning-fg" data-testid="jev-chave">
       {/* O código cru fica no `title`, para quem for investigar — nunca na frase. */}
-      <p title={dados.chave.erro_de_validacao ?? undefined}>{motivo}</p>
+      <p title={data.chave.erro_de_validacao ?? undefined}>{motivo}</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        {dados.pode_editar && dados.chave.credencial_id && (
-          <Button size="sm" variant="outline" disabled={testando} onClick={() => void testar()}>
-            {testando ? t("Testing…") : t("Test again")}
+        {data.pode_editar && data.chave.credencial_id && (
+          <Button size="sm" variant="outline" disabled={testing} onClick={() => void test()}>
+            {testing ? t("Testing…") : t("Test again")}
           </Button>
         )}
         {/* "Gere uma nova" precisa de caminho: a chave recusada leva ao provedor
             DA ORIGEM — via OpenRouter, à OpenRouter. */}
-        {erro.chaveErrada && (
+        {error.chaveErrada && (
           <a
             className="text-xs underline underline-offset-4"
-            href={dados.provedor.ondePegarAChave}
+            href={data.provedor.ondePegarAChave}
             target="_blank"
             rel="noreferrer"
           >
-            {pelaOpenRouter ? t("Get a new key at OpenRouter") : t("Get a new key on TypeSafe")}
+            {viaOpenRouter ? t("Get a new key at OpenRouter") : t("Get a new key on TypeSafe")}
           </a>
         )}
         <Link className="text-xs underline underline-offset-4" href="/app/ai/credentials">
@@ -702,104 +702,104 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
   );
 }
 
-/** Um PATCH na rota do Jev, com o aviso de volta e a releitura do cartão. */
-function useMudarOJev(recarregar: () => Promise<void>) {
+/** PATCH Jev's route, show the resume notice, and reload the card. */
+function useChangeJev(reload: () => Promise<void>) {
   const t = useT();
-  const [enviando, setEnviando] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  async function mudar(corpo: Record<string, unknown>, sucesso: string) {
-    setEnviando(true);
+  async function change(body: Record<string, unknown>, success: string) {
+    setSubmitting(true);
     try {
       const res = await fetch("/api/v1/ai/jev", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(corpo),
+        body: JSON.stringify(body),
       });
       const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) {
-        // A recusa da rota já vem escrita para leigo e no idioma de quem pediu.
+  // The route's refusal is already written for operators in their language.
         toast.error(json?.error?.message ? t(json.error.message) : t("couldn't save"));
         return;
       }
-      toast.success(sucesso);
-      await recarregar();
+      toast.success(success);
+      await reload();
     } catch {
       toast.error(t("couldn't reach the server"));
     } finally {
-      setEnviando(false);
+      setSubmitting(false);
     }
   }
 
-  return { mudar, enviando };
+  return { mudar: change, enviando: submitting };
 }
 
-function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
+function ReadyToEnable({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
   const t = useT();
   const tagDoIdioma = useTagDeIdioma();
-  const { mudar, enviando } = useMudarOJev(recarregar);
-  const [concordo, setConcordo] = useState(false);
-  // O aceite é da empresa, e vale uma vez (D6): religar não pergunta de novo.
-  const aceite = dados.config.aceite;
-  const pedeAceite = aceite === null;
-  // Cada tarefa diz como volta — a frase única de antes falava do clima como se
-  // fosse o Jev inteiro, e errava quando as outras tarefas voltavam diferentes.
-  const tarefas = tarefasDoCartao(dados).map((tarefa) => ({ tarefa, aoLigar: estadoAoLigar(tarefa, dados) }));
-  const doClima = tarefas.find(({ tarefa }) => tarefa.id === TAREFA_DO_CLIMA.id);
-  const climaSozinho = !dados.tem_ia_de_sempre && doClima !== undefined && doClima.aoLigar !== "desligada";
-  const climaPausadoSemIa = !dados.tem_ia_de_sempre && doClima?.aoLigar === "desligada";
-  // O que vai rodar ao ligar, pela família — a frase é verdadeira para isso,
-  // como a do cartão ligado (`fraseObservando`):
-  const vaoRodar = tarefas.filter(({ tarefa, aoLigar }) => aoLigar !== "desligada" && !parada(tarefa));
-  const comparam = vaoRodar.filter(({ tarefa }) => !avisaAEquipe(tarefa.id));
-  const pedidos = vaoRodar.filter(({ tarefa }) => avisaAEquipe(tarefa.id));
-  const algumaDecide = comparam.some(({ aoLigar }) => aoLigar === "decidindo");
-  // As que vão só observar são todas das que não decidem nesta versão (a do
-  // follow-up): "antes de deixar o Jev decidir" prometeria um botão que não há.
-  const observam = comparam.filter(({ aoLigar }) => aoLigar === "observando");
-  const observamSemPoderDecidir = observam.length > 0 && observam.every(({ tarefa }) => !podeDecidir(tarefa.id));
-  const algumaPausada = tarefas.some(({ aoLigar }) => aoLigar === "desligada");
+  const { mudar: change, enviando: submitting } = useChangeJev(reload);
+  const [consented, setConsented] = useState(false);
+  // Consent belongs to the organization and is requested once (D6): re-enabling does not ask again.
+  const consent = data.config.aceite;
+  const needsConsent = consent === null;
+  // Each task specifies how it resumes. The previous single message described
+  // climate as if it were all of Jev, which was wrong when tasks differed.
+  const tasks = cardTasks(data).map((task) => ({ tarefa: task, aoLigar: stateWhenEnabled(task, data) }));
+  const climate = tasks.find(({ tarefa: task }) => task.id === TAREFA_DO_CLIMA.id);
+  const climateAlone = !data.tem_ia_de_sempre && climate !== undefined && climate.aoLigar !== "desligada";
+  const climatePausedWithoutAi = !data.tem_ia_de_sempre && climate?.aoLigar === "desligada";
+  // What will run when enabled, by family. Keep this message accurate,
+  // like the enabled card's message (`fraseObservando`):
+  const willRun = tasks.filter(({ tarefa: task, aoLigar: onEnable }) => onEnable !== "desligada" && !stopped(task));
+  const comparam = willRun.filter(({ tarefa: task }) => !notifiesTeam(task.id));
+  const requests = willRun.filter(({ tarefa: task }) => notifiesTeam(task.id));
+  const anyDecides = comparam.some(({ aoLigar: onEnable }) => onEnable === "decidindo");
+  // Tasks that will only observe cannot decide in this version (such as
+  // follow-up): "before letting Jev decide" would promise a nonexistent button.
+  const observam = comparam.filter(({ aoLigar: onEnable }) => onEnable === "observando");
+  const observeOnly = observam.length > 0 && observam.every(({ tarefa: task }) => !canDecide(task.id));
+  const anyPaused = tasks.some(({ aoLigar: onEnable }) => onEnable === "desligada");
 
   return (
     <div className="mt-4 space-y-4">
       <div>
         <p className="text-sm font-medium">{t("What Jev will do")}</p>
         <ul className="mt-1 space-y-1 text-sm">
-          {tarefas.map(({ tarefa, aoLigar }) => (
-            <li key={tarefa.id} data-testid={`jev-ao-ligar-${tarefa.id}`}>
-              <span className="font-medium">{t(tarefa.rotulo)}</span>{" "}
+          {tasks.map(({ tarefa: task, aoLigar: onEnable }) => (
+            <li key={task.id} data-testid={`jev-ao-ligar-${task.id}`}>
+              <span className="font-medium">{t(task.rotulo)}</span>{" "}
               <span className="text-xs text-muted-foreground">
                 (
-                {aoLigar === "desligada"
+                {onEnable === "desligada"
                   ? t("Paused")
-                  : parada(tarefa)
+                  : stopped(task)
                     ? t("Doesn't run")
-                    : tarefa.id === TAREFA_DO_CLIMA.id && climaSozinho
+                    : task.id === TAREFA_DO_CLIMA.id && climateAlone
                       ? t("Decides on its own")
-                      : aoLigar === "decidindo"
-                        ? avisaAEquipe(tarefa.id)
+                      : onEnable === "decidindo"
+                        ? notifiesTeam(task.id)
                           ? t("Notifies the team")
                           : t("Decides")
                         : t("Only observes")}
                 )
               </span>
-              <span className="text-muted-foreground"> — {t(tarefa.oQueFaz)}</span>
+              <span className="text-muted-foreground"> — {t(task.oQueFaz)}</span>
               {/* Antes de ligar também: "Não roda" sem o porquê deixava o leigo
                   sem saber o que fazer — é a primeira impressão de quem ainda
                   não publicou um agente. */}
-              {aoLigar !== "desligada" && tarefa.sem_atendente === "ninguem_no_ar" && (
-                <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${tarefa.id}`}>
+              {onEnable !== "desligada" && task.sem_atendente === "ninguem_no_ar" && (
+                <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${task.id}`}>
                   {" "}
                   {t("Doesn't run right now: no automated agent is live — Jev is only asked where an agent would reply. Publish an agent on a number, or take an agent off pause, in Agents.")}
                 </span>
               )}
-              {aoLigar !== "desligada" && tarefa.sem_atendente === "externo" && (
-                <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${tarefa.id}`}>
+              {onEnable !== "desligada" && task.sem_atendente === "externo" && (
+                <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${task.id}`}>
                   {" "}
                   {t("Doesn't run right now: this company's conversations are run by an outside system. Jev is only asked where an automated agent from here would reply.")}
                 </span>
               )}
-              {aoLigar !== "desligada" && tarefa.sem_fluxo === true && (
-                <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-fluxo-${tarefa.id}`}>
+              {onEnable !== "desligada" && task.sem_fluxo === true && (
+                <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-fluxo-${task.id}`}>
                   {" "}
                   {t("Doesn't run right now: no published follow-up has the “Classify (AI)” step with two or more outputs. Jev only reads the client's reply where your usual AI chooses between outputs — publish a flow with that step in Follow-ups.")}{" "}
                   <Link className="underline underline-offset-4" href="/app/ai/followups">
@@ -811,36 +811,36 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted-foreground" data-testid="jev-ao-ligar">
-          {climaSozinho
+          {climateAlone
             ? t(
                 "Without a main AI to measure the mood, Jev starts out deciding on its own for this task: there's no one to compare with and no one to cover for a failure of its own.",
               )
             : comparam.length === 0
               ? null
-              : algumaDecide
-                ? observamSemPoderDecidir
+              : anyDecides
+                ? observeOnly
                   ? t(
                       "Where it decides, the choice you made before turning it off applies; where it only observes, your usual AI keeps deciding.",
                     )
                   : t(
                       "Where it decides, the choice you made before turning it off counts; where it only observes, your usual AI keeps deciding, and you compare the two before letting Jev decide.",
                     )
-                : observamSemPoderDecidir
+                : observeOnly
                   ? t("Where it only observes, your usual AI keeps deciding.")
                   : t(
                       "Where it only observes, your usual AI keeps deciding, and you compare the two before letting Jev decide.",
                     )}{" "}
-          {pedidos.length > 0 &&
-            (pedidos.some(({ aoLigar }) => aoLigar === "decidindo")
+          {requests.length > 0 &&
+            (requests.some(({ aoLigar: onEnable }) => onEnable === "decidindo")
               ? t(
                   "For client requests, Jev counts the messages in which today's rule didn't recognize the request and notifies the team in the Notification center — it decides nothing in the conversation.",
                 )
               : t(
                   "For client requests, Jev only counts the messages in which today's rule didn't recognize the request — nothing changes in the conversation.",
                 ))}{" "}
-          {algumaPausada &&
+          {anyPaused &&
             t("Paused tasks stay that way: after turning on Jev, turn them back on in the list that appears here.")}{" "}
-          {climaPausadoSemIa &&
+          {climatePausedWithoutAi &&
             t("Without a main AI, the reactivated mood check goes back to deciding on its own: there's no one to compare with and no one to cover for a Jev failure.")}
         </p>
       </div>
@@ -848,7 +848,7 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
       <div className="rounded-md border border-border p-3 text-sm">
         <p>
           {/* O aceite nomeia QUEM recebe: via OpenRouter a mensagem passa por ela antes da TypeSafe. */}
-          {origemDoCartao(dados) === "openrouter"
+          {cardOrigin(data) === "openrouter"
             ? t(
                 "When on, each message the customer sends goes to TypeSafe AI, through OpenRouter, in the United States, one at a time and without the rest of the conversation, for Jev to evaluate. Before it leaves, the system removes tax IDs (CPF), phone numbers and emails from the text. With Jev off, nothing is sent.",
               )
@@ -856,18 +856,18 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
                 "When turned on, every message the client sends goes to TypeSafe AI, in the United States, one at a time and without the rest of the conversation, for Jev to evaluate. Before leaving, the system deletes the CPF, phone number, and email from the text. With Jev off, nothing is sent.",
               )}
         </p>
-        {aceite === null ? (
+        {consent === null ? (
           <div className="mt-3 flex items-start gap-2">
             <input
               id="jev-aceite"
               type="checkbox"
               className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
-              checked={concordo}
-              onChange={(e) => setConcordo(e.target.checked)}
-              disabled={!dados.pode_editar}
+              checked={consented}
+              onChange={(e) => setConsented(e.target.checked)}
+              disabled={!data.pode_editar}
             />
             <label htmlFor="jev-aceite" className="text-sm">
-              {origemDoCartao(dados) === "openrouter"
+              {cardOrigin(data) === "openrouter"
                 ? t(
                     "I agree to sending each customer message, one at a time and without the rest of the conversation, to TypeSafe AI, through OpenRouter, in the United States.",
                   )
@@ -879,134 +879,136 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">
             {t("Sending accepted by the company on")}{" "}
-            {new Date(aceite.em).toLocaleDateString(tagDoIdioma)}.
+            {new Date(consent.em).toLocaleDateString(tagDoIdioma)}.
           </p>
         )}
       </div>
 
-      {dados.pode_editar && (
+      {data.pode_editar && (
         <Button
           size="sm"
-          disabled={enviando || (pedeAceite && !concordo)}
+          disabled={submitting || (needsConsent && !consented)}
           onClick={() =>
-            void mudar(pedeAceite ? { ligado: true, aceite_lgpd: true } : { ligado: true }, t("Jev was turned on."))
+            void change(needsConsent ? { ligado: true, aceite_lgpd: true } : { ligado: true }, t("Jev was turned on."))
           }
         >
-          {enviando ? t("Turning on…") : t("Turn on Jev")}
+          {submitting ? t("Turning on…") : t("Turn on Jev")}
         </Button>
       )}
     </div>
   );
 }
 
-function Ligado({
-  dados,
-  estado,
-  recarregar,
+function Enabled({
+  dados: data,
+  estado: state,
+  recarregar: reload,
 }: {
   dados: DadosDoJev;
-  estado: Estado;
+  estado: State;
   recarregar: () => Promise<void>;
 }) {
   const t = useT();
   const tagDoIdioma = useTagDeIdioma();
-  const { mudar, enviando } = useMudarOJev(recarregar);
-  // A tarefa cujo "Deixar o Jev decidir" espera confirmação. Só decidir pede:
-  // pausar e voltar a observar só tiram o Jev do caminho do cliente.
-  const [aConfirmar, setAConfirmar] = useState<{ tarefa: TarefaNoCartao; aberto: boolean } | null>(null);
-  const n = dados.numeros;
+  const { mudar: change, enviando: submitting } = useChangeJev(reload);
+  // Task whose "Let Jev decide" action requires confirmation. Only deciding
+  // requires it; pausing or returning to observe mode only removes Jev from
+  // the customer's path.
+  const [pendingConfirmation, setPendingConfirmation] = useState<{ tarefa: TarefaNoCartao; aberto: boolean } | null>(null);
+  const n = data.numeros;
 
-  // `cost_cents` é centavo de DÓLAR, e o Jev custa fração de centavo por
-  // mensagem: com 2 casas a semana inteira mostraria "US$ 0,00".
+  // `cost_cents` is in US cents, and Jev costs a fraction of a cent per
+  // message. With two decimal places, a whole week could display "US$ 0.00".
   const usd = new Intl.NumberFormat(tagDoIdioma, {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
   });
-  const segundos = new Intl.NumberFormat(tagDoIdioma, { maximumFractionDigits: 1 });
-  const inteiro = new Intl.NumberFormat(tagDoIdioma);
-  // Só com o Jev medindo de verdade a linha de cada tarefa mostra o estado e o
-  // botão — e em pausa também, que é de onde se religa a tarefa desligada.
-  const rodando = estado === "observando" || estado === "decidindo" || estado === "em_pausa" || estado === "sozinho";
-  const todasPausadas = tarefasDoCartao(dados).every((t) => t.estado === "desligada");
-  const falha = dados.ultima_falha;
-  const frasesDeFalha: Readonly<Record<string, string>> = O_QUE_FAZER_DO_JEV;
-  const oQueFazer = falha?.motivo ? frasesDeFalha[falha.motivo] : undefined;
+  const seconds = new Intl.NumberFormat(tagDoIdioma, { maximumFractionDigits: 1 });
+  const integerFormatter = new Intl.NumberFormat(tagDoIdioma);
+  // Show each task's state and button only while Jev is actually measuring,
+  // including while paused (the place to re-enable a disabled task).
+  const running = state === "observando" || state === "decidindo" || state === "em_pausa" || state === "sozinho";
+  const allPaused = cardTasks(data).every((t) => t.estado === "desligada");
+  const failure = data.ultima_falha;
+  const failureCopy: Readonly<Record<string, string>> = O_QUE_FAZER_DO_JEV;
+  const whatToDo = failure?.motivo ? failureCopy[failure.motivo] : undefined;
 
   return (
     <div className="mt-4 space-y-4">
       <p className="text-sm">
-        {estado === "observando" && fraseObservando(dados, t)}
-        {estado === "decidindo" && fraseDecidindo(dados, t)}
-        {estado === "sozinho" &&
+        {state === "observando" && observingCopy(data, t)}
+        {state === "decidindo" && decidingCopy(data, t)}
+        {state === "sozinho" &&
           t(
             "Deciding alone on mood — the company doesn’t yet have a main AI that measures mood, so Jev measures without a backup. The other tasks say below what they do.",
           )}
-        {estado === "parado" &&
+        {state === "parado" &&
           t("On, but stopped: Jev only goes back to measuring once the key passes the test.")}
-        {estado === "em_pausa" &&
-          (todasPausadas
+        {state === "em_pausa" &&
+          (allPaused
             ? t("On, but with all tasks paused: Jev doesn't measure anything until you turn one back on below.")
             : t(
                 "On, but no task is running right now: Jev doesn't measure anything. See below what's missing on the ones that say “Doesn't run,” or turn a paused one back on.",
               ))}
       </p>
 
-      {/* Uma linha por tarefa: o estado dela e o "Deixar o Jev decidir" dela.
-          Com a chave parada, o selo do cartão já diz o estado de todas, e a
-          linha não repete nem oferece o botão. Sem a IA de sempre, o clima
-          decide sozinho e só se pausa; as outras seguem como sempre. */}
+      {/* One row per task with its state and "Let Jev decide" action. When the
+          key is stopped, the card badge already describes every task, so rows
+          do not repeat it or offer the button. Without the usual AI, climate
+          decides alone and can only be paused; other tasks are unchanged. */}
       <ul className="divide-y divide-border rounded-md border border-border" data-testid="jev-tarefas">
-        {tarefasDoCartao(dados).map((tarefa) => {
-          const registro = doRegistro(tarefa.id);
-          const aoDecidir = tarefa.id === "roteador" && roteadorSobDemanda(dados)
-            ? ROTEADOR_SOB_DEMANDA : registro?.aoDecidir;
-          const avisa = avisaAEquipe(tarefa.id);
-          const climaSozinho = estado === "sozinho" && tarefa.id === TAREFA_DO_CLIMA.id;
-          const climaSemIa = tarefa.id === TAREFA_DO_CLIMA.id && !dados.tem_ia_de_sempre;
+        {cardTasks(data).map((task) => {
+          const registry = fromRegistry(task.id);
+          const onDecide = task.id === "roteador" && routerOnDemand(data)
+            ? ROTEADOR_SOB_DEMANDA : registry?.aoDecidir;
+          const notifies = notifiesTeam(task.id);
+          const climateAlone = state === "sozinho" && task.id === TAREFA_DO_CLIMA.id;
+          const climateWithoutAi = task.id === TAREFA_DO_CLIMA.id && !data.tem_ia_de_sempre;
           return (
           <li
-            key={tarefa.id}
+            key={task.id}
             className="space-y-2 p-3"
-            data-testid={`jev-tarefa-${tarefa.id}`}
-            data-estado={tarefa.estado}
+            data-testid={`jev-tarefa-${task.id}`}
+            data-estado={task.estado}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{t(tarefa.rotulo)}</span>
-              {rodando && (
+              <span className="text-sm font-medium">{t(task.rotulo)}</span>
+              {running && (
                 <Badge
                   variant={
-                    climaSozinho ? "warning" : roda(tarefa) && tarefa.estado === "decidindo" ? "success" : "neutral"
+                    climateAlone ? "warning" : runs(task) && task.estado === "decidindo" ? "success" : "neutral"
                   }
                 >
-                  {/* "Pausada", o verbo do botão: "Desligada" ao lado de "Pausar
-                      esta tarefa" e do "Desligar" do Jev inteiro confundia os dois. */}
-                  {tarefa.estado === "desligada"
+                  {/* "Paused" matches the button verb. "Disabled" next to
+                      "Pause this task" and Jev's overall "Disable" confused
+                      the two states. */}
+                  {task.estado === "desligada"
                     ? t("Paused")
-                    : parada(tarefa)
+                    : stopped(task)
                       ? t("Doesn't run")
-                      : climaSozinho
+                      : climateAlone
                         ? t("Decides on its own")
-                        : tarefa.estado === "observando"
+                        : task.estado === "observando"
                           ? t("Only observes")
-                          : avisa
+                          : notifies
                             ? t("Notifies the team")
                             : t("Decides")}
                 </Badge>
               )}
               {/* "Nova": a tarefa é feminina. A chave "Novo" é a do agente novo. */}
-              {tarefa.novo && <Badge variant="info">{t("New")}</Badge>}
+              {task.novo && <Badge variant="info">{t("New")}</Badge>}
             </div>
 
             {/* O selo sozinho não explicava nada e nunca sumia: diz o que ele
                 quer dizer, e "Manter só observando" (abaixo) o tira. Parada, ela
                 não observa nada — a linha do "Não roda" diz por quê. */}
-            {rodando && tarefa.novo && tarefa.estado === "observando" && !parada(tarefa) && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-nova-${tarefa.id}`}>
-                {avisa
+            {running && task.novo && task.estado === "observando" && !stopped(task) && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-nova-${task.id}`}>
+                {notifies
                   ? t("Started on its own, only observing: nothing changes until you ask Jev to notify the team.")
-                  : podeDecidir(tarefa.id)
+                  : canDecide(task.id)
                     ? t("Started on its own, only observing: nothing changes for the client until you let Jev decide.")
                     : t("Started on its own, only observing: nothing changes for the client.")}
               </p>
@@ -1016,8 +1018,8 @@ function Ligado({
                 comparação que nunca vem: o turno só pergunta ao Jev onde a IA
                 de sempre também pergunta. Hoje só a manipulação acompanha camada.
                 O nome é o que a tela do agente mostra — "Segurança" é só o nosso. */}
-            {rodando && tarefa.estado !== "desligada" && tarefa.sem_camada && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-camada-${tarefa.id}`}>
+            {running && task.estado !== "desligada" && task.sem_camada && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-camada-${task.id}`}>
                 {t(
                   "Doesn't run right now: the “Detect attempt to manipulate the assistant” check is off. It applies to the whole company: turn it on by opening any agent, in the “Checks before sending” tab, under “Before the assistant reads.” Jev only asks where your regular AI also asks.",
                 )}{" "}
@@ -1026,8 +1028,8 @@ function Ligado({
                 </Link>
               </p>
             )}
-            {rodando && tarefa.estado !== "desligada" && tarefa.sem_roteador && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-roteador-${tarefa.id}`}>
+            {running && task.estado !== "desligada" && task.sem_roteador && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-roteador-${task.id}`}>
                 {t(
                   "Doesn't run right now: no active intent router has intents for Jev to choose from. Jev only chooses the agent where a router already chooses — activate one, with its intents, in Routers.",
                 )}{" "}
@@ -1036,8 +1038,8 @@ function Ligado({
                 </Link>
               </p>
             )}
-            {rodando && tarefa.estado !== "desligada" && tarefa.sem_fluxo === true && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-fluxo-${tarefa.id}`}>
+            {running && task.estado !== "desligada" && task.sem_fluxo === true && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-fluxo-${task.id}`}>
                 {t(
                   "Doesn't run right now: no published follow-up has the “Classify (AI)” step with two or more outputs. Jev only reads the client's reply where your usual AI chooses between outputs — publish a flow with that step in Follow-ups.",
                 )}{" "}
@@ -1049,8 +1051,8 @@ function Ligado({
             {/* As de pedido só são perguntadas onde o atendimento automático
                 responderia: sem ele em número nenhum, "Só observa" com "nenhuma
                 mensagem" seria para sempre. */}
-            {rodando && tarefa.estado !== "desligada" && tarefa.sem_atendente === "ninguem_no_ar" && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${tarefa.id}`}>
+            {running && task.estado !== "desligada" && task.sem_atendente === "ninguem_no_ar" && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${task.id}`}>
                 {t(
                   "Doesn't run right now: no automated agent is live — Jev is only asked where an agent would reply. Publish an agent on a number, or take an agent off pause, in Agents.",
                 )}{" "}
@@ -1059,8 +1061,8 @@ function Ligado({
                 </Link>
               </p>
             )}
-            {rodando && tarefa.estado !== "desligada" && tarefa.sem_atendente === "externo" && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${tarefa.id}`}>
+            {running && task.estado !== "desligada" && task.sem_atendente === "externo" && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${task.id}`}>
                 {t(
                   "Doesn't run right now: this company's conversations are run by an outside system. Jev is only asked where an automated agent from here would reply.",
                 )}
@@ -1068,15 +1070,15 @@ function Ligado({
             )}
 
             {/* Sem o botão, o porquê: a tarefa que só observa nesta versão. */}
-            {rodando && roda(tarefa) && registro?.soObserva !== undefined && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-so-observa-${tarefa.id}`}>
-                {t(registro.soObserva)}
+            {running && runs(task) && registry?.soObserva !== undefined && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-so-observa-${task.id}`}>
+                {t(registry.soObserva)}
               </p>
             )}
 
-            {rodando && roda(tarefa) && tarefa.estado === "decidindo" && aoDecidir !== undefined && (
-              <p className="text-sm text-muted-foreground" data-testid={`jev-decide-${tarefa.id}`}>
-                {t(aoDecidir)}
+            {running && runs(task) && task.estado === "decidindo" && onDecide !== undefined && (
+              <p className="text-sm text-muted-foreground" data-testid={`jev-decide-${task.id}`}>
+                {t(onDecide)}
               </p>
             )}
 
@@ -1085,45 +1087,45 @@ function Ligado({
                 outras, o mesmo rótulo (em `jev_observacoes`). A em cascata não
                 concorda com nada — a regra de hoje sempre disse não onde ele foi
                 perguntado —, e conta as mensagens em que ele percebeu o pedido. */}
-            {rodando && roda(tarefa) && registro?.familia === "cascata" && tarefa.percebidos && (
-              <PercebidosDaTarefa
-                tarefa={tarefa}
-                p={tarefa.percebidos}
-                frase={registro.percebidos}
-                formatar={(n) => inteiro.format(n)}
+            {running && runs(task) && registry?.familia === "cascata" && task.percebidos && (
+              <DetectedTask
+                tarefa={task}
+                p={task.percebidos}
+                frase={registry.percebidos}
+                formatar={(n) => integerFormatter.format(n)}
               />
             )}
-            {rodando && roda(tarefa) && tarefa.estado === "observando" && !climaSozinho && registro?.familia !== "cascata" && concordanciaDa(tarefa, dados) !== null && (
-              <ConcordanciaDaTarefa
-                tarefa={tarefa}
-                o={concordanciaDa(tarefa, dados)!}
-                frase={registro?.concordancia ?? TAREFA_DO_CLIMA.concordancia}
-                formatar={(n) => inteiro.format(n)}
+            {running && runs(task) && task.estado === "observando" && !climateAlone && registry?.familia !== "cascata" && taskAgreement(task, data) !== null && (
+              <TaskAgreement
+                tarefa={task}
+                o={taskAgreement(task, data)!}
+                frase={registry?.concordancia ?? TAREFA_DO_CLIMA.concordancia}
+                formatar={(n) => integerFormatter.format(n)}
               />
             )}
 
-            {dados.pode_editar && rodando && (
+            {data.pode_editar && running && (
               <div className="flex flex-wrap items-center gap-3">
                 {/* Parada pela camada ou sem roteador, não há o que comparar antes
                     de decidir; e o clima sem a IA de sempre já decide sozinho. */}
-                {tarefa.estado === "observando" && !parada(tarefa) && !climaSozinho && podeDecidir(tarefa.id) && (
+                {task.estado === "observando" && !stopped(task) && !climateAlone && canDecide(task.id) && (
                   <Button
                     size="sm"
-                    disabled={enviando}
-                    onClick={() => setAConfirmar({ tarefa, aberto: true })}
+                    disabled={submitting}
+                    onClick={() => setPendingConfirmation({ tarefa: task, aberto: true })}
                   >
-                    {avisa ? t("Notify the team") : t("Let Jev decide")}
+                    {notifies ? t("Notify the team") : t("Let Jev decide")}
                   </Button>
                 )}
                 {/* Sem este caminho, quem deixou o Jev decidir só voltaria a
                     comparar desligando — e religar mantém o estado gravado. */}
-                {tarefa.estado === "decidindo" && !climaSozinho && (
+                {task.estado === "decidindo" && !climateAlone && (
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={enviando}
+                    disabled={submitting}
                     onClick={() =>
-                      void mudar(corpoDaMudanca(tarefa, "observando"), t("Jev went back to only observing."))
+                      void change(changeBody(task, "observando"), t("Jev went back to only observing."))
                     }
                   >
                     {t("Go back to only observing")}
@@ -1131,14 +1133,14 @@ function Ligado({
                 )}
                 {/* Grava o estado que já vale: o selo "Nova" sai, e nada muda.
                     Parada, ela não observa nada — o botão prometeria o contrário. */}
-                {tarefa.novo && tarefa.estado === "observando" && !parada(tarefa) && (
+                {task.novo && task.estado === "observando" && !stopped(task) && (
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={enviando}
+                    disabled={submitting}
                     onClick={() =>
-                      void mudar(
-                        { tarefa: tarefa.id, estado: "observando" },
+                      void change(
+                        { tarefa: task.id, estado: "observando" },
                         t("The task continues only observing."),
                       )
                     }
@@ -1149,12 +1151,12 @@ function Ligado({
                 {/* Uma tarefa só, sem desligar o Jev: a tarefa nova começa
                     observando sozinha (R7), e quem não a quer precisa de uma
                     saída que não leve as outras junto. */}
-                {tarefa.estado !== "desligada" && (
+                {task.estado !== "desligada" && (
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={enviando}
-                    onClick={() => void mudar(corpoDaMudanca(tarefa, "desligada"), t("The task was paused."))}
+                    disabled={submitting}
+                    onClick={() => void change(changeBody(task, "desligada"), t("The task was paused."))}
                   >
                     {t("Pause this task")}
                   </Button>
@@ -1163,38 +1165,38 @@ function Ligado({
                     A exceção é o clima sem a IA de sempre: não há com quem
                     comparar, e o worker o deixa decidir sozinho (DEC-012 #5). O
                     aviso vem ANTES do clique. */}
-                {tarefa.estado === "desligada" && (
+                {task.estado === "desligada" && (
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={enviando}
-                    onClick={() => void mudar(corpoDaMudanca(tarefa, "observando"), t("The task was turned back on."))}
+                    disabled={submitting}
+                    onClick={() => void change(changeBody(task, "observando"), t("The task was turned back on."))}
                   >
                     {t("Turn back on")}
                   </Button>
                 )}
               </div>
             )}
-            {tarefa.id === "roteador" && tarefa.estado === "decidindo" && rodando && (
+            {task.id === "roteador" && task.estado === "decidindo" && running && (
               <div className="mt-2 space-y-1 text-xs" data-testid="jev-modo-roteador">
                 <label htmlFor="jev-router-mode" className="block font-medium">{t("How the router queries the AIs")}</label>
                 <select id="jev-router-mode" className="block rounded-md border bg-background p-2 text-sm"
-                  value={roteadorSobDemanda(dados) ? "sob_demanda" : "comparacao"} disabled={!dados.pode_editar || enviando}
-                  onChange={(e) => void mudar({ modo_roteador: e.target.value }, t("Router mode saved."))}>
+                  value={routerOnDemand(data) ? "sob_demanda" : "comparacao"} disabled={!data.pode_editar || submitting}
+                  onChange={(e) => void change({ modo_roteador: e.target.value }, t("Router mode saved."))}>
                   <option value="comparacao">{t("Compare Jev and the usual AI")}</option>
-                  <option value="sob_demanda" disabled={dados.roteador_tem_ia_de_sempre !== true}>{t("Jev; usual AI only as fallback")}</option>
+                  <option value="sob_demanda" disabled={data.roteador_tem_ia_de_sempre !== true}>{t("Jev; usual AI only as fallback")}</option>
                 </select>
-                {dados.roteador_tem_ia_de_sempre !== true ? (
+                {data.roteador_tem_ia_de_sempre !== true ? (
                   <p className="text-muted-foreground" data-testid="jev-modo-roteador-sem-ia">{t(ROTEADOR_SOB_DEMANDA_SEM_IA)}</p>
                 ) : (
-                  <p className="text-muted-foreground">{roteadorSobDemanda(dados)
+                  <p className="text-muted-foreground">{routerOnDemand(data)
                     ? t("The usual AI is only called if Jev fails or is unsure.")
                     : t("Both AIs respond; Jev's choice decides.")}</p>
                 )}
                 <Link href="/app/ai/runs?tab=roteamento" className="underline underline-offset-4">{t("View routing results")}</Link>
               </div>
             )}
-            {dados.pode_editar && rodando && tarefa.estado === "desligada" && climaSemIa && (
+            {data.pode_editar && running && task.estado === "desligada" && climateWithoutAi && (
               <p className="text-xs text-muted-foreground" data-testid="jev-religar-clima-sozinho">
                 {t(
                   "Without a main AI, the reactivated mood check goes back to deciding on its own: there's no one to compare with and no one to cover for a Jev failure.",
@@ -1220,21 +1222,21 @@ function Ligado({
         >
           {/* Respostas, e não mensagens: com mais de uma tarefa, cada mensagem
               do cliente rende uma resposta por tarefa. */}
-          <Numero rotulo={t("Jev’s responses")} valor={inteiro.format(n.decisoes)} />
-          <Numero rotulo={t("Upset clients detected")} valor={inteiro.format(n.irritados)} />
+          <Numero rotulo={t("Jev’s responses")} valor={integerFormatter.format(n.decisoes)} />
+          <Numero rotulo={t("Upset clients detected")} valor={integerFormatter.format(n.irritados)} />
           <Numero
             rotulo={t("Cost")}
             valor={n.custo_cents === null ? "—" : usd.format(n.custo_cents / 100)}
           />
           <Numero
             rotulo={t("Average time")}
-            valor={n.latencia_media_ms === null ? "—" : `${segundos.format(n.latencia_media_ms / 1000)} s`}
+            valor={n.latencia_media_ms === null ? "—" : `${seconds.format(n.latencia_media_ms / 1000)} s`}
           />
           {/* Sem IA de sempre para o clima não há quem o cubra: um zero que nunca
               muda só confunde. Mas o roteador tem a IA dele, e a cobertura dele
               conta aqui também. */}
-          {(dados.tem_ia_de_sempre || n.reservas > 0) && (
-            <Numero rotulo={t("Times your usual AI covered for Jev")} valor={inteiro.format(n.reservas)} />
+          {(data.tem_ia_de_sempre || n.reservas > 0) && (
+            <Numero rotulo={t("Times your usual AI covered for Jev")} valor={integerFormatter.format(n.reservas)} />
           )}
         </dl>
         {n.custo_incompleto && (
@@ -1246,13 +1248,13 @@ function Ligado({
         )}
       </div>
 
-      {falha && (
+      {failure && (
         <p className="rounded-md bg-warning-bg p-2 text-xs text-warning-fg" data-testid="jev-ultima-falha">
           <span className="font-medium">
             {t("Last failure")}
-            {falha.tarefa ? <> — {t(falha.tarefa)}</> : null} ({new Date(falha.em).toLocaleString(tagDoIdioma)}):
+            {failure.tarefa ? <> — {t(failure.tarefa)}</> : null} ({new Date(failure.em).toLocaleString(tagDoIdioma)}):
           </span>{" "}
-          {oQueFazer ? t(oQueFazer) : t("Jev couldn’t measure.")}
+          {whatToDo ? t(whatToDo) : t("Jev couldn’t measure.")}
         </p>
       )}
 
@@ -1264,26 +1266,26 @@ function Ligado({
         >
           {t("See Jev’s decisions")}
         </Link>
-        {dados.pode_editar && (
+        {data.pode_editar && (
           <Button
             size="sm"
             variant="ghost"
-            disabled={enviando}
-            onClick={() => void mudar({ ligado: false }, t("Jev was turned off."))}
+            disabled={submitting}
+            onClick={() => void change({ ligado: false }, t("Jev was turned off."))}
           >
             {t("Turn off")}
           </Button>
         )}
       </div>
 
-      <ConfirmarDecidir
-        modoRoteador={roteadorSobDemanda(dados) ? "sob_demanda" : "comparacao"}
-        pedido={aConfirmar}
-        aoFechar={() => setAConfirmar((p) => p && { ...p, aberto: false })}
-        aoConfirmar={(tarefa) =>
-          void mudar(
-            corpoDaMudanca(tarefa, "decidindo"),
-            avisaAEquipe(tarefa.id) ? t("Jev now notifies the team.") : t("Now Jev decides."),
+      <ConfirmDecide
+        modoRoteador={routerOnDemand(data) ? "sob_demanda" : "comparacao"}
+        pedido={pendingConfirmation}
+        aoFechar={() => setPendingConfirmation((p) => p && { ...p, aberto: false })}
+        aoConfirmar={(task) =>
+          void change(
+            changeBody(task, "decidindo"),
+            notifiesTeam(task.id) ? t("Jev now notifies the team.") : t("Now Jev decides."),
           )
         }
       />
@@ -1291,40 +1293,40 @@ function Ligado({
   );
 }
 
-/** "Deixar o Jev decidir" muda o atendimento de toda mensagem seguinte: */
-function ConfirmarDecidir({
-  modoRoteador,
-  pedido,
-  aoFechar,
-  aoConfirmar,
+/** "Let Jev decide" changes how every subsequent message is handled. */
+function ConfirmDecide({
+  modoRoteador: routerMode,
+  pedido: request,
+  aoFechar: onClose,
+  aoConfirmar: onConfirm,
 }: {
   modoRoteador?: "comparacao" | "sob_demanda";
   pedido: { tarefa: TarefaNoCartao; aberto: boolean } | null;
   aoFechar: () => void;
-  aoConfirmar: (tarefa: TarefaNoCartao) => void;
+  aoConfirmar: (task: TarefaNoCartao) => void;
 }) {
   const t = useT();
-  const tarefa = pedido?.tarefa ?? null;
-  const efeito = tarefa?.id === "roteador" && modoRoteador === "sob_demanda"
-    ? ROTEADOR_SOB_DEMANDA : tarefa ? doRegistro(tarefa.id)?.aoConfirmarDecidir : undefined;
-  const avisa = tarefa !== null && avisaAEquipe(tarefa.id);
+  const task = request?.tarefa ?? null;
+  const effect = task?.id === "roteador" && routerMode === "sob_demanda"
+    ? ROTEADOR_SOB_DEMANDA : task ? fromRegistry(task.id)?.aoConfirmarDecidir : undefined;
+  const notifies = task !== null && notifiesTeam(task.id);
   return (
-    <AlertDialog open={pedido?.aberto === true} onOpenChange={(aberto) => !aberto && aoFechar()}>
-      <AlertDialogContent data-testid="jev-confirmar-decidir" data-tarefa={tarefa?.id}>
+    <AlertDialog open={request?.aberto === true} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent data-testid="jev-confirmar-decidir" data-tarefa={task?.id}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{avisa ? t("Notify the team?") : t("Let Jev decide?")}</AlertDialogTitle>
+          <AlertDialogTitle>{notifies ? t("Notify the team?") : t("Let Jev decide?")}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
-              {tarefa && <p className="font-medium text-foreground">{t(tarefa.rotulo)}</p>}
-              {efeito !== undefined && <p>{t(efeito)}</p>}
+              {task && <p className="font-medium text-foreground">{t(task.rotulo)}</p>}
+              {effect !== undefined && <p>{t(effect)}</p>}
               <p>{t("You can go back to only observing whenever you want.")}</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => tarefa && aoConfirmar(tarefa)}>
-            {avisa ? t("Notify the team") : t("Let Jev decide")}
+          <AlertDialogAction onClick={() => task && onConfirm(task)}>
+            {notifies ? t("Notify the team") : t("Let Jev decide")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1332,46 +1334,46 @@ function ConfirmarDecidir({
   );
 }
 
-function ConcordanciaDaTarefa({
-  tarefa,
+function TaskAgreement({
+  tarefa: task,
   o,
   frase,
-  formatar,
+  formatar: format,
 }: {
   tarefa: TarefaNoCartao;
-  o: Concordancia;
-  /** EM QUE os dois concordaram — a régua da tarefa, do registro. */
+  o: Agreement;
+  /** What the two agreed on—the task's criterion from the registry. */
   frase: { antes: string; depois: string };
   formatar: (n: number) => string;
 }) {
   const t = useT();
-  const doClima = tarefa.id === TAREFA_DO_CLIMA.id;
-  // O testid do clima é o da onda 1: as specs o leem.
+  const climate = task.id === TAREFA_DO_CLIMA.id;
+  // Climate's test ID comes from wave 1; specs rely on it.
   return (
-    <p className="text-sm" data-testid={doClima ? "jev-concordancia" : `jev-concordancia-${tarefa.id}`}>
+    <p className="text-sm" data-testid={climate ? "jev-concordancia" : `jev-concordancia-${task.id}`}>
       {o.comparadas === 0 ? (
         t("There are no messages measured by both yet. The comparison will appear here as soon as there are.")
       ) : (
         <>
           {t("In the last")} {o.dias} {t(frase.antes)}{" "}
-          {/* A fonte do texto, com algarismos de largura igual: a mono, no meio
-              da frase, abria "5  de  7" com espaços largos. */}
-          <span className="font-medium tabular-nums" data-testid={`jev-concordancia-numeros-${tarefa.id}`}>
-            {formatar(o.concordaram)} {t("of")} {formatar(o.comparadas)}
+          {/* Use a proportional font with tabular numerals; monospace in the
+              middle of a sentence created wide gaps in "5  of  7". */}
+          <span className="font-medium tabular-nums" data-testid={`jev-concordancia-numeros-${task.id}`}>
+            {format(o.concordaram)} {t("of")} {format(o.comparadas)}
           </span>{" "}
           {t(frase.depois)}
           {o.teto_da_amostra !== undefined && (
             <>
               {" "}
-              {t("The calculation uses only the")} {formatar(o.teto_da_amostra)} {t("most recent messages of the period.")}
+              {t("The calculation uses only the")} {format(o.teto_da_amostra)} {t("most recent messages of the period.")}
             </>
           )}
-          {/* O que decidir muda na manipulação: o alerta forte que só ele daria. */}
+          {/* What deciding changes in manipulation: the strong alert only Jev would give. */}
           {o.so_o_jev_alto !== undefined && (
             <>
               {" "}
               {t("Only Jev would give the strong alert in")}{" "}
-              <span className="font-medium tabular-nums">{formatar(o.so_o_jev_alto)}</span>{" "}
+              <span className="font-medium tabular-nums">{format(o.so_o_jev_alto)}</span>{" "}
               {t("of them — that’s what changes if you let Jev decide.")}
             </>
           )}
@@ -1382,47 +1384,47 @@ function ConcordanciaDaTarefa({
 }
 
 /**
- * "Nos últimos 30 dias, o Jev percebeu N mensagens pedindo … em que a regra de
- * hoje não reconheceu o pedido." — e, quando há, as conversas das mais …
+ * "In the last 30 days, Jev noticed N messages requesting ... that today's
+ * rule did not recognize"—and, when present, the related conversations ...
  */
-function PercebidosDaTarefa({
-  tarefa,
+function DetectedTask({
+  tarefa: task,
   p,
   frase,
-  formatar,
+  formatar: format,
 }: {
   tarefa: TarefaNoCartao;
   p: NonNullable<TarefaNoCartao["percebidos"]>;
-  /** A frase do registro, com `{dias}` e `{n}` (a de nenhuma, só `{dias}`). */
+  /** Registry copy with `{dias}` and `{n}` (the empty-state copy uses only `{dias}`). */
   frase: { nenhuma: string; uma: string; varias: string };
   formatar: (n: number) => string;
 }) {
   const t = useT();
   const tagDoIdioma = useTagDeIdioma();
-  const quando = new Intl.DateTimeFormat(tagDoIdioma, {
+  const when = new Intl.DateTimeFormat(tagDoIdioma, {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   });
-  const escolhida = p.mensagens === 0 ? frase.nenhuma : p.mensagens === 1 ? frase.uma : frase.varias;
-  const [antes = "", depois] = t(escolhida).replace("{dias}", formatar(p.dias)).split("{n}");
+  const selected = p.mensagens === 0 ? frase.nenhuma : p.mensagens === 1 ? frase.uma : frase.varias;
+  const [before = "", after] = t(selected).replace("{dias}", format(p.dias)).split("{n}");
   return (
     <div className="space-y-1 text-sm">
-      <p data-testid={`jev-percebidos-${tarefa.id}`}>
-        {antes}
-        {depois !== undefined && (
+      <p data-testid={`jev-percebidos-${task.id}`}>
+        {before}
+        {after !== undefined && (
           <>
-            <span className="font-medium tabular-nums">{formatar(p.mensagens)}</span>
-            {depois}
+            <span className="font-medium tabular-nums">{format(p.mensagens)}</span>
+            {after}
           </>
         )}
       </p>
       {p.mensagens > 0 && p.conversas.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`jev-percebidos-conversas-${tarefa.id}`}>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`jev-percebidos-conversas-${task.id}`}>
           <span className="text-muted-foreground">{t("See the conversations:")}</span>
           {p.conversas.map((c) => {
-            const em = quando.format(new Date(c.em));
+            const em = when.format(new Date(c.em));
             return (
               <Link
                 key={c.href}
@@ -1440,11 +1442,11 @@ function PercebidosDaTarefa({
   );
 }
 
-function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
+function Numero({ rotulo: label, valor: value }: { rotulo: string; valor: string }) {
   return (
     <div>
-      <dt className="text-xs text-muted-foreground">{rotulo}</dt>
-      <dd className="mt-0.5 font-mono text-lg break-words">{valor}</dd>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 font-mono text-lg break-words">{value}</dd>
     </div>
   );
 }

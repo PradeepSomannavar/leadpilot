@@ -38,7 +38,7 @@ const PROVEDORES = {
   podeEditar: false,
 };
 
-function jev(ligado: boolean) {
+function jev(enabled: boolean) {
   return {
     provedor: {
       rotulo: "Jev (TypeSafe AI)",
@@ -47,7 +47,7 @@ function jev(ligado: boolean) {
       prefixoDaChave: "apikey_…",
     },
     chave: { existe: true, validada: true, credencial_id: "c1", rotulo: "Jev", erro_de_validacao: null },
-    config: { ligado, modo: "observacao", aceite: ligado ? { em: "2026-09-20T00:00:00Z", por: "u1" } : null },
+    config: { ligado: enabled, modo: "observacao", aceite: enabled ? { em: "2026-09-20T00:00:00Z", por: "u1" } : null },
     tarefas: [{ id: "sentiment_classify", rotulo: "Measure the conversation's mood", oQueOJevFaz: "Percebe." }],
     tem_ia_de_sempre: true,
     numeros: {
@@ -63,16 +63,16 @@ function jev(ligado: boolean) {
   };
 }
 
-let jevLigado = true;
+let jevEnabled = true;
 
 beforeEach(() => {
-  jevLigado = true;
+  jevEnabled = true;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
       const data =
         url === "/api/v1/ai/jev"
-          ? jev(jevLigado)
+          ? jev(jevEnabled)
           : url === "/api/v1/ai/voz"
             ? { voiceId: null, vozesDisponiveis: [], temCredencial: false }
             : PROVEDORES;
@@ -83,7 +83,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function montar() {
+function renderCard() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <PainelDeProvedores />
@@ -91,16 +91,16 @@ function montar() {
   );
 }
 
-describe("PainelDeProvedores — o Jev no painel", () => {
-  it("o cartão do Jev vem logo abaixo do Modelo padrão", async () => {
-    montar();
-    const jevCartao = await screen.findByTestId("cartao-do-jev");
+describe("PainelDeProvedores — Jev card", () => {
+  it("places Jev's card directly below the default model", async () => {
+    renderCard();
+    const jevCard = await screen.findByTestId("cartao-do-jev");
     const padrao = screen.getByTestId("cartao-do-padrao");
-    expect(padrao.compareDocumentPosition(jevCartao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(padrao.compareDocumentPosition(jevCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("com o Jev ligado, o cartão do ponto diz quem decide", async () => {
-    montar();
+  it("shows who decides on the point card when Jev is enabled", async () => {
+    renderCard();
     await screen.findByTestId("cartao-do-jev");
     fireEvent.click(screen.getByTestId("avancado-entender"));
     expect(screen.getByTestId("jev-no-ponto-sentiment_classify")).toHaveTextContent(
@@ -108,9 +108,9 @@ describe("PainelDeProvedores — o Jev no painel", () => {
     );
   });
 
-  it("a manipulação decidindo: o cartão do ponto diz que o Jev SOMA, e não que o modelo virou reserva", async () => {
-    const ponto = PROVEDORES.pontos[0]!;
-    const jailbreak = { ...ponto, id: "jailbreak_detect", rotulo: "Block manipulation attempts", papel: "proteger" };
+  it("says Jev ADDS to the model when manipulation decides, rather than replacing it as fallback", async () => {
+    const point = PROVEDORES.pontos[0]!;
+    const jailbreak = { ...point, id: "jailbreak_detect", rotulo: "Block manipulation attempts", papel: "proteger" };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -126,7 +126,7 @@ describe("PainelDeProvedores — o Jev no painel", () => {
         return new Response(JSON.stringify({ data }), { status: 200 });
       }),
     );
-    montar();
+    renderCard();
     await screen.findByTestId("cartao-do-jev");
     fireEvent.click(screen.getByTestId("avancado-proteger"));
     expect(screen.getByTestId("jev-no-ponto-jailbreak_detect")).toHaveTextContent(
@@ -134,9 +134,9 @@ describe("PainelDeProvedores — o Jev no painel", () => {
     );
   });
 
-  it("o roteador decidindo: o modelo do ponto segue chamado a cada mensagem, e não 'o Jev mede primeiro'", async () => {
-    const ponto = PROVEDORES.pontos[0]!;
-    const roteador = { ...ponto, id: "intent_router", rotulo: "Choose which agent handles it", papel: "entender" };
+  it("still calls the point's model on every message when routing decides", async () => {
+    const point = PROVEDORES.pontos[0]!;
+    const router = { ...point, id: "intent_router", rotulo: "Choose which agent handles it", papel: "entender" };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -148,21 +148,21 @@ describe("PainelDeProvedores — o Jev no painel", () => {
                   { id: "roteador", ponto: "intent_router", rotulo: "x", oQueFaz: "x", estado: "decidindo", novo: false },
                 ],
               }
-            : { ...PROVEDORES, pontos: [roteador] };
+            : { ...PROVEDORES, pontos: [router] };
         return new Response(JSON.stringify({ data }), { status: 200 });
       }),
     );
-    montar();
+    renderCard();
     await screen.findByTestId("cartao-do-jev");
     fireEvent.click(screen.getByTestId("avancado-entender"));
-    const linha = screen.getByTestId("jev-no-ponto-intent_router");
-    expect(linha).not.toHaveTextContent(/mede primeiro/);
-    expect(linha).toHaveTextContent("Jev’s choice counts, but the model below keeps being called on every message:");
+    const row = screen.getByTestId("jev-no-ponto-intent_router");
+    expect(row).not.toHaveTextContent(/mede primeiro/);
+    expect(row).toHaveTextContent("Jev’s choice counts, but the model below keeps being called on every message:");
   });
 
-  it("com o Jev desligado, o cartão do ponto não fala dele", async () => {
-    jevLigado = false;
-    montar();
+  it("omits Jev from the point card when disabled", async () => {
+    jevEnabled = false;
+    renderCard();
     await screen.findByTestId("cartao-do-jev");
     fireEvent.click(screen.getByTestId("avancado-entender"));
     expect(screen.getByTestId("ponto-sentiment_classify")).toBeInTheDocument();
@@ -170,15 +170,15 @@ describe("PainelDeProvedores — o Jev no painel", () => {
   });
 });
 
-describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929)", () => {
-  const PONTOS_DO_RELATO = [
+describe("PainelDeProvedores — mobile card header (issue #3929)", () => {
+  const REPORTED_POINTS = [
     "agent_turn",
     "operator_turn",
     "proposal_assistant",
     "proposal_fill_from_conversation",
   ];
 
-  const ponto = (id: string) => ({
+  const point = (id: string) => ({
     ...PROVEDORES.pontos[0]!,
     id,
     rotulo: `Ponto ${id}`,
@@ -187,7 +187,7 @@ describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929
     exige: { tools: true },
   });
 
-  function montarQuatro() {
+  function renderFour() {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -199,7 +199,7 @@ describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929
               : {
                   ...PROVEDORES,
                   papeis: { conversar: { rotulo: "Conversar", explicacao: "" } },
-                  pontos: PONTOS_DO_RELATO.map((id) => ponto(id)),
+                  pontos: REPORTED_POINTS.map((id) => point(id)),
                   modelos: [
                     {
                       provider: "anthropic",
@@ -215,89 +215,89 @@ describe("PainelDeProvedores — o cabeçalho do cartão no celular (issue #3929
         return new Response(JSON.stringify({ data }), { status: 200 });
       }),
     );
-    montar();
+    renderCard();
   }
 
-  function cabecalhoDo(id: string) {
-    const cartao = screen.getByTestId(`ponto-${id}`);
-    const titulo = within(cartao).getByRole("heading", { name: `Ponto ${id}` });
-    const linhaDoTitulo = titulo.parentElement as HTMLElement;
-    const blocoDeTexto = linhaDoTitulo.parentElement as HTMLElement;
-    const cabecalho = blocoDeTexto.parentElement as HTMLElement;
-    const blocoDoModelo = screen.getByTestId(`origem-${id}`).parentElement as HTMLElement;
-    return { cartao, titulo, linhaDoTitulo, blocoDeTexto, cabecalho, blocoDoModelo };
+  function headerFor(id: string) {
+    const card = screen.getByTestId(`ponto-${id}`);
+    const titulo = within(card).getByRole("heading", { name: `Ponto ${id}` });
+    const titleRow = titulo.parentElement as HTMLElement;
+    const textBlock = titleRow.parentElement as HTMLElement;
+    const header = textBlock.parentElement as HTMLElement;
+    const modelBlock = screen.getByTestId(`origem-${id}`).parentElement as HTMLElement;
+    return { cartao: card, titulo, linhaDoTitulo: titleRow, blocoDeTexto: textBlock, cabecalho: header, blocoDoModelo: modelBlock };
   }
 
   const classes = (el: HTMLElement) => el.className.split(/\s+/);
 
-  it.each(PONTOS_DO_RELATO)("%s: o texto não é mais espremido por `flex-1`", async (id) => {
-    montarQuatro();
+  it.each(REPORTED_POINTS)("%s: o texto não é mais espremido por `flex-1`", async (id) => {
+    renderFour();
     fireEvent.click(await screen.findByTestId("avancado-conversar"));
 
-    const { titulo, linhaDoTitulo, blocoDeTexto, cabecalho } = cabecalhoDo(id);
-    // O bloco que carrega título e descrição não pede base zero.
-    expect(classes(blocoDeTexto)).not.toContain("flex-1");
-    expect(classes(blocoDeTexto)).toContain("min-w-0");
-    // O cabeçalho não é uma linha flex (era ela que deixava o texto ceder).
-    expect(classes(cabecalho)).toContain("grid");
-    expect(classes(cabecalho)).not.toContain("flex");
-    expect(classes(cabecalho)).not.toContain("flex-wrap");
-    // Uma coluna abaixo de md: o template de duas colunas só existe a partir de md.
-    expect(classes(cabecalho).filter((c) => /^grid-cols-/.test(c))).toEqual([]);
-    expect(classes(cabecalho).filter((c) => /grid-cols-/.test(c))).toEqual([
+    const { titulo, linhaDoTitulo: titleRow, blocoDeTexto: textBlock, cabecalho: header } = headerFor(id);
+    // The title-and-description block does not need a zero baseline.
+    expect(classes(textBlock)).not.toContain("flex-1");
+    expect(classes(textBlock)).toContain("min-w-0");
+    // The header is not a flex row (which previously allowed the text to shrink).
+    expect(classes(header)).toContain("grid");
+    expect(classes(header)).not.toContain("flex");
+    expect(classes(header)).not.toContain("flex-wrap");
+    // One column below md; the two-column layout starts at md.
+    expect(classes(header).filter((c) => /^grid-cols-/.test(c))).toEqual([]);
+    expect(classes(header).filter((c) => /grid-cols-/.test(c))).toEqual([
       "md:grid-cols-[minmax(0,1fr)_auto]",
     ]);
-    // Quem cede é a linha dos selos, não o título: ela quebra e ele fica inteiro.
-    expect(classes(linhaDoTitulo)).toContain("flex-wrap");
-    expect(classes(linhaDoTitulo)).toContain("items-center");
-    expect(classes(linhaDoTitulo)).not.toContain("items-start");
+    // Let the badge row wrap, not the title; keep the title intact.
+    expect(classes(titleRow)).toContain("flex-wrap");
+    expect(classes(titleRow)).toContain("items-center");
+    expect(classes(titleRow)).not.toContain("items-start");
     expect(classes(titulo)).not.toContain("break-all");
     expect(classes(titulo)).not.toContain("truncate");
   });
 
-  it.each(PONTOS_DO_RELATO)(
+  it.each(REPORTED_POINTS)(
     "%s: o seletor do ponto continua lá, e o modelo/origem desce para a linha de baixo",
     async (id) => {
-      montarQuatro();
+      renderFour();
       fireEvent.click(await screen.findByTestId("avancado-conversar"));
 
-      // O seletor (medido certo pelo relato: 44 px de altura, 57–318 de largura)
-      // não foi tocado — segue no cartão, com o mesmo testid de sempre.
+    // Leave the selector unchanged (44px tall, 57–318px wide per the report),
+    // in the card with its existing test ID.
       expect(screen.getByTestId(`modelo-${id}`)).toBeInTheDocument();
       expect(screen.getByTestId(`provider-${id}`)).toBeInTheDocument();
 
-      const { blocoDoModelo } = cabecalhoDo(id);
-      // Abaixo de md: linha própria, alinhado à esquerda — não à direita do texto.
-      expect(classes(blocoDoModelo)).toContain("text-left");
-      expect(classes(blocoDoModelo)).not.toContain("text-right");
-      // De md para cima: volta para a coluna 2, na primeira linha, à direita.
-      expect(classes(blocoDoModelo)).toContain("md:col-start-2");
-      expect(classes(blocoDoModelo)).toContain("md:row-start-1");
-      expect(classes(blocoDoModelo)).toContain("md:text-right");
+      const { blocoDoModelo: modelBlock } = headerFor(id);
+    // Below md: its own row, left-aligned rather than right of the text.
+      expect(classes(modelBlock)).toContain("text-left");
+      expect(classes(modelBlock)).not.toContain("text-right");
+    // At md and above: return to column 2, first row, right-aligned.
+      expect(classes(modelBlock)).toContain("md:col-start-2");
+      expect(classes(modelBlock)).toContain("md:row-start-1");
+      expect(classes(modelBlock)).toContain("md:text-right");
     },
   );
 
-  it.each(PONTOS_DO_RELATO)(
+  it.each(REPORTED_POINTS)(
     "%s: acima de md o cabeçalho continua em linha (duas colunas)",
     async (id) => {
-      montarQuatro();
+      renderFour();
       fireEvent.click(await screen.findByTestId("avancado-conversar"));
 
-      const { cabecalho, blocoDoModelo } = cabecalhoDo(id);
-      expect(classes(cabecalho)).toContain("md:grid-cols-[minmax(0,1fr)_auto]");
-      expect(classes(cabecalho)).not.toContain("flex-col");
-      expect(classes(cabecalho).filter((c) => /^(grid-cols-1|grid-rows-)/.test(c))).toEqual([]);
-      expect(classes(cabecalho).filter((c) => /^sm:/.test(c))).toEqual([]);
-      // Na mesma linha do texto, e à direita: o desenho de sempre, de md para cima.
-      expect(classes(blocoDoModelo)).toContain("md:row-start-1");
-      expect(classes(blocoDoModelo)).toContain("md:text-right");
-      expect(classes(blocoDoModelo)).toContain("md:col-start-2");
+      const { cabecalho: header, blocoDoModelo: modelBlock } = headerFor(id);
+      expect(classes(header)).toContain("md:grid-cols-[minmax(0,1fr)_auto]");
+      expect(classes(header)).not.toContain("flex-col");
+      expect(classes(header).filter((c) => /^(grid-cols-1|grid-rows-)/.test(c))).toEqual([]);
+      expect(classes(header).filter((c) => /^sm:/.test(c))).toEqual([]);
+    // Same row as the text and right-aligned, as before at md and above.
+      expect(classes(modelBlock)).toContain("md:row-start-1");
+      expect(classes(modelBlock)).toContain("md:text-right");
+      expect(classes(modelBlock)).toContain("md:col-start-2");
     },
   );
 });
 
-describe("PainelDeProvedores — ponto com menu fechado", () => {
-  it("sem binding e com o efetivo fora do menu, o seletor abre na opção padrão ('Automático')", async () => {
+describe("PainelDeProvedores — fixed-menu point", () => {
+  it("opens on the default ('Automatic') when there is no binding and the effective value is not in the menu", async () => {
     const transcricao = {
       ...PROVEDORES.pontos[0]!,
       id: "transcricao_de_audio",
@@ -310,7 +310,7 @@ describe("PainelDeProvedores — ponto com menu fechado", () => {
           { provider: "elevenlabs", modelId: "scribe_v1", rotulo: "ElevenLabs (Scribe)" },
         ],
       },
-      // Instalação sem chave OpenAI: a escada anuncia o provedor sem modelo.
+    // Without an OpenAI key, the setup steps show the provider with no model.
       efetivo: {
         provider: "openai",
         modelId: null,
@@ -337,7 +337,7 @@ describe("PainelDeProvedores — ponto com menu fechado", () => {
         return new Response(JSON.stringify({ data }), { status: 200 });
       }),
     );
-    montar();
+    renderCard();
     fireEvent.click(await screen.findByTestId("avancado-perceber"));
     expect(screen.getByTestId("servico-transcricao_de_audio")).toHaveTextContent("Automatic");
     expect(screen.getByTestId("salvar-transcricao_de_audio")).toBeEnabled();
@@ -354,88 +354,88 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     Element.prototype.scrollIntoView ??= () => {};
   });
 
-  const VOZES_DO_PROVEDOR = [
+  const PROVIDER_VOICES = [
     { id: "21m00Tcm4TlvDq8ikWAM", nome: "Ana", idioma: "Português" },
     { id: "EXAVITQu4vr4xnSDxMaL", nome: "Beto", idioma: "Spanish" },
   ];
 
-  function resposta(dados: unknown, status = 200): Response {
-    return new Response(JSON.stringify(status >= 400 ? dados : { data: dados }), { status });
+  function response(data: unknown, status = 200): Response {
+    return new Response(JSON.stringify(status >= 400 ? data : { data: data }), { status });
   }
 
-  function dublar(opcoes: {
+  function dublar(options: {
     voz: Record<string, unknown>;
     preview?: () => Response;
     patch?: () => Response;
   }) {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       const metodo = init?.method ?? "GET";
-      if (url === "/api/v1/ai/voz" && metodo === "GET") return resposta(opcoes.voz);
+      if (url === "/api/v1/ai/voz" && metodo === "GET") return response(options.voz);
       if (url === "/api/v1/ai/voz" && metodo === "PATCH") {
-        if (opcoes.patch) return opcoes.patch();
-        const corpo = JSON.parse(String(init?.body ?? "{}")) as { voice_id?: string };
-        return resposta({ voiceId: corpo.voice_id, modelId: null });
+        if (options.patch) return options.patch();
+        const body = JSON.parse(String(init?.body ?? "{}")) as { voice_id?: string };
+        return response({ voiceId: body.voice_id, modelId: null });
       }
       if (url === "/api/v1/ai/voz/preview" && metodo === "POST") {
-        return opcoes.preview
-          ? opcoes.preview()
-          : resposta({ audioBase64: "AA==", mimeType: "audio/mpeg" });
+        return options.preview
+          ? options.preview()
+          : response({ audioBase64: "AA==", mimeType: "audio/mpeg" });
       }
-      if (url === "/api/v1/ai/jev") return resposta(jev(false));
-      return resposta({ ...PROVEDORES, podeEditar: true });
+      if (url === "/api/v1/ai/jev") return response(jev(false));
+      return response({ ...PROVEDORES, podeEditar: true });
     });
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
   }
 
-  function patchDaVoz(fetchMock: ReturnType<typeof vi.fn>) {
-    const chamada = fetchMock.mock.calls.find(
+  function voicePatch(fetchMock: ReturnType<typeof vi.fn>) {
+    const call = fetchMock.mock.calls.find(
       ([url, init]) => url === "/api/v1/ai/voz" && (init as RequestInit | undefined)?.method === "PATCH",
     );
-    if (!chamada) return null;
-    return JSON.parse(String((chamada[1] as RequestInit).body)) as { voice_id?: string };
+    if (!call) return null;
+    return JSON.parse(String((call[1] as RequestInit).body)) as { voice_id?: string };
   }
 
   it("(a) escolher uma voz da lista e salvar grava o id escolhido", async () => {
     const fetchMock = dublar({
       voz: {
         voiceId: null,
-        vozesDisponiveis: VOZES_DO_PROVEDOR.map((v) => v.id),
-        catalogo: VOZES_DO_PROVEDOR,
+        vozesDisponiveis: PROVIDER_VOICES.map((v) => v.id),
+        catalogo: PROVIDER_VOICES,
         catalogoVeioDoProvedor: true,
         temCredencial: true,
       },
     });
-    montar();
+    renderCard();
 
-    // Nome e idioma aparecem: é o que o catálogo do provedor acrescenta.
+    // Show the name and language supplied by the provider catalog.
     const user = userEvent.setup();
     await user.click(await screen.findByTestId("voz-escolher-da-lista"));
     await user.click(await screen.findByRole("option", { name: "Ana — Português" }));
     expect(screen.getByTestId("voz-voice-id")).toHaveValue("21m00Tcm4TlvDq8ikWAM");
 
     fireEvent.click(screen.getByTestId("voz-salvar"));
-    await waitFor(() => expect(patchDaVoz(fetchMock)).toEqual({ voice_id: "21m00Tcm4TlvDq8ikWAM" }));
+    await waitFor(() => expect(voicePatch(fetchMock)).toEqual({ voice_id: "21m00Tcm4TlvDq8ikWAM" }));
   });
 
   it("(b) id escrito à mão é aceito e salvo mesmo fora da lista", async () => {
     const fetchMock = dublar({
       voz: {
         voiceId: null,
-        vozesDisponiveis: VOZES_DO_PROVEDOR.map((v) => v.id),
-        catalogo: VOZES_DO_PROVEDOR,
+        vozesDisponiveis: PROVIDER_VOICES.map((v) => v.id),
+        catalogo: PROVIDER_VOICES,
         catalogoVeioDoProvedor: true,
         temCredencial: true,
       },
     });
-    montar();
+    renderCard();
 
-    const campo = await screen.findByTestId("voz-voice-id");
-    // Voz própria do cliente: não está em `catalogo` e isso NÃO é erro.
-    fireEvent.change(campo, { target: { value: "vozPropriaDoCliente123" } });
+    const field = await screen.findByTestId("voz-voice-id");
+    // A customer's custom voice is not in `catalogo`, and that is NOT an error.
+    fireEvent.change(field, { target: { value: "vozPropriaDoCliente123" } });
     fireEvent.click(screen.getByTestId("voz-salvar"));
 
-    await waitFor(() => expect(patchDaVoz(fetchMock)).toEqual({ voice_id: "vozPropriaDoCliente123" }));
+    await waitFor(() => expect(voicePatch(fetchMock)).toEqual({ voice_id: "vozPropriaDoCliente123" }));
     expect(screen.queryByTestId("voz-erro-de-formato")).toBeNull();
   });
 
@@ -443,16 +443,16 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     const fetchMock = dublar({
       voz: { voiceId: null, vozesDisponiveis: [], catalogo: [], temCredencial: true },
     });
-    montar();
+    renderCard();
 
-    const campo = await screen.findByTestId("voz-voice-id");
-    fireEvent.change(campo, { target: { value: "minha voz!" } });
+    const field = await screen.findByTestId("voz-voice-id");
+    fireEvent.change(field, { target: { value: "minha voz!" } });
     fireEvent.click(screen.getByTestId("voz-salvar"));
 
     expect(await screen.findByTestId("voz-erro-de-formato")).toHaveTextContent(
       "Invalid Voice ID: use only letters, numbers, hyphens and underscores (8 to 64 characters).",
     );
-    expect(patchDaVoz(fetchMock)).toBeNull();
+    expect(voicePatch(fetchMock)).toBeNull();
   });
 
   it("(d) catálogo do provedor falhando: cai na lista antiga, sem erro fatal e com o campo livre", async () => {
@@ -468,15 +468,15 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
         temCredencial: true,
       },
     });
-    montar();
+    renderCard();
 
     expect(await screen.findByTestId("cartao-de-voz")).toBeInTheDocument();
     expect(screen.getByTestId("voz-catalogo-antigo")).toHaveTextContent(/The list below is from the credential's last validation — and pasting a Voice ID still works\./);
-    // A lista de antes continua escolhível...
+    // Existing list options remain selectable...
     const user = userEvent.setup();
     await user.click(screen.getByTestId("voz-escolher-da-lista"));
     expect(await screen.findByRole("option", { name: "pNInz6obpgDQGcFmaJgB" })).toBeInTheDocument();
-    // ...e o campo livre segue aceitando um id que ela não conhece.
+    // ...and the free-text field still accepts an unknown ID.
     expect(screen.getByTestId("voz-voice-id")).toHaveValue("21m00Tcm4TlvDq8ikWAM");
   });
 
@@ -490,7 +490,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
         temCredencial: true,
       },
       preview: () =>
-        resposta(
+        response(
           {
             error: {
               code: "synthesis_failed",
@@ -502,7 +502,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
           502,
         ),
     });
-    montar();
+    renderCard();
 
     fireEvent.click(await screen.findByTestId("voz-ouvir-previa"));
     expect(await screen.findByTestId("voz-erro-do-provedor")).toHaveTextContent(
@@ -512,7 +512,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
 });
 
 describe("PainelDeProvedores — onde o texto é processado", () => {
-  const PROVEDORES_COM_PAIS = [
+  const PROVIDERS_WITH_COUNTRY = [
     {
       id: "deepseek",
       rotulo: "DeepSeek",
@@ -531,7 +531,7 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
       quandoUsar: "Default.",
       ondePegarAChave: "https://console.anthropic.com/settings/keys",
       aceitaEndpointProprio: false,
-      // A sede declarada vem do catálogo, sem fonte por provedor — como o #4520
+    // The declared headquarters comes from the catalog, with no provider-specific source, as in #4520.
       // publicou.
       pais: "US",
       fonteDoPais: null,
@@ -556,7 +556,7 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
             ? jev(false)
             : url === "/api/v1/ai/voz"
               ? { voiceId: null, vozesDisponiveis: [], temCredencial: false }
-              : { ...PROVEDORES, provedores: PROVEDORES_COM_PAIS, podeEditar: true, ...extra };
+              : { ...PROVEDORES, provedores: PROVIDERS_WITH_COUNTRY, podeEditar: true, ...extra };
         return new Response(JSON.stringify({ data }), { status: 200 });
       }),
     );
@@ -566,13 +566,13 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     dublarProvedores({
       padrao: { provider: "deepseek", defaultModel: "deepseek-chat" },
     });
-    montar();
+    renderCard();
 
     const padrao = await screen.findByTestId("cartao-do-padrao");
-    const linha = within(padrao).getByTestId("onde-o-texto-e-processado");
-    expect(linha).toHaveAttribute("data-situacao", "declarado");
-    expect(linha).toHaveTextContent("China");
-    expect(linha).toHaveTextContent("consultada em 12/11/2026");
+    const row = within(padrao).getByTestId("onde-o-texto-e-processado");
+    expect(row).toHaveAttribute("data-situacao", "declarado");
+    expect(row).toHaveTextContent("China");
+    expect(row).toHaveTextContent("consultada em 12/11/2026");
     expect(within(padrao).getByRole("link", { name: "source: provider policy" })).toHaveAttribute(
       "href",
       "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html",
@@ -580,8 +580,8 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
   });
 
   it("no cartão do ponto, o provedor sem país aparece com o aviso — não some", async () => {
-    // O ponto aponta para quem NÃO declara país (a Requesty); com a Anthropic o
-    // cartão mostraria a sede declarada pelo #4520.
+    // This point is for a provider that does NOT declare a country (Requesty);
+    // for Anthropic, the card shows the declared headquarters from #4520.
     dublarProvedores({
       padrao: { provider: "requesty", defaultModel: null },
       pontos: [
@@ -591,13 +591,13 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
         },
       ],
     });
-    montar();
+    renderCard();
 
     await screen.findByTestId("cartao-do-padrao");
     fireEvent.click(screen.getByTestId("avancado-entender"));
-    const ponto = screen.getByTestId("ponto-sentiment_classify");
-    const linha = within(ponto).getByTestId("onde-o-texto-e-processado");
-    expect(linha).toHaveAttribute("data-situacao", "desconhecido");
-    expect(linha).toHaveTextContent("The provider doesn't declare the country; check its policy");
+    const point = screen.getByTestId("ponto-sentiment_classify");
+    const row = within(point).getByTestId("onde-o-texto-e-processado");
+    expect(row).toHaveAttribute("data-situacao", "desconhecido");
+    expect(row).toHaveTextContent("The provider doesn't declare the country; check its policy");
   });
 });
