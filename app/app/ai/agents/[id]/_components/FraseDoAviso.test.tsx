@@ -31,13 +31,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("cartão da frase do aviso de passagem", () => {
-  it("mostra a frase já gravada", () => {
+describe("handoff notice phrase card", () => {
+  it("shows the saved phrase", () => {
     render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time, pode ficar tranquilo!" />);
     expect((campo() as HTMLInputElement).value).toBe("Já chamei o time, pode ficar tranquilo!");
   });
 
-  it("salvar grava `ai_agents.config.aviso_de_handoff", async () => {
+  it("saving writes `ai_agents.config.aviso_de_handoff", async () => {
     render(<FraseDoAviso agentId={AGENTE} />);
     fireEvent.change(campo(), { target: { value: "  Já chamei o time.  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
@@ -48,7 +48,7 @@ describe("cartão da frase do aviso de passagem", () => {
     expect(sucesso).toHaveBeenCalled();
   });
 
-  it("esvaziar grava `null` — é assim que se volta ao padrão", async () => {
+  it("clearing writes `null` — this restores the default", async () => {
     render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time." />);
     fireEvent.change(campo(), { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
@@ -58,7 +58,7 @@ describe("cartão da frase do aviso de passagem", () => {
     });
   });
 
-  it("frase acima do teto não é enviada", async () => {
+  it("does not submit a phrase above the limit", async () => {
     render(<FraseDoAviso agentId={AGENTE} />);
     fireEvent.change(campo(), { target: { value: "x".repeat(TETO_DA_FRASE_DO_AVISO + 1) } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
@@ -66,13 +66,13 @@ describe("cartão da frase do aviso de passagem", () => {
     expect(erro).toHaveBeenCalled();
   });
 
-  it("não salva quando nada mudou", () => {
+  it("does not save when nothing changed", () => {
     render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time." disabled={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it("o editor do agente MONTA o cartão", () => {
+  it("the agent editor RENDERS the card", () => {
     const fonte = readFileSync(
       join(process.cwd(), "app/app/ai/agents/[id]/_components/AgentForm.tsx"),
       "utf8",
