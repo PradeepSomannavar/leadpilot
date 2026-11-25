@@ -43,8 +43,8 @@ const inputSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("inbox"), account_id: z.string().regex(/^[a-f0-9]{24}$/) }).strict(),
-  // Ressincroniza a URL da assinatura de webhook pela origem atual, sem arquivar
-  // o canal nem criar um novo (#2863). Mesmo account_id das demais ações.
+  // Resyncs the webhook subscription URL using the current origin, without archiving
+  // the channel or creating a new one (#2863). Same account_id as the other actions.
   z.object({ action: z.literal("resync"), account_id: z.string().regex(/^[a-f0-9]{24}$/) }).strict(),
   z
     .object({ action: z.literal("health"), account_id: z.string().regex(/^[a-f0-9]{24}$/) })
@@ -83,11 +83,11 @@ export async function GET() {
     const config = await readSocialIntegration(db, auth.org.orgId);
     const channels = await socialChannels(db, auth.org.orgId);
     const accounts = config ? await listSocialAccounts(config.key, config.profileId) : [];
-    const contaNoPerfil = new Set(accounts.map((a) => a._id));
-    // Sem integração não há perfil para comparar: tudo órfão seria ruído, e a
-    // tela de vincular já cobre esse estado. A lista só existe com perfil.
+    const accountInProfile = new Set(accounts.map((a) => a._id));
+    // Without an integration, there's no profile to compare against: every orphan would be noise, and the
+    // link-account screen already covers this state. The list only exists with a profile.
     const orfaos = config
-      ? channels.filter((c) => !contaNoPerfil.has(c.accountId))
+      ? channels.filter((c) => !accountInProfile.has(c.accountId))
       : [];
     return ok(
       {
@@ -106,8 +106,8 @@ export async function GET() {
             inbox_supported: inboxSupported(a.platform),
             channel: channels.find((c) => c.accountId === a._id) ?? null,
           })),
-        // Canal ativo cuja conta saiu do perfil (removida e recriada no
-        // provedor, ou perfil trocado por fora):
+        // Active channel whose account left the profile (removed and recreated at the
+        // provider, or the profile changed externally):
         orphaned_channels: orfaos.map((c) => ({
             channel_id: c.id,
             account_id: c.accountId,
@@ -240,9 +240,9 @@ export async function POST(req: Request) {
     });
     return ok(result, { requestId, headers });
   } catch (error) {
-    const limite = traduzirLimiteDoPlano(error, auth.user.idioma);
-    if (limite)
-      return fail(limite.code, limite.message, 409, { requestId, headers, details: limite.details });
+    const limit = traduzirLimiteDoPlano(error, auth.user.idioma);
+    if (limit)
+      return fail(limit.code, limit.message, 409, { requestId, headers, details: limit.details });
     return failure(error, requestId);
   }
 }
