@@ -52,8 +52,8 @@ interface Props {
 }
 
 /**
- * Os status filtráveis, na ordem em que fazem sentido para quem opera: primeiro
- * o que está andando, depois o que parou, depois o que terminou.
+ * Filterable statuses, ordered for operators: first what is in progress,
+ * then what stopped, then what finished.
  */
 const STATUS_OPTIONS: FollowupEnrollmentStatus[] = [
   "active",
@@ -61,19 +61,19 @@ const STATUS_OPTIONS: FollowupEnrollmentStatus[] = [
   "dormente",
   "paused_manual",
   "paused_handoff",
-  // O roteiro de atendimento em andamento (0394). Só aparece como opção com o
-  // módulo ligado — desligado, a fila fica como era.
+// In-progress service flow (0394). Only offered when the module is enabled —
+// when disabled, the queue remains unchanged.
   "coletando",
   "completed",
   "cancelled",
   "dead",
 ];
 
-// Aqui "vivo" INCLUI o dormente, e é o oposto de LIVE_STATUSES da reatividade:
-// quem espera a data do retorno tem de aparecer na fila.
+// Here, "active" INCLUDES dormant items, the opposite of the reactivity's LIVE_STATUSES:
+// an item waiting for its return date must appear in the queue.
 
-/** O que ainda dá para desmarcar. */
-function podeCancelar(row: FollowupQueueRow): boolean {
+/** What can still be unchecked. */
+function canCancel(row: FollowupQueueRow): boolean {
   return row.source === "enrollment" ? statusCancelavel(row.status) : row.status === "agendada";
 }
 
@@ -115,7 +115,7 @@ export function QueueTab({ canWrite }: Props) {
 
   const { data: flows } = useFollowupFlows();
   const { activeOrg } = useAuth();
-  const roteirosLigados = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
+  const activeFlows = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
   const filters = useMemo(
     () => ({
       status: status === "all" ? undefined : status,
@@ -154,7 +154,7 @@ export function QueueTab({ canWrite }: Props) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("All statuses")}</SelectItem>
-            {STATUS_OPTIONS.filter((s) => s !== "coletando" || roteirosLigados).map((s) => (
+            {STATUS_OPTIONS.filter((s) => s !== "coletando" || activeFlows).map((s) => (
               <SelectItem key={s} value={s}>
                 {rotuloDoStatus(s, t)}
               </SelectItem>
@@ -200,7 +200,7 @@ export function QueueTab({ canWrite }: Props) {
             </TableHeader>
             <TableBody className="max-md:block">
               {rows.map((row) => {
-                const canCancel = canWrite && podeCancelar(row);
+                const rowCanCancel = canWrite && canCancel(row);
                 return (
                   <TableRow
                     key={`${row.source}:${row.id}`}
@@ -248,7 +248,7 @@ export function QueueTab({ canWrite }: Props) {
                     </TableCell>
                     {canWrite && (
                       <TableCell className="max-md:ml-auto max-md:p-0">
-                        {canCancel && (
+                        {rowCanCancel && (
                           <Button
                             variant="ghost"
                             size="sm"

@@ -6,48 +6,48 @@ import { nomeDaEtapa, useEtapasDeGatilho, type EtapaDeGatilho } from "@/hooks/fo
 import type { NomesDeValor } from "@/lib/followup/vocabulario";
 
 /**
- * As etapas do funil que o construtor inteiro enxerga — UMA leitura para o
- * seletor da regra, o card, a etiqueta da aresta e o painel da aresta.
+ * The pipeline stages visible to the entire builder — ONE read for the rule
+ * selector, card, edge label, and edge panel.
  */
 export interface EtapasDoFluxo {
-  /** Etapas ATIVAS da organização, na ordem do funil. */
+  /** ACTIVE stages in the organization, in pipeline order. */
   etapas: EtapaDeGatilho[];
   carregando: boolean;
-  /** A leitura falhou: a lista está vazia porque não deu para saber, não porque não há etapa. */
+  /** The read failed: the list is empty because it could not be determined, not because there are no stages. */
   falhou: boolean;
   nomes: NomesDeValor;
 }
 
-const SEM_ETAPAS: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
+const NO_STAGES: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
 
-const Contexto = createContext<EtapasDoFluxo>(SEM_ETAPAS);
+const Context = createContext<EtapasDoFluxo>(NO_STAGES);
 
 export function EtapasDoFluxoProvider({ children }: { children: ReactNode }) {
-  const { etapas, carregando, falhou } = useEtapasDeGatilho();
+  const { etapas: stages, carregando: loading, falhou } = useEtapasDeGatilho();
 
-  // O provider fica ACIMA do canvas: arrastar um nó re-renderiza o canvas, não
-  // este componente — o valor só muda quando as consultas de etapas mudam.
-  const valor = useMemo<EtapasDoFluxo>(() => {
-    const porId = new Map(etapas.map((e) => [e.stageId, e]));
+  // The provider sits ABOVE the canvas: dragging a node re-renders the canvas,
+  // not this component — the value changes only when stage queries change.
+  const value = useMemo<EtapasDoFluxo>(() => {
+    const byId = new Map(stages.map((stage) => [stage.stageId, stage]));
     return {
-      etapas,
-      carregando,
+      etapas: stages,
+      carregando: loading,
       falhou,
       nomes: {
-        // `null` significa "não existe" e vira acusação na tela. Enquanto a lista
-        // não chegou — ou quando a leitura FALHOU — a resposta honesta é "não …
+        // `null` means "does not exist" and becomes an accusation in the UI.
+        // Until the list arrives — or if the read FAILED — the honest answer is "not …
         etapa: (id) => {
-          const etapa = porId.get(id);
-          if (etapa) return nomeDaEtapa(etapa);
-          return carregando || falhou ? "…" : null;
+          const stage = byId.get(id);
+          if (stage) return nomeDaEtapa(stage);
+          return loading || falhou ? "…" : null;
         },
       },
     };
-  }, [etapas, carregando, falhou]);
+  }, [stages, loading, falhou]);
 
-  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 export function useEtapasDoFluxo(): EtapasDoFluxo {
-  return useContext(Contexto);
+  return useContext(Context);
 }

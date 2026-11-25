@@ -16,66 +16,66 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { TriggerConfigControl } from "./TriggerConfigControl";
 
-/** Sem retry e sem cache entre casos: cada caso monta a tela do zero. */
-function cliente() {
+/** No retry or cache between cases: each case renders the UI from scratch. */
+function customer() {
   return new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
   });
 }
 
-/** Identificadores SINTÉTICOS. Fixture nunca copia id do banco — ver `tests/unit/sem-identificador-de-producao.test.ts`. */
-const FLUXO = "66666666-6666-4666-8666-666666666666";
+/** SYNTHETIC identifiers. Fixtures never copy database IDs — see `tests/unit/sem-identificador-de-producao.test.ts`. */
+const FLOW = "66666666-6666-4666-8666-666666666666";
 
-/** O gatilho dos cinco fluxos da auditoria: silêncio cru, só com o limiar. */
-const SILENCIO_CRU = { kind: "silence", params: { threshold_minutes: 180 } };
+/** The trigger from the five audited flows: raw silence, with only the threshold. */
+const RAW_SILENCE = { kind: "silence", params: { threshold_minutes: 180 } };
 
-function montar(triggerConfig: Record<string, unknown> = SILENCIO_CRU) {
+function renderForm(triggerConfig: Record<string, unknown> = RAW_SILENCE) {
   return render(
-    <QueryClientProvider client={cliente()}>
-      <TriggerConfigControl flowId={FLUXO} triggerConfig={triggerConfig} />
+    <QueryClientProvider client={customer()}>
+      <TriggerConfigControl flowId={FLOW} triggerConfig={triggerConfig} />
     </QueryClientProvider>,
   );
 }
 
-/** Abre o painel do gatilho, como quem clica no botão. */
-async function abrirPainel(user: ReturnType<typeof userEvent.setup>) {
+/** Open the trigger panel as a user would by clicking the button. */
+async function openPanel(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByTestId("trigger-config-button"));
   return screen.getByTestId("trigger-config-panel");
 }
 
-/** O corpo do PATCH que a tela enviou. */
-function corpoDoPatch(): Record<string, unknown> {
+/** The PATCH body sent by the UI. */
+function patchBody(): Record<string, unknown> {
   expect(patchMock).toHaveBeenCalledTimes(1);
   const [, body] = patchMock.mock.calls[0]!;
   return (body as { trigger_config: Record<string, unknown> }).trigger_config;
 }
 
 function params(): Record<string, unknown> {
-  return corpoDoPatch().params as Record<string, unknown>;
+  return patchBody().params as Record<string, unknown>;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Etapas e funis: o painel os lê para o rótulo, e sem resposta a consulta fica
-  // pendente para sempre e o `waitFor` abaixo expiraria por outro motivo.
+    // The panel reads stages and pipelines for the label. Without a response,
+    // the query stays pending forever and the `waitFor` below times out for another reason.
   getMock.mockResolvedValue({ data: [] });
-  patchMock.mockResolvedValue({ data: { id: FLUXO } });
+  patchMock.mockResolvedValue({ data: { id: FLOW } });
 });
 
-describe("gatilho de silêncio · os dois controles novos aparecem", () => {
-  it("o painel traz o teto de repetições e o interruptor de resposta da equipe", async () => {
+describe("silence trigger · both new controls appear", () => {
+  it("the panel shows the repetition limit and the team-reply switch", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
     expect(screen.getByTestId("trigger-max-enrollments")).toBeInTheDocument();
     expect(screen.getByTestId("trigger-exige-resposta")).toBeInTheDocument();
   });
 
-  it("cada um tem rótulo legível, e não só um testid", async () => {
+  it("each control has a readable label, not only a test ID", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
     expect(
       screen.getByLabelText("Maximum number of times per contact (optional)"),
@@ -85,10 +85,10 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     ).toBeInTheDocument();
   });
 
-  it("o teto nasce em 0 (sem limite) e o interruptor nasce desligado", async () => {
+  it("the limit starts at 0 (unlimited) and the switch starts disabled", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
     expect(screen.getByTestId("trigger-max-enrollments")).toHaveValue(0);
     expect(screen.getByTestId("trigger-exige-resposta")).toHaveAttribute(
@@ -97,53 +97,53 @@ describe("gatilho de silêncio · os dois controles novos aparecem", () => {
     );
   });
 
-  it("o texto diz POR QUE o teto existe — a pausa só espaça, não encerra", async () => {
+  it("explains WHY the limit exists — pause only spaces attempts, it does not end them", async () => {
     const user = userEvent.setup();
-    montar();
-    const painel = await abrirPainel(user);
+    renderForm();
+    const panel = await openPanel(user);
 
-    expect(painel).toHaveTextContent(/The pause above only spaces out the restarts:/i);
-    expect(painel).toHaveTextContent(/someone who never replies keeps receiving the flow after each pause, forever\./i);
+    expect(panel).toHaveTextContent(/The pause above only spaces out the restarts:/i);
+    expect(panel).toHaveTextContent(/someone who never replies keeps receiving the flow after each pause, forever\./i);
   });
 
-  it("o texto do interruptor explica que mensagem da equipe não zera a conta", async () => {
+  it("the switch text explains that a team message does not reset the count", async () => {
     const user = userEvent.setup();
-    montar();
-    const painel = await abrirPainel(user);
+    renderForm();
+    const panel = await openPanel(user);
 
-    expect(painel).toHaveTextContent(/Silence time is counted from the customer's last message, and a team message doesn't reset that count — so someone who wrote and hasn't been helped yet also enters the flow\./i);
-    expect(painel).toHaveTextContent(/Turn this on when the flow is for people who went quiet, and not for people waiting for a reply\./i);
+    expect(panel).toHaveTextContent(/Silence time is counted from the customer's last message, and a team message doesn't reset that count — so someone who wrote and hasn't been helped yet also enters the flow\./i);
+    expect(panel).toHaveTextContent(/Turn this on when the flow is for people who went quiet, and not for people waiting for a reply\./i);
   });
 
-  it("nenhum dos dois aparece em gatilho que não é de silêncio", async () => {
+  it("neither appears on a non-silence trigger", async () => {
     const user = userEvent.setup();
-    montar({ kind: "manual" });
-    await abrirPainel(user);
+    renderForm({ kind: "manual" });
+    await openPanel(user);
 
     expect(screen.queryByTestId("trigger-max-enrollments")).not.toBeInTheDocument();
     expect(screen.queryByTestId("trigger-exige-resposta")).not.toBeInTheDocument();
   });
 });
 
-describe("gatilho de silêncio · o que a tela GRAVA", () => {
-  it("teto 3 vira max_enrollments_por_contato: 3", async () => {
+describe("silence trigger · what the UI SAVES", () => {
+  it("turns a limit of 3 into max_enrollments_por_contato: 3", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
-    const teto = screen.getByTestId("trigger-max-enrollments");
-    await user.clear(teto);
-    await user.type(teto, "3");
+    const limit = screen.getByTestId("trigger-max-enrollments");
+    await user.clear(limit);
+    await user.type(limit, "3");
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalled());
     expect(params().max_enrollments_por_contato).toBe(3);
   });
 
-  it("interruptor ligado vira exige_resposta_da_equipe: true", async () => {
+  it("turns an enabled switch into exige_resposta_da_equipe: true", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
     await user.click(screen.getByTestId("trigger-exige-resposta"));
     await user.click(screen.getByTestId("trigger-config-save"));
@@ -152,12 +152,12 @@ describe("gatilho de silêncio · o que a tela GRAVA", () => {
     expect(params().exige_resposta_da_equipe).toBe(true);
   });
 
-  it("TETO ZERO não vai no fio — ausência é «sem limite», e 0 seria recusado pelo contrato", async () => {
+  it("omits a ZERO limit from the wire — absence means 'no limit', and 0 would be rejected", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
-    // Só mexe no interruptor, para o botão habilitar sem tocar no teto.
+    // Change only the switch to enable the button without changing the limit.
     await user.click(screen.getByTestId("trigger-exige-resposta"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
@@ -165,33 +165,33 @@ describe("gatilho de silêncio · o que a tela GRAVA", () => {
     expect(params()).not.toHaveProperty("max_enrollments_por_contato");
   });
 
-  it("interruptor DESLIGADO não vai no fio — preserva o fluxo publicado de quem não o ligou", async () => {
+  it("omits a DISABLED switch from the wire — preserves the published flow for users who never enabled it", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
-    const teto = screen.getByTestId("trigger-max-enrollments");
-    await user.clear(teto);
-    await user.type(teto, "2");
+    const limit = screen.getByTestId("trigger-max-enrollments");
+    await user.clear(limit);
+    await user.type(limit, "2");
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalled());
     expect(params()).not.toHaveProperty("exige_resposta_da_equipe");
   });
 
-  it("os dois juntos, e o limiar de sempre sobrevive ao salvamento", async () => {
+  it("saves both together and preserves the existing threshold", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
-    const teto = screen.getByTestId("trigger-max-enrollments");
-    await user.clear(teto);
-    await user.type(teto, "4");
+    const limit = screen.getByTestId("trigger-max-enrollments");
+    await user.clear(limit);
+    await user.type(limit, "4");
     await user.click(screen.getByTestId("trigger-exige-resposta"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalled());
-    expect(corpoDoPatch().kind).toBe("silence");
+    expect(patchBody().kind).toBe("silence");
     expect(params()).toMatchObject({
       threshold_minutes: 180,
       max_enrollments_por_contato: 4,
@@ -199,9 +199,9 @@ describe("gatilho de silêncio · o que a tela GRAVA", () => {
     });
   });
 
-  it("valor já salvo volta preenchido na reabertura (não se perde na ida e volta)", async () => {
+  it("repopulates saved values on reopen (nothing is lost in the round trip)", async () => {
     const user = userEvent.setup();
-    montar({
+    renderForm({
       kind: "silence",
       params: {
         threshold_minutes: 1440,
@@ -209,16 +209,16 @@ describe("gatilho de silêncio · o que a tela GRAVA", () => {
         exige_resposta_da_equipe: true,
       },
     });
-    await abrirPainel(user);
+    await openPanel(user);
 
     expect(screen.getByTestId("trigger-max-enrollments")).toHaveValue(5);
     expect(screen.getByTestId("trigger-exige-resposta")).toHaveAttribute("data-state", "checked");
   });
 
-  it("sem mexer em nada, o botão de salvar fica travado (não reescreve o gatilho à toa)", async () => {
+  it("keeps Save disabled until something changes (no unnecessary trigger rewrites)", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
     expect(screen.getByTestId("trigger-config-save")).toBeDisabled();
     expect(patchMock).not.toHaveBeenCalled();

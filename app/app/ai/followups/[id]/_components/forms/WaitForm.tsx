@@ -40,9 +40,9 @@ export function WaitForm({
   );
   const [error, setError] = useState<string | null>(null);
 
-  // ⚠️ O QUE ESTE FORMULÁRIO NÃO EDITA, ELE CONSERVA. `commit` remontava a
-  // config só com o que a tela mostra, e qualquer campo sem controle aqui …
-  const imune = config.mode === "fixed" && config.immune_to_reply === true;
+// ⚠️ THIS FORM PRESERVES WHAT IT DOES NOT EDIT. `commit` rebuilt the
+// config using only fields shown in the UI, so any field without a control here …
+  const unchanged = config.mode === "fixed" && config.immune_to_reply === true;
 
   const commit = (next: {
     mode: "fixed" | "smart";
@@ -57,7 +57,7 @@ export function WaitForm({
         ? {
             mode: "fixed" as const,
             duration_ms: minToMs(next.durationMin),
-            ...(imune ? { immune_to_reply: true } : {}),
+            ...(unchanged ? { immune_to_reply: true } : {}),
             ...(next.horario ? { ate_o_horario: next.horario } : {}),
           }
         : {
@@ -91,9 +91,9 @@ export function WaitForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(MODOS_DE_ESPERA).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {opcoes(MODOS_DE_ESPERA).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>

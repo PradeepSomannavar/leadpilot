@@ -6,12 +6,12 @@ import { Switch } from "@/components/ui/switch";
 import type { HorarioDaEspera } from "@/lib/followup/espera-no-horario";
 import { useT } from "@/hooks/i18n/useT";
 
-const DIAS = [0, 1, 2, 3, 4, 5, 6] as const;
+const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
-/** O mesmo padrão da faixa de follow-up do agente: dias úteis, horário comercial. */
+/** Same pattern as the agent follow-up window: business days and business hours. */
 const HORARIO_PADRAO: HorarioDaEspera = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
 
-/** O horário em que a espera pode terminar (`wait.ate_o_horario`). */
+/** The time when the wait may end (`wait.ate_o_horario`). */
 export function HorarioDaEsperaEditor({
   value,
   onChange,
@@ -20,28 +20,28 @@ export function HorarioDaEsperaEditor({
   onChange: (value: HorarioDaEspera | null) => void;
 }) {
   const t = useT();
-  const intervaloInvalido = value !== null && value.end <= value.start;
+  const invalidRange = value !== null && value.end <= value.start;
 
   function patch(p: Partial<HorarioDaEspera>) {
     if (value === null) return;
     onChange({ ...value, ...p });
   }
 
-  function alternarDia(dia: number) {
+  function toggleDay(day: number) {
     if (value === null) return;
-    const ativo = value.weekdays.includes(dia);
-    // Ao menos um dia: tirar o último deixaria a espera sem horário possível, e
-    // a pessoa só descobriria na hora de publicar.
-    if (ativo && value.weekdays.length === 1) return;
-    const weekdays = ativo
-      ? value.weekdays.filter((d) => d !== dia)
-      : [...value.weekdays, dia].sort((a, b) => a - b);
+    const active = value.weekdays.includes(day);
+// Keep at least one day: removing the last one would leave the wait with no
+// possible schedule, which the user would discover only when publishing.
+    if (active && value.weekdays.length === 1) return;
+    const weekdays = active
+      ? value.weekdays.filter((d) => d !== day)
+      : [...value.weekdays, day].sort((a, b) => a - b);
     patch({ weekdays });
   }
 
-  function rotuloDoDia(dia: number): string {
-    // Literais de propósito: o gate de espanhol enxerga cada chave usada.
-    switch (dia) {
+  function dayLabel(day: number): string {
+// Intentionally literal: the Spanish gate detects each key used.
+    switch (day) {
       case 0:
         return t("Sun");
       case 1:
@@ -67,7 +67,7 @@ export function HorarioDaEsperaEditor({
         <Switch
           id="wait-horario-ligado"
           checked={value !== null}
-          onCheckedChange={(ligado) => onChange(ligado ? HORARIO_PADRAO : null)}
+          onCheckedChange={(enabled) => onChange(enabled ? HORARIO_PADRAO : null)}
         />
         <Label htmlFor="wait-horario-ligado">{t("Only end the wait during business hours")}</Label>
       </div>
@@ -85,7 +85,7 @@ export function HorarioDaEsperaEditor({
                 type="time"
                 value={value.start}
                 onChange={(e) => patch({ start: e.target.value })}
-                aria-invalid={intervaloInvalido}
+                aria-invalid={invalidRange}
               />
             </div>
             <div className="space-y-1">
@@ -95,28 +95,28 @@ export function HorarioDaEsperaEditor({
                 type="time"
                 value={value.end}
                 onChange={(e) => patch({ end: e.target.value })}
-                aria-invalid={intervaloInvalido}
+                aria-invalid={invalidRange}
               />
             </div>
           </div>
-          {intervaloInvalido ? <p className="text-xs text-destructive">{t("Invalid field.")}</p> : null}
+          {invalidRange ? <p className="text-xs text-destructive">{t("Invalid field.")}</p> : null}
 
           <div>
             <Label className="mb-1 block">{t("Days")}</Label>
             <div className="flex flex-wrap gap-1">
-              {DIAS.map((dia) => {
-                const ativo = value.weekdays.includes(dia);
+              {DAYS.map((day) => {
+                const active = value.weekdays.includes(day);
                 return (
                   <button
-                    key={dia}
+                    key={day}
                     type="button"
-                    aria-pressed={ativo}
-                    onClick={() => alternarDia(dia)}
+                    aria-pressed={active}
+                    onClick={() => toggleDay(day)}
                     className={`rounded-md border px-2 py-1 text-xs ${
-                      ativo ? "border-primary bg-primary/10 text-primary" : "border-border/60 text-muted-foreground"
+                      active ? "border-primary bg-primary/10 text-primary" : "border-border/60 text-muted-foreground"
                     }`}
                   >
-                    {rotuloDoDia(dia)}
+                    {dayLabel(day)}
                   </button>
                 );
               })}

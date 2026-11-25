@@ -19,7 +19,7 @@ import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
 import { useEtapasDoFluxo } from "../EtapasDoFluxo";
 import type { ConfigOf } from "./shared";
 
-/** O nó `move_lead` (#2065) — escolher para qual etapa o card vai. */
+/** The `move_lead` node (#2065) — choose the stage the card moves to. */
 export function MoveLeadForm({
   config,
   onChange,
@@ -28,75 +28,75 @@ export function MoveLeadForm({
   onChange: (c: ConfigOf<"move_lead">) => void;
 }) {
   const t = useT();
-  const { etapas, carregando, falhou } = useEtapasDoFluxo();
-  const funis = etapasPorFunil(etapas);
-  const valor = config.stage_id;
-  const conhecida = funis.some((f) => f.etapas.some((e) => e.stageId === valor));
-  const etapaEscolhida = etapas.find((e) => e.stageId === valor);
-  const ehPerda = etapaEscolhida?.isPerda === true;
-  const motivoAtual = (config.lost_reason ?? "").trim();
-  const opcoes = opcoesDeMotivoDePerda(motivosDoFunil(etapaEscolhida?.settingsDoFunil ?? null));
-  const motivoNaLista = motivoAtual !== "" && opcoes.some((o) => o.valor === motivoAtual);
+  const { etapas: stages, carregando: loading, falhou } = useEtapasDoFluxo();
+  const pipelines = etapasPorFunil(stages);
+  const value = config.stage_id;
+  const known = pipelines.some((f) => f.etapas.some((e) => e.stageId === value));
+  const selectedStage = stages.find((e) => e.stageId === value);
+  const isLoss = selectedStage?.isPerda === true;
+  const currentReason = (config.lost_reason ?? "").trim();
+  const options = opcoesDeMotivoDePerda(motivosDoFunil(selectedStage?.settingsDoFunil ?? null));
+  const reasonInList = currentReason !== "" && options.some((o) => o.valor === currentReason);
 
   return (
     <div className="space-y-2">
       <Label htmlFor="move-lead-etapa">{t("Destination stage")}</Label>
       <Select
-        value={conhecida ? valor : ""}
+        value={known ? value : ""}
         onValueChange={(stageId) => {
-          const destino = etapas.find((e) => e.stageId === stageId);
-          const motivoMantido = (config.lost_reason ?? "").trim();
-          // Só mantém o motivo se ele existe nas opções do funil DE DESTINO:
-          const opcoesDoDestino = opcoesDeMotivoDePerda(motivosDoFunil(destino?.settingsDoFunil ?? null));
+          const destino = stages.find((e) => e.stageId === stageId);
+          const keptReason = (config.lost_reason ?? "").trim();
+// Keep the reason only if it exists in the DESTINATION pipeline's options:
+          const destinationOptions = opcoesDeMotivoDePerda(motivosDoFunil(destino?.settingsDoFunil ?? null));
           const parsed =
-            destino?.isPerda === true && motivoMantido && opcoesDoDestino.some((o) => o.valor === motivoMantido)
-              ? moveLeadConfigSchema.safeParse({ stage_id: stageId, lost_reason: motivoMantido })
+            destino?.isPerda === true && keptReason && destinationOptions.some((o) => o.valor === keptReason)
+              ? moveLeadConfigSchema.safeParse({ stage_id: stageId, lost_reason: keptReason })
               : moveLeadConfigSchema.safeParse({ stage_id: stageId });
           if (parsed.success) onChange(parsed.data);
         }}
-        disabled={carregando || falhou}
+        disabled={loading || falhou}
       >
         <SelectTrigger id="move-lead-etapa" aria-label={t("Destination stage")}>
-          <SelectValue placeholder={carregando ? t("Loading stages…") : t("Choose the stage")} />
+          <SelectValue placeholder={loading ? t("Loading stages…") : t("Choose the stage")} />
         </SelectTrigger>
         <SelectContent>
-          {funis.map((funil) => (
-            <SelectGroup key={funil.id}>
-              <SelectLabel>{funil.nome}</SelectLabel>
-              {funil.etapas.map((etapa) => (
-                <SelectItem key={etapa.stageId} value={etapa.stageId}>
-                  {nomeDaEtapa(etapa)}
+          {pipelines.map((pipeline) => (
+            <SelectGroup key={pipeline.id}>
+              <SelectLabel>{pipeline.nome}</SelectLabel>
+              {pipeline.etapas.map((stage) => (
+                <SelectItem key={stage.stageId} value={stage.stageId}>
+                  {nomeDaEtapa(stage)}
                 </SelectItem>
               ))}
             </SelectGroup>
           ))}
         </SelectContent>
       </Select>
-      {ehPerda && (
+      {isLoss && (
         <div className="space-y-2">
           <Label htmlFor="move-lead-motivo">{t("Loss reason")}</Label>
           <Select
-            value={motivoNaLista ? motivoAtual : ""}
+            value={reasonInList ? currentReason : ""}
             onValueChange={(motivo) => {
               const parsed = moveLeadConfigSchema.safeParse(
-                motivo ? { stage_id: valor, lost_reason: motivo } : { stage_id: valor },
+                motivo ? { stage_id: value, lost_reason: motivo } : { stage_id: value },
               );
               if (parsed.success) onChange(parsed.data);
             }}
-            disabled={carregando || falhou}
+            disabled={loading || falhou}
           >
             <SelectTrigger id="move-lead-motivo" aria-label={t("Loss reason")}>
               <SelectValue placeholder={t("Choose the reason")} />
             </SelectTrigger>
             <SelectContent>
-              {opcoes.map((opcao) => (
-                <SelectItem key={opcao.valor} value={opcao.valor}>
-                  {opcao.doFunil ? opcao.valor : t(rotuloDoMotivoDePerda(opcao.valor))}
+              {options.map((option) => (
+                <SelectItem key={option.valor} value={option.valor}>
+                  {option.doFunil ? option.valor : t(rotuloDoMotivoDePerda(option.valor))}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          {ehPerda && !motivoNaLista && (
+          {isLoss && !reasonInList && (
             <p role="alert" className="text-xs text-destructive">
               {t("Choose the loss reason.")}
             </p>

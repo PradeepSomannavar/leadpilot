@@ -8,19 +8,19 @@ import { CollectForm } from "./CollectForm";
 
 beforeAll(() => {
   // Radix Select usa pointer capture e scrollIntoView; o jsdom não implementa
-  // nenhum dos dois e o clique no gatilho morre antes de abrir a lista.
+    // neither is available, so clicking the trigger fails before opening the list.
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-/** `delay: null` mata a espera que o user-event insere entre cada evento. */
-const usuario = () => userEvent.setup({ delay: null });
+  /** `delay: null` removes the wait that user-event inserts between events. */
+const makeUser = () => userEvent.setup({ delay: null });
 
-const TETO_MS = 30_000;
+const MAX_MS = 30_000;
 
-const PERGUNTA: ConfigOf<"collect"> = {
+const QUESTION: ConfigOf<"collect"> = {
   key: "destino_viagem",
   label: "Destino da viagem",
   type: "text",
@@ -28,44 +28,44 @@ const PERGUNTA: ConfigOf<"collect"> = {
   permite_correcao: true,
 };
 
-const NOME_DO_SELETOR = "Where the answer is stored";
+const SELECT_NAME = "Where the answer is stored";
 
-describe("CollectForm — destino da gravação (#3363)", () => {
+describe("CollectForm — storage destination (#3363)", () => {
   it(
-    "oferece ficha do contato e card do negócio, começando no contato",
-    { timeout: TETO_MS },
+    "offers the contact record and the deal card, starting on the contact",
+    { timeout: MAX_MS },
     async () => {
-      const user = usuario();
-      render(<CollectForm config={PERGUNTA} onChange={() => {}} />);
+      const user = makeUser();
+      render(<CollectForm config={QUESTION} onChange={() => {}} />);
 
-      const gatilho = screen.getByRole("combobox", { name: NOME_DO_SELETOR });
-      expect(gatilho.textContent).toContain("Contact card");
+      const trigger = screen.getByRole("combobox", { name: SELECT_NAME });
+      expect(trigger.textContent).toContain("Contact card");
 
-      await user.click(gatilho);
-      const itens = await screen.findAllByRole("option");
-      expect(itens.map((i) => i.textContent)).toEqual([
+      await user.click(trigger);
+      const items = await screen.findAllByRole("option");
+      expect(items.map((i) => i.textContent)).toEqual([
         "Contact card",
         "Deal card (each deal answers for itself)",
       ]);
     },
   );
 
-  it("escolher o negócio grava `destino: 'negocio'` no nó", { timeout: TETO_MS }, async () => {
-    const gravados: Array<Record<string, unknown>> = [];
-    const user = usuario();
+  it("choosing the deal saves `destino: 'negocio'` on the node", { timeout: MAX_MS }, async () => {
+    const saved: Array<Record<string, unknown>> = [];
+    const user = makeUser();
     render(
       <CollectForm
-        config={PERGUNTA}
-        onChange={(c) => gravados.push(c as Record<string, unknown>)}
+        config={QUESTION}
+        onChange={(c) => saved.push(c as Record<string, unknown>)}
       />,
     );
 
-    await user.click(screen.getByRole("combobox", { name: NOME_DO_SELETOR }));
+    await user.click(screen.getByRole("combobox", { name: SELECT_NAME }));
     await user.click(
       await screen.findByRole("option", { name: "Deal card (each deal answers for itself)" }),
     );
 
-    expect(gravados.at(-1)).toEqual({
+    expect(saved.at(-1)).toEqual({
       key: "destino_viagem",
       label: "Destino da viagem",
       type: "text",
@@ -76,37 +76,37 @@ describe("CollectForm — destino da gravação (#3363)", () => {
   });
 
   it(
-    "de volta ao contato, a chave some (contato = ausência no JSON)",
-    { timeout: TETO_MS },
+    "switching back to the contact drops the key (contact = absence in the JSON)",
+    { timeout: MAX_MS },
     async () => {
-      const gravados: Array<Record<string, unknown>> = [];
-      const user = usuario();
+      const saved: Array<Record<string, unknown>> = [];
+      const user = makeUser();
       render(
         <CollectForm
-          config={{ ...PERGUNTA, destino: "negocio" }}
-          onChange={(c) => gravados.push(c as Record<string, unknown>)}
+          config={{ ...QUESTION, destino: "negocio" }}
+          onChange={(c) => saved.push(c as Record<string, unknown>)}
         />,
       );
 
-      await user.click(screen.getByRole("combobox", { name: NOME_DO_SELETOR }));
+      await user.click(screen.getByRole("combobox", { name: SELECT_NAME }));
       await user.click(await screen.findByRole("option", { name: "Contact card" }));
 
-      expect(gravados.at(-1)).not.toHaveProperty("destino");
+      expect(saved.at(-1)).not.toHaveProperty("destino");
     },
   );
 
-  it("editar a pergunta não apaga o destino já escolhido", async () => {
-    const gravados: Array<Record<string, unknown>> = [];
-    const user = usuario();
+  it("editing the question does not erase the destination already chosen", async () => {
+    const saved: Array<Record<string, unknown>> = [];
+    const user = makeUser();
     render(
       <CollectForm
-        config={{ ...PERGUNTA, destino: "negocio" }}
-        onChange={(c) => gravados.push(c as Record<string, unknown>)}
+        config={{ ...QUESTION, destino: "negocio" }}
+        onChange={(c) => saved.push(c as Record<string, unknown>)}
       />,
     );
 
     await user.type(screen.getByLabelText("Question (what the AI should ask)"), "!");
-    expect(gravados.length).toBeGreaterThan(0);
-    expect(gravados.at(-1)).toHaveProperty("destino", "negocio");
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved.at(-1)).toHaveProperty("destino", "negocio");
   });
 });

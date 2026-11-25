@@ -5,68 +5,68 @@ import { RESERVED_BRANCH_IDS, type FlowGraph } from "@/lib/followup/graph-schema
 
 import { describeNodeConfig, NODE_VISUAL_LIST, NODE_VISUALS, configPadraoDaAcao } from "./nodeVisuals";
 
-/** Em português o dicionário devolve a própria chave — é o `t` do provider na língua da chave. */
-const pt = (texto: string) => texto;
+/** In Portuguese, the dictionary returns the key itself — the provider's `t` uses the key's language. */
+const pt = (text: string) => text;
 
-describe("describeNodeConfig — nó final", () => {
+describe("describeNodeConfig — end node", () => {
   it.each([
     ["converted", "Converted"],
     ["exhausted", "Exhausted"],
     ["custom", "Custom"],
-  ] as const)("outcome '%s' aparece no card como '%s'", (outcome, esperado) => {
-    expect(describeNodeConfig("end", { outcome }, pt)).toBe(esperado);
+  ] as const)("outcome '%s' appears on the card as '%s'", (outcome, expected) => {
+    expect(describeNodeConfig("end", { outcome }, pt)).toBe(expected);
   });
 });
 
 describe("NODE_VISUAL_LIST", () => {
-  it("oferece match_reply e repeat junto dos demais nós", () => {
+  it("offers match_reply and repeat alongside the other nodes", () => {
     expect(NODE_VISUAL_LIST.map((v) => v.type)).toContain("match_reply");
     expect(NODE_VISUAL_LIST.map((v) => v.type)).toContain("repeat");
     expect(NODE_VISUAL_LIST.map((v) => v.type)).toContain("ai_classify");
   });
 });
 
-describe("describeNodeConfig — nó de condição", () => {
-  const regras = [
+describe("describeNodeConfig — condition node", () => {
+  const rules = [
     { id: "regra-1", field: "tag" as const, op: "contains" as const, value: "vip" },
     { id: "regra-2", field: "steps_taken" as const, op: "gte" as const, value: 3 },
   ];
 
-  it("no modo combinado anuncia o combinador, que é o que decide", () => {
-    expect(describeNodeConfig("condition", { combinator: "and", checks: regras }, pt)).toBe("2 conditions · AND");
-    expect(describeNodeConfig("condition", { combinator: "or", checks: regras }, pt)).toBe("2 conditions · OR");
+  it("in combined mode, announces the combinator, which is what decides", () => {
+    expect(describeNodeConfig("condition", { combinator: "and", checks: rules }, pt)).toBe("2 conditions · AND");
+    expect(describeNodeConfig("condition", { combinator: "or", checks: rules }, pt)).toBe("2 conditions · OR");
   });
 
-  it("no modo uma-saída-por-regra NÃO anuncia combinador nenhum", () => {
-    const texto = describeNodeConfig("condition", {
+  it("in one-output-per-rule mode, announces NO combinator at all", () => {
+    const text = describeNodeConfig("condition", {
       combinator: "and",
       branching: "per_check",
-      checks: regras,
+      checks: rules,
     }, pt);
-    expect(texto).toBe("2 rules · one output per rule");
-    expect(texto).not.toMatch(/\bE\b|\bOU\b/);
+    expect(text).toBe("2 rules · one output per rule");
+    expect(text).not.toMatch(/\bE\b|\bOU\b/);
   });
 
-  it("uma regra só não vira '1 regras' — o plural é de quem lê, não do código", () => {
-    expect(describeNodeConfig("condition", { combinator: "and", checks: [regras[0]!] }, pt)).toBe("1 condition · AND");
+  it("a single rule does not become '1 regras' — the plural belongs to the reader, not the code", () => {
+    expect(describeNodeConfig("condition", { combinator: "and", checks: [rules[0]!] }, pt)).toBe("1 condition · AND");
     expect(
-      describeNodeConfig("condition", { combinator: "and", branching: "per_check", checks: [regras[0]!] }, pt),
+      describeNodeConfig("condition", { combinator: "and", branching: "per_check", checks: [rules[0]!] }, pt),
     ).toBe("1 rule · one output per rule");
   });
 });
 
-describe("nenhum card fala a língua do banco", () => {
+describe("no card speaks the database's language", () => {
   const JARGAO = /\b(grace|timeout|class_match|no_reply|branch|steps_taken|lead_stage|per_check)\b/i;
 
-  it.each(NODE_VISUAL_LIST.map((v) => [v.type, v] as const))("o card de '%s'", (_tipo, visual) => {
+  it.each(NODE_VISUAL_LIST.map((v) => [v.type, v] as const))("the '%s' card", (_type, visual) => {
     for (const idioma of [pt]) {
-      const texto = describeNodeConfig(visual.type, visual.defaultConfig(), idioma);
-      expect(texto, `subtítulo de ${visual.type}: ${texto}`).not.toMatch(JARGAO);
-      expect(texto.trim()).not.toBe("");
+      const text = describeNodeConfig(visual.type, visual.defaultConfig(), idioma);
+      expect(text, `subtítulo de ${visual.type}: ${text}`).not.toMatch(JARGAO);
+      expect(text.trim()).not.toBe("");
     }
   });
 
-  it("o tempo de espera aparece com a mesma forma do card de espera: '15 min'", () => {
+  it("the wait time uses the same shape as the wait card: '15 min'", () => {
     expect(
       describeNodeConfig("ai_classify", { classes: ["a", "b"], grace_timeout_ms: 900_000, target: "last_reply" }, pt),
     ).toBe("2 classes · wait 15 min");
@@ -78,19 +78,19 @@ describe("nenhum card fala a língua do banco", () => {
 
 });
 
-describe("o nó de classificação nasce falando português", () => {
+describe("the classification node starts out speaking Portuguese", () => {
 
-  it("nenhum nome padrão colide com um ramo reservado do contrato", () => {
+  it("no default name collides with a reserved branch from the contract", () => {
     const { classes } = NODE_VISUALS.ai_classify.defaultConfig() as { classes: string[] };
-    for (const classe of classes) expect(RESERVED_BRANCH_IDS as readonly string[]).not.toContain(classe);
+    for (const className of classes) expect(RESERVED_BRANCH_IDS as readonly string[]).not.toContain(className);
   });
 });
 
-describe("o nó de condição nasce sem decidir sozinho", () => {
-  it("a regra padrão está a preencher, e o publish não a deixa passar", () => {
-    // Era `passos ≥ 0`: verdadeira para todo lead, com cara de regra pronta no card.
+describe("the condition node does not start out deciding on its own", () => {
+  it("the default rule is left to be filled in, and publish does not let it through", () => {
+    // It used to be `passos ≥ 0`: true for every lead, and looked like a complete rule on the card.
     const config = NODE_VISUALS.condition.defaultConfig();
-    const grafo: FlowGraph = {
+    const graph: FlowGraph = {
       nodes: [
         { id: "t1", type: "trigger", label: "t1", position: { x: 0, y: 0 }, config: {} },
         { id: "c1", type: "condition", label: "c1", position: { x: 0, y: 0 }, config } as FlowGraph["nodes"][number],
@@ -102,13 +102,13 @@ describe("o nó de condição nasce sem decidir sozinho", () => {
         { id: "e3", source: "c1", target: "fim", priority: 0, condition: { type: "cond_result", value: false } },
       ],
     };
-    const r = validateFlowForPublish(grafo);
+    const r = validateFlowForPublish(graph);
     expect(r.ok ? [] : r.errors.map((e) => e.code)).toEqual(["empty_check_value"]);
   });
 });
 
 describe("configPadraoDaAcao", () => {
-  it("gatilho de retorno nasce em texto fixo; os outros, em mensagem da IA", () => {
+  it("the return trigger starts as fixed text; the others, as an AI message", () => {
     expect(configPadraoDaAcao("inbound_after_silence")).toEqual({
       mode: "text",
       body: "Set up this message.",
@@ -121,8 +121,8 @@ describe("configPadraoDaAcao", () => {
   });
 });
 
-describe("paleta do follow-up (roteiro de atendimento, #1130)", () => {
-  it("não oferece Pergunta nem Skill — o relógio não as executa", () => {
+describe("follow-up palette (service flow, #1130)", () => {
+  it("does not offer Question or Skill — the clock does not execute them", () => {
     const tipos = NODE_VISUAL_LIST.map((v) => v.type);
     expect(tipos).not.toContain("collect");
     expect(tipos).not.toContain("skill");

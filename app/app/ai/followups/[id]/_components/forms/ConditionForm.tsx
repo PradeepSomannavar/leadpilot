@@ -37,33 +37,33 @@ import { regraEmBranco } from "../nodes/nodeVisuals";
 import type { ConfigOf } from "./shared";
 
 /**
- * Trocar de campo pode deixar o operador órfão: `gte` faz sentido em "passos
- * dados" e nunca é verdadeiro em "etiqueta".
+ * Changing fields can orphan the operator: `gte` makes sense for "steps
+ * taken" and is never true for a "tag".
  */
-function operadorValidoPara(campo: CampoDaCondicao, atual: OperadorDaCondicao): OperadorDaCondicao {
-  if (comparador(campo, atual).oferecido) return atual;
-  return comparadoresDoCampo(campo)[0]!.op;
+function isValidOperatorFor(field: CampoDaCondicao, current: OperadorDaCondicao): OperadorDaCondicao {
+  if (comparador(field, current).oferecido) return current;
+  return comparadoresDoCampo(field)[0]!.op;
 }
 
 type ConditionConfig = ConfigOf<"condition">;
 type Check = ConditionConfig["checks"][number];
 type Branching = NonNullable<ConditionConfig["branching"]>;
 
-/** Id novo que não colide com os já usados. Opaco de propósito: é a identidade
- *  da saída, e ela não pode mudar quando o usuário reescreve o rótulo. */
-function novoIdDeRegra(usados: ReadonlySet<string>): string {
+/** A new ID that does not collide with existing ones. Intentionally opaque: it
+ *  identifies the output and must not change when the user edits its label. */
+function newRuleId(usados: ReadonlySet<string>): string {
   for (let n = 1; ; n++) {
-    const candidato = `regra-${n}`;
-    if (!usados.has(candidato)) return candidato;
+    const candidate = `regra-${n}`;
+    if (!usados.has(candidate)) return candidate;
   }
 }
 
-/** No modo "uma saída por regra" toda regra precisa de id — é o que a aresta referencia. */
-function comIdsEstaveis(checks: Check[]): Check[] {
+/** In "one output per rule" mode, every rule needs an ID for the edge to reference. */
+function withStableIds(checks: Check[]): Check[] {
   const usados = new Set(checks.flatMap((c) => (c.id === undefined ? [] : [c.id])));
   return checks.map((c) => {
     if (c.id !== undefined) return c;
-    const id = novoIdDeRegra(usados);
+    const id = newRuleId(usados);
     usados.add(id);
     return { ...c, id };
   });
@@ -72,38 +72,38 @@ function comIdsEstaveis(checks: Check[]): Check[] {
 export function ConditionForm({
   config,
   onChange,
-  ramosLigados = [],
+  ramosLigados: connectedBranches = [],
 }: {
   config: ConditionConfig;
   onChange: (c: ConditionConfig) => void;
-  /** Ramos deste nó que hoje têm aresta — para avisar antes de deixar alguma órfã. */
+/** Branches of this node that currently have edges — warn before leaving any orphaned. */
   ramosLigados?: string[];
 }) {
   const t = useT();
-  const { etapas, carregando: etapasCarregando, falhou: etapasFalharam, nomes } = useEtapasDoFluxo();
-  const funis = etapasPorFunil(etapas);
+  const { etapas: stages, carregando: stagesLoading, falhou: stagesFailed, nomes: names } = useEtapasDoFluxo();
+  const pipelines = etapasPorFunil(stages);
   const [combinator, setCombinator] = useState(config.combinator);
   const [branching, setBranching] = useState<Branching>(config.branching ?? "combined");
   const [checks, setChecks] = useState(config.checks);
   const [error, setError] = useState<string | null>(null);
-  /** Troca de modo pendente de confirmação, com quantas ligações ela deixa órfãs. */
-  const [trocaPendente, setTrocaPendente] = useState<{ modo: Branching; orfas: number } | null>(null);
+/** A pending mode change awaiting confirmation, including how many connections it would orphan. */
+  const [pendingModeChange, setPendingModeChange] = useState<{ modo: Branching; orfas: number } | null>(null);
 
-  /** Recebe um OBJETO com o que mudou, e não a lista posicional de campos: */
+/** Receives an OBJECT describing what changed, not a positional list of fields: */
   const commit = (next: {
     combinator?: Combinador;
     branching?: Branching;
     checks?: Check[];
   }) => {
     const modo = next.branching ?? branching;
-    const candidato: ConditionConfig = {
+    const candidate: ConditionConfig = {
       combinator: next.combinator ?? combinator,
-      // Só é escrito no modo novo: mexer num nó de fluxo antigo não passa a
-      // gravar uma chave que ele nunca teve.
+// Written only in the new mode: editing a legacy flow node does not start
+// saving a key it never had.
       ...(modo === "per_check" ? { branching: modo } : {}),
       checks: next.checks ?? checks,
     };
-    const parsed = conditionConfigSchema.safeParse(candidato);
+    const parsed = conditionConfigSchema.safeParse(candidate);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
@@ -112,39 +112,39 @@ export function ConditionForm({
     onChange(parsed.data);
   };
 
-  /** Quantas ligações existentes deixam de ter saída se o nó passar a `modo`. */
+/** How many existing connections lose their output if the node switches to `modo`. */
   const orfasSe = (modo: Branching): number => {
-    const checksDoModo = modo === "per_check" ? comIdsEstaveis(checks) : checks;
-    const idsDepois = new Set(
+    const checksDoModo = modo === "per_check" ? withStableIds(checks) : checks;
+    const idsAfter = new Set(
       nodeBranches({ type: "condition", config: { combinator, branching: modo, checks: checksDoModo } }).map(
         (b) => b.id,
       ),
     );
-    return ramosLigados.filter((id) => !idsDepois.has(id)).length;
+    return connectedBranches.filter((id) => !idsAfter.has(id)).length;
   };
 
-  const aplicarModo = (modo: Branching) => {
-    const proximosChecks = modo === "per_check" ? comIdsEstaveis(checks) : checks;
+  const applyMode = (modo: Branching) => {
+    const nextChecks = modo === "per_check" ? withStableIds(checks) : checks;
     setBranching(modo);
-    setChecks(proximosChecks);
-    setTrocaPendente(null);
-    commit({ branching: modo, checks: proximosChecks });
+    setChecks(nextChecks);
+    setPendingModeChange(null);
+    commit({ branching: modo, checks: nextChecks });
   };
 
-  const pedirModo = (modo: Branching) => {
+  const requestMode = (modo: Branching) => {
     if (modo === branching) return;
     const orfas = orfasSe(modo);
     if (orfas > 0) {
-      setTrocaPendente({ modo, orfas });
+      setPendingModeChange({ modo, orfas });
       return;
     }
-    aplicarModo(modo);
+    applyMode(modo);
   };
 
-  const porRegra = branching === "per_check";
+  const perRule = branching === "per_check";
 
-  const trocarValor = (idx: number, valor: string | number) => {
-    const next = checks.map((c, i) => (i === idx ? { ...c, value: valor } : c));
+  const changeValue = (idx: number, value: string | number) => {
+    const next = checks.map((c, i) => (i === idx ? { ...c, value: value } : c));
     setChecks(next);
     commit({ checks: next });
   };
@@ -153,7 +153,7 @@ export function ConditionForm({
     <div className="space-y-3">
       <div className="space-y-2">
         <Label htmlFor="cond-branching">{t("How the rules decide the path")}</Label>
-        <Select value={branching} onValueChange={(v) => pedirModo(v as Branching)}>
+        <Select value={branching} onValueChange={(v) => requestMode(v as Branching)}>
           <SelectTrigger id="cond-branching">
             <SelectValue />
           </SelectTrigger>
@@ -164,18 +164,18 @@ export function ConditionForm({
         </Select>
       </div>
 
-      {trocaPendente && (
+      {pendingModeChange && (
         <div className="space-y-2 rounded-sm border border-warning bg-warning-bg p-2" data-testid="cond-troca-aviso">
           <p className="text-xs leading-snug text-warning-fg">
-            {t("Switching modes leaves")} {trocaPendente.orfas}{" "}
-            {trocaPendente.orfas === 1 ? t("connection with no output") : t("connections with no output")}{" "}
+            {t("Switching modes leaves")} {pendingModeChange.orfas}{" "}
+            {pendingModeChange.orfas === 1 ? t("connection with no output") : t("connections with no output")}{" "}
             {t("on this node. They stay drawn, but stop leading anywhere until you reconnect them.")}
           </p>
           <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={() => aplicarModo(trocaPendente.modo)}>
+            <Button type="button" size="sm" onClick={() => applyMode(pendingModeChange.modo)}>
               {t("Switch anyway")}
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setTrocaPendente(null)}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setPendingModeChange(null)}>
               {t("Cancel")}
             </Button>
           </div>
@@ -186,7 +186,7 @@ export function ConditionForm({
           uma-saída-por-regra a regra não vota, ela roteia — e o motor nem lê
           este campo. Mostrar um controle que não tem efeito é o mesmo defeito
           que o subtítulo do card tinha. O texto é o do vocabulário, não meu. */}
-      {!porRegra && (
+      {!perRule && (
         <div className="space-y-2">
           <Label htmlFor="cond-combinator">{t("Follow this path when")}</Label>
           <Select
@@ -201,9 +201,9 @@ export function ConditionForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {opcoes(COMBINADORES).map(({ valor, rotulo }) => (
-                <SelectItem key={valor} value={valor}>
-                  {t(rotulo)}
+              {opcoes(COMBINADORES).map(({ valor: value, rotulo: label }) => (
+                <SelectItem key={value} value={value}>
+                  {t(label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -231,16 +231,16 @@ export function ConditionForm({
                 <Trash size={14} aria-hidden />
               </Button>
             </div>
-            {porRegra && (
+            {perRule && (
               <Input
                 aria-label={`${t("Output name")} ${idx + 1}`}
                 placeholder={t("Name for this output (optional)")}
                 value={check.label ?? ""}
                 onChange={(e) => {
-                  const texto = e.target.value;
+                  const text = e.target.value;
                   const next = checks.map((c, i) =>
-                    // Sem texto o campo SOME da regra em vez de virar string vazia:
-                    i === idx ? { ...c, ...(texto === "" ? { label: undefined } : { label: texto }) } : c,
+// Without text, omit the field from the rule instead of saving an empty string:
+                    i === idx ? { ...c, ...(text === "" ? { label: undefined } : { label: text }) } : c,
                   );
                   setChecks(next);
                   commit({ checks: next });
@@ -250,23 +250,23 @@ export function ConditionForm({
             <Select
               value={check.field}
               onValueChange={(v) => {
-                const campo = v as CampoDaCondicao;
-                // O valor NÃO sobrevive à troca de campo: "3" de passos virava a
-                // etapa "3", e o id de uma etapa virava uma etiqueta — regra com …
+                const field = v as CampoDaCondicao;
+// The value does NOT survive a field change: "3" steps became stage
+// "3", and a stage ID became a tag — a rule with …
                 const next = checks.map((c, i) => {
                   if (i !== idx) return c;
-                  const trocado = {
+                  const changed = {
                     ...c,
-                    field: campo,
-                    op: operadorValidoPara(campo, c.op),
-                    // A regra de data começa em 0 dias = "hoje ou já passou", que
-                    // é o caso que quase todo mundo quer;
-                    value: campo === "lead_date" ? 0 : "",
+                    field: field,
+                    op: isValidOperatorFor(field, c.op),
+// The date rule starts at 0 days = "today or earlier," which
+// is the case most people want;
+                    value: field === "lead_date" ? 0 : "",
                   };
-                  // A chave só pertence à regra de data: deixá-la para trás
-                  // guardaria `fim_teste` numa regra de etiqueta, e o publish …
-                  if (campo !== "lead_date") delete (trocado as { key?: string }).key;
-                  return trocado;
+// This key belongs only to the date rule: keeping it would
+// save `fim_teste` on a tag rule, and publish …
+                  if (field !== "lead_date") delete (changed as { key?: string }).key;
+                  return changed;
                 });
                 setChecks(next);
                 commit({ checks: next });
@@ -295,26 +295,26 @@ export function ConditionForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {comparadoresDoCampo(check.field).map(({ op, rotulo }) => (
+                {comparadoresDoCampo(check.field).map(({ op, rotulo: label }) => (
                   <SelectItem key={op} value={op}>
-                    {t(rotulo)}
+                    {t(label)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             {CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "etapa" ? (
-              // A etapa é ESCOLHIDA, nunca digitada: o motor compara o
-              // `stage_id`, e um campo de texto pedia ao dono da clínica que …
-              <ValorDeEtapa
+// The stage is SELECTED, never typed: the engine compares
+// `stage_id`, and a text field would ask the clinic owner to …
+              <StageValue
                 valor={String(check.value).trim()}
-                funis={funis}
-                carregando={etapasCarregando}
-                falhou={etapasFalharam}
-                onEscolher={(stageId) => trocarValor(idx, stageId)}
+                funis={pipelines}
+                carregando={stagesLoading}
+                falhou={stagesFailed}
+                onEscolher={(stageId) => changeValue(idx, stageId)}
               />
             ) : CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "dias" ? (
-              // DUAS entradas, porque a regra de data tem duas partes: QUAL
-              // campo do negócio guarda a data, e QUANTOS dias de prazo.
+// TWO inputs, because the date rule has two parts: WHICH
+// deal field stores the date, and HOW MANY days of lead time.
               <div className="grid gap-2">
                 <Input
                   aria-label={t("Deal field with the date")}
@@ -336,11 +336,11 @@ export function ConditionForm({
                   step={1}
                   placeholder={t("0 = includes today")}
                   value={String(check.value)}
-                  // Número no motor, como "passos dados": gravar o texto faria
-                  // o prazo nunca ser comparável e a regra responder sempre não.
+// The engine expects a number, as with "steps taken": saving text would
+// make the date incomparable and the rule would always return false.
                   onChange={(e) => {
                     const bruto = e.target.value.trim();
-                    trocarValor(idx, /^\d+$/.test(bruto) ? Number(bruto) : bruto);
+                    changeValue(idx, /^\d+$/.test(bruto) ? Number(bruto) : bruto);
                   }}
                 />
                 <p className="text-xs text-text-muted">
@@ -358,11 +358,11 @@ export function ConditionForm({
                 step={1}
                 placeholder={t("E.g.: 3")}
                 value={String(check.value)}
-                // Passos é NÚMERO no motor. Gravar o texto digitado fazia
-                // `≥ "3"` nunca valer e `≠ "3"` valer sempre.
+// Steps are a NUMBER in the engine. Saving the typed text made
+// `≥ "3"` never match and `≠ "3"` always match.
                 onChange={(e) => {
                   const bruto = e.target.value;
-                  trocarValor(idx, /^-?\d+$/.test(bruto.trim()) ? Number(bruto) : bruto);
+                  changeValue(idx, /^-?\d+$/.test(bruto.trim()) ? Number(bruto) : bruto);
                 }}
               />
             ) : (
@@ -370,12 +370,12 @@ export function ConditionForm({
                 aria-label={t("Value")}
                 placeholder={t("Value")}
                 value={String(check.value)}
-                onChange={(e) => trocarValor(idx, e.target.value)}
+                onChange={(e) => changeValue(idx, e.target.value)}
               />
             )}
             {/* A frase inteira, para quem não tem certeza do que os três campos
                 acima somam — e o aviso quando o motor nunca satisfaz o par. */}
-            <p className="text-xs text-text-muted">{fraseDaCondicao(check.field, check.op, check.value, nomes)}</p>
+            <p className="text-xs text-text-muted">{fraseDaCondicao(check.field, check.op, check.value, names)}</p>
             {comparador(check.field, check.op).aviso && (
               <p className="text-xs text-warning-fg">{t(comparador(check.field, check.op).aviso!)}</p>
             )}
@@ -394,10 +394,10 @@ export function ConditionForm({
         size="sm"
         disabled={checks.length >= 10}
         onClick={() => {
-          const nova: Check = regraEmBranco();
-          const next = porRegra
-            ? comIdsEstaveis([...checks, nova])
-            : [...checks, nova];
+          const newItem: Check = regraEmBranco();
+          const next = perRule
+            ? withStableIds([...checks, newItem])
+            : [...checks, newItem];
           setChecks(next);
           commit({ checks: next });
         }}
@@ -410,15 +410,15 @@ export function ConditionForm({
 }
 
 /**
- * O seletor de etapa da regra, agrupado por funil. O valor gravado que não é
- * etapa ativa aparece como AVISO, não como opção:
+ * The rule's stage selector, grouped by pipeline. A saved value that is not
+ * an active stage appears as a WARNING, not an option:
  */
-function ValorDeEtapa({
-  valor,
-  funis,
-  carregando,
+function StageValue({
+  valor: value,
+  funis: pipelines,
+  carregando: loading,
   falhou,
-  onEscolher,
+  onEscolher: onChoose,
 }: {
   valor: string;
   funis: ReturnType<typeof etapasPorFunil>;
@@ -427,25 +427,25 @@ function ValorDeEtapa({
   onEscolher: (stageId: string) => void;
 }) {
   const t = useT();
-  const conhecida = funis.some((f) => f.etapas.some((e) => e.stageId === valor));
-  // Lista vazia por FALHA não é lista vazia por não haver etapa: acusar a regra
-  // aqui seria culpar o fluxo por uma consulta que caiu.
-  const semEtapas = !carregando && !falhou && funis.length === 0;
-  const solta = !carregando && !falhou && valor !== "" && !conhecida;
+  const known = pipelines.some((f) => f.etapas.some((e) => e.stageId === value));
+// An empty list caused by FAILURE is not the same as having no stages: flagging
+// the rule here would blame the flow for a failed query.
+  const noStages = !loading && !falhou && pipelines.length === 0;
+  const standalone = !loading && !falhou && value !== "" && !known;
 
   return (
     <>
-      <Select value={conhecida ? valor : ""} onValueChange={onEscolher} disabled={carregando || falhou || semEtapas}>
-        <SelectTrigger aria-label={t("Value")} aria-invalid={solta}>
-          <SelectValue placeholder={carregando ? t("Loading stages…") : t("Choose the stage")} />
+      <Select value={known ? value : ""} onValueChange={onChoose} disabled={loading || falhou || noStages}>
+        <SelectTrigger aria-label={t("Value")} aria-invalid={standalone}>
+          <SelectValue placeholder={loading ? t("Loading stages…") : t("Choose the stage")} />
         </SelectTrigger>
         <SelectContent>
-          {funis.map((funil) => (
-            <SelectGroup key={funil.id}>
-              <SelectLabel>{funil.nome}</SelectLabel>
-              {funil.etapas.map((etapa) => (
-                <SelectItem key={etapa.stageId} value={etapa.stageId}>
-                  {nomeDaEtapa(etapa)}
+          {pipelines.map((pipeline) => (
+            <SelectGroup key={pipeline.id}>
+              <SelectLabel>{pipeline.nome}</SelectLabel>
+              {pipeline.etapas.map((stage) => (
+                <SelectItem key={stage.stageId} value={stage.stageId}>
+                  {nomeDaEtapa(stage)}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -457,16 +457,16 @@ function ValorDeEtapa({
           {t("I couldn't load the stages right now. What was chosen is still saved — reload the page to choose another one.")}
         </p>
       )}
-      {semEtapas && (
+      {noStages && (
         <p className="text-xs text-error-fg">
           {t("No active stage found — create the pipeline before using this rule.")}
         </p>
       )}
-      {solta && (
+      {standalone && (
         <p className="text-xs text-warning-fg" data-testid="regra-etapa-solta">
-          {temFormaDeId(valor)
+          {temFormaDeId(value)
             ? t("The chosen stage is no longer in the list of active stages — it was archived or deleted. Choose another one.")
-            : `“${valor}” ${t("was typed by hand and isn't a pipeline stage. Choose the stage from the list — as it stands, this rule never decides anything.")}`}
+            : `“${value}” ${t("was typed by hand and isn't a pipeline stage. Choose the stage from the list — as it stands, this rule never decides anything.")}`}
         </p>
       )}
     </>

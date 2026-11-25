@@ -78,11 +78,11 @@ const nodeTypes: NodeTypes = {
   match_reply: MatchReplyNode,
   repeat: RepeatNode,
   action: ActionNode,
-  // `internal_task` estava na paleta, no schema, no publish e no motor — e não
+  // `internal_task` was in the palette, schema, publish flow, and engine — but not
   // aqui (#1540):
   internal_task: InternalTaskNode,
-  // #2065 — as duas caixas novas da issue: sem estas linhas o React Flow cai
-  // no fallback da caixa desconhecida (o mesmo defeito do #1540 medido ali em …
+  // #2065 — the two new issue nodes: without these entries, React Flow falls
+  // back to its unknown-node box (the same issue measured in #1540 there in …
   move_lead: MoveLeadNode,
   edit_lead_tag: EditLeadTagNode,
   end: EndNode,
@@ -97,7 +97,7 @@ interface Props {
 
 function FlowCanvasInner({ flowId, initialData }: Props) {
   const t = useT();
-  const { nomes } = useEtapasDoFluxo();
+  const { nomes: names } = useEtapasDoFluxo();
   const { data: flow } = useFollowupFlow(flowId, { initialData });
   // `initial` seeds React Flow state ONCE on mount — it must NOT react to
   // `flow` changing on every refetch (that would clobber in-progress edits).
@@ -109,8 +109,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   const [nodes, setNodes, onNodesChange] = useNodesState<RFNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<RFEdge>(initial.edges);
   const [savedGraph, setSavedGraph] = useState<FlowGraph>(initialData.draft_graph ?? EMPTY_GRAPH);
-  // As configurações do GRAFO (palavras-gatilho, teto de tentativas, prazo do
-  // roteiro) não vivem em nó nenhum:
+  // GRAPH settings (trigger words, attempt limit, flow deadline) do not belong
+  // to any node:
   const [settings, setSettings] = useState<FlowGraph["settings"]>(initialData.draft_graph?.settings);
   const surface = initialData.surface ?? "followup";
   // Continue after the largest persisted suffix. Starting again at 1 makes a
@@ -187,16 +187,16 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         return {
           ...e,
           type: "smoothstep" as const,
-          label: branch ? t(rotuloDoRamo(branch, nomes)) : t(conditionLabel(condition)),
+          label: branch ? t(rotuloDoRamo(branch, names)) : t(conditionLabel(condition)),
           selected: e.id === selectedEdgeId,
         };
       }),
-    [edges, nodes, selectedEdgeId, t, nomes],
+    [edges, nodes, selectedEdgeId, t, names],
   );
 
-  // Quais saídas do nó selecionado já têm aresta. Quem sabe isso é o canvas —
-  // o formulário não vê o grafo, e sem esse dado ele trocaria o modo do nó …
-  const ramosLigadosDoSelecionado = useMemo(() => {
+  // Which outputs of the selected node already have an edge. The canvas knows;
+  // the form cannot see the graph, and without this data it would change the node mode …
+  const selectedNodeConnectedBranches = useMemo(() => {
     if (!selectedNode) return [];
     const source = toFlowNode(selectedNode);
     return edges
@@ -207,8 +207,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const onConnect = useCallback(
     (connection: Connection) => {
-      // A bolinha de onde o usuário arrastou É a saída escolhida: o React Flow
-      // devolve o id do ramo em `sourceHandle`.
+  // The handle the user dragged from IS the selected output: React Flow
+  // returns the branch ID in `sourceHandle`.
       const source = nodes.find((n) => n.id === connection.source);
       const fromBranch =
         source && connection.sourceHandle
@@ -227,8 +227,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
     [setEdges, nodes],
   );
 
-  // O nó de ação nasce com o padrão do gatilho do fluxo. O callback depende só
-  // do `kind` (string), não do objeto `trigger_config`, que é novo a cada refetch.
+  // The action node starts with the flow trigger's default. The callback depends
+  // only on `kind` (string), not `trigger_config`, which is new on each refetch.
   const triggerKindRaw = flow?.trigger_config?.kind;
   const triggerKind = typeof triggerKindRaw === "string" ? triggerKindRaw : undefined;
 
@@ -287,11 +287,11 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         height: n.measured?.height ?? estimateNodeSize(toFlowNode(n)).height,
       });
     }
-    const laid = layoutFlowGraph(liveGraph, sizes, nomes);
-    const pos = new Map(laid.nodes.map((n) => [n.id, n.position]));
+    const laid = layoutFlowGraph(liveGraph, sizes, names);
+    const position = new Map(laid.nodes.map((n) => [n.id, n.position]));
     setNodes((nds) =>
       nds.map((n) => {
-        const p = pos.get(n.id);
+        const p = position.get(n.id);
         return p ? { ...n, position: p } : n;
       }),
     );
@@ -364,8 +364,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
             onPaneClick={onPaneClick}
             defaultEdgeOptions={{ type: "smoothstep" }}
             connectionLineType={ConnectionLineType.SmoothStep}
-            // Enquadrar só o que já existia ao abrir. Num fluxo vazio o XYFlow
-            // guarda o enquadramento para quando o PRIMEIRO nó for medido — e …
+  // Fit only what existed on open. In an empty flow, XYFlow
+  // saves the viewport until the FIRST node is measured — and …
             fitView={initial.nodes.length > 0}
           >
             <Background />
@@ -416,7 +416,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
                 node={selectedNode}
                 onChange={(patch) => updateNodeData(selectedNode.id, patch)}
                 onDelete={() => deleteNode(selectedNode.id)}
-                ramosLigados={ramosLigadosDoSelecionado}
+                ramosLigados={selectedNodeConnectedBranches}
                 surface={surface}
                 flowId={flowId}
                 settings={settings}

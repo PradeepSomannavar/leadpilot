@@ -21,16 +21,16 @@ export interface NodeVisual {
   defaultConfig: () => FlowNode["config"];
 }
 
-type RegraDeCondicao = Extract<FlowNode, { type: "condition" }>["config"]["checks"][number];
+type ConditionRule = Extract<FlowNode, { type: "condition" }>["config"]["checks"][number];
 
-/** A regra com que o nó de condição nasce, e a que o "+ Condição" acrescenta. */
-export function regraEmBranco(): RegraDeCondicao {
+/** The rule a condition node starts with and the one added by "+ Condition." */
+export function regraEmBranco(): ConditionRule {
   return { field: "lead_stage", op: "eq", value: "" };
 }
 
 /**
- * Nó de mensagem novo: IA, salvo o gatilho de retorno — ali o padrão é texto
- * fixo, porque a saudação de quem voltou não pede o LLM (e duas vozes …
+ * New message node: AI, except for the return trigger — its default is fixed
+ * text because greeting a returning customer does not need an LLM (and two voices …
  */
 export function configPadraoDaAcao(triggerKind?: string): FlowNode["config"] {
   if (triggerKind === "inbound_after_silence") {
@@ -75,8 +75,8 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     borderClassName: "border-l-accent-700",
     defaultLabel: "Classify reply",
     defaultConfig: () => ({
-      // Em português, e dizendo o CRITÉRIO: estes nomes são a definição inteira
-      // que o modelo recebe para classificar a resposta (`followup-flow-classify`) …
+// In Portuguese and describing the CRITERION: these names are the full definition
+// the model receives to classify the reply (`followup-flow-classify`) …
       classes: ["Interested", "Not interested"],
       grace_timeout_ms: 900_000,
       target: "last_reply",
@@ -144,8 +144,8 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
       prioridade: "medium",
     }),
   },
-  // #2065 — os dois tipos de ação que a issue pede e que NÃO falam com o
-  // cliente: mover o card no funil e gravar tag.
+// #2065 — the two action types requested by the issue that do NOT communicate
+// with the customer: move the card in the pipeline and save a tag.
   move_lead: {
     type: "move_lead",
     paletteLabel: "Move lead in the pipeline",
@@ -175,13 +175,13 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
   },
 };
 
-/** A paleta do editor de follow-up: só o que o motor do RELÓGIO executa. */
-export const NODE_VISUAL_LIST = NOS_DA_SUPERFICIE.followup.map((tipo) => NODE_VISUALS[tipo]);
+/** The follow-up editor palette: only nodes executed by the CLOCK engine. */
+export const NODE_VISUAL_LIST = NOS_DA_SUPERFICIE.followup.map((type) => NODE_VISUALS[type]);
 
 type ConfigOf<T extends NodeType> = Extract<FlowNode, { type: T }>["config"];
 
-/** "15 min", com espaço — o mesmo formato do card de espera, que dizia "5 min" enquanto este dizia "15min". */
-function minutos(ms: number): string {
+/** "15 min," with a space — matching the wait card, which showed "5 min" while this showed "15min." */
+function minutes(ms: number): string {
   return `${Math.round(ms / 60_000)} min`;
 }
 
@@ -189,40 +189,40 @@ function minutos(ms: number): string {
 export function describeNodeConfig(
   type: NodeType,
   config: FlowNode["config"],
-  // `t` OBRIGATÓRIO. Era opcional com padrão identidade, e foi assim que dois
-  // cards que chegaram por outra branch (repetir e casar resposta) ficaram sem …
-  t: (texto: string) => string,
+// `t` is REQUIRED. It used to be optional with an identity default, which left
+// two cards from another branch (repeat and match reply) without …
+  t: (text: string) => string,
 ): string {
   switch (type) {
     case "trigger":
       return t("Flow start");
     case "wait": {
       const c = config as ConfigOf<"wait">;
-      // O horário da espera aparece no card: sem isto, "1440 min" prometia o
-      // toque à mesma hora do dia seguinte, e o motor o segura até a próxima abertura.
+// Show the wait schedule on the card: without this, "1440 min" promised a
+// message at the same time the next day, but the engine holds it until the next opening.
       return c.mode === "fixed"
         ? c.ate_o_horario
-          ? `${minutos(c.duration_ms)} · ${t("business hours only")}`
-          : minutos(c.duration_ms)
-        : `${Math.round(c.min_ms / 60_000)}–${minutos(c.max_ms)} ${t("(adaptive)")}`;
+          ? `${minutes(c.duration_ms)} · ${t("business hours only")}`
+          : minutes(c.duration_ms)
+        : `${Math.round(c.min_ms / 60_000)}–${minutes(c.max_ms)} ${t("(adaptive)")}`;
     }
     case "condition": {
       const c = config as ConfigOf<"condition">;
-      // No modo uma-saída-por-regra o combinador NÃO é consultado (a regra não
-      // vota, ela roteia).
+// In one-output-per-rule mode, the combinator is NOT consulted (the rule does
+// not vote; it routes).
       if (c.branching === "per_check")
         return `${c.checks.length} ${c.checks.length === 1 ? t("rule · one output per rule") : t("rules · one output per rule")}`;
       return `${c.checks.length} ${c.checks.length === 1 ? t("condition") : t("conditions")} · ${c.combinator === "and" ? t("AND") : t("OR")}`;
     }
-    // "grace" é o nome do CAMPO, não palavra nenhuma para quem tem uma loja — e o
-    // formulário do mesmo nó já perguntava "Esperar a resposta por (minutos)". …
+// "grace" is the FIELD name, not a word meaningful to a store owner — and the
+// same node's form already asked "Wait for a reply (minutes)." …
     case "ai_classify": {
       const c = config as ConfigOf<"ai_classify">;
-      return `${c.classes.length} ${c.classes.length === 1 ? t("class · wait") : t("classes · wait")} ${minutos(c.grace_timeout_ms)}`;
+      return `${c.classes.length} ${c.classes.length === 1 ? t("class · wait") : t("classes · wait")} ${minutes(c.grace_timeout_ms)}`;
     }
     case "match_reply": {
       const c = config as ConfigOf<"match_reply">;
-      return `${c.branches.length} ${c.branches.length === 1 ? t("rule · wait") : t("rules · wait")} ${minutos(c.grace_timeout_ms)}${
+      return `${c.branches.length} ${c.branches.length === 1 ? t("rule · wait") : t("rules · wait")} ${minutes(c.grace_timeout_ms)}${
         c.save_to
           ? ` · ${t("saves reply")}${c.if_exists === "skip" ? ` · ${t("skips if it already exists")}` : c.if_exists === "confirm" ? ` · ${t("confirms if it already exists")}` : ""}`
           : ""
@@ -248,11 +248,11 @@ export function describeNodeConfig(
     }
     case "internal_task": {
       const c = config as ConfigOf<"internal_task">;
-      const prazo = c.vence_em_dias === 0 ? t("today") : `+${c.vence_em_dias}d`;
-      return `${c.titulo} · ${prazo} · ${t("no message to the client")}`;
+      const deadline = c.vence_em_dias === 0 ? t("today") : `+${c.vence_em_dias}d`;
+      return `${c.titulo} · ${deadline} · ${t("no message to the client")}`;
     }
-    // #2065 — o rótulo da etapa (nome de banco) não chega aqui: o card diz o
-    // QUE faz, e o formulário diz PARA ONDE, com o nome da etapa escolhida.
+// #2065 — the stage label (database name) does not belong here: the card says
+// WHAT it does, and the form says WHERE TO, using the selected stage name.
     case "move_lead": {
       const c = config as ConfigOf<"move_lead">;
       return c.stage_id ? t("moves the card to another stage of the pipeline") : t("no destination stage");

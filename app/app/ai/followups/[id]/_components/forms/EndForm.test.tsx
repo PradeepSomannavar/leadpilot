@@ -5,8 +5,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ACOES_AO_FINALIZAR, EndForm } from "./EndForm";
 
-// A lista de fluxos para encadear vem de um hook de rede; o teste isola o
-// formulário e fixa a lista (um ativo, um rascunho — só o ativo é oferecido).
+  // The list of flows to chain comes from a network hook; this test isolates the
+  // form and fixes the list (one active, one draft — only the active one is offered).
 vi.mock("@/hooks/followup/useFollowupFlows", () => ({
   useFollowupFlows: () => ({
     data: [
@@ -32,48 +32,48 @@ vi.mock("@/hooks/followup/useFollowupFlows", () => ({
 
 beforeAll(() => {
   // Radix Select usa pointer capture e scrollIntoView; o jsdom não implementa
-  // nenhum dos dois e o clique no gatilho morre antes de abrir a lista.
+    // neither is available, so clicking the trigger fails before opening the list.
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-const usuario = () => userEvent.setup({ delay: null });
+const makeUser = () => userEvent.setup({ delay: null });
 
-const TETO_MS = 30_000;
+const MAX_MS = 30_000;
 
-describe("EndForm — seletor de resultado", () => {
-  it("oferece Convertido/Esgotado/Personalizado e grava o wire da escolha", { timeout: TETO_MS }, async () => {
-    const gravados: Array<{ outcome: string }> = [];
-    const user = usuario();
+describe("EndForm — result selector", () => {
+  it("offers Converted/Exhausted/Custom and saves the wire value for the choice", { timeout: MAX_MS }, async () => {
+    const saved: Array<{ outcome: string }> = [];
+    const user = makeUser();
     render(
       <EndForm
         config={{ outcome: "exhausted" }}
-        onChange={(c) => gravados.push(c as { outcome: string })}
+        onChange={(c) => saved.push(c as { outcome: string })}
       />,
     );
 
     await user.click(screen.getByRole("combobox", { name: "Result" }));
 
-    const itens = await screen.findAllByRole("option");
-    expect(itens.map((i) => i.textContent)).toEqual(["Converted", "Exhausted", "Custom"]);
+    const items = await screen.findAllByRole("option");
+    expect(items.map((i) => i.textContent)).toEqual(["Converted", "Exhausted", "Custom"]);
 
     await user.click(screen.getByRole("option", { name: "Converted" }));
 
-    // O rótulo é português; o que desce para o grafo continua sendo o wire.
-    expect(gravados).toEqual([{ outcome: "converted" }]);
+    // The label is Portuguese; the value passed to the graph remains the wire value.
+    expect(saved).toEqual([{ outcome: "converted" }]);
   });
 });
 
-describe("EndForm — encadear o próximo fluxo de atendimento", () => {
-  it("oferece a ação, lista os fluxos ATIVOS e grava o id escolhido", { timeout: TETO_MS }, async () => {
-    const gravados: Array<Record<string, unknown>> = [];
-    const user = usuario();
+describe("EndForm — chaining the next service flow", () => {
+  it("offers the action, lists ACTIVE flows, and saves the chosen ID", { timeout: MAX_MS }, async () => {
+    const saved: Array<Record<string, unknown>> = [];
+    const user = makeUser();
     render(
       <EndForm
         config={{ outcome: "converted" }}
-        onChange={(c) => gravados.push(c as Record<string, unknown>)}
+        onChange={(c) => saved.push(c as Record<string, unknown>)}
         surface="atendimento"
         flowId="flow-a"
       />,
@@ -86,33 +86,33 @@ describe("EndForm — encadear o próximo fluxo de atendimento", () => {
 
     await user.click(screen.getByRole("combobox", { name: "Next flow" }));
     const fluxos = await screen.findAllByRole("option");
-    // O rascunho não aparece (só fluxo ativo encadeia), nem o próprio roteiro
-    // (o motor ignoraria calado — prova prática do #1130, J5).
+    // The draft and the current service flow are omitted (only active flows chain;
+    // the engine would silently ignore chaining to itself — practical proof of #1130, J5).
     expect(fluxos.map((f) => f.textContent)).toEqual(["Choose a flow", "Financiamento"]);
 
     await user.click(screen.getByRole("option", { name: "Financiamento" }));
-    expect(gravados.at(-1)).toEqual({
+    expect(saved.at(-1)).toEqual({
       outcome: "converted",
       ao_finalizar: { tipo: "proximo_fluxo", fluxo: "flow-b" },
     });
   });
 });
 
-describe("EndForm por superfície (PR 3 do port do #1130)", () => {
-  it("no FOLLOW-UP não há 'Ao concluir' (não existe para o relógio)", () => {
+describe("EndForm by surface (PR 3 of the #1130 port)", () => {
+  it("a FOLLOW-UP has no 'On completion' (it does not exist for the clock)", () => {
     render(<EndForm config={{ outcome: "converted" }} onChange={() => {}} />);
     expect(screen.getByRole("combobox", { name: "Result" })).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "When it finishes, what to do" })).toBeNull();
   });
 
-  it("no ROTEIRO não há 'Resultado' — o desfecho é do motor", () => {
+  it("a SERVICE FLOW has no 'Result' — the engine determines the outcome", () => {
     render(<EndForm config={{ outcome: "converted" }} onChange={() => {}} surface="atendimento" />);
     expect(screen.queryByRole("combobox", { name: "Result" })).toBeNull();
     expect(screen.getByRole("combobox", { name: "When it finishes, what to do" })).toBeTruthy();
   });
 
-  it("não oferece encadear no próprio roteiro", { timeout: TETO_MS }, async () => {
-    const user = usuario();
+  it("does not offer chaining to the service flow itself", { timeout: MAX_MS }, async () => {
+    const user = makeUser();
     render(
       <EndForm
         config={{ outcome: "converted", ao_finalizar: { tipo: "proximo_fluxo", fluxo: "" } }}
@@ -127,9 +127,9 @@ describe("EndForm por superfície (PR 3 do port do #1130)", () => {
   });
 });
 
-describe("tradução das ações ao concluir", () => {
-  // Saem de um `.map()` — a varredura de texto do i18n não as vê.
-  it("toda ação tem rótulo em inglês sem mudar o valor persistido", () => {
+describe("translation of the completion actions", () => {
+    // They come from a `.map()` — the i18n text scan does not see them.
+  it("every action has an English label without changing the saved value", () => {
     expect(ACOES_AO_FINALIZAR).toEqual([
       { valor: "nada", rotulo: "Nothing (just ends)" },
       { valor: "ia", rotulo: "Return to AI" },

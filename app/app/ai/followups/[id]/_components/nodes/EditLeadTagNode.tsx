@@ -8,8 +8,8 @@ import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
 
 /**
- * O nó `edit_lead_tag` no canvas (#2065) — "editar lead (tag)", a fatia de
- * edição que entra neste PR.
+ * The `edit_lead_tag` node on the canvas (#2065) — "edit lead (tag)," the
+ * editing capability added in this PR.
  */
 export function EditLeadTagNode({ id, data, selected }: NodeProps<RFNode>) {
   const t = useT();

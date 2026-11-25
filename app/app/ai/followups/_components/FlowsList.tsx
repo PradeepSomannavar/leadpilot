@@ -23,7 +23,7 @@ import { RenameFollowupFlowButton } from "./RenameFollowupFlowButton";
 interface Props {
   initialData: FollowupFlowPointerRow[];
   canWrite: boolean;
-  /** Recorte por superfície. Ausente = todos (comportamento atual). */
+/** Filter by surface. Omitted = all (current behavior). */
   surface?: FollowupFlowSurface;
 }
 
@@ -35,8 +35,8 @@ function formatUpdatedAt(iso: string, idioma: string): string {
   });
 }
 
-/** A política de handoff em palavra de gente, para o cartão da lista (#3104). */
-const HANDOFF_EM_PALAVRA: Record<string, string> = {
+/** The handoff policy in plain language for the list card (#3104). */
+const HANDOFF_IN_PLAIN_LANGUAGE: Record<string, string> = {
   pause: "Pause",
   cancel: "Cancel",
   allow: "Allow",
@@ -47,19 +47,19 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
   const t = useT();
   const { data } = useFollowupFlows({ initialData, ...(surface ? { surface } : {}) });
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [modelosOpen, setModelosOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const deAtendimento = surface === "atendimento";
+  const fromServiceFlow = surface === "atendimento";
 
   const flows = data ?? [];
-  // Cada superfície tem a SUA rota de editor: abrir um fluxo de atendimento não
-  // pode jogar o usuário na lista de Follow-ups.
-  const baseHref = deAtendimento ? "/app/ai/atendimento" : "/app/ai/followups";
+// Each surface has its OWN editor route: opening a service flow must not
+// send the user to the Follow-ups list.
+  const baseHref = fromServiceFlow ? "/app/ai/atendimento" : "/app/ai/followups";
 
-  // ⚠️ "Começar de um modelo" vem ANTES de "Novo fluxo", e na tela vazia é o
-  // botão cheio.
-  const modelosButton = (
-    <Button onClick={() => setModelosOpen(true)} className="w-full sm:w-auto">
+// ⚠️ "Start from a template" comes BEFORE "New flow" and is the primary
+// button on the empty state.
+  const templatesButton = (
+    <Button onClick={() => setTemplatesOpen(true)} className="w-full sm:w-auto">
       <Sparkle size={14} aria-hidden className="mr-2" /> {t("Start from a template")}
     </Button>
   );
@@ -67,16 +67,16 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
   const newFlowButton = (
     <Button
       onClick={() => setDialogOpen(true)}
-      variant={deAtendimento ? "default" : "outline"}
+      variant={fromServiceFlow ? "default" : "outline"}
       className="w-full sm:w-auto"
     >
       <Plus size={14} aria-hidden className="mr-2" />
-      {deAtendimento ? t("New support flow") : t("New flow")}
+      {fromServiceFlow ? t("New support flow") : t("New flow")}
     </Button>
   );
 
-  // Importar fica ao lado de "Novo fluxo", sempre como botão secundário: é o
-  // caminho de quem JÁ tem um fluxo pronto (exportado aqui ou em outra conta).
+// Import sits beside "New flow," always as a secondary button: it is for someone
+// who ALREADY has a flow ready (exported here or from another account).
   const importButton = (
     <Button
       onClick={() => setImportOpen(true)}
@@ -92,10 +92,10 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
     <>
       <NewFlowDialog open={dialogOpen} onOpenChange={setDialogOpen} surface={surface} />
       <ImportFlowDialog open={importOpen} onOpenChange={setImportOpen} baseHref={baseHref} />
-      {!deAtendimento && (
+      {!fromServiceFlow && (
         <ModelosDialog
-          open={modelosOpen}
-          onOpenChange={setModelosOpen}
+          open={templatesOpen}
+          onOpenChange={setTemplatesOpen}
           nomesExistentes={flows.map((f) => f.name)}
         />
       )}
@@ -108,10 +108,10 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
         <Card className="flex flex-col items-center gap-3 p-10 text-center">
           <FlowArrow size={36} aria-hidden className="text-text-muted" />
           <h2 className="font-medium">
-            {deAtendimento ? t("No support flows yet") : t("No follow-up flow yet")}
+            {fromServiceFlow ? t("No support flows yet") : t("No follow-up flow yet")}
           </h2>
           <p className="max-w-sm text-sm text-text-muted">
-            {deAtendimento
+            {fromServiceFlow
               ? t(
                   "Support flows register the questions the AI asks during the conversation and what happens when it finishes — the data is stored per client.",
                 )
@@ -121,7 +121,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
           </p>
           {canWrite && (
             <div className="mt-1 flex flex-col items-center gap-2 sm:flex-row">
-              {!deAtendimento && modelosButton}
+              {!fromServiceFlow && templatesButton}
               {newFlowButton}
               {importButton}
             </div>
@@ -132,13 +132,13 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
     );
   }
 
-  // Os diálogos ficam no MESMO lugar da árvore nos dois ramos — segundo filho do fragmento.
+// Keep the dialogs in the SAME place in both branches of the tree — the fragment's second child.
   return (
     <>
     <div className="flex flex-col gap-4">
       {canWrite && (
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          {!deAtendimento && modelosButton}
+          {!fromServiceFlow && templatesButton}
           {newFlowButton}
           {importButton}
         </div>
@@ -163,7 +163,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
                   <div>
                     <dt className="text-text-muted">{t("Handoff")}</dt>
                     <dd className="font-mono">
-                      {t(HANDOFF_EM_PALAVRA[flow.handoff_policy] ?? flow.handoff_policy)}
+                      {t(HANDOFF_IN_PLAIN_LANGUAGE[flow.handoff_policy] ?? flow.handoff_policy)}
                     </dd>
                   </div>
                 </dl>

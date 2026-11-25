@@ -3,46 +3,46 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ActionForm } from "./ActionForm";
 
-type Consulta<T> = { data?: T; isLoading: boolean; isError: boolean; isSuccess: boolean };
-const pronta = <T,>(data: T): Consulta<T> => ({ data, isLoading: false, isError: false, isSuccess: true });
+type Query<T> = { data?: T; isLoading: boolean; isError: boolean; isSuccess: boolean };
+const ready = <T,>(data: T): Query<T> => ({ data, isLoading: false, isError: false, isSuccess: true });
 
-const DA_CONTA = "22222222-2222-4222-8222-222222222222";
+const ACCOUNT = "22222222-2222-4222-8222-222222222222";
 const DE_FORA = "33333333-3333-4333-8333-333333333333";
-const AVISO = "The template that was here isn't available in this account. Choose a template for this step.";
+const WARNING = "The template that was here isn't available in this account. Choose a template for this step.";
 
-let textos: Consulta<{ id: string; title: string }[]> = pronta([{ id: DA_CONTA, title: "Boas-vindas" }]);
-let aprovados: Consulta<{ id: string; name: string; language: string; texto: string }[]> = pronta([]);
+let approvedTexts: Query<{ id: string; title: string }[]> = ready([{ id: ACCOUNT, title: "Boas-vindas" }]);
+let approved: Query<{ id: string; name: string; language: string; texto: string }[]> = ready([]);
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+  // Without a group (#3245): the toolbar and slash menu are the pre-group versions.
   useGruposDeRespostas: () => ({ data: [] }),
-  useMessageTemplates: () => textos }));
-vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({ useModelosAprovadosDoFluxo: () => aprovados }));
+  useMessageTemplates: () => approvedTexts }));
+vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({ useModelosAprovadosDoFluxo: () => approved }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 const renderizar = (templateId: string) =>
   render(<ActionForm config={{ mode: "template", template_id: templateId }} onChange={() => {}} />);
 
-describe("ActionForm — modelo que não existe nesta conta", () => {
-  it("mostra o placeholder e o aviso no lugar do seletor em branco", () => {
-    textos = pronta([{ id: DA_CONTA, title: "Boas-vindas" }]);
-    aprovados = pronta([]);
+describe("ActionForm — template that does not exist in this account", () => {
+  it("shows the placeholder and the warning instead of a blank selector", () => {
+    approvedTexts = ready([{ id: ACCOUNT, title: "Boas-vindas" }]);
+    approved = ready([]);
     renderizar(DE_FORA);
-    expect(screen.getByRole("alert").textContent).toBe(AVISO);
+    expect(screen.getByRole("alert").textContent).toBe(WARNING);
     expect(screen.getByRole("combobox", { name: "Message template" }).textContent).toBe("Choose a template");
   });
 
-  it("modelo da conta: sem aviso, com o nome no seletor", () => {
-    textos = pronta([{ id: DA_CONTA, title: "Boas-vindas" }]);
-    aprovados = pronta([]);
-    renderizar(DA_CONTA);
+  it("template from this account: no warning, and the name in the selector", () => {
+    approvedTexts = ready([{ id: ACCOUNT, title: "Boas-vindas" }]);
+    approved = ready([]);
+    renderizar(ACCOUNT);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("combobox", { name: "Message template" }).textContent).toBe("Boas-vindas");
   });
 
-  it("lista que falhou não prova ausência: não avisa", () => {
-    textos = { data: undefined, isLoading: false, isError: true, isSuccess: false };
-    aprovados = pronta([{ id: DA_CONTA, name: "ola", language: "pt_BR", texto: "Olá" }]);
+  it("a failed list does not prove absence: no warning", () => {
+    approvedTexts = { data: undefined, isLoading: false, isError: true, isSuccess: false };
+    approved = ready([{ id: ACCOUNT, name: "ola", language: "pt_BR", texto: "Olá" }]);
     renderizar(DE_FORA);
-    expect(screen.queryByText(AVISO)).toBeNull();
+    expect(screen.queryByText(WARNING)).toBeNull();
   });
 });

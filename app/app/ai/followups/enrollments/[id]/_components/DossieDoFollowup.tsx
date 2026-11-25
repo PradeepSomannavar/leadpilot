@@ -52,42 +52,42 @@ interface Props {
 }
 
 const PAUSAVEL = new Set(["active", "waiting_reply"]);
-// Pausado por uma pessoa também se cancela — sem ter de retomar antes só para
+// Pausing by a person also cancels it — no need to resume first just to
 // encerrar.
 
-function absoluta(iso: string | null, locale: Locale): string {
+function absolute(iso: string | null, locale: Locale): string {
   if (!iso) return "—";
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "—" : format(d, "dd/MM/yyyy HH:mm", { locale: locale });
 }
 
-function relativa(iso: string | null, locale: Locale): string | null {
+function relative(iso: string | null, locale: Locale): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
   return formatDistanceToNowStrict(d, { addSuffix: true, locale: locale });
 }
 
-/** O valor que o `<input type="datetime-local">` entende, no fuso de quem olha. */
-function paraCampoLocal(d: Date): string {
+/** The value understood by `<input type="datetime-local>`, in the viewer's time zone. */
+function toLocalField(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+function Field({ rotulo: label, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] uppercase tracking-wide text-text-muted">{rotulo}</span>
+      <span className="text-[11px] uppercase tracking-wide text-text-muted">{label}</span>
       <span className="text-sm text-text">{children}</span>
     </div>
   );
 }
 
-/** A linha do tempo do FLUXO — irmã da timeline do negócio, não a mesma. */
-function LinhaDoTempo({
-  eventos,
-  nos,
-  autores,
+/** The FLOW timeline — related to, but distinct from, the deal timeline. */
+function Timeline({
+  eventos: events,
+  nos: nodes,
+  autores: authors,
   truncado,
 }: {
   eventos: EventoDeEnrollment[];
@@ -96,13 +96,13 @@ function LinhaDoTempo({
   truncado: boolean;
 }) {
   const t = useT();
-  // No TOPO do componente, nunca dentro do `map`: hook em laço quebra a regra
-  // das Hooks do React, e o codemod que os inseriu não conhece essa fronteira.
+  // At the component TOP, never inside `map`: a hook in a loop violates React's
+  // Rules of Hooks, and the codemod that inserted them does not know this boundary.
   const tagDoIdioma = useTagDeIdioma();
   const localeDaData = useLocaleDeData();
-  const porId = useMemo(() => Object.fromEntries(nos.map((n) => [n.id, n])), [nos]);
+  const byId = useMemo(() => Object.fromEntries(nodes.map((n) => [n.id, n])), [nodes]);
 
-  if (eventos.length === 0) {
+  if (events.length === 0) {
     return (
       <p className="py-4 text-sm text-text-muted" data-testid="dossie-timeline-vazia">
         {t("This follow-up hasn't taken any steps yet.")}
@@ -118,27 +118,27 @@ function LinhaDoTempo({
         </p>
       )}
       <ul className="border-l border-border pl-3" data-testid="dossie-timeline">
-        {eventos.map((evento) => {
-          const lido = descreveEvento(evento, porId, tagDoIdioma);
-          const autorId = (evento.payload as { actor_user_id?: unknown } | null)?.actor_user_id;
-          const nome = typeof autorId === "string" ? autores[autorId] : undefined;
+        {events.map((event) => {
+          const read = descreveEvento(event, byId, tagDoIdioma);
+          const authorId = (event.payload as { actor_user_id?: unknown } | null)?.actor_user_id;
+          const name = typeof authorId === "string" ? authors[authorId] : undefined;
           return (
-            <li key={evento.id} className="flex gap-2 py-2" data-testid="dossie-evento">
+            <li key={event.id} className="flex gap-2 py-2" data-testid="dossie-evento">
               <span
                 aria-hidden
                 className={cn(
                   "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                  lido.autor === "pessoa" && "bg-text",
-                  lido.autor === "motor" && "border border-text bg-transparent",
-                  lido.autor === "cliente" && "border border-dashed border-text-muted bg-transparent",
+                  read.autor === "pessoa" && "bg-text",
+                  read.autor === "motor" && "border border-text bg-transparent",
+                  read.autor === "cliente" && "border border-dashed border-text-muted bg-transparent",
                 )}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm text-text">{t(lido.titulo)}</p>
-                {lido.detalhe && <p className="mt-0.5 text-xs text-text-muted">{t(lido.detalhe)}</p>}
+                <p className="text-sm text-text">{t(read.titulo)}</p>
+                {read.detalhe && <p className="mt-0.5 text-xs text-text-muted">{t(read.detalhe)}</p>}
                 <p className="mt-0.5 text-[11px] text-text-muted">
-                  {lido.onde}
-                  {nome ? ` · ${nome}` : ""} · {absoluta(evento.created_at, localeDaData)}
+                  {read.onde}
+                  {name ? ` · ${name}` : ""} · {absolute(event.created_at, localeDaData)}
                 </p>
               </div>
             </li>
@@ -154,18 +154,18 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
   const t = useT();
   const { data, isLoading, isError } = useFollowupEnrollment(id);
   const intervir = useIntervirNoFollowup();
-  const cancelar = useCancelFollowupEnrollment();
+  const cancel = useCancelFollowupEnrollment();
   const [adiando, setAdiando] = useState(false);
-  const [quando, setQuando] = useState("");
+  const [when, setWhen] = useState("");
   const [pulando, setPulando] = useState(false);
-  const [cancelando, setCancelando] = useState(false);
+  const [canceling, setCanceling] = useState(false);
 
 
   if (isLoading) {
     return <p className="p-6 text-sm text-text-muted">{t("Loading the follow-up…")}</p>;
   }
-  // Erro NÃO vira "não existe": um follow-up que falhou ao carregar e um que
-  // sumiu pedem ações opostas de quem está olhando.
+  // An error does NOT mean "does not exist": a follow-up that failed to load and
+  // one that disappeared call for opposite actions from the viewer.
   if (isError || !data) {
     return (
       <div className="p-6">
@@ -179,15 +179,15 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
     );
   }
 
-  // Quem decide se o motor está ocupado é o SERVIDOR (o relógio que vale é o do
-  // banco); a tela só mostra o que veio na resposta.
-  const motorOcupado = data.motor_ocupado;
-  const podePausar = canWrite && PAUSAVEL.has(data.status);
-  const podeRetomar = canWrite && data.status === "paused_manual";
-  const podeMexerNoRelogio = canWrite && PAUSAVEL.has(data.status);
-  const podeCancelar = canWrite && statusCancelavel(data.status);
+  // The SERVER decides whether the engine is busy (the database clock is
+  // authoritative); the UI only displays the response.
+  const engineBusy = data.motor_ocupado;
+  const canPause = canWrite && PAUSAVEL.has(data.status);
+  const canResume = canWrite && data.status === "paused_manual";
+  const canChangeClock = canWrite && PAUSAVEL.has(data.status);
+  const canCancel = canWrite && statusCancelavel(data.status);
 
-  const pular = (edgeId?: string) => {
+  const skip = (edgeId?: string) => {
     intervir.mutate({ id, acao: "skip", body: edgeId ? { edge_id: edgeId } : {} });
     setPulando(false);
   };
@@ -208,10 +208,10 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           </Badge>
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Campo rotulo={t("Flow")}>{data.flow.name ?? t("Flow removed")}</Campo>
-          <Campo rotulo={t("Agent")}>{data.agent_name ?? t("No agent pinned")}</Campo>
-          <Campo rotulo={t("Started")}>{absoluta(data.started_at, localeDaData)}</Campo>
-          <Campo rotulo={t("Steps run")}>{data.steps_taken}</Campo>
+          <Field rotulo={t("Flow")}>{data.flow.name ?? t("Flow removed")}</Field>
+          <Field rotulo={t("Agent")}>{data.agent_name ?? t("No agent pinned")}</Field>
+          <Field rotulo={t("Started")}>{absolute(data.started_at, localeDaData)}</Field>
+          <Field rotulo={t("Steps run")}>{data.steps_taken}</Field>
         </div>
       </header>
 
@@ -227,8 +227,8 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
                 </span>
               </>
             ) : (
-              // O passo saiu do grafo pinado: dizer o id EXPLICITAMENTE é o que
-              // permite alguém investigar; esconder deixaria a tela muda.
+  // The step is no longer in the pinned graph: showing its ID EXPLICITLY
+  // enables investigation; hiding it would leave the UI silent.
               <span className="text-text-muted">
                 {t("step")} {data.current_node_id} — {t("no longer exists in the published version of this flow")}
               </span>
@@ -237,11 +237,11 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           <p className="flex items-center gap-1.5 text-sm text-text-muted" data-testid="dossie-proximo-passo">
             <Clock size={14} aria-hidden />
             {data.next_eval_at
-              ? `${t("Resumes")} ${relativa(data.next_eval_at, localeDaData)} (${absoluta(data.next_eval_at, localeDaData)})`
+              ? `${t("Resumes")} ${relative(data.next_eval_at, localeDaData)} (${absolute(data.next_eval_at, localeDaData)})`
               : data.status === "paused_manual"
                 ? t("Stopped until someone resumes it")
                 : data.completed_at
-                  ? `${t("Ended on")} ${absoluta(data.completed_at, localeDaData)}`
+                  ? `${t("Ended on")} ${absolute(data.completed_at, localeDaData)}`
                   : t("No next step scheduled")}
           </p>
           {data.outcome && (
@@ -263,7 +263,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               {data.attempts} {t("of")} {data.max_attempts})
             </p>
           )}
-          {motorOcupado && (
+          {engineBusy && (
             <p className="text-xs text-text-muted" data-testid="dossie-motor-ocupado">
               {t(
                 "The automation is running this follow-up right now — the actions below may be refused for a few moments.",
@@ -275,7 +275,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
 
       {canWrite && (
         <section className="flex flex-wrap gap-2" data-testid="dossie-acoes">
-          {podePausar && (
+          {canPause && (
             <Button
               variant="outline"
               size="sm"
@@ -286,7 +286,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               <Pause size={14} aria-hidden className="mr-1" /> {t("Pause")}
             </Button>
           )}
-          {podeRetomar && (
+          {canResume && (
             <Button
               variant="outline"
               size="sm"
@@ -297,7 +297,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               <Play size={14} aria-hidden className="mr-1" /> {t("Resume")}
             </Button>
           )}
-          {podeMexerNoRelogio && (
+          {canChangeClock && (
             <Button
               variant="outline"
               size="sm"
@@ -305,9 +305,9 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               disabled={intervir.isPending}
               onClick={() => {
                 const base = data.next_eval_at ? new Date(data.next_eval_at) : new Date();
-                const alvo = base.getTime() > Date.now() ? base : new Date();
-                alvo.setDate(alvo.getDate() + 1);
-                setQuando(paraCampoLocal(alvo));
+                const target = base.getTime() > Date.now() ? base : new Date();
+                target.setDate(target.getDate() + 1);
+                setWhen(toLocalField(target));
                 setAdiando(true);
               }}
             >
@@ -329,13 +329,13 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
             o código ignora. Só que ali ela mentia sobre o RESULTADO, e aqui
             mentiria sobre a POSSIBILIDADE.
           */}
-          {podeMexerNoRelogio && data.saidas.length > 0 && (
+          {canChangeClock && data.saidas.length > 0 && (
             <Button
               variant="outline"
               size="sm"
               data-testid="dossie-pular"
               disabled={intervir.isPending}
-              onClick={() => (data.saidas.length === 1 ? pular() : setPulando(true))}
+              onClick={() => (data.saidas.length === 1 ? skip() : setPulando(true))}
             >
               <SkipForward size={14} aria-hidden className="mr-1" /> {t("Skip this step")}
             </Button>
@@ -345,13 +345,13 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
             decidir o que fazer com este follow-up não deve ter de voltar uma tela
             para escolher a única saída definitiva. É a mesma rota que a fila usa.
           */}
-          {podeCancelar && (
+          {canCancel && (
             <Button
               variant="ghost"
               size="sm"
               data-testid="dossie-cancelar"
-              disabled={cancelar.isPending}
-              onClick={() => setCancelando(true)}
+              disabled={cancel.isPending}
+              onClick={() => setCanceling(true)}
             >
               <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancel follow-up")}
             </Button>
@@ -362,12 +362,12 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
       <PlanoDeTempoBloco
         plano={data.plano_de_tempo}
         nos={data.nos}
-        decididoRelativo={relativa(data.plano_de_tempo?.decidido_em ?? null, localeDaData)}
+        decididoRelativo={relative(data.plano_de_tempo?.decidido_em ?? null, localeDaData)}
       />
 
       <section className="rounded-md border border-border p-4">
         <h2 className="mb-1 text-sm font-medium">{t("What already happened")}</h2>
-        <LinhaDoTempo
+        <Timeline
           eventos={data.eventos}
           nos={data.nos}
           autores={data.autores}
@@ -388,8 +388,8 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
             <Input
               id="adiar-quando"
               type="datetime-local"
-              value={quando}
-              onChange={(e) => setQuando(e.target.value)}
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
               data-testid="dossie-adiar-quando"
             />
           </div>
@@ -399,9 +399,9 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
             </Button>
             <Button
               data-testid="dossie-adiar-confirmar"
-              disabled={!quando || intervir.isPending}
+              disabled={!when || intervir.isPending}
               onClick={() => {
-                const d = new Date(quando);
+                const d = new Date(when);
                 if (Number.isNaN(d.getTime())) return;
                 intervir.mutate({ id, acao: "snooze", body: { next_eval_at: d.toISOString() } });
                 setAdiando(false);
@@ -413,7 +413,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={cancelando} onOpenChange={setCancelando}>
+      <AlertDialog open={canceling} onOpenChange={setCanceling}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Cancel this follow-up?")}</AlertDialogTitle>
@@ -427,8 +427,8 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
               className={buttonVariants({ variant: "destructive" })}
               data-testid="dossie-cancelar-confirmar"
               onClick={() => {
-                cancelar.mutate(id);
-                setCancelando(false);
+                cancel.mutate(id);
+                setCanceling(false);
               }}
             >
               {t("Cancel follow-up")}
@@ -455,7 +455,7 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
                   className="w-full justify-start"
                   data-testid="dossie-pular-opcao"
                   disabled={intervir.isPending}
-                  onClick={() => pular(s.edge_id)}
+                  onClick={() => skip(s.edge_id)}
                 >
                   <span className="truncate">
                     {s.target_rotulo} <span className="text-text-muted">— {s.quando}</span>

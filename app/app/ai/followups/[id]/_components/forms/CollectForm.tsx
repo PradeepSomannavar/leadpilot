@@ -24,8 +24,8 @@ import { useT } from "@/hooks/i18n/useT";
 import type { ConfigOf } from "./shared";
 
 /**
- * Pergunta de um fluxo de ATENDIMENTO (nó `collect`). O nó não envia nada: ele
- * declara o CAMPO que precisa ser preenchido.
+ * A question in a SERVICE flow (`collect` node). The node sends nothing: it
+ * declares the FIELD that needs to be filled in.
  */
 export function CollectForm({
   config,
@@ -39,10 +39,10 @@ export function CollectForm({
   const [key, setKey] = useState(config.key);
   const [type, setType] = useState<ContactFlowFieldType>(config.type);
   const [required, setRequired] = useState(config.required);
-  const [permiteCorrecao, setPermiteCorrecao] = useState(config.permite_correcao);
+  const [allowCorrection, setAllowCorrection] = useState(config.permite_correcao);
   const [question, setQuestion] = useState(config.question ?? "");
   const [options, setOptions] = useState((config.options ?? []).join(", "));
-  // Ausência da chave = `contato`, o default de todo grafo que já existe.
+// Missing key = `contato`, the default for every existing graph.
   const [destino, setDestino] = useState<DestinoDaResposta>(config.destino ?? "contato");
   const [error, setError] = useState<string | null>(null);
 
@@ -56,7 +56,7 @@ export function CollectForm({
     options: string;
     destino: DestinoDaResposta;
   }) => {
-    const listaDeOpcoes = next.options
+    const optionList = next.options
       .split(",")
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
@@ -67,9 +67,9 @@ export function CollectForm({
       required: next.required,
       permite_correcao: next.permiteCorrecao,
       ...(next.question.trim() ? { question: next.question } : {}),
-      ...(next.type === "select" ? { options: listaDeOpcoes } : {}),
-      // `contato` é a AUSÊNCIA da chave: gravar o default em cima do nó
-      // reescreveria o JSON de toda pergunta existente na primeira edição (#3363).
+      ...(next.type === "select" ? { options: optionList } : {}),
+// `contato` is represented by an ABSENT key: saving the default onto the node
+// would rewrite the JSON for every existing question on its first edit (#3363).
       ...(next.destino === "negocio" ? { destino: next.destino } : {}),
     };
     const parsed = collectConfigSchema.safeParse(candidate);
@@ -86,7 +86,7 @@ export function CollectForm({
     key,
     type,
     required,
-    permiteCorrecao,
+    permiteCorrecao: allowCorrection,
     question,
     options,
     destino,
@@ -164,9 +164,9 @@ export function CollectForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(TIPOS_DE_CAMPO).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {opcoes(TIPOS_DE_CAMPO).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -208,9 +208,9 @@ export function CollectForm({
         </div>
         <Switch
           id="collect-correcao"
-          checked={permiteCorrecao}
+          checked={allowCorrection}
           onCheckedChange={(v) => {
-            setPermiteCorrecao(v);
+            setAllowCorrection(v);
             commit({ ...state, permiteCorrecao: v });
           }}
         />

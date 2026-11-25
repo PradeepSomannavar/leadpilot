@@ -16,34 +16,34 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
 import { TriggerConfigControl } from "./TriggerConfigControl";
 
-function cliente() {
+function customer() {
   return new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
   });
 }
 
-/** Identificadores SINTÉTICOS — fixture nunca copia id do banco. */
-const FLUXO = "66666666-6666-4666-8666-666666666666";
-const TIPO_DE_COMPROMISSO = "77777777-7777-4777-8777-777777777777";
+/** SYNTHETIC identifiers — fixtures never copy IDs from the database. */
+const FLOW = "66666666-6666-4666-8666-666666666666";
+const APPOINTMENT_TYPE = "77777777-7777-4777-8777-777777777777";
 
-/** O gatilho como a tela antiga gravava: sem `cancel_on_reply`. */
-const FALTA_SEM_O_CAMPO = { kind: "appointment_no_show", params: {} };
+/** The trigger as the previous UI saved it: without `cancel_on_reply`. */
+const MISSING_FIELD_ABSENCE = { kind: "appointment_no_show", params: {} };
 
-function montar(triggerConfig: Record<string, unknown> = FALTA_SEM_O_CAMPO) {
+function renderForm(triggerConfig: Record<string, unknown> = MISSING_FIELD_ABSENCE) {
   return render(
-    <QueryClientProvider client={cliente()}>
-      <TriggerConfigControl flowId={FLUXO} triggerConfig={triggerConfig} />
+    <QueryClientProvider client={customer()}>
+      <TriggerConfigControl flowId={FLOW} triggerConfig={triggerConfig} />
     </QueryClientProvider>,
   );
 }
 
-async function abrirPainel(user: ReturnType<typeof userEvent.setup>) {
+async function openPanel(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByTestId("trigger-config-button"));
   return screen.getByTestId("trigger-config-panel");
 }
 
-/** O `trigger_config` que a tela enviou no PATCH. */
-function configEnviado(): Record<string, unknown> {
+/** The `trigger_config` sent by the UI in the PATCH. */
+function submittedConfig(): Record<string, unknown> {
   expect(patchMock).toHaveBeenCalledTimes(1);
   const [, body] = patchMock.mock.calls[0]!;
   return (body as { trigger_config: Record<string, unknown> }).trigger_config;
@@ -53,50 +53,50 @@ beforeEach(() => {
   vi.clearAllMocks();
   getMock.mockImplementation(async (url: string) =>
     String(url).includes("agenda/tipos")
-      ? { data: [{ id: TIPO_DE_COMPROMISSO, name: "Avaliação" }] }
+      ? { data: [{ id: APPOINTMENT_TYPE, name: "Avaliação" }] }
       : { data: [] },
   );
-  patchMock.mockResolvedValue({ data: { id: FLUXO } });
+  patchMock.mockResolvedValue({ data: { id: FLOW } });
 });
 
-describe("gatilho de falta · o interruptor não pode mentir", () => {
-  it("aparece LIGADO e travado neste gatilho", async () => {
+describe("missing trigger · switch must be accurate", () => {
+  it("appears ENABLED and locked for this trigger", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
-    const interruptor = screen.getByLabelText("Cancel if the lead replies");
-    expect(interruptor).toHaveAttribute("data-state", "checked");
-    expect(interruptor).toBeDisabled();
+    const toggle = screen.getByLabelText("Cancel if the lead replies");
+    expect(toggle).toHaveAttribute("data-state", "checked");
+    expect(toggle).toBeDisabled();
   });
 
-  it("SALVAR grava `cancel_on_reply: true` — o que a tela mostra fica no trigger_config", async () => {
+  it("SAVE persists `cancel_on_reply: true` — the UI state is stored in trigger_config", async () => {
     const user = userEvent.setup();
-    montar();
-    await abrirPainel(user);
+    renderForm();
+    await openPanel(user);
 
-    // Mexe no único campo editável deste gatilho, para o botão habilitar.
+// Change the only editable field in this trigger to enable the button.
     await user.click(screen.getByLabelText("Avaliação"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalled());
-    const config = configEnviado();
+    const config = submittedConfig();
     expect(config.kind).toBe("appointment_no_show");
     expect(config.cancel_on_reply).toBe(true);
     expect((config.params as Record<string, unknown>).event_type_ids).toEqual([
-      TIPO_DE_COMPROMISSO,
+      APPOINTMENT_TYPE,
     ]);
   });
 
-  it("gatilho que JÁ tem o valor não o perde ao ser salvo de novo", async () => {
+  it("preserves the value when re-saving a trigger that ALREADY has it", async () => {
     const user = userEvent.setup();
-    montar({ kind: "appointment_no_show", params: {}, cancel_on_reply: true });
-    await abrirPainel(user);
+    renderForm({ kind: "appointment_no_show", params: {}, cancel_on_reply: true });
+    await openPanel(user);
 
     await user.click(screen.getByLabelText("Avaliação"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalled());
-    expect(configEnviado().cancel_on_reply).toBe(true);
+    expect(submittedConfig().cancel_on_reply).toBe(true);
   });
 });

@@ -31,15 +31,15 @@ import { useT } from "@/hooks/i18n/useT";
 import type { ConfigOf } from "./shared";
 
 /**
- * O seletor de modelo, no lugar dos dois `<Input>` que pediam um UUID colado à
- * mão.
+ * The model selector, replacing the two `<Input>` fields that required a
+ * manually pasted UUID.
  */
-function SeletorDeModelo({
+function ModelSelector({
   id,
-  valor,
+  valor: value,
   onChange,
-  permiteVazio,
-  soAprovados,
+  permiteVazio: allowEmpty,
+  soAprovados: approvedOnly,
 }: {
   id: string;
   valor: string;
@@ -48,38 +48,38 @@ function SeletorDeModelo({
   soAprovados: boolean;
 }) {
   const t = useT();
-  const textos = useMessageTemplates();
-  const aprovados = useModelosAprovadosDoFluxo();
-  const prontos = soAprovados ? [] : (textos.data ?? []);
-  // O plano B da IA não tem mapa de variáveis: só modelo sem variável serve a ele.
-  const doCanal = (aprovados.data ?? []).filter((m) => !soAprovados || m.variaveis.length === 0);
+  const approvedTexts = useMessageTemplates();
+  const approved = useModelosAprovadosDoFluxo();
+  const ready = approvedOnly ? [] : (approvedTexts.data ?? []);
+// The AI fallback has no variable map: only a model without variables works for it.
+  const fromChannel = (approved.data ?? []).filter((m) => !approvedOnly || m.variaveis.length === 0);
 
-  // Seguimento do #3056: o id gravado que não está em nenhuma das listas (fluxo
-  // importado de outra conta, modelo apagado) deixava o seletor EM BRANCO, sem …
-  const listasLidas = (soAprovados || textos.isSuccess) && aprovados.isSuccess;
-  const indisponivel = listasLidas && valor !== "" && !prontos.some((m) => m.id === valor) && !doCanal.some((m) => m.id === valor);
-  const aviso = indisponivel && (
+// Follow-up to #3056: a saved ID absent from every list (a flow imported from
+// another account, or a deleted model) left the selector BLANK, with no …
+  const listsRead = (approvedOnly || approvedTexts.isSuccess) && approved.isSuccess;
+  const indisponivel = listsRead && value !== "" && !ready.some((m) => m.id === value) && !fromChannel.some((m) => m.id === value);
+  const warning = indisponivel && (
     <p role="alert" className="text-xs text-warning-fg">
       {t("The template that was here isn't available in this account. Choose a template for this step.")}
     </p>
   );
 
-  if ((!soAprovados && textos.isLoading) || aprovados.isLoading) {
+  if ((!approvedOnly && approvedTexts.isLoading) || approved.isLoading) {
     return <p className="text-xs text-text-muted">{t("Loading your templates…")}</p>;
   }
-  if ((soAprovados || textos.isError) && aprovados.isError) {
+  if ((approvedOnly || approvedTexts.isError) && approved.isError) {
     return (
       <p className="text-xs text-error-fg">
         {t("I couldn't load your message templates. Reload the page.")}
       </p>
     );
   }
-  // O plano B é OPCIONAL: sem modelo aprovado, o seletor continua de pé com
-  // "Nenhum" e diz o que falta — trocá-lo por uma frase faria o campo sumir da …
-  if (!soAprovados && prontos.length === 0 && doCanal.length === 0) {
+// The fallback is OPTIONAL: without an approved model, keep the selector with
+// "None" and explain what is missing — replacing it with a message would hide the field …
+  if (!approvedOnly && ready.length === 0 && fromChannel.length === 0) {
     return (
       <div className="space-y-2">
-        {aviso}
+        {warning}
         <p className="text-xs text-text-muted">
           {t("You don't have any message templates yet. Create one in Settings → Templates and it'll show up here.")}
         </p>
@@ -87,33 +87,33 @@ function SeletorDeModelo({
     );
   }
 
-  const SEM_MODELO = "__nenhum__";
-  const escolhido = doCanal.find((m) => m.id === valor);
+  const NO_MODEL = "__nenhum__";
+  const selected = fromChannel.find((m) => m.id === value);
   return (
     <div className="space-y-2">
       <Select
-        value={indisponivel ? "" : valor === "" ? SEM_MODELO : valor}
-        onValueChange={(v) => onChange(v === SEM_MODELO ? "" : v)}
+        value={indisponivel ? "" : value === "" ? NO_MODEL : value}
+        onValueChange={(v) => onChange(v === NO_MODEL ? "" : v)}
       >
         <SelectTrigger id={id}>
           <SelectValue placeholder={t("Choose a template")} />
         </SelectTrigger>
         <SelectContent>
-          {permiteVazio && <SelectItem value={SEM_MODELO}>{t("None")}</SelectItem>}
-          {prontos.length > 0 && (
+          {allowEmpty && <SelectItem value={NO_MODEL}>{t("None")}</SelectItem>}
+          {ready.length > 0 && (
             <SelectGroup>
               <SelectLabel>{t("Ready-made texts")}</SelectLabel>
-              {prontos.map((m) => (
+              {ready.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {m.title}
                 </SelectItem>
               ))}
             </SelectGroup>
           )}
-          {doCanal.length > 0 && (
+          {fromChannel.length > 0 && (
             <SelectGroup>
               <SelectLabel>{t("Approved on WhatsApp")}</SelectLabel>
-              {doCanal.map((m) => (
+              {fromChannel.map((m) => (
                 <SelectItem key={m.id} value={m.id}>
                   {m.name} ({m.language})
                 </SelectItem>
@@ -122,9 +122,9 @@ function SeletorDeModelo({
           )}
         </SelectContent>
       </Select>
-      {aviso}
-      {escolhido && <p className="whitespace-pre-line text-xs text-text-muted">{escolhido.texto}</p>}
-      {soAprovados && doCanal.length === 0 && (
+      {warning}
+      {selected && <p className="whitespace-pre-line text-xs text-text-muted">{selected.texto}</p>}
+      {approvedOnly && fromChannel.length === 0 && (
         <p className="text-xs text-text-muted">
           {t("No WhatsApp-approved templates yet. Create one in Connections → Templates and it'll show up here once approved.")}
         </p>
@@ -133,34 +133,34 @@ function SeletorDeModelo({
   );
 }
 
-const FONTE_NOME = "__contact_name__";
-const FONTE_PRIMEIRO_NOME = "__contact_first_name__";
-const FONTE_LIVRE = "__livre__";
+const SOURCE_NAME = "__contact_name__";
+const SOURCE_FIRST_NAME = "__contact_first_name__";
+const SOURCE_FREEFORM = "__livre__";
 /**
- * A origem nova (#3687): um nome do CATÁLOGO resolvido pelo resolvedor único.
- * As três origens de sempre continuam válidas — o que está gravado não muda.
+ * The new source (#3687): a CATALOG name resolved by the single resolver.
+ * The three existing sources remain valid — saved values do not change.
  */
-const FONTE_VARIAVEL = "__variavel__";
+const SOURCE_VARIABLE = "__variavel__";
 
 /**
- * As variáveis FECHADAS que o fluxo sabe preencher (`nome`, `primeiro_nome`).
- * `lead.*` fica de fora de propósito:
+ * The CLOSED set of variables the flow can fill (`nome`, `primeiro_nome`).
+ * `lead.*` is intentionally excluded:
  */
-const VARIAVEIS_DO_SISTEMA = variaveisDe("fluxo").filter((nome) => !eCuringa(nome));
+const SYSTEM_VARIABLES = variaveisDe("fluxo").filter((name) => !eCuringa(name));
 
-/** O que é desta AÇÃO e não do CRM: o laço do follow-up conta as voltas. */
-const ATALHOS_DO_FOLLOWUP = [
+/** Belongs to this ACTION, not the CRM: the follow-up loop counts attempts. */
+const FOLLOWUP_SHORTCUTS = [
   { chave: "volta", rotulo: "Round number", grupo: "acao" as const },
   { chave: "voltas", rotulo: "Total rounds", grupo: "acao" as const },
 ];
 
 /**
- * De onde sai cada variável de um modelo aprovado: nome do contato ou campo do
- * negócio. O valor é lido na hora do envio;
+ * Source of each approved template variable: contact name or deal field.
+ * The value is read at send time;
  */
-function MapaDeVariaveis({
-  variaveis,
-  valor,
+function VariableMap({
+  variaveis: variables,
+  valor: value,
   onChange,
 }: {
   variaveis: VariavelDoModelo[];
@@ -169,32 +169,32 @@ function MapaDeVariaveis({
 }) {
   const t = useT();
   const pipelines = usePipelines();
-  // Só campos do NEGÓCIO: o envio lê `crm_leads.custom_fields`, e o valor de um
-  // campo do contato mora em `contacts.custom_fields` — escolhê-lo pularia o …
-  const campos = (pipelines.data?.data ?? []).flatMap((p) =>
+// Deal fields only: sending reads `crm_leads.custom_fields`, while contact
+// fields live in `contacts.custom_fields` — selecting one would skip the …
+  const fields = (pipelines.data?.data ?? []).flatMap((p) =>
     camposPorEscopo(camposDoFunil(p.settings), "negocio"),
   );
-  const camposUnicos = [...new Map(campos.map((c) => [c.key, c])).values()];
-  const faltando = variaveis.filter((v) => !valor[v.chave]);
+  const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
+  const missing = variables.filter((v) => !value[v.chave]);
 
-  const definir = (chave: string, fonte: FonteDeVariavel) => onChange({ ...valor, [chave]: fonte });
+  const define = (key: string, source: FonteDeVariavel) => onChange({ ...value, [key]: source });
 
   return (
     <div className="space-y-3 rounded-md border border-border p-3">
       <p className="text-sm font-medium">{t("Where each variable comes from")}</p>
-      {variaveis.map((v) => {
-        const fonte = valor[v.chave];
-        const selecionado =
-          fonte?.kind === "contact_name"
-            ? FONTE_NOME
-            : fonte?.kind === "contact_first_name"
-              ? FONTE_PRIMEIRO_NOME
-              : fonte?.kind === "variavel"
-                ? FONTE_VARIAVEL
-                : fonte?.kind === "lead_custom"
-                  ? camposUnicos.some((c) => c.key === fonte.key)
-                    ? fonte.key
-                    : FONTE_LIVRE
+      {variables.map((v) => {
+        const source = value[v.chave];
+        const selected =
+          source?.kind === "contact_name"
+            ? SOURCE_NAME
+            : source?.kind === "contact_first_name"
+              ? SOURCE_FIRST_NAME
+              : source?.kind === "variavel"
+                ? SOURCE_VARIABLE
+                : source?.kind === "lead_custom"
+                  ? uniqueFields.some((c) => c.key === source.key)
+                    ? source.key
+                    : SOURCE_FREEFORM
                   : "";
         const id = `variavel-${v.chave.replace(/[^a-z0-9]/gi, "-")}`;
         return (
@@ -209,61 +209,61 @@ function MapaDeVariaveis({
               ) : null}
             </Label>
             <Select
-              value={selecionado}
+              value={selected}
               onValueChange={(escolha) => {
-                if (escolha === FONTE_NOME) definir(v.chave, { kind: "contact_name" });
-                else if (escolha === FONTE_PRIMEIRO_NOME) definir(v.chave, { kind: "contact_first_name" });
-                else if (escolha === FONTE_LIVRE) definir(v.chave, { kind: "lead_custom", key: "campo" });
-                else if (escolha === FONTE_VARIAVEL)
-                  definir(v.chave, { kind: "variavel", chave: VARIAVEIS_DO_SISTEMA[0] ?? "nome" });
-                else definir(v.chave, { kind: "lead_custom", key: escolha });
+                if (escolha === SOURCE_NAME) define(v.chave, { kind: "contact_name" });
+                else if (escolha === SOURCE_FIRST_NAME) define(v.chave, { kind: "contact_first_name" });
+                else if (escolha === SOURCE_FREEFORM) define(v.chave, { kind: "lead_custom", key: "campo" });
+                else if (escolha === SOURCE_VARIABLE)
+                  define(v.chave, { kind: "variavel", chave: SYSTEM_VARIABLES[0] ?? "nome" });
+                else define(v.chave, { kind: "lead_custom", key: escolha });
               }}
             >
               <SelectTrigger id={id}>
                 <SelectValue placeholder={t("Choose the source")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={FONTE_PRIMEIRO_NOME}>{t("Contact's first name")}</SelectItem>
-                <SelectItem value={FONTE_NOME}>{t("Contact name")}</SelectItem>
-                {camposUnicos.map((c) => (
+                <SelectItem value={SOURCE_FIRST_NAME}>{t("Contact's first name")}</SelectItem>
+                <SelectItem value={SOURCE_NAME}>{t("Contact name")}</SelectItem>
+                {uniqueFields.map((c) => (
                   <SelectItem key={c.key} value={c.key}>
                     {c.label} ({c.key})
                   </SelectItem>
                 ))}
-                <SelectItem value={FONTE_LIVRE}>{t("Another deal field")}</SelectItem>
+                <SelectItem value={SOURCE_FREEFORM}>{t("Another deal field")}</SelectItem>
                 {/* #3687 — a MESMA variável das outras telas, resolvida pelo
                     mesmo resolvedor. As origens acima continuam iguais. */}
-                <SelectItem value={FONTE_VARIAVEL}>{t("System variable")}</SelectItem>
+                <SelectItem value={SOURCE_VARIABLE}>{t("System variable")}</SelectItem>
               </SelectContent>
             </Select>
-            {fonte?.kind === "variavel" && (
+            {source?.kind === "variavel" && (
               <Select
-                value={fonte.chave}
-                onValueChange={(chave) => definir(v.chave, { kind: "variavel", chave })}
+                value={source.chave}
+                onValueChange={(key) => define(v.chave, { kind: "variavel", chave: key })}
               >
                 <SelectTrigger aria-label={t("System variable")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {VARIAVEIS_DO_SISTEMA.map((nome) => (
-                    <SelectItem key={nome} value={nome}>
-                      {`{{${nome}}}`} — {t(variavelDoCatalogo(nome)?.descricao ?? nome)}
+                  {SYSTEM_VARIABLES.map((name) => (
+                    <SelectItem key={name} value={name}>
+                      {`{{${name}}}`} — {t(variavelDoCatalogo(name)?.descricao ?? name)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             )}
-            {fonte?.kind === "lead_custom" && !camposUnicos.some((c) => c.key === fonte.key) && (
+            {source?.kind === "lead_custom" && !uniqueFields.some((c) => c.key === source.key) && (
               <Input
                 aria-label={t("Deal field key")}
-                value={fonte.key}
-                onChange={(e) => definir(v.chave, { kind: "lead_custom", key: e.target.value.trim() })}
+                value={source.key}
+                onChange={(e) => define(v.chave, { kind: "lead_custom", key: e.target.value.trim() })}
               />
             )}
           </div>
         );
       })}
-      <p className={faltando.length > 0 ? "text-xs text-error-fg" : "text-xs text-text-muted"}>
+      <p className={missing.length > 0 ? "text-xs text-error-fg" : "text-xs text-text-muted"}>
         {t(
           "If a variable's source is missing, or the data is empty on the contact, the step is skipped and the reason appears on the timeline.",
         )}
@@ -282,8 +282,8 @@ export function ActionForm({
   const t = useT();
   const [mode, setMode] = useState(config.mode);
   const [body, setBody] = useState(config.mode === "text" ? config.body : "");
-  // #4429 — as OUTRAS redações do mesmo passo. A primeira continua sendo o
-  // `body` acima; estas o motor alterna a cada envio.
+// #4429 — OTHER copy variants for the same step. The first remains the
+// `body` above; the engine alternates these on each send.
   const [variacoes, setVariacoes] = useState<string[]>(
     config.mode === "text" ? (config.variacoes ?? []) : [],
   );
@@ -295,10 +295,10 @@ export function ActionForm({
   const [templateValues, setTemplateValues] = useState<VariaveisDoModelo>(
     config.mode === "template" ? (config.template_values ?? {}) : {},
   );
-  const aprovados = useModelosAprovadosDoFluxo();
-  const variaveisDe = (id: string) => aprovados.data?.find((m) => m.id === id)?.variaveis ?? [];
-  // #2734 — mídia OPCIONAL do passo: com uma imagem, um vídeo, um áudio ou um
-  // documento (#2972), o texto acima vira a LEGENDA.
+  const approved = useModelosAprovadosDoFluxo();
+  const variablesFrom = (id: string) => approved.data?.find((m) => m.id === id)?.variaveis ?? [];
+// #2734 — OPTIONAL step media: with an image, video, audio, or document (#2972),
+// the text above becomes the CAPTION.
   const [mediaUrl, setMediaUrl] = useState(
     config.mode === "text" ? (config.media_url ?? "") : "",
   );
@@ -314,22 +314,22 @@ export function ActionForm({
     templateId: string;
     templateValues: VariaveisDoModelo;
   }) => {
-    // Só as variáveis do modelo escolhido: trocar de modelo não carrega o mapa do
+// Only variables from the selected model: switching models does not carry over its map
     // anterior.
-    const chaves = variaveisDe(next.templateId).map((v) => v.chave);
-    const mapa =
-      aprovados.data === undefined
+    const keys = variablesFrom(next.templateId).map((v) => v.chave);
+    const map =
+      approved.data === undefined
         ? next.templateValues
-        : Object.fromEntries(Object.entries(next.templateValues).filter(([chave]) => chaves.includes(chave)));
-    // Caixa vazia (a que o botão "Redação" acabou de abrir) não vira variação:
-    // mandá-la crua reprovaria o schema inteiro e a tela não gravaria o texto.
-    const redacoesExtras = next.variacoes.map((redacao) => redacao.trim()).filter((redacao) => redacao.length > 0);
+        : Object.fromEntries(Object.entries(next.templateValues).filter(([key]) => keys.includes(key)));
+// An empty box (just opened by the "Copy" button) is not a variant:
+// sending it as-is would fail the entire schema and prevent the UI from saving the text.
+    const extraCopy = next.variacoes.map((copy) => copy.trim()).filter((copy) => copy.length > 0);
     const candidate =
       next.mode === "text"
         ? {
             mode: "text" as const,
             body: next.body,
-            ...(redacoesExtras.length > 0 ? { variacoes: redacoesExtras } : {}),
+            ...(extraCopy.length > 0 ? { variacoes: extraCopy } : {}),
             ...(next.mediaUrl.trim() ? { media_url: next.mediaUrl.trim() } : {}),
           }
         : next.mode === "ai_message"
@@ -341,7 +341,7 @@ export function ActionForm({
           : {
               mode: "template" as const,
               template_id: next.templateId,
-              ...(Object.keys(mapa).length > 0 ? { template_values: mapa } : {}),
+              ...(Object.keys(map).length > 0 ? { template_values: map } : {}),
             };
     const parsed = actionConfigSchema.safeParse(candidate);
     if (!parsed.success) {
@@ -353,7 +353,7 @@ export function ActionForm({
   };
 
   const fields = { body, variacoes, mediaUrl, promptHint, fallbackTemplateId, templateId, templateValues };
-  const variaveisDoEscolhido = variaveisDe(templateId);
+  const selectedVariables = variablesFrom(templateId);
 
   return (
     <div className="space-y-3">
@@ -371,9 +371,9 @@ export function ActionForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(MODOS_DA_ACAO).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {opcoes(MODOS_DA_ACAO).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -392,13 +392,13 @@ export function ActionForm({
             rotulo={t("Text sent to the contact")}
             fonte="automacao"
             valor={body}
-            onChange={(texto) => {
-              setBody(texto);
-              commit({ mode, ...fields, body: texto });
+            onChange={(text) => {
+              setBody(text);
+              commit({ mode, ...fields, body: text });
             }}
             linhas={4}
             maxLength={4000}
-            extras={ATALHOS_DO_FOLLOWUP.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
+            extras={FOLLOWUP_SHORTCUTS.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
           />
           <p className="text-xs text-text-muted">
             {t("Goes out exactly like this, without AI. In the loop,")} {t("{{volta}}")} {t("and")} {t("{{voltas}}")} {t("turn into the round number.")}
@@ -417,7 +417,7 @@ export function ActionForm({
             <p className="text-xs text-text-muted">
               {t("The engine alternates between the text above and the wordings below on each send — so the contact doesn't receive the same sentence twice in a row.")}
             </p>
-            {variacoes.map((redacao, idx) => (
+            {variacoes.map((copy, idx) => (
               <div key={idx} className="flex items-start gap-2">
                 {/* Cada redação usa o MESMO campo com variáveis do texto principal
                     (#3687): mesmo seletor, mesma prévia, mesmos atalhos da volta. */}
@@ -426,16 +426,16 @@ export function ActionForm({
                     id={`action-variacao-${idx}`}
                     rotulo={`${t("Wording")} ${idx + 2}`}
                     fonte="automacao"
-                    valor={redacao}
-                    onChange={(texto) => {
-                      const proximas = variacoes.map((atual, i) => (i === idx ? texto : atual));
-                      setVariacoes(proximas);
-                      commit({ mode, ...fields, variacoes: proximas });
+                    valor={copy}
+                    onChange={(text) => {
+                      const next = variacoes.map((current, i) => (i === idx ? text : current));
+                      setVariacoes(next);
+                      commit({ mode, ...fields, variacoes: next });
                     }}
                     linhas={3}
                     maxLength={4000}
                     placeholder={t("Another way to say the same thing")}
-                    extras={ATALHOS_DO_FOLLOWUP.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
+                    extras={FOLLOWUP_SHORTCUTS.map((a) => ({ ...a, rotulo: t(a.rotulo) }))}
                   />
                 </div>
                 <Button
@@ -444,9 +444,9 @@ export function ActionForm({
                   size="icon"
                   aria-label={t("Remove wording")}
                   onClick={() => {
-                    const proximas = variacoes.filter((_, i) => i !== idx);
-                    setVariacoes(proximas);
-                    commit({ mode, ...fields, variacoes: proximas });
+                    const next = variacoes.filter((_, i) => i !== idx);
+                    setVariacoes(next);
+                    commit({ mode, ...fields, variacoes: next });
                   }}
                 >
                   <Trash size={14} aria-hidden />
@@ -499,7 +499,7 @@ export function ActionForm({
             <Label htmlFor="action-fallback">
               {t("If the 24-hour window has already closed, send this approved template instead of the AI")}
             </Label>
-            <SeletorDeModelo
+            <ModelSelector
               id="action-fallback"
               valor={fallbackTemplateId}
               permiteVazio
@@ -514,7 +514,7 @@ export function ActionForm({
       ) : (
         <div className="space-y-2">
           <Label htmlFor="action-template-id">{t("Message template")}</Label>
-          <SeletorDeModelo
+          <ModelSelector
             id="action-template-id"
             valor={templateId}
             permiteVazio={false}
@@ -524,9 +524,9 @@ export function ActionForm({
               commit({ mode, ...fields, templateId: v });
             }}
           />
-          {variaveisDoEscolhido.length > 0 && (
-            <MapaDeVariaveis
-              variaveis={variaveisDoEscolhido}
+          {selectedVariables.length > 0 && (
+            <VariableMap
+              variaveis={selectedVariables}
               valor={templateValues}
               onChange={(next) => {
                 setTemplateValues(next);

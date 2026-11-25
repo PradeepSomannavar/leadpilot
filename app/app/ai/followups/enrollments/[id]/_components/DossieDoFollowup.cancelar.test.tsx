@@ -6,7 +6,7 @@ import type * as DateFnsLocale from "date-fns/locale";
 
 import { DossieDoFollowup } from "./DossieDoFollowup";
 
-const dados = vi.hoisted(() => {
+const data = vi.hoisted(() => {
   const data: FollowupEnrollmentDossie = {
     id: "9f2c1b6a-4d7e-4f8a-9c0b-1d2e3f4a5b6c",
     status: "active",
@@ -38,7 +38,7 @@ const dados = vi.hoisted(() => {
 });
 
 vi.mock("@/hooks/followup/useFollowupEnrollment", () => ({
-  useFollowupEnrollment: () => ({ data: dados.data, isLoading: false, isError: false }),
+  useFollowupEnrollment: () => ({ data: data.data, isLoading: false, isError: false }),
   useIntervirNoFollowup: () => ({ mutate: () => {}, isPending: false }),
 }));
 vi.mock("@/hooks/followup/useFollowupQueue", () => ({
@@ -52,32 +52,32 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
 
 afterEach(cleanup);
 
-function abrirComStatus(status: string, canWrite = true) {
-  dados.data.status = status;
-  render(<DossieDoFollowup id={dados.data.id} canWrite={canWrite} />);
+function openWithStatus(status: string, canWrite = true) {
+  data.data.status = status;
+  render(<DossieDoFollowup id={data.data.id} canWrite={canWrite} />);
 }
 
-describe("botão Cancelar do dossiê do follow-up", () => {
-  it.each(["dormente", "coletando"])("status %s: tem o botão, como a fila e a rota", (status) => {
-    abrirComStatus(status);
+describe("follow-up dossier cancel button", () => {
+  it.each(["dormente", "coletando"])("status %s: has the button, like the queue and the route", (status) => {
+    openWithStatus(status);
     expect(screen.queryByTestId("dossie-cancelar")).not.toBeNull();
   });
 
   it.each(["active", "waiting_reply", "paused_handoff", "paused_manual"])(
-    "controle: status %s continua com o botão",
+    "control: status %s still has the button",
     (status) => {
-      abrirComStatus(status);
+      openWithStatus(status);
       expect(screen.queryByTestId("dossie-cancelar")).not.toBeNull();
     },
   );
 
-  it("controle: status completed não tem o botão", () => {
-    abrirComStatus("completed");
+  it("control: completed status has no button", () => {
+    openWithStatus("completed");
     expect(screen.queryByTestId("dossie-cancelar")).toBeNull();
   });
 
-  it("controle: sem permissão de escrita, nem o dormente tem o botão", () => {
-    abrirComStatus("dormente", false);
+  it("control: without write permission, even a dormant item has no button", () => {
+    openWithStatus("dormente", false);
     expect(screen.queryByTestId("dossie-cancelar")).toBeNull();
   });
 });

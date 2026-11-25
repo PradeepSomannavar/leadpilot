@@ -20,13 +20,13 @@ import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
 
-type TipoDeFinalizacao = "nada" | "ia" | "skill" | "proximo_fluxo";
+type FinishType = "nada" | "ia" | "skill" | "proximo_fluxo";
 
 /**
- * Rótulos LOCAIS de propósito: `ao_finalizar` é união de literais (discriminante
- * estrutural), não um enum de wire — o invariante de vocabulário não o cobra. …
+ * Intentionally LOCAL labels: `ao_finalizar` is a union of literals (a structural
+ * discriminant), not a wire enum — the vocabulary invariant does not cover it. …
  */
-export const ACOES_AO_FINALIZAR: ReadonlyArray<{ valor: TipoDeFinalizacao; rotulo: string }> = [
+export const ACOES_AO_FINALIZAR: ReadonlyArray<{ valor: FinishType; rotulo: string }> = [
   { valor: "nada", rotulo: "Nothing (just ends)" },
   { valor: "ia", rotulo: "Return to AI" },
   { valor: "skill", rotulo: "Call a skill" },
@@ -42,41 +42,41 @@ export function EndForm({
   config: ConfigOf<"end">;
   onChange: (c: ConfigOf<"end">) => void;
   /**
-   * No ROTEIRO o desfecho é do motor (concluído ou esgotado, PR 2), e o que
-   * vale escolher é o que acontece ao concluir. No FOLLOW-UP é o contrário:
+   * In a SERVICE FLOW, the engine determines the outcome (completed or exhausted, PR 2),
+   * and the choice is what happens on completion. For FOLLOW-UPS, it is the reverse:
    */
   surface?: FollowupFlowSurface;
-  /** O roteiro aberto — não se encadeia nele mesmo (o motor ignoraria calado). */
+/** The open service flow — it cannot chain to itself (the engine would silently ignore it). */
   flowId?: string;
 }) {
-  const deRoteiro = surface === "atendimento";
+  const fromServiceFlow = surface === "atendimento";
   const t = useT();
   const [outcome, setOutcome] = useState(config.outcome);
   const [note, setNote] = useState(config.note ?? "");
-  const [finishTipo, setFinishTipo] = useState<TipoDeFinalizacao>(config.ao_finalizar?.tipo ?? "nada");
+  const [finishType, setFinishType] = useState<FinishType>(config.ao_finalizar?.tipo ?? "nada");
   const [finishPrompt, setFinishPrompt] = useState(
     config.ao_finalizar?.tipo === "ia" ? (config.ao_finalizar.prompt ?? "") : "",
   );
   const [finishSkill, setFinishSkill] = useState(
     config.ao_finalizar?.tipo === "skill" ? config.ao_finalizar.skill_name : "",
   );
-  const [finishFluxo, setFinishFluxo] = useState(
+  const [finishFlow, setFinishFlow] = useState(
     config.ao_finalizar?.tipo === "proximo_fluxo" ? config.ao_finalizar.fluxo : "",
   );
   const [error, setError] = useState<string | null>(null);
-  // Fluxos de atendimento elegíveis para encadear. `react-query` cacheia pela
-  // chave da superfície, então abrir vários nós Fim não refaz a busca.
-  const fluxos = useFollowupFlows({ surface: "atendimento", enabled: deRoteiro });
+// Eligible service flows to chain. `react-query` caches by surface key, so
+// opening several End nodes does not repeat the query.
+  const fluxos = useFollowupFlows({ surface: "atendimento", enabled: fromServiceFlow });
 
   const commit = (next: {
     outcome: ResultadoDoFim;
     note: string;
-    finishTipo: TipoDeFinalizacao;
+    finishTipo: FinishType;
     finishPrompt: string;
     finishSkill: string;
     finishFluxo: string;
   }) => {
-    const aoFinalizar =
+    const onFinish =
       next.finishTipo === "nada"
         ? undefined
         : next.finishTipo === "ia"
@@ -87,7 +87,7 @@ export function EndForm({
     const candidate = {
       outcome: next.outcome,
       ...(next.note.trim() ? { note: next.note } : {}),
-      ...(aoFinalizar ? { ao_finalizar: aoFinalizar } : {}),
+      ...(onFinish ? { ao_finalizar: onFinish } : {}),
     };
     const parsed = endConfigSchema.safeParse(candidate);
     if (!parsed.success) {
@@ -98,11 +98,11 @@ export function EndForm({
     onChange(parsed.data);
   };
 
-  const state = { outcome, note, finishTipo, finishPrompt, finishSkill, finishFluxo };
+  const state = { outcome, note, finishTipo: finishType, finishPrompt, finishSkill, finishFluxo: finishFlow };
 
   return (
     <div className="space-y-3">
-      {!deRoteiro && (
+      {!fromServiceFlow && (
         <div className="space-y-2">
           <Label htmlFor="end-outcome">{t("Result")}</Label>
           <Select
@@ -117,9 +117,9 @@ export function EndForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {opcoes(RESULTADOS_DO_FIM).map(({ valor, rotulo }) => (
-                <SelectItem key={valor} value={valor}>
-                  {t(rotulo)}
+              {opcoes(RESULTADOS_DO_FIM).map(({ valor: value, rotulo: label }) => (
+                <SelectItem key={value} value={value}>
+                  {t(label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -140,14 +140,14 @@ export function EndForm({
         />
       </div>
 
-      {deRoteiro && (
+      {fromServiceFlow && (
         <div className="space-y-2 border-t border-border pt-3">
           <Label htmlFor="end-finish">{t("When it finishes, what to do")}</Label>
           <Select
-            value={finishTipo}
+            value={finishType}
             onValueChange={(v) => {
-              const next = v as TipoDeFinalizacao;
-              setFinishTipo(next);
+              const next = v as FinishType;
+              setFinishType(next);
               commit({ ...state, finishTipo: next });
             }}
           >
@@ -155,9 +155,9 @@ export function EndForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ACOES_AO_FINALIZAR.map(({ valor, rotulo }) => (
-                <SelectItem key={valor} value={valor}>
-                  {t(rotulo)}
+              {ACOES_AO_FINALIZAR.map(({ valor: value, rotulo: label }) => (
+                <SelectItem key={value} value={value}>
+                  {t(label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -166,7 +166,7 @@ export function EndForm({
             {t("Applies to the support flow: what happens when the client finishes the questions.")}
           </p>
 
-          {finishTipo === "ia" && (
+          {finishType === "ia" && (
             <div className="space-y-2">
               <Label htmlFor="end-finish-prompt">{t("Guidance for the AI (optional)")}</Label>
               <Textarea
@@ -181,7 +181,7 @@ export function EndForm({
             </div>
           )}
 
-          {finishTipo === "skill" && (
+          {finishType === "skill" && (
             <div className="space-y-2">
               <Label htmlFor="end-finish-skill">{t("Skill name")}</Label>
               <Input
@@ -199,14 +199,14 @@ export function EndForm({
             </div>
           )}
 
-          {finishTipo === "proximo_fluxo" && (
+          {finishType === "proximo_fluxo" && (
             <div className="space-y-2">
               <Label htmlFor="end-finish-fluxo">{t("Next flow")}</Label>
               <Select
-                value={finishFluxo || "__none__"}
+                value={finishFlow || "__none__"}
                 onValueChange={(v) => {
                   const next = v === "__none__" ? "" : v;
-                  setFinishFluxo(next);
+                  setFinishFlow(next);
                   commit({ ...state, finishFluxo: next });
                 }}
               >

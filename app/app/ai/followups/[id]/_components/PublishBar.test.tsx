@@ -7,8 +7,8 @@ import type { FlowGraph } from "@/lib/followup/graph-schema";
 
 import { PublishBar } from "./PublishBar";
 
-// As mutações da barra não participam do fluxo testado — excluir a seleção é
-// callback do canvas (estado local), não request. Mutação inerte, sem QueryClient.
+    // The bar's mutations are not part of the tested flow — deleting the
+    // selection is a canvas callback (local state), not a request. No-op mutation; no QueryClient.
 vi.mock("@/hooks/followup/useFollowupFlow", () => {
   const mutacao = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
   return {
@@ -29,7 +29,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("./TriggerConfigControl", () => ({ TriggerConfigControl: () => null }));
 
-const FLUXO: FollowupFlowDetailRow = {
+const FLOW: FollowupFlowDetailRow = {
   id: "fluxo-1",
   name: "Boas-vindas",
   status: "draft",
@@ -45,15 +45,15 @@ const FLUXO: FollowupFlowDetailRow = {
   previous_version_id: null,
 };
 
-const GRAFO: FlowGraph = { nodes: [], edges: [] };
+const GRAPH: FlowGraph = { nodes: [], edges: [] };
 
-function montar(selection: "node" | "edge" | null) {
+function renderForm(selection: "node" | "edge" | null) {
   const onDeleteSelection = vi.fn();
   render(
     <PublishBar
       flowId="fluxo-1"
-      flow={FLUXO}
-      graph={GRAFO}
+      flow={FLOW}
+      graph={GRAPH}
       dirty={false}
       selection={selection}
       onDeleteSelection={onDeleteSelection}
@@ -66,62 +66,62 @@ function montar(selection: "node" | "edge" | null) {
   return onDeleteSelection;
 }
 
-function usuario() {
+function makeUser() {
   return userEvent.setup({ delay: null });
 }
 
-describe("PublishBar — excluir a seleção pede confirmação", () => {
-  it("clicar em Excluir nó não exclui nada, só abre a confirmação", async () => {
-    const onDeleteSelection = montar("node");
+describe("PublishBar — deleting the selection requires confirmation", () => {
+  it("clicking Delete node opens confirmation without deleting anything", async () => {
+    const onDeleteSelection = renderForm("node");
 
-    await usuario().click(screen.getByTestId("delete-selection"));
+    await makeUser().click(screen.getByTestId("delete-selection"));
 
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("Delete this node?");
-    expect(dialogo).toHaveTextContent("This can't be undone.");
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Delete this node?");
+    expect(dialog).toHaveTextContent("This can't be undone.");
     expect(onDeleteSelection).not.toHaveBeenCalled();
   });
 
-  it("cancelar fecha a confirmação e segue sem excluir", async () => {
-    const onDeleteSelection = montar("node");
-    const user = usuario();
+  it("canceling closes the confirmation without deleting", async () => {
+    const onDeleteSelection = renderForm("node");
+    const user = makeUser();
 
     await user.click(screen.getByTestId("delete-selection"));
-    const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(onDeleteSelection).not.toHaveBeenCalled();
   });
 
-  it("confirmar é o que exclui — uma vez", async () => {
-    const onDeleteSelection = montar("node");
-    const user = usuario();
+  it("only confirmation deletes, and only once", async () => {
+    const onDeleteSelection = renderForm("node");
+    const user = makeUser();
 
     await user.click(screen.getByTestId("delete-selection"));
-    const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     expect(onDeleteSelection).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
-  it("com aresta selecionada, a confirmação diz que é a aresta — não o nó", async () => {
-    const onDeleteSelection = montar("edge");
-    const user = usuario();
+  it("with an edge selected, confirmation names the edge, not the node", async () => {
+    const onDeleteSelection = renderForm("edge");
+    const user = makeUser();
 
     await user.click(screen.getByTestId("delete-selection"));
-    const dialogo = await screen.findByRole("alertdialog");
+    const dialog = await screen.findByRole("alertdialog");
 
-    expect(dialogo).toHaveTextContent("Delete this edge?");
-    expect(dialogo).not.toHaveTextContent("Delete this node?");
+    expect(dialog).toHaveTextContent("Delete this edge?");
+    expect(dialog).not.toHaveTextContent("Delete this node?");
 
-    await user.click(within(dialogo).getByRole("button", { name: "Delete" }));
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(onDeleteSelection).toHaveBeenCalledTimes(1);
   });
 
-  it("sem seleção, o irmão do fluxo ocupa o lugar — o botão da seleção não existe", () => {
-    montar(null);
+  it("without a selection, the flow sibling occupies the space; the selection button is absent", () => {
+    renderForm(null);
 
     expect(screen.queryByTestId("delete-selection")).toBeNull();
     expect(screen.getByTestId("delete-followup-flow")).toBeInTheDocument();

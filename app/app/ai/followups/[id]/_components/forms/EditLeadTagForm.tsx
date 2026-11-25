@@ -18,21 +18,21 @@ export function EditLeadTagForm({
   onChange: (c: ConfigOf<"edit_lead_tag">) => void;
 }) {
   const t = useT();
-  const [texto, setTexto] = useState(() => config.tags.join(", "));
-  const [erro, setErro] = useState<string | null>(null);
+  const [text, setText] = useState(() => config.tags.join(", "));
+  const [error, setError] = useState<string | null>(null);
 
-  const gravar = (bruto: string) => {
-    setTexto(bruto);
+  const save = (bruto: string) => {
+    setText(bruto);
     const tags = bruto
       .split(",")
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
     const parsed = editLeadTagConfigSchema.safeParse({ tags });
     if (!parsed.success) {
-      setErro(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
-    setErro(null);
+    setError(null);
     if (parsed.data.tags.join("\u0000") !== config.tags.join("\u0000")) onChange(parsed.data);
   };
 
@@ -41,12 +41,12 @@ export function EditLeadTagForm({
       <Label htmlFor="edit-lead-tag">{t("Tags to save on the lead")}</Label>
       <Input
         id="edit-lead-tag"
-        value={texto}
+        value={text}
         placeholder={t("e.g.: vip, open-quote")}
-        onChange={(e) => gravar(e.target.value)}
-        aria-invalid={erro !== null}
+        onChange={(e) => save(e.target.value)}
+        aria-invalid={error !== null}
       />
-      {erro && <p className="text-xs text-error-fg">{erro}</p>}
+      {error && <p className="text-xs text-error-fg">{error}</p>}
       <p className="text-xs text-text-muted">
         {t("Separate with commas. Tags the lead already has are kept and nothing is deleted.")}
       </p>

@@ -6,7 +6,7 @@ import type * as DateFnsLocale from "date-fns/locale";
 
 import { DossieDoFollowup } from "./DossieDoFollowup";
 
-const dados = vi.hoisted(() => {
+const data = vi.hoisted(() => {
   const data: FollowupEnrollmentDossie = {
     id: "9f2c1b6a-4d7e-4f8a-9c0b-1d2e3f4a5b6c",
     status: "active",
@@ -39,7 +39,7 @@ const dados = vi.hoisted(() => {
 
 vi.mock("@/hooks/followup/useFollowupEnrollment", () => ({
   useFollowupEnrollment: () => ({
-    data: dados.data,
+    data: data.data,
     isLoading: false,
     isError: false,
   }),
@@ -57,36 +57,36 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
   };
 });
 
-describe("o dossiê não lê falha do motor como contato com o cliente (#2014)", () => {
-  it("Falha do motor: o rótulo fala da etapa e da nova tentativa automática, não de contato nem de envio", () => {
-    dados.data.outcome = null;
-    // Um `last_error` que o motor de fato grava (lib/followup/node-handlers.ts).
-    dados.data.last_error = 'wait node "n1" has no outbound edge after elapsing';
-    dados.data.attempts = 2;
-    dados.data.max_attempts = 5;
-    render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
-    const aviso = screen.getByText(/Failed to process the step/);
-    expect(aviso.textContent).toContain('wait node "n1" has no outbound edge after elapsing');
-    expect(aviso.textContent).toContain("automatic retry");
-    expect(aviso.textContent).toContain("2");
-    expect(aviso.textContent).toContain("5");
-    expect(aviso.textContent).not.toMatch(/Última falha|envio/i);
+describe("the dossier does not misread an engine failure as customer contact (#2014)", () => {
+  it("Engine failure: label describes the step and automatic retry, not contact or sending", () => {
+    data.data.outcome = null;
+  // A `last_error` value the engine actually writes (lib/followup/node-handlers.ts).
+    data.data.last_error = 'wait node "n1" has no outbound edge after elapsing';
+    data.data.attempts = 2;
+    data.data.max_attempts = 5;
+    render(<DossieDoFollowup id={data.data.id} canWrite={true} />);
+    const warning = screen.getByText(/Failed to process the step/);
+    expect(warning.textContent).toContain('wait node "n1" has no outbound edge after elapsing');
+    expect(warning.textContent).toContain("automatic retry");
+    expect(warning.textContent).toContain("2");
+    expect(warning.textContent).toContain("5");
+    expect(warning.textContent).not.toMatch(/Última falha|envio/i);
   });
 
-  it("Etapas executadas: o contador de passos não usa mais o jargão de tentativa", () => {
-    dados.data.last_error = null;
-    dados.data.outcome = null;
-    render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
+  it("Executed steps: the step counter no longer uses retry jargon", () => {
+    data.data.last_error = null;
+    data.data.outcome = null;
+    render(<DossieDoFollowup id={data.data.id} canWrite={true} />);
     expect(screen.queryByText("Steps taken")).toBeNull();
     expect(screen.getByText("Steps run")).toBeTruthy();
   });
 
-  it("o desfecho sai legível em vez do valor cru do wire", () => {
-    dados.data.last_error = null;
-    dados.data.outcome = "exhausted";
-    render(<DossieDoFollowup id={dados.data.id} canWrite={true} />);
-    const desfecho = screen.getByText(/Outcome/);
-    expect(desfecho.textContent).toContain("Ended without conversion");
-    expect(desfecho.textContent).not.toContain("exhausted");
+  it("renders a readable outcome instead of the raw wire value", () => {
+    data.data.last_error = null;
+    data.data.outcome = "exhausted";
+    render(<DossieDoFollowup id={data.data.id} canWrite={true} />);
+    const outcome = screen.getByText(/Outcome/);
+    expect(outcome.textContent).toContain("Ended without conversion");
+    expect(outcome.textContent).not.toContain("exhausted");
   });
 });

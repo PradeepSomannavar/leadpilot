@@ -12,10 +12,10 @@ vi.mock("@/hooks/followup/useEtapasDeGatilho", async (original) => {
 });
 
 const ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
-const PAGO = { stageId: ID, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null };
+const PAID = { stageId: ID, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null };
 
-function resolver(estado: hook.EtapasDeGatilho): (id: string) => string | null {
-  vi.mocked(hook.useEtapasDeGatilho).mockReturnValue(estado);
+function resolver(state: hook.EtapasDeGatilho): (id: string) => string | null {
+  vi.mocked(hook.useEtapasDeGatilho).mockReturnValue(state);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <EtapasDoFluxoProvider>{children}</EtapasDoFluxoProvider>
   );
@@ -23,24 +23,24 @@ function resolver(estado: hook.EtapasDeGatilho): (id: string) => string | null {
   return (id: string) => result.current.nomes.etapa?.(id) ?? null;
 }
 
-describe("EtapasDoFluxoProvider — o resolvedor distingue 'não sei' de 'não existe'", () => {
-  it("etapa conhecida aparece como «Etapa · Funil»", () => {
-    const nome = resolver({ etapas: [PAGO], carregando: false, falhou: false });
-    expect(nome(ID)).toBe("Pago · Sales");
+describe("EtapasDoFluxoProvider — resolver distinguishes 'unknown' from 'nonexistent'", () => {
+  it("shows a known stage as 'Stage · Pipeline'", () => {
+    const name = resolver({ etapas: [PAID], carregando: false, falhou: false });
+    expect(name(ID)).toBe("Pago · Sales");
   });
 
-  it("enquanto carrega, responde reticências — ninguém é acusado por uma lista que ainda vem", () => {
-    const nome = resolver({ etapas: [], carregando: true, falhou: false });
-    expect(nome(ID)).toBe("…");
+  it("returns an ellipsis while loading — do not flag an item before the list arrives", () => {
+    const name = resolver({ etapas: [], carregando: true, falhou: false });
+    expect(name(ID)).toBe("…");
   });
 
-  it("quando a leitura FALHA, também responde reticências — vazio por falha não é vazio por ausência", () => {
-    const nome = resolver({ etapas: [], carregando: false, falhou: true });
-    expect(nome(ID)).toBe("…");
+  it("also returns an ellipsis on read FAILURE — empty due to failure is not the same as absent", () => {
+    const name = resolver({ etapas: [], carregando: false, falhou: true });
+    expect(name(ID)).toBe("…");
   });
 
-  it("com a lista assentada, id fora dela é null — este é o caso que PRECISA acusar", () => {
-    const nome = resolver({ etapas: [PAGO], carregando: false, falhou: false });
-    expect(nome("1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d")).toBeNull();
+  it("once the list is loaded, an ID outside it is null — this case MUST be flagged", () => {
+    const name = resolver({ etapas: [PAID], carregando: false, falhou: false });
+    expect(name("1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d")).toBeNull();
   });
 });
