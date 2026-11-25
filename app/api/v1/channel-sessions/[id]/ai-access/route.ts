@@ -14,7 +14,7 @@ import {
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
-/** Só administradores podem ler os telefones de teste ou mudar o alcance da IA. */
+/** Only admins can read test phone numbers or change the AI's access scope. */
 export async function GET(_req: NextRequest, { params }: Context): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
@@ -40,7 +40,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const parsed = aiAccessUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Use phone numbers with the country code, e.g. +14155550100.", 422, { requestId });
   const { mode, test_phone_numbers } = parsed.data;
-  // RPC atômica: não sobrescreve as demais configurações de metadata.
+  // Atomic RPC: does not overwrite the other metadata settings.
   const { data, error } = await createAdminClient().rpc("fn_configurar_pre_go_live_canal", {
     p_org: auth.org.orgId, p_canal: id, p_modo: mode, p_numeros: test_phone_numbers,
   });
