@@ -35,21 +35,21 @@ const LGPD_ROWS = [
   { status: "failed" },
 ];
 
-type Filtro =
+type Filter =
   | { kind: "eq"; col: string; val: unknown }
   | { kind: "not_in"; col: string; vals: string[] };
 
 function lgpdBuilder() {
-  const filters: Filtro[] = [];
+  const appliedFilters: Filter[] = [];
   const builder = {
     select: () => builder,
     eq: (col: string, val: unknown) => {
-      filters.push({ kind: "eq", col, val });
+      appliedFilters.push({ kind: "eq", col, val });
       return builder;
     },
     not: (col: string, op: string, list: string) => {
       if (op !== "in") throw new Error(`operador não simulado: ${op}`);
-      filters.push({
+      appliedFilters.push({
         kind: "not_in",
         col,
         vals: list.replace(/^\(|\)$/g, "").split(","),
@@ -58,7 +58,7 @@ function lgpdBuilder() {
     },
     then(resolve: (v: { count: number; error: null }) => unknown) {
       const count = LGPD_ROWS.filter((row) =>
-        filters.every((f) => {
+        appliedFilters.every((f) => {
           if (f.col === "organization_id") return true;
           if (f.kind === "eq") return row.status === f.val;
           return !f.vals.includes(row.status);
@@ -70,7 +70,7 @@ function lgpdBuilder() {
   return builder;
 }
 
-function contadorVazio() {
+function emptyCounter() {
   const builder: Record<string, unknown> = {};
   for (const m of ["select", "eq", "gte", "is", "not", "limit", "order"]) {
     builder[m] = () => builder;
@@ -84,7 +84,7 @@ function contadorVazio() {
 function makeAdminStub() {
   return {
     from: (table: string) =>
-      table === "lgpd_requests" ? lgpdBuilder() : contadorVazio(),
+      table === "lgpd_requests" ? lgpdBuilder() : emptyCounter(),
   };
 }
 
