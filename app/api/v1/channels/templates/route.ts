@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/channels/templates — o espelho local + o CONTRATO derivado de cada um.
- * POST /api/v1/channels/templates — sincroniza com a Graph API;
+ * GET /api/v1/channels/templates — the local mirror + each template's DERIVED contract.
+ * POST /api/v1/channels/templates — syncs with the Graph API;
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
@@ -35,7 +35,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Um template pronto para a tela: o que a Meta diz + o contrato derivado. */
+/** A header-ready template for the screen: what Meta says + the derived contract. */
 export interface TemplateView {
   name: string;
   language: string;
@@ -51,57 +51,57 @@ export interface TemplateView {
     expects: string;
     onde: string;
     /**
-     * A chave de `template_values` para ESTE slot, montada por `slotKey` — a
-     * mesma função que o montador do payload de envio usa.
+     * The `template_values` key for THIS slot, built by `slotKey` — the
+     * same function used by the send-payload builder.
      */
     valueKey: string;
   }>;
-  /** Texto de cada componente que carrega parâmetro, INTEIRO e uma vez só. */
+  /** Text of each component that carries a parameter, IN FULL and exactly once. */
   previews: Array<{ onde: string; text: string }>;
-  /** A definição crua — de onde sai o texto que vai no corpo do envio. */
+  /** The raw definition — where the text in the outgoing message body comes from. */
   components: unknown[];
   /**
-   * Links de mídia que o operador salvou para este modelo, na chave de
-   * `template_values`. O painel da janela fechada pré-preenche com eles.
+   * Media links the operator saved for this template, under the
+   * `template_values` key. The closed-window panel prefills them.
    */
   savedValues: Record<string, string>;
   /**
-   * O modelo é DA CONTA OFICIAL desta conexão — o único que esta tela pode
-   * editar ou apagar. O espelho é da organização inteira:
+   * The template belongs to this connection's OFFICIAL ACCOUNT — the only one this screen can
+   * edit or delete. The mirror covers the whole organization:
    */
   daConexao: boolean;
 }
 
-/** Textos com placeholder, achatados (inclui os de dentro de card de carrossel). */
+/** Placeholder texts, flattened (including those inside carousel cards). */
 function textPreviews(components: unknown): Array<{ onde: string; text: string }> {
   const out: Array<{ onde: string; text: string }> = [];
-  const visita = (lista: unknown, prefixo: string) => {
-    if (!Array.isArray(lista)) return;
-    for (const c of lista as Array<Record<string, unknown>>) {
-      const tipo = String(c.type ?? "").toUpperCase();
+  const visit = (items: unknown, prefix: string) => {
+    if (!Array.isArray(items)) return;
+    for (const c of items as Array<Record<string, unknown>>) {
+      const kind = String(c.type ?? "").toUpperCase();
       if (Array.isArray(c.cards)) {
         (c.cards as Array<Record<string, unknown>>).forEach((card, i) =>
-          visita(card.components, `card ${i + 1} › `),
+          visit(card.components, `card ${i + 1} › `),
         );
         continue;
       }
-      const texto = typeof c.text === "string" ? c.text : "";
-      if (!texto.includes("{{")) continue;
-      out.push({ onde: `${prefixo}${tipo === "HEADER" ? "cabeçalho" : "corpo"}`, text: texto });
+      const text = typeof c.text === "string" ? c.text : "";
+      if (!text.includes("{{")) continue;
+      out.push({ onde: `${prefix}${kind === "HEADER" ? "cabeçalho" : "corpo"}`, text: text });
     }
   };
-  visita(components, "");
+  visit(components, "");
   return out;
 }
 
 type OrgGate =
-  /** `userId` só é usado no audit das ações de escrita (#3635). */
+  /** `userId` is only used in the audit of write actions (#3635). */
   | { autorizado: true; orgId: string; userId: string; idioma: Idioma }
   | { autorizado: false; resposta: NextResponse };
 
-/** Quem pode ────────────────────────────────────────────────────────────────── */
-async function orgOrFail(requestId: string, papel: "agent" | "admin"): Promise<OrgGate> {
-  const authz = await requireRole(papel, { requestId, resource: "channels_templates" });
+/** Who can ────────────────────────────────────────────────────────────────── */
+async function orgOrFail(requestId: string, role: "agent" | "admin"): Promise<OrgGate> {
+  const authz = await requireRole(role, { requestId, resource: "channels_templates" });
   if (!authz.ok) return { autorizado: false, resposta: authz.response };
   return { autorizado: true, orgId: authz.org.orgId, userId: authz.user.id, idioma: authz.user.idioma };
 }
@@ -111,7 +111,7 @@ export async function GET(): Promise<NextResponse> {
   const r = await orgOrFail(requestId, "agent");
   if (!r.autorizado) return r.resposta;
 
-  const sessao = await metaSessionForOrg(r.orgId);
+  const session = await metaSessionForOrg(r.orgId);
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("meta_templates")
@@ -136,8 +136,8 @@ export async function GET(): Promise<NextResponse> {
       language: row.language,
       status: row.status,
       category: row.category,
-      // Normaliza na LEITURA também: o "NONE" da Meta pode ter sido gravado por
-      // uma versão anterior ao conserto, e um clone atualizado ainda o carrega.
+      // Also normalizes on READ: Meta's "NONE" may have been saved by
+      // a version from before the fix, and an updated clone may still carry it.
       rejectedReason: normalizeRejectedReason(row.rejected_reason),
       qualityScore: row.quality_score,
       parameterFormat: contrato.parameterFormat,
@@ -150,33 +150,33 @@ export async function GET(): Promise<NextResponse> {
         valueKey: slotKey(s.address, s.key),
       })),
       previews: textPreviews(row.components),
-      // A DEFINIÇÃO crua, como a rota do canal intermediado já devolve.
+      // The raw DEFINITION, as the intermediated channel route already returns it.
       components: (row.components as unknown[]) ?? [],
-      // Filtrado pelo contrato de HOJE: link salvo para um cabeçalho que deixou
-      // de ser mídia não pode pré-preencher nada.
+      // Filtered by TODAY's contract: a saved link for a header that is no longer media
+      // must not prefill anything.
       savedValues: (() => {
         const r = mesclarValoresSalvos(contrato, (row.saved_values ?? {}) as Record<string, unknown>, {});
         return r.ok ? r.valores : {};
       })(),
-      // A mesma régua de `linhasDoModeloNaConexao`: linha oficial = sem conexão
-      // e com a WABA desta sessão.
-      daConexao: !!sessao?.wabaId && row.channel_session_id === null && row.waba_id === sessao.wabaId,
+      // Same rule as `linhasDoModeloNaConexao`: official row = no connection
+      // and this session's WABA.
+      daConexao: !!session?.wabaId && row.channel_session_id === null && row.waba_id === session.wabaId,
     };
   });
 
   return ok({
-    // `null` aqui não é "erro": é o estado de quem não tem canal oficial ATIVO —
-    // nunca conectou, ou conectou e excluiu —, e a tela precisa distingui-lo de …
-    waba: sessao?.wabaId ?? null,
+    // `null` here isn't an "error": it's the state for someone without an ACTIVE official channel —
+    // never connected, or connected and deleted — and the screen needs to distinguish it from …
+    waba: session?.wabaId ?? null,
     templates,
   });
 }
 
 /**
- * O corpo do POST. Sem `acao` é SINCRONIZAR — é o contrato que a tela já usava
- * (`{}`) desde antes desta fatia, e mudá-lo quebraria o botão "Sincronizar" de …
+ * The POST body. Without `acao`, it means SYNC — the contract the screen already used
+ * (`{}`) before this slice, and changing it would break the "Sync" button in …
  */
-const corpoSchema = z.discriminatedUnion("acao", [
+const bodySchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("sincronizar") }),
   z.object({
     acao: z.literal("criar"),
@@ -196,115 +196,115 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const r = await orgOrFail(requestId, "admin");
   if (!r.autorizado) return r.resposta;
-  const t = (texto: string) => traduzir(texto, r.idioma);
+  const t = (text: string) => traduzir(text, r.idioma);
 
-  const sessao = await metaSessionForOrg(r.orgId);
-  if (!sessao?.wabaId) {
+  const session = await metaSessionForOrg(r.orgId);
+  if (!session?.wabaId) {
     return fail("invalid_request", "no_meta_channel", 400, { requestId });
   }
 
-  // A credencial vem da SESSÃO que o operador conectou na tela, com o ambiente só
-  // como RESERVA — a mesma porta que `send`, `checkHealth` e `fetchInboundMedia` já …
+  // The credential comes from the SESSION the operator connected in the screen, with the environment only
+  // as a FALLBACK — the same entry point `send`, `checkHealth`, and `fetchInboundMedia` already …
   const creds = await resolveMetaCreds(createAdminClient(), {
     organizationId: r.orgId,
-    phoneNumberId: sessao.phoneNumberId ?? "",
+    phoneNumberId: session.phoneNumberId ?? "",
   });
   if (!creds) return fail("invalid_request", "missing_meta_token", 400, { requestId });
 
-  // O corpo é validado ANTES de falar com a plataforma: um `acao` inventado não
-  // pode virar "sincronizar por omissão" nem tocar a conta.
-  const cru = (await req.json().catch(() => null)) as unknown;
-  const parsed = corpoSchema.safeParse(
-    // Sem corpo é SINCRONIZAR: era o contrato da rota antes da #3635 (o POST
-    // nem lia o corpo), e integração que chama sem corpo não pode virar 422.
-    cru === null
+  // The body is validated BEFORE talking to the platform: an invented `acao`
+  // must not become "sync by default" or touch the account.
+  const rawBody = (await req.json().catch(() => null)) as unknown;
+  const parsed = bodySchema.safeParse(
+    // No body means SYNC: that was the route contract before #3635 (POST
+    // didn't even read the body), and an integration calling without a body must not get a 422.
+    rawBody === null
       ? { acao: "sincronizar" }
-      : typeof cru === "object" && !Array.isArray(cru)
-        ? { acao: "sincronizar", ...cru }
+      : typeof rawBody === "object" && !Array.isArray(rawBody)
+        ? { acao: "sincronizar", ...rawBody }
         : {},
   );
   if (!parsed.success) {
     return fail("validation_failed", t("Missing name, language, or content."), 422, { requestId });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
-  /** OS LIMITES E O EXEMPLO DE CADA VARIÁVEL SÃO CONFERIDOS AQUI (#3635). */
-  if (corpo.acao === "criar" || corpo.acao === "editar") {
-    const conteudo = lerConteudo(corpo.components);
-    const problema = problemasDoModelo({
+  /** ALL LIMITS AND THE EXAMPLE FOR EACH VARIABLE ARE CHECKED HERE (#3635). */
+  if (body.acao === "criar" || body.acao === "editar") {
+    const conteudo = lerConteudo(body.components);
+    const issue = problemasDoModelo({
       corpo: conteudo.body,
       cabecalhoTexto: conteudo.header?.texto ?? null,
       rodape: conteudo.footer,
       botoes: conteudo.botoes,
       exemplos: conteudo.exemplos,
     })[0];
-    if (problema) {
-      return fail("validation_failed", textoDoProblema(problema, t), 422, {
+    if (issue) {
+      return fail("validation_failed", textoDoProblema(issue, t), 422, {
         requestId,
         details: {
-          campo: problema.campo,
-          atual: problema.atual,
-          limite: problema.limite,
-          excesso: problema.excesso,
-          ...(problema.botao !== undefined ? { botao: problema.botao } : {}),
-          ...(problema.variavel !== undefined ? { variavel: problema.variavel } : {}),
+          campo: issue.campo,
+          atual: issue.atual,
+          limite: issue.limite,
+          excesso: issue.excesso,
+          ...(issue.botao !== undefined ? { botao: issue.botao } : {}),
+          ...(issue.variavel !== undefined ? { variavel: issue.variavel } : {}),
         },
       });
     }
   }
 
   try {
-    // A gestão (editar/apagar) precisa do `sessionRef` desta conexão:
-    if (corpo.acao !== "sincronizar" && !sessao.phoneNumberId) {
+    // Management (edit/delete) needs this connection's `sessionRef`:
+    if (body.acao !== "sincronizar" && !session.phoneNumberId) {
       return fail("failed_precondition", t("The official connection has no number saved."), 409, {
         requestId,
       });
     }
 
-    if (corpo.acao === "editar" || corpo.acao === "apagar") {
+    if (body.acao === "editar" || body.acao === "apagar") {
       const escopo: EscopoDaGestao = {
         orgId: r.orgId,
-        sessionId: sessao.id,
-        sessionRef: sessao.phoneNumberId ?? "",
-        wabaOficial: sessao.wabaId,
+        sessionId: session.id,
+        sessionRef: session.phoneNumberId ?? "",
+        wabaOficial: session.wabaId,
       };
-      // A plataforma acha o modelo pelo NOME dentro da WABA oficial.
-      if ((await linhasDoModeloNaConexao(createAdminClient(), escopo, corpo)).length === 0) {
+      // The platform finds the template by NAME inside the official WABA.
+      if ((await linhasDoModeloNaConexao(createAdminClient(), escopo, body)).length === 0) {
         return fail("not_found", t("This template doesn't belong to this connection's official account."), 404, { requestId });
       }
-      const gestao = await executarGestao(metaCloudTemplateOps, createAdminClient(), escopo, corpo);
-      if (!gestao.ok) {
-        // Apagar um modelo em uso faria o passo do follow-up pular e o agente
-        // errar o envio, em silêncio. A tela mostra ONDE e pede a confirmação.
+      const management = await executarGestao(metaCloudTemplateOps, createAdminClient(), escopo, body);
+      if (!management.ok) {
+        // Deleting a template in use would make the follow-up step skip and the agent
+        // fail to send, silently. The screen shows WHERE and asks for confirmation.
         return fail("template_in_use", t("This template is in use. Confirm to delete it anyway."), 409, {
           requestId,
           details: {
-            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agent")} «${u.nome}»`),
+            usos: management.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agent")} «${u.nome}»`),
           },
         });
       }
       await audit({
-        action: gestao.acao === "editar" ? "template.updated" : "template.deleted",
+        action: management.acao === "editar" ? "template.updated" : "template.deleted",
         actorUserId: r.userId,
         organizationId: r.orgId,
         resourceType: "channel_session",
-        resourceId: sessao.id,
+        resourceId: session.id,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    if (corpo.acao === "criar") {
-      // A plataforma valida o formato do nome e devolve o motivo com código. Não
-      // duplicamos a regra: regra copiada envelhece separado da fonte.
+    if (body.acao === "criar") {
+      // The platform validates the name format and returns the reason with a code. We don't
+      // duplicate the rule: copied rules age separately from their source.
       await metaCloudTemplateOps.create({
         organizationId: r.orgId,
-        sessionRef: sessao.phoneNumberId ?? "",
+        sessionRef: session.phoneNumberId ?? "",
         draft: {
-          name: corpo.name,
-          language: corpo.language,
-          category: corpo.category,
-          components: corpo.components,
+          name: body.name,
+          language: body.language,
+          category: body.category,
+          components: body.components,
         },
       });
       await audit({
@@ -312,25 +312,25 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         actorUserId: r.userId,
         organizationId: r.orgId,
         resourceType: "channel_session",
-        resourceId: sessao.id,
+        resourceId: session.id,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    // Sincroniza sempre — inclusive depois de criar: a definição nasce em
-    // revisão, e o operador precisa VER que ela existe e está pendente.
+    // Always sync — even after creating: a definition is born in
+    // review, and the operator needs to SEE that it exists and is pending.
     const counts = await syncTemplates({
       organizationId: r.orgId,
-      wabaId: sessao.wabaId,
+      wabaId: session.wabaId,
       token: creds.token,
       graphVersion: creds.graphVersion,
     });
     return ok(counts);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "sync_failed";
-    // Permissão de gestão de modelo (`whatsapp_business_management`) é problema
-    // ACIONÁVEL e não pode sair como "não deu":
+    // Template management permission (`whatsapp_business_management`) is an ACTIONABLE issue
+    // and must not come back as a vague "it didn't work":
     if (erroDePermissaoDeGestao(err)) {
       return fail(
         "forbidden",
@@ -341,8 +341,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { requestId },
       );
     }
-    // Conexão sem conta/token não é falha da plataforma, é PRECONDIÇÃO da nossa
-    // configuração: 409 com o motivo, e não 502 pedindo para tentar de novo.
+    // A connection without an account/token isn't a platform failure; it's a PRECONDITION of our
+    // configuration: 409 with the reason, not 502 asking the operator to try again.
     if (msg.startsWith("meta_modelo_sem_waba")) {
       return fail(
         "failed_precondition",
@@ -359,8 +359,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { requestId },
       );
     }
-    // A falha da Graph API vira mensagem legível na tela, não 500 mudo — o
-    // operador precisa saber se é token vencido, WABA errada ou rede.
+    // A Graph API failure becomes a readable screen message, not a silent 500 — the
+    // operator needs to know whether it's an expired token, wrong WABA, or network issue.
     return fail("internal_error", msg, 502, {
       requestId,
     });
@@ -368,8 +368,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * Salva o link da mídia de um modelo, para o painel da janela fechada
- * pré-preencher no próximo disparo. Valor vazio esquece o link.
+ * Saves a template's media link so the closed-window panel can prefill it
+ * for the next send. An empty value forgets the link.
  */
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const supportDenied = await requireSupportWrite();
@@ -384,14 +384,14 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
     language?: unknown;
     values?: unknown;
   } | null;
-  const valores = body?.values;
+  const values = body?.values;
   if (
     typeof body?.name !== "string" ||
     typeof body?.language !== "string" ||
-    !valores ||
-    typeof valores !== "object" ||
-    Array.isArray(valores) ||
-    !Object.values(valores).every((v) => typeof v === "string")
+    !values ||
+    typeof values !== "object" ||
+    Array.isArray(values) ||
+    !Object.values(values).every((v) => typeof v === "string")
   ) {
     return fail("validation_failed", "esperado { name, language, values: { chave: link } }", 422, {
       requestId,
@@ -399,46 +399,46 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
   }
 
   const admin = createAdminClient();
-  const { data: linhas, error } = await admin
+  const { data: rows, error } = await admin
     .from("meta_templates")
     .select("id, name, language, parameter_format, components, saved_values")
     .eq("organization_id", r.orgId)
     .eq("name", body.name)
     .eq("language", body.language);
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!linhas || linhas.length === 0) {
+  if (!rows || rows.length === 0) {
     return fail("not_found", "template not found", 404, { requestId });
   }
 
-  // Confere TUDO antes de escrever qualquer linha: recusar a segunda depois de
-  // gravar a primeira deixaria os números divergindo.
-  const planos: Array<{ id: string; valores: Record<string, string> }> = [];
-  for (const linha of linhas) {
+  // Check EVERYTHING before writing any row: refusing the second after
+  // saving the first would leave the numbers out of sync.
+  const plans: Array<{ id: string; valores: Record<string, string> }> = [];
+  for (const row of rows) {
     const contrato = deriveTemplateContract({
-      name: linha.name,
-      language: linha.language,
-      parameter_format: linha.parameter_format,
-      components: linha.components as never,
+      name: row.name,
+      language: row.language,
+      parameter_format: row.parameter_format,
+      components: row.components as never,
     });
     const m = mesclarValoresSalvos(
       contrato,
-      (linha.saved_values ?? {}) as Record<string, unknown>,
-      valores as Record<string, string>,
+      (row.saved_values ?? {}) as Record<string, unknown>,
+      values as Record<string, string>,
     );
     if (!m.ok) {
       return fail("validation_failed", m.motivo, 422, { requestId, details: { chave: m.chave } });
     }
-    planos.push({ id: linha.id, valores: m.valores });
+    plans.push({ id: row.id, valores: m.valores });
   }
 
-  for (const plano of planos) {
-    const { error: erro } = await admin
+  for (const plano of plans) {
+    const { error: error } = await admin
       .from("meta_templates")
       .update({ saved_values: plano.valores })
       .eq("organization_id", r.orgId)
       .eq("id", plano.id);
-    if (erro) return fail("internal_error", erro.message, 500, { requestId });
+    if (error) return fail("internal_error", error.message, 500, { requestId });
   }
 
-  return ok({ savedValues: planos[0]!.valores });
+  return ok({ savedValues: plans[0]!.valores });
 }
