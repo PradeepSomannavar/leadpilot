@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** Épico Operação Visível (F2ii) — knobs do anti-ban por conexão. */
+/** Visible Operation Epic (F2ii) — anti-ban knobs per connection. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -24,15 +24,15 @@ import {
 export const dynamic = "force-dynamic";
 
 const KNOB_COLUMNS =
-  // As duas janelas entram no SELECT: sem `resposta_*` aqui, a ficha Anti-ban
-  // mostraria 7h-22h como se fosse a janela da resposta — e é a de DISPARO.
+  // Both windows go into the SELECT: without `resposta_*` here, the Anti-ban
+  // sheet would show 7h-22h as if it were the reply window — and it's the SEND one.
   "throttle_ms, jitter_max_ms, window_start_hour, window_end_hour, resposta_start_hour, resposta_end_hour, allow_sunday, prospeccao_dias, timezone, warmup_daily_caps, number_activated_at, atraso_notar_ms, ms_por_caractere, atraso_minimo_ms, atraso_maximo_ms";
 
 /**
- * `organizations.timezone`, para a tela mostrar o fuso em que o motor avalia a
- * janela de quem não escolheu um no número (`fusoDaJanela`).
+ * `organizations.timezone`, for the screen to show the timezone in which the engine evaluates the
+ * window of whoever didn't choose one on the number (`fusoDaJanela`).
  */
-async function lerFusoDaOrganizacao(
+async function readOrganizationTimezone(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
 ): Promise<string | null> {
@@ -44,26 +44,26 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "channel_knobs" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
-  const [{ data: sessions, error: sErr }, { data: knobs, error: kErr }, fusoDaOrg] = await Promise.all([
+  const [{ data: sessions, error: sErr }, { data: knobs, error: kErr }, orgTimezone] = await Promise.all([
     admin
       .from("channel_sessions")
       .select("id, waha_session_name, display_name, phone_number, status, daily_message_limit")
       .eq("organization_id", org.orgId)
-      // Canal arquivado foi excluído pelo usuário: não volta como opção aqui.
+      // An archived channel was deleted by the user: it doesn't come back as an option here.
       .is("archived_at", null)
-      // Ritmo de envio é regra de canal de MENSAGEM. A linha de chamada de voz
-      // (spec 18) não dispara nada e não tem intervalo a calibrar.
+      // Sending pace is a MESSAGE channel rule. The voice call row
+      // (spec 18) doesn't fire anything and has no interval to calibrate.
       .in("provider", [...PROVIDERS_DE_MENSAGEM])
       .order("created_at", { ascending: true }),
     admin
       .from("channel_knobs")
       .select(`channel_session_id, ${KNOB_COLUMNS}`)
       .eq("organization_id", org.orgId),
-    lerFusoDaOrganizacao(admin, org.orgId),
+    readOrganizationTimezone(admin, org.orgId),
   ]);
   if (sErr || kErr) {
     return fail("internal_error", t("Failed to load connections/knobs."), 500, { requestId });
@@ -74,7 +74,7 @@ export async function GET(): Promise<Response> {
   );
   const items = (sessions ?? []).map((s) => ({
     channel_session: s,
-    ...knobsView(byuSession.get(s.id) ?? null, new Date(), fusoDaOrg),
+    ...knobsView(byuSession.get(s.id) ?? null, new Date(), orgTimezone),
   }));
   return ok({ items }, { requestId });
 }
@@ -86,7 +86,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "channel_knobs" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   let raw: unknown;
@@ -107,13 +107,13 @@ export async function PUT(req: NextRequest): Promise<Response> {
     daily_message_limit,
     skip_warmup,
     number_activated_at,
-    ...camposDiretos
+    ...directFields
   } = parsed.data;
-  // `skip_warmup` é pergunta da TELA; a coluna guarda a forma que o motor lê.
-  // A tradução mora aqui, num lugar só:
+  // `skip_warmup` is the SCREEN's question; the column stores the shape the engine reads.
+  // The translation lives here, in a single place:
   const knobFields = {
-    ...camposDiretos,
-    // `null` na data é "não estou declarando", NUNCA "grave nulo":
+    ...directFields,
+    // `null` on the date means "I'm not declaring it", NEVER "write null":
     ...(number_activated_at != null ? { number_activated_at } : {}),
     ...(skip_warmup !== undefined
       ? { warmup_daily_caps: skip_warmup ? [...WARMUP_PULADO] : null }
@@ -126,10 +126,10 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .select("id")
     .eq("id", channel_session_id)
     .eq("organization_id", org.orgId)
-    // O MESMO filtro do GET, e não por simetria: sem ele a tela sumia com a
-    // conexão excluída e a rota continuava aceitando gravar knobs e teto diário
-    // nela — configuração viva pendurada num canal que não envia mais, à espera
-    // de confundir quem investigar o próximo envio que não saiu.
+    // The SAME filter as the GET, and not for symmetry: without it the screen hid the
+    // deleted connection and the route kept accepting knob and daily cap writes
+    // on it — live configuration hanging on a channel that no longer sends, waiting
+    // to confuse whoever investigates the next send that didn't go out.
     .is("archived_at", null)
     .maybeSingle();
   if (!session) {
@@ -138,8 +138,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Valida a JANELA RESULTANTE (enviado sobre o estado atual): update parcial
-  // não pode deixar start >= end no efetivo.
+  // Validates the RESULTING WINDOW (sent over the current state): a partial update
+  // can't leave start >= end in the effective value.
   const { data: currentRow } = await admin
     .from("channel_knobs")
     .select(KNOB_COLUMNS)
@@ -174,7 +174,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  // A janela da RESPOSTA é validada pelo mesmo par-resultante (0495).
+  // The REPLY window is validated by the same resulting pair (0495).
   if (!windowIsValid(eff.respostaStartHour, eff.respostaEndHour)) {
     return fail(
       "validation_failed",
@@ -183,8 +183,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  // Atraso humano (0499), pelo mesmo par-resultante: com os dois gravados o
-  // CHECK do banco recusaria e a tela leria um 500 genérico;
+  // Human delay (0499), by the same resulting pair: with both written the
+  // database CHECK would refuse it and the screen would read a generic 500;
   if (eff.atrasoMinimoMs > eff.atrasoMaximoMs) {
     return fail(
       "validation_failed",
@@ -204,14 +204,14 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { onConflict: "organization_id,channel_session_id" },
     );
     if (upErr) {
-      // O motivo cru vai em `details`, não na `message` que o operador lê:
+      // The raw reason goes in `details`, not in the `message` the operator reads:
       return fail("internal_error", t("Failed to save the knobs."), 500, {
         requestId,
         details: { motivo: upErr.message },
       });
     }
 
-    // #3383 — A JANELA MUDA AGORA, NÃO NO PRÓXIMO CONTATO.
+    // #3383 — THE WINDOW CHANGES NOW, NOT ON THE NEXT CONTACT.
     try {
       const soltos = await soltarAdiadosDaSessao(getRequestPool(), {
         organizationId: org.orgId,
@@ -266,7 +266,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       ...knobsView(
         (savedRow as unknown as ChannelKnobsRow) ?? null,
         new Date(),
-        await lerFusoDaOrganizacao(admin, org.orgId),
+        await readOrganizationTimezone(admin, org.orgId),
       ),
     },
     { requestId },
