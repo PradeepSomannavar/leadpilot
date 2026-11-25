@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-// Módulo `setores` ligado (doc 213): o desligado tem arquivo próprio,
+// The `sectors` module is enabled (doc 213): the disabled case has its own file,
 // tests/unit/setores-modulo-desligado.test.ts.
 vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: vi.fn(async () => true) }));
 vi.mock("@/lib/audit", async (orig) => ({
@@ -17,59 +17,59 @@ vi.mock("@/lib/audit", async (orig) => ({
 }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const GERENTE = "22222222-2222-4222-8222-222222222222";
-const ALVO = "33333333-3333-4333-8333-333333333333";
+const MANAGER = "22222222-2222-4222-8222-222222222222";
+const TARGET = "33333333-3333-4333-8333-333333333333";
 const SETOR = "44444444-4444-4444-8444-444444444444";
-const OUTRO_SETOR = "55555555-5555-4555-8555-555555555555";
+const OTHER_SECTOR = "55555555-5555-4555-8555-555555555555";
 
-type Chamada = { tabela: string; op: string; filtros: Array<[string, unknown]>; valores?: unknown };
+type CallRecord = { tabela: string; op: string; filtros: Array<[string, unknown]>; valores?: unknown };
 
-function mockAdmin(respostas: Record<string, { data: unknown; error: unknown }>) {
-  const chamadas: Chamada[] = [];
+function mockAdmin(responses: Record<string, { data: unknown; error: unknown }>) {
+  const calls: CallRecord[] = [];
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      const chamada: Chamada = { tabela, op: "select", filtros: [] };
-      chamadas.push(chamada);
-      const resposta = () => respostas[`${tabela}:${chamada.op}`] ?? { data: null, error: null };
+    from: (table: string) => {
+      const call: CallRecord = { tabela: table, op: "select", filtros: [] };
+      calls.push(call);
+      const response = () => responses[`${table}:${call.op}`] ?? { data: null, error: null };
       const q: Record<string, unknown> = {
         select: () => q,
-        delete: () => ((chamada.op = "delete"), q),
-        upsert: (v: unknown) => ((chamada.op = "upsert"), (chamada.valores = v), q),
-        eq: (c: string, v: unknown) => (chamada.filtros.push([c, v]), q),
-        is: (c: string, v: unknown) => (chamada.filtros.push([c, v]), q),
-        in: (c: string, v: unknown) => (chamada.filtros.push([c, v]), q),
+        delete: () => ((call.op = "delete"), q),
+        upsert: (v: unknown) => ((call.op = "upsert"), (call.valores = v), q),
+        eq: (c: string, v: unknown) => (call.filtros.push([c, v]), q),
+        is: (c: string, v: unknown) => (call.filtros.push([c, v]), q),
+        in: (c: string, v: unknown) => (call.filtros.push([c, v]), q),
         not: (c: string, op: string, v: unknown) => (
-          chamada.filtros.push([`not.${c}`, `${op}${v}`]), q
+          call.filtros.push([`not.${c}`, `${op}${v}`]), q
         ),
-        maybeSingle: async () => resposta(),
-        then: (resolve: (r: unknown) => void) => resolve(resposta()),
+        maybeSingle: async () => response(),
+        then: (resolve: (r: unknown) => void) => resolve(response()),
       };
       return q;
     },
   } as never);
-  return chamadas;
+  return calls;
 }
 
 function put(body: unknown) {
-  return new NextRequest(`http://localhost/api/v1/attendants/sector/${ALVO}`, {
+  return new NextRequest(`http://localhost/api/v1/attendants/sector/${TARGET}`, {
     method: "PUT",
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
-const ctx = { params: Promise.resolve({ user_id: ALVO }) };
+const ctx = { params: Promise.resolve({ user_id: TARGET }) };
 
 beforeEach(() => {
   vi.mocked(audit).mockClear();
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: GERENTE, idioma: "pt-BR" },
+    user: { id: MANAGER, idioma: "pt-BR" },
     org: { orgId: ORG, role: "manager" },
   } as never);
 });
 
 describe("PUT /api/v1/attendants/sector/[user_id]", () => {
-  it("exige manager: a recusa do requireRole volta como está", async () => {
+  it("requires manager: the requireRole denial is returned unchanged", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 403 }),
@@ -80,9 +80,9 @@ describe("PUT /api/v1/attendants/sector/[user_id]", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("põe o atendente no setor, filtrando a org em toda leitura e gravando a org do cookie (N:N)", async () => {
-    const chamadas = mockAdmin({
-      "user_organizations:select": { data: { user_id: ALVO }, error: null },
+  it("assigns the attendant to a sector, filtering every read by organization and saving the cookie organization (N:N)", async () => {
+    const calls = mockAdmin({
+      "user_organizations:select": { data: { user_id: TARGET }, error: null },
       "attendant_sector_members:select": { data: null, error: null },
       "attendant_sectors:select": { data: [{ id: SETOR }], error: null },
       "attendant_sector_members:upsert": { data: null, error: null },
@@ -90,14 +90,14 @@ describe("PUT /api/v1/attendants/sector/[user_id]", () => {
     const { PUT } = await import("./route");
     const res = await PUT(put({ sector_ids: [SETOR] }), ctx);
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual({ user_id: ALVO, sector_ids: [SETOR] });
+    expect((await res.json()).data).toEqual({ user_id: TARGET, sector_ids: [SETOR] });
 
-    for (const c of chamadas.filter((c) => c.op !== "upsert")) {
+    for (const c of calls.filter((c) => c.op !== "upsert")) {
       expect(c.filtros).toContainEqual(["organization_id", ORG]);
     }
-    const upsert = chamadas.find((c) => c.op === "upsert");
+    const upsert = calls.find((c) => c.op === "upsert");
     expect(upsert?.valores).toEqual([
-      expect.objectContaining({ organization_id: ORG, user_id: ALVO, sector_id: SETOR }),
+      expect.objectContaining({ organization_id: ORG, user_id: TARGET, sector_id: SETOR }),
     ]);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -107,44 +107,44 @@ describe("PUT /api/v1/attendants/sector/[user_id]", () => {
     );
   });
 
-  it("setor que não é desta org vira 404, sem gravar", async () => {
-    const chamadas = mockAdmin({
-      "user_organizations:select": { data: { user_id: ALVO }, error: null },
+  it("a sector from another organization returns 404 without saving", async () => {
+    const calls = mockAdmin({
+      "user_organizations:select": { data: { user_id: TARGET }, error: null },
       "attendant_sectors:select": { data: null, error: null },
     });
     const { PUT } = await import("./route");
-    const res = await PUT(put({ sector_ids: [OUTRO_SETOR] }), ctx);
+    const res = await PUT(put({ sector_ids: [OTHER_SECTOR] }), ctx);
     expect(res.status).toBe(404);
-    expect(chamadas.some((c) => c.op === "upsert")).toBe(false);
+    expect(calls.some((c) => c.op === "upsert")).toBe(false);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("alvo que não é membro ativo vira 404", async () => {
+  it("a target who is not an active member returns 404", async () => {
     mockAdmin({ "user_organizations:select": { data: null, error: null } });
     const { PUT } = await import("./route");
     const res = await PUT(put({ sector_ids: [SETOR] }), ctx);
     expect(res.status).toBe(404);
   });
 
-  it("lista vazia tira do setor e audita a saída", async () => {
-    const chamadas = mockAdmin({
-      "user_organizations:select": { data: { user_id: ALVO }, error: null },
+  it("an empty list removes the assignment and audits the removal", async () => {
+    const calls = mockAdmin({
+      "user_organizations:select": { data: { user_id: TARGET }, error: null },
       "attendant_sector_members:select": { data: [{ sector_id: SETOR }], error: null },
       "attendant_sector_members:delete": { data: null, error: null },
     });
     const { PUT } = await import("./route");
     const res = await PUT(put({ sector_ids: [] }), ctx);
     expect(res.status).toBe(200);
-    const apagou = chamadas.find((c) => c.op === "delete");
-    expect(apagou?.filtros).toEqual([["organization_id", ORG], ["user_id", ALVO]]);
+    const deletedCall = calls.find((c) => c.op === "delete");
+    expect(deletedCall?.filtros).toEqual([["organization_id", ORG], ["user_id", TARGET]]);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ from_sector_ids: [SETOR], to_sector_ids: [] }) }),
     );
   });
 
-  it("repetir o mesmo setor não é mutação: não audita", async () => {
+  it("repeating the same sector is not a mutation and is not audited", async () => {
     mockAdmin({
-      "user_organizations:select": { data: { user_id: ALVO }, error: null },
+      "user_organizations:select": { data: { user_id: TARGET }, error: null },
       "attendant_sector_members:select": { data: [{ sector_id: SETOR }], error: null },
       "attendant_sectors:select": { data: [{ id: SETOR }], error: null },
     });
@@ -154,12 +154,12 @@ describe("PUT /api/v1/attendants/sector/[user_id]", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("corpo inválido é recusado antes de tocar no banco", async () => {
-    const chamadas = mockAdmin({});
+  it("an invalid body is rejected before accessing the database", async () => {
+    const calls = mockAdmin({});
     const { PUT } = await import("./route");
     const res = await PUT(put({ sector_ids: ["nao-e-uuid"] }), ctx);
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.status).toBeLessThan(500);
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 });
