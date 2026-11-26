@@ -251,14 +251,14 @@ export function degrausPendentes(input: {
     /** Organization timezone — the "same day" rule used by `vesperaNoDiaDaMarcacao`. */
   timezone?: string | null;
 }): number[] {
-  const enviados = new Set(input.jaEnviados ?? []);
+  const sent = new Set(input.jaEnviados ?? []);
     // A stamped step becomes eligible again only when its NEW target time is
     // AFTER the last stamp:
   if (input.enviadoEm && input.remarcadoEm) {
-    for (const degrau of [...enviados]) {
+    for (const degrau of [...sent]) {
       const target = input.comeca.getTime() - degrau * 60_000;
       if (target - input.enviadoEm.getTime() >= (degrau * 60_000) / 2) {
-        enviados.delete(degrau);
+        sent.delete(degrau);
       }
     }
   }
@@ -269,7 +269,7 @@ export function degrausPendentes(input: {
   return [...all]
     .filter(
       (degrau) =>
-        !enviados.has(degrau) &&
+        !sent.has(degrau) &&
         estaNaHora(input.agora, input.comeca, degrau) &&
         !vencidoNaMarcacao(input.comeca, degrau, marcadoEm) &&
         !vesperaNoDiaDaMarcacao(input.comeca, degrau, marcadoEm, input.timezone),
@@ -282,19 +282,19 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
   "const {error}",
-  "if (erroLimpeza)",
+  "if (cleanupError)",
   "const {data, error}",
   "if (error)",
-  "const linhas",
-  "let enviados",
-  "let enviadosPorModelo",
-  "let pulados",
-  "const motivos",
+  "const rows",
+  "let sent",
+  "let sentByTemplate",
+  "let skipped",
+  "const reasons",
   "const pular",
-  "const organizacoes",
-  "const organizacaoDe",
-  "for (linha of linhas)",
-  "if (enviados > 0)",
+  "const organizations",
+  "const organizationOf",
+  "for (linha of rows)",
+  "if (sent > 0)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -311,10 +311,10 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   const agora = new Date();
-  const { error: erroLimpeza } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
-  if (erroLimpeza)
+  const { error: cleanupError } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
+  if (cleanupError)
     logger.error("[agenda-reminder] falha ao resolver avisos vencidos", {
-      error: erroLimpeza.message,
+      error: cleanupError.message,
       requestId,
     });
 
@@ -353,32 +353,32 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // A stopped organization (suspended, redacted, archived) does not receive a reminder:
 
-  const linhas = (data ?? []) as unknown as AppointmentDue[];
-  let enviados = 0;
-  let enviadosPorModelo = 0;
-  let pulados = 0;
-  const motivos: Record<string, number> = {};
+  const rows = (data ?? []) as unknown as AppointmentDue[];
+  let sent = 0;
+  let sentByTemplate = 0;
+  let skipped = 0;
+  const reasons: Record<string, number> = {};
   const pular = (motivo: string) => {
-    pulados += 1;
-    motivos[motivo] = (motivos[motivo] ?? 0) + 1;
+    skipped += 1;
+    reasons[motivo] = (reasons[motivo] ?? 0) + 1;
   };
 
     // One query per organization per run, not per appointment: timezone is passed
     // to `degrausPendentes` before any other row lookup.
-  const organizacoes = new Map<string, { timezone: string | null; locale: string | null } | null>();
-  const organizacaoDe = async (id: string) => {
-    if (!organizacoes.has(id)) {
+  const organizations = new Map<string, { timezone: string | null; locale: string | null } | null>();
+  const organizationOf = async (id: string) => {
+    if (!organizations.has(id)) {
       const { data: o } = await admin
         .from("organizations")
         .select("timezone, locale")
         .eq("id", id)
         .maybeSingle();
-      organizacoes.set(id, o ?? null);
+      organizations.set(id, o ?? null);
     }
-    return organizacoes.get(id) ?? null;
+    return organizations.get(id) ?? null;
   };
 
-  for (const linha of linhas) {
+  for (const linha of rows) {
     const appointmentType = getType(linha);
     if (!appointmentType) {
       pular("sem_tipo");
@@ -397,7 +397,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // Last send-stamp time (#2243): without it, clearing steps from the
             // old date is skipped and rescheduling further out doesn't rearm reminders.
       enviadoEm: linha.reminder_sent_at ? new Date(linha.reminder_sent_at) : null,
-      timezone: (await organizacaoDe(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
+      timezone: (await organizationOf(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
     });
     if (pending.length === 0) {
       pular("ainda_nao");
@@ -459,7 +459,7 @@ async function handle(req: NextRequest): Promise<Response> {
         ? await lerModeloDoLembrete(admin, org, appointmentType.reminder_meta_template_id, numberOutsideWindow.id)
         : null;
 
-    const organization = await organizacaoDe(org);
+    const organization = await organizationOf(org);
     const reminderData = {
       nomeDoContato: nomeDoContato(contact),
       titulo: linha.title,
@@ -565,8 +565,8 @@ async function handle(req: NextRequest): Promise<Response> {
           typeof sendMessageHandler
         >[2],
       );
-      enviados += 1;
-      if (templateDefinition) enviadosPorModelo += 1;
+      sent += 1;
+      if (templateDefinition) sentByTemplate += 1;
     } catch (err) {
             // The org stopped between the run's read and send: this isn't an error, it's
             // suspension (the outbound gate throws `OrgNaoOperanteError`).
@@ -586,16 +586,16 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
     // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
-  if (enviados > 0) {
+  if (sent > 0) {
     await audit({
       action: "agenda.lembrete_enviado",
       resourceType: "calendar_appointment",
       requestId,
-      metadata: { enviados: enviados, por_modelo: enviadosPorModelo, pulados, motivos: motivos },
+      metadata: { enviados: sent, por_modelo: sentByTemplate, pulados: skipped, motivos: reasons },
     });
   }
 
-  return ok({ examinados: linhas.length, enviados: enviados, pulados, motivos: motivos }, { requestId });
+  return ok({ examinados: rows.length, enviados: sent, pulados: skipped, motivos: reasons }, { requestId });
 }
 
 export const GET = handle;
