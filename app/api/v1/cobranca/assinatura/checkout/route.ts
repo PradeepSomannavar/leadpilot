@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/cobranca/assinatura/checkout — o botão "Assinar" (spec da
- * cobrança do revendedor §7b).
+ * POST /api/v1/cobranca/assinatura/checkout — the "Subscribe" button (reseller
+ * billing spec §7b).
  */
 import { randomUUID } from "node:crypto";
 
@@ -21,12 +21,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({
-  /** Só um destino nomeado (nunca uma URL livre: sem redirecionamento aberto). */
+const bodySchema = z.strictObject({
+  /** Only a named destination (never a free URL: no open redirect). */
   volta: z.enum(["hub", "contratacao"]).optional(),
-  /** Autoprosseguimento só com intenção auditada e revalidada nesta sessão/org. */
+  /** Auto-continuation only with an intent audited and revalidated in this session/org. */
   continuar_cadastro: z.boolean().optional(),
-  /** CPF ou CNPJ de quem paga, com ou sem máscara. Vai direto ao provedor e NÃO é guardado (spec §2.3, LGPD). */
+  /** CPF or CNPJ of the payer, with or without a mask. It goes straight to the provider and is NOT stored (spec §2.3, LGPD). */
   documento: z.string().max(32).optional(),
 });
 
@@ -38,19 +38,19 @@ export async function POST(req: NextRequest) {
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  const idempotencyKey = chaveDaRequisicao(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: corpo.error.flatten() });
+  const parsedBody = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsedBody.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: parsedBody.error.flatten() });
 
-  let planoDaIntencao: string | undefined;
-  if (corpo.data.continuar_cadastro === true) {
+  let intentPlanId: string | undefined;
+  if (parsedBody.data.continuar_cadastro === true) {
     try {
-      const intencao = await lerIntencaoDeContratacao(admin, authz.user.id, authz.org.orgId);
-      if (!intencao) return fail("state_conflict", "Review your plan and continue to payment.", 409, { requestId });
-      planoDaIntencao = intencao.planoId;
+      const intent = await lerIntencaoDeContratacao(admin, authz.user.id, authz.org.orgId);
+      if (!intent) return fail("state_conflict", "Review your plan and continue to payment.", 409, { requestId });
+      intentPlanId = intent.planoId;
     } catch (e) {
       logger.warn("cobranca.checkout.intencao_indisponivel", { requestId, organizationId: authz.org.orgId, erro: e instanceof Error ? e.message : "desconhecido" });
       return fail("unavailable", "We couldn't resume your subscription. Try again.", 503, { requestId });
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   try {
     email = await emailDoAdminDaEmpresa(admin, authz.org.orgId);
   } catch (e) {
-    // Só o código do PostgREST/Auth, nunca o endereço (`lib/cobranca/emails.ts`).
+    // Only the PostgREST/Auth code, never the address (`lib/cobranca/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no Assinar", {
       requestId,
       organizationId: authz.org.orgId,
@@ -72,16 +72,16 @@ export async function POST(req: NextRequest) {
 
   const r = await gerarLinkDePagamento(admin, {
     orgId: authz.org.orgId,
-    documentoBruto: corpo.data.documento,
+    documentoBruto: parsedBody.data.documento,
     email,
-    // A intenção só PROVA o direito de continuar; a chave é a do clique
+    // The intent only PROVES the right to continue; the key is the one from the click
     // (`lib/api/client.ts`).
-    chaveIdempotencia: chave ?? randomUUID(),
-    urlDeVolta: corpo.data.volta === "contratacao" ? urlDaContratacao() : corpo.data.volta === "hub" ? urlDoHub() : urlDoPainelDaEmpresa(),
+    chaveIdempotencia: idempotencyKey ?? randomUUID(),
+    urlDeVolta: parsedBody.data.volta === "contratacao" ? urlDaContratacao() : parsedBody.data.volta === "hub" ? urlDoHub() : urlDoPainelDaEmpresa(),
     actorUserId: authz.user.id,
     requestId,
     comoDono: false,
-    planoEsperado: planoDaIntencao,
+    planoEsperado: intentPlanId,
   });
   if (r.ok) return ok({ url: r.url }, { requestId });
   return fail(r.code, r.message, r.status, {
