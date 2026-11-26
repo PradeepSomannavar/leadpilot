@@ -70,7 +70,7 @@ export async function sincronizarFontes(
   // The MODULE GATE, before reading any source. `null` = off.
   if (!(await moduloLigado(admin, "catalogo_por_feed"))) return null;
 
-  const { data: fontes, error } = await admin
+  const { data: sources, error } = await admin
     .from("catalog_feed_sources")
     .select("id,organization_id,url,formato,mapeamento,falhas_seguidas")
     .eq("ativo", true)
@@ -78,7 +78,7 @@ export async function sincronizarFontes(
   if (error) throw new Error(`fonte_do_catalogo_leitura_falhou: ${error.message}`);
 
   const resultados: ResultadoDaFonte[] = [];
-  const sourceList = (fontes ?? []) as unknown as FeedSource[];
+  const sourceList = (sources ?? []) as unknown as FeedSource[];
 
   // A suspended organization (suspended, redacted or archived) doesn't spend or go out to
   // the internet:
@@ -163,7 +163,7 @@ export async function sincronizarFontes(
       const aplicado = await aplicarPlano(store, plano, {
         orgId: source.organization_id,
         moeda,
-        t: (texto) => texto,
+        t: (text) => text,
         requestId: randomUUID(),
       });
 
@@ -269,9 +269,9 @@ async function handler(req: NextRequest): Promise<Response> {
 
   try {
     const admin = createAdminClient();
-    const fontes = await sincronizarFontes(admin);
-    if (fontes === null) return ok({ pulado: "modulo_desligado" }, { requestId });
-    const total = fontes.reduce(
+    const sources = await sincronizarFontes(admin);
+    if (sources === null) return ok({ pulado: "modulo_desligado" }, { requestId });
+    const total = sources.reduce(
       (accumulator, source) => ({
         criados: accumulator.criados + source.criados,
         atualizados: accumulator.atualizados + source.atualizados,
@@ -282,18 +282,18 @@ async function handler(req: NextRequest): Promise<Response> {
       { criados: 0, atualizados: 0, desativados: 0, inalterados: 0, erros: 0 },
     );
 
-    logger.info("[catalog-feed-sync] concluído", { fontes: fontes.length, ...total, request_id: requestId });
+    logger.info("[catalog-feed-sync] concluído", { fontes: sources.length, ...total, request_id: requestId });
     if (total.criados + total.atualizados + total.desativados > 0) {
       void audit({
         action: "catalog_products.synced_from_feed",
         resourceType: "catalog_products",
         requestId,
         bypassedRls: true,
-        metadata: { fontes: fontes.length, ...total },
+        metadata: { fontes: sources.length, ...total },
       });
     }
 
-    return ok({ fontes }, { requestId });
+    return ok({ fontes: sources }, { requestId });
   } catch (caught) {
     const detalhe = caught instanceof Error ? caught.message : String(caught);
     logger.error("[catalog-feed-sync] falhou", { error: detalhe, request_id: requestId });
