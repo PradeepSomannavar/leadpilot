@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const pipeline = "ffffffff-0000-4000-8000-00000000000f";
-const OUTRO_FUNIL = "eeeeeeee-0000-4000-8000-00000000000e";
+const OTHER_PIPELINE = "eeeeeeee-0000-4000-8000-00000000000e";
 const ORG = "22222222-2222-4222-8222-222222222222";
 
 const h = vi.hoisted(() => ({
@@ -33,59 +33,59 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     from: (table: string) => {
-      const cadeia: Record<string, unknown> = {};
+      const chain: Record<string, unknown> = {};
       if (table === "crm_pipelines") {
-        cadeia.select = () => cadeia;
-        cadeia.eq = () => cadeia;
-        cadeia.maybeSingle = async () => ({
+        chain.select = () => chain;
+        chain.eq = () => chain;
+        chain.maybeSingle = async () => ({
           data: { vocabulary: {}, settings: h.settings, organization_id: h.orgDaFila },
           error: null,
         });
-        cadeia.update = (payload: unknown) => {
+        chain.update = (payload: unknown) => {
           h.gravou = payload;
           return { eq: async () => ({ error: null }) };
         };
-        return cadeia;
+        return chain;
       }
       expect(table).toBe("automation_rules");
       // The stub applies filters for real: a rule from another org, a disabled rule,
       // or a different trigger disappears only if the route requests it.
-      cadeia.select = () => cadeia;
-      cadeia.eq = (column: string, value: unknown) => {
+      chain.select = () => chain;
+      chain.eq = (column: string, value: unknown) => {
         h.filtrosDasRegras.push([column, value]);
-        return cadeia;
+        return chain;
       };
-      cadeia.then = (resolve: (r: unknown) => unknown) => {
-        const linhas = h.regras.filter((r) =>
+      chain.then = (resolve: (r: unknown) => unknown) => {
+        const rows = h.regras.filter((r) =>
           h.filtrosDasRegras.every(
             ([column, value]) => (r as Record<string, unknown>)[column] === value,
           ),
         );
-        return Promise.resolve({ data: linhas, error: null }).then(resolve);
+        return Promise.resolve({ data: rows, error: null }).then(resolve);
       };
-      return cadeia;
+      return chain;
     },
   }),
 }));
 
 import { updatePipelineConfig } from "./updatePipelineConfig";
 
-function rule(name: string, campo: string, extra: Record<string, unknown> = {}) {
+function rule(name: string, fieldKey: string, extra: Record<string, unknown> = {}) {
   return {
     name,
     organization_id: ORG,
     is_active: true,
     trigger_event: "lead.date_field_due",
-    trigger_config: { pipeline_id: pipeline, campo, dias: 3 },
+    trigger_config: { pipeline_id: pipeline, campo: fieldKey, dias: 3 },
     ...extra,
   };
 }
 
-const NASCIMENTO_NEGOCIO = { key: "nascimento", label: "Nascimento", type: "date" as const };
-const NASCIMENTO_CONTATO = { ...NASCIMENTO_NEGOCIO, escopo: "contato" as const };
+const BIRTHDAY_DEAL = { key: "nascimento", label: "Nascimento", type: "date" as const };
+const BIRTHDAY_CONTACT = { ...BIRTHDAY_DEAL, escopo: "contato" as const };
 
 beforeEach(() => {
-  h.settings = { fields: [NASCIMENTO_NEGOCIO] };
+  h.settings = { fields: [BIRTHDAY_DEAL] };
   h.regras = [];
   h.filtrosDasRegras = [];
   h.gravou = null;
@@ -94,11 +94,11 @@ beforeEach(() => {
   h.papel = "admin";
 });
 
-describe("updatePipelineConfig — campo que vira Contato e o gatilho por data", () => {
-  it("recusa quando uma regra ATIVA do gatilho por data lê o campo, e nomeia a regra", async () => {
+describe("updatePipelineConfig — the field that becomes Contact and the date trigger", () => {
+  it("rejects when an ACTIVE rule of the date trigger reads the field, and names the rule", async () => {
     h.regras = [rule("Parabéns", "nascimento")];
 
-    const r = await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_CONTATO] });
+    const r = await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_CONTACT] });
 
     expect(r).toEqual({
       ok: false,
@@ -109,20 +109,20 @@ describe("updatePipelineConfig — campo que vira Contato e o gatilho por data",
     expect(h.filtrosDasRegras).toContainEqual(["organization_id", ORG]);
   });
 
-  it("o nome da regra sai como foi escrito, mesmo com $& ou $1", async () => {
+  it("the rule name comes out as written, even with $& or $1", async () => {
     h.regras = [rule("Cupom R$& 10 $1", "nascimento")];
 
-    const r = await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_CONTATO] });
+    const r = await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_CONTACT] });
 
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toContain('"Cupom R$& 10 $1"');
   });
 
-  it("cita até três regras e conta o resto, no idioma de quem salva", async () => {
+  it("cites up to three rules and counts the rest, in the language of whoever saves", async () => {
     h.idioma = "es";
     h.regras = ["A", "B", "C", "D", "AND"].map((n) => rule(n, "nascimento"));
 
-    const r = await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_CONTATO] });
+    const r = await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_CONTACT] });
 
     expect(r).toEqual({
       ok: false,
@@ -132,65 +132,65 @@ describe("updatePipelineConfig — campo que vira Contato e o gatilho por data",
     expect(h.gravou).toBeNull();
   });
 
-  it("aceita quando a regra está desligada, é de outra org ou de outro funil", async () => {
+  it("accepts when the rule is disabled, belongs to another org, or belongs to another pipeline", async () => {
     h.regras = [
       rule("Off", "nascimento", { is_active: false }),
       rule("Outra org", "nascimento", { organization_id: "99999999-9999-4999-8999-999999999999" }),
       rule("Outro funil", "nascimento", {
-        trigger_config: { pipeline_id: OUTRO_FUNIL, campo: "nascimento", dias: 3 },
+        trigger_config: { pipeline_id: OTHER_PIPELINE, campo: "nascimento", dias: 3 },
       }),
     ];
 
-    expect(await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_CONTATO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_CONTACT] })).toEqual({
       ok: true,
     });
     expect(h.gravou).not.toBeNull();
   });
 
-  it("aceita marcar como Contato um campo que nenhuma regra lê", async () => {
+  it("accepts marking as Contact a field no rule reads", async () => {
     h.regras = [rule("Entrega", "entrega")];
 
-    expect(await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_CONTATO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_CONTACT] })).toEqual({
       ok: true,
     });
     expect(h.gravou).not.toBeNull();
   });
 
-  it("aceita salvar com o campo que segue do Negócio, mesmo com regra ativa na chave", async () => {
+  it("accepts saving with the field still on the Deal, even with an active rule on the key", async () => {
     // Common case: the birthday rule works and someone only changes the vocabulary.
     // Rejecting here would block the Funnels screen for every org with a rule.
     h.regras = [rule("Parabéns", "nascimento")];
 
-    expect(await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_NEGOCIO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_DEAL] })).toEqual({
       ok: true,
     });
     expect(h.gravou).not.toBeNull();
   });
 
-  it("aceita trocar de Contato para Negócio, mesmo com regra ativa na chave", async () => {
-    h.settings = { fields: [NASCIMENTO_CONTATO] };
+  it("accepts changing from Contact to Deal, even with an active rule on the key", async () => {
+    h.settings = { fields: [BIRTHDAY_CONTACT] };
     h.regras = [rule("Parabéns", "nascimento")];
 
-    expect(await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_NEGOCIO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_DEAL] })).toEqual({
       ok: true,
     });
     expect(h.gravou).not.toBeNull();
   });
 
-  it("campo que JÁ era do Contato não é recusado de novo ao salvar outra coisa", async () => {
-    h.settings = { fields: [NASCIMENTO_CONTATO] };
+  it("a field that was ALREADY on the Contact is not rejected again when saving something else", async () => {
+    h.settings = { fields: [BIRTHDAY_CONTACT] };
     h.regras = [rule("Antiga", "nascimento")];
 
-    expect(await updatePipelineConfig(pipeline, { fields: [NASCIMENTO_CONTATO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [BIRTHDAY_CONTACT] })).toEqual({
       ok: true,
     });
   });
 });
 
-describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
+describe("updatePipelineConfig — Inbox entry per pipeline (#3011)", () => {
   const STAGE = "aaaaaaaa-1111-4111-8111-111111111111";
 
-  it("grava a etapa declarada no settings do funil, preservando as outras chaves", async () => {
+  it("saves the declared stage in the pipeline settings, preserving the other keys", async () => {
     h.settings = { lost_reasons: ["Price"], entrada_do_inbox: { ativa: false } };
 
     const r = await updatePipelineConfig(pipeline, {
@@ -204,7 +204,7 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
     expect(saved.settings.lost_reasons).toEqual(["Price"]);
   });
 
-  it("desligar a chave mantém a etapa escolhida — religar não obriga a escolher de novo", async () => {
+  it("turning the key off keeps the chosen stage — turning it back on does not force choosing again", async () => {
     h.settings = { entrada_do_inbox: { ativa: true, stage_id: STAGE } };
 
     const r = await updatePipelineConfig(pipeline, {
@@ -216,7 +216,7 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
     expect(saved.settings.entrada_do_inbox).toEqual({ ativa: false, stage_id: STAGE });
   });
 
-  it("salvar outra coisa NÃO encosta na entrada do Inbox já configurada", async () => {
+  it("saving something else does NOT touch the already configured Inbox entry", async () => {
     h.settings = { entrada_do_inbox: { ativa: true, stage_id: STAGE } };
 
     const r = await updatePipelineConfig(pipeline, { reabertura: "novo_negocio" });
@@ -227,7 +227,7 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
     expect(saved.settings.reabertura).toBe("novo_negocio");
   });
 
-  it("recusa etapa sem forma de identificador antes de gravar", async () => {
+  it("rejects a stage without an identifier shape before saving", async () => {
     const r = await updatePipelineConfig(pipeline, {
       entrada_do_inbox: { ativa: true, stage_id: "primeira" },
     });
@@ -237,7 +237,7 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
     expect(h.gravou, "nada foi gravado").toBeNull();
   });
 
-  it("recusa chave ligada sem booleano — a leitura só aceita o `true` explícito", async () => {
+  it("rejects the key turned on without a boolean — the reader only accepts the explicit `true`", async () => {
     const patch = {
       entrada_do_inbox: { ativa: "sim", stage_id: STAGE },
     } as unknown as Parameters<typeof updatePipelineConfig>[1];
@@ -249,8 +249,8 @@ describe("updatePipelineConfig — entrada do Inbox por funil (#3011)", () => {
   });
 });
 
-describe("updatePipelineConfig — o recorte de encerrados antigos do quadro (#2995)", () => {
-  it("grava os dias no settings do funil, preservando o que já estava lá", async () => {
+describe("updatePipelineConfig — hiding old closed deals on the board (#2995)", () => {
+  it("saves the days in the pipeline settings, preserving what was already there", async () => {
     expect(await updatePipelineConfig(pipeline, { ocultar_encerrados_dias: 15 })).toEqual({
       ok: true,
     });
@@ -260,15 +260,15 @@ describe("updatePipelineConfig — o recorte de encerrados antigos do quadro (#2
     });
   });
 
-  it("desligar grava 0 — não pode deixar o número antigo na linha", async () => {
-    h.settings = { fields: [NASCIMENTO_NEGOCIO], ocultar_encerrados_dias: 45 };
+  it("turning it off saves 0 — the old number cannot stay on the row", async () => {
+    h.settings = { fields: [BIRTHDAY_DEAL], ocultar_encerrados_dias: 45 };
 
     expect(await updatePipelineConfig(pipeline, { ocultar_encerrados_dias: 0 })).toEqual({ ok: true });
 
     expect(h.gravou).toMatchObject({ settings: { ocultar_encerrados_dias: 0 } });
   });
 
-  it("dias fora da faixa são recusados pelo schema, sem gravar nada", async () => {
+  it("days out of range are rejected by the schema, without saving anything", async () => {
     expect(await updatePipelineConfig(pipeline, { ocultar_encerrados_dias: -1 })).toMatchObject({
       ok: false,
       error: "validation_failed",
@@ -283,15 +283,15 @@ describe("updatePipelineConfig — o recorte de encerrados antigos do quadro (#2
   });
 });
 
-describe("updatePipelineConfig — atalhos do card (#3487)", () => {
-  const LIGAR = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
+describe("updatePipelineConfig — card shortcuts (#3487)", () => {
+  const TURN_ON = { rotulo: "Turn on", icone: "telefone" as const, url: "tel:{{telefone}}" };
 
   it.each([
     "javascript:alert(document.cookie)",
     "data:text/html,<script>alert(1)</script>",
     "file:///etc/passwd",
     "vbscript:msgbox(1)",
-  ])("recusa %j SEM gravar nada", async (url) => {
+  ])("rejects %j WITHOUT saving anything", async (url) => {
     const r = await updatePipelineConfig(pipeline, {
       atalhos: [{ rotulo: "Armadilha", icone: "link", url }],
     });
@@ -301,7 +301,7 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
   });
 
   it.each(["https://{{lead.site}}/pedido", "https://erp.exemplo.com{{lead.x}}/p"])(
-    "recusa marcador no domínio (%j) SEM gravar nada",
+    "rejects a placeholder in the domain (%j) WITHOUT saving anything",
     async (url) => {
       const r = await updatePipelineConfig(pipeline, {
         atalhos: [{ rotulo: "Pedido", icone: "link", url }],
@@ -311,9 +311,9 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
     },
   );
 
-  it("grava os três esquemas permitidos no settings do funil", async () => {
-    const atalhos = [
-      LIGAR,
+  it("saves the three allowed schemes in the pipeline settings", async () => {
+    const shortcuts = [
+      TURN_ON,
       {
         rotulo: "Tirar pedido",
         icone: "carrinho" as const,
@@ -321,29 +321,29 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
       },
       { rotulo: "Central", icone: "link" as const, url: "http://intranet.exemplo.com/" },
     ];
-    expect(await updatePipelineConfig(pipeline, { atalhos })).toEqual({ ok: true });
-    expect(h.gravou).toMatchObject({ settings: { atalhos } });
+    expect(await updatePipelineConfig(pipeline, { atalhos: shortcuts })).toEqual({ ok: true });
+    expect(h.gravou).toMatchObject({ settings: { atalhos: shortcuts } });
     // Existing settings stay: the action merges instead of replacing.
     expect((h.gravou as { settings: Record<string, unknown> }).settings.fields).toEqual(
       h.settings.fields,
     );
   });
 
-  it("lista vazia grava `[]` — é assim que o botão sai do card", async () => {
-    h.settings = { fields: [NASCIMENTO_NEGOCIO], atalhos: [LIGAR] };
+  it("an empty list saves `[]` — that is how the button leaves the card", async () => {
+    h.settings = { fields: [BIRTHDAY_DEAL], atalhos: [TURN_ON] };
     expect(await updatePipelineConfig(pipeline, { atalhos: [] })).toEqual({ ok: true });
     expect((h.gravou as { settings: Record<string, unknown> }).settings.atalhos).toEqual([]);
   });
 
-  it("patch sem a chave não mexe no que está gravado", async () => {
-    h.settings = { fields: [NASCIMENTO_NEGOCIO], atalhos: [LIGAR] };
+  it("a patch without the key does not touch what is saved", async () => {
+    h.settings = { fields: [BIRTHDAY_DEAL], atalhos: [TURN_ON] };
     expect(await updatePipelineConfig(pipeline, { won_reason_required: true })).toEqual({ ok: true });
-    expect((h.gravou as { settings: Record<string, unknown> }).settings.atalhos).toEqual([LIGAR]);
+    expect((h.gravou as { settings: Record<string, unknown> }).settings.atalhos).toEqual([TURN_ON]);
   });
 
-  it("recusa mais de seis atalhos e ícone fora do catálogo", async () => {
-    const sete = Array.from({ length: 7 }, (_, i) => ({ ...LIGAR, rotulo: `A${i}` }));
-    expect(await updatePipelineConfig(pipeline, { atalhos: sete })).toMatchObject({
+  it("rejects more than six shortcuts and an icon outside the catalog", async () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({ ...TURN_ON, rotulo: `A${i}` }));
+    expect(await updatePipelineConfig(pipeline, { atalhos: seven })).toMatchObject({
       ok: false,
       error: "validation_failed",
     });
@@ -357,8 +357,8 @@ describe("updatePipelineConfig — atalhos do card (#3487)", () => {
   });
 });
 
-describe("updatePipelineConfig — a janela do negócio perdido que volta (#4076)", () => {
-  it("grava os dias no settings do funil, preservando o que já estava lá", async () => {
+describe("updatePipelineConfig — the window for a lost deal that comes back (#4076)", () => {
+  it("saves the days in the pipeline settings, preserving what was already there", async () => {
     expect(await updatePipelineConfig(pipeline, { reabrir_perdido_dias: 30 })).toEqual({ ok: true });
 
     expect(h.gravou).toMatchObject({
@@ -366,15 +366,15 @@ describe("updatePipelineConfig — a janela do negócio perdido que volta (#4076
     });
   });
 
-  it("desligar grava 0 — não pode deixar a janela antiga na linha", async () => {
-    h.settings = { fields: [NASCIMENTO_NEGOCIO], reabrir_perdido_dias: 30 };
+  it("turning it off saves 0 — the old window cannot stay on the row", async () => {
+    h.settings = { fields: [BIRTHDAY_DEAL], reabrir_perdido_dias: 30 };
 
     expect(await updatePipelineConfig(pipeline, { reabrir_perdido_dias: 0 })).toEqual({ ok: true });
 
     expect(h.gravou).toMatchObject({ settings: { reabrir_perdido_dias: 0 } });
   });
 
-  it("janela fora da faixa é recusada pelo schema, sem gravar nada", async () => {
+  it("a window out of range is rejected by the schema, without saving anything", async () => {
     expect(await updatePipelineConfig(pipeline, { reabrir_perdido_dias: -1 })).toMatchObject({
       ok: false,
       error: "validation_failed",
@@ -388,25 +388,25 @@ describe("updatePipelineConfig — a janela do negócio perdido que volta (#4076
   });
 });
 
-describe("updatePipelineConfig — a ordem dos campos do funil (#4043)", () => {
+describe("updatePipelineConfig — the order of the pipeline fields (#4043)", () => {
   const AEREO = { key: "aereo", label: "Aéreo", type: "text" as const };
-  const SEGURO = { key: "seguro", label: "Seguro", type: "text" as const };
+  const INSURANCE = { key: "seguro", label: "Seguro", type: "text" as const };
 
-  it("grava a lista na ordem recebida, sem normalizar nem truncar", async () => {
-    h.settings = { fields: [NASCIMENTO_NEGOCIO], lost_reasons: ["Price"] };
+  it("saves the list in the received order, without normalizing or truncating", async () => {
+    h.settings = { fields: [BIRTHDAY_DEAL], lost_reasons: ["Price"] };
 
-    expect(await updatePipelineConfig(pipeline, { fields: [SEGURO, AEREO] })).toEqual({ ok: true });
+    expect(await updatePipelineConfig(pipeline, { fields: [INSURANCE, AEREO] })).toEqual({ ok: true });
 
     // Other settings keys remain intact: reordering sends only `fields`.
     expect(h.gravou).toMatchObject({
-      settings: { fields: [SEGURO, AEREO], lost_reasons: ["Price"] },
+      settings: { fields: [INSURANCE, AEREO], lost_reasons: ["Price"] },
     });
     const saved = (h.gravou as { settings: { fields: Array<{ key: string }> } }).settings.fields;
     expect(saved.map((c) => c.key)).toEqual(["seguro", "aereo"]);
   });
 
-  it("recusa chave repetida — a lista deixaria de descrever uma ordem", async () => {
-    expect(await updatePipelineConfig(pipeline, { fields: [AEREO, SEGURO, AEREO] })).toMatchObject({
+  it("rejects a repeated key — the list would stop describing an order", async () => {
+    expect(await updatePipelineConfig(pipeline, { fields: [AEREO, INSURANCE, AEREO] })).toMatchObject({
       ok: false,
       error: "validation_failed",
     });
@@ -414,10 +414,10 @@ describe("updatePipelineConfig — a ordem dos campos do funil (#4043)", () => {
     expect(h.gravou).toBeNull();
   });
 
-  it("outra organização continua intacta: a recusa vem antes de qualquer escrita", async () => {
+  it("another organization stays intact: the rejection comes before any write", async () => {
     h.orgDaFila = "99999999-9999-4999-8999-999999999999";
 
-    expect(await updatePipelineConfig(pipeline, { fields: [SEGURO, AEREO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [INSURANCE, AEREO] })).toEqual({
       ok: false,
       error: "forbidden_tenant",
     });
@@ -425,10 +425,10 @@ describe("updatePipelineConfig — a ordem dos campos do funil (#4043)", () => {
     expect(h.gravou).toBeNull();
   });
 
-  it("papel sem permissão de editar o funil recebe recusa NOMEADA", async () => {
+  it("a role without permission to edit the pipeline gets a NAMED rejection", async () => {
     h.papel = "agent";
 
-    expect(await updatePipelineConfig(pipeline, { fields: [SEGURO, AEREO] })).toEqual({
+    expect(await updatePipelineConfig(pipeline, { fields: [INSURANCE, AEREO] })).toEqual({
       ok: false,
       error: "forbidden_role",
     });
