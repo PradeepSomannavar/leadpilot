@@ -22,15 +22,15 @@ export const dynamic = "force-dynamic";
 /** The steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
-  "const agora",
-  "let falhou",
-  "let porQr",
+  "const now",
+  "let failed",
+  "let fromQr",
   "try",
-  "let aceitas",
+  "let accepted",
   "try",
   "const result",
-  "if (efeito(porQr) + efeito(aceitas) > 0)",
-  "if (falhou)",
+  "if (efeito(fromQr) + efeito(accepted) > 0)",
+  "if (failed)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -50,22 +50,22 @@ async function handle(req: NextRequest): Promise<Response> {
   if (await recursoOcioso("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
-  const agora = new Date();
-  let falhou = false;
+  const now = new Date();
+  let failed = false;
 
-  let porQr: ResultadoDoReplay = VAZIO;
+  let fromQr: ResultadoDoReplay = VAZIO;
   try {
-    porQr = await reprocessarArquivoDeWebhooks(admin, agora, requestId);
+    fromQr = await reprocessarArquivoDeWebhooks(admin, now, requestId);
   } catch (err) {
-    falhou = true;
+    failed = true;
     logger.error("[webhook-replay] falhou", { error: err instanceof Error ? err.message : String(err), requestId });
   }
 
-  let aceitas: ResultadoDoReplay = VAZIO;
+  let accepted: ResultadoDoReplay = VAZIO;
   try {
-    aceitas = await reprocessarEntradasAceitas(admin, agora);
+    accepted = await reprocessarEntradasAceitas(admin, now);
   } catch (err) {
-    falhou = true;
+    failed = true;
     logger.error("[webhook-replay] entradas aceitas falharam", {
       error: err instanceof Error ? err.message : String(err),
       requestId,
@@ -74,10 +74,10 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // The old format stays at the top (it's the one of the QR channel); the new half
   // goes in a key of its own, so whoever reads the audit knows which queue it came from.
-  const result = { ...porQr, entradas_aceitas: aceitas };
+  const result = { ...fromQr, entradas_aceitas: accepted };
 
   // A run that neither reprocessed nor gave up on anything isn't a mutation and doesn't audit.
-  if (efeito(porQr) + efeito(aceitas) > 0) {
+  if (efeito(fromQr) + efeito(accepted) > 0) {
     void audit({
       action: "webhook.replay_run",
       organizationId: null,
@@ -87,7 +87,7 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  if (falhou) return fail("internal_error", "Failed to replay webhooks.", 500, { requestId });
+  if (failed) return fail("internal_error", "Failed to replay webhooks.", 500, { requestId });
   return ok(result, { requestId });
 }
 
