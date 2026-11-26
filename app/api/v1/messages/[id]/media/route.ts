@@ -30,23 +30,23 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const Consulta = z.object({
+const Query = z.object({
   formato: z.enum(["aac"]).optional(),
   /** `?baixar=1` — a DOWNLOAD request with the original name (#2613). */
   baixar: z.string().optional(),
 });
 
 /** Ceiling for playback conversion: each request is ffmpeg on the VPS CPU. */
-const TETO_CONVERSAO_POR_USUARIO = 30;
-const TETO_CONVERSAO_POR_ORGANIZACAO = 120;
-const JANELA_CONVERSAO_S = 60;
+const CONVERSION_CAP_PER_USER = 30;
+const CONVERSION_CAP_PER_ORGANIZATION = 120;
+const CONVERSION_WINDOW_S = 60;
 /** Converter busy for the process: one conversion takes a few seconds. */
-const ESPERA_CONVERSOR_OCUPADO_S = 5;
+const CONVERTER_BUSY_WAIT_S = 5;
 
 /** What old Safari can't play and ffmpeg can open. The rest plays already. */
-const AUDIO_CONVERTIVEL = new Set(["audio/ogg", "audio/webm", "audio/opus"]);
+const CONVERTIBLE_AUDIO = new Set(["audio/ogg", "audio/webm", "audio/opus"]);
 
-type Linha = {
+type Row = {
   media_url: string | null;
   media_mime: string | null;
   channel_session_id: string | null;
@@ -56,7 +56,7 @@ type Linha = {
  * The bytes the worker hasn't persisted yet, through the channel ADAPTER — never
  * through a hard-coded provider function.
  */
-async function fetchFromChannel(orgId: string, msg: Linha) {
+async function fetchFromChannel(orgId: string, msg: Row) {
   const admin = createAdminClient();
   const { data: session } = await admin
     .from("channel_sessions")
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   // Validation AFTER authorization: whoever isn't logged in gets 401, not 422.
   const params = new URL(req.url).searchParams;
-  const query = Consulta.safeParse({
+  const query = Query.safeParse({
     formato: params.get("formato") ?? undefined,
     baixar: params.get("baixar") ?? undefined,
   });
@@ -120,21 +120,21 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (forPlayback) {
     const perUser = await checkRateLimit(
       `midia-aac:${user.id}`,
-      TETO_CONVERSAO_POR_USUARIO,
-      JANELA_CONVERSAO_S,
+      CONVERSION_CAP_PER_USER,
+      CONVERSION_WINDOW_S,
     );
     const blocked = perUser.allowed
       ? await checkRateLimit(
           `midia-aac-org:${activeOrg.orgId}`,
-          TETO_CONVERSAO_POR_ORGANIZACAO,
-          JANELA_CONVERSAO_S,
+          CONVERSION_CAP_PER_ORGANIZATION,
+          CONVERSION_WINDOW_S,
         )
       : perUser;
     if (!blocked.allowed) {
       return fail("rate_limited", t("Too many audio conversions in a row. Try again in a minute."), 429, {
         requestId,
         headers: {
-          "Retry-After": String(JANELA_CONVERSAO_S),
+          "Retry-After": String(CONVERSION_WINDOW_S),
           "X-RateLimit-Limit": String(blocked.limit),
           "X-RateLimit-Remaining": String(Math.max(0, blocked.limit - blocked.count)),
         },
@@ -257,12 +257,12 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 /** `?formato=aac`: the audio bytes, converted to AAC in MP4. */
 async function convertForPlayback(
   orgId: string,
-  msg: Linha & { media_storage_path: string | null; media_size_bytes: number | null },
+  msg: Row & { media_storage_path: string | null; media_size_bytes: number | null },
   requestId: string,
   t: (text: string) => string,
 ): Promise<Response> {
   const base = (msg.media_mime ?? "").split(";")[0]!.trim().toLowerCase();
-  if (!AUDIO_CONVERTIVEL.has(base)) {
+  if (!CONVERTIBLE_AUDIO.has(base)) {
     return fail("unsupported_media_type", t("Unsupported audio format."), 415, { requestId });
   }
   const tooLarge = () =>
@@ -294,7 +294,7 @@ async function convertForPlayback(
     if (err instanceof ConversorOcupado) {
       return fail("conversor_ocupado", t("Many audio files are being prepared right now. Try again in a few seconds."), 503, {
         requestId,
-        headers: { "Retry-After": String(ESPERA_CONVERSOR_OCUPADO_S) },
+        headers: { "Retry-After": String(CONVERTER_BUSY_WAIT_S) },
       });
     }
     logger.error("messages.media.conversao_aac_falhou", {
