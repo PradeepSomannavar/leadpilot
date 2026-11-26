@@ -36,36 +36,36 @@ async function handle(req: NextRequest): Promise<Response> {
     ...new Set(((rows ?? []) as Array<{ organization_id: string }>).map((r) => r.organization_id)),
   ].slice(0, ORG_LIMIT);
 
-  let travessias = 0;
-  let esfriaram = 0;
-  let reativaram = 0;
-  let falhas = 0;
+  let crossings = 0;
+  let cooledDown = 0;
+  let reactivated = 0;
+  let failures = 0;
   // State writes that failed. The watcher stopped aborting the org on the
   // first bad row and started COUNTING the failure — and a count nobody adds up …
-  let gravacoesFalhas = 0;
-  let propostas = 0;
-  let vencidas = 0;
-  const comErro: string[] = [];
+  let writeFailures = 0;
+  let proposals = 0;
+  let expired = 0;
+  const withError: string[] = [];
 
   for (const org of orgs) {
     try {
       const r = await observaTravessias(admin, org);
-      travessias += r.travessias;
-      esfriaram += r.esfriaram;
-      reativaram += r.reativaram;
-      falhas += r.falhasDeAtividade;
-      gravacoesFalhas += r.falhasDeGravacao;
-      propostas += r.propostas;
+      crossings += r.travessias;
+      cooledDown += r.esfriaram;
+      reactivated += r.reativaram;
+      failures += r.falhasDeAtividade;
+      writeFailures += r.falhasDeGravacao;
+      proposals += r.propostas;
 
       // THE EXPIRY RUNS IN THE SAME TICK, after the crossing. If it lived in a
       // separate cron, the proposal could expire in silence until the other one runs …
       const v = await venceReativacoes(admin, org, new Date());
-      vencidas += v.vencidas;
-      falhas += v.falhasDeAtividade;
+      expired += v.vencidas;
+      failures += v.falhasDeAtividade;
     } catch (e) {
       // One failing org does NOT take down the others. Without this, a tenant with
       // strange data would freeze everyone else's radar — and the symptom would be …
-      comErro.push(org);
+      withError.push(org);
       logger.error("[risk-watcher] org falhou", {
         organizationId: org,
         error: e instanceof Error ? e.message : String(e),
@@ -74,24 +74,24 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  if (falhas > 0) {
-    logger.warn("[risk-watcher] travessias sem linha na timeline", { falhas, requestId });
+  if (failures > 0) {
+    logger.warn("[risk-watcher] travessias sem linha na timeline", { falhas: failures, requestId });
   }
-  if (gravacoesFalhas > 0) {
-    logger.warn("[risk-watcher] travessias sem estado gravado", { gravacoesFalhas, requestId });
+  if (writeFailures > 0) {
+    logger.warn("[risk-watcher] travessias sem estado gravado", { gravacoesFalhas: writeFailures, requestId });
   }
 
   return ok(
     {
       organizations: orgs.length,
-      travessias,
-      esfriaram,
-      reativaram,
-      propostas_criadas: propostas,
-      propostas_vencidas: vencidas,
-      atividades_falhas: falhas,
-      gravacoes_falhas: gravacoesFalhas,
-      organizations_com_erro: comErro.length,
+      travessias: crossings,
+      esfriaram: cooledDown,
+      reativaram: reactivated,
+      propostas_criadas: proposals,
+      propostas_vencidas: expired,
+      atividades_falhas: failures,
+      gravacoes_falhas: writeFailures,
+      organizations_com_erro: withError.length,
     },
     { requestId },
   );
