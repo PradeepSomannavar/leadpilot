@@ -14,23 +14,23 @@ import type { ModoDeCadastro } from "@/lib/auth/politica-de-cadastro";
  * The toggle saves immediately, without a confirmation button. It can be
  * reversed with one click, and the record of who changed it (and from what to what) stays …
  */
-export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadastro }) {
+export function FormularioDeCadastro({ modoInicial: initialMode }: { modoInicial: ModoDeCadastro }) {
   const t = useT();
-  const [modo, setModo] = useState<ModoDeCadastro>(modoInicial);
-  const [erro, setErro] = useState<string | null>(null);
-  const [pendente, startTransition] = useTransition();
+  const [modo, setModo] = useState<ModoDeCadastro>(initialMode);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  function trocar(novo: ModoDeCadastro) {
-    const anterior = modo;
-    setErro(null);
+  function changeMode(nextMode: ModoDeCadastro) {
+    const previousMode = modo;
+    setError(null);
     // Optimistic, with an explicit rollback on error: without rollback, a write
     // failure would leave the screen saying "closed" while sign-up remained open — …
-    setModo(novo);
+    setModo(nextMode);
     startTransition(async () => {
-      const r = await updateSignupMode({ signup_mode: novo });
+      const r = await updateSignupMode({ signup_mode: nextMode });
       if (!r.ok) {
-        setModo(anterior);
-        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+        setModo(previousMode);
+        setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }
@@ -68,15 +68,15 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
           <Switch
             id="so-convite"
             checked={modo === "so_convite"}
-            onCheckedChange={(ligado) => trocar(ligado ? "so_convite" : "aberto")}
-            disabled={pendente}
+            onCheckedChange={(isOn) => changeMode(isOn ? "so_convite" : "aberto")}
+            disabled={pending}
             aria-label={t("Sign-up by invite only")}
           />
         </div>
 
-        {/* A chave do recorte do PR #714 (migration 0383). Nasce desligada, e
-            fica inerte com o convite obrigatório: nesse modo ninguém sem
-            convite chega a pedir empresa. */}
+        {/* The PR #714 cutover key (migration 0383). It is born off, and
+            stays inert with mandatory invites: in that mode nobody without
+            an invite ever requests a company. */}
         <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
           <div className="space-y-1">
             <Label htmlFor="com-aprovacao" className="text-base">
@@ -95,15 +95,15 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
           <Switch
             id="com-aprovacao"
             checked={modo === "com_aprovacao"}
-            onCheckedChange={(ligado) => trocar(ligado ? "com_aprovacao" : "aberto")}
-            disabled={pendente || modo === "so_convite"}
+            onCheckedChange={(isOn) => changeMode(isOn ? "com_aprovacao" : "aberto")}
+            disabled={pending || modo === "so_convite"}
             aria-label={t("Sign-up with approval")}
           />
         </div>
 
-        {erro && (
+        {error && (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {error}
           </p>
         )}
 
