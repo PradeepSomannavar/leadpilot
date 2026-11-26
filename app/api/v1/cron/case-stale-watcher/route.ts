@@ -36,15 +36,15 @@ const MAXIMUM_CHARGES = 3;
 const SCAN_LIMIT = 200;
 
 function describeAgo(hours: number): string {
-  const dias = Math.floor(hours / 24);
-  if (dias >= 1) return dias === 1 ? "a day ago" : `${dias} days ago`;
+  const days = Math.floor(hours / 24);
+  if (days >= 1) return days === 1 ? "a day ago" : `${days} days ago`;
   return `${Math.max(1, Math.round(hours))} hours ago`;
 }
 
 /** The SAME "N days ago", assembled from TRANSLATABLE PARTS. */
-function waitInWords(hours: number, t: (texto: string) => string): string {
-  const dias = Math.floor(hours / 24);
-  if (dias >= 1) return t("{tempo} ago").replace("{tempo}", `${dias} ${dias === 1 ? t("day") : t("days")}`);
+function waitInWords(hours: number, t: (text: string) => string): string {
+  const days = Math.floor(hours / 24);
+  if (days >= 1) return t("{tempo} ago").replace("{tempo}", `${days} ${days === 1 ? t("day") : t("days")}`);
   const h = Math.max(1, Math.round(hours));
   return t("{tempo} ago").replace("{tempo}", `${h} ${h === 1 ? t("hour") : t("hours")}`);
 }
@@ -232,7 +232,7 @@ async function chargeForgottenHandoffs(
     const attempt = (p.cobrancas as number) + 1;
     const hours = (now - Date.parse(p.criado_em as string)) / 3_600_000;
     const locale = await organizationLocale(admin, organizationId, locales);
-    const t = (texto: string) => traduzir(texto, locale);
+    const t = (text: string) => traduzir(text, locale);
 
     const title = `${t("Someone requested support and no one took over")} — ${waitInWords(hours, t)}`;
     const body =
