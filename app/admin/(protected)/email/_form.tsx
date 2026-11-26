@@ -44,41 +44,41 @@ interface Props {
 
 export function FormularioDeSmtp({
   host,
-  porta,
-  seguranca,
-  usuario,
-  remetente,
-  nomeDoRemetente,
-  temSenhaSalva,
+  porta: port,
+  seguranca: security,
+  usuario: username,
+  remetente: senderEmail,
+  nomeDoRemetente: senderName,
+  temSenhaSalva: hasSavedPassword,
   origem,
-  transporte,
-  servicoExterno,
+  transporte: transport,
+  servicoExterno: externalService,
   idioma,
 }: Props) {
   const t = useT();
   const router = useRouter();
   const [form, setForm] = useState({
     host,
-    port: String(porta),
-    security: seguranca,
-    username: usuario,
+    port: String(port),
+    security: security,
+    username: username,
     password: "",
-    from_email: remetente,
-    from_name: nomeDoRemetente,
+    from_email: senderEmail,
+    from_name: senderName,
   });
-  const [ocupado, iniciar] = useTransition();
+  const [busy, startTransition] = useTransition();
   /**
    * Text fields only. `security` has its own type and comes from `<select>` as
    * a `string`;
    */
-  type CampoDeTexto = Exclude<keyof typeof form, "security">;
-  const set = (chave: CampoDeTexto, valor: string) =>
-    setForm((atual) => ({ ...atual, [chave]: valor }));
-  const setSeguranca = (valor: string) =>
-    setForm((atual) => ({ ...atual, security: valor as SmtpSecurity }));
+  type TextField = Exclude<keyof typeof form, "security">;
+  const set = (key: TextField, value: string) =>
+    setForm((current) => ({ ...current, [key]: value }));
+  const setSecurity = (value: string) =>
+    setForm((current) => ({ ...current, security: value as SmtpSecurity }));
 
-  const testar = () =>
-    iniciar(async () => {
+  const testConnection = () =>
+    startTransition(async () => {
       const r = await checkSmtp();
       if (r.ok) {
         toast.success(t("Email server connected and authenticated."));
@@ -99,8 +99,8 @@ export function FormularioDeSmtp({
       }
     });
 
-  const salvar = () =>
-    iniciar(async () => {
+  const save = () =>
+    startTransition(async () => {
       const r = await updateSmtp(form);
       if (!r.ok) {
         toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
@@ -159,7 +159,7 @@ export function FormularioDeSmtp({
             data-testid="smtp-security"
             className="w-full rounded-md border bg-background p-2 text-sm"
             value={form.security}
-            onChange={(e) => setSeguranca(e.target.value)}
+            onChange={(e) => setSecurity(e.target.value)}
           >
             <option value="starttls">{t("STARTTLS (usually port 587)")}</option>
             <option value="tls">{t("TLS/SSL (usually port 465)")}</option>
@@ -186,10 +186,10 @@ export function FormularioDeSmtp({
             type="password"
             value={form.password}
             onChange={(e) => set("password", e.target.value)}
-            placeholder={temSenhaSalva ? "••••••••" : t("Email password")}
+            placeholder={hasSavedPassword ? "••••••••" : t("Email password")}
           />
           <p className="text-xs text-muted-foreground">
-            {temSenhaSalva
+            {hasSavedPassword
               ? t("A password is already saved. Leave it blank to keep it, or type a new one to replace it.")
               : t("It's stored encrypted and never appears on this screen again.")}
           </p>
@@ -219,9 +219,9 @@ export function FormularioDeSmtp({
         </div>
 
         {/*
-          A precedência fica VISÍVEL. Sem isto, quem preencheu as `SMTP_*` no
-          arquivo do servidor abre a tela com os campos já cheios, salva, e não
-          tem como saber qual das duas fontes passou a valer.
+          Precedence stays VISIBLE. Without this, whoever filled in the `SMTP_*` in
+          the server file opens the screen with the fields already filled, saves, and
+          has no way to know which of the two sources started to apply.
         */}
         {origem === "environment" ? (
           <p
@@ -236,9 +236,9 @@ export function FormularioDeSmtp({
 
         <div className="flex items-center justify-between gap-3">
           <span data-testid="smtp-estado" className="text-xs text-muted-foreground">
-            {transporte === "smtp"
+            {transport === "smtp"
               ? t("In use: email is going out through this server.")
-              : transporte === "resend"
+              : transport === "resend"
                 ? t("Email for this installation already goes out through an external service. Filling in this screen switches delivery to your server.")
                 : t("No email path configured: invites appear as a link to copy, instead of arriving in the inbox.")}
           </span>
@@ -247,32 +247,32 @@ export function FormularioDeSmtp({
               type="button"
               variant="outline"
               data-testid="smtp-testar"
-              disabled={ocupado}
-              onClick={testar}
+              disabled={busy}
+              onClick={testConnection}
             >
               {t("Test connection")}
             </Button>
-            <Button type="button" data-testid="smtp-salvar" disabled={ocupado} onClick={salvar}>
-              {ocupado ? t("Saving…") : t("Save")}
+            <Button type="button" data-testid="smtp-salvar" disabled={busy} onClick={save}>
+              {busy ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </div>
       </Card>
 
       {/*
-        O SERVIÇO EXTERNO, na mesma tela e depois do servidor próprio.
+        THE EXTERNAL SERVICE, on the same screen and after the own server.
 
-        A ordem não é estética: preencher o servidor próprio é a alternativa a
-        contratar um serviço, e é o que o produto recomenda a quem instala numa
-        VPS. Quem já usa um serviço externo encontra a chave dele aqui embaixo,
-        em vez de procurá-la em outra tela — que era o defeito que o DEC-009
-        nomeia.
+        The order is not aesthetic: filling in the own server is the alternative to
+        hiring a service, and it is what the product recommends to whoever installs on
+        a VPS. Whoever already uses an external service finds its key down here,
+        instead of looking for it on another screen — which was the defect DEC-009
+        names.
 
-        Os campos são o MESMO componente da tela de Credenciais, lendo a mesma
-        linha do banco pela mesma ação de servidor. Uma segunda cópia do
-        formulário é como as duas telas começariam a divergir.
+        The fields are the SAME component as the Credentials screen, reading the same
+        database row through the same server action. A second copy of the
+        form is how the two screens would start to diverge.
       */}
-      {servicoExterno.length > 0 ? (
+      {externalService.length > 0 ? (
         <Card className="flex flex-col gap-2 p-4" data-testid="email-servico-externo">
           <div>
             <h2 className="text-base font-semibold">{t("External sending service")}</h2>
@@ -283,8 +283,8 @@ export function FormularioDeSmtp({
             </p>
           </div>
           <div>
-            {servicoExterno.map((linha) => (
-              <CampoEditavel key={linha.definicao.chave} linha={linha} idioma={idioma} />
+            {externalService.map((row) => (
+              <CampoEditavel key={row.definicao.chave} linha={row} idioma={idioma} />
             ))}
           </div>
         </Card>
