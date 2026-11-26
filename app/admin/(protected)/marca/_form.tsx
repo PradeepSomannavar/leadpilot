@@ -59,156 +59,156 @@ interface Props {
   readonly fallbackMotivo: string | null;
 }
 
-/** Mensagem por código de recusa da server action. */
-const ERRO_EM_PORTUGUES: Record<string, string> = {
+/** Message by rejection code from the server action. */
+const ERROR_MESSAGES: Record<string, string> = {
   ...MENSAGEM_DA_RECUSA_DE_ESCRITA,
   validation_failed: "Some field is not in the expected format.",
   unauthenticated: "Your session expired. Sign in again to save.",
   forbidden_role: "Only whoever administers the installation can change the brand.",
 };
 
-/** Cinza médio para o seletor visual quando o campo ainda não tem cor válida. */
-const COR_NEUTRA_DO_SELETOR = "#808080";
+/** Medium gray for the visual picker while the field has no valid color yet. */
+const NEUTRAL_PICKER_COLOR = "#808080";
 
 export function FormularioDaMarca({
-  gravada,
-  nomeEmVigor,
-  logoEmVigor,
-  logoEscuroEmVigor,
-  iconeDaAba,
-  logoDoAmbiente,
-  origens,
-  definidoNestaTela,
-  fallbackEm,
-  fallbackMotivo,
+  gravada: saved,
+  nomeEmVigor: effectiveName,
+  logoEmVigor: effectiveLogo,
+  logoEscuroEmVigor: effectiveDarkLogo,
+  iconeDaAba: tabIcon,
+  logoDoAmbiente: environmentLogo,
+  origens: origins,
+  definidoNestaTela: definedOnThisScreen,
+  fallbackEm: fallbackAt,
+  fallbackMotivo: fallbackReason,
 }: Props) {
   const t = useT();
   const router = useRouter();
-  const [nome, setNome] = useState(gravada.app_name ?? "");
-  const [hex, setHex] = useState(gravada.accent_hex ?? "");
-  const [hexEscuro, setHexEscuro] = useState(gravada.accent_dark_hex ?? "");
-  const [erroTecnico, setErroTecnico] = useState<string | null>(null);
+  const [name, setName] = useState(saved.app_name ?? "");
+  const [hex, setHex] = useState(saved.accent_hex ?? "");
+  const [darkHex, setDarkHex] = useState(saved.accent_dark_hex ?? "");
+  const [technicalError, setTechnicalError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const hexLimpo = hex.trim();
   const hexValido = hexLimpo.length === 0 || ehHexValido(hexLimpo);
-  const hexEscuroLimpo = hexEscuro.trim();
-  const hexEscuroValido = hexEscuroLimpo.length === 0 || ehHexValido(hexEscuroLimpo);
+  const darkHexTrimmed = darkHex.trim();
+  const isDarkHexValid = darkHexTrimmed.length === 0 || ehHexValido(darkHexTrimmed);
 
-  /** A resolução AO VIVO, pelo mesmo caminho que o servidor usa no render. */
-  const resolvida = useMemo(
+  /** The LIVE resolution, through the same path the server uses when rendering. */
+  const resolvedBrand = useMemo(
     () =>
       resolverMarca(
         [
           {
             origem: "tela",
             cor: hexLimpo.length > 0 ? envelopeDeSemente(hexLimpo) : undefined,
-            // O par (#2482): a segunda semente entra pelo MESMO envelope e a
-            // mesma validação — o preview mostra o que o servidor vai emitir.
+            // The pair (#2482): the second seed enters through the SAME envelope and the
+            // same validation — the preview shows what the server will emit.
             corEscura:
-              hexEscuroLimpo.length > 0 ? envelopeDeSemente(hexEscuroLimpo) : undefined,
+              darkHexTrimmed.length > 0 ? envelopeDeSemente(darkHexTrimmed) : undefined,
           },
         ],
         REGUA_DO_PRODUTO,
       ),
-    [hexLimpo, hexEscuroLimpo],
+    [hexLimpo, darkHexTrimmed],
   );
 
-  // A mesma serialização que decide se a cor chega ao `<style>` da página —
-  // rodada aqui para a tela poder dizer "esta cor não seria aplicada" ANTES de …
-  const serializacao = useMemo(() => cssDaMarca(resolvida.cor), [resolvida.cor]);
+  // The same serialization that decides whether the color reaches the page's `<style>` —
+  // run here so the screen can say "this color would not be applied" BEFORE …
+  const serialization = useMemo(() => cssDaMarca(resolvedBrand.cor), [resolvedBrand.cor]);
 
-  const derivada = resolvida.cor?.derivada ?? null;
+  const derived = resolvedBrand.cor?.derivada ?? null;
   /**
-   * A derivação do TEMA ESCURO (#2482): com a segunda cor, é OUTRA — e a
-   * prévia tem de marcar o tom que o escuro vai usar, não o da primeira.
+   * The DARK THEME derivation (#2482): with the second color, it is ANOTHER one — and the
+   * preview must mark the shade dark mode will use, not the first color's.
    */
-  const derivadaEscura = resolvida.cor?.corEscura?.derivada ?? derivada;
+  const darkDerived = resolvedBrand.cor?.corEscura?.derivada ?? derived;
 
-  /** Em que degrau da escada cada papel pousou. */
-  const degraus = useMemo(() => {
-    // Os DOIS têm de ser não-nulos: `derivadaEscura` é `?? derivada`, então a
-    // guarda de cima estreita a variável errada e o TS não infere o par.
-    if (!derivada || !derivadaEscura) return null;
-    const preso = (indice: number) => Math.max(0, Math.min(10, indice));
+  /** Which step of the scale each role landed on. */
+  const scaleSteps = useMemo(() => {
+    // BOTH must be non-null: `darkDerived` is `?? derived`, so the
+    // guard above narrows the wrong variable and TS cannot infer the pair.
+    if (!derived || !darkDerived) return null;
+    const preso = (index: number) => Math.max(0, Math.min(10, index));
     return {
-      // A cor da pessoa só ocupa um degrau quando a escada foi gerada a partir
-      // dela. Marca neutra usa a escada do produto, e ali ela não está.
-      suaCor: derivada.origemDaRampa === "semente" ? K : null,
-      claro: preso(REGUA_DO_PRODUTO.claro.indices.accent + derivada.claro.deslocamento),
-      escuro: preso(REGUA_DO_PRODUTO.escuro.indices.accent + derivadaEscura.escuro.deslocamento),
+      // The person's color occupies a step only when the scale was generated from
+      // it. Neutral branding uses the product scale, and it is not there.
+      suaCor: derived.origemDaRampa === "semente" ? K : null,
+      claro: preso(REGUA_DO_PRODUTO.claro.indices.accent + derived.claro.deslocamento),
+      escuro: preso(REGUA_DO_PRODUTO.escuro.indices.accent + darkDerived.escuro.deslocamento),
     };
-  }, [derivada, derivadaEscura]);
+  }, [derived, darkDerived]);
 
-  // A distância é medida a partir da COR DA PESSOA, que é a referência de quem
-  // lê — e não a partir do tom padrão de cada modo, que é a referência do motor. …
-  const distancia = useMemo<DistanciaAteSuaCor>(() => {
-    if (!degraus || degraus.suaCor === null) return { claro: null, escuro: null };
-    const suaCor = degraus.suaCor;
-    return { claro: degraus.claro - suaCor, escuro: degraus.escuro - suaCor };
-  }, [degraus]);
+  // The distance is measured from THE PERSON'S COLOR, which is the reference for whoever
+  // reads it — not from each mode's default shade, which is the engine's reference. …
+  const distance = useMemo<DistanciaAteSuaCor>(() => {
+    if (!scaleSteps || scaleSteps.suaCor === null) return { claro: null, escuro: null };
+    const ownColor = scaleSteps.suaCor;
+    return { claro: scaleSteps.claro - ownColor, escuro: scaleSteps.escuro - ownColor };
+  }, [scaleSteps]);
 
-  const avisos = useMemo(
-    () => avisosDaMarca([...resolvida.motivos, ...serializacao.motivos], distancia),
-    [resolvida.motivos, serializacao.motivos, distancia],
+  const warnings = useMemo(
+    () => avisosDaMarca([...resolvedBrand.motivos, ...serialization.motivos], distance),
+    [resolvedBrand.motivos, serialization.motivos, distance],
   );
 
-  const legenda = useMemo<ItemDaLegenda[]>(() => {
-    if (!derivada || !derivadaEscura || !degraus) return [];
+  const legend = useMemo<ItemDaLegenda[]>(() => {
+    if (!derived || !darkDerived || !scaleSteps) return [];
     return [
       {
         rotulo: t("Your color"),
-        hex: derivada.marca,
-        indice: degraus.suaCor,
-        nota: degraus.suaCor === null ? t("outside the scale — only used in the logo") : undefined,
+        hex: derived.marca,
+        indice: scaleSteps.suaCor,
+        nota: scaleSteps.suaCor === null ? t("outside the scale — only used in the logo") : undefined,
       },
-      { rotulo: t("Buttons in light mode"), hex: derivada.claro.accent, indice: degraus.claro },
+      { rotulo: t("Buttons in light mode"), hex: derived.claro.accent, indice: scaleSteps.claro },
       {
         rotulo: t("Buttons in dark mode"),
-        // #2482: o escuro deriva da SEGUNDA semente quando ela existe.
+        // #2482: dark mode derives from the SECOND seed when it exists.
         // #2687:
-        hex: derivadaEscura.escuro.accent,
-        indice: degraus.escuro,
-        escala: derivadaEscura.rampa,
+        hex: darkDerived.escuro.accent,
+        indice: scaleSteps.escuro,
+        escala: darkDerived.rampa,
       },
     ];
-  }, [derivada, derivadaEscura, degraus, t]);
+  }, [derived, darkDerived, scaleSteps, t]);
 
-  function handleSubmit(evento: React.FormEvent) {
-    evento.preventDefault();
-    setErroTecnico(null);
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setTechnicalError(null);
 
-    const candidato: PlatformBrandingInput = {
-      app_name: nome.trim() || null,
-      // `logo_url` volta COMO ESTÁ, e continua não sendo editável aqui:
-      logo_url: gravada.logo_url,
+    const candidate: PlatformBrandingInput = {
+      app_name: name.trim() || null,
+      // `logo_url` comes back AS IS, and remains non-editable here:
+      logo_url: saved.logo_url,
       accent_hex: hexLimpo || null,
-      // O par da cor (#2482): vazio vira `null`, que é "apague" — os dois
-      // temas voltam a derivar da cor principal.
-      accent_dark_hex: hexEscuroLimpo || null,
-      // `logo_path` NÃO entra aqui, e a ausência é a decisão: quem grava o
-      // arquivo é `/api/v1/marca/logo`, e o `upsert` desta action não inclui a …
-      show_powered_by: gravada.show_powered_by,
+      // The color pair (#2482): empty becomes `null`, which means "erase" — both
+      // themes go back to deriving from the main color.
+      accent_dark_hex: darkHexTrimmed || null,
+      // `logo_path` does NOT go in here, and the absence is the decision: whoever writes the
+      // file is `/api/v1/marca/logo`, and this action's `upsert` does not include it …
+      show_powered_by: saved.show_powered_by,
     };
 
-    const lido = platformBrandingSchema.safeParse(candidato);
-    if (!lido.success) {
+    const parsed = platformBrandingSchema.safeParse(candidate);
+    if (!parsed.success) {
       toast.error(t("Check the fields: some value is not in the expected format."));
       return;
     }
 
     startTransition(async () => {
-      const resultado = await updateBranding(lido.data);
-      if (resultado.ok) {
+      const result = await updateBranding(parsed.data);
+      if (result.ok) {
         toast.success(t("Brand saved."));
-        // A origem e o alarme deste bloco vêm do servidor: sem o refresh eles
-        // continuariam descrevendo o estado de antes de salvar.
+        // This block's origin and alarm come from the server: without the refresh they
+        // would keep describing the state from before saving.
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't save the brand right now."));
-      // Recusa que esta tela não sabe nomear não pode virar só um toast genérico:
-      if (!ERRO_EM_PORTUGUES[resultado.error]) setErroTecnico(resultado.error);
+      toast.error(t(ERROR_MESSAGES[result.error] ?? "Couldn't save the brand right now."));
+      // A rejection this screen cannot name cannot become just a generic toast:
+      if (!ERROR_MESSAGES[result.error]) setTechnicalError(result.error);
     });
   }
 
@@ -218,40 +218,40 @@ export function FormularioDaMarca({
         <Label htmlFor="app_name">{t("System name")}</Label>
         <Input
           id="app_name"
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
-          placeholder={nomeEmVigor}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={effectiveName}
           maxLength={120}
           autoComplete="off"
         />
         {/*
-          Esta frase precisa ser VERDADE enquanto a dívida existir, e ela já
-          envelheceu DUAS vezes. Primeiro dizia que "o menu ainda mostra o nome do
-          arquivo de instalação", o que deixou de valer quando o menu passou a
-          preferir o nome da própria organização (`components/shell/Sidebar.tsx`).
-          Depois dizia que os menus e o arquivo de códigos de recuperação
-          continuavam no arquivo de instalação, o que deixou de valer quando o
-          `<PublicEnvScript/>` passou a injetar a marca RESOLVIDA em vez de
-          `env.APP_NAME` cru.
+          This sentence must remain TRUE while the debt exists, and it has already
+          aged TWICE. First it said that "the menu still shows the installation
+          file name", which stopped being true when the menu started
+          preferring the organization's own name (`components/shell/Sidebar.tsx`).
+          Then it said that the menus and the recovery codes file
+          remained in the installation file, which stopped being true when
+          `<PublicEnvScript/>` started injecting the RESOLVED brand instead of
+          raw `env.APP_NAME`.
 
-          Agora envelheceu uma TERCEIRA vez, e vale registrar o porquê: dizia que
-          os 4 client components (os dois menus, o painel de códigos de
-          recuperação e a tela da Nuvemshop) liam `window.__PUBLIC_ENV__`. Eles
-          liam — e era um DEFEITO, não um caminho. `branding()` lê
-          `window.__PUBLIC_ENV__` no navegador e `process.env` no servidor, e a
-          injeção da marca resolvida fez as duas divergirem: no SSR de um
-          `"use client"` não há `window`, então o servidor renderizava o nome do
-          arquivo de instalação e o navegador hidratava o do banco — React #418
-          em toda tela. Hoje esses 4 recebem a marca por PROP
-          (`useMarcaDaInstalacao`, alimentado pelo layout raiz), então continuam
-          mostrando o banco, e os dois lados concordam.
+          Now it has aged a THIRD time, and it is worth recording why: it said that
+          the 4 client components (the two menus, the recovery codes panel,
+          and the Nuvemshop screen) read `window.__PUBLIC_ENV__`. They did
+          read it — and that was a DEFECT, not a path. `branding()` reads
+          `window.__PUBLIC_ENV__` in the browser and `process.env` on the server, and
+          injecting the resolved brand made the two diverge: in the SSR of a
+          `"use client"` there is no `window`, so the server rendered the
+          installation file name and the browser hydrated the one from the database — React #418
+          on every screen. Today those 4 receive the brand by PROP
+          (`useMarcaDaInstalacao`, fed by the root layout), so they keep
+          showing the database, and both sides agree.
 
-          Medido AGORA, sobre os call sites de `branding()`: nenhum é client
-          component (há catraca em
-          `tests/unit/marca-sem-divergencia-de-hidratacao.test.tsx`). O login
-          agora usa `marcaDaSaida(null)` para acompanhar a marca da instalação;
-          cadastro, configuração inicial e texto legal ainda usam o valor do
-          ambiente.
+          Measured NOW, across the call sites of `branding()`: none is a client
+          component (there is a ratchet in
+          `tests/unit/marca-sem-divergencia-de-hidratacao.test.tsx`). Login
+          now uses `marcaDaSaida(null)` to follow the installation brand;
+          signup, initial setup, and legal text still use the environment
+          value.
         */}
         <p className="text-xs text-text-muted">
           {t(
@@ -264,21 +264,21 @@ export function FormularioDaMarca({
         <div className="space-y-2">
           <Label htmlFor="accent_hex">{t("Brand color")}</Label>
           <div className="flex items-center gap-3">
-            {/* Atalho, nunca o controle principal: o seletor do navegador escolhe
-                UM pixel e não mostra o que o sistema faz com ele. Quem ensina é a
-                tira abaixo. */}
+            {/* Shortcut, never the main control: the browser picker chooses
+                ONE pixel and does not show what the system does with it. The
+                strip below is what teaches. */}
             <label
               className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border"
               style={{
                 backgroundColor: ehHexValido(hexLimpo)
                   ? normalizarHex(hexLimpo)
-                  : COR_NEUTRA_DO_SELETOR,
+                  : NEUTRAL_PICKER_COLOR,
               }}
             >
               <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
-                value={ehHexValido(hexLimpo) ? normalizarHex(hexLimpo) : COR_NEUTRA_DO_SELETOR}
+                value={ehHexValido(hexLimpo) ? normalizarHex(hexLimpo) : NEUTRAL_PICKER_COLOR}
                 onChange={(e) => setHex(e.target.value)}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
@@ -306,9 +306,9 @@ export function FormularioDaMarca({
         </div>
 
         {/*
-          O PAR da cor (#2482), do mesmo jeito que o logo já era par aqui em
-          cima. O mesmo controle, a mesma validação, a mesma serialização — o
-          que muda é só para qual tema a semente vale.
+          The color PAIR (#2482), the same way the logo was already a pair up
+          here. The same control, the same validation, the same serialization — only
+          which theme the seed applies to changes.
         */}
         <div className="space-y-2">
           <Label htmlFor="accent_dark_hex">
@@ -318,35 +318,35 @@ export function FormularioDaMarca({
             <label
               className="relative h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-sm border border-border"
               style={{
-                backgroundColor: ehHexValido(hexEscuroLimpo)
-                  ? normalizarHex(hexEscuroLimpo)
-                  : COR_NEUTRA_DO_SELETOR,
+                backgroundColor: ehHexValido(darkHexTrimmed)
+                  ? normalizarHex(darkHexTrimmed)
+                  : NEUTRAL_PICKER_COLOR,
               }}
             >
               <span className="sr-only">{t("Choose the color visually")}</span>
               <input
                 type="color"
                 value={
-                  ehHexValido(hexEscuroLimpo)
-                    ? normalizarHex(hexEscuroLimpo)
-                    : COR_NEUTRA_DO_SELETOR
+                  ehHexValido(darkHexTrimmed)
+                    ? normalizarHex(darkHexTrimmed)
+                    : NEUTRAL_PICKER_COLOR
                 }
-                onChange={(e) => setHexEscuro(e.target.value)}
+                onChange={(e) => setDarkHex(e.target.value)}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
             </label>
             <Input
               id="accent_dark_hex"
-              value={hexEscuro}
-              onChange={(e) => setHexEscuro(e.target.value)}
+              value={darkHex}
+              onChange={(e) => setDarkHex(e.target.value)}
               placeholder="#7a5cd6"
               spellCheck={false}
               autoComplete="off"
-              aria-invalid={!hexEscuroValido}
+              aria-invalid={!isDarkHexValid}
               aria-describedby="ajuda-da-cor-escura"
               className="w-36 font-mono"
             />
-            {hexEscuroLimpo.length > 0 && !hexEscuroValido ? (
+            {darkHexTrimmed.length > 0 && !isDarkHexValid ? (
               <span className="text-sm text-error-fg">
                 {t("Use a color code like #7a5cd6.")}
               </span>
@@ -357,18 +357,18 @@ export function FormularioDaMarca({
           </p>
         </div>
 
-        {derivada ? (
+        {derived ? (
           <div className="space-y-2">
             <p className="text-sm text-text-muted">
               {t(
                 "From your color, the system builds this scale and picks, from it, the shade that goes on the buttons:",
               )}
             </p>
-            <TiraDeTons tons={derivada.rampa} legenda={legenda} />
-            {/* Fato de desenho do produto, não diagnóstico desta cor: o modo
-                escuro parte de um tom mais claro da escala por construção. Sem
-                esta linha, ver dois tons diferentes marcados na tira parece
-                incoerência do sistema. */}
+            <TiraDeTons tons={derived.rampa} legenda={legend} />
+            {/* Product design fact, not a diagnosis of this color: dark mode
+                starts from a lighter shade of the scale by construction. Without
+                this line, seeing two different shades marked on the strip looks like
+                a system inconsistency. */}
             <p className="text-xs text-text-muted">
               {t(
                 "In dark mode the system naturally uses a lighter shade from the scale, so the color doesn't get lost on the dark background.",
@@ -383,44 +383,44 @@ export function FormularioDaMarca({
       </Card>
 
       {/*
-        O logo em cartão PRÓPRIO, e não junto do nome: ele não passa pelo botão
-        Salvar. Misturá-lo aos campos que passam ensinaria que o arquivo só vale
-        depois de salvar — e a pessoa sairia da tela achando que perdeu o upload.
+        The logo in its OWN card, and not next to the name: it does not go through the
+        Save button. Mixing it with the fields that do would teach that the file only takes effect
+        after saving — and the person would leave the screen thinking they lost the upload.
       */}
       <Card className="space-y-4 p-6">
         <CampoDeLogo
           escopo="instalacao"
-          // Literal, nunca memoizado: a identidade deste objeto é o que diz ao
-          // campo que houve render NOVO do servidor. Ver os Props de CampoDeLogo.
+          // Literal, never memoized: this object's identity is what tells the
+          // field that there was a NEW render from the server. See CampoDeLogo's Props.
           logoDaCamada={{
-            url: gravada.logo_path ? logoEmVigor : null,
-            escuraUrl: logoEscuroEmVigor,
+            url: saved.logo_path ? effectiveLogo : null,
+            escuraUrl: effectiveDarkLogo,
           }}
-          logoHerdado={logoDoAmbiente}
+          logoHerdado={environmentLogo}
           origemDoHerdado="from the server's install file"
-          nomeEmVigor={nomeEmVigor}
+          nomeEmVigor={effectiveName}
         />
-        {/* Mesmo cartão do logo: também sobe na hora, sem passar pelo Salvar.
-            Literal, nunca memoizado — ver o cabeçalho de CampoDoIconeDaAba. */}
-        <CampoDoIconeDaAba iconeDaCamada={{ url: iconeDaAba ?? null }} />
+        {/* Same card as the logo: it also uploads immediately, without going through Save.
+            Literal, never memoized — see the header of CampoDoIconeDaAba. */}
+        <CampoDoIconeDaAba iconeDaCamada={{ url: tabIcon ?? null }} />
       </Card>
 
       <EstadoDaMarca
-        origens={origens}
-        definidoNestaTela={definidoNestaTela}
-        fallbackEm={fallbackEm}
-        fallbackMotivo={fallbackMotivo}
-        derivada={derivada}
-        derivadaEscura={derivadaEscura}
-        avisos={avisos}
-        seriaAplicada={serializacao.css !== null}
+        origens={origins}
+        definidoNestaTela={definedOnThisScreen}
+        fallbackEm={fallbackAt}
+        fallbackMotivo={fallbackReason}
+        derivada={derived}
+        derivadaEscura={darkDerived}
+        avisos={warnings}
+        seriaAplicada={serialization.css !== null}
       />
 
       <div className="flex items-center justify-end gap-3">
-        {erroTecnico ? (
-          <span className="font-mono text-xs text-text-muted">{erroTecnico}</span>
+        {technicalError ? (
+          <span className="font-mono text-xs text-text-muted">{technicalError}</span>
         ) : null}
-        <Button type="submit" disabled={isPending || !hexValido || !hexEscuroValido}>
+        <Button type="submit" disabled={isPending || !hexValido || !isDarkHexValid}>
           {isPending ? t("Saving…") : t("Save")}
         </Button>
       </div>
