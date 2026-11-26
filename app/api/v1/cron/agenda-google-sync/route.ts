@@ -9,21 +9,21 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 export const dynamic = "force-dynamic";
 /** The same deadline the RPC gives the calendar that failed (`sync_next_attempt_at` + 15 min). */
-const RECUO_DO_CATALOGO_MS = 15 * 60_000;
+const CATALOG_BACKOFF_MS = 15 * 60_000;
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const db",
   "const {count}",
-  "const conexoesElegiveis",
-  "const janela",
+  "const eligibleConnections",
+  "const rotationWindow",
   "const {data, error}",
   "if (error)",
   "const connections",
   "const effects",
   "let remainingCalendars",
   "for (connection of connections)",
-  "for ([organizationId, quantidade] of effects)",
+  "for ([organizationId, amount] of effects)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -40,22 +40,22 @@ async function executar(req: NextRequest) {
   const db = createAdminClient();
   // Up to here the rotation WAS the connection's `updated_at`: the run read
   // `order=updated_at.asc&limit=25` and stamped `updated_at` on every connection in the …
-  const { count: totalDeElegiveis } = await db
+  const { count: totalEligible } = await db
     .from("calendar_connections")
     .select("id", { count: "exact", head: true })
     .eq("status", "healthy")
     .eq("provider", "google_calendar");
-  const conexoesElegiveis = () =>
+  const eligibleConnections = () =>
     db
       .from("calendar_connections")
       .select("id,organization_id,user_id,calendar_selection_revision,catalog_retry_at")
       .eq("status", "healthy")
       .eq("provider", "google_calendar")
       .order("id");
-  const janela = janelaDaRodada(totalDeElegiveis, new Date());
-  const { data: raw, error } = janela
-    ? await conexoesElegiveis().range(janela.inicio, janela.fim)
-    : await conexoesElegiveis().limit(LOTE_DE_CONEXOES);
+  const rotationWindow = janelaDaRodada(totalEligible, new Date());
+  const { data: raw, error } = rotationWindow
+    ? await eligibleConnections().range(rotationWindow.inicio, rotationWindow.fim)
+    : await eligibleConnections().limit(LOTE_DE_CONEXOES);
   if (error)
     return comIdDaRequisicao(NextResponse.json(
       { error: { code: "internal_error", message: "Couldn't read the Google connections." } },
@@ -89,7 +89,7 @@ async function executar(req: NextRequest) {
         } catch (catalogError) {
           await db
             .from("calendar_connections")
-            .update({ catalog_retry_at: new Date(Date.now() + RECUO_DO_CATALOGO_MS).toISOString() })
+            .update({ catalog_retry_at: new Date(Date.now() + CATALOG_BACKOFF_MS).toISOString() })
             .eq("organization_id", org)
             .eq("id", connection.id);
           throw catalogError;
@@ -177,12 +177,12 @@ async function executar(req: NextRequest) {
       effects.set(org, (effects.get(org) ?? 0) + 1);
     }
   }
-  for (const [organizationId, quantidade] of effects) {
-    if (quantidade > 0)
+  for (const [organizationId, amount] of effects) {
+    if (amount > 0)
       await audit({
         action: "agenda.google.sync_executado",
         organizationId,
-        metadata: { direcao: "volta", calendarios: quantidade },
+        metadata: { direcao: "volta", calendarios: amount },
       });
   }
   return comIdDaRequisicao(NextResponse.json({ data: { conexoes: connections.length, organizacoes: effects.size } }), req);
