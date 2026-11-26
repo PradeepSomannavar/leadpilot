@@ -16,57 +16,57 @@ import { FUSO_PADRAO, fusoUtilizavel } from "@/lib/tempo/fusos";
 
 export const dynamic = "force-dynamic";
 
-interface PropostaParaVerificar {
+interface ProposalToCheck {
   id: string; organization_id: string; lead_id: string; contact_id: string;
   status: string; valid_until: string | null;
 }
 
 export function encontrarPropostasVencidas(
-  propostas: readonly PropostaParaVerificar[],
-  agora: Date,
-  fusoPorOrganizacao: ReadonlyMap<string, string>,
-): PropostaParaVerificar[] {
-  return propostas.filter((p) => {
+  proposals: readonly ProposalToCheck[],
+  now: Date,
+  timezoneByOrganization: ReadonlyMap<string, string>,
+): ProposalToCheck[] {
+  return proposals.filter((p) => {
     if (p.status !== "enviada" || p.valid_until === null) return false;
-    const fuso = fusoPorOrganizacao.get(p.organization_id) ?? FUSO_PADRAO;
-    const hoje = dataIsoNoFuso(agora, fuso);
-    return p.valid_until < hoje;
+    const timezone = timezoneByOrganization.get(p.organization_id) ?? FUSO_PADRAO;
+    const today = dataIsoNoFuso(now, timezone);
+    return p.valid_until < today;
   });
 }
 
 export interface VencimentoResult { vencidas: number }
 
-async function rodarVencimento(
+async function runExpiry(
   admin: ReturnType<typeof createAdminClient>,
   requestId: string,
 ): Promise<VencimentoResult> {
-  const { data: candidatas, error: selErr } = await admin
+  const { data: candidates, error: selectError } = await admin
     .from("crm_proposals")
     .select("id, organization_id, lead_id, contact_id, status, valid_until")
     .eq("status", "enviada")
     .not("valid_until", "is", null);
-  if (selErr) throw new Error(`query_failed: ${selErr.message}`);
+  if (selectError) throw new Error(`query_failed: ${selectError.message}`);
 
-  const orgIds = [...new Set((candidatas ?? []).map((p) => p.organization_id))];
-  const fusoPorOrganizacao = new Map<string, string>();
+  const orgIds = [...new Set((candidates ?? []).map((p) => p.organization_id))];
+  const timezoneByOrganization = new Map<string, string>();
   if (orgIds.length > 0) {
     const { data: orgs } = await admin.from("organizations").select("id, timezone").in("id", orgIds);
     for (const o of (orgs ?? []) as Array<{ id: string; timezone: string | null }>) {
-      fusoPorOrganizacao.set(o.id, fusoUtilizavel(o.timezone));
+      timezoneByOrganization.set(o.id, fusoUtilizavel(o.timezone));
     }
   }
-  const vencidas = encontrarPropostasVencidas(candidatas ?? [], new Date(), fusoPorOrganizacao);
-  if (vencidas.length === 0) return { vencidas: 0 };
+  const expired = encontrarPropostasVencidas(candidates ?? [], new Date(), timezoneByOrganization);
+  if (expired.length === 0) return { vencidas: 0 };
 
-  for (const p of vencidas) {
-    const { error: updErr } = await admin
+  for (const p of expired) {
+    const { error: updateError } = await admin
       .from("crm_proposals")
       .update({ status: "vencida" })
       .eq("organization_id", p.organization_id)
       .eq("id", p.id)
       .eq("status", "enviada"); // atomic claim — if they already decided between the select and here, it doesn't overwrite
-    if (updErr) {
-      logger.error("[proposal-expiry] update falhou", { error: updErr.message, proposal_id: p.id, requestId });
+    if (updateError) {
+      logger.error("[proposal-expiry] update falhou", { error: updateError.message, proposal_id: p.id, requestId });
       continue;
     }
 
@@ -78,7 +78,7 @@ async function rodarVencimento(
     });
 
     // Dedupe: it doesn't open a second notice if one is already open for this proposal.
-    const { data: existente } = await admin
+    const { data: existing } = await admin
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", p.organization_id)
@@ -86,7 +86,7 @@ async function rodarVencimento(
       .eq("ref_id", p.id)
       .eq("status", "open")
       .maybeSingle();
-    if (!existente) {
+    if (!existing) {
       const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
         organization_id: p.organization_id,
         kind: "proposal_expired_notice",
@@ -102,7 +102,7 @@ async function rodarVencimento(
     }
   }
 
-  return { vencidas: vencidas.length };
+  return { vencidas: expired.length };
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -113,7 +113,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   let result: VencimentoResult;
   try {
-    result = await rodarVencimento(createAdminClient(), requestId);
+    result = await runExpiry(createAdminClient(), requestId);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[proposal-expiry] falhou", { error: detail, requestId });
