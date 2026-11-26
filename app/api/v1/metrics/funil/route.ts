@@ -113,7 +113,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       requestId,
     });
   }
-  const de = from.toISOString();
+  const fromIso = from.toISOString();
   const until = to.toISOString();
 
   const supabase = await createClient();
@@ -129,52 +129,52 @@ export async function GET(req: NextRequest): Promise<Response> {
     pipelinesRes,
     atritoRes,
   ] = await Promise.all([
-    lerPaginado<RawActivity>((inicio, fim, contar) =>
+    lerPaginado<RawActivity>((offset, limit, withCount) =>
       supabase
         .from("crm_lead_activities")
-        .select("lead_id, payload, performed_at", contar ? { count: "exact" } : undefined)
+        .select("lead_id, payload, performed_at", withCount ? { count: "exact" } : undefined)
         .eq("organization_id", orgId)
         .eq("type", "stage_changed")
-        .gte("performed_at", de)
+        .gte("performed_at", fromIso)
         .lt("performed_at", until)
         .order("performed_at", { ascending: false })
         .order("id", { ascending: false })
-        .range(inicio, fim),
+        .range(offset, limit),
     ),
-    lerPaginado<RawLead>((inicio, fim, contar) =>
+    lerPaginado<RawLead>((offset, limit, withCount) =>
       supabase
         .from("crm_leads")
         .select(
           "id, pipeline_id, stage_id, status, source, value_cents, currency, created_at, closed_at, recurring_value_cents, recurring_period",
-          contar ? { count: "exact" } : undefined,
+          withCount ? { count: "exact" } : undefined,
         )
         .eq("organization_id", orgId)
-        .gte("created_at", de)
+        .gte("created_at", fromIso)
         .lt("created_at", until)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
-        .range(inicio, fim),
+        .range(offset, limit),
     ),
-    lerPaginado<RawLead>((inicio, fim, contar) =>
+    lerPaginado<RawLead>((offset, limit, withCount) =>
       supabase
         .from("crm_leads")
         .select(
           "id, pipeline_id, stage_id, status, source, value_cents, currency, created_at, closed_at, recurring_value_cents, recurring_period",
-          contar ? { count: "exact" } : undefined,
+          withCount ? { count: "exact" } : undefined,
         )
         .eq("organization_id", orgId)
-        .gte("closed_at", de)
+        .gte("closed_at", fromIso)
         .lt("closed_at", until)
         .order("closed_at", { ascending: false })
         .order("id", { ascending: false })
-        .range(inicio, fim),
+        .range(offset, limit),
     ),
     supabase
       .from("crm_stages")
       .select("id, name, pipeline_id, position")
       .eq("organization_id", orgId),
     supabase.from("crm_pipelines").select("id, name, position").eq("organization_id", orgId),
-    supabase.rpc("fn_atrito_metrics", { p_org: orgId, p_from: de, p_to: until }),
+    supabase.rpc("fn_atrito_metrics", { p_org: orgId, p_from: fromIso, p_to: until }),
   ]);
 
   for (const [name, error] of [
@@ -249,7 +249,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   ).map((f) => ({ id: f.id, nome: f.name, posicao: Number(f.position) }));
 
   const report = montarRelatorioDeFunil({
-    janela: { from: de, to: until },
+    janela: { from: fromIso, to: until },
     atividades: activities,
     leads,
     etapas: stages,
@@ -261,14 +261,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     atritoRes.error ? `Counter-metric not measured in this response: ${atritoRes.error.message}` : null,
   );
 
-  const truncado =
+  const truncated =
     activitiesRead.truncado || createdRead.truncado || closedRead.truncado;
 
   // The funnel summed `value_cents` (in the source matrix) and didn't know
   // `recurring_value_cents`:
   const periodValues = separarValoresDoPeriodo({
     negocios: closedRead.linhas,
-    janela: { from: de, to: until },
+    janela: { from: fromIso, to: until },
     moedaDaOrganizacao: activeOrg.currency ?? null,
     truncado: closedRead.truncado,
   });
@@ -277,7 +277,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     {
       ...report,
       contra_metrica: counterMetric,
-      truncado,
+      truncado: truncated,
       valores_do_periodo: periodValues,
     },
     { requestId },
