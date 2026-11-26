@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const STUCK_AFTER_MS = 5 * 60 * 1000;
 const SCAN_LIMIT = 500;
 
-interface PropostaTravada {
+interface StuckProposal {
   id: string;
   organization_id: string;
   message_id: string | null;
@@ -41,47 +41,47 @@ export async function recuperarPropostasTravadas(
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`query_failed: ${error.message}`);
 
-  const travadas = (data ?? []) as PropostaTravada[];
-  if (travadas.length === 0) return { scanned: 0, revertidas: 0, organizations: 0 };
+  const stuck = (data ?? []) as StuckProposal[];
+  if (stuck.length === 0) return { scanned: 0, revertidas: 0, organizations: 0 };
 
   // `queued` (channel with no credential; the agent-engine reschedules through
   // SEND_QUEUED_RETRY_MS) is NOT really stuck — the message is still going out …
-  const idsDeMensagem = travadas.map((p) => p.message_id).filter((id): id is string => id !== null);
-  const statusPorMensagem = new Map<string, string>();
-  if (idsDeMensagem.length > 0) {
-    const { data: mensagens, error: msgErr } = await admin.from("messages").select("id, status").in("id", idsDeMensagem);
-    if (msgErr) throw new Error(`query_messages_failed: ${msgErr.message}`);
-    for (const m of (mensagens ?? []) as Array<{ id: string; status: string }>) statusPorMensagem.set(m.id, m.status);
+  const messageIds = stuck.map((p) => p.message_id).filter((id): id is string => id !== null);
+  const statusByMessage = new Map<string, string>();
+  if (messageIds.length > 0) {
+    const { data: messages, error: messagesError } = await admin.from("messages").select("id, status").in("id", messageIds);
+    if (messagesError) throw new Error(`query_messages_failed: ${messagesError.message}`);
+    for (const m of (messages ?? []) as Array<{ id: string; status: string }>) statusByMessage.set(m.id, m.status);
   }
-  const elegiveis = travadas.filter((p) => statusPorMensagem.get(p.message_id ?? "") !== "queued");
+  const eligible = stuck.filter((p) => statusByMessage.get(p.message_id ?? "") !== "queued");
 
-  const porOrg = new Map<string, PropostaTravada[]>();
-  for (const p of elegiveis) porOrg.set(p.organization_id, [...(porOrg.get(p.organization_id) ?? []), p]);
+  const byOrg = new Map<string, StuckProposal[]>();
+  for (const p of eligible) byOrg.set(p.organization_id, [...(byOrg.get(p.organization_id) ?? []), p]);
 
   let revertidas = 0;
-  let organizacoesComAviso = 0;
+  let orgsNotified = 0;
 
-  for (const [orgId, props] of porOrg) {
+  for (const [orgId, orgProposals] of byOrg) {
     // `.eq("status", "enviando")` on the UPDATE is the atomic claim: if the message
     // confirmed between the SELECT and the UPDATE, the row is no longer `enviando` and …
-    const { data: updated, error: updErr } = await admin
+    const { data: updated, error: updateError } = await admin
       .from("crm_proposals")
       .update({
         status: "rascunho",
         ultima_falha_envio: `Sending not confirmed within ${STUCK_AFTER_MS / 60000} min — returned to draft by proposta-travada.`,
       })
-      .in("id", props.map((p) => p.id))
+      .in("id", orgProposals.map((p) => p.id))
       .eq("status", "enviando")
       .select("id");
 
-    if (updErr) {
-      logger.error("[proposta-travada] update falhou", { error: updErr.message, organization_id: orgId, requestId });
+    if (updateError) {
+      logger.error("[proposta-travada] update falhou", { error: updateError.message, organization_id: orgId, requestId });
       continue;
     }
     const n = (updated ?? []).length;
     if (n === 0) continue;
     revertidas += n;
-    organizacoesComAviso += 1;
+    orgsNotified += 1;
 
     const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
       organization_id: orgId,
@@ -93,14 +93,14 @@ export async function recuperarPropostasTravadas(
       // "proposal" is the key of `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destino.ts)
       // — not the table name.
       ref_kind: "proposal",
-      ref_id: props[0]?.id ?? null,
+      ref_id: orgProposals[0]?.id ?? null,
     });
     if (inboxErr) {
       logger.error("[proposta-travada] aviso na Central falhou", { error: inboxErr.message, organization_id: orgId, requestId });
     }
   }
 
-  return { scanned: travadas.length, revertidas, organizations: organizacoesComAviso };
+  return { scanned: stuck.length, revertidas, organizations: orgsNotified };
 }
 
 /** The steps that run AFTER the idle-floor gate, in file order. */
