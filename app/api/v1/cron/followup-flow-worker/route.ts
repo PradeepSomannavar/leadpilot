@@ -47,7 +47,7 @@ async function handle(req: NextRequest): Promise<Response> {
   };
 
     // Three of the empty queries measured in the issue live in this route:
-  const [followupLigado, silencioLigado, filaLigada] = await Promise.all([
+  const [followupEnabled, silenceEnabled, queueEnabled] = await Promise.all([
     recursoTemTrabalho("followup"),
     recursoTemTrabalho("followup_silencio"),
     recursoTemTrabalho("fila_followup"),
@@ -55,12 +55,12 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // The appointment-confirmation scan rides along with this cron, but is a DIFFERENT
     // concern:
-  const confirmationSweep = await varrerConfirmacoesDePresenca(admin, requestId);
+  const confirmationSweep = await sweepConfirmationOfPresence(admin, requestId);
 
     // A tick that never ran is indistinguishable in the response from a tick with
     // nothing due — except for `recursos` at the end of the body, which explains why.
   let summary: TickSummary = { claimed: 0, advanced: 0, scheduled: 0, failed: 0, dead: 0 };
-  if (followupLigado) {
+  if (followupEnabled) {
     try {
       summary = await runFollowupTick(deps);
     } catch (err) {
@@ -72,7 +72,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // The snapshot is valid for 30 seconds. For work CREATED OUTSIDE this process
     // (database trigger, `agent-worker` in another container), the delay is the price …
-  let houveMovimento = Boolean(summary.claimed || summary.advanced || summary.scheduled);
+  let hadMovement = Boolean(summary.claimed || summary.advanced || summary.scheduled);
 
     // Only audit ticks that CHANGED something. Auditing every tick would fill
     // `api_audit_log` — append-only with 5-year retention — with rows …
@@ -93,7 +93,7 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  if (silencioLigado) {
+  if (silenceEnabled) {
     try {
       const sweepSummary = await runSilenceSweep({
         db: createSupabaseSilenceSweepDb(admin),
@@ -101,7 +101,7 @@ async function handle(req: NextRequest): Promise<Response> {
         clock: () => new Date(),
       });
             // `skipped_cooldown` is intentionally excluded here (PR review):
-      if (sweepSummary.enrolled) houveMovimento = true;
+      if (sweepSummary.enrolled) hadMovement = true;
       if (sweepSummary.enrolled || sweepSummary.pointers_gated_out || sweepSummary.skipped_existing) {
         void audit({
           action: "followup.silence_sweep_run",
@@ -139,7 +139,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // ponytail: an installation without `agent-worker` (HTTP clock, pure cron) has
     // no one to consume the queue.
-  if (filaLigada) {
+  if (queueEnabled) {
     try {
       await enviarTextoFixoPendente(admin);
     } catch (err) {
@@ -150,7 +150,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // After ALL work-creating steps — scan, tick, and drain —
     // one invalidation covers the entire run:
-  if (houveMovimento) invalidarRetrato();
+  if (hadMovement) invalidarRetrato();
 
   return ok(
     {
@@ -158,7 +158,7 @@ async function handle(req: NextRequest): Promise<Response> {
       confirmation_sweep: confirmationSweep,
             // Unambiguously says whether the run ran: a minute tick with three `false`
             // values here means "nothing enabled in this installation," not "the engine failed silently."
-      recursos: { followup: followupLigado, followup_silencio: silencioLigado, fila_followup: filaLigada },
+      recursos: { followup: followupEnabled, followup_silencio: silenceEnabled, fila_followup: queueEnabled },
     },
     { requestId },
   );
@@ -168,66 +168,66 @@ async function handle(req: NextRequest): Promise<Response> {
   * Result of the appointment-confirmation scan, returned in the
   * tick response. `ok: false` is a PARTIAL failure: the follow-up engine ran, the calendar did not.
  */
-type ResultadoDaVarreduraDeConfirmacao = { ok: true; avisos: number } | { ok: false; erro: string };
+type ConfirmationSweepResult = { ok: true; avisos: number } | { ok: false; erro: string };
 
 /**
   * Runs `fn_appointment_confirmation_sweep` without ever throwing. Covers both
   * failure modes:
  */
-async function varrerConfirmacoesDePresenca(
+async function sweepConfirmationOfPresence(
   admin: ReturnType<typeof createAdminClient>,
   requestId: string,
-): Promise<ResultadoDaVarreduraDeConfirmacao> {
-  let resultado: ResultadoDaVarreduraDeConfirmacao;
-  let causa: unknown;
+): Promise<ConfirmationSweepResult> {
+  let outcome: ConfirmationSweepResult;
+  let cause: unknown;
   try {
     const confirmation = await admin.rpc("fn_appointment_confirmation_sweep", {});
     if (confirmation.error) {
-      causa = new Error(confirmation.error.message);
-      resultado = { ok: false, erro: confirmation.error.message };
+      cause = new Error(confirmation.error.message);
+      outcome = { ok: false, erro: confirmation.error.message };
     } else {
-      resultado = { ok: true, avisos: Number(confirmation.data) || 0 };
+      outcome = { ok: true, avisos: Number(confirmation.data) || 0 };
     }
   } catch (err) {
-    causa = err;
-    resultado = { ok: false, erro: err instanceof Error ? err.message : String(err) };
+    cause = err;
+    outcome = { ok: false, erro: err instanceof Error ? err.message : String(err) };
   }
 
-  if (resultado.ok && resultado.avisos > 0) {
+  if (outcome.ok && outcome.avisos > 0) {
     void audit({
       action: "agenda.confirmation_sweep_run",
       organizationId: null,
       bypassedRls: true,
       requestId,
-      metadata: { avisos: resultado.avisos },
+      metadata: { avisos: outcome.avisos },
     });
   }
-  if (!resultado.ok) {
+  if (!outcome.ok) {
     logger.error("[followup-flow-worker.cron] fn_appointment_confirmation_sweep falhou", {
-      error: resultado.erro,
+      error: outcome.erro,
       requestId,
     });
-    avisaSentry(causa, requestId);
+    notifySentry(cause, requestId);
     void audit({
       action: "agenda.confirmation_sweep_run",
       organizationId: null,
       bypassedRls: true,
       requestId,
-      metadata: { falhou: true, erro: resultado.erro },
+      metadata: { falhou: true, erro: outcome.erro },
     });
   }
-  return resultado;
+  return outcome;
 }
 
 /**
   * Sentry via DYNAMIC import with `.catch`, as in
  * `app/api/v1/cron/webhook-log-retention/route.ts`:
  */
-function avisaSentry(err: unknown, requestId: string): void {
-  const detalhe = err instanceof Error ? err.message : String(err);
+function notifySentry(err: unknown, requestId: string): void {
+  const detail = err instanceof Error ? err.message : String(err);
   void import("@sentry/nextjs")
     .then((Sentry) => {
-      Sentry.captureException(err instanceof Error ? err : new Error(detalhe), {
+      Sentry.captureException(err instanceof Error ? err : new Error(detail), {
         level: "error",
         tags: { subsystem: "agenda", varredura: "confirmation_sweep" },
         extra: { request_id: requestId },
