@@ -28,28 +28,28 @@ interface Props {
 }
 
 export function FormularioDoGoogle({
-  clientIdSalvo,
-  temSegredoSalvo,
-  atualizadoEm,
-  temNoAmbiente,
-  enderecoDeRetorno,
+  clientIdSalvo: savedClientId,
+  temSegredoSalvo: hasSavedSecret,
+  atualizadoEm: updatedAt,
+  temNoAmbiente: hasEnvValue,
+  enderecoDeRetorno: returnAddress,
 }: Props) {
   const t = useT();
   const router = useRouter();
-  const [clientId, setClientId] = useState(clientIdSalvo ?? "");
+  const [clientId, setClientId] = useState(savedClientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
-  const [salvando, iniciar] = useTransition();
+  const [saving, startTransition] = useTransition();
 
   // The entered secret contains a character that does not occur in a Google key
   // (quote, comma, space — a sign that credentials JSON was pasted incorrectly).
-  const secretComFormatoRuim = clientSecret.trim().length > 0 && !clientSecretTemFormato(clientSecret);
+  const secretHasBadFormat = clientSecret.trim().length > 0 && !clientSecretTemFormato(clientSecret);
 
-  const podeSalvar =
+  const canSave =
     clientId.trim().length >= 10 &&
-    !secretComFormatoRuim &&
+    !secretHasBadFormat &&
     // Without a saved secret, it is REQUIRED — saving only the client ID would leave
     // the installation with half a credential, indistinguishable from none to …
-    (temSegredoSalvo || clientSecret.trim().length >= 10);
+    (hasSavedSecret || clientSecret.trim().length >= 10);
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
@@ -64,12 +64,12 @@ export function FormularioDoGoogle({
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="redirect">{t("Redirect URL")}</Label>
           {/*
-            O valor que precisa estar registrado no console do Google, pronto
-            para copiar. Ele é comparado BYTE A BYTE pelo Google, então digitar à
-            mão é a origem clássica do `redirect_uri_mismatch` — um erro que
-            aponta para o Google e não para a divergência.
+            The value that has to be registered in the Google console, ready to
+            copy. Google compares it BYTE BY BYTE, so typing it by hand is the
+            classic source of `redirect_uri_mismatch` — an error that points at
+            Google and not at the divergence.
           */}
-          <Input id="redirect" readOnly value={enderecoDeRetorno} data-testid="google-redirect" />
+          <Input id="redirect" readOnly value={returnAddress} data-testid="google-redirect" />
           <p className="text-xs text-muted-foreground">
             Paste exactly this into &ldquo;Authorized redirect URIs&rdquo;, on the credentials screen in Google Cloud.
           </p>
@@ -94,15 +94,15 @@ export function FormularioDoGoogle({
             type="password"
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
-            placeholder={temSegredoSalvo ? "••••••••  (already registered)" : "GOCSPX-…"}
+            placeholder={hasSavedSecret ? "••••••••  (already registered)" : "GOCSPX-…"}
           />
-          {secretComFormatoRuim ? (
+          {secretHasBadFormat ? (
             <p data-testid="google-secret-formato-ruim" className="text-xs text-warning">
               {t("This key has quotes, commas or spaces — a sign it was pasted together with the rest of the file. Copy only the value that starts with GOCSPX-, with nothing pasted after it.")}
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {temSegredoSalvo
+              {hasSavedSecret
                 ? t("A key is already registered. Leave it blank to keep it, or enter a new one to replace it.")
                 : t("It's stored encrypted and never appears on this screen again.")}
             </p>
@@ -110,12 +110,12 @@ export function FormularioDoGoogle({
         </div>
 
         {/*
-          ONDE ESTÁ O QUE VALE. Sem isto, quem tem o par no `.env` abre a tela
-          vazia e conclui que não há nada configurado — e a precedência (banco
-          primeiro, `.env` como piso) fica invisível justamente para quem precisa
-          entendê-la ao salvar.
+          WHERE THE EFFECTIVE VALUE IS. Without this, whoever has the pair in the `.env`
+          opens the screen empty and concludes there is nothing configured — and the
+          precedence (database first, `.env` as baseline) stays invisible precisely for
+          whoever needs to understand it when saving.
         */}
-        {temNoAmbiente ? (
+        {hasEnvValue ? (
           <p
             data-testid="google-tem-no-ambiente"
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
@@ -126,11 +126,11 @@ export function FormularioDoGoogle({
 
         <p className="rounded-md border border-warning/40 bg-warning-bg p-3 text-xs leading-4 text-text-muted">
           {/*
-            O efeito colateral que ninguém antecipa: trocar o client id ou a
-            chave invalida os refresh tokens que o Google já emitiu para esta
-            instalação. Toda conexão existente cai em `token_expired` no próximo
-            passe do cron e exige reconexão manual. É comportamento do Google, e
-            silencioso se a tela não avisar.
+            The side effect nobody anticipates: changing the client id or the
+            key invalidates the refresh tokens Google has already issued for this
+            installation. Every existing connection fails with `token_expired` on the next
+            cron pass and requires manual reconnection. It is Google's behavior, and
+            silent if the screen does not warn about it.
           */}
           <strong className="font-semibold text-text">{t("When changing a credential already in use:")}</strong>{" "}
           {t("anyone who already connected their calendar will need to connect it again. Google invalidates old authorizations when the app changes — there's no way to avoid it, and nobody loses an appointment because of it.")}
@@ -138,13 +138,13 @@ export function FormularioDoGoogle({
 
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {atualizadoEm ? `Last changed on ${atualizadoEm}.` : t("Never configured here.")}
+            {updatedAt ? `Last changed on ${updatedAt}.` : t("Never configured here.")}
           </span>
           <Button
             data-testid="google-salvar"
-            disabled={!podeSalvar || salvando}
+            disabled={!canSave || saving}
             onClick={() =>
-              iniciar(async () => {
+              startTransition(async () => {
                 const r = await updateGoogleOAuth({
                   client_id: clientId.trim(),
                   // Empty field = "keep the saved value". Sending an empty string
@@ -161,7 +161,7 @@ export function FormularioDoGoogle({
               })
             }
           >
-            {salvando ? "Saving…" : "Save"}
+            {saving ? "Saving…" : "Save"}
           </Button>
         </div>
       </Card>
