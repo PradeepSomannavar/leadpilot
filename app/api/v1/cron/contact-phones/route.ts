@@ -40,7 +40,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   const cutoff = new Date(Date.now() - RETRY_AFTER_DAYS * 86_400_000).toISOString();
 
-  const { data: contatos, error: queryError } = await admin
+  const { data: contacts, error: queryError } = await admin
     .from("contacts")
     .select("id, organization_id, wa_identity")
     .is("phone_number", null)
@@ -57,14 +57,14 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", queryError.message, 500, { requestId });
   }
 
-  const rows = (contatos ?? []) as ContactRow[];
-  let resolvidos = 0;
-  let semResposta = 0;
-  let semCanal = 0;
+  const rows = (contacts ?? []) as ContactRow[];
+  let resolved = 0;
+  let noAnswer = 0;
+  let noChannel = 0;
 
   for (const c of rows) {
-    const carimbar = async (phone: string | null): Promise<boolean> => {
-      const { data: afetadas } = await admin
+    const stampLookup = async (phone: string | null): Promise<boolean> => {
+      const { data: affected } = await admin
         .from("contacts")
         .update({
           ...(phone ? { phone_number: canonicalPhoneBR(phone) } : {}),
@@ -79,11 +79,11 @@ async function handle(req: NextRequest): Promise<Response> {
         // por um que já era velho quando o lote foi montado.
         .is("phone_number", null)
         .select("id");
-      return (afetadas ?? []).length > 0;
+      return (affected ?? []).length > 0;
     };
 
     // THIS contact's session — through their conversation, not any one of the org's.
-    const { data: conversa } = await admin
+    const { data: conversation } = await admin
       .from("conversations")
       .select(`channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`)
       .eq("organization_id", c.organization_id)
@@ -92,20 +92,20 @@ async function handle(req: NextRequest): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    const sessaoDaConversa = (conversa as { channel_sessions?: unknown } | null)?.channel_sessions as
+    const conversationSession = (conversation as { channel_sessions?: unknown } | null)?.channel_sessions as
       | (ChannelSessionRef & { status: string | null; archived_at: string | null })
       | null
       | undefined;
 
     // An archived or offline channel doesn't answer — stamp it and try later.
     const s =
-      sessaoDaConversa && !sessaoDaConversa.archived_at && sessaoDaConversa.status === "WORKING"
-        ? (sessaoDaConversa as ChannelSessionRef)
+      conversationSession && !conversationSession.archived_at && conversationSession.status === "WORKING"
+        ? (conversationSession as ChannelSessionRef)
         : null;
     const sessionRef = s ? resolveSessionRef(s) : null;
     if (!s || !sessionRef) {
-      await carimbar(null);
-      semCanal++;
+      await stampLookup(null);
+      noChannel++;
       continue;
     }
 
@@ -113,8 +113,8 @@ async function handle(req: NextRequest): Promise<Response> {
     // method; whoever can't simply doesn't have it, and the cron moves on.
     const adapter = getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
     if (!adapter.resolvePhoneForIdentity || !c.wa_identity) {
-      await carimbar(null);
-      semCanal++;
+      await stampLookup(null);
+      noChannel++;
       continue;
     }
 
@@ -135,9 +135,9 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
 
-    const gravou = await carimbar(phone);
-    if (phone && gravou) {
-      resolvidos++;
+    const wrote = await stampLookup(phone);
+    if (phone && wrote) {
+      resolved++;
       // (#3315) The cron just pulled the record out of the void: `gravou` is the UPDATE having
       // matched ONE row with `.is("phone_number", null)` in the filter — the SAME …
       await emitirTelefoneGanho(admin, {
@@ -147,12 +147,12 @@ async function handle(req: NextRequest): Promise<Response> {
         origem: "cron.contact-phones",
       });
     } else {
-      semResposta++;
+      noAnswer++;
     }
   }
 
   return ok(
-    { varridos: rows.length, resolvidos, sem_resposta: semResposta, sem_canal: semCanal },
+    { varridos: rows.length, resolvidos: resolved, sem_resposta: noAnswer, sem_canal: noChannel },
     { requestId },
   );
 }
