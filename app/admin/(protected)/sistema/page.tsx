@@ -25,7 +25,7 @@ import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
 export const metadata = { title: "Optional features" };
 
 /** For server-dependent settings, say "configured", not "enabled". */
-const ROTULO_NO_SERVIDOR: Record<EstadoDoRecurso, string> = {
+const SERVER_LABEL: Record<EstadoDoRecurso, string> = {
   ...ROTULO_DO_ESTADO,
   ligado: "Configured",
   desligado: "Not configured",
@@ -37,7 +37,7 @@ export const dynamic = "force-dynamic";
  * Format on the SERVER, with a fixed timezone: client-side, served HTML
  * (container timezone) and hydration (browser timezone) would differ.
  */
-function instanteLegivel(iso: string | null, tag: string): string | null {
+function formatInstant(iso: string | null, tag: string): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString(tag, {
     timeZone: "America/Sao_Paulo",
@@ -48,14 +48,14 @@ function instanteLegivel(iso: string | null, tag: string): string | null {
 
 /** The screen where the installation owner decides HOW it behaves, without SSH. */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = usuario.idioma;
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
+  const idioma = user.idioma;
 
   // The EFFECTIVE value (database row, `.env` as baseline): show what is
   // actually in effect, not what the row would say if it existed.
   const admin = createAdminClient();
-  const [comportamento, ligados, servidor, assinatura, molde] = await Promise.all([
+  const [behavior, enabledModules, servidor, subscription, aiTemplate] = await Promise.all([
     carregarComportamentoDaInstalacao(),
     modulosLigados(admin),
     detectarServidor(),
@@ -64,32 +64,32 @@ export default async function Page() {
   ]);
   // AI template for new companies (migration 9096). A failed read becomes
   // "none" on screen, with the list disabled:
-  const moldeAtual = molde ?? null;
-  const [empresasDoMolde, resumoDoMolde] = await Promise.all([
-    molde === undefined ? Promise.resolve(null) : empresasParaMolde(admin, moldeAtual),
-    moldeAtual ? resumoDoMoldeNoBanco(admin, moldeAtual) : Promise.resolve(null),
+  const currentTemplate = aiTemplate ?? null;
+  const [templateCompanies, templateSummary] = await Promise.all([
+    aiTemplate === undefined ? Promise.resolve(null) : empresasParaMolde(admin, currentTemplate),
+    currentTemplate ? resumoDoMoldeNoBanco(admin, currentTemplate) : Promise.resolve(null),
   ]);
   // Billing spec §7(h): the notice of how many disabling it releases appears only when enabled.
-  const suspensasPorCobranca = ligados.includes("cobranca") ? await contarSuspensasPorCobranca(admin) : 0;
+  const suspendedForBilling = enabledModules.includes("cobranca") ? await countSuspendedForBilling(admin) : 0;
   // A module not yet enableable in this version appears only if already enabled
   // in the database: it can be disabled, and others do not see a toggle that rejects them.
-  const escondidos = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !ligados.includes(m));
+  const hiddenModules = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !enabledModules.includes(m));
   // `telefonia: null` because this screen is for the INSTALLATION: telephony is
   // configured per organization (the saved trunk), with no installation-wide value …
-  const fontes = { modulos: ligados, settings: null, servidor, telefonia: null };
+  const sources = { modulos: enabledModules, settings: null, servidor, telefonia: null };
 
   // Modules NOT enabled with a toggle here (table modules, ADR-0002) appear with
   // their installation path, derived from the catalog rather than a hard-coded list.
-  const modulosDeOutraTela = RECURSOS_OPCIONAIS.filter(
+  const modulesOnOtherScreen = RECURSOS_OPCIONAIS.filter(
     (r) =>
       r.nivel === "instalacao" &&
       r.modulo &&
       !(MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(r.modulo),
   );
-  const outrasChaves = RECURSOS_OPCIONAIS.filter(
+  const otherKeys = RECURSOS_OPCIONAIS.filter(
     (r) => r.nivel === "instalacao" && !r.modulo && r.href !== "/admin/sistema",
   );
-  const doServidor = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "servidor");
+  const serverResources = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "servidor");
 
   return (
     <div className="space-y-8">
@@ -107,17 +107,17 @@ export default async function Page() {
         <h2 id="bloco-modulos" className="text-lg font-semibold">
           {traduzir("Modules", idioma)}
         </h2>
-        <FormularioDeModulos ligados={ligados} escondidos={escondidos} suspensasPorCobranca={suspensasPorCobranca} />
-        {modulosDeOutraTela.length > 0 && (
+        <FormularioDeModulos ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
+        {modulesOnOtherScreen.length > 0 && (
           <ul className="space-y-3">
-            {modulosDeOutraTela.map((r) => {
-              const estado = estadoDoRecurso(r, fontes);
+            {modulesOnOtherScreen.map((r) => {
+              const resourceState = estadoDoRecurso(r, sources);
               return (
                 <LinhaDoRecurso
                   key={r.id}
                   recurso={r}
-                  estado={estado}
-                  rotuloDoEstado={traduzir(ROTULO_DO_ESTADO[estado], idioma)}
+                  estado={resourceState}
+                  rotuloDoEstado={traduzir(ROTULO_DO_ESTADO[resourceState], idioma)}
                   ajustar={r.href}
                   idioma={idioma}
                 />
@@ -132,18 +132,18 @@ export default async function Page() {
           {traduzir("Behavior", idioma)}
         </h2>
         <FormularioDeComportamento
-          inicial={comportamento}
+          inicial={behavior}
           assinatura={
-            assinatura && {
-              assinadas: assinatura.assinadas,
-              ultimaAssinada: instanteLegivel(assinatura.ultimaAssinadaEm, tagDeIdioma(idioma)),
-              ultimaSemAssinatura: instanteLegivel(assinatura.ultimaSemAssinaturaEm, tagDeIdioma(idioma)),
+            subscription && {
+              assinadas: subscription.assinadas,
+              ultimaAssinada: formatInstant(subscription.ultimaAssinadaEm, tagDeIdioma(idioma)),
+              ultimaSemAssinatura: formatInstant(subscription.ultimaSemAssinaturaEm, tagDeIdioma(idioma)),
             }
           }
         />
-        <FormularioDoMoldeDeIa inicial={moldeAtual} empresas={empresasDoMolde} resumoInicial={resumoDoMolde} />
+        <FormularioDoMoldeDeIa inicial={currentTemplate} empresas={templateCompanies} resumoInicial={templateSummary} />
         <ul className="space-y-3">
-          {outrasChaves.map((r) => (
+          {otherKeys.map((r) => (
             <LinhaDoRecurso
               key={r.id}
               recurso={r}
@@ -169,14 +169,14 @@ export default async function Page() {
           </p>
         </div>
         <ul className="space-y-3">
-          {doServidor.map((r) => {
-            const estado = estadoDoRecurso(r, fontes);
+          {serverResources.map((r) => {
+            const resourceState = estadoDoRecurso(r, sources);
             return (
               <LinhaDoRecurso
                 key={r.id}
                 recurso={r}
-                estado={estado}
-                rotuloDoEstado={traduzir(ROTULO_NO_SERVIDOR[estado], idioma)}
+                estado={resourceState}
+                rotuloDoEstado={traduzir(SERVER_LABEL[resourceState], idioma)}
                 ajustar={r.href}
                 idioma={idioma}
               />
@@ -188,14 +188,14 @@ export default async function Page() {
   );
 }
 
-const SUSPENSA_POR_COBRANCA: TipoDeSuspensao = "cobranca";
+const SUSPENDED_FOR_BILLING: TipoDeSuspensao = "cobranca";
 
 /** Number of companies suspended for nonpayment. `null` = read failed; the screen does not claim a number it did not read. */
-async function contarSuspensasPorCobranca(db: SupabaseClient): Promise<number | null> {
+async function countSuspendedForBilling(db: SupabaseClient): Promise<number | null> {
   const { count, error } = await db
     .from("organizations")
     .select("id", { count: "exact", head: true })
     .eq("status", "suspended")
-    .eq("suspended_kind", SUSPENSA_POR_COBRANCA);
+    .eq("suspended_kind", SUSPENDED_FOR_BILLING);
   return error ? null : (count ?? 0);
 }
