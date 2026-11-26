@@ -27,28 +27,28 @@ const TRAVA_MS = 5 * 60_000;
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
-  "const agora",
+  "const now",
   "const recuperacoes",
-  "const passo",
-  "expr await passo(...)",
-  "expr await passo(...)",
-  "let operantes",
-  "expr await passo(...)",
-  "for (organizationId of operantes)",
-  "const prazo",
+  "const step",
+  "expr await step(...)",
+  "expr await step(...)",
+  "let operating",
+  "expr await step(...)",
+  "for (organizationId of operating)",
+  "const deadline",
   "const {data, error}",
   "if (error)",
-  "const linhas",
+  "const rows",
   "let rodadas",
   "let puladas",
   "let falhas",
   "const status",
-  "for (l of linhas)",
+  "for (l of rows)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   channel_session_id: string;
@@ -57,9 +57,9 @@ interface Linha {
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
-function travada(cursor: Record<string, unknown> | null, agora: number): boolean {
-  const ate = cursor?.trava_ate;
-  return typeof ate === "string" && Date.parse(ate) > agora;
+function isLocked(cursor: Record<string, unknown> | null, now: number): boolean {
+  const until = cursor?.trava_ate;
+  return typeof until === "string" && Date.parse(until) > now;
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -74,40 +74,40 @@ async function handle(req: NextRequest): Promise<Response> {
   if (await recursoOcioso("historico")) return ok({ pulado: "recurso_ocioso" }, { requestId });
   // The gate signal also covers what the steps below do (number drops
   // and open notices): leaving here without looking at them would silence recovery.
-  const agora = new Date();
+  const now = new Date();
 
   // Before the runs (Spec 32): opens the import for each number drop, checks
   // each waiting number live and closes the notices for a customer that already …
   const recuperacoes = { criadas: 0, promovidas: 0, canceladas: 0, avisosFechados: 0 };
-  const passo = async (nome: string, executa: () => Promise<void>) => {
+  const step = async (name: string, run: () => Promise<void>) => {
     try {
-      await executa();
+      await run();
     } catch (err) {
-      logger.warn(`[historico-import] ${nome} falhou`, {
+      logger.warn(`[historico-import] ${name} falhou`, {
         detail: err instanceof Error ? err.message : "erro",
         requestId,
       });
     }
   };
-  await passo("open recoveries from the drops", async () => {
-    recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, agora)).criadas;
+  await step("open recoveries from the drops", async () => {
+    recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, now)).criadas;
   });
-  await passo("prepare pending recoveries", async () => {
-    const r = await prepararRecuperacoesAguardando(admin, agora);
+  await step("prepare pending recoveries", async () => {
+    const r = await prepararRecuperacoesAguardando(admin, now);
     recuperacoes.promovidas = r.promovidas;
     recuperacoes.canceladas = r.canceladas;
   });
-  let operantes: string[] = [];
-  await passo("list operating organizations", async () => {
-    operantes = await organizacoesOperantes(admin);
+  let operating: string[] = [];
+  await step("list operating organizations", async () => {
+    operating = await organizacoesOperantes(admin);
   });
-  for (const organizationId of operantes) {
-    await passo("fechar avisos de cliente respondido", async () => {
+  for (const organizationId of operating) {
+    await step("fechar avisos de cliente respondido", async () => {
       recuperacoes.avisosFechados += await fecharAvisosDeClienteRespondido(admin, organizationId);
     });
   }
 
-  const prazo = Date.now() + PRAZO_DA_CHAMADA_MS;
+  const deadline = Date.now() + PRAZO_DA_CHAMADA_MS;
   const { data, error } = await admin
     .from("importacoes_de_historico")
     .select("id, organization_id, channel_session_id, cursor, updated_at, organizations:organization_id!inner(status)")
@@ -120,39 +120,39 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const linhas = ((data ?? []) as Linha[]).filter((l) => ehOperante(statusDaOrgEmbutida(l.organizations)));
+  const rows = ((data ?? []) as Row[]).filter((l) => ehOperante(statusDaOrgEmbutida(l.organizations)));
   let rodadas = 0;
   let puladas = 0;
   let falhas = 0;
   const status: Record<string, number> = {};
 
-  for (const l of linhas) {
+  for (const l of rows) {
     // With no time left for a channel call, the run wouldn't advance: it doesn't even lock.
-    if (prazo - Date.now() < MARGEM_PARA_CHAMADA_MS) break;
-    if (travada(l.cursor, Date.now())) {
+    if (deadline - Date.now() < MARGEM_PARA_CHAMADA_MS) break;
+    if (isLocked(l.cursor, Date.now())) {
       puladas++;
       continue;
     }
-    const agora = new Date();
-    const { data: travou, error: erroDaTrava } = await admin
+    const now = new Date();
+    const { data: locked, error: lockError } = await admin
       .from("importacoes_de_historico")
       .update({
-        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(agora.getTime() + TRAVA_MS).toISOString() },
-        updated_at: agora.toISOString(),
+        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(now.getTime() + TRAVA_MS).toISOString() },
+        updated_at: now.toISOString(),
       } as never)
       .eq("id", l.id)
       .eq("organization_id", l.organization_id)
       .eq("status", "rodando")
       .eq("updated_at", l.updated_at)
       .select("id");
-    if (erroDaTrava || (travou ?? []).length === 0) {
+    if (lockError || (locked ?? []).length === 0) {
       puladas++;
       continue;
     }
 
     rodadas++;
     try {
-      const r = await rodarUmaRodada(admin, l.id, TETO_PADRAO, { prazo });
+      const r = await rodarUmaRodada(admin, l.id, TETO_PADRAO, { prazo: deadline });
       status[r.status] = (status[r.status] ?? 0) + 1;
       if (r.status === "concluida" || r.status === "erro") {
         void audit({
@@ -177,7 +177,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok({ encontradas: linhas.length, rodadas, puladas, falhas, status, recuperacoes }, { requestId });
+  return ok({ encontradas: rows.length, rodadas, puladas, falhas, status, recuperacoes }, { requestId });
 }
 
 export const GET = handle;
