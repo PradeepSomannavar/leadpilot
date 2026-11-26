@@ -109,7 +109,7 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
 });
 
-describe.each(["desligado", "erro"] as const)("módulo login_codex %s", (state) => {
+describe.each(["desligado", "erro"] as const)("login_codex module %s", (state) => {
   beforeEach(() => {
     database.modulo = state;
   });

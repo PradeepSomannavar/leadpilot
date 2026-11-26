@@ -148,7 +148,7 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
   let deletedRow: { plano_id: string } | null = null;
   if (row) {
     // Build the DELETE only after reading the provider, so a rejection leaves no pending request.
-    let target: { provedor: ProvedorDeCobranca; clienteId: string } | null = null; // null = linha sem provedor
+    let target: { provedor: ProvedorDeCobranca; clienteId: string } | null = null; // null = row without a provider
     if (row.provedor && row.provedor_cliente_id) {
       let activeSubscriptions: number;
       try {
