@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/cobranca/assinatura/sincronizar — "Já paguei" e a volta do
- * checkout (`?voltou=1`), spec §7b.4 e §7d.5.
+ * POST /api/v1/cobranca/assinatura/sincronizar — "I already paid" and the checkout
+ * return (`?voltou=1`), spec §7b.4 and §7d.5.
  */
 import { randomUUID } from "node:crypto";
 
@@ -25,29 +25,29 @@ export async function POST() {
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const orgId = authz.org.orgId;
 
-  const taxa = await checkRateLimit(`cobranca-sincronizar:${orgId}`, 1, 30);
-  if (!taxa.allowed) {
+  const rate = await checkRateLimit(`cobranca-sincronizar:${orgId}`, 1, 30);
+  if (!rate.allowed) {
     return fail("rate_limited", "Wait a few seconds to check again.", 429, { requestId, headers: { "Retry-After": "30" } });
   }
   const r = await sincronizar(admin, orgId);
   if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
-    // Chave inválida ou leitura inválida é do dono do sistema: esperar não resolve.
+    // An invalid key or invalid read belongs to the system owner: waiting does not solve it.
     return fail("provedor_recusou", "The payment provider refused the check. Talk to whoever administers the system.", 502, { requestId });
   }
   if (r.tipo === "falhou") {
     return fail("provedor_indisponivel", "We can't reach the payment provider right now. Try again in a few minutes.", 503, { requestId });
   }
-  const [linha, org] = await Promise.all([
+  const [subscriptionRow, org] = await Promise.all([
     admin.from("cobranca_assinaturas").select("estado, assinaturas_vivas").eq("organization_id", orgId).maybeSingle(),
     admin.from("organizations").select("status").eq("id", orgId).maybeSingle(),
   ]);
-  if (linha.error || org.error) return fail("internal_error", "Couldn't read the status.", 500, { requestId });
-  const lida = linha.data as { estado: string; assinaturas_vivas: number } | null;
+  if (subscriptionRow.error || org.error) return fail("internal_error", "Couldn't read the status.", 500, { requestId });
+  const subscription = subscriptionRow.data as { estado: string; assinaturas_vivas: number } | null;
   return ok(
     {
-      estado: lida?.estado ?? null,
-      assinaturas_vivas: lida?.assinaturas_vivas ?? 0,
+      estado: subscription?.estado ?? null,
+      assinaturas_vivas: subscription?.assinaturas_vivas ?? 0,
       org_operante: ehOperante((org.data as { status?: string } | null)?.status),
     },
     { requestId },

@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/cobranca/assinatura/gerenciar — o portal do provedor, onde a
- * empresa troca o cartão e vê as faturas (spec §13).
+ * POST /api/v1/cobranca/assinatura/gerenciar — the provider portal, where the
+ * company changes its card and views invoices (spec §13).
  */
 import { randomUUID } from "node:crypto";
 
@@ -31,15 +31,15 @@ export async function POST() {
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
   if (error) return fail("internal_error", "We couldn't read the subscription.", 500, { requestId });
-  const linha = data as { provedor: ProvedorDeCobranca | null; provedor_cliente_id: string | null } | null;
-  const semPortal = () => fail("sem_portal", "Your company doesn't have a subscription with the payment provider yet.", 409, { requestId });
-  if (!linha?.provedor || !linha.provedor_cliente_id) return semPortal();
+  const row = data as { provedor: ProvedorDeCobranca | null; provedor_cliente_id: string | null } | null;
+  const withoutPortal = () => fail("sem_portal", "Your company doesn't have a subscription with the payment provider yet.", 409, { requestId });
+  if (!row?.provedor || !row.provedor_cliente_id) return withoutPortal();
   if (!(await limiteDoProvedorPorOrg(authz.org.orgId))) {
     return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
   try {
-    const url = await adaptador(linha.provedor).urlDeGerenciar({ clienteRef: linha.provedor_cliente_id, urlDeVolta: urlDoPainelDaEmpresa() });
-    return url ? ok({ url }, { requestId }) : semPortal();
+    const url = await adaptador(row.provedor).urlDeGerenciar({ clienteRef: row.provedor_cliente_id, urlDeVolta: urlDoPainelDaEmpresa() });
+    return url ? ok({ url }, { requestId }) : withoutPortal();
   } catch (e) {
     const r = recusaDoProvedor(e);
     return fail(r.code, r.message, r.status, { requestId });

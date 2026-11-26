@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/cobranca/assinatura/plano — a empresa troca de plano (spec §7e):
- * o MESMO caminho do card do dono (`lib/cobranca/troca.ts`).
+ * POST /api/v1/cobranca/assinatura/plano — the company changes plans (spec §7e):
+ * the SAME path as the owner's card (`lib/cobranca/troca.ts`).
  */
 import { randomUUID } from "node:crypto";
 
@@ -18,7 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({ plano_id: z.string().uuid() });
+const bodySchema = z.strictObject({ plano_id: z.string().uuid() });
 
 export async function POST(req: NextRequest) {
   const supportDenied = await requireSupportWrite();
@@ -28,14 +28,14 @@ export async function POST(req: NextRequest) {
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return fail("validation_failed", "Choose a plan.", 400, { requestId, details: corpo.error.flatten() });
+  const parsedBody = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!parsedBody.success) return fail("validation_failed", "Choose a plan.", 400, { requestId, details: parsedBody.error.flatten() });
 
   const orgId = authz.org.orgId;
   if (!(await limiteDoProvedorPorOrg(orgId))) {
     return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
-  const r = await trocarPlanoDaOrg(admin, orgId, corpo.data.plano_id);
+  const r = await trocarPlanoDaOrg(admin, orgId, parsedBody.data.plano_id);
   if (!r.ok) return fail(r.code, r.message, r.status, { requestId, ...(r.details === undefined ? {} : { details: r.details }) });
   if (r.changed) {
     void audit({
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       resourceType: "cobranca_assinatura",
       resourceId: orgId,
       requestId,
-      metadata: { de: r.de, para: corpo.data.plano_id, quando: r.quando },
+      metadata: { de: r.de, para: parsedBody.data.plano_id, quando: r.quando },
     });
   }
   return ok(
