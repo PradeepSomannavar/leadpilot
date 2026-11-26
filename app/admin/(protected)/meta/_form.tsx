@@ -44,28 +44,28 @@ interface Props {
 }
 
 /** Minimum accepted by the action schema. Below this, Zod rejects and the screen would blame the owner. */
-const TAMANHO_MINIMO_DA_CHAVE = 16;
+const MIN_KEY_LENGTH = 16;
 
 export function FormularioDaMeta({
-  temSegredoSalvo,
-  temTokenSalvo,
-  tokenGeradoEm,
-  atualizadoEm,
-  temNoAmbiente,
+  temSegredoSalvo: hasSavedSecret,
+  temTokenSalvo: hasSavedToken,
+  tokenGeradoEm: tokenGeneratedAt,
+  atualizadoEm: updatedAt,
+  temNoAmbiente: hasEnvValue,
   leituraFalhou,
 }: Props) {
   const t = useT();
   const router = useRouter();
-  const [chave, setChave] = useState("");
+  const [appSecret, setAppSecret] = useState("");
   /**
    * The freshly generated token lives ONLY here, in this tab's memory. Reloading the page
    * loses it — by design, not a defect:
    */
-  const [tokenNovo, setTokenNovo] = useState<string | null>(null);
-  const [confirmandoTroca, setConfirmandoTroca] = useState(false);
-  const [ocupado, iniciar] = useTransition();
+  const [newToken, setNewToken] = useState<string | null>(null);
+  const [confirmingRotation, setConfirmingRotation] = useState(false);
+  const [busy, startTransition] = useTransition();
 
-  const podeSalvar = chave.trim().length >= TAMANHO_MINIMO_DA_CHAVE;
+  const canSave = appSecret.trim().length >= MIN_KEY_LENGTH;
 
   function motivoDaRecusa(r: Extract<UpdateMetaAppResult, { ok: false }>): string {
     if (ehRecusaDeEscrita(r.error)) return t(MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]);
@@ -85,33 +85,33 @@ export function FormularioDaMeta({
     }
   }
 
-  function aoGravar(r: UpdateMetaAppResult, sucesso: string) {
+  function afterWrite(r: UpdateMetaAppResult, successMessage: string) {
     if (!r.ok) {
       toast.error(motivoDaRecusa(r));
       return;
     }
-    if (r.verifyToken) setTokenNovo(r.verifyToken);
-    toast.success(sucesso);
+    if (r.verifyToken) setNewToken(r.verifyToken);
+    toast.success(successMessage);
     router.refresh();
   }
 
-  function salvar() {
-    iniciar(async () => {
-      const r = await updateMetaApp({ app_secret: chave.trim() });
-      if (r.ok) setChave("");
-      aoGravar(r, t("Secret key saved."));
+  function save() {
+    startTransition(async () => {
+      const r = await updateMetaApp({ app_secret: appSecret.trim() });
+      if (r.ok) setAppSecret("");
+      afterWrite(r, t("Secret key saved."));
     });
   }
 
-  function gerarToken() {
-    setConfirmandoTroca(false);
-    iniciar(async () => {
-      aoGravar(await rotacionarVerifyTokenDaMeta(), t("Verification token generated."));
+  function generateToken() {
+    setConfirmingRotation(false);
+    startTransition(async () => {
+      afterWrite(await rotacionarVerifyTokenDaMeta(), t("Verification token generated."));
     });
   }
 
-  async function copiar(valor: string) {
-    if (await copyToClipboard(valor)) toast.success(t("Copied."));
+  async function copy(value: string) {
+    if (await copyToClipboard(value)) toast.success(t("Copied."));
     else toast.error(t("Couldn't copy. Select the text and copy it manually."));
   }
 
@@ -141,18 +141,18 @@ export function FormularioDaMeta({
             data-testid="meta-app-secret"
             type="password"
             autoComplete="off"
-            value={chave}
-            onChange={(e) => setChave(e.target.value)}
-            placeholder={temSegredoSalvo ? t("••••••••  (already registered)") : t("32 letters and numbers")}
+            value={appSecret}
+            onChange={(e) => setAppSecret(e.target.value)}
+            placeholder={hasSavedSecret ? t("••••••••  (already registered)") : t("32 letters and numbers")}
           />
           <p className="text-xs text-muted-foreground">
-            {temSegredoSalvo
+            {hasSavedSecret
               ? t("A key is already registered. Leave it blank to keep it, or enter a new one to replace it.")
               : t("It's in the Meta dashboard, under App Settings › Basic. It's stored encrypted and never appears on this screen again.")}
           </p>
         </div>
 
-        {temNoAmbiente ? (
+        {hasEnvValue ? (
           <p
             data-testid="meta-tem-no-ambiente"
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
@@ -163,12 +163,12 @@ export function FormularioDaMeta({
 
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {atualizadoEm
-              ? `${t("Last changed on")} ${atualizadoEm}.`
+            {updatedAt
+              ? `${t("Last changed on")} ${updatedAt}.`
               : t("Never configured here.")}
           </span>
-          <Button data-testid="meta-salvar" disabled={!podeSalvar || ocupado} onClick={salvar}>
-            {ocupado ? t("Saving…") : t("Save")}
+          <Button data-testid="meta-salvar" disabled={!canSave || busy} onClick={save}>
+            {busy ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </Card>
@@ -177,15 +177,15 @@ export function FormularioDaMeta({
         <div className="flex flex-col gap-1">
           <h2 className="font-medium">{t("Verification token")}</h2>
           <p className="text-sm text-muted-foreground" data-testid="meta-token-estado">
-            {temTokenSalvo && tokenGeradoEm
-              ? `${t("Generated on")} ${tokenGeradoEm}.`
-              : temTokenSalvo
+            {hasSavedToken && tokenGeneratedAt
+              ? `${t("Generated on")} ${tokenGeneratedAt}.`
+              : hasSavedToken
                 ? t("A token has already been generated.")
                 : t("It doesn't exist yet. It's created by the system the first time you save the secret key — nobody needs to make anything up.")}
           </p>
         </div>
 
-        {tokenNovo ? (
+        {newToken ? (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="meta-token-gerado">{t("Your verification token")}</Label>
             <div className="flex items-center gap-2">
@@ -193,14 +193,14 @@ export function FormularioDaMeta({
                 id="meta-token-gerado"
                 data-testid="meta-token-gerado"
                 readOnly
-                value={tokenNovo}
+                value={newToken}
                 className="font-mono text-xs"
                 onFocus={(e) => e.currentTarget.select()}
               />
               <Button
                 variant="outline"
                 data-testid="meta-copiar-token"
-                onClick={() => void copiar(tokenNovo)}
+                onClick={() => void copy(newToken)}
               >
                 {t("Copy")}
               </Button>
@@ -215,9 +215,9 @@ export function FormularioDaMeta({
         <p className="text-xs text-muted-foreground">
           {t("In the Meta dashboard, under WhatsApp › Configuration › Webhook, this token goes in the “Verify token” field. The other field, “Callback URL”, belongs to each number: it appears in Connections › Official API (Meta), after the number is connected. Open Connections in another tab, so you don't lose the token on this page.")}{" "}
           {/*
-            Outra aba de propósito: o token recém-gerado vive só nesta página, e
-            a URL de callback só em Conexões. Na mesma aba a pessoa perde o token
-            no caminho — e copiar a URL depois sobrescreve a área de transferência.
+            Another tab on purpose: the freshly generated token lives only on this page, and
+            the callback URL only in Connections. In the same tab the person loses the token
+            along the way — and copying the URL afterwards overwrites the clipboard.
           */}
           <Link
             href="/app/connections?aba=oficial"
@@ -230,23 +230,23 @@ export function FormularioDaMeta({
           </Link>
         </p>
 
-        {temSegredoSalvo ? (
+        {hasSavedSecret ? (
           <div className="flex justify-end">
             <Button
               variant="outline"
               data-testid="meta-gerar-token"
-              disabled={ocupado}
+              disabled={busy}
               // Without a saved token there is nothing to invalidate: generate directly.
               // With one, rotation invalidates the value pasted into Meta and asks for confirmation.
-              onClick={() => (temTokenSalvo ? setConfirmandoTroca(true) : gerarToken())}
+              onClick={() => (hasSavedToken ? setConfirmingRotation(true) : generateToken())}
             >
-              {temTokenSalvo ? t("Generate new token") : t("Generate token")}
+              {hasSavedToken ? t("Generate new token") : t("Generate token")}
             </Button>
           </div>
         ) : null}
       </Card>
 
-      <AlertDialog open={confirmandoTroca} onOpenChange={setConfirmandoTroca}>
+      <AlertDialog open={confirmingRotation} onOpenChange={setConfirmingRotation}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Generate a new verification token?")}</AlertDialogTitle>
@@ -256,7 +256,7 @@ export function FormularioDaMeta({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-            <AlertDialogAction data-testid="meta-confirmar-novo-token" onClick={gerarToken}>
+            <AlertDialogAction data-testid="meta-confirmar-novo-token" onClick={generateToken}>
               {t("Generate new token")}
             </AlertDialogAction>
           </AlertDialogFooter>
