@@ -126,8 +126,8 @@ describe("updateMoldeDeIa", () => {
   });
 
   it.each([
-    ["suspended company", SUSPENDED],
-    ["company that does not exist", "33333333-3333-4333-8333-333333333333"],
+    ["empresa suspensa", SUSPENDED],
+    ["empresa que não existe", "33333333-3333-4333-8333-333333333333"],
   ])("rejects %s as template, without saving or auditing", async (_case, id) => {
     expect(await updateMoldeDeIa({ molde_de_ia_org_id: id })).toEqual({ ok: false, error: "molde_invalido" });
     expect(deps.upsert).not.toHaveBeenCalled();
