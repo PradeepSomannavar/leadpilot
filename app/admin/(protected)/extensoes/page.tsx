@@ -13,13 +13,13 @@ export const dynamic = "force-dynamic";
 
 /** EXTENSIONS, AS SEEN BY THE SERVER OWNER. */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(usuario.locale);
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
+  const idioma = normalizarIdioma(user.locale);
   const t = (s: string) => traduzir(s, idioma);
 
   const db = createAdminClient();
-  const [catalogos, instalacoes, vinculos] = await Promise.all([
+  const [catalogs, installations, links] = await Promise.all([
     db.from("extension_catalogs").select("id,origin,revision,digest,admitted_at").order("admitted_at", { ascending: false }),
     // Removal here is a soft delete: the row remains with `removed_at` set.
     db
@@ -30,15 +30,15 @@ export default async function Page() {
     db.from("organization_extensions").select("installation_id,enabled"),
   ]);
 
-  const porInstalacao = new Map<string, { ligadas: number; total: number }>();
-  for (const v of vinculos.data ?? []) {
-    const atual = porInstalacao.get(v.installation_id) ?? { ligadas: 0, total: 0 };
-    atual.total += 1;
-    if (v.enabled) atual.ligadas += 1;
-    porInstalacao.set(v.installation_id, atual);
+  const byInstallation = new Map<string, { ligadas: number; total: number }>();
+  for (const v of links.data ?? []) {
+    const current = byInstallation.get(v.installation_id) ?? { ligadas: 0, total: 0 };
+    current.total += 1;
+    if (v.enabled) current.ligadas += 1;
+    byInstallation.set(v.installation_id, current);
   }
 
-  const dataLegivel = (iso: string) =>
+  const readableDate = (iso: string) =>
     new Date(iso).toLocaleDateString(tagDeIdioma(idioma), {
       day: "2-digit",
       month: "short",
@@ -62,20 +62,20 @@ export default async function Page() {
           {t("The catalog allowed on this server. It's the source the installer accepts.")}
         </p>
         <div className="mt-3 space-y-3">
-          {(catalogos.data ?? []).length === 0 ? (
+          {(catalogs.data ?? []).length === 0 ? (
             <p data-testid="extensoes-sem-catalogo" className="text-sm text-text-muted">
               {t(
                 "No catalog allowed yet — until there is one, there's no extension to install.",
               )}
             </p>
           ) : (
-            (catalogos.data ?? []).map((c) => (
+            (catalogs.data ?? []).map((c) => (
               <div key={c.id} data-testid={`catalogo-${c.id}`} className="text-sm">
                 <p className="font-medium break-all">{c.origin}</p>
                 <p className="text-xs text-text-muted">
-                  {t("Review")} {c.revision} · {t("allowed on")} {dataLegivel(c.admitted_at)} ·{" "}
-                  {/* Os 12 primeiros do digest: identifica a revisão numa conversa de suporte
-                      sem virar uma parede de 64 caracteres na tela. */}
+                  {t("Review")} {c.revision} · {t("allowed on")} {readableDate(c.admitted_at)} ·{" "}
+                  {/* The first 12 characters of the digest: identifies the revision in a support
+                      conversation without becoming a 64-character wall on the screen. */}
                   {t("fingerprint")} {c.digest.slice(0, 12)}
                 </p>
               </div>
@@ -90,13 +90,13 @@ export default async function Page() {
           {t("Each extension is installed once on the server and turned on per company.")}
         </p>
         <div className="mt-3 space-y-3">
-          {(instalacoes.data ?? []).length === 0 ? (
+          {(installations.data ?? []).length === 0 ? (
             <p data-testid="extensoes-sem-instalacao" className="text-sm text-text-muted">
               {t("No extensions installed yet.")}
             </p>
           ) : (
-            (instalacoes.data ?? []).map((e) => {
-              const uso = porInstalacao.get(e.id) ?? { ligadas: 0, total: 0 };
+            (installations.data ?? []).map((e) => {
+              const usage = byInstallation.get(e.id) ?? { ligadas: 0, total: 0 };
               return (
                 <div key={e.id} data-testid={`extensao-${e.publisher}-${e.name}`} className="text-sm">
                   <p className="font-medium">
@@ -104,15 +104,15 @@ export default async function Page() {
                     <span className="font-normal text-text-muted">v{e.version}</span>
                   </p>
                   <p className="text-xs text-text-muted">
-                    {/* A contagem separa LIGADA de apenas vinculada: uma extensão
-                        presente em dez empresas e ligada em nenhuma é um dado
-                        diferente de "ninguém instalou", e some se a tela contar só
-                        vínculos. */}
-                    {uso.total === 0
+                    {/* The count separates ON from merely linked: an extension
+                        present in ten companies and on in none is a different
+                        piece of data from "nobody installed it", and it disappears if the screen counts only
+                        links. */}
+                    {usage.total === 0
                       ? t("No company uses this extension")
-                      : `${uso.ligadas} ${t("of")} ${uso.total} ${t("company(ies) with it turned on")}`}
+                      : `${usage.ligadas} ${t("of")} ${usage.total} ${t("company(ies) with it turned on")}`}
                     {" · "}
-                    {t("installed on")} {dataLegivel(e.installed_at)}
+                    {t("installed on")} {readableDate(e.installed_at)}
                   </p>
                 </div>
               );
