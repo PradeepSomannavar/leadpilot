@@ -48,19 +48,19 @@ export async function recoverStuckCalls(
 
   if (error) throw new Error(`query_failed: ${error.message}`);
 
-  const presas = (data ?? []) as { id: string; organization_id: string }[];
-  if (presas.length === 0) return { scanned: 0, ended: 0, organizations: 0 };
+  const stuck = (data ?? []) as { id: string; organization_id: string }[];
+  if (stuck.length === 0) return { scanned: 0, ended: 0, organizations: 0 };
 
-  const porOrg = new Map<string, string[]>();
-  for (const c of presas) porOrg.set(c.organization_id, [...(porOrg.get(c.organization_id) ?? []), c.id]);
+  const byOrg = new Map<string, string[]>();
+  for (const c of stuck) byOrg.set(c.organization_id, [...(byOrg.get(c.organization_id) ?? []), c.id]);
 
-  let encerradas = 0;
-  let organizacoes = 0;
+  let endedCount = 0;
+  let orgCount = 0;
 
-  for (const [orgId, ids] of porOrg) {
+  for (const [orgId, ids] of byOrg) {
     // The status filter on the UPDATE is the atomic claim: if the call was
     // answered (or ended the normal way) between the SELECT and the UPDATE …
-    const { data: updated, error: updErr } = await admin
+    const { data: updated, error: updateError } = await admin
       .from("voice_calls")
       .update({ status: "ended", end_reason: "timeout", ended_at: now.toISOString() })
       .in("id", ids)
@@ -68,9 +68,9 @@ export async function recoverStuckCalls(
       .in("status", [...STATUS_DE_TOQUE])
       .select("id");
 
-    if (updErr) {
+    if (updateError) {
       logger.error("[recover-stuck-calls] update falhou", {
-        error: updErr.message,
+        error: updateError.message,
         organization_id: orgId,
         requestId,
       });
@@ -79,8 +79,8 @@ export async function recoverStuckCalls(
 
     const n = (updated ?? []).length;
     if (n === 0) continue;
-    encerradas += n;
-    organizacoes += 1;
+    endedCount += n;
+    orgCount += 1;
     logger.info("[recover-stuck-calls] ligações presas encerradas", {
       organization_id: orgId,
       ended: n,
@@ -88,7 +88,7 @@ export async function recoverStuckCalls(
     });
   }
 
-  return { scanned: presas.length, ended: encerradas, organizations: organizacoes };
+  return { scanned: stuck.length, ended: endedCount, organizations: orgCount };
 }
 
 /**

@@ -21,11 +21,11 @@ export const dynamic = "force-dynamic";
 
 interface Ctx { params: Promise<{ id: string }> }
 
-const corpoSchema = z.object({ confirmado: z.boolean().optional() });
-const TETO_POR_USUARIO = 20;
-const JANELA_SEGUNDOS = 60;
+const bodySchema = z.object({ confirmado: z.boolean().optional() });
+const CAP_PER_USER = 20;
+const WINDOW_SECONDS = 60;
 
-const COLUNAS =
+const COLUMNS =
   "id, organization_id, conversation_id, external_id, direction, type, status, error_code, error_message, body, media_storage_path, media_mime, media_size_bytes, reply_to_message_id, sent_via, sent_by_user_id, sent_at, metadata, updated_at";
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -40,17 +40,17 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { id } = await ctx.params;
-  const body = corpoSchema.safeParse(await req.json().catch(() => ({})));
+  const body = bodySchema.safeParse(await req.json().catch(() => ({})));
   if (!z.string().uuid().safeParse(id).success || !body.success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
-  const ceiling = await checkRateLimit(`mensagem-reenvio:${authz.user.id}`, TETO_POR_USUARIO, JANELA_SEGUNDOS);
+  const ceiling = await checkRateLimit(`mensagem-reenvio:${authz.user.id}`, CAP_PER_USER, WINDOW_SECONDS);
   if (!ceiling.allowed) {
     return fail("rate_limited", t("Too many attempts in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
-        "Retry-After": String(JANELA_SEGUNDOS),
+        "Retry-After": String(WINDOW_SECONDS),
         "X-RateLimit-Limit": String(ceiling.limit),
         "X-RateLimit-Remaining": String(Math.max(0, ceiling.limit - ceiling.count)),
       },
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const { data: readRow, error: readError } = await supabase.from("messages").select(COLUNAS)
+  const { data: readRow, error: readError } = await supabase.from("messages").select(COLUMNS)
     .eq("id", id).eq("organization_id", orgId).maybeSingle();
   if (readError) return fail("internal_error", t("Error fetching message."), 500, { requestId });
   if (!readRow) return fail("not_found", t("Message not found."), 404, { requestId });
