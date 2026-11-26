@@ -204,7 +204,7 @@ export interface PodaDb {
 class DrainInterrupted<T> extends Error {
   constructor(
     message: string,
-    readonly parcial: T,
+    readonly partial: T,
   ) {
     super(message);
     this.name = "DrenoInterrompido";
@@ -326,16 +326,16 @@ async function executarDreno<T>(
   try {
     return await task();
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message : String(err);
+    const detail = err instanceof Error ? err.message : String(err);
     // The name is added ONCE: each of the three tasks already prefixes its own message
     // (`fn_x: reason`), and the prefix here duplicated it (`fn_x: fn_x: reason`).
-    const named = detalhe.startsWith(nome) ? detalhe : `${nome}: ${detalhe}`;
+    const named = detail.startsWith(nome) ? detail : `${nome}: ${detail}`;
     // Same cap as the old total-failure path (300 characters): a database failure
     // fits in a warning, and a provider message can be huge.
     falhas.push(named.slice(0, 300));
     // Partial results from batches that ALREADY succeeded go into the report (suggestion 1 from
     // #2645):
-    if (err instanceof DrainInterrupted) return err.parcial as T;
+    if (err instanceof DrainInterrupted) return err.partial as T;
     return onFailure;
   }
 }
@@ -449,47 +449,47 @@ export async function podarHistorico(
   // Failures from this run, one per drain (see `executarDreno`): the run
   // continues, and each is reported by NAME.
   const falhas: string[] = [];
-  const zerado = { apagadas: 0, lotes: 0, temResto: false };
+  const zeroed = { apagadas: 0, lotes: 0, temResto: false };
 
-  const jobs = await executarDreno(falhas, "fn_podar_fila_de_jobs", () => drenar(db, "fn_podar_fila_de_jobs", queue.dias), zerado);
-  const rows = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditoria.dias), zerado);
-  const events = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", espelho.dias), zerado);
+  const jobs = await executarDreno(falhas, "fn_podar_fila_de_jobs", () => drenar(db, "fn_podar_fila_de_jobs", queue.dias), zeroed);
+  const rows = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditoria.dias), zeroed);
+  const events = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", espelho.dias), zeroed);
   // Fourth purge: already-consumed OAuth nonces. `state` lasts ten minutes,
   // so one day is a generous margin — without this line, the table …
-  const nonces = await executarDreno(falhas, "fn_expurgar_nonces_de_oauth", () => drenar(db, "fn_expurgar_nonces_de_oauth", 1), zerado);
+  const nonces = await executarDreno(falhas, "fn_expurgar_nonces_de_oauth", () => drenar(db, "fn_expurgar_nonces_de_oauth", 1), zeroed);
   // Fifth purge: the team's AI conversation about a case (migration 0281).
   // The 90-day floor lives in the function BODY;
-  const conversations = await executarDreno(falhas, "fn_expurgar_conversa_do_caso_vencida", () => drenar(db, "fn_expurgar_conversa_do_caso_vencida", caseConversation.dias), zerado);
+  const conversations = await executarDreno(falhas, "fn_expurgar_conversa_do_caso_vencida", () => drenar(db, "fn_expurgar_conversa_do_caso_vencida", caseConversation.dias), zeroed);
   // Sixth purge: the record of handing customer service to a person (0291).
-  const handoffs = await executarDreno(falhas, "fn_expurgar_passagens_vencidas", () => drenar(db, "fn_expurgar_passagens_vencidas", handoff.dias), zerado);
+  const handoffs = await executarDreno(falhas, "fn_expurgar_passagens_vencidas", () => drenar(db, "fn_expurgar_passagens_vencidas", handoff.dias), zeroed);
   // Seventh purge: the delivery record for a case alert in the team's WhatsApp
   // (0292). The 30-day floor lives in the function BODY, as above.
-  const caseAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_caso_vencidos", () => drenar(db, "fn_expurgar_avisos_de_caso_vencidos", caseAlert.dias), zerado);
+  const caseAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_caso_vencidos", () => drenar(db, "fn_expurgar_avisos_de_caso_vencidos", caseAlert.dias), zeroed);
   // The appointment alert (0753) raises the same weeks-long question about the
   // same channel, so it uses the SAME knob and floor as the case alert …
-  const appointmentAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_agendamento_vencidos", () => drenar(db, "fn_expurgar_avisos_de_agendamento_vencidos", caseAlert.dias), zerado);
+  const appointmentAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_agendamento_vencidos", () => drenar(db, "fn_expurgar_avisos_de_agendamento_vencidos", caseAlert.dias), zeroed);
   // Eighth purge: the expired native prospecting candidate (migration 0408,
   // issue #1313).
-  const prospectingDrained = await executarDreno(falhas, "fn_expurgar_prospeccao_vencida", () => drenar(db, "fn_expurgar_prospeccao_vencida", prospecting.dias), zerado);
+  const prospectingDrained = await executarDreno(falhas, "fn_expurgar_prospeccao_vencida", () => drenar(db, "fn_expurgar_prospeccao_vencida", prospecting.dias), zeroed);
   // Ninth purge: Jev observations (0421). Default 90 / floor 30, the agreement window
   // shown on the card — the floor lives in the function BODY.
-  const observationsDrained = await executarDreno(falhas, "fn_expurgar_observacoes_do_jev", () => drenar(db, "fn_expurgar_observacoes_do_jev", jevObservations.dias), zerado);
+  const observationsDrained = await executarDreno(falhas, "fn_expurgar_observacoes_do_jev", () => drenar(db, "fn_expurgar_observacoes_do_jev", jevObservations.dias), zeroed);
   // Tenth purge: the integration-suggested draft that has EXPIRED (migration 0419,
   // issue #1686).
-  const draftsDrained = await executarDreno(falhas, "conversation_drafts", () => drainDrafts(db, draft.dias), zerado);
+  const draftsDrained = await executarDreno(falhas, "conversation_drafts", () => drainDrafts(db, draft.dias), zeroed);
   // Eleventh purge: the golden-set candidate (0428, issue #1695).
-  const candidatesDrained = await executarDreno(falhas, "fn_expurgar_candidatos_do_golden", () => drenar(db, "fn_expurgar_candidatos_do_golden", goldenCandidates.dias), zerado);
+  const candidatesDrained = await executarDreno(falhas, "fn_expurgar_candidatos_do_golden", () => drenar(db, "fn_expurgar_candidatos_do_golden", goldenCandidates.dias), zeroed);
   // Twelfth purge (migration 0557, issue #1534): MEDIA retention, which the
   // UI promised but nothing actually enforced.
   const mediaDrained = await executarDreno(falhas, "fn_enfileirar_midia_vencida", () => drainMedia(db), { enfileirada: 0, expurgada: 0, lotes: 0, temResto: false });
   // Thirteenth through sixteenth purges: the append-only AI tables (0587).
-  const telemetryDrained = await executarDreno(falhas, "fn_expurgar_telemetria_de_ia_vencida", () => drenar(db, "fn_expurgar_telemetria_de_ia_vencida", telemetriaDeIa.dias), zerado);
+  const telemetryDrained = await executarDreno(falhas, "fn_expurgar_telemetria_de_ia_vencida", () => drenar(db, "fn_expurgar_telemetria_de_ia_vencida", telemetriaDeIa.dias), zeroed);
   // Turn trace (migration 9021, issue #3201): the table migration 0721 began
   // populating once per agent execution, but no purge handled it. …
-  const tracosDrenados = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zerado);
-  const pacingDrained = await executarDreno(falhas, "fn_expurgar_ritmo_de_envio_vencido", () => drenar(db, "fn_expurgar_ritmo_de_envio_vencido", sendPacing.dias), zerado);
-  const copiasDrenadas = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", sentCopies.dias), zerado);
-  const checkpointsDrenados = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zerado);
+  const tracosDrenados = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zeroed);
+  const pacingDrained = await executarDreno(falhas, "fn_expurgar_ritmo_de_envio_vencido", () => drenar(db, "fn_expurgar_ritmo_de_envio_vencido", sendPacing.dias), zeroed);
+  const copiasDrenadas = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", sentCopies.dias), zeroed);
+  const checkpointsDrenados = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zeroed);
 
   return {
     jobs_apagados: jobs.apagadas,
