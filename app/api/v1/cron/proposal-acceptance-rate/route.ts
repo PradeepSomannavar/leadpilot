@@ -10,14 +10,14 @@ import { capacidadesLigadas } from "@/lib/organizacao/capacidades";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-const PISO_DE_ACEITE = 0.3;
-const MINIMO_DE_DECISOES = 5; // below that, 30% of 1 proposal means nothing
+const ACCEPTANCE_FLOOR = 0.3;
+const MIN_DECISIONS = 5; // below that, 30% of 1 proposal means nothing
 
-export function calcularTaxaDeAceite(propostas: readonly { status: string }[]): number | null {
-  const decididas = propostas.filter((p) => p.status === "aceita" || p.status === "recusada");
-  if (decididas.length < MINIMO_DE_DECISOES) return null;
-  const aceitas = decididas.filter((p) => p.status === "aceita").length;
-  return aceitas / decididas.length;
+export function calcularTaxaDeAceite(proposals: readonly { status: string }[]): number | null {
+  const decided = proposals.filter((p) => p.status === "aceita" || p.status === "recusada");
+  if (decided.length < MIN_DECISIONS) return null;
+  const accepted = decided.filter((p) => p.status === "aceita").length;
+  return accepted / decided.length;
 }
 
 export interface TaxaDeAceiteResult { organizacoes_avisadas: number }
@@ -25,54 +25,54 @@ export interface TaxaDeAceiteResult { organizacoes_avisadas: number }
 /** Only the organizations that turned Proposals on enter the feedback-loop run. */
 export function organizacoesComPropostas(
   orgs: { id: string; settings: unknown }[],
-  modulos: readonly ModuloOpcional[],
+  modules: readonly ModuloOpcional[],
 ): string[] {
-  return orgs.filter((o) => capacidadesLigadas(o.settings, modulos).includes("propostas")).map((o) => o.id);
+  return orgs.filter((o) => capacidadesLigadas(o.settings, modules).includes("propostas")).map((o) => o.id);
 }
 
-async function rodar(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<TaxaDeAceiteResult> {
-  const trintaDiasAtras = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: orgs, error: orgsErr } = await admin.from("organizations").select("id, settings");
-  if (orgsErr) throw new Error(`query_orgs_failed: ${orgsErr.message}`);
+async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<TaxaDeAceiteResult> {
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: orgs, error: orgsError } = await admin.from("organizations").select("id, settings");
+  if (orgsError) throw new Error(`query_orgs_failed: ${orgsError.message}`);
 
-  let avisadas = 0;
+  let notified = 0;
   for (const orgId of organizacoesComPropostas(orgs ?? [], await modulosLigados(admin))) {
     const org = { id: orgId };
-    const { data: propostas, error: propErr } = await admin
+    const { data: proposals, error: proposalsError } = await admin
       .from("crm_proposals")
       .select("status")
       .eq("organization_id", org.id)
-      .gte("sent_at", trintaDiasAtras)
+      .gte("sent_at", thirtyDaysAgo)
       .not("sent_at", "is", null);
-    if (propErr) {
-      logger.error("[proposal-acceptance-rate] query falhou", { error: propErr.message, organization_id: org.id, requestId });
+    if (proposalsError) {
+      logger.error("[proposal-acceptance-rate] query falhou", { error: proposalsError.message, organization_id: org.id, requestId });
       continue;
     }
 
-    const taxa = calcularTaxaDeAceite(propostas ?? []);
-    if (taxa === null || taxa >= PISO_DE_ACEITE) continue;
+    const rate = calcularTaxaDeAceite(proposals ?? []);
+    if (rate === null || rate >= ACCEPTANCE_FLOOR) continue;
 
-    const { data: existente } = await admin
+    const { data: existing } = await admin
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", org.id)
       .eq("kind", "proposal_acceptance_rate_drop")
       .eq("status", "open")
       .maybeSingle();
-    if (!existente) {
-      const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
+    if (!existing) {
+      const { error: inboxError } = await admin.from("agent_inbox_items").insert({
         organization_id: org.id, kind: "proposal_acceptance_rate_drop", severity: "warn",
         title: "The proposal acceptance rate dropped",
-        body: `${Math.round(taxa * 100)}% of the proposals decided in the last 30 days were accepted — below the floor of ${Math.round(PISO_DE_ACEITE * 100)}%.`,
+        body: `${Math.round(rate * 100)}% of the proposals decided in the last 30 days were accepted — below the floor of ${Math.round(ACCEPTANCE_FLOOR * 100)}%.`,
       });
-      if (inboxErr) {
-        logger.error("[proposal-acceptance-rate] aviso na Central falhou", { error: inboxErr.message, organization_id: org.id, requestId });
+      if (inboxError) {
+        logger.error("[proposal-acceptance-rate] aviso na Central falhou", { error: inboxError.message, organization_id: org.id, requestId });
         continue;
       }
-      avisadas++;
+      notified++;
     }
   }
-  return { organizacoes_avisadas: avisadas };
+  return { organizacoes_avisadas: notified };
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -83,7 +83,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   let result: TaxaDeAceiteResult;
   try {
-    result = await rodar(createAdminClient(), requestId);
+    result = await run(createAdminClient(), requestId);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[proposal-acceptance-rate] falhou", { error: detail, requestId });
