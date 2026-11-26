@@ -34,7 +34,7 @@ export interface PlanoDaTela {
   arquivado_em: string | null;
 }
 
-interface Campos {
+interface PlanFields {
   nome: string;
   preco: string;
   moeda: Moeda;
@@ -45,28 +45,28 @@ interface Campos {
   teto_ia: string;
 }
 
-const VAZIO: Campos = { nome: "", preco: "", moeda: "BRL", intervalo: "mes", trial_dias: "14", max_assentos: "", max_canais: "", teto_ia: "" };
-const AVISO_DE_CAMPOS =
+const EMPTY: PlanFields = { nome: "", preco: "", moeda: "BRL", intervalo: "mes", trial_dias: "14", max_assentos: "", max_canais: "", teto_ia: "" };
+const FIELDS_WARNING =
   "Check the plan fields: price from 5.00 in the plan's currency, free trial from 0 to 90 days and limits from 1.";
 
-const centavos = (v: string) => Math.round(Number(v.replace(",", ".")) * 100);
-const inteiroOuNulo = (v: string) => (v.trim() === "" ? null : Number(v));
+const toCents = (v: string) => Math.round(Number(v.replace(",", ".")) * 100);
+const integerOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 const decimal = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 /** Request body accepted by plan routes. An empty limit field means no limit (null). */
-function corpoDoPlano(c: Campos) {
+function buildPlanBody(c: PlanFields) {
   return {
     nome: c.nome.trim(),
-    preco_cents: centavos(c.preco),
+    preco_cents: toCents(c.preco),
     intervalo: c.intervalo,
     trial_dias: Number(c.trial_dias),
-    max_assentos: inteiroOuNulo(c.max_assentos),
-    max_canais: inteiroOuNulo(c.max_canais),
-    teto_ia_usd_cents: c.teto_ia.trim() === "" ? null : centavos(c.teto_ia),
+    max_assentos: integerOrNull(c.max_assentos),
+    max_canais: integerOrNull(c.max_canais),
+    teto_ia_usd_cents: c.teto_ia.trim() === "" ? null : toCents(c.teto_ia),
   };
 }
 
-function camposDe(p: PlanoDaTela): Campos {
+function fieldsFrom(p: PlanoDaTela): PlanFields {
   return {
     nome: p.nome,
     preco: decimal(p.preco_cents),
@@ -83,46 +83,46 @@ function camposDe(p: PlanoDaTela): Campos {
  * Installation plans (billing spec §9, Plans tab): create, edit,
  * archive, and mark the sign-up plan.
  */
-export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] }) {
+export function PlanosDaInstalacao({ planos: plans }: { planos: readonly PlanoDaTela[] }) {
   const t = useT();
   const idioma = useIdioma();
   const router = useRouter();
-  const [campos, setCampos] = useState<Campos>(VAZIO);
-  const [editando, setEditando] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
+  const [fields, setFields] = useState<PlanFields>(EMPTY);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const usd = new Intl.NumberFormat(idioma, { style: "currency", currency: "USD" });
-  const campo = (k: Exclude<keyof Campos, "intervalo" | "moeda">) => ({
-    value: campos[k],
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setCampos({ ...campos, [k]: e.target.value }),
+  const fieldProps = (k: Exclude<keyof PlanFields, "intervalo" | "moeda">) => ({
+    value: fields[k],
+    onChange: (e: ChangeEvent<HTMLInputElement>) => setFields({ ...fields, [k]: e.target.value }),
   });
-  const limite = (n: number | null) => (n === null ? t("no limit") : String(n));
+  const formatLimit = (n: number | null) => (n === null ? t("no limit") : String(n));
 
-  async function salvar(e: FormEvent) {
+  async function savePlan(e: FormEvent) {
     e.preventDefault();
-    const corpo = corpoDoPlano(campos);
-    if (!novoPlanoSchema.safeParse(corpo).success) {
-      toast.error(t(AVISO_DE_CAMPOS));
+    const body = buildPlanBody(fields);
+    if (!novoPlanoSchema.safeParse(body).success) {
+      toast.error(t(FIELDS_WARNING));
       return;
     }
-    setSalvando(true);
+    setSaving(true);
     try {
       // Currency is sent only on creation: editing does not change a plan's currency (migration 9332).
-      if (editando) await apiClient.patch(`/api/v1/admin/cobranca/planos/${editando}`, corpo);
-      else await apiClient.post("/api/v1/admin/cobranca/planos", { ...corpo, moeda: campos.moeda });
+      if (editingId) await apiClient.patch(`/api/v1/admin/cobranca/planos/${editingId}`, body);
+      else await apiClient.post("/api/v1/admin/cobranca/planos", { ...body, moeda: fields.moeda });
       toast.success(t("Plan saved."));
-      setCampos(VAZIO);
-      setEditando(null);
+      setFields(EMPTY);
+      setEditingId(null);
       router.refresh();
     } catch (err) {
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
-  async function mudar(id: string, corpo: Record<string, unknown>) {
+  async function changePlan(id: string, body: Record<string, unknown>) {
     try {
-      await apiClient.patch(`/api/v1/admin/cobranca/planos/${id}`, corpo);
+      await apiClient.patch(`/api/v1/admin/cobranca/planos/${id}`, body);
       router.refresh();
     } catch (err) {
       showApiError(err);
@@ -131,11 +131,11 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
-      <form onSubmit={salvar} className="space-y-3 rounded-lg border p-4" aria-label={editando ? t("Edit plan") : t("New plan")}>
-        <h3 className="text-sm font-semibold">{editando ? t("Edit plan") : t("New plan")}</h3>
+      <form onSubmit={savePlan} className="space-y-3 rounded-lg border p-4" aria-label={editingId ? t("Edit plan") : t("New plan")}>
+        <h3 className="text-sm font-semibold">{editingId ? t("Edit plan") : t("New plan")}</h3>
         <div className="space-y-1">
           <Label htmlFor="plano-nome">{t("Plan name")}</Label>
-          <Input id="plano-nome" maxLength={60} {...campo("nome")} />
+          <Input id="plano-nome" maxLength={60} {...fieldProps("nome")} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
@@ -143,9 +143,9 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
             <select
               id="plano-moeda"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-60"
-              value={campos.moeda}
-              disabled={editando !== null}
-              onChange={(e) => setCampos({ ...campos, moeda: e.target.value as Moeda })}
+              value={fields.moeda}
+              disabled={editingId !== null}
+              onChange={(e) => setFields({ ...fields, moeda: e.target.value as Moeda })}
             >
               {MOEDAS.map((m) => (
                 <option key={m} value={m}>{m}</option>
@@ -153,8 +153,8 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
             </select>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="plano-preco">{`${t("Price")} (${campos.moeda})`}</Label>
-            <Input id="plano-preco" inputMode="decimal" {...campo("preco")} />
+            <Label htmlFor="plano-preco">{`${t("Price")} (${fields.moeda})`}</Label>
+            <Input id="plano-preco" inputMode="decimal" {...fieldProps("preco")} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -163,8 +163,8 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
             <select
               id="plano-intervalo"
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-              value={campos.intervalo}
-              onChange={(e) => setCampos({ ...campos, intervalo: e.target.value as Intervalo })}
+              value={fields.intervalo}
+              onChange={(e) => setFields({ ...fields, intervalo: e.target.value as Intervalo })}
             >
               <option value="mes">{t("Monthly")}</option>
               <option value="ano">{t("Annual")}</option>
@@ -173,7 +173,7 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
         </div>
         <div className="space-y-1">
           <Label htmlFor="plano-trial">{t("Free trial days")}</Label>
-          <Input id="plano-trial" inputMode="numeric" aria-describedby="plano-trial-dica" {...campo("trial_dias")} />
+          <Input id="plano-trial" inputMode="numeric" aria-describedby="plano-trial-dica" {...fieldProps("trial_dias")} />
           <p id="plano-trial-dica" className="text-xs text-muted-foreground">
             {t("0 = paid entry: a company that joins this plan stays suspended until the first payment.")}
           </p>
@@ -181,24 +181,24 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label htmlFor="plano-assentos">{t("Maximum people")}</Label>
-            <Input id="plano-assentos" inputMode="numeric" {...campo("max_assentos")} />
+            <Input id="plano-assentos" inputMode="numeric" {...fieldProps("max_assentos")} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="plano-canais">{t("Maximum connected numbers")}</Label>
-            <Input id="plano-canais" inputMode="numeric" {...campo("max_canais")} />
+            <Input id="plano-canais" inputMode="numeric" {...fieldProps("max_canais")} />
           </div>
         </div>
         <div className="space-y-1">
           <Label htmlFor="plano-ia">{t("Monthly AI usage cap (US$)")}</Label>
-          <Input id="plano-ia" inputMode="decimal" {...campo("teto_ia")} />
+          <Input id="plano-ia" inputMode="decimal" {...fieldProps("teto_ia")} />
         </div>
         <p className="text-xs text-muted-foreground">{t("Leave a limit empty for no limit.")}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={salvando}>
-            {editando ? t("Save changes") : t("Save plan")}
+          <Button type="submit" disabled={saving}>
+            {editingId ? t("Save changes") : t("Save plan")}
           </Button>
-          {editando && (
-            <Button type="button" variant="ghost" onClick={() => { setEditando(null); setCampos(VAZIO); }}>
+          {editingId && (
+            <Button type="button" variant="ghost" onClick={() => { setEditingId(null); setFields(EMPTY); }}>
               {t("Cancel editing")}
             </Button>
           )}
@@ -206,10 +206,10 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
       </form>
 
       <div className="space-y-2">
-        {/* O critério do gatilho da 0679 (doc 146): com plano oferecido e sem padrão, quem se cadastra é obrigado a escolher. */}
+        {/* The trigger criterion from 0679 (doc 146): with an offered plan and no default, anyone signing up must choose. */}
         {cadastroExigeEscolhaDePlano({
-          padraoId: planos.find((p) => p.padrao_no_cadastro && !p.arquivado_em)?.id ?? null,
-          oferecidos: planos.filter((p) => p.oferecido_ao_cliente && !p.arquivado_em),
+          padraoId: plans.find((p) => p.padrao_no_cadastro && !p.arquivado_em)?.id ?? null,
+          oferecidos: plans.filter((p) => p.oferecido_ao_cliente && !p.arquivado_em),
         }) && (
           <p role="status" className="rounded-md border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
             {t("No plan is marked for sign-up. Anyone signing up has to choose a plan, “Sign in with Google” disappears from the sign-up screen, and companies created without a plan through the integration are rejected. Use “Use at sign-up” on a plan.")}
@@ -218,13 +218,13 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
         <p className="text-xs text-muted-foreground">
           {t("A plan's price and interval lock once someone subscribes to it: to change them, archive it and create another one.")}
         </p>
-        {planos.length === 0 ? (
+        {plans.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("No plans yet. Create the first one in the form above: name, price, free trial days and, if you want, the limits. Then assign it to each company in its panel, under Tenants.")}
           </p>
         ) : (
           <ul className="space-y-2">
-            {planos.map((p) => (
+            {plans.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
                 <div className="min-w-0 space-y-0.5">
                   <p className="font-medium">
@@ -237,25 +237,25 @@ export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] 
                     {formatCents(p.preco_cents, p.moeda)} {p.intervalo === "mes" ? t("per month") : t("per year")} · {p.trial_dias} {t("trial days")}
                   </p>
                   <p className="text-muted-foreground">
-                    {t("People")}: {limite(p.max_assentos)} · {t("Connected numbers")}: {limite(p.max_canais)} · {t("AI")}:{" "}
+                    {t("People")}: {formatLimit(p.max_assentos)} · {t("Connected numbers")}: {formatLimit(p.max_canais)} · {t("AI")}:{" "}
                     {p.teto_ia_usd_cents === null ? t("no limit") : usd.format(p.teto_ia_usd_cents / 100)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => { setEditando(p.id); setCampos(camposDe(p)); }}>
+                  <Button size="sm" variant="outline" onClick={() => { setEditingId(p.id); setFields(fieldsFrom(p)); }}>
                     {t("Edit")}
                   </Button>
                   {!p.arquivado_em && (
-                    <Button size="sm" variant="outline" onClick={() => mudar(p.id, { padrao_no_cadastro: !p.padrao_no_cadastro })}>
+                    <Button size="sm" variant="outline" onClick={() => changePlan(p.id, { padrao_no_cadastro: !p.padrao_no_cadastro })}>
                       {p.padrao_no_cadastro ? t("Remove from sign-up") : t("Use at sign-up")}
                     </Button>
                   )}
                   {!p.arquivado_em && (
-                    <Button size="sm" variant="outline" onClick={() => mudar(p.id, { oferecido_ao_cliente: !p.oferecido_ao_cliente })}>
+                    <Button size="sm" variant="outline" onClick={() => changePlan(p.id, { oferecido_ao_cliente: !p.oferecido_ao_cliente })}>
                       {p.oferecido_ao_cliente ? t("Hide from companies") : t("Show to companies")}
                     </Button>
                   )}
-                  <Button size="sm" variant="outline" onClick={() => mudar(p.id, { arquivado: !p.arquivado_em })}>
+                  <Button size="sm" variant="outline" onClick={() => changePlan(p.id, { arquivado: !p.arquivado_em })}>
                     {p.arquivado_em ? t("Unarchive") : t("Archive")}
                   </Button>
                 </div>
