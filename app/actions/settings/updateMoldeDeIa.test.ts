@@ -49,22 +49,22 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { EscritaDePlatformAdminNegada } from "@/lib/auth/recusa-de-escrita-de-admin";
 import { updateMoldeDeIa } from "./updateMoldeDeIa";
 
-const MOLDE = "5727bccd-60cc-4a2c-8979-9378cb204904";
-const SUSPENSA = "11111111-1111-4111-8111-111111111111";
-const ANTERIOR = "22222222-2222-4222-8222-222222222222";
+const TEMPLATE = "5727bccd-60cc-4a2c-8979-9378cb204904";
+const SUSPENDED = "11111111-1111-4111-8111-111111111111";
+const PREVIOUS = "22222222-2222-4222-8222-222222222222";
 
 beforeEach(() => {
   vi.clearAllMocks();
   deps.upsert.mockResolvedValue({ error: null });
   deps.escrita.mockResolvedValue({ user: { id: "eu" } });
-  deps.moldeAtual = ANTERIOR;
+  deps.moldeAtual = PREVIOUS;
   deps.orgs.clear();
-  deps.orgs.set(MOLDE, {
-    id: MOLDE,
+  deps.orgs.set(TEMPLATE, {
+    id: TEMPLATE,
     status: "active",
     settings: { llm: { provider: "anthropic", default_model: "claude-sonnet-5" } },
   });
-  deps.orgs.set(SUSPENSA, { id: SUSPENSA, status: "suspended" });
+  deps.orgs.set(SUSPENDED, { id: SUSPENDED, status: "suspended" });
   deps.bindings = [
     { purpose: "stage_classifier", provider: "anthropic", model_id: "claude-haiku-5-5", base_url: null, is_enabled: true },
     { purpose: "compaction", provider: "openai", model_id: "gpt-5.6-luna", base_url: null, is_enabled: true },
@@ -73,8 +73,8 @@ beforeEach(() => {
 });
 
 describe("updateMoldeDeIa", () => {
-  it("escolher uma empresa ativa grava SÓ a coluna do molde e devolve o que vai ser copiado", async () => {
-    const r = await updateMoldeDeIa({ molde_de_ia_org_id: MOLDE });
+  it("choosing an active company saves ONLY the template column and returns what will be copied", async () => {
+    const r = await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE });
     expect(r).toEqual({
       ok: true,
       resumo: {
@@ -90,13 +90,13 @@ describe("updateMoldeDeIa", () => {
     // Only the template column (and author): other installation choices on the
     // same row must not be overwritten by this screen.
     expect(deps.upsert).toHaveBeenCalledWith(
-      { id: 1, molde_de_ia_org_id: MOLDE, updated_by: "eu" },
+      { id: 1, molde_de_ia_org_id: TEMPLATE, updated_by: "eu" },
       { onConflict: "id" },
     );
   });
 
-  it("audita o molde anterior, o novo e quantas funções ele copia", async () => {
-    await updateMoldeDeIa({ molde_de_ia_org_id: MOLDE });
+  it("audits the previous template, the new one, and how many functions it copies", async () => {
+    await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE });
     expect(deps.audit).toHaveBeenCalledTimes(1);
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -104,8 +104,8 @@ describe("updateMoldeDeIa", () => {
         actorUserId: "eu",
         resourceType: "platform_settings",
         metadata: {
-          de: ANTERIOR,
-          para: MOLDE,
+          de: PREVIOUS,
+          para: TEMPLATE,
           funcoes: 2,
           padrao: { provider: "anthropic", default_model: "claude-sonnet-5" },
         },
@@ -114,42 +114,42 @@ describe("updateMoldeDeIa", () => {
     expect(deps.revalidar).toHaveBeenCalledWith("/admin/sistema");
   });
 
-  it("'Nenhuma' grava nulo — o comportamento de antes — e audita a troca", async () => {
+  it("'None' saves null — the previous behavior — and audits the change", async () => {
     expect(await updateMoldeDeIa({ molde_de_ia_org_id: null })).toEqual({ ok: true, resumo: null });
     expect(deps.upsert).toHaveBeenCalledWith(
       { id: 1, molde_de_ia_org_id: null, updated_by: "eu" },
       { onConflict: "id" },
     );
     expect(deps.audit).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { de: ANTERIOR, para: null, funcoes: 0, padrao: null } }),
+      expect.objectContaining({ metadata: { de: PREVIOUS, para: null, funcoes: 0, padrao: null } }),
     );
   });
 
   it.each([
-    ["empresa suspensa", SUSPENSA],
-    ["empresa que não existe", "33333333-3333-4333-8333-333333333333"],
-  ])("recusa %s como molde, sem gravar nem auditar", async (_caso, id) => {
+    ["suspended company", SUSPENDED],
+    ["company that does not exist", "33333333-3333-4333-8333-333333333333"],
+  ])("rejects %s as template, without saving or auditing", async (_case, id) => {
     expect(await updateMoldeDeIa({ molde_de_ia_org_id: id })).toEqual({ ok: false, error: "molde_invalido" });
     expect(deps.upsert).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("recusa id que não é uuid (Zod), sem gravar", async () => {
+  it("rejects an id that is not a uuid (Zod), without saving", async () => {
     expect(await updateMoldeDeIa({ molde_de_ia_org_id: "nao-e-uuid" })).toEqual({ ok: false, error: "invalid_input" });
     expect(deps.upsert).not.toHaveBeenCalled();
   });
 
-  it("o banco recusou a gravação: devolve write_failed e não audita uma troca que não houve", async () => {
+  it("the database refused the write: returns write_failed and does not audit a change that did not happen", async () => {
     deps.upsert.mockResolvedValue({ error: { code: "42703", message: "column does not exist" } });
-    expect(await updateMoldeDeIa({ molde_de_ia_org_id: MOLDE })).toEqual({ ok: false, error: "write_failed" });
+    expect(await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: "write_failed" });
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
   it.each(["forbidden_scope", "mfa_required"] as const)(
-    "recusa de escrita (%s) VOLTA como resultado e nada é lido, gravado nem auditado",
+    "a write rejection (%s) COMES BACK as a result and nothing is read, saved, or audited",
     async (codigo) => {
       deps.escrita.mockRejectedValue(new EscritaDePlatformAdminNegada(codigo));
-      expect(await updateMoldeDeIa({ molde_de_ia_org_id: MOLDE })).toEqual({ ok: false, error: codigo });
+      expect(await updateMoldeDeIa({ molde_de_ia_org_id: TEMPLATE })).toEqual({ ok: false, error: codigo });
       expect(deps.upsert).not.toHaveBeenCalled();
       expect(deps.audit).not.toHaveBeenCalled();
     },
