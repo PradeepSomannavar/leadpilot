@@ -23,7 +23,7 @@ import { FaixaDoModoDeTeste, VisaoGeral } from "./_visao-geral";
 export const metadata = { title: "Billing — Platform Admin" };
 export const dynamic = "force-dynamic";
 
-interface ClienteDaTela {
+interface ScreenClient {
   id: string;
   display_name: string;
   cobranca_assinaturas: {
@@ -48,13 +48,13 @@ interface ClienteDaTela {
 export default async function CobrancaPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();
   const idioma = normalizarIdioma((user.user_metadata?.locale as string | undefined) ?? null);
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (text: string) => traduzir(text, idioma);
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) notFound();
-  const { aba } = await searchParams;
-  const inicial: AbaDaCobranca = ABAS_DA_COBRANCA.find((a) => a === aba) ?? "visao-geral";
+  const { aba: requestedTab } = await searchParams;
+  const initialTab: AbaDaCobranca = ABAS_DA_COBRANCA.find((a) => a === requestedTab) ?? "visao-geral";
 
-  const [planos, clientes, visao, tolerancia] = await Promise.all([
+  const [plansResult, clientsResult, overview, graceDays] = await Promise.all([
     admin.from("cobranca_planos").select(COLUNAS_DO_PLANO).order("nome"),
     admin
       .from("organizations")
@@ -65,17 +65,17 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
     lerVisaoGeral(admin),
     toleranciaDias(),
   ]);
-  if (planos.error || clientes.error) {
-    throw new Error(`billing: read failed (${planos.error?.code ?? clientes.error?.code})`);
+  if (plansResult.error || clientsResult.error) {
+    throw new Error(`billing: read failed (${plansResult.error?.code ?? clientsResult.error?.code})`);
   }
-  const lista = (planos.data ?? []) as PlanoDaTela[];
-  const nomeDoPlano = new Map(lista.map((p) => [p.id, p.nome]));
-  const pagantes = (clientes.data ?? []) as unknown as ClienteDaTela[];
+  const plans = (plansResult.data ?? []) as PlanoDaTela[];
+  const planNameById = new Map(plans.map((p) => [p.id, p.nome]));
+  const pagantes = (clientsResult.data ?? []) as unknown as ScreenClient[];
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
-  const quando = (v: string | null) => (v ? data.format(new Date(v)) : "—");
-  const agora = new Date();
+  const formatDate = (v: string | null) => (v ? data.format(new Date(v)) : "—");
+  const now = new Date();
 
-  const clientesDaTela =
+  const clientsPanel =
     pagantes.length === 0 ? (
       <p className="text-sm text-muted-foreground">{t("No paying companies yet. Assign a plan in the company's panel, under Tenants.")}</p>
     ) : (
@@ -96,18 +96,18 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
           <tbody>
             {pagantes.map((c) => {
               const a = c.cobranca_assinaturas;
-              const atrasada = a.provedor !== null && leituraAtrasada(a.relida_em, agora, 26);
+              const isStale = a.provedor !== null && leituraAtrasada(a.relida_em, now, 26);
               return (
                 <tr key={c.id} className="border-t">
                   <td className="py-2 pr-4">{c.display_name}</td>
                   <td className="pr-4">
-                    {nomeDoPlano.get(a.plano_id) ?? "—"}
-                    {a.plano_agendado_id && ` → ${nomeDoPlano.get(a.plano_agendado_id) ?? "—"}`}
+                    {planNameById.get(a.plano_id) ?? "—"}
+                    {a.plano_agendado_id && ` → ${planNameById.get(a.plano_agendado_id) ?? "—"}`}
                   </td>
                   <td className="pr-4">{t(ROTULO_DO_ESTADO[a.estado])}</td>
-                  <td className="pr-4">{quando(a.estado === "trial" ? a.trial_ate : a.proximo_vencimento)}</td>
-                  <td className={a.estado === "em_atraso" ? "pr-4 text-error-fg" : "pr-4"}>{a.estado === "em_atraso" ? quando(a.vencida_desde) : "—"}</td>
-                  <td className={atrasada ? "pr-4 text-error-fg" : "pr-4"}>{a.provedor ? quando(a.relida_em) : "—"}</td>
+                  <td className="pr-4">{formatDate(a.estado === "trial" ? a.trial_ate : a.proximo_vencimento)}</td>
+                  <td className={a.estado === "em_atraso" ? "pr-4 text-error-fg" : "pr-4"}>{a.estado === "em_atraso" ? formatDate(a.vencida_desde) : "—"}</td>
+                  <td className={isStale ? "pr-4 text-error-fg" : "pr-4"}>{a.provedor ? formatDate(a.relida_em) : "—"}</td>
                   <td className="pr-4">{a.ultimo_erro ? t(ROTULO_DO_ERRO[a.ultimo_erro]) : "—"}</td>
                   <td className="py-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -131,15 +131,15 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
           {t("The plans you sell and the companies that pay. A company without a plan is exempt: it doesn't pay and has no limits.")}
         </p>
       </header>
-      <FaixaDoModoDeTeste modo={visao.modo} idioma={idioma} />
+      <FaixaDoModoDeTeste modo={overview.modo} idioma={idioma} />
       <AbasDaCobranca
-        inicial={inicial}
+        inicial={initialTab}
         paineis={{
-          "visao-geral": <VisaoGeral dados={visao} checklist={montarChecklist(visao)} idioma={idioma} agora={agora} />,
-          conexao: <ConexaoDaCobranca provedor={visao.provedor} modo={visao.modo} last4={visao.chaveLast4} urlDoWebhook={visao.urlDoWebhook} />,
-          regua: <ReguaDaCobranca tolerancia={tolerancia} />,
-          planos: <PlanosDaInstalacao planos={lista} />,
-          clientes: clientesDaTela,
+          "visao-geral": <VisaoGeral dados={overview} checklist={montarChecklist(overview)} idioma={idioma} agora={now} />,
+          conexao: <ConexaoDaCobranca provedor={overview.provedor} modo={overview.modo} last4={overview.chaveLast4} urlDoWebhook={overview.urlDoWebhook} />,
+          regua: <ReguaDaCobranca tolerancia={graceDays} />,
+          planos: <PlanosDaInstalacao planos={plans} />,
+          clientes: clientsPanel,
         }}
       />
     </div>
