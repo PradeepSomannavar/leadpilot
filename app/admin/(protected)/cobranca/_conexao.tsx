@@ -16,27 +16,27 @@ import { ApiError } from "@/lib/api/types";
 import { copyToClipboard } from "@/lib/clipboard";
 import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
 
-interface AvisoManual {
+interface ManualNotice {
   url: string;
   segredo: string;
   eventos: string[];
 }
 
 /** A value the owner takes to the provider dashboard: visible, with a copy button. */
-function CampoCopiavel({ rotulo, valor, botao }: { rotulo: string; valor: string; botao: string }) {
+function CopyableField({ rotulo: label, valor: value, botao: button }: { rotulo: string; valor: string; botao: string }) {
   const t = useT();
-  async function copiar() {
+  async function copy() {
     // The helper also works on http://IP (self-hosted without HTTPS), where the browser clipboard API is unavailable.
-    if (await copyToClipboard(valor)) toast.success(t("Copied."));
+    if (await copyToClipboard(value)) toast.success(t("Copied."));
     else toast.error(t("I couldn't copy it. Select the text and copy it by hand."));
   }
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium">{rotulo}</p>
+      <p className="text-xs font-medium">{label}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <code className="break-all rounded-md bg-muted px-2 py-1 text-xs">{valor}</code>
-        <Button size="sm" variant="outline" onClick={() => void copiar()}>
-          {botao}
+        <code className="break-all rounded-md bg-muted px-2 py-1 text-xs">{value}</code>
+        <Button size="sm" variant="outline" onClick={() => void copy()}>
+          {button}
         </Button>
       </div>
     </div>
@@ -48,7 +48,7 @@ function CampoCopiavel({ rotulo, valor, botao }: { rotulo: string; valor: string
  * each is for), pastes the key, the server tests it, records the payment notice, and …
  */
 export function ConexaoDaCobranca({
-  provedor,
+  provedor: provider,
   modo,
   last4,
   urlDoWebhook,
@@ -60,26 +60,26 @@ export function ConexaoDaCobranca({
 }) {
   const t = useT();
   const router = useRouter();
-  const [escolhido, setEscolhido] = useState<ProvedorDeCobranca>(provedor === "asaas" ? "asaas" : "stripe");
-  const [chave, setChave] = useState("");
-  const [ocupado, setOcupado] = useState(false);
-  const [aPublicar, setAPublicar] = useState<number | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [manual, setManual] = useState<AvisoManual | null>(null);
-  const asaas = escolhido === "asaas";
+  const [selected, setSelected] = useState<ProvedorDeCobranca>(provider === "asaas" ? "asaas" : "stripe");
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [toPublish, setToPublish] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [manual, setManual] = useState<ManualNotice | null>(null);
+  const asaas = selected === "asaas";
   // The last segment is the provider (`urlDoWebhookDaCobranca`); changing it here avoids sending the server env to the screen.
-  const urlDoEscolhido = urlDoWebhook === null ? null : urlDoWebhook.replace(/\/[a-z]+$/, `/${escolhido}`);
+  const selectedUrl = urlDoWebhook === null ? null : urlDoWebhook.replace(/\/[a-z]+$/, `/${selected}`);
 
-  async function conectar(confirmar: boolean) {
-    setOcupado(true);
-    setErro(null);
+  async function connect(confirm: boolean) {
+    setBusy(true);
+    setError(null);
     try {
-      const { data: r } = await apiClient.post<{ data: { modo: string; webhook: "automatico" | { manual: AvisoManual }; publicadas: number } }>(
+      const { data: r } = await apiClient.post<{ data: { modo: string; webhook: "automatico" | { manual: ManualNotice }; publicadas: number } }>(
         "/api/v1/admin/cobranca/conexao",
-        { provedor: escolhido, chave: chave.trim(), ...(confirmar ? { confirmar_publicacao: true } : {}) },
+        { provedor: selected, chave: apiKey.trim(), ...(confirm ? { confirmar_publicacao: true } : {}) },
       );
-      setChave("");
-      setAPublicar(null);
+      setApiKey("");
+      setToPublish(null);
       setManual(r.webhook === "automatico" ? null : r.webhook.manual);
       if (r.webhook === "automatico") {
         toast.success(
@@ -92,20 +92,20 @@ export function ConexaoDaCobranca({
       router.refresh();
     } catch (e) {
       if (e instanceof ApiError && e.code === "publicacao_requer_confirmacao") {
-        setAPublicar(Number(e.details?.assinaturas_de_teste ?? 0));
+        setToPublish(Number(e.details?.assinaturas_de_teste ?? 0));
       } else if (e instanceof ApiError) {
-        setErro(e.message);
+        setError(e.message);
       } else {
         showApiError(e);
       }
     } finally {
-      setOcupado(false);
+      setBusy(false);
     }
   }
 
   return (
     <Card className="max-w-2xl space-y-4 p-6">
-      {urlDoEscolhido === null && (
+      {selectedUrl === null && (
         // Before clicking, not after a 422: the address comes from the installation, outside this screen.
         <p role="alert" className="rounded-md border p-3 text-sm">
           {asaas
@@ -127,8 +127,8 @@ export function ConexaoDaCobranca({
         <select
           id="provedor"
           className="h-9 rounded-md border bg-background px-2 text-sm"
-          value={escolhido}
-          onChange={(e) => setEscolhido(e.target.value === "asaas" ? "asaas" : "stripe")}
+          value={selected}
+          onChange={(e) => setSelected(e.target.value === "asaas" ? "asaas" : "stripe")}
         >
           <option value="stripe">Stripe</option>
           <option value="asaas">Asaas</option>
@@ -152,8 +152,8 @@ export function ConexaoDaCobranca({
           id="chave-secreta"
           type="password"
           autoComplete="off"
-          value={chave}
-          onChange={(e) => setChave(e.target.value)}
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
           placeholder={asaas ? "$aact_hmlg_…" : "sk_test_… / rk_test_…"}
         />
         <p className="text-xs text-muted-foreground">
@@ -162,30 +162,30 @@ export function ConexaoDaCobranca({
             : t("In Stripe: Developers › API keys. Start with the test key; switch to the production one when the test purchase works.")}
         </p>
       </div>
-      {erro && (
+      {error && (
         <p role="alert" className="text-sm text-error-fg">
-          {erro}
+          {error}
         </p>
       )}
-      {aPublicar !== null && (
+      {toPublish !== null && (
         <div role="alert" className="space-y-2 rounded-md border p-3 text-sm">
           <p>
-            {(aPublicar === 1 ? t("{n} company subscribed in test mode. When you go live, it goes back to the free trial and needs to subscribe again with a real card.") : t("{n} companies subscribed in test mode. When you go live, they go back to the free trial and need to subscribe again with a real card.")).replace(
+            {(toPublish === 1 ? t("{n} company subscribed in test mode. When you go live, it goes back to the free trial and needs to subscribe again with a real card.") : t("{n} companies subscribed in test mode. When you go live, they go back to the free trial and need to subscribe again with a real card.")).replace(
               "{n}",
-              String(aPublicar),
+              String(toPublish),
             )}
           </p>
-          <Button disabled={ocupado} onClick={() => void conectar(true)}>
+          <Button disabled={busy} onClick={() => void connect(true)}>
             {t("Go live anyway")}
           </Button>
         </div>
       )}
-      <Button disabled={ocupado || chave.trim().length < 10 || urlDoEscolhido === null} onClick={() => void conectar(false)}>
+      <Button disabled={busy || apiKey.trim().length < 10 || selectedUrl === null} onClick={() => void connect(false)}>
         {t("Test and connect")}
       </Button>
-      {urlDoEscolhido && (
+      {selectedUrl && (
         <p className="text-xs text-muted-foreground">
-          {t("Payment notifications arrive at")} <code>{urlDoEscolhido}</code>
+          {t("Payment notifications arrive at")} <code>{selectedUrl}</code>
         </p>
       )}
       {manual && (
@@ -205,14 +205,14 @@ export function ConexaoDaCobranca({
             <li>{t("Sync queue enabled: Yes")}</li>
             <li>{t("Delivery type: Sequential")}</li>
           </ul>
-          <CampoCopiavel rotulo={t("Notification URL")} valor={manual.url} botao={t("Copy URL")} />
-          <CampoCopiavel rotulo={t("Authentication token")} valor={manual.segredo} botao={t("Copy token")} />
+          <CopyableField rotulo={t("Notification URL")} valor={manual.url} botao={t("Copy URL")} />
+          <CopyableField rotulo={t("Authentication token")} valor={manual.segredo} botao={t("Copy token")} />
           <div className="space-y-1">
             <p className="text-xs font-medium">{t("Events: check these, one by one")}</p>
             <ul className="space-y-0.5 font-mono text-xs">
-              {manual.eventos.map((evento) => (
-                <li key={evento} data-evento>
-                  {evento}
+              {manual.eventos.map((eventName) => (
+                <li key={eventName} data-evento>
+                  {eventName}
                 </li>
               ))}
             </ul>
