@@ -29,7 +29,7 @@ export interface ResumoDaRodada {
   semAppOAuth: boolean;
 }
 
-interface LinhaDeConexao {
+interface ConnectionRow {
   id: string;
   organization_id: string;
   user_id: string;
@@ -43,9 +43,9 @@ interface LinhaDeConexao {
 
 export async function renovarAgendasDoGoogle(
   admin: ReturnType<typeof createAdminClient>,
-  opcoes: { agora: Date },
+  options: { agora: Date },
 ): Promise<ResumoDaRodada> {
-  const resumo: ResumoDaRodada = {
+  const summary: ResumoDaRodada = {
     examinadas: 0,
     renovadas: 0,
     reautenticar: 0,
@@ -57,11 +57,11 @@ export async function renovarAgendasDoGoogle(
   if (!app) {
     // An installation without an OAuth app has no connection to renew. It isn't a failure, and it
     // doesn't audit — it's the state of someone who never connected Google.
-    resumo.semAppOAuth = true;
-    return resumo;
+    summary.semAppOAuth = true;
+    return summary;
   }
 
-  const limite = new Date(opcoes.agora.getTime() + JANELA_DE_RENOVACAO_MS).toISOString();
+  const limit = new Date(options.agora.getTime() + JANELA_DE_RENOVACAO_MS).toISOString();
   const { data, error } = await admin
     .from("calendar_connections")
     .select(
@@ -69,122 +69,122 @@ export async function renovarAgendasDoGoogle(
     )
     .in("status", ["healthy", "rate_limited"])
     .not("token_expires_at", "is", null)
-    .lte("token_expires_at", limite)
+    .lte("token_expires_at", limit)
     .order("token_expires_at", { ascending: true })
     .limit(TETO_POR_RODADA);
 
-  if (error || !data) return resumo;
+  if (error || !data) return summary;
   // The calendar of whoever LEFT the organization stops being read. The Google token
   // stays valid — it knows nothing about HR — so the cutoff is here.
-  const linhas = await apenasDeMembrosAtivos(admin, data as unknown as LinhaDeConexao[]);
+  const rows = await apenasDeMembrosAtivos(admin, data as unknown as ConnectionRow[]);
 
-  for (const linha of linhas) {
-    resumo.examinadas += 1;
+  for (const row of rows) {
+    summary.examinadas += 1;
 
     // The scan already filtered by the database, but the "is it time" rule is a single one
     // — the same one the usage path applies. Two rules would diverge in silence.
-    if (!precisaRenovar(linha.token_expires_at, opcoes.agora, JANELA_DE_RENOVACAO_MS)) continue;
+    if (!precisaRenovar(row.token_expires_at, options.agora, JANELA_DE_RENOVACAO_MS)) continue;
 
-    if (!linha.oauth_refresh_token_encrypted) {
+    if (!row.oauth_refresh_token_encrypted) {
       // A connection without a refresh key doesn't recover on its own. Since the
       // callback route it is no longer born this way; old rows may exist.
-      await marcarConexao(admin, linha, "token_expired", "no stored refresh key");
-      resumo.reautenticar += 1;
+      await markConnection(admin, row, "token_expired", "no stored refresh key");
+      summary.reautenticar += 1;
       continue;
     }
 
-    const refresh = await decryptWebhookSecret(admin, linha.oauth_refresh_token_encrypted);
+    const refresh = await decryptWebhookSecret(admin, row.oauth_refresh_token_encrypted);
     if (!refresh) {
       // A decryption that fails means the installation's cipher key is missing or was changed.
       // It doesn't demote the connection:
-      resumo.falhas += 1;
+      summary.falhas += 1;
       continue;
     }
 
-    const leitura = await renovarToken(app, refresh, { agora: opcoes.agora });
+    const leitura = await renovarToken(app, refresh, { agora: options.agora });
     if (!leitura.ok) {
       // The status goes along (#2393): without it, a 400 refusal from Google became
       // "no response" on the screen and `transitorio` in the classification.
-      const classificacao = classificarErroDoGoogle(
+      const classification = classificarErroDoGoogle(
         { error: leitura.detalhe, status: leitura.status },
         "token",
       );
-      const novoEstado = estadoDaConexaoApos(classificacao.desfecho);
-      if (novoEstado && novoEstado !== "healthy") {
-        await marcarConexao(admin, linha, novoEstado, classificacao.mensagem);
-        if (novoEstado === "token_expired") resumo.reautenticar += 1;
-        else resumo.falhas += 1;
+      const newState = estadoDaConexaoApos(classification.desfecho);
+      if (newState && newState !== "healthy") {
+        await markConnection(admin, row, newState, classification.mensagem);
+        if (newState === "token_expired") summary.reautenticar += 1;
+        else summary.falhas += 1;
       } else {
-        resumo.falhas += 1;
+        summary.falhas += 1;
       }
       continue;
     }
 
     // ⚠️ THE MERGE IS MANDATORY. The renewal response comes without `refresh_token`;
     // writing what arrived would erase the key that was just renewed.
-    const anterior: TokenDoGoogle = {
+    const previous: TokenDoGoogle = {
       access_token: "",
       refresh_token: refresh,
-      scope: linha.scopes ?? [],
+      scope: row.scopes ?? [],
       token_type: "Bearer",
-      expira_em: linha.token_expires_at ?? opcoes.agora.toISOString(),
+      expira_em: row.token_expires_at ?? options.agora.toISOString(),
     };
-    const fundido = fundirTokens(anterior, leitura.token);
+    const merged = fundirTokens(previous, leitura.token);
 
-    const accessCifrado = await encryptWebhookSecret(admin, fundido.access_token);
-    if (!accessCifrado) {
-      resumo.falhas += 1;
+    const encryptedAccess = await encryptWebhookSecret(admin, merged.access_token);
+    if (!encryptedAccess) {
+      summary.falhas += 1;
       continue;
     }
 
-    const { error: erroAoGravar } = await admin
+    const { error: writeError } = await admin
       .from("calendar_connections")
       .update({
-        oauth_access_token_encrypted: accessCifrado,
-        token_expires_at: fundido.expira_em,
+        oauth_access_token_encrypted: encryptedAccess,
+        token_expires_at: merged.expira_em,
         status: "healthy",
         last_sync_error: null,
       })
-      .eq("id", linha.id);
+      .eq("id", row.id);
 
-    if (erroAoGravar) resumo.falhas += 1;
-    else resumo.renovadas += 1;
+    if (writeError) summary.falhas += 1;
+    else summary.renovadas += 1;
   }
 
   // It only audits a run that did something. An empty run isn't a mutation.
-  if (resumo.renovadas > 0 || resumo.reautenticar > 0 || resumo.falhas > 0) {
+  if (summary.renovadas > 0 || summary.reautenticar > 0 || summary.falhas > 0) {
     await audit({
       action: "agenda.google.renovacao_executada",
       metadata: {
-        examinadas: resumo.examinadas,
-        renovadas: resumo.renovadas,
-        reautenticar: resumo.reautenticar,
-        falhas: resumo.falhas,
+        examinadas: summary.examinadas,
+        renovadas: summary.renovadas,
+        reautenticar: summary.reautenticar,
+        falhas: summary.falhas,
       },
     });
   }
 
-  return resumo;
+  return summary;
 }
 
-async function marcarConexao(
+async function markConnection(
   admin: ReturnType<typeof createAdminClient>,
-  linha: LinhaDeConexao,
-  situacao: string,
-  motivo: string,
+  row: ConnectionRow,
+  state: string,
+  reason: string,
 ): Promise<void> {
   await admin
     .from("calendar_connections")
-    .update({ status: situacao, last_sync_error: motivo })
-    .eq("id", linha.id);
+    .update({ status: state, last_sync_error: reason })
+    .eq("id", row.id);
 }
 
 async function executar(req: NextRequest): Promise<Response> {
   if (!autorizaCron(req)) {
     return comIdDaRequisicao(NextResponse.json({ error: { code: "unauthenticated", message: "invalid cron secret" } }, { status: 401 }), req);
   }
-  const resumo = await renovarAgendasDoGoogle(createAdminClient(), { agora: new Date() });
-  return comIdDaRequisicao(NextResponse.json({ data: resumo }), req);
+  const summary = await renovarAgendasDoGoogle(createAdminClient(), { agora: new Date() });
+  return comIdDaRequisicao(NextResponse.json({ data: summary }), req);
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
