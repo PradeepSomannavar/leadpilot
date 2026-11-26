@@ -18,7 +18,7 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 
 /** Select value for "no theme" — never an ID, which is always a UUID. */
-const NENHUM = "nenhum";
+const NONE_VALUE = "nenhum";
 
 export type TemaOferecido = {
   readonly instalacaoId: string;
@@ -29,32 +29,32 @@ export type TemaOferecido = {
 
 /** The `/admin/marca` "Platform theme" card (#3790). */
 export function TemaDaPlataforma({
-  temas,
-  escolhido,
+  temas: themes,
+  escolhido: chosen,
 }: {
   temas: readonly TemaOferecido[];
   escolhido: string | null;
 }) {
   const t = useT();
   const router = useRouter();
-  const [valor, setValor] = useState(escolhido ?? NENHUM);
+  const [value, setValue] = useState(chosen ?? NONE_VALUE);
   const [isPending, startTransition] = useTransition();
 
-  function salvar(event: React.FormEvent<HTMLFormElement>) {
+  function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const resultado = await updatePlatformTheme(valor === NENHUM ? null : valor);
-      if (resultado.ok) {
+      const result = await updatePlatformTheme(value === NONE_VALUE ? null : value);
+      if (result.ok) {
         toast.success(t("Platform theme saved."));
         router.refresh();
         return;
       }
-      toast.error(t(resultado.error));
+      toast.error(t(result.error));
     });
   }
 
   return (
-    <form onSubmit={salvar} className="max-w-3xl">
+    <form onSubmit={save} className="max-w-3xl">
       <Card className="space-y-4 p-6">
         <div className="space-y-1">
           <h2 className="text-base font-semibold">{t("Platform theme")}</h2>
@@ -65,7 +65,7 @@ export function TemaDaPlataforma({
           </p>
         </div>
 
-        {temas.length === 0 ? (
+        {themes.length === 0 ? (
           <p data-testid="tema-da-plataforma-sem-extensoes" className="text-sm text-text-muted">
             {t(
               "No installed extension offers a theme. Install an extension with a theme to be able to choose.",
@@ -74,7 +74,7 @@ export function TemaDaPlataforma({
         ) : (
           <div className="space-y-2">
             <Label htmlFor="tema-da-plataforma-escolha">{t("Theme")}</Label>
-            <Select value={valor} onValueChange={setValor} disabled={isPending}>
+            <Select value={value} onValueChange={setValue} disabled={isPending}>
               <SelectTrigger
                 id="tema-da-plataforma-escolha"
                 className="w-full max-w-80"
@@ -83,10 +83,10 @@ export function TemaDaPlataforma({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NENHUM}>{t("None")}</SelectItem>
-                {temas.map((tema) => (
-                  <SelectItem key={tema.instalacaoId} value={tema.instalacaoId}>
-                    {`${tema.rotulo} v${tema.versao} — ${tema.paleta}`}
+                <SelectItem value={NONE_VALUE}>{t("None")}</SelectItem>
+                {themes.map((theme) => (
+                  <SelectItem key={theme.instalacaoId} value={theme.instalacaoId}>
+                    {`${theme.rotulo} v${theme.versao} — ${theme.paleta}`}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -100,7 +100,7 @@ export function TemaDaPlataforma({
         )}
 
         <div className="flex justify-end">
-          <Button type="submit" disabled={isPending || temas.length === 0}>
+          <Button type="submit" disabled={isPending || themes.length === 0}>
             {isPending ? t("Saving…") : t("Save theme")}
           </Button>
         </div>
