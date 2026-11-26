@@ -20,29 +20,29 @@ interface Props {
  * One entry per line, with a save button — NOT a toggle that saves while typing,
  * as in `/admin/cadastro`.
  */
-export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props) {
+export function FormularioDeDestinosInternos({ listaInicial: initialList, vemDoPiso: comesFromEnv }: Props) {
   const t = useT();
-  const [texto, setTexto] = useState(listaInicial.join("\n"));
-  const [erro, setErro] = useState<string | null>(null);
-  const [salvo, setSalvo] = useState(false);
-  const [pendente, iniciar] = useTransition();
+  const [text, setText] = useState(initialList.join("\n"));
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, startTransition] = useTransition();
 
-  function salvar() {
-    setErro(null);
-    setSalvo(false);
-    iniciar(async () => {
-      const r = await updateDestinosInternos({ destinos: texto });
+  function save() {
+    setError(null);
+    setSaved(false);
+    startTransition(async () => {
+      const r = await updateDestinosInternos({ destinos: text });
       if (r.ok) {
-        setSalvo(true);
+        setSaved(true);
         return;
       }
       // Rejected entries are returned by NAME. "Invalid value" would make the operator
       // inspect ten lines to find the one containing an extra space.
       if ("invalidas" in r && r.invalidas && r.invalidas.length > 0) {
-        setErro(`${t("I didn't understand these lines:")} ${r.invalidas.join(", ")}`);
+        setError(`${t("I didn't understand these lines:")} ${r.invalidas.join(", ")}`);
         return;
       }
-      setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+      setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
     });
   }
 
@@ -63,8 +63,8 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
             id="destinos"
             data-testid="destinos-internos"
             rows={6}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             placeholder={"10.1.2.7\n10.1.0.0/16"}
             spellCheck={false}
           />
@@ -76,12 +76,12 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
         </div>
 
         {/*
-          ONDE ESTÁ O QUE VALE. Sem isto, quem tem a lista no `.env` abre a tela,
-          vê o conteúdo dele e salva achando que confirmou — e o que fez foi
-          congelar aquele valor no banco e desligar o arquivo para sempre.
-          Mesma advertência, e mesma razão, de `/admin/google`.
+          WHERE THE EFFECTIVE VALUE IS. Without this, whoever has the list in the `.env` opens the screen,
+          sees its contents and saves thinking they confirmed — and what they did was
+          freeze that value in the database and turn the file off for good.
+          Same warning, and same reason, as `/admin/google`.
         */}
-        {vemDoPiso && listaInicial.length > 0 ? (
+        {comesFromEnv && initialList.length > 0 ? (
           <p
             data-testid="destinos-vem-do-env"
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
@@ -93,19 +93,19 @@ export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props)
         ) : null}
 
         <div className="flex items-center gap-3">
-          <Button onClick={salvar} disabled={pendente} data-testid="salvar-destinos">
-            {pendente ? t("Saving…") : t("Save")}
+          <Button onClick={save} disabled={pending} data-testid="salvar-destinos">
+            {pending ? t("Saving…") : t("Save")}
           </Button>
-          {salvo && !erro ? (
+          {saved && !error ? (
             <span className="text-sm text-muted-foreground" role="status">
               {t("List saved.")}
             </span>
           ) : null}
         </div>
 
-        {erro ? (
+        {error ? (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {error}
           </p>
         ) : null}
 
