@@ -132,8 +132,8 @@ beforeEach(() => {
   h.audit.mockReset().mockResolvedValue(undefined);
 });
 
-describe("anexos do negócio — quem só lê (viewer) lê (#3431)", () => {
-  it("viewer recebe a LISTA de anexos — o anexo que existe aparece, não '0 arquivos'", async () => {
+describe("deal attachments — whoever only reads (viewer) reads (#3431)", () => {
+  it("viewer receives the attachment LIST — the attachment that exists shows up, not '0 files'", async () => {
     const res = await GET(request("GET"), ctx);
 
     expect(res.status).toBe(200);
@@ -142,7 +142,7 @@ describe("anexos do negócio — quem só lê (viewer) lê (#3431)", () => {
     expect(body.data?.files?.[0]).toMatchObject({ id: ATTACHMENT, name: "contrato.pdf" });
   });
 
-  it("viewer ABRE a mídia do anexo — 302 para o link assinado", async () => {
+  it("viewer OPENS the attachment media — 302 to the signed link", async () => {
     const res = await GET_MIDIA(request("GET"), mediaContext);
 
     expect(res.status).toBe(302);
@@ -150,7 +150,7 @@ describe("anexos do negócio — quem só lê (viewer) lê (#3431)", () => {
     expect(h.assinar).toHaveBeenCalledTimes(1);
   });
 
-  it("CONTROLE: viewer NÃO sobe arquivo — o POST segue exigindo agent", async () => {
+  it("CONTROL: viewer does NOT upload a file — the POST still requires agent", async () => {
     const res = await POST(request("POST"), ctx);
 
     expect(res.status).toBe(403);
@@ -159,7 +159,7 @@ describe("anexos do negócio — quem só lê (viewer) lê (#3431)", () => {
     expect(h.upload).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: viewer NÃO apaga — o DELETE segue exigindo agent", async () => {
+  it("CONTROL: viewer does NOT delete — the DELETE still requires agent", async () => {
     const res = await DELETE(request("DELETE"), ctx);
 
     expect(res.status).toBe(403);
@@ -167,7 +167,7 @@ describe("anexos do negócio — quem só lê (viewer) lê (#3431)", () => {
     expect(h.db.crm_lead_attachments).toHaveLength(1);
   });
 
-  it("CONTROLE: agent continua lendo a lista", async () => {
+  it("CONTROL: agent keeps reading the list", async () => {
     sessionRole = "agent";
 
     const res = await GET(request("GET"), ctx);

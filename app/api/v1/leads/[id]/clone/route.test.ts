@@ -248,7 +248,7 @@ function getRequest(): NextRequest {
 }
 
 describe("GET /api/v1/leads/[id]/clone", () => {
-  it("lista os funis de destino, sem o funil ATUAL do lead", async () => {
+  it("lists the destination pipelines, without the lead's CURRENT pipeline", async () => {
     const { GET } = await import("./route");
 
     const response = await GET(getRequest(), params);
@@ -269,7 +269,7 @@ describe("GET /api/v1/leads/[id]/clone", () => {
     ]);
   });
 
-  it("payload mínimo: nunca settings/description, só id, name e as etapas enxutas", async () => {
+  it("minimal payload: never settings/description, only id, name and the lean stages", async () => {
     const base = seed();
     db = fakeDb({
       ...base,
@@ -295,7 +295,7 @@ describe("GET /api/v1/leads/[id]/clone", () => {
     ]);
   });
 
-  it("recusa lead inexistente na organização", async () => {
+  it("refuses a lead that does not exist in the organization", async () => {
     const { GET } = await import("./route");
 
     const response = await GET(getRequest(), {
@@ -309,7 +309,7 @@ describe("GET /api/v1/leads/[id]/clone", () => {
 });
 
 describe("POST /api/v1/leads/[id]/clone", () => {
-  it("não copia a prova causal ao transferir e não a expõe na resposta", async () => {
+  it("does not copy the causal proof when transferring, and does not expose it in the response", async () => {
     const origem = seed();
     origem.crm_leads![0]!.source_metadata = {
       canal: "whatsapp",
@@ -327,7 +327,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(stored?.source_metadata).toHaveProperty("meta_capi_lead_birth_v1");
   });
 
-  it("cria o negócio no funil destino e fecha a origem como perdida", async () => {
+  it("creates the deal in the destination pipeline and closes the origin as lost", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
@@ -394,7 +394,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     return { inseridos: inserted, comVinculo: withLink };
   }
 
-  it("o INSERT do clone vai pela SESSÃO, sem o vínculo; `clonado_de` e `movido_para` entram pelo serviço (migration 9389)", async () => {
+  it("the clone's INSERT goes through the SESSION, without the link; `clonado_de` and `movido_para` come in through the service (migration 9389)", async () => {
     const inspector = inspectedSession();
     const { POST } = await import("./route");
 
@@ -416,7 +416,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect((origem.source_metadata as Row).movido_para).toMatchObject({ lead_id: clone.id });
   });
 
-  it("a policy recusa o INSERT do clone (ex.: modo 'só os meus' e dono descartado): 403, nada é escrito pelo serviço e a origem segue aberta", async () => {
+  it("the policy refuses the clone's INSERT (e.g. 'only mine' mode with the owner discarded): 403, nothing is written by the service and the origin stays open", async () => {
     const inspector = inspectedSession(true);
     const { POST } = await import("./route");
 
@@ -433,7 +433,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(origem.source_metadata).toEqual({ canal: "whatsapp" });
   });
 
-  it("o UPDATE do vínculo falha: 500 com o id do clone, registro no log, e a origem NÃO é encerrada", async () => {
+  it("the link's UPDATE fails: 500 with the clone id, a log record, and the origin is NOT closed", async () => {
     linkFailure = true;
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     const { POST } = await import("./route");
@@ -454,7 +454,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     error.mockRestore();
   });
 
-  it("cada lado conta a troca na LINHA DO TEMPO — e a origem não diz 'Perdido — other'", async () => {
+  it("each side tells the swap in the TIMELINE — and the origin does not say 'Perdido — other'", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2 }), params);
@@ -482,7 +482,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(rows.map((l) => l.reason)).not.toContain("Perdido — other");
   });
 
-  it("aceita a etapa destino informada pelo cliente", async () => {
+  it("accepts the destination stage informed by the client", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2, stage_id: S2_B }), params);
@@ -492,7 +492,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect((body.data.lead as Row).stage_id).toBe(S2_B);
   });
 
-  it("motivo fora do vocabulário do funil: 422 e NENHUMA escrita", async () => {
+  it("a reason outside the pipeline's vocabulary: 422 and NO writes", async () => {
     const previous = (db.tables.crm_leads ?? []).length;
     const { POST } = await import("./route");
 
@@ -509,7 +509,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(origem.status).toBe("open");
   });
 
-  it("motivo ESTENDIDO pelo funil de origem passa", async () => {
+  it("a reason EXTENDED by the origin pipeline passes", async () => {
     const base = seed();
     db = fakeDb({
       ...base,
@@ -530,7 +530,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(origem.lost_reason).toBe("mudou de funil");
   });
 
-  it("usa o motivo de perda informado quando ele é canônico", async () => {
+  it("uses the informed loss reason when it is canonical", async () => {
     const { POST } = await import("./route");
 
     await POST(cloneRequest({ pipeline_id: P2, lost_reason: "price" }), params);
@@ -539,7 +539,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(origem.lost_reason).toBe("price");
   });
 
-  it("recusa troca para o mesmo funil (o caminho é o /move)", async () => {
+  it("refuses a swap to the same pipeline (the path is /move)", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P1 }), params);
@@ -549,7 +549,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.code).toBe("pipeline_unchanged");
   });
 
-  it("recusa etapa que não pertence ao funil destino", async () => {
+  it("refuses a stage that does not belong to the destination pipeline", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2, stage_id: S1_A }), params);
@@ -559,7 +559,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.code).toBe("stage_pipeline_mismatch");
   });
 
-  it("recusa negócio já encerrado", async () => {
+  it("refuses an already-closed deal", async () => {
     const { POST } = await import("./route");
     const deal = (db.tables.crm_leads ?? [])[0];
     if (!deal) throw new Error("o teste espera um crm_leads semeado neste ponto");
@@ -572,7 +572,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.code).toBe("lead_not_open");
   });
 
-  it("recusa funil inexistente na organização", async () => {
+  it("refuses a pipeline that does not exist in the organization", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(
@@ -585,7 +585,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.code).toBe("pipeline_not_found");
   });
 
-  it("recusa etapa de destino terminal (o clone nasceria fechado)", async () => {
+  it("refuses a terminal destination stage (the clone would be born closed)", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(cloneRequest({ pipeline_id: P2, stage_id: S2_LOST }), params);
@@ -595,7 +595,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.code).toBe("stage_destino_terminal");
   });
 
-  it("recusa funil de destino sem etapa aberta para receber o negócio", async () => {
+  it("refuses a destination pipeline with no open stage to receive the deal", async () => {
     db = fakeDb({
       ...seed(),
       crm_stages: (seed().crm_stages ?? []).filter((row) => row.id !== S2_A && row.id !== S2_B),
@@ -610,7 +610,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(body.error.code).toBe("pipeline_without_initial_stage");
   });
 
-  it("recusa ANTES de criar o clone quando o funil de origem não tem etapa de perda", async () => {
+  it("refuses BEFORE creating the clone when the origin pipeline has no loss stage", async () => {
     db = fakeDb({
       ...seed(),
       crm_stages: (seed().crm_stages ?? []).filter((row) => row.id !== S1_LOST),
@@ -627,7 +627,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect((db.tables.crm_leads ?? [])[0]?.status).toBe("open");
   });
 
-  it("o clone leva os campos personalizados INTEIROS, inclusive os que o destino não declara", async () => {
+  it("the clone carries the custom fields WHOLE, including the ones the destination does not declare", async () => {
     const base = seed();
     const origem = (base.crm_leads ?? [])[0];
     if (!origem) throw new Error("o teste espera um crm_leads semeado neste ponto");
@@ -652,7 +652,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
       numero_da_os: "OS-99",
     });
   });
-  it("a etapa de destino do clone passa pela régua de campos exigidos", async () => {
+  it("the clone's destination stage goes through the required-fields ruler", async () => {
     const base = seed();
     db = fakeDb({
       ...base,
@@ -693,7 +693,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(origemIntocada.pipeline_id).toBe(P1);
   });
 
-  it("o campo de ARQUIVO exigido no destino não trava o clone (#2829)", async () => {
+  it("a FILE field required at the destination does not block the clone (#2829)", async () => {
     const base = seed();
     db = fakeDb({
       ...base,
@@ -727,7 +727,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
     expect(clone?.stage_id).toBe(S2_B);
   });
 
-  it("o clone passa quando o campo exigido já vem preenchido da origem", async () => {
+  it("the clone passes when the required field already comes filled from the origin", async () => {
     const base = seed();
     const origem = (base.crm_leads ?? [])[0];
     if (!origem) throw new Error("o teste espera um crm_leads semeado neste ponto");
@@ -765,7 +765,7 @@ describe("POST /api/v1/leads/[id]/clone", () => {
 });
 
 describe("POST /api/v1/leads/[id]/move cross-pipeline", () => {
-  it("aponta o endpoint de clone no 422 (o clone que a P-01 mandava usar não existia)", async () => {
+  it("points at the clone endpoint in the 422 (the clone P-01 told you to use did not exist)", async () => {
     const { POST } = await import("../move/route");
 
     const response = await POST(
