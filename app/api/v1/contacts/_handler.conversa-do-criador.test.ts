@@ -131,9 +131,9 @@ function fakeDatabase(scenario: Scenario = {}) {
       reads.push({ tabela: table, filtros: filters });
       return queryChain(table, filters);
     },
-    rpc: async (nome: string, args: Record<string, unknown> = {}) => {
-      rpcs.push({ nome, args });
-      if (nome === "fn_service_begin") {
+    rpc: async (rpcName: string, args: Record<string, unknown> = {}) => {
+      rpcs.push({ nome: rpcName, args });
+      if (rpcName === "fn_service_begin") {
         return {
           data: {
             organization_id: ORG,
@@ -148,7 +148,7 @@ function fakeDatabase(scenario: Scenario = {}) {
           error: null,
         };
       }
-      if (nome === "fn_conversation_assign") {
+      if (rpcName === "fn_conversation_assign") {
         if (scenario.erroDoClaim) return { data: null, error: scenario.erroDoClaim };
         if (scenario.conversaJaTinhaDono) return { data: [], error: null };
         return {

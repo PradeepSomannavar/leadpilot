@@ -426,9 +426,9 @@ describe("POST /api/v1/contacts/import — bulk import does not open conversatio
   });
 
   it("uses the SAME rule at both entry points: only single-contact creation opens a conversation", async () => {
-    const { abreConversaAoCriar } = await import("@/lib/contacts/conversa-ao-criar");
+    const { abreConversaAoCriar: opensConversationOnCreate } = await import("@/lib/contacts/conversa-ao-criar");
 
-    expect(abreConversaAoCriar("importacao_csv")).toBe(false);
-    expect(abreConversaAoCriar("manual")).toBe(true);
+    expect(opensConversationOnCreate("importacao_csv")).toBe(false);
+    expect(opensConversationOnCreate("manual")).toBe(true);
   });
 });

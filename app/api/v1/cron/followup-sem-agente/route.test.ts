@@ -145,7 +145,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     ["appointment_no_show", "didn't show up"],
     ["inbound_after_silence", "volta a escrever"],
     ["lead_created", "negócio nasce"],
-  ])("também vigia o gatilho %s, e diz em português quando ele dispararia", async (kind, frase) => {
+  ])("also watches trigger %s and says in Portuguese when it would fire", async (kind, frase) => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({ ponteiros: [flow("f1", kind)], cap }) as never,
@@ -157,7 +157,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
   });
 
   it.each(["manual", "webhook"])(
-    "NÃO avisa sobre o fluxo %s — ele funciona sem agente, e o alarme seria falso",
+    "does NOT flag flow %s — it works without an agent, so the alert would be false",
     async (kind) => {
       const cap = emptyCapture();
       vi.mocked(createAdminClient).mockReturnValue(

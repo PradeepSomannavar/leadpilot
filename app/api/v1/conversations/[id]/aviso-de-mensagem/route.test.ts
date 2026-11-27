@@ -13,8 +13,8 @@ const state = vi.hoisted(() => ({
   sessao: null as { provider: string; social_platform: string | null } | null,
   // The transport-to-network mapping is tested where it lives (lib/channels).
   // Here we only check that both sessao fields REACH it.
-  marca: vi.fn((sessao?: { provider?: string | null } | null) =>
-    sessao?.provider === "transporte-qualquer" ? "whatsapp" : "unknown",
+  marca: vi.fn((session?: { provider?: string | null } | null) =>
+    session?.provider === "transporte-qualquer" ? "whatsapp" : "unknown",
   ),
   carregar: vi.fn(),
   adminCriado: vi.fn(),
@@ -96,9 +96,9 @@ describe("aviso-de-mensagem", () => {
   it("notifies any member when the conversation is unassigned", async () => {
     state.userId = "u-qualquer";
     state.carregar.mockResolvedValue({ tipo: "todos" });
-    const { status, corpo } = await checkNotification();
+    const { status, corpo: body } = await checkNotification();
     expect(status).toBe(200);
-    expect(corpo.data).toEqual({ avisar: true, conteudo: "nome", canal: "unknown" });
+    expect(body.data).toEqual({ avisar: true, conteudo: "nome", canal: "unknown" });
     // Read the facts from the sessao's ACTIVE organization for THIS conversation.
     expect(state.carregar.mock.calls[0]!.slice(1)).toEqual([ORG, CONV]);
   });
@@ -125,9 +125,9 @@ describe("aviso-de-mensagem", () => {
 
   it("returns 404 for a conversation hidden from the sessao without a service-role read", async () => {
     state.conversaVisivel = false;
-    const { status, corpo } = await checkNotification();
+    const { status, corpo: body } = await checkNotification();
     expect(status).toBe(404);
-    expect(corpo.error?.code).toBe("not_found");
+    expect(body.error?.code).toBe("not_found");
     expect(state.adminCriado).not.toHaveBeenCalled();
     expect(state.carregar).not.toHaveBeenCalled();
   });
