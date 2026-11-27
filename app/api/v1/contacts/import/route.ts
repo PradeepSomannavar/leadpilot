@@ -215,9 +215,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   let imported = 0;
   let skippedDuplicates = 0;
 
-  for (const { linha: rowNumber, contato: contato } of candidates) {
-    const phone = contato.phone_number as string | undefined;
-    const email = contato.email as string | undefined;
+  for (const { linha: rowNumber, contato: contact } of candidates) {
+    const phone = contact.phone_number as string | undefined;
+    const email = contact.email as string | undefined;
     // Only existing contacts or successful writes reserve identifiers.
     // Each repeated row reaches this point to get an outcome;
     if (
@@ -231,20 +231,20 @@ export async function POST(req: NextRequest): Promise<Response> {
     const insertRow: Record<string, unknown> = {
       organization_id: orgId,
       created_by_user_id: user.id,
-      name: contato.name ?? null,
-      display_name: contato.display_name ?? null,
-      email: contato.email ?? null,
-      phone_number: contato.phone_number ?? null,
-      birthdate: contato.birthdate ?? null,
-      tags: contato.tags ?? [],
+      name: contact.name ?? null,
+      display_name: contact.display_name ?? null,
+      email: contact.email ?? null,
+      phone_number: contact.phone_number ?? null,
+      birthdate: contact.birthdate ?? null,
+      tags: contact.tags ?? [],
       source: SOURCE_IMPORT_CSV,
       source_metadata: {},
       consent: {},
     };
-    if (contato.cpf) {
+    if (contact.cpf) {
       // LGPD: create the hash (dedupe) and encrypted value TOGETHER. The
       // `contacts_cpf_consistency` CHECK rejects the row if only one exists …
-      Object.assign(insertRow, await camposCpfParaGravar(supabase, contato.cpf as string));
+      Object.assign(insertRow, await camposCpfParaGravar(supabase, contact.cpf as string));
     }
 
     const { data: created, error: insErr } = await supabase
@@ -286,9 +286,9 @@ export async function POST(req: NextRequest): Promise<Response> {
         p_entity_id: (created as { id: string }).id,
         p_payload: {
           source: SOURCE_IMPORT_CSV,
-          has_email: !!contato.email,
-          has_phone: !!contato.phone_number,
-          has_cpf: !!contato.cpf,
+          has_email: !!contact.email,
+          has_phone: !!contact.phone_number,
+          has_cpf: !!contact.cpf,
         },
         p_metadata: { request_id: requestId, actor_type: "user" },
         p_organization_id: orgId,

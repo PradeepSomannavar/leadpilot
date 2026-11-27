@@ -31,7 +31,7 @@ const READABLE_REASON: Record<MotivoDaResolucao, string> = {
   canal_arquivado: "the channel was archived",
 };
 
-interface AvisoAberto {
+interface OpenNotice {
   id: string;
   ref_id: string | null;
 }
@@ -63,8 +63,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", noticesError.message, 500, { requestId });
   }
 
-  const openNotices = new Map<string, AvisoAberto>();
-  for (const a of (openRaw ?? []) as AvisoAberto[]) {
+  const openNotices = new Map<string, OpenNotice>();
+  for (const a of (openRaw ?? []) as OpenNotice[]) {
     if (a.ref_id !== null) openNotices.set(a.ref_id, a);
   }
 
@@ -86,7 +86,7 @@ async function handle(req: NextRequest): Promise<Response> {
   let notified = 0;
   let resolved = 0;
 
-  const resolveNotice = async (notice: AvisoAberto, motivo: MotivoDaResolucao): Promise<void> => {
+  const resolveNotice = async (notice: OpenNotice, motivo: MotivoDaResolucao): Promise<void> => {
     const { data } = await admin
       .from("agent_inbox_items")
       .update({

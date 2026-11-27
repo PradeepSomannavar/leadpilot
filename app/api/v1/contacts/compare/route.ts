@@ -69,7 +69,7 @@ function listFrom(value: unknown): string[] {
 function prospectingFrom(candidates: Array<{ contact_id: string; data: unknown }>, contactId: string): Prospecting {
   const categories = new Set<string>();
   const addresses = new Set<string>();
-  const sites = new Set<string>();
+  const websites = new Set<string>();
   const socialNetworks = new Set<string>();
   const emails = new Set<string>();
   const phones = new Set<string>();
@@ -82,7 +82,7 @@ function prospectingFrom(candidates: Array<{ contact_id: string; data: unknown }
     const address = textFrom(data.address);
     if (address) addresses.add(address);
     const website = textFrom(data.website);
-    if (website) sites.add(website);
+    if (website) websites.add(website);
     for (const social of listFrom(data.socials)) socialNetworks.add(social);
     for (const email of listFrom(data.emails)) emails.add(email);
     const phone = textFrom(data.phone);
@@ -93,7 +93,7 @@ function prospectingFrom(candidates: Array<{ contact_id: string; data: unknown }
   return {
     categorias: [...categories],
     enderecos: [...addresses],
-    sites: [...sites],
+    sites: [...websites],
     redes: [...socialNetworks],
     emails: [...emails],
     telefones: [...phones],

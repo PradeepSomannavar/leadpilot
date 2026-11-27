@@ -142,8 +142,8 @@ async function emitNoteMentions(input: {
   // TWO paths, and their order matters: STRUCTURAL mentions (saved by the
   // #2372 autocomplete) carry the ID in the body, so they do not depend on …
   const structuralMentions = new Set(idsDeMencaoEstrutural(input.body));
-  const textualMentions = tokensDeMencao(input.body);
-  if (structuralMentions.size === 0 && textualMentions.length === 0) return;
+  const textMentions = tokensDeMencao(input.body);
+  if (structuralMentions.size === 0 && textMentions.length === 0) return;
   const admin = createAdminClient();
   const { data: members } = await admin
     .from("user_organizations")
@@ -178,7 +178,7 @@ async function emitNoteMentions(input: {
         await emit(userId);
         return;
       }
-      if (textualMentions.length === 0) return;
+      if (textMentions.length === 0) return;
       const { data: userResult } = await admin.auth.admin.getUserById(userId);
       const mentionedUser = userResult?.user;
       if (!mentionedUser?.email) return;

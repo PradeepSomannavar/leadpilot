@@ -61,9 +61,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // The CAPTURE HISTORY (`webhook_lead_captures`) runs on the SAME tick, and
   // not in a new cron:
-  let captacao: Awaited<ReturnType<typeof podarHistoricoDeCaptacao>>;
+  let capture: Awaited<ReturnType<typeof podarHistoricoDeCaptacao>>;
   try {
-    captacao = await podarHistoricoDeCaptacao(admin, {
+    capture = await podarHistoricoDeCaptacao(admin, {
       // The RAW STRING, and not an already-coerced number: whoever interprets it is
       // `lib/retencao/politica.ts`, which knows how to resolve garbage to the safe side AND …
       diasBrutos: env.LEAD_CAPTURE_RETENTION_DAYS,
@@ -95,11 +95,11 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (fileFailure) {
     return fail("internal_error", "webhook_events_log_retention_failed", 500, {
       requestId,
-      details: { erro: fileFailure.slice(0, 300), arquivo_forense: fileResult, captacao },
+      details: { erro: fileFailure.slice(0, 300), arquivo_forense: fileResult, captacao: capture },
     });
   }
 
-  return ok({ ...fileResult, captacao }, { requestId });
+  return ok({ ...fileResult, captacao: capture }, { requestId });
 }
 
 /**

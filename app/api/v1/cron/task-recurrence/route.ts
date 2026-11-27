@@ -33,11 +33,11 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
     return ok(result, { requestId });
-  } catch (erro) {
+  } catch (error) {
     // A database failure is 500 and shows up in the log: the next run tries again, and
     // the unique index guarantees that trying again doesn't duplicate what was already born.
     logger.error("[task-recurrence] varredura falhou", {
-      error: erro instanceof Error ? erro.message : String(erro),
+      error: error instanceof Error ? error.message : String(error),
       requestId,
     });
     return fail("internal_error", "Failed to generate the recurring tasks.", 500, { requestId });

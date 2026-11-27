@@ -63,7 +63,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const orgsWithRule = [...new Set(allRules.map((r) => r.organization_id as string))];
-  const { data: organizacoes } = await admin
+  const { data: organizations } = await admin
     .from("organizations")
     .select("id, timezone")
     .in("id", orgsWithRule.slice(0, TAMANHO_DO_LOTE));
@@ -75,7 +75,7 @@ async function handle(req: NextRequest): Promise<Response> {
     pulados[reason] = (pulados[reason] ?? 0) + howMany;
   };
 
-  for (const organization of organizacoes ?? []) {
+  for (const organization of organizations ?? []) {
     const org = organization.id as string;
     const timezone = fusoDaOrganizacao(organization.timezone as string | null);
 
@@ -164,15 +164,15 @@ async function handle(req: NextRequest): Promise<Response> {
           .eq("payload->>rule_id", rule.id)
           .in("entity_id", batch);
         for (const previous of previousRows ?? []) {
-          const valor = (previous.payload as { valor?: unknown } | null)?.valor;
+          const value = (previous.payload as { valor?: unknown } | null)?.valor;
           const leadId = previous.entity_id as string;
-          if (valor === undefined || valor === null) {
+          if (value === undefined || value === null) {
             // A row older than #1540: with no value there is no way to rearm, and DESERTING
             // the old lock would re-emit the notice for every pair already notified in the …
             jaEmitidos.add(chaveDeDisparo(rule.id, leadId));
             continue;
           }
-          jaEmitidos.add(chaveDeDisparoComValor(rule.id, leadId, valor));
+          jaEmitidos.add(chaveDeDisparoComValor(rule.id, leadId, value));
         }
       }
 
@@ -244,7 +244,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   return ok(
     {
-      organizacoes: (organizacoes ?? []).length,
+      organizacoes: (organizations ?? []).length,
       regras: allRules.length,
       examinados,
       emitidos,

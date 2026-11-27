@@ -74,7 +74,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const { blueprint, midiasNaoExportadas } = blueprintDasRespostasRapidas(rows);
+  const { blueprint, midiasNaoExportadas: unexportedMedia } = blueprintDasRespostasRapidas(rows);
 
   await audit({
     action: "template.exported",
@@ -87,7 +87,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
       // HOW MANY and HOW MANY WITH MEDIA — never title or body: the export audit
       // exists to prove what left, not to store the sales script.
       total: blueprint.itens.length,
-      midias_nao_exportadas: midiasNaoExportadas,
+      midias_nao_exportadas: unexportedMedia,
       versao: blueprint.versao,
       tipo: blueprint.tipo,
     },
@@ -102,8 +102,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
       "X-Request-Id": requestId,
       // What the file left behind, readable by whoever integrates without opening the
       // body: media doesn't travel (the path belongs to the source organization).
-      ...(midiasNaoExportadas > 0
-        ? { "X-Blueprint-Midias-Nao-Exportadas": String(midiasNaoExportadas) }
+      ...(unexportedMedia > 0
+        ? { "X-Blueprint-Midias-Nao-Exportadas": String(unexportedMedia) }
         : {}),
     },
   });
