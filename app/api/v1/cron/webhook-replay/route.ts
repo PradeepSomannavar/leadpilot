@@ -29,15 +29,15 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "let accepted",
   "try",
   "const result",
-  "if (efeito(fromQr) + efeito(accepted) > 0)",
+  "if (effect(fromQr) + effect(accepted) > 0)",
   "if (failed)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
-const VAZIO: ResultadoDoReplay = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+const EMPTY: ResultadoDoReplay = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
 
-const efeito = (r: ResultadoDoReplay) => r.processadas + r.desistidas;
+const effect = (r: ResultadoDoReplay) => r.processadas + r.desistidas;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -53,7 +53,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const now = new Date();
   let failed = false;
 
-  let fromQr: ResultadoDoReplay = VAZIO;
+  let fromQr: ResultadoDoReplay = EMPTY;
   try {
     fromQr = await reprocessarArquivoDeWebhooks(admin, now, requestId);
   } catch (err) {
@@ -61,7 +61,7 @@ async function handle(req: NextRequest): Promise<Response> {
     logger.error("[webhook-replay] falhou", { error: err instanceof Error ? err.message : String(err), requestId });
   }
 
-  let accepted: ResultadoDoReplay = VAZIO;
+  let accepted: ResultadoDoReplay = EMPTY;
   try {
     accepted = await reprocessarEntradasAceitas(admin, now);
   } catch (err) {
@@ -77,7 +77,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const result = { ...fromQr, entradas_aceitas: accepted };
 
   // A run that neither reprocessed nor gave up on anything isn't a mutation and doesn't audit.
-  if (efeito(fromQr) + efeito(accepted) > 0) {
+  if (effect(fromQr) + effect(accepted) > 0) {
     void audit({
       action: "webhook.replay_run",
       organizationId: null,

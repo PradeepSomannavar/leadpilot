@@ -124,8 +124,8 @@ async function alertForgottenWait(
   }
 
   let avisadas = 0;
-  for (const [orgId, linhas] of byOrganization) {
-    const n = linhas.length;
+  for (const [orgId, rows] of byOrganization) {
+    const n = rows.length;
 
         // One alert per organization: keep the same one open, and open another only for
         // a message that became stuck later (see "The alert doesn't reopen by itself").
@@ -148,7 +148,7 @@ async function alertForgottenWait(
       });
       continue;
     }
-    const expiredByLatest = Math.max(...linhas.map(waitDeadline));
+    const expiredByLatest = Math.max(...rows.map(waitDeadline));
     const jaCoberta = latest && new Date(latest.created_at).getTime() >= expiredByLatest;
     if (latest?.status === "open" || jaCoberta) continue;
 
@@ -160,7 +160,7 @@ async function alertForgottenWait(
       body:
         `${n === 1 ? "One message follows" : `${n} mensagens seguem`} waiting to send, and the connection is already up. Open the conversation to decide what to do. Nothing was resent automatically: the text may no longer make sense after so long.`,
       ref_kind: "conversation",
-      ref_id: linhas[0]?.conversation_id ?? null,
+      ref_id: rows[0]?.conversation_id ?? null,
     });
     if (insErr) {
       logger.error("[recover-stuck-messages] aviso de espera esquecida falhou", {

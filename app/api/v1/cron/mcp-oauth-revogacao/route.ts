@@ -26,8 +26,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (await recursoOcioso("mcp_a_revogar")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   try {
-    const resultado = await revogarVencidas(createAdminClient());
-    return ok(resultado, { requestId });
+    const result = await revogarVencidas(createAdminClient());
+    return ok(result, { requestId });
   } catch (err) {
     logger.error("[mcp-oauth-revogacao] a rodada falhou", {
       request_id: requestId,

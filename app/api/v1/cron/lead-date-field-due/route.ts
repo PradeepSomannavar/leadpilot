@@ -71,7 +71,7 @@ async function handle(req: NextRequest): Promise<Response> {
   let emitidos = 0;
   let examinados = 0;
   const pulados: Record<string, number> = {};
-  const pular = (reason: string, howMany = 1) => {
+  const skip = (reason: string, howMany = 1) => {
     pulados[reason] = (pulados[reason] ?? 0) + howMany;
   };
 
@@ -86,7 +86,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (!eHoraDaVarredura(now, timezone)) continue;
       localToday = diaLocal(now, timezone);
     } catch {
-      pular("fuso_invalido");
+      skip("fuso_invalido");
       continue;
     }
 
@@ -97,13 +97,13 @@ async function handle(req: NextRequest): Promise<Response> {
       if (!config) {
         // A crooked row (filled in by hand, or from before the screen existed) matches
         // nothing, and doesn't stop its sisters from running.
-        pular("config_invalida");
+        skip("config_invalida");
         continue;
       }
 
       const target = diaAlvo(localToday, config.dias);
       if (!target) {
-        pular("config_invalida");
+        skip("config_invalida");
         continue;
       }
 
@@ -138,7 +138,7 @@ async function handle(req: NextRequest): Promise<Response> {
           error: error.message,
           requestId,
         });
-        pular("consulta_falhou");
+        skip("consulta_falhou");
         continue;
       }
 
@@ -192,7 +192,7 @@ async function handle(req: NextRequest): Promise<Response> {
           id: lead.id as string,
           valor: (lead.custom_fields as DealFields)?.[config.campo] ?? null,
         }));
-      if (fresh.length < matches.length) pular("ja_emitido", matches.length - fresh.length);
+      if (fresh.length < matches.length) skip("ja_emitido", matches.length - fresh.length);
 
       for (const candidate of fresh) {
         const { error: eventError } = await admin.rpc("emit_event" as never, {
@@ -223,7 +223,7 @@ async function handle(req: NextRequest): Promise<Response> {
             error: eventError.message,
             requestId,
           });
-          pular("emissao_falhou");
+          skip("emissao_falhou");
           continue;
         }
         emitidos += 1;
