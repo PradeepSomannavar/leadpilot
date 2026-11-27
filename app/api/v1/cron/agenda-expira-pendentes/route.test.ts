@@ -8,21 +8,21 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const ORG_RAPIDA = "11111111-1111-4111-8111-111111111111";
+const FAST_ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_LENTA = "22222222-2222-4222-8222-222222222222";
 
-const hAtras = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 /** Captures what the UPDATE received, including the chained filters. */
-function admin(pendentes: Array<Record<string, unknown>>, capturado: Record<string, unknown>) {
+function admin(pendingRows: Array<Record<string, unknown>>, capturado: Record<string, unknown>) {
   return {
-    from(tabela: string) {
-      if (tabela === "organizations") {
+    from(table: string) {
+      if (table === "organizations") {
         return {
           select: () => ({
             in: async () => ({
               data: [
-                { id: ORG_RAPIDA, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440, pending_expires_after_minutes: 60 } } },
+                { id: FAST_ORG, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440, pending_expires_after_minutes: 60 } } },
                 // Without the field: it falls back to the default of 1440 (24h).
                 { id: ORG_LENTA, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440 } } },
               ],
@@ -36,7 +36,7 @@ function admin(pendentes: Array<Record<string, unknown>>, capturado: Record<stri
           eq: (col: string, val: string) => {
             capturado.selectEq = { col, val };
             return {
-              order: () => ({ limit: async () => ({ data: pendentes, error: null }) }),
+              order: () => ({ limit: async () => ({ data: pendingRows, error: null }) }),
             };
           },
         }),
@@ -76,11 +76,11 @@ describe("agenda-expira-pendentes", () => {
       admin(
         [
           // 2h of life in an org with a 1h deadline → expires.
-          { id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(2), starts_at: hAtras(-48) },
+          { id: "a", organization_id: FAST_ORG, created_at: hoursAgo(2), starts_at: hoursAgo(-48) },
           // 2h of life in an org with a 24h deadline (default) → stays.
-          { id: "b", organization_id: ORG_LENTA, created_at: hAtras(2), starts_at: hAtras(-48) },
+          { id: "b", organization_id: ORG_LENTA, created_at: hoursAgo(2), starts_at: hoursAgo(-48) },
           // 30h of life in the slow org → expires.
-          { id: "c", organization_id: ORG_LENTA, created_at: hAtras(30), starts_at: hAtras(-48) },
+          { id: "c", organization_id: ORG_LENTA, created_at: hoursAgo(30), starts_at: hoursAgo(-48) },
         ],
         capturado,
       ) as never,
@@ -97,7 +97,7 @@ describe("agenda-expira-pendentes", () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [{ id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(5), starts_at: hAtras(-48) }],
+        [{ id: "a", organization_id: FAST_ORG, created_at: hoursAgo(5), starts_at: hoursAgo(-48) }],
         capturado,
       ) as never,
     );
@@ -118,7 +118,7 @@ describe("agenda-expira-pendentes", () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [{ id: "b", organization_id: ORG_LENTA, created_at: hAtras(1), starts_at: hAtras(-48) }],
+        [{ id: "b", organization_id: ORG_LENTA, created_at: hoursAgo(1), starts_at: hoursAgo(-48) }],
         capturado,
       ) as never,
     );
@@ -134,7 +134,7 @@ describe("agenda-expira-pendentes", () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [{ id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(9), starts_at: hAtras(-48) }],
+        [{ id: "a", organization_id: FAST_ORG, created_at: hoursAgo(9), starts_at: hoursAgo(-48) }],
         capturado,
       ) as never,
     );
