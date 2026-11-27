@@ -13,65 +13,65 @@ import { POST } from "./route";
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
 const CONV = "aaaaaaaa-1111-4000-8000-000000000001";
-const CONTATO = "aaaaaaaa-5555-4000-8000-000000000009";
-const CONVERSA_DA_ORG = { id: CONV, organization_id: ORG_A, contact_id: CONTATO };
+const CONTACT = "aaaaaaaa-5555-4000-8000-000000000009";
+const ORG_CONVERSATION = { id: CONV, organization_id: ORG_A, contact_id: CONTACT };
 
 type Rpc = { nome: string; params: Record<string, unknown> };
 
 /** The client double: records the RPCs and answers whatever the case asks. */
-function clienteFake(resposta: { data: unknown; error: { message: string } | null }): {
+function fakeClient(response: { data: unknown; error: { message: string } | null }): {
   cliente: SupabaseClient;
   rpcs: Rpc[];
 } {
   const rpcs: Rpc[] = [];
-  const cliente = {
-    rpc: async (nome: string, params: Record<string, unknown>) => {
-      rpcs.push({ nome, params });
-      if (nome === "emit_event") return { data: null, error: null };
-      return resposta;
+  const client = {
+    rpc: async (name: string, params: Record<string, unknown>) => {
+      rpcs.push({ nome: name, params });
+      if (name === "emit_event") return { data: null, error: null };
+      return response;
     },
   } as unknown as SupabaseClient;
-  return { cliente, rpcs };
+  return { cliente: client, rpcs };
 }
 
-function authzDeSessao(cliente: SupabaseClient) {
+function sessionAuthz(client: SupabaseClient) {
   return {
     ok: true as const,
     organizationId: ORG_A,
     actor: { type: "user" as const, id: USER, role: "agent" as const },
-    supabase: cliente,
+    supabase: client,
     idioma: "en" as const,
     via: "session" as const,
   };
 }
 
-function authzDeToken(cliente: SupabaseClient) {
+function authzDeToken(client: SupabaseClient) {
   return {
-    ...authzDeSessao(cliente),
+    ...sessionAuthz(client),
     actor: { type: "api_token" as const, id: "aaaaaaaa-7777-4000-8000-000000000001", role: "agent" as const },
     via: "token" as const,
     scopes: ["mcp:write"],
   };
 }
 
-function requisicao(): NextRequest {
+function request(): NextRequest {
   return new NextRequest("http://localhost/api/v1/conversations/open-with-contact", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contact_id: CONTATO }),
+    body: JSON.stringify({ contact_id: CONTACT }),
   });
 }
 
 const mResolve = vi.mocked(resolveAuthDual);
-const mTeto = vi.mocked(tetoDeEscritaDoToken);
-const mSuporte = vi.mocked(requireSupportWrite);
-const mAbrir = vi.mocked(openSharedContactConversation);
+const mockedCap = vi.mocked(tetoDeEscritaDoToken);
+const mockedSupport = vi.mocked(requireSupportWrite);
+const mockedOpen = vi.mocked(openSharedContactConversation);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mSuporte.mockResolvedValue(null);
-  mTeto.mockResolvedValue(null);
-  mAbrir.mockResolvedValue({ conversation_id: CONV, contact_id: CONTATO });
+  mockedSupport.mockResolvedValue(null);
+  mockedCap.mockResolvedValue(null);
+  mockedOpen.mockResolvedValue({ conversation_id: CONV, contact_id: CONTACT });
 });
 
 vi.mock("@/lib/api/auth-dual", () => ({
@@ -88,10 +88,10 @@ vi.mock("@/lib/messaging/open-shared-contact-conversation", () => ({
 
 describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
   it("⭐ a sessão do navegador pede o claim da conversa que acabou de abrir", async () => {
-    const { cliente, rpcs } = clienteFake({ data: [CONVERSA_DA_ORG], error: null });
-    mResolve.mockResolvedValue(authzDeSessao(cliente));
+    const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
+    mResolve.mockResolvedValue(sessionAuthz(client));
 
-    const res = await POST(requisicao());
+    const res = await POST(request());
     expect(res.status).toBe(200);
 
     expect(rpcs).toHaveLength(2);
@@ -115,53 +115,53 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
   });
 
   it("o cliente é o da SESSÃO, nunca o admin que abriu a conversa", async () => {
-    const { cliente, rpcs } = clienteFake({ data: [CONVERSA_DA_ORG], error: null });
-    mResolve.mockResolvedValue(authzDeSessao(cliente));
+    const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
+    mResolve.mockResolvedValue(sessionAuthz(client));
 
-    await POST(requisicao());
+    await POST(request());
     expect(rpcs).toHaveLength(2);
-    expect(mAbrir).toHaveBeenCalledOnce();
+    expect(mockedOpen).toHaveBeenCalledOnce();
   });
 
   it("token de servidor NÃO assume em nome de ninguém", async () => {
-    const { cliente, rpcs } = clienteFake({ data: [CONVERSA_DA_ORG], error: null });
-    mResolve.mockResolvedValue(authzDeToken(cliente));
+    const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
+    mResolve.mockResolvedValue(authzDeToken(client));
 
-    const res = await POST(requisicao());
+    const res = await POST(request());
     expect(res.status).toBe(200);
     expect(rpcs).toHaveLength(0);
   });
 
   it("conversa que já tinha dono (zero linhas) não vira erro nem muda a resposta", async () => {
-    const { cliente, rpcs } = clienteFake({ data: [], error: null });
-    mResolve.mockResolvedValue(authzDeSessao(cliente));
+    const { cliente: client, rpcs } = fakeClient({ data: [], error: null });
+    mResolve.mockResolvedValue(sessionAuthz(client));
 
-    const res = await POST(requisicao());
+    const res = await POST(request());
     expect(res.status).toBe(200);
     expect(rpcs).toHaveLength(1);
     await expect(res.json()).resolves.toMatchObject({
-      data: { conversation_id: CONV, contact_id: CONTATO },
+      data: { conversation_id: CONV, contact_id: CONTACT },
     });
   });
 
   it("falha do claim não derruba a abertura (a conversa já existe)", async () => {
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { cliente } = clienteFake({ data: null, error: { message: "boom" } });
-    mResolve.mockResolvedValue(authzDeSessao(cliente));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { cliente: client } = fakeClient({ data: null, error: { message: "boom" } });
+    mResolve.mockResolvedValue(sessionAuthz(client));
 
-    const res = await POST(requisicao());
+    const res = await POST(request());
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toMatchObject({ data: { conversation_id: CONV } });
-    expect(erro).toHaveBeenCalled();
-    erro.mockRestore();
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it("canal escolhido desligado/fora do ar recusa com o motivo, sem criar e sem assumir", async () => {
-    const { cliente, rpcs } = clienteFake({ data: [CONVERSA_DA_ORG], error: null });
-    mResolve.mockResolvedValue(authzDeSessao(cliente));
-    mAbrir.mockRejectedValue(new Error("session_unavailable"));
+    const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
+    mResolve.mockResolvedValue(sessionAuthz(client));
+    mockedOpen.mockRejectedValue(new Error("session_unavailable"));
 
-    const res = await POST(requisicao());
+    const res = await POST(request());
 
     expect(res.status).toBe(409);
     await expect(res.json()).resolves.toMatchObject({
