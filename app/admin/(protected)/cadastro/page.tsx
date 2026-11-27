@@ -14,49 +14,49 @@ export const dynamic = "force-dynamic";
 
 /** The screen where the installation owner decides whether to allow open sign-up. */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
 
   // The queue is read only when the setting is enabled; otherwise this remains the previous screen.
-  const modo = await modoDeCadastro();
-  const pedidos = modo === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
+  const signupMode = await modoDeCadastro();
+  const requests = signupMode === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
 
   // #1668 — the kit applies the new mode to GoTrue only during `install`/`update.sh`,
   // so a change here applies immediately to the CRM rule and to DIRECT sign-up …
-  const aviso = await haAvisoDeTrocaDeModo(modo);
+  const warning = await haAvisoDeTrocaDeModo(signupMode);
   // `update.sh` writes `DISABLE_SIGNUP` only when `SINGLE_SERVER=1` (the same
   // variable in the same `.env` that compose passes to the app).
-  const kitSincroniza = process.env.SINGLE_SERVER === "1";
-  const alvoDoGoTrue = modo === "so_convite" ? "true" : "false";
+  const kitSyncs = process.env.SINGLE_SERVER === "1";
+  const goTrueTarget = signupMode === "so_convite" ? "true" : "false";
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Sign-up", usuario.idioma)}
+          {traduzir("Sign-up", user.idioma)}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir("Who can create an account on this installation.", usuario.idioma)}
+          {traduzir("Who can create an account on this installation.", user.idioma)}
         </p>
       </div>
-      {aviso && (
+      {warning && (
         <div
           role="status"
           className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20"
         >
           <p className="font-medium">
-            {traduzir("The mode change hasn't reached the server yet.", usuario.idioma)}
+            {traduzir("The mode change hasn't reached the server yet.", user.idioma)}
           </p>
-          {kitSincroniza ? (
+          {kitSyncs ? (
             <>
               <p className="mt-1">
                 {traduzir(
                   "The change only applies to direct sign-up after the next server update: the CRM already follows the new mode, but the VPS's GoTrue still follows the previous one. This screen only warns you — nothing gets fixed here.",
-                  usuario.idioma,
+                  user.idioma,
                 )}
               </p>
               <p className="mt-2">
-                {traduzir("To apply it now, run this on the VPS:", usuario.idioma)}
+                {traduzir("To apply it now, run this on the VPS:", user.idioma)}
               </p>
               <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
                 bash hostgator-setup-kit/update.sh
@@ -67,32 +67,32 @@ export default async function Page() {
               <p className="mt-1">
                 {traduzir(
                   "With Supabase running separately, direct sign-up doesn't follow the change on its own: the CRM already follows the new mode, but Supabase still follows the previous one. This screen only warns you — nothing gets fixed here.",
-                  usuario.idioma,
+                  user.idioma,
                 )}
               </p>
               <p className="mt-2">
-                {modo === "so_convite"
+                {signupMode === "so_convite"
                   ? traduzir(
                       'In the Supabase dashboard, under Authentication → Sign In / Up, turn off "Allow new users to sign up".',
-                      usuario.idioma,
+                      user.idioma,
                     )
                   : traduzir(
                       'In the Supabase dashboard, under Authentication → Sign In / Up, turn on "Allow new users to sign up".',
-                      usuario.idioma,
+                      user.idioma,
                     )}
               </p>
               <p className="mt-2">
-                {traduzir("On a self-hosted GoTrue, the equivalent key is:", usuario.idioma)}
+                {traduzir("On a self-hosted GoTrue, the equivalent key is:", user.idioma)}
               </p>
               <code className="mt-1 block overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
-                DISABLE_SIGNUP={alvoDoGoTrue}
+                DISABLE_SIGNUP={goTrueTarget}
               </code>
             </>
           )}
         </div>
       )}
-      <FormularioDeCadastro modoInicial={modo} />
-      {pedidos && <PedidosPendentes pedidos={pedidos} />}
+      <FormularioDeCadastro modoInicial={signupMode} />
+      {requests && <PedidosPendentes pedidos={requests} />}
     </div>
   );
 }
