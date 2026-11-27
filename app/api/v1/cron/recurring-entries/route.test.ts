@@ -5,52 +5,52 @@ import { fimDaRecorrencia } from "@/lib/financeiro/recorrencia-do-negocio";
 import { competenciaDoMes, dentroDoPrazo } from "./route";
 
 describe("competenciaDoMes", () => {
-  it("o dia existe no mês, e é ele", () => {
+  it("the day exists in the month, and it is that one", () => {
     expect(competenciaDoMes(2026, 9, 10)).toBe("2026-09-10");
   });
 
-  it("dia 31 em mês de 30 cai no dia 30", () => {
+  it("day 31 in a 30-day month falls on day 30", () => {
     expect(competenciaDoMes(2026, 9, 31)).toBe("2026-09-30");
   });
 
-  it("dia 31 em fevereiro comum cai no dia 28", () => {
+  it("day 31 in a regular February falls on day 28", () => {
     expect(competenciaDoMes(2026, 2, 31)).toBe("2026-02-28");
   });
 
-  it("dia 30 em fevereiro BISSEXTO cai no dia 29", () => {
+  it("day 30 in a LEAP February falls on day 29", () => {
     // 2028 is a leap year. If the implementation used a fixed 28 for February, this
     // case would go unnoticed and it would charge a day early every four years.
     expect(competenciaDoMes(2028, 2, 30)).toBe("2028-02-29");
   });
 
-  it("dia 31 em mês de 31 continua sendo 31", () => {
+  it("day 31 in a 31-day month stays 31", () => {
     expect(competenciaDoMes(2026, 1, 31)).toBe("2026-01-31");
     expect(competenciaDoMes(2026, 12, 31)).toBe("2026-12-31");
   });
 
-  it("dia 1 é sempre dia 1", () => {
+  it("day 1 is always day 1", () => {
     expect(competenciaDoMes(2026, 2, 1)).toBe("2026-02-01");
   });
 
-  it("o mês e o dia saem com dois dígitos — é uma data que vai para uma coluna date", () => {
+  it("the month and the day come out with two digits — it is a date headed for a date column", () => {
     // Without the padding, "2026-2-5" isn't an ISO date and Postgres would refuse it (or,
     // worse, some layer would read it differently).
     expect(competenciaDoMes(2026, 2, 5)).toBe("2026-02-05");
   });
 
-  it("dezembro não vira janeiro do ano seguinte", () => {
+  it("December does not turn into January of the following year", () => {
     // The last-day calculation uses day 0 of the FOLLOWING month, and this is exactly where
     // que um off-by-one viraria 2027-01-31.
     expect(competenciaDoMes(2026, 12, 31)).toBe("2026-12-31");
   });
 });
 
-describe("dentroDoPrazo — o molde para no último mês do contrato (#3602, doc 312)", () => {
-  it("sem ends_on, todo mês nasce (molde digitado à mão)", () => {
+describe("dentroDoPrazo — the template stops at the contract's last month (#3602, doc 312)", () => {
+  it("without ends_on, every month is generated (hand-typed template)", () => {
     expect(dentroDoPrazo("2099-12-05", null)).toBe(true);
   });
 
-  it("contrato de 12 meses ganho em novembro gera 12 competências e para", () => {
+  it("a 12-month contract won in November generates 12 periods and stops", () => {
     const end = fimDaRecorrencia(12, 31, new Date("2026-11-20T12:00:00Z"));
     expect(end).toBe("2027-10-31");
 

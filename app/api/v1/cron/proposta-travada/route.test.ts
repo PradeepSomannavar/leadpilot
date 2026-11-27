@@ -62,19 +62,19 @@ function fakeDb(rows: FakeRow[], afterSelect?: () => void, messagesById: Record<
 }
 
 describe("recuperarPropostasTravadas", () => {
-  it("volta a rascunho proposta presa em enviando ha mais de 5 minutos, sem reenviar nada", async () => {
+  it("a proposal stuck in sending for more than 5 minutes goes back to draft, without resending anything", async () => {
     const { admin } = fakeDb([{ id: "prop-1", organization_id: "org-1", status: "enviando" }]);
     const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 1, organizations: 1 });
   });
 
-  it("nao mexe em nada quando nao ha proposta presa", async () => {
+  it("touches nothing when there is no stuck proposal", async () => {
     const { admin } = fakeDb([]);
     const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 0, revertidas: 0, organizations: 0 });
   });
 
-  it("agrupa por organizacao: duas propostas da mesma org geram UM aviso, nao dois", async () => {
+  it("groups by organization: two proposals of the same org produce ONE notice, not two", async () => {
     const { admin, avisos: notices } = fakeDb([
       { id: "prop-1", organization_id: "org-1", status: "enviando" },
       { id: "prop-2", organization_id: "org-1", status: "enviando" },
@@ -84,7 +84,7 @@ describe("recuperarPropostasTravadas", () => {
     expect(notices.length).toBe(1);
   });
 
-  it("corrida: a mensagem confirmou entre o SELECT e o UPDATE — a trava .eq('status','enviando') protege, não reverte", async () => {
+  it("race: the message was confirmed between the SELECT and the UPDATE — the .eq('status','enviando') lock protects, it does not revert", async () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando" }];
     const { admin, avisos: notices } = fakeDb(rows, () => {
       rows[0]!.status = "enviada"; // o ack chega ENTRE o SELECT e o UPDATE.
@@ -96,7 +96,7 @@ describe("recuperarPropostasTravadas", () => {
     expect(rows[0]!.status).toBe("enviada"); // continua enviada — não foi revertida.
   });
 
-  it("mensagem ainda 'queued' (sem credencial, o agent-engine reagenda): nao reverte, nao e' presa de verdade (I1)", async () => {
+  it("a message still 'queued' (with no credential, the agent-engine reschedules): does not revert, it is not really stuck (I1)", async () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando", message_id: "msg-1" }];
     const { admin, avisos: notices } = fakeDb(rows, undefined, { "msg-1": "queued" });
 
@@ -106,7 +106,7 @@ describe("recuperarPropostasTravadas", () => {
     expect(rows[0]!.status).toBe("enviando"); // continua tentando — não é presa de verdade.
   });
 
-  it("mensagem 'failed' de verdade: reverte normalmente", async () => {
+  it("a truly 'failed' message: reverts as usual", async () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando", message_id: "msg-1" }];
     const { admin, avisos: notices } = fakeDb(rows, undefined, { "msg-1": "failed" });
 
@@ -116,7 +116,7 @@ describe("recuperarPropostasTravadas", () => {
     expect(rows[0]!.status).toBe("rascunho");
   });
 
-  it("sem message_id (processo morreu antes de enviar): reverte normalmente", async () => {
+  it("without message_id (the process died before sending): reverts as usual", async () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando", message_id: null }];
     const { admin } = fakeDb(rows);
 

@@ -6,34 +6,34 @@ import { diasDeAniversarioAgora, HORA_DE_PARABENIZAR } from "./route";
 const AS_NOVE_EM_SP = new Date("2026-09-14T12:00:00.000Z");
 
 describe("diasDeAniversarioAgora", () => {
-  it("na hora marcada, devolve o dia local", () => {
+  it("on the exact hour, returns the local day", () => {
     expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "America/Sao_Paulo")).toEqual([914]);
   });
 
-  it("fora da hora marcada não devolve nada — é o que faz a varredura horária agir uma vez", () => {
+  it("outside the exact hour it returns nothing — which is what makes the hourly sweep act once", () => {
     const anHourLater = new Date("2026-09-14T13:00:00.000Z");
     expect(diasDeAniversarioAgora(anHourLater, "America/Sao_Paulo")).toEqual([]);
   });
 
-  it("o MESMO instante age em um fuso e não em outro", () => {
+  it("the SAME instant acts in one timezone and not in another", () => {
     // It's the whole rule in one assertion: at 09:00 in São Paulo it's 14:00 in
     // Lisbon, and there nobody is congratulated yet.
     expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "America/Sao_Paulo")).toEqual([914]);
     expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "Europe/Lisbon")).toEqual([]);
   });
 
-  it("o dia é o LOCAL, não o do UTC", () => {
+  it("the day is the LOCAL one, not UTC's", () => {
     const as9Do15 = new Date("2026-09-15T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9Do15, "America/Sao_Paulo")).toEqual([915]);
   });
 
-  it("em ano NÃO bissexto, 28 de fevereiro responde também pelo 29", () => {
+  it("in a NON-leap year, February 28 answers for the 29th too", () => {
     // 2027 isn't a leap year: whoever was born on 02/29 would never be congratulated.
     const as9De28Fev2027 = new Date("2027-02-28T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9De28Fev2027, "America/Sao_Paulo")).toEqual([228, 229]);
   });
 
-  it("em ano bissexto, 28 de fevereiro é só o 28 — e o 29 é o 29", () => {
+  it("in a leap year, February 28 is only the 28th — and the 29th is the 29th", () => {
     // 2028 is a leap year: whoever was born on 02/29 has their day, and bringing it forward would
     // congratulate them twice.
     const as9De28Fev2028 = new Date("2028-02-28T12:00:00.000Z");
@@ -43,19 +43,19 @@ describe("diasDeAniversarioAgora", () => {
     expect(diasDeAniversarioAgora(as9De29Fev2028, "America/Sao_Paulo")).toEqual([229]);
   });
 
-  it("2100 não é bissexto, apesar de divisível por 4", () => {
+  it("2100 is not a leap year, despite being divisible by 4", () => {
     // The century rule: divisible by 100 and not by 400. A loose `% 4 === 0`
     // would pass the whole rest of the suite and fail here.
     const as9De28Fev2100 = new Date("2100-02-28T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9De28Fev2100, "America/Sao_Paulo")).toEqual([228, 229]);
   });
 
-  it("2000 é bissexto, porque é divisível por 400", () => {
+  it("2000 is a leap year, because it is divisible by 400", () => {
     const as9De28Fev2000 = new Date("2000-02-28T12:00:00.000Z");
     expect(diasDeAniversarioAgora(as9De28Fev2000, "America/Sao_Paulo")).toEqual([228]);
   });
 
-  it("a hora é a declarada, e não um literal escondido na função", () => {
+  it("the hour is the declared one, not a literal hidden in the function", () => {
     expect(HORA_DE_PARABENIZAR).toBe(9);
   });
 });

@@ -4,7 +4,7 @@ import { encontrarPropostasVencidas } from "./route";
 const TIMEZONES = new Map<string, string>();
 
 describe("encontrarPropostasVencidas", () => {
-  it("proposta enviada com valid_until no passado: vencida", () => {
+  it("a proposal sent with valid_until in the past: expired", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "enviada", valid_until: "2026-09-01" }],
       new Date("2026-09-17"),
@@ -13,7 +13,7 @@ describe("encontrarPropostasVencidas", () => {
     expect(r).toHaveLength(1);
   });
 
-  it("valid_until no futuro: não vence", () => {
+  it("valid_until in the future: does not expire", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "enviada", valid_until: "2026-12-01" }],
       new Date("2026-09-17"),
@@ -22,7 +22,7 @@ describe("encontrarPropostasVencidas", () => {
     expect(r).toHaveLength(0);
   });
 
-  it("status já decidido (aceita/recusada): não vence de novo", () => {
+  it("an already-decided status (accepted/refused): does not expire again", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "aceita", valid_until: "2026-09-01" }],
       new Date("2026-09-17"),
@@ -31,7 +31,7 @@ describe("encontrarPropostasVencidas", () => {
     expect(r).toHaveLength(0);
   });
 
-  it("valid_until nulo: nunca vence (rascunho sem prazo definido não deveria chegar aqui, mas se chegar, não quebra)", () => {
+  it("null valid_until: never expires (a draft with no deadline should not get here, but if it does, it does not break)", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "enviada", valid_until: null }],
       new Date("2026-09-17"),
@@ -40,7 +40,7 @@ describe("encontrarPropostasVencidas", () => {
     expect(r).toHaveLength(0);
   });
 
-  it("duas organizações em fusos diferentes: 'hoje' é calculado POR ORGANIZAÇÃO, não globalmente (D8)", () => {
+  it("two organizations in different timezones: 'today' is computed PER ORGANIZATION, not globally (D8)", () => {
     // 2026-06-16T02:00:00Z: já é 15/06 às 23h em America/Sao_Paulo (UTC-3),
     // but it's already 06/16 in Europe/Lisbon (European summer, UTC+1 => 03h).
     const now = new Date("2026-06-16T02:00:00Z");
