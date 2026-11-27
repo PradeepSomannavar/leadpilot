@@ -17,17 +17,17 @@ export const dynamic = "force-dynamic";
  * product email — team invitations, LGPD export delivery, and alerts …
  */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
 
   const config = await getSmtpConfig();
-  const transporte = await transporteEmVigor();
+  const transport = await transporteEmVigor();
 
   /** The EXTERNAL SERVICE has lived here since DEC-009 (option A). */
-  const doServicoExterno = await Promise.all(
-    CATALOGO_DA_INSTALACAO.filter((d) => d.telaDona === "email").map(async (definicao) => ({
-      definicao,
-      estado: await estadoParaTela(definicao.chave, definicao.natureza === "segredo"),
+  const externalServiceRows = await Promise.all(
+    CATALOGO_DA_INSTALACAO.filter((d) => d.telaDona === "email").map(async (definition) => ({
+      definicao: definition,
+      estado: await estadoParaTela(definition.chave, definition.natureza === "segredo"),
     })),
   );
 
@@ -45,10 +45,10 @@ export default async function Page() {
       origem={config.source}
       // WHO IS DELIVERING. Without this, an installation sending email through
       // Resend opens the product's only email screen and sees "not in use" …
-      transporte={transporte}
-      servicoExterno={doServicoExterno}
+      transporte={transport}
+      servicoExterno={externalServiceRows}
       // Same wording as the Credentials screen for matching fields:
-      idioma={normalizarIdioma(usuario.locale)}
+      idioma={normalizarIdioma(user.locale)}
     />
   );
 }
