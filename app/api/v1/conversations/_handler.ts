@@ -25,7 +25,7 @@ export { termoSeguroParaOr };
 type SB = SupabaseClient;
 
 /** How many contacts the Inbox search matches before it cuts. */
-const TETO_DE_CONTATOS_NA_BUSCA = 120;
+const CONTACT_SEARCH_CAP = 120;
 
 /** The byte budget the id list may occupy in the URL. */
 const ORCAMENTO_DE_IDS_NA_URL = 5_000;
@@ -280,7 +280,7 @@ export async function listConversationsHandler(
       // The ceiling is now in BYTES, not rows, because it is bytes that overflow. The
       // number of ids that fit is a consequence, and stays right if the columns
       // or the id format change.
-      .limit(TETO_DE_CONTATOS_NA_BUSCA);
+      .limit(CONTACT_SEARCH_CAP);
 
     // A contact whose EXTRA PHONE matches the number also enters the list: the search above
     // only looks at the primary one.
@@ -295,7 +295,7 @@ export async function listConversationsHandler(
         .eq("contacts.is_personal", false)
         .is("contacts.is_merged_into", null)
         .ilike("phone_number", `*${digitsOnly}*`)
-        .limit(TETO_DE_CONTATOS_NA_BUSCA);
+        .limit(CONTACT_SEARCH_CAP);
       extraIds = ((extraRows ?? []) as { contact_id: string }[]).map((r) => r.contact_id);
     }
 

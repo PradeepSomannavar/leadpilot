@@ -102,7 +102,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   };
 
   const collectedContacts: Contact[] = [];
-  const cpfs = new Map<string, string>();
+  const cpfById = new Map<string, string>();
   let cursor: string | undefined;
   let truncated = false;
 
@@ -115,7 +115,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       );
       if (contacts.length === 0) break;
       collectedContacts.push(...contacts);
-      if (format === "csv") await decryptCpfs(supabase, contacts, cpfs);
+      if (format === "csv") await decryptCpfs(supabase, contacts, cpfById);
       if (collectedContacts.length >= EXPORT_LIMIT) {
         truncated = has_more || collectedContacts.length > EXPORT_LIMIT;
         break;
@@ -135,7 +135,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     display_name: c.display_name,
     email: c.email,
     phone_number: c.phone_number,
-    cpf: cpfs.get(c.id) ?? null,
+    cpf: cpfById.get(c.id) ?? null,
     birthdate: c.birthdate,
     tags: c.tags,
   }));

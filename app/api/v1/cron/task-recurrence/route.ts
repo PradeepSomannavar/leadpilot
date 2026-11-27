@@ -23,16 +23,16 @@ async function handle(req: NextRequest): Promise<Response> {
   try {
     // A stopped organization (suspended, redacted, archived) neither spends nor speaks —
     // its series stays stored and goes back to generating when the org returns.
-    const paradas = new Set(await idsDeOrgsParadas(createAdminClient()));
-    const resultado = await gerarOcorrencias(portaDaAplicacao(), new Date(), paradas);
-    if (resultado.criadas > 0) {
+    const stopped = new Set(await idsDeOrgsParadas(createAdminClient()));
+    const result = await gerarOcorrencias(portaDaAplicacao(), new Date(), stopped);
+    if (result.criadas > 0) {
       logger.info("[task-recurrence] ocorrências geradas", {
-        ...resultado,
-        orgs_paradas: paradas.size,
+        ...result,
+        orgs_paradas: stopped.size,
         requestId,
       });
     }
-    return ok(resultado, { requestId });
+    return ok(result, { requestId });
   } catch (erro) {
     // A database failure is 500 and shows up in the log: the next run tries again, and
     // the unique index guarantees that trying again doesn't duplicate what was already born.

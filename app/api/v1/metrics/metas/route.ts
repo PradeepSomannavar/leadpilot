@@ -149,12 +149,12 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // After the loop on purpose: the FIRST read of `crm_leads` in this route
   // is still the `head` count:
-  const valuesRead = await lerPaginado<NegocioComValor>((inicio, fim, contar) =>
+  const valuesRead = await lerPaginado<NegocioComValor>((start, end, count) =>
     supabase
       .from("crm_leads")
       .select(
         "status, closed_at, currency, value_cents, recurring_value_cents, recurring_period",
-        contar ? { count: "exact" } : undefined,
+        count ? { count: "exact" } : undefined,
       )
       .eq("organization_id", orgId)
       .eq("status", "won")
@@ -162,7 +162,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .lt("closed_at", until)
       .order("closed_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(inicio, fim),
+      .range(start, end),
   );
   if (valuesRead.erro) {
     return fail("internal_error", `crm_leads: period values: ${valuesRead.erro}`, 500, {

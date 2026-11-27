@@ -14,7 +14,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 export const dynamic = "force-dynamic";
 
 /** Cap per run. The sweep runs every 15 min; whatever is left comes back on the next one. */
-const LIMITE_DA_VARREDURA = 500;
+const SWEEP_LIMIT = 500;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -37,7 +37,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .select("id, organization_id, created_at, starts_at")
     .eq("status", "pending")
     .order("created_at", { ascending: true })
-    .limit(LIMITE_DA_VARREDURA);
+    .limit(SWEEP_LIMIT);
 
   if (error) {
     logger.error("[agenda-expira-pendentes] consulta falhou", { error: error.message, requestId });

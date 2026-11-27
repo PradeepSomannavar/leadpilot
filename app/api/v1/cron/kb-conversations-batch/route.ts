@@ -84,9 +84,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // A run that ingested, flagged, skipped and failed nothing isn't
   // a mutation and doesn't take an audit line (same criterion as snooze-watcher and …
-  const houveEfeito =
+  const hadEffect =
     totalProcessed > 0 || totalFlagged > 0 || totalSkipped > 0 || failures.length > 0;
-  if (houveEfeito) {
+  if (hadEffect) {
     await audit({
       action: "rag.conversations_batch_run",
       organizationId: null,
