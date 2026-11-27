@@ -384,7 +384,7 @@ describe("#3732 — the number that changed enters the timeline", () => {
   it("CONTROL: on the same number, the line promises no change", async () => {
     await transfer();
 
-    expect(commandChangeActivity().motivo).not.toContain("Continues through");
+    expect(commandChangeActivity().motivo).not.toContain("Continua pelo número de");
     expect(commandChangeActivity().payload).not.toHaveProperty("numero_novo");
   });
 });

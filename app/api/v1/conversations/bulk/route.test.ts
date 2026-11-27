@@ -74,7 +74,7 @@ function fakeClient(state: State) {
     const filters: Array<[string, unknown]> = [];
     let patch: Row | null = null;
     const rows = () =>
-      table === "conversas"
+      table === "conversations"
         ? state.conversas
         : table === "user_organizations"
           ? state.membros
