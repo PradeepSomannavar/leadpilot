@@ -1,4 +1,4 @@
-/** POST /api/v1/team/invites/[id]/resend — reenvia um convite pendente. */
+/** POST /api/v1/team/invites/[id]/resend — resends a pending invite. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
@@ -25,7 +25,7 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   if (!z.string().uuid().safeParse(id).success) {
@@ -49,8 +49,8 @@ export async function POST(
   if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
   if (!row) return fail("not_found", t("Invite not found."), 404, { requestId });
 
-  const convite = row as ConviteDeTime;
-  const status = statusConvite(convite);
+  const invite = row as ConviteDeTime;
+  const status = statusConvite(invite);
   if (status === "aceito") {
     return fail("state_conflict", t("This invite has already been accepted."), 409, { requestId });
   }
@@ -60,14 +60,14 @@ export async function POST(
     });
   }
 
-  const resultado = await reenviarConvite(admin, {
-    convite,
+  const result = await reenviarConvite(admin, {
+    convite: invite,
     orgName: activeOrg.name,
     actorId: authUser.id,
     actorName: authUser.full_name ?? authUser.email ?? "A colleague",
     requestId,
   });
-  if (!resultado) {
+  if (!result) {
     return fail("state_conflict", t("The invite changed. Refresh and try again."), 409, {
       requestId,
     });
@@ -75,10 +75,10 @@ export async function POST(
 
   return ok(
     {
-      ...resultado.convite,
-      status: statusConvite(resultado.convite),
-      accept_url: resultado.accept_url,
-      email_dispatched: resultado.email_dispatched,
+      ...result.convite,
+      status: statusConvite(result.convite),
+      accept_url: result.accept_url,
+      email_dispatched: result.email_dispatched,
     },
     { requestId },
   );

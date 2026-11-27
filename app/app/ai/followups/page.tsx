@@ -15,13 +15,13 @@ const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
 
 export default async function FollowupFlowsPage() {
   const user = await requireAuth();
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
-  const t = (texto: string) => traduzir(texto, user.idioma);
+// Use local `t` instead of the hook: this is a SERVER component, where the
+// language is resolved in `user.idioma` (person → organization → …
+  const t = (text: string) => traduzir(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  // Fluxos (edição) segue exigindo manager+; a Fila (leitura) é de qualquer
-  // member — o gate por tela fica dentro das abas (canWrite), não na rota.
+// Flows (editing) still requires manager+; the Queue (read-only) is available to
+// any member — per-screen gating lives in the tabs (`canWrite`), not the route.
 
   const supabase = await createClient();
   const { data } = await supabase

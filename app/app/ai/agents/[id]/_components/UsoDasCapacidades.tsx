@@ -1,7 +1,7 @@
 "use client";
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-/** O painel que responde "o que eu liguei está funcionando?". */
+/** The panel that answers "are the capabilities I enabled working?". */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -16,7 +16,7 @@ interface Props {
   active: boolean;
 }
 
-interface Resposta {
+interface UsageResponse {
   data: {
     janela_em_dias: number;
     versao_lida: { id: string; status: string } | null;
@@ -25,7 +25,7 @@ interface Resposta {
   };
 }
 
-const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
+const SIGNAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
   so_falha: {
     rotulo: "always failing",
     classe: "border-destructive/50 bg-destructive/10 text-destructive",
@@ -56,14 +56,14 @@ const SINAL: Record<SinalDeUso, { rotulo: string; classe: string }> = {
   },
 };
 
-/** `draft`/`published` são palavras do banco, não do dono da clínica. */
-const NOME_DA_VERSAO: Record<string, string> = {
+/** `draft`/`published` are database terms, not terms used by the clinic owner. */
+const VERSION_NAME: Record<string, string> = {
   draft: "that you're editing",
   published: "that's live",
   superseded: "antiga",
 };
 
-function formatarData(iso: string | null, idioma: string): string {
+function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "nunca";
   return new Date(iso).toLocaleString(idioma, {
     day: "2-digit",
@@ -79,7 +79,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
   const query = useQuery({
     queryKey: ["ai", "agents", agentId, "tool-usage"],
     queryFn: async () => {
-      const res = await apiClient.get<Resposta>(
+      const res = await apiClient.get<UsageResponse>(
         `/api/v1/ai/agents/${agentId}/tool-usage`,
       );
       return res.data;
@@ -99,36 +99,36 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
     );
   }
 
-  const { janela_em_dias, resumo, capacidades, versao_lida } = query.data;
+  const { janela_em_dias: window_in_days, resumo: summary, capacidades: capabilities, versao_lida: version_read } = query.data;
 
   return (
     <div className="flex flex-col gap-4" data-testid="uso-das-capacidades">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <p className="text-sm">
-            <strong data-testid="uso-total">{resumo.usos}</strong>{" "}
-            {t(resumo.usos === 1 ? "uso" : "usos")} {t("in the last")} {janela_em_dias} {t("days")}
-            {resumo.falhas > 0 ? (
+            <strong data-testid="uso-total">{summary.usos}</strong>{" "}
+            {t(summary.usos === 1 ? "uso" : "usos")} {t("in the last")} {window_in_days} {t("days")}
+            {summary.falhas > 0 ? (
               <>
                 {" · "}
                 <strong className="text-destructive" data-testid="uso-falhas">
-                  {resumo.falhas}
+                  {summary.falhas}
                 </strong>{" "}
-                {t(resumo.falhas === 1 ? "falha" : "falhas")}
+                {t(summary.falhas === 1 ? "falha" : "falhas")}
               </>
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {resumo.precisam_de_atencao > 0
-              ? `${resumo.precisam_de_atencao} ${t(
-                  resumo.precisam_de_atencao === 1
+            {summary.precisam_de_atencao > 0
+              ? `${summary.precisam_de_atencao} ${t(
+                  summary.precisam_de_atencao === 1
                     ? "capability needs a decision from you"
                     : "capabilities need a decision from you",
                 )}.`
               : t("Nothing needs a decision right now.")}
-            {versao_lida
+            {version_read
               ? `${t(" What's on comes from version")} ${t(
-                  NOME_DA_VERSAO[versao_lida.status] ?? versao_lida.status,
+                  VERSION_NAME[version_read.status] ?? version_read.status,
                 )}.`
               : null}
           </p>
@@ -143,7 +143,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
         </Button>
       </div>
 
-      {capacidades.length === 0 ? (
+      {capabilities.length === 0 ? (
         <p
           data-testid="uso-vazio"
           className="rounded-md border border-border/60 p-4 text-sm text-muted-foreground"
@@ -154,7 +154,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
         </p>
       ) : (
         <ul className="grid gap-2">
-          {capacidades.map((c) => (
+          {capabilities.map((c) => (
             <li
               key={c.name}
               data-testid={`uso-${c.name}`}
@@ -163,8 +163,8 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{t(c.rotulo)}</span>
-                <Badge variant="outline" className={`text-[11px] ${SINAL[c.sinal].classe}`}>
-                  {t(SINAL[c.sinal].rotulo)}
+                <Badge variant="outline" className={`text-[11px] ${SIGNAL[c.sinal].classe}`}>
+                  {t(SIGNAL[c.sinal].rotulo)}
                 </Badge>
                 {!c.ligada ? (
                   <Badge variant="outline" className="text-[11px] text-muted-foreground">
@@ -189,7 +189,7 @@ export function UsoDasCapacidades({ agentId, active }: Props) {
                 <span>
                   {t("in test")} <strong className="text-foreground">{c.em_teste}</strong>
                 </span>
-                <span>{t("last time")} {t(formatarData(c.ultima_vez, tagDoIdioma))}</span>
+                <span>{t("last time")} {t(formatDate(c.ultima_vez, tagDoIdioma))}</span>
               </div>
             </li>
           ))}

@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/server", () => ({
   })),
 }));
 
-interface Membro {
+interface Member {
   org: string;
   user_id: string;
   full_name: string | null;
@@ -17,7 +17,7 @@ interface Membro {
 }
 
 const admin = vi.hoisted(() => ({
-  membros: [] as Membro[],
+  membros: [] as Member[],
   chamadas: [] as string[],
   falhar: false,
   comChave: true,
@@ -33,21 +33,21 @@ vi.mock("@/lib/supabase/admin", () => ({
     rpc: async (fn: string, args: { p_org: string; p_ids: string[] }) => {
       admin.chamadas.push(`rpc:${fn}:${args.p_org}`);
       if (admin.falhar) return { data: null, error: { message: "boom" } };
-      const linhas = admin.membros
+      const rows = admin.membros
         .filter((m) => m.org === args.p_org && args.p_ids.includes(m.user_id))
         .map((m) => ({ user_id: m.user_id, full_name: m.full_name, email: `${m.user_id}@exemplo.com` }));
-      return { data: linhas, error: null };
+      return { data: rows, error: null };
     },
-    from: (tabela: string) => {
+    from: (table: string) => {
       let org = "";
       const q = {
         select: () => q,
-        eq: (col: string, valor: string) => {
-          if (col === "organization_id") org = valor;
+        eq: (col: string, value: string) => {
+          if (col === "organization_id") org = value;
           return q;
         },
         in: async (_col: string, ids: string[]) => {
-          admin.chamadas.push(`from:${tabela}:${org}`);
+          admin.chamadas.push(`from:${table}:${org}`);
           if (admin.falhar) return { data: null, error: { message: "boom" } };
           return {
             data: admin.membros
@@ -78,8 +78,8 @@ import {
 
 const STAGE = "e1";
 
-/** Negócio ABERTO com dono humano (o quadro lê com `.neq("status", "archived")`). */
-function doDono(id: string, userId: string, position: number): LeadRow {
+/** An OPEN deal with a human owner (the board reads it with `.neq("status", "archived")`). */
+function ownedDeal(id: string, userId: string, position: number): LeadRow {
   return negocio(id, STAGE, {
     status: "open",
     owner_kind: "user",
@@ -88,7 +88,7 @@ function doDono(id: string, userId: string, position: number): LeadRow {
   });
 }
 
-const membro = (user_id: string, full_name: string | null, over: Partial<Membro> = {}): Membro => ({
+const memberFixture = (user_id: string, full_name: string | null, over: Partial<Member> = {}): Member => ({
   org: ORG_ID,
   user_id,
   full_name,
@@ -96,7 +96,7 @@ const membro = (user_id: string, full_name: string | null, over: Partial<Membro>
   ...over,
 });
 
-function dbDoQuadro(leads: LeadRow[]): Registro {
+function boardDb(leads: LeadRow[]): Registro {
   return makeDb({
     pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
     stages: [etapa({ id: STAGE, name: "New" })],
@@ -104,18 +104,18 @@ function dbDoQuadro(leads: LeadRow[]): Registro {
   });
 }
 
-type LeadDoCorpo = { id: string; owner_user_name?: string | null; owner_user_removed?: boolean };
+type LeadPayload = { id: string; owner_user_name?: string | null; owner_user_removed?: boolean };
 
-async function leQuadro(): Promise<{ status: number; leads: LeadDoCorpo[] }> {
+async function readBoard(): Promise<{ status: number; leads: LeadPayload[] }> {
   const { GET } = await import("./route");
   const res = await GET(new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/board`), {
     params: Promise.resolve({ id: PIPE }),
   });
-  const body = (await res.json()) as { data?: { leads: LeadDoCorpo[] } };
+  const body = (await res.json()) as { data?: { leads: LeadPayload[] } };
   return { status: res.status, leads: body.data?.leads ?? [] };
 }
 
-const doCard = (leads: LeadDoCorpo[], id: string) => leads.find((l) => l.id === id);
+const getCard = (leads: LeadPayload[], id: string) => leads.find((l) => l.id === id);
 
 beforeEach(() => {
   admin.membros = [];
@@ -124,118 +124,118 @@ beforeEach(() => {
   admin.comChave = true;
 });
 
-describe("GET /board — o nome do responsável humano (#3945, fatia 2)", () => {
-  it("⭐ o card do dono humano traz o NOME no payload — resolvido no servidor", async () => {
-    admin.membros = [membro("u-ana", "Ana   Souza"), membro("u-beto", "Beto Lima")];
-    dbDoQuadro([doDono("n-1", "u-ana", 10), doDono("n-2", "u-beto", 20)]);
+describe("GET /board — human owner's name (#3945, part 2)", () => {
+  it("⭐ the human owner's card includes the NAME in its payload — resolved on the server", async () => {
+    admin.membros = [memberFixture("u-ana", "Ana   Souza"), memberFixture("u-beto", "Beto Lima")];
+    boardDb([ownedDeal("n-1", "u-ana", 10), ownedDeal("n-2", "u-beto", 20)]);
 
-    const { status, leads } = await leQuadro();
+    const { status, leads } = await readBoard();
 
     expect(status).toBe(200);
-    expect(doCard(leads, "n-1")?.owner_user_name).toBe("Ana Souza");
-    expect(doCard(leads, "n-2")?.owner_user_name).toBe("Beto Lima");
-    expect(doCard(leads, "n-1")?.owner_user_removed).toBeUndefined();
+    expect(getCard(leads, "n-1")?.owner_user_name).toBe("Ana Souza");
+    expect(getCard(leads, "n-2")?.owner_user_name).toBe("Beto Lima");
+    expect(getCard(leads, "n-1")?.owner_user_removed).toBeUndefined();
   });
 
-  it("⭐ 2 e 12 negócios custam as MESMAS leituras (sem N+1)", async () => {
-    admin.membros = Array.from({ length: 12 }, (_, i) => membro(`u-${i + 1}`, `Pessoa ${i + 1}`));
-    const dois = [doDono("n-1", "u-1", 10), doDono("n-2", "u-2", 20)];
-    const doze = Array.from({ length: 12 }, (_, i) => doDono(`n-${i + 1}`, `u-${i + 1}`, (i + 1) * 10));
+  it("⭐ 2 and 12 deals cost the SAME number of reads (no N+1)", async () => {
+    admin.membros = Array.from({ length: 12 }, (_, i) => memberFixture(`u-${i + 1}`, `Pessoa ${i + 1}`));
+    const twoDeals = [ownedDeal("n-1", "u-1", 10), ownedDeal("n-2", "u-2", 20)];
+    const doze = Array.from({ length: 12 }, (_, i) => ownedDeal(`n-${i + 1}`, `u-${i + 1}`, (i + 1) * 10));
 
-    const pequeno = dbDoQuadro(dois);
-    await leQuadro();
-    const chamadasPequeno = [...admin.chamadas];
+    const smallDb = boardDb(twoDeals);
+    await readBoard();
+    const smallCalls = [...admin.chamadas];
     admin.chamadas = [];
-    const grande = dbDoQuadro(doze);
-    const { leads } = await leQuadro();
+    const largeDb = boardDb(doze);
+    const { leads } = await readBoard();
 
-    expect(doCard(leads, "n-12")?.owner_user_name).toBe("Pessoa 12");
-    expect(grande.leituras.length).toBe(pequeno.leituras.length);
-    expect(admin.chamadas).toEqual(chamadasPequeno);
+    expect(getCard(leads, "n-12")?.owner_user_name).toBe("Pessoa 12");
+    expect(largeDb.leituras.length).toBe(smallDb.leituras.length);
+    expect(admin.chamadas).toEqual(smallCalls);
     expect(admin.chamadas).toHaveLength(2);
   });
 
-  it("⭐ o nome de OUTRA organização não aparece, e e-mail nunca aparece", async () => {
+  it("⭐ another organization's name does not appear, and email is never exposed", async () => {
     admin.membros = [
-      // Só tem vínculo com a outra organização.
-      membro("u-carla", "Carla Externa", { org: OUTRA_ORG }),
-      // O controle.
-      membro("u-duda", "Duda Real"),
+      // Only linked to the other organization.
+      memberFixture("u-carla", "Carla Externa", { org: OUTRA_ORG }),
+      // Control case.
+      memberFixture("u-duda", "Duda Real"),
     ];
-    dbDoQuadro([doDono("n-carla", "u-carla", 10), doDono("n-duda", "u-duda", 20)]);
+    boardDb([ownedDeal("n-carla", "u-carla", 10), ownedDeal("n-duda", "u-duda", 20)]);
 
-    const { status, leads } = await leQuadro();
+    const { status, leads } = await readBoard();
 
     expect(status).toBe(200);
-    expect(doCard(leads, "n-duda")?.owner_user_name).toBe("Duda Real");
-    expect(doCard(leads, "n-carla")?.owner_user_name).toBeNull();
-    // A organização pedida é a do funil — nunca outra.
+    expect(getCard(leads, "n-duda")?.owner_user_name).toBe("Duda Real");
+    expect(getCard(leads, "n-carla")?.owner_user_name).toBeNull();
+    // The requested organization is the pipeline's — never another one.
     expect(admin.chamadas.every((c) => c.endsWith(`:${ORG_ID}`))).toBe(true);
     expect(JSON.stringify(leads)).not.toContain("Carla Externa");
     expect(JSON.stringify(leads)).not.toContain("@exemplo.com");
   });
 
-  it("⭐ quem saiu da equipe: o nome fica e o card avisa; sem vínculo nenhum, idem sem nome", async () => {
-    admin.membros = [membro("u-bia", "Bia Antiga", { revoked_at: "2026-10-01T00:00:00Z" })];
-    dbDoQuadro([doDono("n-bia", "u-bia", 10), doDono("n-sumiu", "u-sumiu", 20)]);
+  it("⭐ former team member: keep the name and flag the card; no membership also flags it without a name", async () => {
+    admin.membros = [memberFixture("u-bia", "Bia Antiga", { revoked_at: "2026-10-01T00:00:00Z" })];
+    boardDb([ownedDeal("n-bia", "u-bia", 10), ownedDeal("n-sumiu", "u-sumiu", 20)]);
 
-    const { status, leads } = await leQuadro();
+    const { status, leads } = await readBoard();
 
     expect(status).toBe(200);
-    expect(doCard(leads, "n-bia")).toMatchObject({ owner_user_name: "Bia Antiga", owner_user_removed: true });
-    expect(doCard(leads, "n-sumiu")).toMatchObject({ owner_user_name: null, owner_user_removed: true });
-    const card = resolveLeadOwner(doCard(leads, "n-bia") as unknown as Lead, undefined);
+    expect(getCard(leads, "n-bia")).toMatchObject({ owner_user_name: "Bia Antiga", owner_user_removed: true });
+    expect(getCard(leads, "n-sumiu")).toMatchObject({ owner_user_name: null, owner_user_removed: true });
+    const card = resolveLeadOwner(getCard(leads, "n-bia") as unknown as Lead, undefined);
     expect(card).toEqual({ kind: "user", name: "Bia Antiga", agentVersion: null, foraDaEquipe: true });
   });
 
-  it("⭐ sem nome utilizável: `null` e o card cai no rótulo anterior — nunca undefined", async () => {
-    admin.membros = [membro("u-carla", null), membro("u-eva", "eva@exemplo.com")];
-    dbDoQuadro([doDono("n-1", "u-carla", 10), doDono("n-2", "u-eva", 20)]);
+  it("⭐ no usable name: `null` so the card falls back to its previous label — never undefined", async () => {
+    admin.membros = [memberFixture("u-carla", null), memberFixture("u-eva", "eva@exemplo.com")];
+    boardDb([ownedDeal("n-1", "u-carla", 10), ownedDeal("n-2", "u-eva", 20)]);
 
-    const { leads } = await leQuadro();
+    const { leads } = await readBoard();
 
-    expect(doCard(leads, "n-1")?.owner_user_name).toBeNull();
-    expect(doCard(leads, "n-2")?.owner_user_name).toBeNull();
+    expect(getCard(leads, "n-1")?.owner_user_name).toBeNull();
+    expect(getCard(leads, "n-2")?.owner_user_name).toBeNull();
     expect(JSON.stringify(leads)).not.toContain("eva@exemplo.com");
-    const semNome = doCard(leads, "n-1") as unknown as Lead;
-    expect(resolveLeadOwner(semNome, new Map([["u-carla", "Carla Dias"]])).name).toBe("Carla Dias");
-    expect(resolveLeadOwner(semNome, undefined).name).toBeNull();
+    const unnamedLead = getCard(leads, "n-1") as unknown as Lead;
+    expect(resolveLeadOwner(unnamedLead, new Map([["u-carla", "Carla Dias"]])).name).toBe("Carla Dias");
+    expect(resolveLeadOwner(unnamedLead, undefined).name).toBeNull();
   });
 
-  it("quadro sem dono humano não consulta nome nenhum", async () => {
+  it("board without a human owner does not look up any names", async () => {
     makeDb({
       pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
       stages: [etapa({ id: STAGE, name: "New" })],
       leads: [negocio("n-1", STAGE, { status: "open", position_in_stage: 10 })],
     });
 
-    const { status } = await leQuadro();
+    const { status } = await readBoard();
 
     expect(status).toBe(200);
     expect(admin.chamadas).toEqual([]);
   });
 
-  it("sem service role: nenhuma chamada, o campo não vem e o quadro abre", async () => {
+  it("without service role: no calls, the field is omitted, and the board loads", async () => {
     admin.comChave = false;
-    admin.membros = [membro("u-ana", "Ana Souza")];
-    dbDoQuadro([doDono("n-1", "u-ana", 10)]);
+    admin.membros = [memberFixture("u-ana", "Ana Souza")];
+    boardDb([ownedDeal("n-1", "u-ana", 10)]);
 
-    const { status, leads } = await leQuadro();
+    const { status, leads } = await readBoard();
 
     expect(status).toBe(200);
     expect(admin.chamadas).toEqual([]);
-    expect(doCard(leads, "n-1")?.owner_user_name).toBeUndefined();
+    expect(getCard(leads, "n-1")?.owner_user_name).toBeUndefined();
   });
 
-  it("falha das leituras não derruba o quadro nem marca ninguém como fora da equipe", async () => {
+  it("read failures do not break the board or mark anyone as off the team", async () => {
     admin.falhar = true;
-    admin.membros = [membro("u-ana", "Ana Souza")];
-    dbDoQuadro([doDono("n-1", "u-ana", 10)]);
+    admin.membros = [memberFixture("u-ana", "Ana Souza")];
+    boardDb([ownedDeal("n-1", "u-ana", 10)]);
 
-    const { status, leads } = await leQuadro();
+    const { status, leads } = await readBoard();
 
     expect(status).toBe(200);
-    expect(doCard(leads, "n-1")?.owner_user_name).toBeNull();
-    expect(doCard(leads, "n-1")?.owner_user_removed).toBeUndefined();
+    expect(getCard(leads, "n-1")?.owner_user_name).toBeNull();
+    expect(getCard(leads, "n-1")?.owner_user_removed).toBeUndefined();
   });
 });

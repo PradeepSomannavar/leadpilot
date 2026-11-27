@@ -27,18 +27,18 @@ const PROPOSAL_ID = "44444444-4444-4444-8444-444444444444";
 const LEAD_ID = "77777777-7777-4777-8777-777777777777";
 const CONTACT_ID = "88888888-8888-4888-8888-888888888888";
 
-interface MundoOpts {
+interface DecisionWorldOptions {
   status?: string;
   leadValueCentsAntes?: number;
   suporteReadOnly?: boolean;
-  /** D10: proposta órfã — o negócio foi apagado (lead_id virou null). */
+  /** D10: orphaned proposal — the deal was deleted (lead_id became null). */
   leadIdNulo?: boolean;
-  /** N2: id do retorno automático agendado no envio (null = nunca teve). */
+  /** N2: ID of the automatic follow-up scheduled on send (null = never had one). */
   retornoId?: string | null;
 }
 
-function montarMundoDeDecisao(opts: MundoOpts = {}) {
-  const proposta = {
+function buildDecisionWorld(opts: DecisionWorldOptions = {}) {
+  const proposal = {
     id: PROPOSAL_ID,
     organization_id: ORG_ID,
     lead_id: opts.leadIdNulo ? null : LEAD_ID,
@@ -52,40 +52,40 @@ function montarMundoDeDecisao(opts: MundoOpts = {}) {
     decision_reason: null as string | null,
     retorno_id: (opts.retornoId ?? null) as string | null,
   };
-  let propostaAtualizada: typeof proposta | null = null;
-  let atividadeGravada: { type: string } | null = null;
-  const leadValueCentsDepois = opts.leadValueCentsAntes ?? 0;
+  let updatedProposal: typeof proposal | null = null;
+  let recordedActivity: { type: string } | null = null;
+  const leadValueCentsAfter = opts.leadValueCentsAntes ?? 0;
 
   mocks.createClient.mockResolvedValue({
-    from(tabela: string) {
-      let atualizacao: Record<string, unknown> = {};
-      const filtros: Map<string, unknown> = new Map();
+    from(table: string) {
+      let update: Record<string, unknown> = {};
+      const filters: Map<string, unknown> = new Map();
 
       const executar = async () => {
-        if (tabela === "crm_proposals") {
-          const matchesAllFilters = (linha: Record<string, unknown>) =>
-            [...filtros].every(([campo, valor]) => linha[campo] === valor);
+        if (table === "crm_proposals") {
+          const matchesAllFilters = (row: Record<string, unknown>) =>
+            [...filters].every(([field, value]) => row[field] === value);
 
-          if (!matchesAllFilters(proposta)) return { data: null, error: null };
-          Object.assign(proposta, atualizacao);
-          propostaAtualizada = { ...proposta };
-          return { data: { ...proposta }, error: null };
+          if (!matchesAllFilters(proposal)) return { data: null, error: null };
+          Object.assign(proposal, update);
+          updatedProposal = { ...proposal };
+          return { data: { ...proposal }, error: null };
         }
-        throw new Error(`Tabela inesperada: ${tabela}`);
+        throw new Error(`Tabela inesperada: ${table}`);
       };
 
       const query = {
         select: () => query,
-        update: (valores: Record<string, unknown>) => {
-          atualizacao = valores;
+        update: (values: Record<string, unknown>) => {
+          update = values;
           return query;
         },
-        eq: (campo: string, valor: unknown) => {
-          filtros.set(campo, valor);
+        eq: (field: string, value: unknown) => {
+          filters.set(field, value);
           return query;
         },
         maybeSingle: executar,
-        then: <T>(resolve: (resultado: Awaited<ReturnType<typeof executar>>) => T) =>
+        then: <T>(resolve: (result: Awaited<ReturnType<typeof executar>>) => T) =>
           executar().then(resolve),
       };
       return query;
@@ -93,20 +93,20 @@ function montarMundoDeDecisao(opts: MundoOpts = {}) {
   });
 
   mocks.emitLeadActivity.mockImplementation(async (_supabase, activity) => {
-    atividadeGravada = { type: activity.type };
+    recordedActivity = { type: activity.type };
   });
 
   return {
     get propostaAtualizada() {
-      return propostaAtualizada;
+      return updatedProposal;
     },
     get atividadeGravada() {
-      return atividadeGravada;
+      return recordedActivity;
     },
     get leadValueCentsDepois() {
-      return leadValueCentsDepois;
+      return leadValueCentsAfter;
     },
-    async POST(corpo: unknown) {
+    async POST(body: unknown) {
       if (opts.suporteReadOnly) {
         mocks.requireSupportWrite.mockResolvedValueOnce(fail("forbidden", "Read only", 403));
       }
@@ -115,7 +115,7 @@ function montarMundoDeDecisao(opts: MundoOpts = {}) {
         new NextRequest(`http://localhost/api/v1/proposals/${PROPOSAL_ID}/decide`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(corpo),
+          body: JSON.stringify(body),
         }),
         { params: Promise.resolve({ id: PROPOSAL_ID }) },
       );
@@ -136,37 +136,37 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/proposals/[id]/decide", () => {
-  it("aceita: grava decided_at/decided_by_user_id, status=aceita, timeline registra", async () => {
-    const mundo = montarMundoDeDecisao({ status: "enviada" });
-    const res = await mundo.POST({ decisao: "aceita" });
+  it("accepts: saves decided_at/decided_by_user_id, sets status=aceita, and records the timeline", async () => {
+    const world = buildDecisionWorld({ status: "enviada" });
+    const res = await world.POST({ decisao: "aceita" });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada?.status).toBe("aceita");
-    expect(mundo.atividadeGravada?.type).toBe("proposal_accepted");
+    expect(world.propostaAtualizada?.status).toBe("aceita");
+    expect(world.atividadeGravada?.type).toBe("proposal_accepted");
   });
 
-  it("decide uma proposta orfa (negocio apagado, lead_id nulo) sem lancar — D10", async () => {
-    const mundo = montarMundoDeDecisao({ status: "enviada", leadIdNulo: true });
-    const res = await mundo.POST({ decisao: "aceita" });
+  it("decides an orphaned proposal (deleted deal, null lead_id) without throwing — D10", async () => {
+    const world = buildDecisionWorld({ status: "enviada", leadIdNulo: true });
+    const res = await world.POST({ decisao: "aceita" });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada?.status).toBe("aceita");
-    // sem negócio, não há atividade de negócio para gravar.
-    expect(mundo.atividadeGravada).toBeNull();
+    expect(world.propostaAtualizada?.status).toBe("aceita");
+    // Without a deal, there is no deal activity to record.
+    expect(world.atividadeGravada).toBeNull();
   });
 
-  it("recusada com motivo: grava decision_reason, value_cents do lead NÃO muda (spec §16.2)", async () => {
-    const mundo = montarMundoDeDecisao({
+  it("rejection with a reason saves decision_reason; the lead's value_cents does NOT change (spec §16.2)", async () => {
+    const world = buildDecisionWorld({
       status: "enviada",
       leadValueCentsAntes: 800000,
     });
-    const res = await mundo.POST({ decisao: "recusada", motivo: "preço acima do orçamento" });
+    const res = await world.POST({ decisao: "recusada", motivo: "preço acima do orçamento" });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada?.decision_reason).toBe("preço acima do orçamento");
-    expect(mundo.leadValueCentsDepois).toBe(800000);
+    expect(world.propostaAtualizada?.decision_reason).toBe("preço acima do orçamento");
+    expect(world.leadValueCentsDepois).toBe(800000);
   });
 
-  it("decidir aceita/recusada: CANCELA o retorno automático quando a proposta tinha um agendado (N2)", async () => {
-    const mundo = montarMundoDeDecisao({ status: "enviada", retornoId: "retorno-1" });
-    const res = await mundo.POST({ decisao: "aceita" });
+  it("accepting or rejecting CANCELS the scheduled automatic follow-up (N2)", async () => {
+    const world = buildDecisionWorld({ status: "enviada", retornoId: "retorno-1" });
+    const res = await world.POST({ decisao: "aceita" });
     expect(res.status).toBe(200);
     expect(mocks.cancelaRetornoNoCrm).toHaveBeenCalledWith(
       expect.anything(),
@@ -175,32 +175,32 @@ describe("POST /api/v1/proposals/[id]/decide", () => {
     );
   });
 
-  it("cancelaRetornoNoCrm lança (banco instável): a decisão já gravada não vira 500, e a auditoria ainda sai (achado Importante da revisão final da C3b+E1)", async () => {
+  it("if the CRM follow-up cancellation throws (unstable database), the saved decision does not become a 500 and is still audited (important finding from final C3b+E1 review)", async () => {
     mocks.cancelaRetornoNoCrm.mockRejectedValueOnce(new Error("retorno_cancel_failed: timeout"));
-    const mundo = montarMundoDeDecisao({ status: "enviada", retornoId: "retorno-1" });
-    const res = await mundo.POST({ decisao: "aceita" });
+    const world = buildDecisionWorld({ status: "enviada", retornoId: "retorno-1" });
+    const res = await world.POST({ decisao: "aceita" });
     expect(res.status).toBe(200);
-    expect(mundo.propostaAtualizada?.status).toBe("aceita");
+    expect(world.propostaAtualizada?.status).toBe("aceita");
     expect(mocks.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "proposal.aceita" }));
   });
 
-  it("proposta sem retorno_id (nunca teve, ou falhou ao agendar): não tenta cancelar, não lança", async () => {
-    const mundo = montarMundoDeDecisao({ status: "enviada", retornoId: null });
-    const res = await mundo.POST({ decisao: "recusada" });
+  it("a proposal without retorno_id (never had one or scheduling failed) is not cancelled and does not throw", async () => {
+    const world = buildDecisionWorld({ status: "enviada", retornoId: null });
+    const res = await world.POST({ decisao: "recusada" });
     expect(res.status).toBe(200);
     expect(mocks.cancelaRetornoNoCrm).not.toHaveBeenCalled();
   });
 
-  it("proposta em rascunho: 409, não decide sobre o que não foi enviado", async () => {
-    const mundo = montarMundoDeDecisao({ status: "rascunho" });
-    const res = await mundo.POST({ decisao: "aceita" });
+  it("a draft proposal returns 409; cannot decide on a proposal that was not sent", async () => {
+    const world = buildDecisionWorld({ status: "rascunho" });
+    const res = await world.POST({ decisao: "aceita" });
     expect(res.status).toBe(409);
   });
 
-  it("respeita recusa de suporte antes de decidir", async () => {
-    const mundo = montarMundoDeDecisao({ status: "enviada", suporteReadOnly: true });
-    const res = await mundo.POST({ decisao: "aceita" });
+  it("honors support denial before deciding", async () => {
+    const world = buildDecisionWorld({ status: "enviada", suporteReadOnly: true });
+    const res = await world.POST({ decisao: "aceita" });
     expect(res.status).toBe(403);
-    expect(mundo.propostaAtualizada).toBeNull();
+    expect(world.propostaAtualizada).toBeNull();
   });
 });

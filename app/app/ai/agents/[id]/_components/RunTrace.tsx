@@ -1,5 +1,5 @@
 "use client";
-/** RunTrace — render passo-a-passo dos `tool_calls` de um run (S-13.12). */
+/** RunTrace — step-by-step rendering of a run's `tool_calls` (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ interface ToolCallStep {
   ended_at?: string;
   latency_ms?: number;
   error?: string | { message?: string } | null;
-  /** Formato das ações propostas pela prévia do endpoint `:test` (#2550). */
+/** Shape of actions proposed by the `:test` endpoint preview (#2550). */
   tool?: string;
   arguments?: unknown;
 }
@@ -61,18 +61,18 @@ export function RunTrace({
   return (
     <div className="flex flex-col gap-3">
       {steps.map((s, idx) => {
-        const stepNum = s.step ?? idx + 1;
+        const stepNumber = s.step ?? idx + 1;
         const errMsgBruto = typeof s.error === "string" ? s.error : (s.error?.message ?? null);
         const errMsg = errMsgBruto ? t(errMsgBruto) : null;
         return (
           <details
-            key={`${stepNum}-${s.tool_name ?? s.tool ?? idx}`}
+            key={`${stepNumber}-${s.tool_name ?? s.tool ?? idx}`}
             className="group rounded-md border border-border/60 bg-background"
           >
             <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm">
               <span className="flex items-center gap-2">
                 <Badge variant="outline" className="font-mono text-xs">
-                  #{stepNum}
+                  #{stepNumber}
                 </Badge>
                 <span className="font-mono">{s.tool_name ?? s.tool ?? t("(no name)")}</span>
                 {errMsg ? (

@@ -25,9 +25,9 @@ const PROPOSAL_ID = "33333333-3333-4333-8333-333333333333";
 
 const ROLE_RANK: Record<string, number> = { viewer: 1, agent: 2, manager: 3, admin: 4 };
 
-function montarMundo(opts: { papel?: keyof typeof ROLE_RANK; propostaExiste?: boolean; disponibilidade?: { disponivel: boolean; motivo: string | null } } = {}) {
-  const papel = opts.papel ?? "agent";
-  const rank = ROLE_RANK[papel] ?? 0;
+function buildWorld(opts: { papel?: keyof typeof ROLE_RANK; propostaExiste?: boolean; disponibilidade?: { disponivel: boolean; motivo: string | null } } = {}) {
+  const role = opts.papel ?? "agent";
+  const rank = ROLE_RANK[role] ?? 0;
   mocks.requireRole.mockImplementation(async (min: string) => {
     const minRank = ROLE_RANK[min] ?? 0;
     return rank < minRank
@@ -36,8 +36,8 @@ function montarMundo(opts: { papel?: keyof typeof ROLE_RANK; propostaExiste?: bo
   });
   mocks.requireSupportWrite.mockResolvedValue(null);
   mocks.createAdminClient.mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela !== "crm_proposals") throw new Error(`tabela não mockada: ${tabela}`);
+    from: (table: string) => {
+      if (table !== "crm_proposals") throw new Error(`tabela não mockada: ${table}`);
       return {
         select: () => ({
           eq: () => ({
@@ -66,30 +66,30 @@ function montarMundo(opts: { papel?: keyof typeof ROLE_RANK; propostaExiste?: bo
 describe("GET /api/v1/proposals/[id]/assistant/disponibilidade", () => {
   beforeEach(() => vi.resetAllMocks());
 
-  it("orçamento disponível: { disponivel: true, motivo: null }", async () => {
-    const mundo = montarMundo();
-    const res = await mundo.GET();
+  it("budget available: { disponivel: true, motivo: null }", async () => {
+    const world = buildWorld();
+    const res = await world.GET();
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ disponivel: true, motivo: null });
   });
 
-  it("orçamento estourado: { disponivel: false } com motivo legível", async () => {
-    const mundo = montarMundo({ disponibilidade: { disponivel: false, motivo: "O orçamento mensal de IA desta organização foi atingido." } });
-    const res = await mundo.GET();
+  it("budget exceeded: { disponivel: false } with a readable reason", async () => {
+    const world = buildWorld({ disponibilidade: { disponivel: false, motivo: "O orçamento mensal de IA desta organização foi atingido." } });
+    const res = await world.GET();
     expect(res.status).toBe(200);
     expect(res.body.data.disponivel).toBe(false);
     expect(res.body.data.motivo).toContain("orçamento mensal de IA");
   });
 
-  it("proposta de outra organização (ou inexistente): 404", async () => {
-    const mundo = montarMundo({ propostaExiste: false });
-    const res = await mundo.GET();
+  it("a proposal from another organization (or a missing one) returns 404", async () => {
+    const world = buildWorld({ propostaExiste: false });
+    const res = await world.GET();
     expect(res.status).toBe(404);
   });
 
-  it("papel viewer (abaixo de agent): 403", async () => {
-    const mundo = montarMundo({ papel: "viewer" });
-    const res = await mundo.GET();
+  it("viewer role (below agent) returns 403", async () => {
+    const world = buildWorld({ papel: "viewer" });
+    const res = await world.GET();
     expect(res.status).toBe(403);
   });
 });

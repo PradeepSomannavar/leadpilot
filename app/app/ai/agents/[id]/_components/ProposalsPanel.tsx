@@ -2,8 +2,8 @@
 
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 /**
- * Aba "Propostas" do agente (Operação Visível F3): melhorias que o flywheel
- * destilou das conversas reais.
+ * Agent "Proposals" tab (Visible Operations F3): improvements distilled by the flywheel
+ * from real conversations.
  */
 import { formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";

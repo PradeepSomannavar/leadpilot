@@ -1,8 +1,8 @@
 import { AgendaCarregando } from "@/components/agenda/estados";
 
 /**
- * O esqueleto tem a FORMA da grade — sete colunas e a faixa de horas — e não
- * três barras genéricas.
+ * The loading skeleton matches the calendar grid, with seven columns and
+ * a time gutter rather than three generic bars.
  */
 export default function AgendaLoading() {
   return (

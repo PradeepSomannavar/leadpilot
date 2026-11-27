@@ -10,16 +10,16 @@ import { useEtapasDoFluxo } from "../EtapasDoFluxo";
 import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
 
-/** O nó `move_lead` no canvas (#2065) — "mover lead no funil". */
+/** The `move_lead` node on the canvas (#2065) — "move lead in pipeline." */
 export function MoveLeadNode({ id, data, selected }: NodeProps<RFNode>) {
   const t = useT();
-  const { etapas } = useEtapasDoFluxo();
+  const { etapas: stages } = useEtapasDoFluxo();
   const config = data.config as Extract<FlowNode, { type: "move_lead" }>["config"];
-  const etapa = etapas.find((e) => e.stageId === config.stage_id);
+  const stage = stages.find((e) => e.stageId === config.stage_id);
   const motivo = (config.lost_reason ?? "").trim();
   const base = describeNodeConfig("move_lead", data.config, t);
   const subtitle =
-    etapa?.isPerda === true
+    stage?.isPerda === true
       ? motivo
         ? `${base} · ${t(rotuloDoMotivoDePerda(motivo))}`
         : `${base} · ${t("missing the loss reason")}`

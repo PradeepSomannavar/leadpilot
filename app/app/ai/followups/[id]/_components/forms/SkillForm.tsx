@@ -17,8 +17,8 @@ import { useT } from "@/hooks/i18n/useT";
 import type { ConfigOf } from "./shared";
 
 /**
- * Puxa uma skill instalada em paralelo ao passo do fluxo (nó `skill`). O
- * seletor lê as skills instaladas da organização;
+ * Invokes an installed skill alongside the flow step (`skill` node). The
+ * selector reads the organization's installed skills;
  */
 export function SkillForm({
   config,
@@ -32,9 +32,9 @@ export function SkillForm({
   const [error, setError] = useState<string | null>(null);
   const { data, isLoading, isError } = useSkills();
 
-  const commit = (nome: string) => {
-    setValue(nome);
-    const parsed = skillConfigSchema.safeParse({ skill_name: nome });
+  const commit = (name: string) => {
+    setValue(name);
+    const parsed = skillConfigSchema.safeParse({ skill_name: name });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;

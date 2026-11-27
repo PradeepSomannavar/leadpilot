@@ -34,7 +34,8 @@ function isSoundType(v: unknown): v is TipoDeSom {
 
 /**
  * `null` when the read FAILED: any write must stop there. Treating the failure
- * as empty `settings` would make the next update overwrite the entire jsonb with only …
+ * as empty `settings` would make the next update overwrite the entire jsonb with only
+ * the new sound setting.
  */
 async function readConfiguration(
   orgId: string,
@@ -54,7 +55,7 @@ async function readConfiguration(
   if (rawValue && typeof rawValue === "object") {
     for (const soundType of TIPOS_DE_SOM) {
       const path = (rawValue as Record<string, unknown>)[soundType];
-      // Only paths in THIS organization: the row can be written and service_role signs the bucket URL.
+      // Only paths in THIS organization: the row is writable and service_role signs the bucket URL.
       if (typeof path === "string" && path.startsWith(`${orgId}/`)) sounds[soundType] = path;
     }
   }

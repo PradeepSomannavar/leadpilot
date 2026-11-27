@@ -4,8 +4,8 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Os roteiros de atendimento são MÓDULO OPCIONAL da instalação (doc 64),
- * desligado por padrão:
+ * Customer service scripts are an optional installation module (doc 64),
+ * disabled by default.
  */
 export default async function RoteirosLayout({ children }: { children: React.ReactNode }) {
   if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) notFound();

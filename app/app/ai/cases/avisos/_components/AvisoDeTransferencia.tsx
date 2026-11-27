@@ -1,7 +1,6 @@
 "use client";
 /**
- * O interruptor das TRANSFERÊNCIAS (#3784). Fora do formulário do aviso de
- * propósito:
+ * The handoff-alert toggle (#3784), intentionally outside the alert form:
  */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -13,25 +12,25 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-export function AvisoDeTransferencia({ ligada }: { ligada: boolean }) {
+export function AvisoDeTransferencia({ ligada: enabled }: { ligada: boolean }) {
   const t = useT();
-  const [valor, setValor] = useState(ligada);
-  const [pendente, startTransition] = useTransition();
+  const [value, setEnabled] = useState(enabled);
+  const [pending, startTransition] = useTransition();
   const router = useRouter();
   return (
     <Card className="flex items-start gap-3 p-4">
       <Switch
         id="avisar_transferencia_no_whatsapp"
-        checked={valor}
-        disabled={pendente}
-        onCheckedChange={(novo) =>
+        checked={value}
+        disabled={pending}
+        onCheckedChange={(nextValue) =>
           startTransition(async () => {
-            const r = await definirAvisoDeTransferencia(novo);
+            const r = await definirAvisoDeTransferencia(nextValue);
             if (!r.ok) {
               toast.error(t(r.error ?? "Couldn't save."));
               return;
             }
-            setValor(novo);
+            setEnabled(nextValue);
             toast.success(t("Option saved."));
             router.refresh();
           })

@@ -20,13 +20,13 @@ const CREDENTIAL_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 /**
- * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
- * Credenciais.
+ * Providers whose key came with the INSTALLATION (`.env`), not from the
+ * Credentials screen.
  */
-function provedoresDaInstalacao(): string[] {
+function installationProviders(): string[] {
   const a = lerAmbiente();
   return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
+    .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
 }
 
@@ -40,8 +40,8 @@ export default async function NewAgentPage() {
 
   const supabase = await createClient();
   const [orgRes, credentialsRes, channelSessions] = await Promise.all([
-    // O provedor que a organização JÁ usa: sem ele, o agente novo nascia
-    // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para …
+  // The provider the organization ALREADY uses: without it, the new agent started
+  // as `anthropic` and the form asked to "Add anthropic credentials" to …
     supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
     supabase
       .from("ai_provider_credentials_safe")
@@ -60,7 +60,7 @@ export default async function NewAgentPage() {
       <AgentForm
         mode="create"
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
+        provedoresDaInstalacao={installationProviders()}
         provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
         provedorPadrao={llmDaOrg?.provider}
         channelSessions={channelSessions}

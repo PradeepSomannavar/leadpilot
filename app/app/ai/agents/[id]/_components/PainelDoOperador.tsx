@@ -1,5 +1,5 @@
 "use client";
-/** O painel do papel OPERADOR (spec 16 §3.2 e §6). */
+/** The OPERATOR role panel (spec 16 §3.2 and §6). */
 import * as React from "react";
 
 import { Card } from "@/components/ui/card";
@@ -17,33 +17,33 @@ import type { Provider } from "@/hooks/ai/useCredentials";
 interface Props {
   enabled: boolean;
   onEnabledChange: (v: boolean) => void;
-  /** "" = herda o modelo do Conversador. */
+/** "" = inherits the Conversational role's model. */
   model: string;
   onModelChange: (v: string) => void;
   provider: Provider;
   toolIds: string[];
   onToolIdsChange: (ids: string[]) => void;
-  /** o modelo do Conversador, para dizer o que "herdar" significa na prática. */
+/** The Conversational role's model, to explain what "inherit" means in practice. */
   modeloDoConversador: string;
-  /** O agente desta página. A medida do papel é DELE — ver `ComoOPapelEstaIndo`. */
+/** The agent on this page. The role's metrics belong to IT — see `ComoOPapelEstaIndo`. */
   agentId: string | null;
   disabled?: boolean;
 }
 
-/** O PAPEL FUNCIONANDO — as três medidas que a spec 16 §7 prometeu. */
-function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
+/** THE ROLE IN ACTION — the three metrics promised by spec 16 §7. */
+function HowRoleIsDoing({ agentId }: { agentId: string | null }) {
   const t = useT();
   const m = useOperatorMetrics(true, agentId);
   if (m.data === undefined) return null;
-  const { turnos, agiu, promessas, quisAgirENaoPode, dias } = m.data;
+  const { turnos: turns, agiu, promessas, quisAgirENaoPode: wantedToActButCouldNot, dias: days } = m.data;
 
-  if (turnos === 0) {
-    // Zero não é "0" cru: num papel recém-ligado isso é o estado esperado, e um
-    // número solto pareceria falha.
+  if (turns === 0) {
+// Zero is not a bare "0": for a newly enabled role this is expected, and a
+// number on its own would look like a failure.
     return (
       <Card className="p-4" data-testid="operador-como-esta-indo">
         <p className="text-xs text-muted-foreground">
-          {t("No conversation has gone through here in the last")} {dias}{" "}
+          {t("No conversation has gone through here in the last")} {days}{" "}
           {t("days. As soon as the assistant helps someone, whatever it organizes shows up in this area.")}
         </p>
       </Card>
@@ -53,11 +53,11 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
   return (
     <Card className="space-y-2 p-4" data-testid="operador-como-esta-indo">
       <h4 className="text-sm font-medium">
-        {t("How it's going (last")} {dias} {t("days)")}
+        {t("How it's going (last")} {days} {t("days)")}
       </h4>
       <p className="text-xs text-muted-foreground" data-testid="operador-metrica-acao">
         {t("Organized the system in")} <span className="font-medium text-foreground">{agiu}</span>{" "}
-        {t("of")} {turnos} {t("conversations.")}
+        {t("of")} {turns} {t("conversations.")}
       </p>
       <p className="text-xs text-muted-foreground" data-testid="operador-metrica-promessas">
         {t("Of")} {promessas.declaradas} {t("promises made to the client,")}{" "}
@@ -73,9 +73,9 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
           "."
         )}
       </p>
-      {quisAgirENaoPode > 0 ? (
+      {wantedToActButCouldNot > 0 ? (
         <p className="text-xs text-muted-foreground" data-testid="operador-metrica-sem-mao">
-          {t("In")} <span className="font-medium text-foreground">{quisAgirENaoPode}</span>{" "}
+          {t("In")} <span className="font-medium text-foreground">{wantedToActButCouldNot}</span>{" "}
           {t(
             "of them the assistant had something to record and no capability enabled for it — checking below what it can do fixes it.",
           )}
@@ -87,11 +87,11 @@ function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
 
 export function PainelDoOperador(props: Props) {
   const t = useT();
-  const desabilitado = props.disabled ?? false;
+  const disabled = props.disabled ?? false;
 
   return (
     <div className="space-y-4">
-      {props.enabled ? <ComoOPapelEstaIndo agentId={props.agentId} /> : null}
+      {props.enabled ? <HowRoleIsDoing agentId={props.agentId} /> : null}
       <Card className="space-y-3 p-4">
         <div className="flex items-start gap-3">
           <Switch
@@ -99,7 +99,7 @@ export function PainelDoOperador(props: Props) {
             data-testid="operador-liga"
             checked={props.enabled}
             onCheckedChange={props.onEnabledChange}
-            disabled={desabilitado}
+            disabled={disabled}
           />
           <div className="space-y-1">
             <Label htmlFor="operator_enabled" className="text-sm font-medium">
@@ -153,9 +153,9 @@ export function PainelDoOperador(props: Props) {
               provider={props.provider}
               value={props.model}
               onChange={props.onModelChange}
-              disabled={desabilitado}
-              // O estado vazio é legítimo aqui e precisa ter NOME: chamá-lo de
-              // "Selecione um modelo" faria parecer pendência o que é escolha.
+              disabled={disabled}
+// The empty state is valid here and needs a NAME: calling it
+// "Select a model" would make a choice look like an outstanding task.
               placeholder={
                 props.modeloDoConversador === ""
                   ? t("The same one that talks")
@@ -174,7 +174,7 @@ export function PainelDoOperador(props: Props) {
                 data-testid="operador-modelo-herdar"
                 className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
                 onClick={() => props.onModelChange("")}
-                disabled={desabilitado}
+                disabled={disabled}
               >
                 {t("Use the same one that talks")}
               </button>
@@ -192,7 +192,7 @@ export function PainelDoOperador(props: Props) {
               <ToolPicker
                 value={props.toolIds}
                 onChange={props.onToolIdsChange}
-                disabled={desabilitado}
+                disabled={disabled}
                 ocultar={FORA_DO_OPERADOR}
               />
             </div>
@@ -202,8 +202,8 @@ export function PainelDoOperador(props: Props) {
               )}
             </p>
             {props.toolIds.length === 0 ? (
-              // Estado legítimo, mas que precisa ser explicado: sem isto o
-              // usuário liga o papel, não escolhe nada, e conclui que quebrou.
+// A valid state, but one that needs explanation: without this, the
+// user enables the role, selects nothing, and concludes it is broken.
               <p data-testid="operador-sem-capacidade" className="text-xs text-muted-foreground">
                 {t(
                   "With nothing checked, it still notifies you when the assistant promises something to a client and nobody follows through — but it can't resolve it on its own.",

@@ -18,9 +18,9 @@ import { GET } from "./route";
 import { NextRequest } from "next/server";
 
 const ORG = "99999999-9999-4999-8999-999999999999";
-const CAMPANHA = "22222222-2222-4222-8222-222222222222";
-const OUTRA_CAMPANHA = "22222222-2222-4222-8222-222222222223";
-const USUARIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
+const OTHER_CAMPAIGN = "22222222-2222-4222-8222-222222222223";
+const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 function empresa(name: string, phone: string) {
   return {
@@ -38,79 +38,79 @@ function empresa(name: string, phone: string) {
   };
 }
 
-const CANDIDATOS = [
-  // Ainda não abordada: entra no arquivo.
+const CANDIDATES = [
+  // Not contacted yet: included in the file.
   { status: "new", attempted_at: null, phone: "+5511911110001", data: empresa("Padaria Nova", "+5511911110001") },
   { status: "queued", attempted_at: null, phone: "+5511911110002", data: empresa("Mercado Fila", "+5511911110002") },
-  // Já abordada: fica de fora, com ou sem contato no CRM.
+  // Already contacted: excluded, whether or not it is a CRM contact.
   { status: "sent", attempted_at: "2026-11-01T12:00:00.000Z", phone: "+5511911110003", data: empresa("Já Abordada", "+5511911110003") },
   { status: "skipped", attempted_at: null, phone: "+5511911110004", data: empresa("Contato Existente", "+5511911110004") },
 ];
 
-type Consulta = { sql: string; params: unknown[] };
+type Query = { sql: string; params: unknown[] };
 
-function banco(opcoes: {
+function database(options: {
   campanha?: { id: string; name: string } | null;
   candidatos?: unknown[];
   contatos?: unknown[];
   locale?: string | null;
 }) {
-  const consultas: Consulta[] = [];
+  const queries: Query[] = [];
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
-    consultas.push({ sql, params });
+    queries.push({ sql, params });
     if (/from prospecting_campaigns/.test(sql)) {
-      return { rows: opcoes.campanha ? [opcoes.campanha] : [] };
+      return { rows: options.campanha ? [options.campanha] : [] };
     }
     if (/from prospecting_candidates/.test(sql)) {
-      return { rows: opcoes.candidatos ?? [] };
+      return { rows: options.candidatos ?? [] };
     }
     if (/from contacts c/.test(sql)) {
-      return { rows: opcoes.contatos ?? [] };
+      return { rows: options.contatos ?? [] };
     }
     if (/from organizations/.test(sql)) {
-      return { rows: [{ locale: opcoes.locale ?? null }] };
+      return { rows: [{ locale: options.locale ?? null }] };
     }
     return { rows: [] };
   });
-  return { query, consultas };
+  return { query, consultas: queries };
 }
 
-let fake: ReturnType<typeof banco>;
+let fake: ReturnType<typeof database>;
 
-function pedido(id = CAMPANHA, busca = "") {
+function request(id = CAMPAIGN, busca = "") {
   return new NextRequest(`http://localhost/api/v1/prospecting/${id}/exportar${busca}`, { method: "GET" });
 }
 
-function contexto(id = CAMPANHA) {
+function contexto(id = CAMPAIGN) {
   return { params: Promise.resolve({ id }) };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = banco({ campanha: { id: CAMPANHA, name: "Clínicas" }, candidatos: CANDIDATOS });
+  fake = database({ campanha: { id: CAMPAIGN, name: "Clínicas" }, candidatos: CANDIDATES });
   deps.pool.mockReturnValue({ query: fake.query });
   deps.auth.mockResolvedValue({
     ok: true,
     via: "session",
     organizationId: ORG,
-    actor: { type: "user", id: USUARIO },
+    actor: { type: "user", id: USER },
   });
   deps.audit.mockResolvedValue(undefined);
 });
 
-describe("quem pode baixar", () => {
-  it("sem sessão, devolve a recusa da autenticação e não lê nada", async () => {
+describe("who can download", () => {
+  it("without a session, returns the authentication rejection and reads nothing", async () => {
     deps.auth.mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden" } }), { status: 403 }),
     });
-    const resposta = await GET(pedido(), contexto());
-    expect(resposta.status).toBe(403);
+    const response = await GET(request(), contexto());
+    expect(response.status).toBe(403);
     expect(fake.consultas).toEqual([]);
   });
 
-  it("exige papel admin, como o resto da prospecção", async () => {
-    await GET(pedido(), contexto());
+  it("requires the admin role, like the rest of prospecting", async () => {
+    await GET(request(), contexto());
     expect(deps.auth).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ resource: "prospecting", role: "admin", scope: "mcp:read" }),
@@ -118,72 +118,72 @@ describe("quem pode baixar", () => {
   });
 });
 
-describe("a campanha é da organização da sessão", () => {
-  it("campanha de outra organização é 404, e a busca filtra pela organização", async () => {
-    fake = banco({ campanha: null });
+describe("campaign belongs to the session organization", () => {
+  it("a campaign from another organization returns 404, and the query is organization-scoped", async () => {
+    fake = database({ campanha: null });
     deps.pool.mockReturnValue({ query: fake.query });
-    const resposta = await GET(pedido(OUTRA_CAMPANHA), contexto(OUTRA_CAMPANHA));
-    expect(resposta.status).toBe(404);
-    const campanhaSql = fake.consultas.find((c) => /from prospecting_campaigns/.test(c.sql));
-    expect(campanhaSql?.params).toEqual([ORG, OUTRA_CAMPANHA]);
+    const response = await GET(request(OTHER_CAMPAIGN), contexto(OTHER_CAMPAIGN));
+    expect(response.status).toBe(404);
+    const campaignSql = fake.consultas.find((c) => /from prospecting_campaigns/.test(c.sql));
+    expect(campaignSql?.params).toEqual([ORG, OTHER_CAMPAIGN]);
   });
 
-  it("id que não é uuid não chega ao banco", async () => {
-    const resposta = await GET(pedido("nao-e-uuid"), contexto("nao-e-uuid"));
-    expect(resposta.status).toBe(400);
+  it("an ID that is not a UUID never reaches the database", async () => {
+    const response = await GET(request("nao-e-uuid"), contexto("nao-e-uuid"));
+    expect(response.status).toBe(400);
     expect(fake.consultas).toEqual([]);
   });
 });
 
-describe("o arquivo", () => {
-  it("leva só as empresas ainda não abordadas", async () => {
-    const resposta = await GET(pedido(), contexto());
-    expect(resposta.status).toBe(200);
+describe("the file", () => {
+  it("includes only companies not yet contacted", async () => {
+    const response = await GET(request(), contexto());
+    expect(response.status).toBe(200);
 
-    const csv = await resposta.text();
+    const csv = await response.text();
     expect(csv).toContain("Padaria Nova");
     expect(csv).toContain("Mercado Fila");
-    // Nada de quem já recebeu mensagem nem de quem já é contato do CRM.
+    // Exclude anyone who already received a message or is already a CRM contact.
     expect(csv).not.toContain("Já Abordada");
     expect(csv).not.toContain("+5511911110003");
     expect(csv).not.toContain("Contato Existente");
     expect(csv).not.toContain("+5511911110004");
   });
 
-  it("sai como anexo CSV no formato da planilha de importação", async () => {
-    const resposta = await GET(pedido(), contexto());
+  it("downloads as a CSV attachment in the spreadsheet import format", async () => {
+    const response = await GET(request(), contexto());
 
-    expect(resposta.headers.get("content-type")).toBe("text/csv; charset=utf-8");
-    expect(resposta.headers.get("cache-control")).toBe("no-store");
-    expect(resposta.headers.get("content-disposition")).toContain("attachment");
-    expect(resposta.headers.get("content-disposition")).toContain("lista-clinicas-");
-    const csv = await resposta.text();
+    expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("content-disposition")).toContain("attachment");
+    expect(response.headers.get("content-disposition")).toContain("lista-clinicas-");
+    const csv = await response.text();
     expect(csv.replace("\uFEFF", "")).toMatch(/^empresa;telefone;site;segmento;endereco;email;redes\r\n/);
   });
 
-  it("sem empresa abordável, 422 em vez de arquivo vazio", async () => {
-    fake = banco({
-      campanha: { id: CAMPANHA, name: "Clínicas" },
-      candidatos: CANDIDATOS.filter((c) => c.status === "sent"),
+  it("with no contactable companies, returns 422 instead of an empty file", async () => {
+    fake = database({
+      campanha: { id: CAMPAIGN, name: "Clínicas" },
+      candidatos: CANDIDATES.filter((c) => c.status === "sent"),
     });
     deps.pool.mockReturnValue({ query: fake.query });
-    const resposta = await GET(pedido(), contexto());
-    expect(resposta.status).toBe(422);
-    await expect(resposta.text()).resolves.toContain("não há lista para baixar");
+    const response = await GET(request(), contexto());
+    expect(response.status).toBe(422);
+    await expect(response.text()).resolves.toContain("não há lista para baixar");
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("a trilha registra QUANTAS empresas saíram, não o conteúdo", async () => {
-    await GET(pedido(), contexto());
+  it("the audit records HOW MANY companies were exported, not their contents", async () => {
+    await GET(request(), contexto());
 
     expect(deps.audit).toHaveBeenCalledTimes(1);
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "prospecting.exported",
         organizationId: ORG,
-        actorUserId: USUARIO,
+        actorUserId: USER,
         metadata: {
-          campaign_id: CAMPANHA,
+          campaign_id: CAMPAIGN,
           quem: "nao_abordadas",
           total: 4,
           nao_abordadas: 2,
@@ -194,41 +194,41 @@ describe("o arquivo", () => {
     );
   });
 
-  it("é LEITURA: nenhuma escrita em contato, campanha ou candidato", async () => {
-    await GET(pedido(), contexto());
+  it("is READ-ONLY: no writes to contacts, campaigns, or candidates", async () => {
+    await GET(request(), contexto());
 
     expect(fake.consultas.length).toBeGreaterThan(0);
-    for (const consulta of fake.consultas) {
-      expect(consulta.sql.trim().toLowerCase().startsWith("select")).toBe(true);
+    for (const query of fake.consultas) {
+      expect(query.sql.trim().toLowerCase().startsWith("select")).toBe(true);
     }
   });
 });
 
-describe("a lista inteira da campanha concluída", () => {
-  const BLOQUEADO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
-  const PESSOAL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
-  const enviada = (nome: string, telefone: string, extra: Record<string, unknown> = {}) => ({
+describe("the complete list for a completed campaign", () => {
+  const BLOCKED = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
+  const PERSONAL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
+  const sent = (name: string, phone: string, extra: Record<string, unknown> = {}) => ({
     status: "sent",
     attempted_at: "2026-11-01T12:00:00.000Z",
-    phone: telefone,
+    phone: phone,
     contact_id: null,
     suprimida: false,
     respondeu: false,
-    data: empresa(nome, telefone),
+    data: empresa(name, phone),
     ...extra,
   });
-  const CONCLUIDA = [
-    enviada("Sem Resposta", "+5511911110001"),
-    enviada("Respondeu Sim", "+5511911110002", { respondeu: true }),
-    enviada("Pediu Parar", "+5511911110003", { contact_id: BLOQUEADO }),
-    enviada("Contato Pessoal", "+5511987650004"),
-    enviada("Recusou Marketing", "+5511911110005"),
-    { ...enviada("Cliente Anonimizado #9", "", { phone: null, suprimida: true }), status: "skipped" },
+  const COMPLETED = [
+    sent("Sem Resposta", "+5511911110001"),
+    sent("Respondeu Sim", "+5511911110002", { respondeu: true }),
+    sent("Pediu Parar", "+5511911110003", { contact_id: BLOCKED }),
+    sent("Contato Pessoal", "+5511987650004"),
+    sent("Recusou Marketing", "+5511911110005"),
+    { ...sent("Cliente Anonimizado #9", "", { phone: null, suprimida: true }), status: "skipped" },
   ];
-  const CONTATOS = [
-    { id: BLOQUEADO, telefone: "+5511911110003", is_blocked: true, is_personal: false, is_anonymized: false, consent: {} },
-    // Achado pelo telefone extra, na grafia sem o nono dígito.
-    { id: PESSOAL, telefone: "+551187650004", is_blocked: false, is_personal: true, is_anonymized: false, consent: {} },
+  const CONTACTS = [
+    { id: BLOCKED, telefone: "+5511911110003", is_blocked: true, is_personal: false, is_anonymized: false, consent: {} },
+    // Matched by the alternate phone number without the ninth digit.
+    { id: PERSONAL, telefone: "+551187650004", is_blocked: false, is_personal: true, is_anonymized: false, consent: {} },
     {
       id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3",
       telefone: "+5511911110005",
@@ -240,35 +240,35 @@ describe("a lista inteira da campanha concluída", () => {
   ];
 
   beforeEach(() => {
-    fake = banco({ campanha: { id: CAMPANHA, name: "Clínicas" }, candidatos: CONCLUIDA, contatos: CONTATOS });
+    fake = database({ campanha: { id: CAMPAIGN, name: "Clínicas" }, candidatos: COMPLETED, contatos: CONTACTS });
     deps.pool.mockReturnValue({ query: fake.query });
   });
 
-  it("leva as M empresas com a situação, e ninguém que pediu para parar, é pessoal ou foi apagado", async () => {
-    const resposta = await GET(pedido(CAMPANHA, "?quem=todas"), contexto());
-    expect(resposta.status).toBe(200);
-    expect(resposta.headers.get("content-disposition")).toContain("lista-completa-clinicas-");
+  it("includes all M companies with their status, excluding opt-outs, personal entries, and deleted rows", async () => {
+    const response = await GET(request(CAMPAIGN, "?quem=todas"), contexto());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("lista-completa-clinicas-");
 
-    const csv = (await resposta.text()).replace("\uFEFF", "");
-    const [cabecalho, ...linhas] = csv.trim().split("\r\n");
-    expect(cabecalho).toBe("empresa;telefone;site;segmento;endereco;email;redes;situacao");
-    expect(linhas).toHaveLength(2);
-    expect(linhas[0]).toMatch(/^Sem Resposta;\+5511911110001;.*;abordada$/);
-    expect(linhas[1]).toMatch(/^Respondeu Sim;\+5511911110002;.*;respondeu$/);
-    for (const vetado of ["Pediu Parar", "Contato Pessoal", "Recusou Marketing", "Anonymized"])
-      expect(csv).not.toContain(vetado);
+    const csv = (await response.text()).replace("\uFEFF", "");
+    const [header, ...rows] = csv.trim().split("\r\n");
+    expect(header).toBe("empresa;telefone;site;segmento;endereco;email;redes;situacao");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatch(/^Sem Resposta;\+5511911110001;.*;abordada$/);
+    expect(rows[1]).toMatch(/^Respondeu Sim;\+5511911110002;.*;respondeu$/);
+    for (const blocked of ["Pediu Parar", "Contato Pessoal", "Recusou Marketing", "Anonymized"])
+      expect(csv).not.toContain(blocked);
   });
 
-  it("a lista das não abordadas continua recusando a campanha concluída", async () => {
-    const resposta = await GET(pedido(), contexto());
-    expect(resposta.status).toBe(422);
+  it("the not-contacted list still rejects a completed campaign", async () => {
+    const response = await GET(request(), contexto());
+    expect(response.status).toBe(422);
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("a contagem do menu sai da mesma leitura, e contar não vai para a auditoria", async () => {
-    const resposta = await GET(pedido(CAMPANHA, "?resumo=1"), contexto());
-    expect(resposta.status).toBe(200);
-    await expect(resposta.json()).resolves.toEqual({
+  it("the menu count uses the same read, and counting is not audited", async () => {
+    const response = await GET(request(CAMPAIGN, "?resumo=1"), contexto());
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
       data: {
         total: 6,
         nao_abordadas: 0,
@@ -280,43 +280,43 @@ describe("a lista inteira da campanha concluída", () => {
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("os contatos são lidos só da organização da sessão, pelo vínculo e pelas duas grafias do telefone", async () => {
-    await GET(pedido(CAMPANHA, "?quem=todas"), contexto());
+  it("contacts are read only from the session organization, by link and both phone-number formats", async () => {
+    await GET(request(CAMPAIGN, "?quem=todas"), contexto());
     const sql = fake.consultas.find((c) => /from contacts c/.test(c.sql));
     expect(sql?.params[0]).toBe(ORG);
-    expect(sql?.params[1]).toEqual([BLOQUEADO]);
+    expect(sql?.params[1]).toEqual([BLOCKED]);
     expect(sql?.params[2]).toEqual(expect.arrayContaining(["+5511987650004", "+551187650004"]));
     expect(sql?.sql).toMatch(/from contacts c\s+where c\.organization_id=\$1 and \(c\.id=any/);
     expect(sql?.sql).toMatch(/cp\.organization_id=\$1 and c\.organization_id=\$1/);
     expect(sql?.sql).toMatch(/join contacts c on c\.organization_id=cp\.organization_id and c\.id=cp\.contact_id/);
-    // E as linhas da campanha, inclusive a conversa que diz quem respondeu.
-    const linhasSql = fake.consultas.find((c) => /from prospecting_candidates/.test(c.sql));
-    expect(linhasSql?.params.slice(0, 2)).toEqual([ORG, CAMPANHA]);
-    expect(linhasSql?.sql).toMatch(/where p\.organization_id=\$1 and p\.campaign_id=\$2/);
-    expect(linhasSql?.sql).toMatch(/v\.organization_id=p\.organization_id and v\.id=p\.conversation_id/);
+    // Also read campaign rows, including the conversation identifying who replied.
+    const rowsSql = fake.consultas.find((c) => /from prospecting_candidates/.test(c.sql));
+    expect(rowsSql?.params.slice(0, 2)).toEqual([ORG, CAMPAIGN]);
+    expect(rowsSql?.sql).toMatch(/where p\.organization_id=\$1 and p\.campaign_id=\$2/);
+    expect(rowsSql?.sql).toMatch(/v\.organization_id=p\.organization_id and v\.id=p\.conversation_id/);
   });
 
-  it("tentativa sem envio confirmado não sai como `abordada`", async () => {
-    fake = banco({
-      campanha: { id: CAMPANHA, name: "Clínicas" },
-      candidatos: [{ ...enviada("IA Sem Texto", "+5511911110008"), status: "failed" }],
+  it("an attempt without confirmed delivery is not marked `contacted`", async () => {
+    fake = database({
+      campanha: { id: CAMPAIGN, name: "Clínicas" },
+      candidatos: [{ ...sent("IA Sem Texto", "+5511911110008"), status: "failed" }],
     });
     deps.pool.mockReturnValue({ query: fake.query });
-    const csv = await (await GET(pedido(CAMPANHA, "?quem=todas"), contexto())).text();
+    const csv = await (await GET(request(CAMPAIGN, "?quem=todas"), contexto())).text();
     expect(csv).toContain(";envio não confirmado\r\n");
     expect(csv).not.toContain(";abordada\r\n");
   });
 
-  it("a situação sai no idioma da organização", async () => {
-    fake = banco({ campanha: { id: CAMPANHA, name: "Clínicas" }, candidatos: CONCLUIDA, contatos: CONTATOS, locale: "es" });
+  it("status is rendered in the organization's language", async () => {
+    fake = database({ campanha: { id: CAMPAIGN, name: "Clínicas" }, candidatos: COMPLETED, contatos: CONTACTS, locale: "es" });
     deps.pool.mockReturnValue({ query: fake.query });
-    const csv = await (await GET(pedido(CAMPANHA, "?quem=todas"), contexto())).text();
+    const csv = await (await GET(request(CAMPAIGN, "?quem=todas"), contexto())).text();
     expect(csv).toContain(";contactada\r\n");
     expect(csv).toContain(";respondió\r\n");
   });
 
-  it("a auditoria diz qual lista saiu e quantas ficaram de fora", async () => {
-    await GET(pedido(CAMPANHA, "?quem=todas"), contexto());
+  it("the audit records which list was exported and how many rows were excluded", async () => {
+    await GET(request(CAMPAIGN, "?quem=todas"), contexto());
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "prospecting.exported",
@@ -329,15 +329,15 @@ describe("a lista inteira da campanha concluída", () => {
     );
   });
 
-  it("lista desconhecida é 422 e não chega ao banco", async () => {
-    const resposta = await GET(pedido(CAMPANHA, "?quem=tudo"), contexto());
-    expect(resposta.status).toBe(422);
+  it("an unknown list returns 422 and never reaches the database", async () => {
+    const response = await GET(request(CAMPAIGN, "?quem=tudo"), contexto());
+    expect(response.status).toBe(422);
     expect(fake.consultas).toEqual([]);
   });
 
-  it("é LEITURA também na lista inteira", async () => {
-    await GET(pedido(CAMPANHA, "?quem=todas"), contexto());
-    for (const consulta of fake.consultas)
-      expect(consulta.sql.trim().toLowerCase().startsWith("select")).toBe(true);
+  it("the complete list is also READ-ONLY", async () => {
+    await GET(request(CAMPAIGN, "?quem=todas"), contexto());
+    for (const query of fake.consultas)
+      expect(query.sql.trim().toLowerCase().startsWith("select")).toBe(true);
   });
 });

@@ -11,8 +11,8 @@ import { ListaDeEspera } from "./_client";
 export const dynamic = "force-dynamic";
 
 /**
- * LISTA DE ESPERA — módulo opcional (ADR-0002, doc 208). Sem o módulo instalado a
- * tela não existe. Quem gerencia escolhe os prazos e liga o recurso aqui;
+ * WAITLIST — optional module (ADR-0002, doc 208). This screen is unavailable
+ * without the module. Managers set the deadlines and enable it here.
  */
 export default async function Page() {
   const user = await requireAuth();
@@ -20,7 +20,7 @@ export default async function Page() {
   if (!org) redirect("/app");
   if (!(await moduloLigado(createAdminClient(), "lista_de_espera"))) notFound();
 
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">

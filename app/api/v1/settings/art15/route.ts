@@ -1,6 +1,6 @@
 /**
- * PATCH /api/v1/settings/art15 — points a), c), and d) of art. 15.º, n.º 1
- * that the ACCESS REPORT prints on behalf of the controller (issue #2356).
+ * PATCH /api/v1/settings/art15 — points a), c), and d) of art. 15(1)
+ * printed in the ACCESS REPORT on behalf of the controller (issue #2356).
  */
 import { randomUUID } from "node:crypto";
 
@@ -32,8 +32,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  // Use `|| null`, not `?? null`: the schema uses `trim()` to turn whitespace-only strings into "", and
-  // "" means the SAME "not filled in" as `null` in `art15DoControlador`.
+  // Use `|| null`, not `?? null`: the schema uses `trim()` to turn whitespace-only strings into "",
+  // and "" means the SAME "not filled in" as `null` in `art15DoControlador`.
   const clauses: Art15Settings = {
     finalidades: parsed.data.finalidades || null,
     destinatarios: parsed.data.destinatarios || null,

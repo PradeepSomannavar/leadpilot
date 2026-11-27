@@ -6,17 +6,17 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { AgendaClient } from "@/app/app/agenda/_client";
 import type { Agendamento, Pessoa } from "@/components/agenda/tipos";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   pessoas: [] as Array<{ id: string; nome: string; trilha: number }>,
-  /** Argumento de cada render de `useHorariosLivres` — `null` = painel fechado. */
+  /** Argument passed to `useHorariosLivres` on each render; `null` means the panel is closed. */
   consultas: [] as Array<Record<string, unknown> | null>,
-  marcar: null as null | ((corpo: Record<string, unknown>) => void),
+  marcar: null as null | ((body: Record<string, unknown>) => void),
   vivos: undefined as Agendamento[] | undefined,
 }));
 
 beforeAll(() => {
-  // A tela pergunta a largura num efeito; sem `matchMedia` o render morre com
-  // "window.matchMedia is not a function", que não é o que este teste mede.
+  // The screen checks the width in an effect. Without `matchMedia`, rendering
+  // fails with "window.matchMedia is not a function" before the test can run.
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({
@@ -33,8 +33,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  estado.consultas = [];
-  estado.pessoas = [];
+  state.consultas = [];
+  state.pessoas = [];
 });
 
 afterEach(cleanup);
@@ -52,15 +52,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/app/agenda",
 }));
 
-const traduzir = Object.assign((texto: string) => texto, { t: (texto: string) => texto });
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => traduzir }));
+const translate = Object.assign((text: string) => text, { t: (text: string) => text });
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => translate }));
 
-// `EntradaDaAgenda` pergunta a permissão de rota ao provider; sem ele o render
-// inteiro morre em "must be used inside <AuthProvider>", que não é o que se mede.
+// `EntradaDaAgenda` asks the provider about route permissions. Without it, the
+// whole render fails with "must be used inside <AuthProvider>".
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   usePermission: () => true,
   useAuth: () => ({ user: { id: "u-eu" }, activeOrg: { id: "o1", role: "agent" } }),
-  // O painel abre com o campo de cliente, e `NewContactDialog` lê o país da org.
+  // The panel opens with the customer field, and `NewContactDialog` reads the organization's country.
   useActiveOrg: () => ({ id: "o1", role: "agent", country: "BR" }),
 }));
 
@@ -70,18 +70,18 @@ vi.mock("@/hooks/i18n/useLocaleDeData", async () => {
 });
 
 vi.mock("@/hooks/agenda/useAgendamentos", () => ({
-  // A lista viva (ver `estado.vivos`): o quadro troca a janela para o dia, e a
-  // primeira pintura do servidor só vale na janela em que ela foi feita.
-  useAgendamentos: () => ({ data: estado.vivos, isError: false, isLoading: false }),
+  // Use the live list: the board switches to a day-long range, and the initial
+  // server render only applies to the range it was generated for.
+  useAgendamentos: () => ({ data: state.vivos, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/usePessoasDaAgenda", () => ({
-  usePessoasDaAgenda: () => ({ data: estado.pessoas, isError: false, isLoading: false }),
+  usePessoasDaAgenda: () => ({ data: state.pessoas, isError: false, isLoading: false }),
 }));
 
 vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
-  useHorariosLivres: (filtro: Record<string, unknown> | null) => {
-    estado.consultas.push(filtro);
+  useHorariosLivres: (filter: Record<string, unknown> | null) => {
+    state.consultas.push(filter);
     return {
       data: { slots: [], fuso_da_regra: "America/Sao_Paulo", publicou_horarios: true },
       isError: false,
@@ -91,14 +91,14 @@ vi.mock("@/hooks/agenda/useHorariosLivres", () => ({
 }));
 
 vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
-  // Cada profissional tem UM horário livre no dia: 16:00. É o bastante para
-  // medir de quem é a linha clicada — o motor de verdade tem suíte própria.
-  useHorariosLivresPorPessoa: (tipoId: string | null, ids: string[]) =>
+      // Each staff member has one open slot at 16:00. That is enough to verify
+      // whose row was clicked; the actual scheduling engine has its own suite.
+  useHorariosLivresPorPessoa: (eventTypeId: string | null, ids: string[]) =>
     Object.fromEntries(
       ids.map((id) => [
         id,
         {
-          slots: tipoId
+          slots: eventTypeId
             ? [{ inicio: "2026-09-16T16:00:00-03:00", fim: "2026-09-16T16:30:00-03:00" }]
             : null,
           falhou: false,
@@ -110,8 +110,8 @@ vi.mock("@/hooks/agenda/useHorariosLivresPorPessoa", () => ({
 
 vi.mock("@/hooks/agenda/useMarcarAgendamento", () => ({
   useMarcarAgendamento: () => ({
-    mutateAsync: async (corpo: Record<string, unknown>) => {
-      estado.marcar?.(corpo);
+    mutateAsync: async (body: Record<string, unknown>) => {
+      state.marcar?.(body);
       return { data: { id: "novo" } };
     },
     isPending: false,
@@ -134,11 +134,11 @@ vi.mock("@/lib/agenda/vinculo-da-marcacao", () => ({
   }),
 }));
 
-/** Stub do painel: imprime a pessoa resolvida e oferece o confirmar. */
+/** Panel stub: displays the resolved calendar owner and provides a confirm button. */
 vi.mock("@/components/agenda/PainelDeMarcacao", () => ({
   PainelDeMarcacao: (props: {
     responsavel: Pessoa;
-    onConfirmar?: (instante: string, duracao: number) => Promise<unknown>;
+    onConfirmar?: (timestamp: string, duration: number) => Promise<unknown>;
   }) => (
     <div data-testid="painel-stub">
       <span data-testid="painel-responsavel">{props.responsavel.nome}</span>
@@ -158,20 +158,20 @@ vi.mock("@/components/agenda/PainelDeMarcacao", () => ({
 const ANA: Pessoa = { id: "ana", nome: "Ana Prado", trilha: 1 };
 const BRUNO: Pessoa = { id: "bruno", nome: "Bruno Lima", trilha: 2 };
 
-const TIPOS = [
+const EVENT_TYPES = [
   {
     id: "tipo-1",
     nome: "Consultation",
     duracaoMin: 30,
-    // O dono do tipo é o Bruno: sem isolamento, é ele que o painel mostra e é
-    // na agenda dele que o POST cai (o comportamento de antes).
+    // Bruno owns this event type: without a staff filter, the panel used to
+    // show him and the POST booked on his calendar.
     donoId: BRUNO.id,
     localKind: null,
     localDetalhes: null,
   },
 ];
 
-const AGENDAMENTOS: Agendamento[] = [
+const APPOINTMENTS: Agendamento[] = [
   {
     id: "a1",
     titulo: "Retorno — Ana",
@@ -192,26 +192,26 @@ const AGENDAMENTOS: Agendamento[] = [
   },
 ];
 
-function montar({
-  pessoas = [ANA, BRUNO],
-  agendamentos = AGENDAMENTOS,
-  podeMarcar = true,
+function renderCalendar({
+  pessoas: people = [ANA, BRUNO],
+  agendamentos: appointments = APPOINTMENTS,
+  podeMarcar: canBook = true,
 }: {
   pessoas?: Pessoa[];
   agendamentos?: Agendamento[];
   podeMarcar?: boolean;
 } = {}) {
-  estado.pessoas = pessoas.map((p) => ({ id: p.id, nome: p.nome, trilha: p.trilha }));
-  estado.vivos = agendamentos;
-  const cliente = new QueryClient({
+  state.pessoas = people.map((p) => ({ id: p.id, nome: p.nome, trilha: p.trilha }));
+  state.vivos = appointments;
+  const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(arvore(cliente, agendamentos, podeMarcar));
+  return render(calendarTree(queryClient, appointments, canBook));
 }
 
-function arvore(cliente: QueryClient, agendamentos: Agendamento[], podeMarcar: boolean) {
+function calendarTree(queryClient: QueryClient, appointments: Agendamento[], canBook: boolean) {
   return (
-    <QueryClientProvider client={cliente}>
+    <QueryClientProvider client={queryClient}>
       <AgendaClient
         fusoDaAgenda="America/Sao_Paulo"
         fusoDeApresentacao="America/Sao_Paulo"
@@ -219,48 +219,48 @@ function arvore(cliente: QueryClient, agendamentos: Agendamento[], podeMarcar: b
         usuarioId="u-eu"
         googleConfigurado={false}
         faltaNoGoogle={[]}
-        tiposIniciais={TIPOS}
-        agendamentosIniciais={agendamentos}
-        podeMarcar={podeMarcar}
+        tiposIniciais={EVENT_TYPES}
+        agendamentosIniciais={appointments}
+        podeMarcar={canBook}
       />
     </QueryClientProvider>
   );
 }
 
-async function abrirQuadro() {
+async function openBoard() {
   await userEvent.click(screen.getByTestId("visao-quadro"));
   return screen.getByTestId("quadro-por-profissional");
 }
 
-describe("Quadro por profissional — uma visão da mesma agenda", () => {
-  it("'Quadro' está no alternador e desenha uma linha por profissional", async () => {
-    montar();
+describe("Staff board — a view of the same calendar", () => {
+  it("offers 'Board' in the view switcher and renders a row for each staff member", async () => {
+    renderCalendar();
 
     expect(screen.getByTestId("visao-quadro").textContent).toBe("Board");
-    const quadro = await abrirQuadro();
+    const board = await openBoard();
 
     expect(screen.getByTestId("visao-quadro").getAttribute("aria-pressed")).toBe("true");
-    expect(quadro.getAttribute("data-dia")).toBe("2026-09-16");
+    expect(board.getAttribute("data-dia")).toBe("2026-09-16");
     expect(screen.getByTestId("linha-profissional-ana")).toBeTruthy();
     expect(screen.getByTestId("linha-profissional-bruno")).toBeTruthy();
-    // A grade de Dia/Semana sai de cena: são duas visões, não duas telas juntas.
+    // Hide the day/week grid: these are separate views, not two screens shown together.
     expect(screen.queryByTestId("grade-da-agenda")).toBeNull();
   });
 
-  it("cada compromisso cai na linha de quem atende", async () => {
-    montar();
-    await abrirQuadro();
+  it("places each appointment on the row of the person handling it", async () => {
+    renderCalendar();
+    await openBoard();
 
-    const linhaDaAna = screen.getByTestId("linha-profissional-ana");
-    const linhaDoBruno = screen.getByTestId("linha-profissional-bruno");
-    expect(linhaDaAna.querySelector('[data-testid="quadro-agendamento-a1"]')).toBeTruthy();
-    expect(linhaDaAna.querySelector('[data-testid="quadro-agendamento-b1"]')).toBeNull();
-    expect(linhaDoBruno.querySelector('[data-testid="quadro-agendamento-b1"]')).toBeTruthy();
+    const anaRow = screen.getByTestId("linha-profissional-ana");
+    const brunoRow = screen.getByTestId("linha-profissional-bruno");
+    expect(anaRow.querySelector('[data-testid="quadro-agendamento-a1"]')).toBeTruthy();
+    expect(anaRow.querySelector('[data-testid="quadro-agendamento-b1"]')).toBeNull();
+    expect(brunoRow.querySelector('[data-testid="quadro-agendamento-b1"]')).toBeTruthy();
   });
 
-  it("isolar a Ana no filtro deixa só a linha dela", async () => {
-    montar();
-    await abrirQuadro();
+  it("shows only Ana's row when she is selected in the filter", async () => {
+    renderCalendar();
+    await openBoard();
 
     await userEvent.click(screen.getByTestId("botao-pessoa-ana"));
 
@@ -269,9 +269,9 @@ describe("Quadro por profissional — uma visão da mesma agenda", () => {
   });
 });
 
-describe("Quadro por profissional — só com dois ou mais profissionais", () => {
-  it("com UM profissional, 'Quadro' não aparece no alternador — e as outras três seguem lá", () => {
-    montar({ pessoas: [ANA] });
+describe("Staff board — available only with at least two staff members", () => {
+  it("hides 'Board' for one staff member and keeps the other three views", () => {
+    renderCalendar({ pessoas: [ANA] });
 
     expect(screen.queryByTestId("visao-quadro")).toBeNull();
     expect(screen.getByTestId("visao-dia")).toBeTruthy();
@@ -279,29 +279,29 @@ describe("Quadro por profissional — só com dois ou mais profissionais", () =>
     expect(screen.getByTestId("visao-mes")).toBeTruthy();
   });
 
-  it("sem NENHUM profissional na lista, 'Quadro' também não aparece", () => {
-    montar({ pessoas: [] });
+  it("hides 'Board' when the staff list is empty", () => {
+    renderCalendar({ pessoas: [] });
 
     expect(screen.queryByTestId("visao-quadro")).toBeNull();
   });
 
-  it("com DOIS profissionais, 'Quadro' aparece", () => {
-    montar({ pessoas: [ANA, BRUNO] });
+  it("shows 'Board' when there are two staff members", () => {
+    renderCalendar({ pessoas: [ANA, BRUNO] });
 
     expect(screen.getByTestId("visao-quadro")).toBeTruthy();
   });
 
-  it("se a equipe cai para um com o quadro aberto, a tela volta à visão padrão sem quebrar", async () => {
-    const cliente = new QueryClient({
+  it("returns to the default view if the team shrinks to one while the board is open", async () => {
+    const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    estado.pessoas = [ANA, BRUNO];
-    estado.vivos = AGENDAMENTOS;
-    const { rerender } = render(arvore(cliente, AGENDAMENTOS, true));
-    await abrirQuadro();
+    state.pessoas = [ANA, BRUNO];
+    state.vivos = APPOINTMENTS;
+    const { rerender } = render(calendarTree(queryClient, APPOINTMENTS, true));
+    await openBoard();
 
-    estado.pessoas = [ANA];
-    rerender(arvore(cliente, AGENDAMENTOS, true));
+    state.pessoas = [ANA];
+    rerender(calendarTree(queryClient, APPOINTMENTS, true));
 
     expect(screen.queryByTestId("quadro-por-profissional")).toBeNull();
     expect(screen.queryByTestId("visao-quadro")).toBeNull();
@@ -310,62 +310,62 @@ describe("Quadro por profissional — só com dois ou mais profissionais", () =>
   });
 });
 
-describe("Quadro por profissional — a linha clicada manda na marcação", () => {
-  it("com 'Todos', clicar no livre da Ana abre o painel da Ana e grava na agenda dela", async () => {
-    const corpos: Array<Record<string, unknown>> = [];
-    estado.marcar = (corpo) => corpos.push(corpo);
+describe("Staff board — the clicked row determines who is booked", () => {
+  it("opens Ana's panel and books on her calendar when her free slot is clicked in 'All'", async () => {
+    const requestBodies: Array<Record<string, unknown>> = [];
+    state.marcar = (body) => requestBodies.push(body);
 
-    montar();
-    await abrirQuadro();
-    estado.consultas = [];
+    renderCalendar();
+    await openBoard();
+    state.consultas = [];
 
-    const celula = screen.getByTestId("celula-ana-16:00");
-    expect(celula.getAttribute("data-livre")).toBe("true");
-    await userEvent.click(celula);
+    const cell = screen.getByTestId("celula-ana-16:00");
+    expect(cell.getAttribute("data-livre")).toBe("true");
+    await userEvent.click(cell);
 
-    // O tipo é do BRUNO e ninguém está isolado: sem a linha chegar ao painel,
-    // este nome seria "Bruno Lima" — o defeito que esta asserção prende.
+    // Bruno owns the event type and the filter is on All. If the clicked row
+    // did not reach the panel, the name would be "Bruno Lima".
     expect(screen.getByTestId("painel-responsavel").textContent).toBe("Ana Prado");
-    const abertas = estado.consultas.filter((c) => c !== null);
-    expect(abertas.length).toBeGreaterThanOrEqual(1);
-    expect(abertas.every((c) => c!.owner_user_id === ANA.id)).toBe(true);
+    const openQueries = state.consultas.filter((c) => c !== null);
+    expect(openQueries.length).toBeGreaterThanOrEqual(1);
+    expect(openQueries.every((c) => c!.owner_user_id === ANA.id)).toBe(true);
 
     await userEvent.click(screen.getByTestId("painel-confirmar"));
-    expect(corpos).toHaveLength(1);
-    expect(corpos[0]!.owner_user_id).toBe(ANA.id);
-    expect(corpos[0]!.event_type_id).toBe("tipo-1");
+    expect(requestBodies).toHaveLength(1);
+    expect(requestBodies[0]!.owner_user_id).toBe(ANA.id);
+    expect(requestBodies[0]!.event_type_id).toBe("tipo-1");
   });
 
-  it("clicar no livre do Bruno abre o painel do Bruno", async () => {
-    const corpos: Array<Record<string, unknown>> = [];
-    estado.marcar = (corpo) => corpos.push(corpo);
+  it("opens Bruno's panel when his free slot is clicked", async () => {
+    const requestBodies: Array<Record<string, unknown>> = [];
+    state.marcar = (body) => requestBodies.push(body);
 
-    montar();
-    await abrirQuadro();
+    renderCalendar();
+    await openBoard();
     await userEvent.click(screen.getByTestId("celula-bruno-16:00"));
 
     expect(screen.getByTestId("painel-responsavel").textContent).toBe("Bruno Lima");
     await userEvent.click(screen.getByTestId("painel-confirmar"));
-    expect(corpos[0]!.owner_user_id).toBe(BRUNO.id);
+    expect(requestBodies[0]!.owner_user_id).toBe(BRUNO.id);
   });
 
-  it("bloco sem horário livre não é clicável", async () => {
-    montar();
-    await abrirQuadro();
+  it("disables a block with no free slot", async () => {
+    renderCalendar();
+    await openBoard();
 
-    const ocupada = screen.getByTestId("celula-ana-10:00");
-    expect(ocupada.getAttribute("data-livre")).toBe("false");
-    expect((ocupada as HTMLButtonElement).disabled).toBe(true);
+    const busySlot = screen.getByTestId("celula-ana-10:00");
+    expect(busySlot.getAttribute("data-livre")).toBe("false");
+    expect((busySlot as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
-describe("Quadro por profissional — a permissão é a da área", () => {
-  it("sem permissão de marcar, nenhum bloco do quadro é clicável", async () => {
-    montar({ podeMarcar: false });
-    await abrirQuadro();
+describe("Staff board — respects calendar permissions", () => {
+  it("disables booking blocks when the user cannot book appointments", async () => {
+    renderCalendar({ podeMarcar: false });
+    await openBoard();
 
-    const livre = screen.getByTestId("celula-ana-16:00");
-    expect(livre.getAttribute("data-livre")).toBe("true");
-    expect((livre as HTMLButtonElement).disabled).toBe(true);
+    const freeSlot = screen.getByTestId("celula-ana-16:00");
+    expect(freeSlot.getAttribute("data-livre")).toBe("true");
+    expect((freeSlot as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/tasks/[id] — edita uma tarefa.
- * DELETE /api/v1/tasks/[id] — apaga uma tarefa.
+ * PATCH  /api/v1/tasks/[id] — edits a task.
+ * DELETE /api/v1/tasks/[id] — deletes a task.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,10 +21,10 @@ import { PRIORIDADES_DA_TAREFA, SITUACOES_DA_TAREFA, type Tarefa } from "@/lib/t
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, demanda_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
 
-const edicaoSchema = z
+const editSchema = z
   .object({
     title: z.string().trim().min(1).max(255).optional(),
     description: z.string().max(5000).nullable().optional(),
@@ -33,17 +33,17 @@ const edicaoSchema = z
     status: z.enum(SITUACOES_DA_TAREFA).optional(),
     lead_id: z.string().uuid().nullable().optional(),
     contact_id: z.string().uuid().nullable().optional(),
-    /** Vincular (`<uuid>`) e desvincular (`null`) a demanda do atendimento (#2818). */
+    /** Link (`<uuid>`) and unlink (`null`) the request of the conversation (#2818). */
     demanda_id: z.string().uuid().nullable().optional(),
     assigned_to: z.string().uuid().nullable().optional(),
     /**
-     * A SÉRIE (#4595). `null` DESLIGA a repetição — a série para de gerar e as
-     * ocorrências que já nasceram continuam na lista, como história.
+     * The SERIES (#4595). `null` TURNS OFF the repetition — the series stops generating and the
+     * occurrences already born stay in the list, as history.
      */
     recurrence: regraDeRecorrenciaSchema.nullable().optional(),
   })
-  // PATCH vazio gravaria só o `updated_at` e devolveria 200: a tela diria
-  // "salvo" sobre uma edição que não existiu.
+  // An empty PATCH would save only the `updated_at` and return 200: the UI would say
+  // "saved" about an edit that never happened.
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
 
 interface Contexto {
@@ -59,9 +59,9 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const parsed = edicaoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = editSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -70,17 +70,17 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   }
 
   if (parsed.data.assigned_to) {
-    // A chave estrangeira de `assigned_to` é só para `auth.users`: sem esta conferência, um id de
-    // outra organização (ou de quem saiu da equipe) gravaria sem erro.
-    const veredito = await conferirResponsavel(
+    // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
+    // another organization (or from someone who left the team) would save without error.
+    const verdict = await conferirResponsavel(
       portaDaAplicacao(),
       authz.org.orgId,
       parsed.data.assigned_to,
     );
-    if (veredito === "falha_na_consulta") {
+    if (verdict === "falha_na_consulta") {
       return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
-    if (veredito === "fora_da_equipe") {
+    if (verdict === "fora_da_equipe") {
       return fail("validation_failed", t("The chosen assignee is not on the team."), 422, {
         requestId,
       });
@@ -90,62 +90,62 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   const supabase = await createClient();
 
   if (parsed.data.demanda_id) {
-    // A chave estrangeira não passa pela RLS: sem esta conferência, a demanda
-    // de outra organização gravaria sem erro. A régua está em `lib/tarefas/demanda.ts`.
-    const veredito = await conferirDemanda(
+    // The foreign key does not go through RLS: without this check, a request from
+    // another organization would save without error. The rule lives in `lib/tarefas/demanda.ts`.
+    const verdict = await conferirDemanda(
       portaDaAplicacao(),
       authz.org.orgId,
       parsed.data.demanda_id,
     );
-    if (veredito === "falha_na_consulta") {
+    if (verdict === "falha_na_consulta") {
       return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
-    if (veredito === "fora_da_organizacao") {
+    if (verdict === "fora_da_organizacao") {
       return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
-    if (veredito === "encerrada") {
+    if (verdict === "encerrada") {
       return fail("state_conflict", t("This request has already been closed. Create the task in a request that's in progress."), 409, {
         requestId,
       });
     }
   }
 
-  // A situação ANTES da edição decide se esta é a vez em que a tarefa fechou.
-  const { data: antes, error: erroDaLeitura } = await supabase
+  // The status BEFORE the edit decides whether this is the time the task closed.
+  const { data: previous, error: readError } = await supabase
     .from("crm_tasks")
     .select("status")
     .eq("id", id)
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
 
-  if (erroDaLeitura) {
+  if (readError) {
     return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  // ═══ A SÉRIE: desligar é gravar `null` (#4595) ═══
-  const alteracao: Record<string, unknown> = { ...parsed.data };
+  // ═══ THE SERIES: turning it off means saving `null` (#4595) ═══
+  const patch: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.recurrence !== undefined) {
     if (parsed.data.recurrence === null) {
-      alteracao.recurrence = null;
+      patch.recurrence = null;
     } else {
-      const regra = normalizarRegra(parsed.data.recurrence);
-      if (!regra) {
+      const rule = normalizarRegra(parsed.data.recurrence);
+      if (!rule) {
         return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
           requestId,
         });
       }
-      alteracao.recurrence = regraParaGravar(regra);
+      patch.recurrence = regraParaGravar(rule);
     }
   }
 
   const { data, error } = await supabase
     .from("crm_tasks")
-    .update(alteracao)
+    .update(patch)
     .eq("id", id)
     .eq("organization_id", authz.org.orgId)
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
 
   if (error) {
@@ -160,12 +160,12 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  const tarefa = data as unknown as Tarefa;
+  const task = data as unknown as Tarefa;
 
-  /* A TRANSIÇÃO, quando houve uma (#4028). */
-  const transicao =
+  /* The TRANSITION, when there was one (#4028). */
+  const transition =
     parsed.data.status !== undefined
-      ? { de: (antes as { status?: string } | null)?.status ?? null, para: tarefa.status }
+      ? { de: (previous as { status?: string } | null)?.status ?? null, para: task.status }
       : {};
 
   await audit({
@@ -173,23 +173,23 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     actorUserId: authz.user.id,
     action: "crm_task.updated",
     resourceType: "crm_tasks",
-    resourceId: tarefa.id,
+    resourceId: task.id,
     requestId,
-    metadata: { campos: Object.keys(parsed.data), ...transicao },
+    metadata: { campos: Object.keys(parsed.data), ...transition },
   });
 
-  const fechouAgora =
-    tarefa.status === "done" && (antes as { status?: string } | null)?.status !== "done";
-  if (fechouAgora) {
+  const closedNow =
+    task.status === "done" && (previous as { status?: string } | null)?.status !== "done";
+  if (closedNow) {
     await registraAtividadeDaTarefa(portaDaAplicacao(), {
       organizationId: authz.org.orgId,
-      tarefa,
+      tarefa: task,
       tipo: "task_completed",
       actor: { type: "user", id: authz.user.id },
     });
   }
 
-  return ok({ task: tarefa }, { requestId });
+  return ok({ task: task }, { requestId });
 }
 
 export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response> {
@@ -201,11 +201,11 @@ export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response
 
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
-  // `.select()` no delete para saber se ALGUMA linha saiu. Sem isso, apagar uma
-  // tarefa de outra organização devolveria 200 — e a tela sumiria com a linha …
+  // `.select()` on the delete to know whether ANY row left. Without it, deleting a
+  // task from another organization would return 200 — and the UI would drop the row …
   const { data, error } = await supabase
     .from("crm_tasks")
     .delete()

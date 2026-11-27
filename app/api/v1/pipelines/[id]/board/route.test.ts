@@ -14,14 +14,14 @@ vi.mock("@/lib/auth/server", () => ({
 import { PIPE, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
 
 const STAGE = "e2";
-const DIA = 24 * 60 * 60 * 1000;
-/** A data como o banco a devolve, sempre em ISO — `closed_at` é `timestamptz`. */
-const haDias = (dias: number) => new Date(Date.now() - dias * DIA).toISOString();
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The date as returned by the database, always in ISO format — `closed_at` is `timestamptz`. */
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
 
-const QUADRO = [
-  negocio("ganho-40", STAGE, { status: "won", closed_at: haDias(40), position_in_stage: 10 }),
-  negocio("ganho-2", STAGE, { status: "won", closed_at: haDias(2), position_in_stage: 20 }),
-  negocio("perdido-90", STAGE, { status: "lost", closed_at: haDias(90), position_in_stage: 30 }),
+const BOARD_DEALS = [
+  negocio("ganho-40", STAGE, { status: "won", closed_at: daysAgo(40), position_in_stage: 10 }),
+  negocio("ganho-2", STAGE, { status: "won", closed_at: daysAgo(2), position_in_stage: 20 }),
+  negocio("perdido-90", STAGE, { status: "lost", closed_at: daysAgo(90), position_in_stage: 30 }),
   negocio("encerrado-sem-data", STAGE, {
     status: "lost",
     closed_at: null,
@@ -30,37 +30,37 @@ const QUADRO = [
   negocio("aberto-40", STAGE, {
     status: "open",
     closed_at: null,
-    created_at: haDias(40),
-    last_activity_at: haDias(40),
+    created_at: daysAgo(40),
+    last_activity_at: daysAgo(40),
     position_in_stage: 50,
   }),
   negocio("ganho-2-atividade-velha", STAGE, {
     status: "won",
-    closed_at: haDias(2),
-    last_activity_at: haDias(120),
-    updated_at: haDias(120),
+    closed_at: daysAgo(2),
+    last_activity_at: daysAgo(120),
+    updated_at: daysAgo(120),
     position_in_stage: 60,
   }),
 ];
 
-/** Os que FICAM no quadro com a opção ligada em 30 dias. */
-const COM_RECORTE = [
+/** Deals that STAY on the board with the cutoff set to 30 days. */
+const WITH_CUTOFF = [
   "aberto-40",
   "encerrado-sem-data",
   "ganho-2",
   "ganho-2-atividade-velha",
 ];
 
-const SEM_RECORTE = QUADRO.map((l) => l.id).sort();
+const WITHOUT_CUTOFF = BOARD_DEALS.map((l) => l.id).sort();
 
-function dbDoFunil(settings: Record<string, unknown>, leads = QUADRO) {
+function pipelineDb(settings: Record<string, unknown>, leads = BOARD_DEALS) {
   return makeDb({
     pipelines: [funilRow({ id: PIPE, name: "Orders", settings })],
     leads,
   });
 }
 
-async function quadroDoBoard(qs = ""): Promise<{ status: number; ids: string[] }> {
+async function readBoard(qs = ""): Promise<{ status: number; ids: string[] }> {
   const { GET } = await import("./route");
   const res = await GET(
     new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/board${qs}`),
@@ -70,81 +70,81 @@ async function quadroDoBoard(qs = ""): Promise<{ status: number; ids: string[] }
   return { status: res.status, ids: (body.data?.leads ?? []).map((l) => l.id).sort() };
 }
 
-describe("GET /board — recorte de encerrados antigos (#2995)", () => {
-  it("⭐ com a opção em 30 dias, o ganho de 40 dias sai e o de 2 dias fica", async () => {
-    dbDoFunil({ ocultar_encerrados_dias: 30 });
+describe("GET /board — hiding old closed deals (#2995)", () => {
+  it("⭐ a 30-day cutoff hides the deal won 40 days ago and keeps the one won 2 days ago", async () => {
+    pipelineDb({ ocultar_encerrados_dias: 30 });
 
-    const { status, ids } = await quadroDoBoard();
+    const { status, ids } = await readBoard();
 
     expect(status).toBe(200);
-    expect(ids).toEqual(COM_RECORTE);
-    // Explícito, para a leitura do vermelho dizer o defeito sem cruzar listas:
-    // hoje (sem o recorte) estes dois vêm no quadro.
+    expect(ids).toEqual(WITH_CUTOFF);
+    // Assert these explicitly so a failure identifies the bug without comparing lists:
+    // both deals appear on the board without the cutoff.
     expect(ids).not.toContain("ganho-40");
     expect(ids).not.toContain("perdido-90");
   });
 
-  it("⭐ o negócio pedido em `?lead=` fica no quadro mesmo escondido pelo recorte — o dossiê abre", async () => {
-    dbDoFunil({ ocultar_encerrados_dias: 30 });
+  it("⭐ the deal requested by `?lead=` stays on the board despite the cutoff so its dossier can open", async () => {
+    pipelineDb({ ocultar_encerrados_dias: 30 });
 
-    const { status, ids } = await quadroDoBoard("?lead=perdido-90");
+    const { status, ids } = await readBoard("?lead=perdido-90");
 
     expect(status).toBe(200);
-    expect(ids).toEqual([...COM_RECORTE, "perdido-90"].sort());
+    expect(ids).toEqual([...WITH_CUTOFF, "perdido-90"].sort());
     expect(ids).not.toContain("ganho-40");
   });
 
-  it("⭐ sem a opção, o quadro traz exatamente o que trazia — a leitura de hoje", async () => {
-    dbDoFunil({ fields: [], lost_reasons: [] });
+  it("⭐ with no cutoff configured, the board returns exactly the same deals as before", async () => {
+    pipelineDb({ fields: [], lost_reasons: [] });
 
-    const { status, ids } = await quadroDoBoard();
+    const { status, ids } = await readBoard();
 
     expect(status).toBe(200);
-    expect(ids).toEqual(SEM_RECORTE);
+    expect(ids).toEqual(WITHOUT_CUTOFF);
   });
 
-  it("com a opção em 0 (desligada), também traz tudo", async () => {
-    dbDoFunil({ ocultar_encerrados_dias: 0 });
+  it("returns all deals when the cutoff is set to 0 (off)", async () => {
+    pipelineDb({ ocultar_encerrados_dias: 0 });
 
-    expect((await quadroDoBoard()).ids).toEqual(SEM_RECORTE);
+    expect((await readBoard()).ids).toEqual(WITHOUT_CUTOFF);
   });
 
-  it("o corte é por DATA de encerramento: ganho de 2 dias fica mesmo com atividade de 120", async () => {
-    dbDoFunil({ ocultar_encerrados_dias: 30 });
+  it("uses the CLOSE DATE: a deal won 2 days ago stays even if its last activity was 120 days ago", async () => {
+    pipelineDb({ ocultar_encerrados_dias: 30 });
 
-    const { ids } = await quadroDoBoard();
+    const { ids } = await readBoard();
 
     expect(ids).toContain("ganho-2-atividade-velha");
   });
 
-  it("negócio ABERTO há 40 dias fica sempre — é o que precisa de atenção", async () => {
-    dbDoFunil({ ocultar_encerrados_dias: 1 });
+  it("always keeps a deal OPEN for 40 days because it still needs attention", async () => {
+    pipelineDb({ ocultar_encerrados_dias: 1 });
 
-    const { ids } = await quadroDoBoard();
+    const { ids } = await readBoard();
 
     expect(ids).toContain("aberto-40");
     expect(ids).not.toContain("ganho-2");
   });
 
-  it("funil que só tem ganho antigo fica VAZIO com o recorte ligado (o settings é do funil pedido)", async () => {
-    dbDoFunil({ ocultar_encerrados_dias: 30 }, [QUADRO[0]!]);
+  it("the cutoff leaves a pipeline with only an old won deal EMPTY (using the requested pipeline's settings)", async () => {
+    pipelineDb({ ocultar_encerrados_dias: 30 }, [BOARD_DEALS[0]!]);
 
-    const { ids } = await quadroDoBoard();
+    const { ids } = await readBoard();
 
     expect(ids).toEqual([]);
   });
 });
 
-describe("GET /board — a ordem do quadro é ESTÁVEL (#3461)", () => {
-  it("a leitura do quadro pede `id` como desempate depois da posição", () => {
-    const fonte = readFileSync(
+describe("GET /board — STABLE board order (#3461)", () => {
+  it("the board query uses `id` as a tie-breaker after position", () => {
+    const source = readFileSync(
       join(process.cwd(), "app/api/v1/pipelines/[id]/board/route.ts"),
       "utf8",
     );
-    const codigo = fonte
+    const code = source
       .split("\n")
-      .filter((linha) => !linha.trim().startsWith("//"))
+      .filter((line) => !line.trim().startsWith("//"))
       .join("\n");
-    expect(codigo).toMatch(/\.order\("position_in_stage"\)[\s\S]{0,200}\.order\("id"\)/);
+    expect(code).toMatch(/\.order\("position_in_stage"\)[\s\S]{0,200}\.order\("id"\)/);
   });
 });

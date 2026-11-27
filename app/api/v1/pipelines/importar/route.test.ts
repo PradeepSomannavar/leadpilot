@@ -27,49 +27,49 @@ import {
 const ORG = "c7d40000-0000-4000-8000-000000000041";
 const USER = "c7d40000-0000-4000-8000-000000000042";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function banco(inicial: { funis?: Linha[]; etapas?: Linha[] } = {}) {
-  const funis: Linha[] = (inicial.funis ?? []).map((linha) => ({ ...linha }));
-  const etapas: Linha[] = (inicial.etapas ?? []).map((linha) => ({ ...linha }));
-  const insertsDeFunil: Linha[] = [];
-  const insertsDeEtapa: Linha[][] = [];
+function buildDb(initial: { funis?: Row[]; etapas?: Row[] } = {}) {
+  const pipelines: Row[] = (initial.funis ?? []).map((row) => ({ ...row }));
+  const stages: Row[] = (initial.etapas ?? []).map((row) => ({ ...row }));
+  const pipelineInserts: Row[] = [];
+  const stageInserts: Row[][] = [];
   const deletes: string[] = [];
-  let falharEtapa = false;
-  let proximoId = 1;
+  let failStage = false;
+  let nextId = 1;
 
-  function consulta(linhas: Linha[]) {
-    const filtros: Array<[string, unknown]> = [];
+  function query(rows: Row[]) {
+    const filters: Array<[string, unknown]> = [];
     const q = {
       select() {
         return q;
       },
-      eq(coluna: string, valor: unknown) {
-        filtros.push([coluna, valor]);
+      eq(column: string, value: unknown) {
+        filters.push([column, value]);
         return q;
       },
       order() {
         return q;
       },
-      then<T>(resolve: (valor: unknown) => T) {
-        const casadas = linhas
-          .filter((linha) => filtros.every(([coluna, valor]) => linha[coluna] === valor))
+      then<T>(resolve: (value: unknown) => T) {
+        const matchingRows = rows
+          .filter((row) => filters.every(([column, value]) => row[column] === value))
           .sort((a, b) => Number(a.position) - Number(b.position));
-        return Promise.resolve({ data: casadas, error: null }).then(resolve);
+        return Promise.resolve({ data: matchingRows, error: null }).then(resolve);
       },
     };
     return q;
   }
 
-  h.from.mockImplementation((tabela: string) => {
-    if (tabela === "crm_pipelines") {
+  h.from.mockImplementation((table: string) => {
+    if (table === "crm_pipelines") {
       return {
-        select: () => consulta(funis),
-        insert: (linha: Linha) => {
-          const id = `novo-${proximoId++}`;
-          const nova = { id, is_archived: false, ...linha };
-          insertsDeFunil.push(linha);
-          funis.push(nova);
+        select: () => query(pipelines),
+        insert: (row: Row) => {
+          const id = `novo-${nextId++}`;
+          const newRow = { id, is_archived: false, ...row };
+          pipelineInserts.push(row);
+          pipelines.push(newRow);
           return {
             select: () => ({
               single: async () => ({ data: { id }, error: null }),
@@ -77,21 +77,21 @@ function banco(inicial: { funis?: Linha[]; etapas?: Linha[] } = {}) {
           };
         },
         delete: () => {
-          const filtros: Array<[string, unknown]> = [];
+          const filters: Array<[string, unknown]> = [];
           const q = {
-            eq(coluna: string, valor: unknown) {
-              filtros.push([coluna, valor]);
+            eq(column: string, value: unknown) {
+              filters.push([column, value]);
               return q;
             },
-            then<T>(resolve: (valor: unknown) => T) {
-              const alvo = filtros.find(([coluna]) => coluna === "id")?.[1];
-              deletes.push(String(alvo));
-              for (let i = funis.length - 1; i >= 0; i--) {
-                if (funis[i]!.id === alvo) funis.splice(i, 1);
+            then<T>(resolve: (value: unknown) => T) {
+              const target = filters.find(([column]) => column === "id")?.[1];
+              deletes.push(String(target));
+              for (let i = pipelines.length - 1; i >= 0; i--) {
+                if (pipelines[i]!.id === target) pipelines.splice(i, 1);
               }
-              // `crm_stages_pipeline_id_fkey` é ON DELETE CASCADE.
-              for (let i = etapas.length - 1; i >= 0; i--) {
-                if (etapas[i]!.pipeline_id === alvo) etapas.splice(i, 1);
+              // `crm_stages_pipeline_id_fkey` uses ON DELETE CASCADE.
+              for (let i = stages.length - 1; i >= 0; i--) {
+                if (stages[i]!.pipeline_id === target) stages.splice(i, 1);
               }
               return Promise.resolve({ error: null }).then(resolve);
             },
@@ -107,13 +107,13 @@ function banco(inicial: { funis?: Linha[]; etapas?: Linha[] } = {}) {
       };
     }
 
-    if (tabela === "crm_stages") {
+    if (table === "crm_stages") {
       return {
-        select: () => consulta(etapas),
-        insert: async (linhas: Linha[]) => {
-          if (falharEtapa) return { error: { message: "falha forjada na etapa" } };
-          insertsDeEtapa.push(linhas);
-          etapas.push(...linhas.map((linha) => ({ ...linha })));
+        select: () => query(stages),
+        insert: async (rows: Row[]) => {
+          if (failStage) return { error: { message: "falha forjada na etapa" } };
+          stageInserts.push(rows);
+          stages.push(...rows.map((row) => ({ ...row })));
           return { error: null };
         },
         update: () => {
@@ -122,25 +122,25 @@ function banco(inicial: { funis?: Linha[]; etapas?: Linha[] } = {}) {
       };
     }
 
-    throw new Error(`tabela inesperada: ${tabela}`);
+    throw new Error(`tabela inesperada: ${table}`);
   });
 
   return {
-    funis,
-    etapas,
-    insertsDeFunil,
-    insertsDeEtapa,
+    funis: pipelines,
+    etapas: stages,
+    insertsDeFunil: pipelineInserts,
+    insertsDeEtapa: stageInserts,
     deletes,
     falharEtapa: () => {
-      falharEtapa = true;
+      failStage = true;
     },
   };
 }
 
-const EXPORTADO: FunilExportavel[] = [
+const EXPORTED_PIPELINE: FunilExportavel[] = [
   { id: "origem-1", name: "Clínica", description: "Fluxo da recepção" },
 ];
-const ETAPAS_EXPORTADAS: EtapaExportavel[] = [
+const EXPORTED_STAGES: EtapaExportavel[] = [
   { pipeline_id: "origem-1", name: "New", color: "#22c55e", is_won: false, is_lost: false },
   {
     pipeline_id: "origem-1",
@@ -153,17 +153,17 @@ const ETAPAS_EXPORTADAS: EtapaExportavel[] = [
   { pipeline_id: "origem-1", name: "Lost", color: null, is_won: false, is_lost: true },
 ];
 
-/** O corpo vem do EXPORT: é o round-trip, não um objeto montado à mão. */
-function arquivoExportado(): unknown {
+/** The body comes from EXPORT: a round-trip rather than a hand-built object. */
+function exportedFile(): unknown {
   return JSON.parse(
-    JSON.stringify(blueprintDeFunis(EXPORTADO, ETAPAS_EXPORTADAS, new Date("2026-11-08T12:00:00Z"))),
+    JSON.stringify(blueprintDeFunis(EXPORTED_PIPELINE, EXPORTED_STAGES, new Date("2026-11-08T12:00:00Z"))),
   );
 }
 
-function pedido(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/pipelines/importar", {
     method: "POST",
-    body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
+    body: typeof body === "string" ? body : JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
   });
 }
@@ -181,10 +181,10 @@ beforeEach(() => {
 });
 
 describe("POST /pipelines/importar", () => {
-  it("round-trip: cria funil novo com as mesmas etapas na mesma ordem", async () => {
-    const db = banco();
+  it("round-trip: creates a new pipeline with the same stages in the same order", async () => {
+    const db = buildDb();
 
-    const res = await POST(pedido(arquivoExportado()));
+    const res = await POST(request(exportedFile()));
 
     expect(res.status).toBe(201);
     expect((await res.json()).data).toEqual({ importados: 1, etapas: 4, renomeados: 0, ja_existiam: 0 });
@@ -196,36 +196,36 @@ describe("POST /pipelines/importar", () => {
         description: "Fluxo da recepção",
         slug: "clinica",
         position: 1000,
-        // Organização sem funil: o primeiro nasce padrão, como no POST de funil.
+        // Organization without pipelines: the first becomes the default, as in pipeline POST.
         is_default: true,
-        // Explícito, não o default da coluna: o arquivo não tem campo de arquivo.
+        // Explicit, not the column default: the file has no archive field.
         is_archived: false,
       },
     ]);
 
-    const etapas = db.insertsDeEtapa[0]!;
-    expect(etapas.map((etapa) => etapa.name)).toEqual([
+    const stages = db.insertsDeEtapa[0]!;
+    expect(stages.map((stage) => stage.name)).toEqual([
       "New",
       "In progress",
       "Won",
       "Lost",
     ]);
-    expect(etapas.map((etapa) => etapa.position)).toEqual([1000, 2000, 3000, 4000]);
-    expect(etapas.map((etapa) => etapa.slug)).toEqual([
+    expect(stages.map((stage) => stage.position)).toEqual([1000, 2000, 3000, 4000]);
+    expect(stages.map((stage) => stage.slug)).toEqual([
       "novo",
       "em-andamento",
       "ganho",
       "perdido",
     ]);
-    expect(etapas.map((etapa) => etapa.color)).toEqual(["#22c55e", null, "#16a34a", null]);
-    expect(etapas.map((etapa) => [etapa.is_won, etapa.is_lost])).toEqual([
+    expect(stages.map((stage) => stage.color)).toEqual(["#22c55e", null, "#16a34a", null]);
+    expect(stages.map((stage) => [stage.is_won, stage.is_lost])).toEqual([
       [false, false],
       [false, false],
       [true, false],
       [false, true],
     ]);
-    expect(etapas.every((etapa) => etapa.pipeline_id === "novo-1")).toBe(true);
-    expect(etapas.every((etapa) => etapa.organization_id === ORG)).toBe(true);
+    expect(stages.every((stage) => stage.pipeline_id === "novo-1")).toBe(true);
+    expect(stages.every((stage) => stage.organization_id === ORG)).toBe(true);
 
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -237,8 +237,8 @@ describe("POST /pipelines/importar", () => {
     );
   });
 
-  it("nome existente vira CÓPIA com sufixo — o original não é tocado", async () => {
-    const db = banco({
+  it("an existing name becomes a suffixed COPY without changing the original", async () => {
+    const db = buildDb({
       funis: [
         {
           id: "original",
@@ -272,36 +272,36 @@ describe("POST /pipelines/importar", () => {
       ],
     });
 
-    const res = await POST(pedido(arquivoExportado()));
+    const res = await POST(request(exportedFile()));
     expect(res.status).toBe(201);
     expect((await res.json()).data).toMatchObject({ importados: 1, renomeados: 1 });
 
-    // O ORIGINAL continua com o nome, o slug, o padrão e as duas etapas dele.
-    const original = db.funis.find((funil) => funil.id === "original");
+    // The ORIGINAL keeps its name, slug, default flag, and two stages.
+    const original = db.funis.find((pipeline) => pipeline.id === "original");
     expect(original).toMatchObject({
       name: "Clínica",
       slug: "clinica",
       is_default: true,
       description: "Do destino",
     });
-    expect(db.etapas.filter((etapa) => etapa.pipeline_id === "original")).toHaveLength(2);
+    expect(db.etapas.filter((stage) => stage.pipeline_id === "original")).toHaveLength(2);
 
-    // A CÓPIA nasce ao lado, com sufixo e slug próprio.
+    // The COPY is created alongside it with a suffix and its own slug.
     expect(db.insertsDeFunil[0]).toMatchObject({
       name: "Clínica (importado)",
-      // Slug deriva do NOME final — não tenta "roubar" o slug do original.
+      // Derive the slug from the final NAME rather than taking the original's slug.
       slug: "clinica-importado",
       position: 2000,
       is_default: false,
     });
-    expect(db.insertsDeEtapa[0]!.every((etapa) => etapa.pipeline_id === "novo-1")).toBe(true);
+    expect(db.insertsDeEtapa[0]!.every((stage) => stage.pipeline_id === "novo-1")).toBe(true);
   });
 
-  it("arquivo de RESPOSTAS RÁPIDAS é recusado por tipo, sem escrever nada", async () => {
-    const db = banco();
+  it("rejects a QUICK REPLIES file by type without writing anything", async () => {
+    const db = buildDb();
 
     const res = await POST(
-      pedido({
+      request({
         formato: FORMATO_DO_BLUEPRINT,
         versao: 1,
         tipo: "respostas_rapidas",
@@ -311,64 +311,64 @@ describe("POST /pipelines/importar", () => {
     );
 
     expect(res.status).toBe(422);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toMatch(/This blueprint isn't for pipelines\./);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.message).toMatch(/This blueprint isn't for pipelines\./);
     expect(db.insertsDeFunil).toHaveLength(0);
     expect(db.insertsDeEtapa).toHaveLength(0);
     expect(h.audit).not.toHaveBeenCalled();
-    // Só a recusa de formato paga a leitura da marca.
+    // Only a format rejection incurs the branding read.
     expect(h.marca).not.toHaveBeenCalled();
   });
 
-  it("201 funis é recusado por itens, com o limite na frase", async () => {
-    const db = banco();
-    const itens = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+  it("rejects 201 pipelines for item count and states the limit in the message", async () => {
+    const db = buildDb();
+    const items = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
       nome: `Funil ${i}`,
       etapas: [{ nome: "New", cor: null, is_won: false, is_lost: false }],
     }));
 
     const res = await POST(
-      pedido({
+      request({
         formato: FORMATO_DO_BLUEPRINT,
         versao: 1,
         tipo: TIPO_FUNIS,
         gerado_em: "2026-11-08T12:00:00.000Z",
-        itens,
+        itens: items,
       }),
     );
 
     expect(res.status).toBe(422);
-    const corpo = await res.json();
-    expect(corpo.error.message).toContain(`de 1 a ${TETO_DE_ITENS_DO_BLUEPRINT}`);
+    const body = await res.json();
+    expect(body.error.message).toContain(`de 1 a ${TETO_DE_ITENS_DO_BLUEPRINT}`);
     expect(db.insertsDeFunil).toHaveLength(0);
   });
 
-  it("etapa que falha desfaz o funil criado: import pela metade não fica", async () => {
-    const db = banco();
+  it("stage creation failure rolls back the new pipeline so no partial import remains", async () => {
+    const db = buildDb();
     db.falharEtapa();
 
-    const res = await POST(pedido(arquivoExportado()));
+    const res = await POST(request(exportedFile()));
 
     expect(res.status).toBe(500);
-    // A frase é para quem usa; a mensagem do banco fica no log.
-    const corpo = await res.json();
-    expect(corpo.error.message).toBe("I couldn't import the pipelines blueprint. Nothing was applied.");
-    expect(JSON.stringify(corpo)).not.toContain("falha forjada");
+    // Users see this message; the database message stays in the log.
+    const body = await res.json();
+    expect(body.error.message).toBe("I couldn't import the pipelines blueprint. Nothing was applied.");
+    expect(JSON.stringify(body)).not.toContain("falha forjada");
     expect(db.deletes).toEqual(["novo-1"]);
     expect(db.funis).toHaveLength(0);
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("aplicar o MESMO arquivo duas vezes não duplica funil nem etapas", async () => {
-    const db = banco();
+  it("applying the SAME file twice does not duplicate pipelines or stages", async () => {
+    const db = buildDb();
 
-    const primeira = await POST(pedido(arquivoExportado()));
-    expect(primeira.status).toBe(201);
+    const first = await POST(request(exportedFile()));
+    expect(first.status).toBe(201);
 
-    const segunda = await POST(pedido(arquivoExportado()));
-    expect(segunda.status).toBe(200);
-    expect((await segunda.json()).data).toEqual({
+    const second = await POST(request(exportedFile()));
+    expect(second.status).toBe(200);
+    expect((await second.json()).data).toEqual({
       importados: 0,
       etapas: 0,
       renomeados: 0,
@@ -376,13 +376,13 @@ describe("POST /pipelines/importar", () => {
     });
     expect(db.insertsDeFunil).toHaveLength(1);
     expect(db.insertsDeEtapa).toHaveLength(1);
-    expect(db.funis.map((funil) => funil.name)).toEqual(["Clínica"]);
-    // Só a primeira mutou; a reaplicação não vira linha de audit.
+    expect(db.funis.map((pipeline) => pipeline.name)).toEqual(["Clínica"]);
+    // Only the first import mutated data; reapplying does not add an audit row.
     expect(h.audit).toHaveBeenCalledTimes(1);
   });
 
-  it("a cópia `(importado)` do primeiro import é reconhecida no segundo", async () => {
-    const db = banco({
+  it("the second import recognizes the `(importado)` copy created by the first", async () => {
+    const db = buildDb({
       funis: [
         {
           id: "original",
@@ -409,57 +409,57 @@ describe("POST /pipelines/importar", () => {
       ],
     });
 
-    expect((await (await POST(pedido(arquivoExportado()))).json()).data).toMatchObject({
+    expect((await (await POST(request(exportedFile()))).json()).data).toMatchObject({
       importados: 1,
       renomeados: 1,
     });
-    expect((await (await POST(pedido(arquivoExportado()))).json()).data).toMatchObject({
+    expect((await (await POST(request(exportedFile()))).json()).data).toMatchObject({
       importados: 0,
       ja_existiam: 1,
     });
-    expect(db.funis.map((funil) => funil.name)).toEqual(["Clínica", "Clínica (importado)"]);
+    expect(db.funis.map((pipeline) => pipeline.name)).toEqual(["Clínica", "Clínica (importado)"]);
   });
 
-  it("id e organização de fora dentro do envelope não chegam à escrita", async () => {
-    const db = banco();
-    const OUTRA_ORG = "c7d40000-0000-4000-8000-0000000000ff";
-    const arquivo = arquivoExportado() as { itens: Array<Record<string, unknown>> };
-    arquivo.itens = arquivo.itens.map((item) => ({
+  it("external IDs and organization information in the envelope do not reach the write", async () => {
+    const db = buildDb();
+    const OTHER_ORG = "c7d40000-0000-4000-8000-0000000000ff";
+    const file = exportedFile() as { itens: Array<Record<string, unknown>> };
+    file.itens = file.itens.map((item) => ({
       ...item,
       id: "funil-da-outra-org",
-      organization_id: OUTRA_ORG,
+      organization_id: OTHER_ORG,
       slug: "forjado",
       is_default: true,
-      etapas: (item.etapas as Array<Record<string, unknown>>).map((etapa) => ({
-        ...etapa,
+      etapas: (item.etapas as Array<Record<string, unknown>>).map((stage) => ({
+        ...stage,
         id: "etapa-da-outra-org",
-        organization_id: OUTRA_ORG,
+        organization_id: OTHER_ORG,
         pipeline_id: "funil-da-outra-org",
         position: 0.5,
       })),
     }));
 
-    const res = await POST(pedido(arquivo));
+    const res = await POST(request(file));
 
     expect(res.status).toBe(201);
-    const funil = db.insertsDeFunil[0]!;
-    expect(funil.organization_id).toBe(ORG);
-    expect(funil).not.toHaveProperty("id");
-    expect(funil.slug).toBe("clinica");
-    for (const etapa of db.insertsDeEtapa[0]!) {
-      expect(etapa.organization_id).toBe(ORG);
-      expect(etapa.pipeline_id).toBe("novo-1");
-      expect(etapa).not.toHaveProperty("id");
+    const pipeline = db.insertsDeFunil[0]!;
+    expect(pipeline.organization_id).toBe(ORG);
+    expect(pipeline).not.toHaveProperty("id");
+    expect(pipeline.slug).toBe("clinica");
+    for (const stage of db.insertsDeEtapa[0]!) {
+      expect(stage.organization_id).toBe(ORG);
+      expect(stage.pipeline_id).toBe("novo-1");
+      expect(stage).not.toHaveProperty("id");
     }
     expect(JSON.stringify(db.insertsDeFunil.concat(db.insertsDeEtapa.flat()))).not.toContain(
-      OUTRA_ORG,
+      OTHER_ORG,
     );
   });
 
-  it("corpo que não é JSON é 400", async () => {
-    const db = banco();
+  it("non-JSON body returns 400", async () => {
+    const db = buildDb();
 
-    const res = await POST(pedido("isto não é json"));
+    const res = await POST(request("isto não é json"));
 
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("invalid_request");

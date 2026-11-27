@@ -17,11 +17,11 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-/** As etapas vêm do hook, não da rede: o que se mede é a tela, não o fetch. */
-let etapasDoGatilho: EtapaDeGatilho[] = [];
+/** Stages come from the hook, not the network: this measures the UI, not the fetch. */
+let triggerStages: EtapaDeGatilho[] = [];
 vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
   const real = await importOriginal<typeof ModuloDeEtapas>();
-  return { ...real, useEtapasDeGatilho: () => ({ etapas: etapasDoGatilho, carregando: false, falhou: false }) };
+  return { ...real, useEtapasDeGatilho: () => ({ etapas: triggerStages, carregando: false, falhou: false }) };
 });
 
 import { TriggerConfigControl } from "./TriggerConfigControl";
@@ -33,38 +33,38 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-/** `delay: null` — sem isso o Radix Select estoura o teto do vitest sob carga. */
-const usuario = () => userEvent.setup({ delay: null });
+/** `delay: null` — otherwise Radix Select can exceed Vitest's timeout under load. */
+const makeUser = () => userEvent.setup({ delay: null });
 
-const FLUXO = "66666666-6666-4666-8666-666666666666";
+const FLOW = "66666666-6666-4666-8666-666666666666";
 const ORCAMENTO = "aaaaaaaa-1111-4111-8111-111111111111";
-const NEGOCIACAO = "bbbbbbbb-2222-4222-8222-222222222222";
-const ETAPA_DE_OUTRO_FUNIL = "cccccccc-3333-4333-8333-333333333333";
+const NEGOTIATION = "bbbbbbbb-2222-4222-8222-222222222222";
+const STAGE_IN_OTHER_PIPELINE = "cccccccc-3333-4333-8333-333333333333";
 
-const ETAPAS: EtapaDeGatilho[] = [
+const STAGES: EtapaDeGatilho[] = [
   { stageId: ORCAMENTO, stageName: "Orçamento enviado", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
-  { stageId: NEGOCIACAO, stageName: "Negociação", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
-  { stageId: ETAPA_DE_OUTRO_FUNIL, stageName: "Triagem", pipelineId: "funil-2", pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
+  { stageId: NEGOTIATION, stageName: "Negociação", pipelineId: "funil-1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
+  { stageId: STAGE_IN_OTHER_PIPELINE, stageName: "Triagem", pipelineId: "funil-2", pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
 ];
 
-/** O gatilho de etapa salvo, sem a opção nova — o estado de hoje em produção. */
-const GATILHO_DE_ETAPA = { kind: "stage_change", params: { stage_id: ORCAMENTO } };
-const GATILHO_DE_SILENCIO = { kind: "silence", params: { threshold_minutes: 180 } };
+/** The saved stage trigger without the new option — today's production state. */
+const STAGE_TRIGGER = { kind: "stage_change", params: { stage_id: ORCAMENTO } };
+const SILENCE_TRIGGER = { kind: "silence", params: { threshold_minutes: 180 } };
 
-function montar(triggerConfig: Record<string, unknown>) {
+function renderForm(triggerConfig: Record<string, unknown>) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } })}>
-      <TriggerConfigControl flowId={FLUXO} triggerConfig={triggerConfig} />
+      <TriggerConfigControl flowId={FLOW} triggerConfig={triggerConfig} />
     </QueryClientProvider>,
   );
 }
 
-async function abrirPainel(user: ReturnType<typeof userEvent.setup>) {
+async function openPanel(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByTestId("trigger-config-button"));
   return screen.getByTestId("trigger-config-panel");
 }
 
-function corpoDoPatch(): Record<string, unknown> {
+function patchBody(): Record<string, unknown> {
   expect(patchMock).toHaveBeenCalledTimes(1);
   const [, body] = patchMock.mock.calls[0]!;
   return (body as { trigger_config: Record<string, unknown> }).trigger_config;
@@ -72,65 +72,65 @@ function corpoDoPatch(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  etapasDoGatilho = ETAPAS;
+  triggerStages = STAGES;
   getMock.mockResolvedValue({ data: [] });
-  patchMock.mockResolvedValue({ data: { id: FLUXO } });
+  patchMock.mockResolvedValue({ data: { id: FLOW } });
 });
 
-describe("a opção «quando o cliente responder, mover o card» (#3974)", () => {
-  it("aparece no gatilho de etapa, com rótulo legível, ao lado de cancelar ao responder", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_ETAPA);
-    await abrirPainel(user);
+describe("the 'move card when the customer replies' option (#3974)", () => {
+  it("appears on the stage trigger with a readable label beside cancel-on-reply", async () => {
+    const user = makeUser();
+    renderForm(STAGE_TRIGGER);
+    await openPanel(user);
 
     expect(screen.getByLabelText("When the customer replies, move the card to")).toBeInTheDocument();
-    // A opção antiga continua na mesma janela.
+    // The existing option remains in the same window.
     expect(screen.getByLabelText("Cancel if the lead replies")).toBeInTheDocument();
   });
 
-  it("nasce em «não mover»: o gatilho de hoje não ganha comportamento novo ao ser reaberto", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_ETAPA);
-    await abrirPainel(user);
+  it("defaults to 'do not move': reopening an existing trigger adds no new behavior", async () => {
+    const user = makeUser();
+    renderForm(STAGE_TRIGGER);
+    await openPanel(user);
 
     expect(screen.getByTestId("trigger-move-on-reply")).toHaveTextContent("Don't move the card");
   });
 
-  it("escolher a etapa e salvar grava `move_to_stage_on_reply` no gatilho", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_ETAPA);
-    await abrirPainel(user);
+  it("saves `move_to_stage_on_reply` after selecting a stage", async () => {
+    const user = makeUser();
+    renderForm(STAGE_TRIGGER);
+    await openPanel(user);
 
     await user.click(screen.getByTestId("trigger-move-on-reply"));
     await user.click(await screen.findByRole("option", { name: /Negociação/ }));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
-    const trigger = corpoDoPatch();
+    const trigger = patchBody();
     expect(trigger).toMatchObject({
       kind: "stage_change",
       params: { stage_id: ORCAMENTO },
-      move_to_stage_on_reply: NEGOCIACAO,
+      move_to_stage_on_reply: NEGOTIATION,
     });
   });
 
-  it("salvar sem escolher etapa NÃO grava a chave — o motor lê o ausente como «não move»", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_ETAPA);
-    await abrirPainel(user);
+  it("does NOT save the key when no stage is selected — the engine reads absence as 'do not move'", async () => {
+    const user = makeUser();
+    renderForm(STAGE_TRIGGER);
+    await openPanel(user);
 
-    // Mexe em outra coisa para o «Salvar» habilitar.
+    // Change another field to enable Save.
     await user.click(screen.getByLabelText("Cancel if the lead replies"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
-    expect(corpoDoPatch()).not.toHaveProperty("move_to_stage_on_reply");
+    expect(patchBody()).not.toHaveProperty("move_to_stage_on_reply");
   });
 
-  it("só oferece etapas do MESMO funil da etapa que dispara (mover entre funis é recusado)", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_ETAPA);
-    await abrirPainel(user);
+  it("offers only stages from the SAME pipeline as the trigger stage (cross-pipeline moves are rejected)", async () => {
+    const user = makeUser();
+    renderForm(STAGE_TRIGGER);
+    await openPanel(user);
 
     await user.click(screen.getByTestId("trigger-move-on-reply"));
 
@@ -138,10 +138,10 @@ describe("a opção «quando o cliente responder, mover o card» (#3974)", () =>
     expect(screen.queryByRole("option", { name: /Triagem/ })).toBeNull();
   });
 
-  it("não aparece no gatilho de silêncio, que não conhece card nenhum", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_SILENCIO);
-    await abrirPainel(user);
+  it("does not appear on the silence trigger, which has no card", async () => {
+    const user = makeUser();
+    renderForm(SILENCE_TRIGGER);
+    await openPanel(user);
 
     expect(screen.queryByTestId("trigger-move-on-reply")).toBeNull();
   });

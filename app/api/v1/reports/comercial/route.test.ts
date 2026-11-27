@@ -13,60 +13,60 @@ import { type RespostaDoRelatorioComercial } from "@/lib/relatorios/comercial";
 
 const ORG = "11111111-1111-1111-1111-111111111111";
 
-interface Consulta {
+interface Query {
   tabela: string;
   ops: string[];
 }
 
-function makeDb(linhas: Record<string, unknown>[], opts: { semData?: number } = {}) {
-  const consultas: Consulta[] = [];
+function makeDb(rows: Record<string, unknown>[], opts: { semData?: number } = {}) {
+  const queries: Query[] = [];
 
-  function builder(tabela: string) {
-    const registro: Consulta = { tabela, ops: [] };
-    consultas.push(registro);
+  function builder(table: string) {
+    const record: Query = { tabela: table, ops: [] };
+    queries.push(record);
     let head = false;
-    let faixa: [number, number] | null = null;
+    let range: [number, number] | null = null;
 
     const b: Record<string, unknown> = {
-      select(_colunas: string, cfg?: { count?: string; head?: boolean }) {
+      select(_columns: string, cfg?: { count?: string; head?: boolean }) {
         if (cfg?.head) head = true;
-        registro.ops.push("select");
+        record.ops.push("select");
         return b;
       },
-      eq(coluna: string, valor: unknown) {
-        registro.ops.push(`eq:${coluna}=${String(valor)}`);
+      eq(column: string, value: unknown) {
+        record.ops.push(`eq:${column}=${String(value)}`);
         return b;
       },
-      gte(coluna: string, valor: unknown) {
-        registro.ops.push(`gte:${coluna}=${String(valor)}`);
+      gte(column: string, value: unknown) {
+        record.ops.push(`gte:${column}=${String(value)}`);
         return b;
       },
-      lt(coluna: string, valor: unknown) {
-        registro.ops.push(`lt:${coluna}=${String(valor)}`);
+      lt(column: string, value: unknown) {
+        record.ops.push(`lt:${column}=${String(value)}`);
         return b;
       },
-      is(coluna: string, valor: unknown) {
-        registro.ops.push(`is:${coluna}=${String(valor)}`);
+      is(column: string, value: unknown) {
+        record.ops.push(`is:${column}=${String(value)}`);
         return b;
       },
-      order(coluna: string) {
-        registro.ops.push(`order:${coluna}`);
+      order(column: string) {
+        record.ops.push(`order:${column}`);
         return b;
       },
-      range(inicio: number, fim: number) {
-        faixa = [inicio, fim];
-        registro.ops.push(`range:${inicio}-${fim}`);
+      range(start: number, end: number) {
+        range = [start, end];
+        record.ops.push(`range:${start}-${end}`);
         return b;
       },
-      then(ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) {
-        const resposta = head
+      then(ok: (v: unknown) => unknown, failure?: (e: unknown) => unknown) {
+        const response = head
           ? { data: null, error: null, count: opts.semData ?? 0 }
           : {
-              data: faixa ? linhas.slice(faixa[0], faixa[1] + 1) : linhas,
+              data: range ? rows.slice(range[0], range[1] + 1) : rows,
               error: null,
-              count: linhas.length,
+              count: rows.length,
             };
-        return Promise.resolve(resposta).then(ok, falha);
+        return Promise.resolve(response).then(ok, failure);
       },
     };
     return b;
@@ -74,7 +74,7 @@ function makeDb(linhas: Record<string, unknown>[], opts: { semData?: number } = 
 
   const db = { from: vi.fn(builder) };
   vi.mocked(createClient).mockResolvedValue(db as never);
-  return { db, consultas };
+  return { db, consultas: queries };
 }
 
 function authOk() {
@@ -91,11 +91,11 @@ function authOk() {
   } as never);
 }
 
-function pedir(query = "?de=2026-09-01&ate=2026-09-30") {
+function request(query = "?de=2026-09-01&ate=2026-09-30") {
   return new NextRequest(`http://localhost/api/v1/reports/comercial${query}`);
 }
 
-function ganho(patch: Record<string, unknown> = {}) {
+function win(patch: Record<string, unknown> = {}) {
   return {
     id: "lead-1",
     status: "won",
@@ -114,72 +114,72 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/reports/comercial", () => {
-  it("(e) 200 com X-Request-Id e o período no fuso da ORGANIZAÇÃO", async () => {
+  it("(e) returns 200 with X-Request-Id and the period in the ORGANIZATION time zone", async () => {
     authOk();
-    makeDb([ganho()]);
+    makeDb([win()]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir());
+    const res = await GET(request());
 
     expect(res.status).toBe(200);
     expect(res.headers.get("X-Request-Id")).toBeTruthy();
 
-    const corpo = (await res.json()) as { data: RespostaDoRelatorioComercial };
-    expect(corpo.data.clientes).toEqual([{ contact_id: "c1", centavos: 50_000, negocios: 1 }]);
-    expect(corpo.data.tags).toEqual([{ tag: "plano", centavos: 50_000, negocios: 1 }]);
-    // São Paulo: o dia começa às 03:00Z.
-    expect(corpo.data.janela.tz).toBe("America/Sao_Paulo");
-    expect(corpo.data.janela.from).toBe("2026-09-01T03:00:00.000Z");
-    expect(corpo.data.janela.to).toBe("2026-10-01T03:00:00.000Z");
-    // O nome do contato chega junto, do recurso embutido.
-    expect(corpo.data.contatos.c1?.display_name).toBe("Ana");
+    const body = (await res.json()) as { data: RespostaDoRelatorioComercial };
+    expect(body.data.clientes).toEqual([{ contact_id: "c1", centavos: 50_000, negocios: 1 }]);
+    expect(body.data.tags).toEqual([{ tag: "plano", centavos: 50_000, negocios: 1 }]);
+    // São Paulo: the day starts at 03:00Z.
+    expect(body.data.janela.tz).toBe("America/Sao_Paulo");
+    expect(body.data.janela.from).toBe("2026-09-01T03:00:00.000Z");
+    expect(body.data.janela.to).toBe("2026-10-01T03:00:00.000Z");
+    // The contact name is included in the embedded resource.
+    expect(body.data.contatos.c1?.display_name).toBe("Ana");
   });
 
-  it("o recorte vai para o SQL: organização, status ganho e a janela semiaberta", async () => {
+  it("the SQL receives organization, won status, and the half-open date range", async () => {
     authOk();
-    const { consultas } = makeDb([ganho()]);
+    const { consultas: queries } = makeDb([win()]);
 
     const { GET } = await import("./route");
-    await GET(pedir());
+    await GET(request());
 
-    const leads = consultas.filter((c) => c.tabela === "crm_leads" && c.ops.includes("select"));
-    const primeira = leads[0]?.ops.join(" ") ?? "";
-    expect(primeira).toContain(`eq:organization_id=${ORG}`);
-    expect(primeira).toContain("eq:status=won");
-    expect(primeira).toContain("gte:closed_at=2026-09-01T03:00:00.000Z");
-    expect(primeira).toContain("lt:closed_at=2026-10-01T03:00:00.000Z");
+    const leads = queries.filter((c) => c.tabela === "crm_leads" && c.ops.includes("select"));
+    const first = leads[0]?.ops.join(" ") ?? "";
+    expect(first).toContain(`eq:organization_id=${ORG}`);
+    expect(first).toContain("eq:status=won");
+    expect(first).toContain("gte:closed_at=2026-09-01T03:00:00.000Z");
+    expect(first).toContain("lt:closed_at=2026-10-01T03:00:00.000Z");
   });
 
-  it("(c) período vazio devolve ZEROS explícitos e 200 — não erro", async () => {
+  it("(c) an empty period returns explicit ZEROS and 200 — not an error", async () => {
     authOk();
     makeDb([]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir("?de=2026-09-01&ate=2026-09-02"));
+    const res = await GET(request("?de=2026-09-01&ate=2026-09-02"));
 
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: RespostaDoRelatorioComercial };
-    // Sem total próprio de vendas: o número de faturamento é o da tela de Faturamento.
-    expect(corpo.data).not.toHaveProperty("faturamento_centavos");
-    expect(corpo.data.negocios_ganhos).toBe(0);
-    expect(corpo.data.tags).toEqual([]);
-    expect(corpo.data.clientes).toEqual([]);
-    expect(corpo.data.sem_dados).toBe(true);
-    expect(corpo.data.motivo).toBe("nenhum_negocio_ganho_no_periodo");
+    const body = (await res.json()) as { data: RespostaDoRelatorioComercial };
+    // No separate sales total: the revenue figure matches the Revenue screen.
+    expect(body.data).not.toHaveProperty("faturamento_centavos");
+    expect(body.data.negocios_ganhos).toBe(0);
+    expect(body.data.tags).toEqual([]);
+    expect(body.data.clientes).toEqual([]);
+    expect(body.data.sem_dados).toBe(true);
+    expect(body.data.motivo).toBe("nenhum_negocio_ganho_no_periodo");
   });
 
-  it("(f) a tela faz DUAS consultas, e o número não cresce com tags nem com clientes", async () => {
+  it("(f) the screen makes TWO queries, and the query count does not grow with tags or customers", async () => {
     authOk();
-    const poucos = makeDb([ganho()]);
+    const few = makeDb([win()]);
     const { GET } = await import("./route");
-    await GET(pedir());
-    const comPoucos = poucos.consultas.length;
+    await GET(request());
+    const withFew = few.consultas.length;
 
     vi.clearAllMocks();
     authOk();
-    const muitos = makeDb(
+    const many = makeDb(
       Array.from({ length: 40 }, (_, i) =>
-        ganho({
+        win({
           id: `lead-${i}`,
           contact_id: `contato-${i}`,
           tags: [`tag-${i}`, "plano"],
@@ -187,77 +187,77 @@ describe("GET /api/v1/reports/comercial", () => {
         }),
       ),
     );
-    await GET(pedir());
-    const comMuitos = muitos.consultas.length;
+    await GET(request());
+    const withMany = many.consultas.length;
 
-    expect(comPoucos).toBe(2);
-    expect(comMuitos).toBe(2);
-    // Nenhuma consulta por tag/cliente: o contato vem embutido nos negócios.
-    expect(muitos.consultas.filter((c) => c.tabela === "contacts")).toHaveLength(0);
+    expect(withFew).toBe(2);
+    expect(withMany).toBe(2);
+    // No per-tag or per-customer queries: contacts are embedded in the deals.
+    expect(many.consultas.filter((c) => c.tabela === "contacts")).toHaveLength(0);
   });
 
-  it("conta o ganho SEM data de fechamento em vez de escondê-lo", async () => {
+  it("counts wins WITHOUT a closing date instead of hiding them", async () => {
     authOk();
-    makeDb([ganho()], { semData: 3 });
+    makeDb([win()], { semData: 3 });
 
     const { GET } = await import("./route");
-    const res = await GET(pedir());
+    const res = await GET(request());
 
-    const corpo = (await res.json()) as { data: RespostaDoRelatorioComercial };
-    expect(corpo.data.excluidos.sem_data_de_ganho).toBe(3);
+    const body = (await res.json()) as { data: RespostaDoRelatorioComercial };
+    expect(body.data.excluidos.sem_data_de_ganho).toBe(3);
   });
 
-  it("período invertido → 422, porque zero leria como 'não vendemos nada'", async () => {
+  it("an inverted period returns 422 because zero would read as 'we sold nothing'", async () => {
     authOk();
     makeDb([]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir("?de=2026-09-30&ate=2026-09-01"));
+    const res = await GET(request("?de=2026-09-30&ate=2026-09-01"));
 
     expect(res.status).toBe(422);
   });
 
-  it("período acima do teto → 422", async () => {
+  it("a period above the limit returns 422", async () => {
     authOk();
     makeDb([]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir("?de=2024-01-01&ate=2026-01-01"));
+    const res = await GET(request("?de=2024-01-01&ate=2026-01-01"));
 
     expect(res.status).toBe(422);
   });
 
-  it("400 dias entre as datas é aceito — o mesmo teto da tela de Faturamento", async () => {
+  it("400 days between dates is accepted — the same limit as the Revenue screen", async () => {
     authOk();
     makeDb([]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir("?de=2025-01-01&ate=2026-02-05"));
+    const res = await GET(request("?de=2025-01-01&ate=2026-02-05"));
 
     expect(res.status).toBe(200);
   });
 
-  it("401 dias entre as datas é recusado, e o teto vai dito em details", async () => {
+  it("401 days between dates is rejected, and the limit is stated in details", async () => {
     authOk();
     makeDb([]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir("?de=2025-01-01&ate=2026-02-06"));
+    const res = await GET(request("?de=2025-01-01&ate=2026-02-06"));
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { details?: { maximo_dias?: number } } };
-    expect(corpo.error.details?.maximo_dias).toBe(400);
+    const body = (await res.json()) as { error: { details?: { maximo_dias?: number } } };
+    expect(body.error.details?.maximo_dias).toBe(400);
   });
 
-  it("sem auth repassa a resposta do requireRole e não lê o banco", async () => {
+  it("without auth, passes through the requireRole response and does not read the database", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
     } as never);
-    const { db } = makeDb([ganho()]);
+    const { db } = makeDb([win()]);
 
     const { GET } = await import("./route");
-    const res = await GET(pedir());
+    const res = await GET(request());
 
     expect(res.status).toBe(401);
     expect(db.from).not.toHaveBeenCalled();

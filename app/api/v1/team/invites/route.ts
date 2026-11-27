@@ -1,4 +1,4 @@
-/** GET /api/v1/team/invites — convites da organização ativa (migration 0238). */
+/** GET /api/v1/team/invites — invites of the active organization (migration 0238). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

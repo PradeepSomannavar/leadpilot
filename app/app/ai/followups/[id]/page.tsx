@@ -9,7 +9,7 @@ import { FlowBuilder } from "./_components/FlowBuilder";
 export const dynamic = "force-dynamic";
 
 /**
- * Editor de um fluxo de FOLLOW-UP. A leitura é a MESMA do editor de atendimento
+ * Editor for a FOLLOW-UP flow. It uses the SAME read as the service-flow editor
  * (`carregarFluxoParaEdicao`):
  */
 export default async function FollowupFlowBuilderPage({
@@ -28,7 +28,7 @@ export default async function FollowupFlowBuilderPage({
 
   const supabase = await createClient();
   const flow = await carregarFluxoParaEdicao(supabase, { orgId: activeOrg.orgId, id });
-  // Roteiro de atendimento não abre no editor de follow-up (prova do #1130).
+  // A service flow does not open in the follow-up editor (proof from #1130).
   if (!flow || flow.surface === "atendimento") notFound();
 
   return (

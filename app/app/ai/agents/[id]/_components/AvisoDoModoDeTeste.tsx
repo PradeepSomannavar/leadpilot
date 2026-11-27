@@ -1,6 +1,6 @@
 "use client";
 /**
- * O aviso que explica, na TELA DO AGENTE, por que a IA publicada não responde
+ * The notice explaining, on the AGENT SCREEN, why the published AI does not respond
  * (#3976).
  */
 import Link from "next/link";
@@ -9,31 +9,31 @@ import { useT } from "@/hooks/i18n/useT";
 import { Info } from "@/lib/ui/icons";
 import type { AvisoDoModoDeTeste as Aviso } from "@/lib/ai/elegibilidade/aviso-do-modo-de-teste";
 
-/** Onde os números de teste se cadastram — o mesmo cartão do canal em Conexões. */
+/** Where test numbers are registered — the same channel card in Connections. */
 export const DESTINO_DO_ACESSO_DA_IA = "/app/connections";
 
 export function AvisoDoModoDeTeste({
-  aviso,
-  podeConfigurar,
+  aviso: notice,
+  podeConfigurar: canConfigure,
   notaDoSandbox = false,
 }: {
   aviso: Aviso;
-  /** `false` = sem permissão de editar o canal: motivo sem link que dá 403. */
+/** `false` = no permission to edit the channel: reason without a link that returns 403. */
   podeConfigurar: boolean;
-  /** Na aba Teste, lembra que o teste da tela não passa pelo canal. */
+/** On the Test tab, notes that the screen's test does not go through the channel. */
   notaDoSandbox?: boolean;
 }) {
   const t = useT();
-  if (aviso.tipo === "nenhum") return null;
+  if (notice.tipo === "nenhum") return null;
 
   const motivo =
-    aviso.tipo === "lista_vazia"
+    notice.tipo === "lista_vazia"
       ? t(
           "No number authorized on this channel: the AI doesn't answer anyone. Add the number of whoever will test so it receives the automatic replies.",
         )
       : t(
           "The number {numero} isn't on this channel's test list: the AI doesn't answer it. Add it to receive the automatic replies.",
-        ).replace("{numero}", () => aviso.numero);
+        ).replace("{numero}", () => notice.numero);
 
   return (
     <div
@@ -52,7 +52,7 @@ export function AvisoDoModoDeTeste({
             {t("The test here doesn't go through the channel: on real WhatsApp, the AI wouldn't answer this number.")}
           </p>
         ) : null}
-        {podeConfigurar ? (
+        {canConfigure ? (
           <p>
             <Link
               href={DESTINO_DO_ACESSO_DA_IA}

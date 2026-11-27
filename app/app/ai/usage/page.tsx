@@ -21,7 +21,7 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-function singleParam(v: string | string[] | undefined): string | undefined {
+function singleParameter(v: string | string[] | undefined): string | undefined {
   if (Array.isArray(v)) return v[0];
   return v;
 }
@@ -85,10 +85,10 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
 
   const sp = await searchParams;
   const initial = {
-    agent_id: singleParam(sp.agent_id),
-    invocation_kind: singleParam(sp.invocation_kind),
-    from: singleParam(sp.from),
-    to: singleParam(sp.to),
+    agent_id: singleParameter(sp.agent_id),
+    invocation_kind: singleParameter(sp.invocation_kind),
+    from: singleParameter(sp.from),
+    to: singleParameter(sp.to),
   };
 
   const budget = await getBudgetStatus(activeOrg.orgId);

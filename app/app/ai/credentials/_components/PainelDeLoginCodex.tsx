@@ -18,33 +18,33 @@ import {
 } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /**
- * O PAINEL SIWC — o link, o campo de colagem, o aviso e o estado
- * da conta DESTE empresa.
+ * The SIWC panel: sign-in link, paste field, notice, and account status
+ * for the current organization.
  */
 export function PainelDeLoginCodex({
   url,
   codeVerifier,
-  conectado,
-  validada,
-  siwcAutorizado,
+  conectado: connected,
+  validada: validated,
+  siwcAutorizado: siwcAuthorized,
 }: {
   url: string;
   codeVerifier: string;
-  /** Há linha de login nesta empresa? Vem do servidor, já filtrado por módulo. */
+  /** Whether this organization has a login row, filtered by module on the server. */
   conectado: boolean;
-  /** `validated_at` preenchido — a troca (ou a renovação) provou o login. */
+  /** `validated_at` is set after token exchange or refresh verifies the login. */
   validada: boolean;
-  /** A credencial salva autoriza os scopes SIWC para usar a assinatura. */
+  /** Whether the saved credential grants the SIWC scopes for subscription use. */
   siwcAutorizado: boolean;
 }) {
   const t = useT();
   const [codigo, setCodigo] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const [conectouAgora, setConectouAgora] = useState(false);
-  const [pendente, startTransition] = useTransition();
+  const [validationError, setError] = useState<string | null>(null);
+  const [justConnected, setJustConnected] = useState(false);
+  const [pending, startTransition] = useTransition();
 
-  /** As falhas que as actions devolvem — na voz de quem opera a VPS. */
-  const NOSSAS_MENSAGENS: Record<string, string> = {
+  /** Messages for action failures, written for the VPS operator. */
+  const OUR_MESSAGES: Record<string, string> = {
     invalid_input:
       "The pasted code doesn't look like a code. Paste the whole address the browser showed.",
     troca_recusada:
@@ -74,41 +74,41 @@ export function PainelDeLoginCodex({
       "This address didn't come from this screen's link, opened by you in this company — or the link expired (it's valid for 10 minutes and only once). Reload the page, open the link again and paste the new address.",
   };
 
-  function conectar() {
-    setErro(null);
+  function connect() {
+    setError(null);
     const limpo = codigo.trim();
     startTransition(async () => {
       const r = await conectarLoginCodex({ codigo: limpo, codeVerifier });
       if (r.ok) {
-        setConectouAgora(true);
+        setJustConnected(true);
         setCodigo("");
         return;
       }
       if (r.error === "mfa_required") return irAoDesafioDeMfa();
-      setErro(
+      setError(
         t(
           ehRecusaDeEscrita(r.error)
             ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
-            : (NOSSAS_MENSAGENS[r.error] ?? "We couldn't connect. Try again in a moment."),
+            : (OUR_MESSAGES[r.error] ?? "We couldn't connect. Try again in a moment."),
         ),
       );
     });
   }
 
-  function desconectar() {
-    setErro(null);
+  function disconnect() {
+    setError(null);
     startTransition(async () => {
       const r = await desconectarLoginCodexAgora();
       if (r.ok) {
-        setConectouAgora(false);
+        setJustConnected(false);
         return;
       }
       if (r.error === "mfa_required") return irAoDesafioDeMfa();
-      setErro(t(NOSSAS_MENSAGENS[r.error] ?? "We couldn't disconnect. Try again in a moment."));
+      setError(t(OUR_MESSAGES[r.error] ?? "We couldn't disconnect. Try again in a moment."));
     });
   }
 
-  const jaConectado = (conectado && !conectouAgora) || conectouAgora;
+  const alreadyConnected = (connected && !justConnected) || justConnected;
 
   return (
     <Card data-testid="painel-login-codex">
@@ -137,12 +137,12 @@ export function PainelDeLoginCodex({
               id="codex-codigo"
               value={codigo}
               onChange={(e) => setCodigo(e.target.value)}
-              disabled={pendente}
+              disabled={pending}
               autoComplete="off"
               spellCheck={false}
             />
           </div>
-          <Button onClick={conectar} disabled={pendente || codigo.trim() === ""}>
+          <Button onClick={connect} disabled={pending || codigo.trim() === ""}>
             {t("Connect")}
           </Button>
         </div>
@@ -178,34 +178,34 @@ export function PainelDeLoginCodex({
 
         <div className="flex items-center justify-between gap-3 rounded-lg border p-4 text-sm">
           <p data-testid="estado-login-codex">
-            {jaConectado && !siwcAutorizado && !conectouAgora
+            {alreadyConnected && !siwcAuthorized && !justConnected
               ? t("There's a previous saved login, but it hasn't authorized use of the ChatGPT plan yet. Connect again through this link to list models and use the subscription.")
-              : jaConectado
+              : alreadyConnected
               ? t(
                   "Account connected in this company, stored encrypted. The system renews the token before it expires — within the 8-day window, and also when the system wakes up.",
                 )
               : t("No account connected in this company yet.")}
-            {jaConectado && !validada && !conectouAgora
+            {alreadyConnected && !validated && !justConnected
               ? ` ${t("No validation recorded yet: generate the link again and reconnect.")}`
               : ""}
           </p>
-          {jaConectado && (
-            <Button variant="outline" onClick={desconectar} disabled={pendente}>
+          {alreadyConnected && (
+            <Button variant="outline" onClick={disconnect} disabled={pending}>
               {t("Disconnect")}
             </Button>
           )}
         </div>
 
-        {conectouAgora && (
+        {justConnected && (
           <p className="text-sm text-muted-foreground" role="status">
             {t(
               "Login stored encrypted in this company. The agent can use the subscription within its limits; if there's an eligible failure and a fallback is configured, it uses this organization's API key.",
             )}
           </p>
         )}
-        {erro && (
+        {validationError && (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {validationError}
           </p>
         )}
       </CardContent>

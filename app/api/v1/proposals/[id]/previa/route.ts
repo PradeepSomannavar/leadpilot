@@ -12,20 +12,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
-/** "VER COMO O CLIENTE RECEBE" — o PDF que o envio faria AGORA, sem enviar. */
+/** "SEE WHAT THE CUSTOMER RECEIVES" — the PDF that would be sent NOW, without sending it. */
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // A mesma permissão de VER a proposta (`GET /api/v1/proposals/[id]`).
+  // Use the same permission as viewing the proposal (`GET /api/v1/proposals/[id]`).
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
-  // `organization_id` vem do cookie (fonte confiável), nunca do path: proposta
-  // de outra organização é a MESMA resposta de "não encontrada" que não existe.
+  // `organization_id` comes from the cookie (trusted source), never the path.
+  // A proposal from another organization gets the same "not found" response as a missing one.
   const { data } = await admin
     .from("crm_proposals")
     .select("*")
@@ -34,26 +34,26 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
   if (!data) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
-  // `numero`/`ano` NÃO vêm da montagem: quem chama decide o que entra no
-  // cabeçalho. O envio passa o número que acabou de alocar;
-  const proposta = data as PropostaParaPdf & { numero: number | null; ano: number | null };
-  const numero = proposta.numero ?? null;
-  const ano = proposta.ano ?? null;
-  const resultado = await montarPdfDaProposta(admin, authz.org.orgId, proposta, {
+  // `numero`/`ano` are NOT generated here: the caller decides what goes in the
+  // header. Sending passes the number it just allocated.
+  const proposal = data as PropostaParaPdf & { numero: number | null; ano: number | null };
+  const numero = proposal.numero ?? null;
+  const year = proposal.ano ?? null;
+  const result = await montarPdfDaProposta(admin, authz.org.orgId, proposal, {
     numero,
-    ano,
+    ano: year,
     t,
-    // Rascunho não tem número ainda: onde ele apareceria, a prévia escreve que
-    // não existe — em vez de mostrar `0000/0000` e parecer proposta pronta.
+    // A draft has no number yet: the preview says there is none where it would
+    // appear, rather than showing `0000/0000` and looking ready to send.
     previa: numero === null,
-    // A prévia existe para a pessoa ver a proposta ENQUANTO a completa;
+    // The preview lets users see the proposal WHILE completing it.
     permitirPendencias: true,
   });
-  // Sem modelo confirmado é a MESMA recusa do envio (C1) — a prévia não cai no
-  // PDF legado, que é o defeito que o C1 existe para acabar.
-  if (!resultado.ok) return fail("validation_failed", resultado.motivo, 422, { requestId });
+  // Without a confirmed template, use the SAME rejection as sending (C1).
+  // The preview must not fall back to the legacy PDF, the defect C1 addresses.
+  if (!result.ok) return fail("validation_failed", result.motivo, 422, { requestId });
 
-  return comIdDaRequisicao(new Response(new Uint8Array(resultado.buffer), {
+  return comIdDaRequisicao(new Response(new Uint8Array(result.buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/products/:id/fotos — sobe UMA foto (multipart `file`) e a põe no fim.
- * PUT  /api/v1/products/:id/fotos — `{ fotos: string[] }`: reordena e remove.
+ * POST /api/v1/products/:id/fotos — uploads ONE photo (multipart `file`) and appends it.
+ * PUT  /api/v1/products/:id/fotos — `{ fotos: string[] }`: reorders and removes photos.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -27,10 +27,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const ordemSchema = z.object({ fotos: z.array(z.string().min(1).max(300)).max(MAXIMO_DE_FOTOS) });
+const photoOrderSchema = z.object({ fotos: z.array(z.string().min(1).max(300)).max(MAXIMO_DE_FOTOS) });
 
-/** As fotos gravadas HOJE, lidas pela sessão do usuário (RLS + org do cookie). */
-async function fotosAtuais(orgId: string, id: string): Promise<string[] | null> {
+/** Currently stored photos, read in the user's session (RLS + organization from the cookie). */
+async function readCurrentPhotos(orgId: string, id: string): Promise<string[] | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("catalog_products")
@@ -41,11 +41,11 @@ async function fotosAtuais(orgId: string, id: string): Promise<string[] | null> 
   return data ? ((data as { fotos: string[] | null }).fotos ?? []) : null;
 }
 
-async function gravarFotos(orgId: string, id: string, fotos: string[]): Promise<boolean> {
+async function savePhotos(orgId: string, id: string, photos: string[]): Promise<boolean> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("catalog_products")
-    .update({ fotos })
+    .update({ fotos: photos })
     .eq("organization_id", orgId)
     .eq("id", id)
     .select("id")
@@ -63,25 +63,25 @@ export async function POST(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const { id } = await params;
 
-  const atuais = await fotosAtuais(orgId, id);
-  if (atuais === null) return fail("not_found", t("Product not found."), 404, { requestId });
-  if (atuais.length >= MAXIMO_DE_FOTOS) {
+  const currentPhotos = await readCurrentPhotos(orgId, id);
+  if (currentPhotos === null) return fail("not_found", t("Product not found."), 404, { requestId });
+  if (currentPhotos.length >= MAXIMO_DE_FOTOS) {
     return fail("validation_failed", t("Each product can have up to 5 photos."), 422, { requestId });
   }
 
-  // O teto vale também para o envio sem tamanho declarado; o file.size abaixo
-  // continua sendo o check autoritativo da foto.
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
+  // The limit also applies when the upload declares no size; file.size below
+  // is still the authoritative check for the photo.
+  const body = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The photo must be up to 5 MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
     return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
@@ -90,28 +90,28 @@ export async function POST(
     return fail("payload_too_large", t("The photo must be up to 5 MB."), 413, { requestId });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const tipo = farejarTipo(bytes);
-  if (!tipo) {
+  const mimeType = farejarTipo(bytes);
+  if (!mimeType) {
     return fail("unsupported_media_type", t("The photo must be JPG or PNG."), 415, {
       requestId,
       details: { content_type_declarado: file.type || null },
     });
   }
 
-  const caminho = `${orgId}/${id}/${randomUUID()}.${extensaoDe(tipo)}`;
-  const { error: erroUp } = await createAdminClient()
+  const path = `${orgId}/${id}/${randomUUID()}.${extensaoDe(mimeType)}`;
+  const { error: uploadError } = await createAdminClient()
     .storage.from(BUCKET_DAS_FOTOS)
-    .upload(caminho, bytes, { contentType: tipo, upsert: false });
-  if (erroUp) {
-    logger.error("[produtos/fotos] upload falhou", { detalhe: erroUp.message, requestId });
+    .upload(path, bytes, { contentType: mimeType, upsert: false });
+  if (uploadError) {
+    logger.error("[produtos/fotos] upload falhou", { detalhe: uploadError.message, requestId });
     return fail("internal_error", "Error uploading the photo.", 500, { requestId });
   }
 
-  // ponytail: ler-e-gravar sem trava — dois uploads no MESMO segundo para o
-  // MESMO produto podem perder um caminho (o arquivo fica órfão no bucket, o …
-  const fotos = [...atuais, caminho];
-  if (!(await gravarFotos(orgId, id, fotos))) {
-    await apagarDoBucket(orgId, id, [caminho], requestId);
+  // ponytail: read and write without a lock — simultaneous uploads to the
+  // SAME product can lose one path and leave its file orphaned in the bucket.
+  const photos = [...currentPhotos, path];
+  if (!(await savePhotos(orgId, id, photos))) {
+    await apagarDoBucket(orgId, id, [path], requestId);
     return fail("internal_error", "Error saving the photo.", 500, { requestId });
   }
 
@@ -124,7 +124,7 @@ export async function POST(
     requestId,
   });
 
-  return ok({ fotos }, { requestId });
+  return ok({ fotos: photos }, { requestId });
 }
 
 export async function PUT(
@@ -137,11 +137,11 @@ export async function PUT(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const { id } = await params;
 
-  const parsed = ordemSchema.safeParse(await req.json().catch(() => null));
+  const parsed = photoOrderSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -149,19 +149,19 @@ export async function PUT(
     });
   }
 
-  const atuais = await fotosAtuais(orgId, id);
-  if (atuais === null) return fail("not_found", t("Product not found."), 404, { requestId });
+  const currentPhotos = await readCurrentPhotos(orgId, id);
+  if (currentPhotos === null) return fail("not_found", t("Product not found."), 404, { requestId });
 
-  const conferida = conferirNovaOrdem(atuais, parsed.data.fotos);
-  if (!conferida.ok) {
-    // A tela está atrás do banco (outra aba mexeu) ou o corpo foi forjado.
+  const orderCheck = conferirNovaOrdem(currentPhotos, parsed.data.fotos);
+  if (!orderCheck.ok) {
+    // The UI is stale (another tab made changes), or the body was forged.
     return fail("conflict", t("The photos changed. Reload the page."), 409, { requestId });
   }
 
-  if (!(await gravarFotos(orgId, id, parsed.data.fotos))) {
+  if (!(await savePhotos(orgId, id, parsed.data.fotos))) {
     return fail("internal_error", "Error saving the photos.", 500, { requestId });
   }
-  await apagarDoBucket(orgId, id, conferida.removidas, requestId);
+  await apagarDoBucket(orgId, id, orderCheck.removidas, requestId);
 
   await audit({
     organizationId: orgId,

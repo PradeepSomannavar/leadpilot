@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** O evento de auditoria — tipo explícito para `mock.calls[0]![0]` não ser `never`. */
-type EventoDeAudit = {
+/** The audit event — explicit type so `mock.calls[0]![0]` is not `never`. */
+type AuditEvent = {
   action: string;
   actorUserId?: string;
   organizationId?: string;
@@ -11,7 +11,7 @@ type EventoDeAudit = {
 
 const h = vi.hoisted(() => ({
   role: vi.fn(),
-  audit: vi.fn(async (_e: EventoDeAudit) => undefined),
+  audit: vi.fn(async (_e: AuditEvent) => undefined),
   admin: null as unknown,
   sendEmail: vi.fn(),
   lerLimite: vi.fn(async () => null as number | null),
@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
   logErro: vi.fn(),
   logWarn: vi.fn(),
   rate: vi.fn(async () => ({ allowed: true, count: 1, limit: 10 })),
-  /** Cliente de SESSÃO: a rota não pode encostar nele — criar usuário não é entrar. */
+  /** SESSION client: the route must not touch it — creating a user is not signing in. */
   createSessionClient: vi.fn(),
 }));
 
@@ -33,7 +33,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.admin }));
 vi.mock("@/lib/email/roteador", () => ({ sendEmail: h.sendEmail }));
 vi.mock("@/lib/cobranca/limites", () => ({
   lerLimiteDoPlano: h.lerLimite,
-  mensagemDoLimite: (recurso: string, limite: number) => `Limite de ${recurso} (${limite}) atingido.`,
+  mensagemDoLimite: (resource: string, limit: number) => `Limite de ${resource} (${limit}) atingido.`,
   traduzirLimiteDoPlano: h.traduzirLimite,
 }));
 vi.mock("@/lib/auth/cache-curto", () => ({ invalidarUsuario: vi.fn() }));
@@ -47,11 +47,11 @@ import { POST } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN_ID = "22222222-2222-4222-8222-222222222222";
-const NOVO_ID = "33333333-3333-4333-8333-333333333333";
-/** A forma da senha que o servidor gera: três grupos de 4, sem 0/O/1/l/I. */
-const FORMA_DA_SENHA = /^[A-HJ-NP-Za-hj-km-np-z2-9]{4}-[A-HJ-NP-Za-hj-km-np-z2-9]{4}-[A-HJ-NP-Za-hj-km-np-z2-9]{4}$/;
+const NEW_ID = "33333333-3333-4333-8333-333333333333";
+/** The shape of the password the server generates: three groups of 4, without 0/O/1/l/I. */
+const PASSWORD_SHAPE = /^[A-HJ-NP-Za-hj-km-np-z2-9]{4}-[A-HJ-NP-Za-hj-km-np-z2-9]{4}-[A-HJ-NP-Za-hj-km-np-z2-9]{4}$/;
 
-function sessaoAdmin(extra: Record<string, unknown> = {}) {
+function adminSession(extra: Record<string, unknown> = {}) {
   h.role.mockResolvedValue({
     ok: true,
     user: { id: ADMIN_ID, email: "admin@empresa.test", idioma: "pt-BR", full_name: "Admin", ...extra },
@@ -59,8 +59,8 @@ function sessaoAdmin(extra: Record<string, unknown> = {}) {
   });
 }
 
-interface Cenario {
-  /** Quantas empresas a instalação tem (default 1). */
+interface Scenario {
+  /** How many companies the installation has (default 1). */
   empresas?: number;
   membros?: Array<{ user_id: string; provisional_until_handover: boolean }>;
   erroMembros?: { message: string } | null;
@@ -68,51 +68,51 @@ interface Cenario {
   erroVinculo?: { message: string; code?: string } | null;
 }
 
-function adminFake(o: Cenario = {}) {
+function adminFake(o: Scenario = {}) {
   const insercao: { payload?: Record<string, unknown> } = {};
   const createUser = vi.fn(async () =>
     o.erroCria
       ? { data: { user: null }, error: o.erroCria }
-      : { data: { user: { id: NOVO_ID, email: "novo@empresa.test" } }, error: null },
+      : { data: { user: { id: NEW_ID, email: "novo@empresa.test" } }, error: null },
   );
   const deleteUser = vi.fn(async () => ({ data: null, error: null }));
   const vinculo = {
     data: o.erroVinculo ? null : { id: "vinculo-1" },
     error: o.erroVinculo ?? null,
   };
-  const tabelas: string[] = [];
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
+  const tables: string[] = [];
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
     is: async () => ({ data: o.membros ?? [], error: o.erroMembros ?? null }),
     insert: (payload: Record<string, unknown>) => {
       insercao.payload = payload;
-      return cadeia;
+      return chain;
     },
     single: async () => vinculo,
   };
-  const contagem = {
+  const count = {
     select: async () => ({ count: o.empresas ?? 1, error: null }),
   };
   return {
-    from: (tabela: string) => {
-      tabelas.push(tabela);
-      return tabela === "organizations" ? contagem : cadeia;
+    from: (table: string) => {
+      tables.push(table);
+      return table === "organizations" ? count : chain;
     },
     auth: { admin: { createUser, deleteUser } },
     insercao,
-    tabelas,
+    tabelas: tables,
   };
 }
 
-const pedido = (corpo: Record<string, unknown> = {}) =>
+const request = (body: Record<string, unknown> = {}) =>
   new NextRequest("http://localhost/api/v1/team/users", {
     method: "POST",
     body: JSON.stringify({
       full_name: "Pessoa Nova",
       email: "novo@empresa.test",
       role: "agent",
-      ...corpo,
+      ...body,
     }),
   });
 
@@ -121,132 +121,132 @@ beforeEach(() => {
   h.lerLimite.mockResolvedValue(null);
   h.traduzirLimite.mockReturnValue(null);
   h.admin = adminFake();
-  sessaoAdmin();
+  adminSession();
 });
 
-describe("POST /api/v1/team/users — criar sem convite (#3876)", () => {
+describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
   it("cria a conta com a senha GERADA, confirmada, e devolve a senha uma vez sem cache", async () => {
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(201);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
 
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.auth.admin.createUser).toHaveBeenCalledWith({
       email: "novo@empresa.test",
-      password: expect.stringMatching(FORMA_DA_SENHA),
+      password: expect.stringMatching(PASSWORD_SHAPE),
       email_confirm: true,
       user_metadata: { full_name: "Pessoa Nova" },
     });
-    const senhaCriada = (admin.auth.admin.createUser.mock.calls[0] as unknown as [{ password: string }])[0]
+    const createdPassword = (admin.auth.admin.createUser.mock.calls[0] as unknown as [{ password: string }])[0]
       .password;
 
-    const corpo = await res.json();
-    expect(corpo.data).toMatchObject({
-      user_id: NOVO_ID,
+    const body = await res.json();
+    expect(body.data).toMatchObject({
+      user_id: NEW_ID,
       email: "novo@empresa.test",
       role: "agent",
       deve_trocar_senha: true,
-      senha_provisoria: senhaCriada,
+      senha_provisoria: createdPassword,
     });
   });
 
-  it("duas criações não repetem a senha", async () => {
-    await POST(pedido());
-    await POST(pedido());
+  it("two creations do not repeat the password", async () => {
+    await POST(request());
+    await POST(request());
     const admin = h.admin as ReturnType<typeof adminFake>;
-    const senhas = (admin.auth.admin.createUser.mock.calls as unknown as Array<[{ password: string }]>).map(
+    const passwords = (admin.auth.admin.createUser.mock.calls as unknown as Array<[{ password: string }]>).map(
       (c) => c[0].password,
     );
-    expect(senhas).toHaveLength(2);
-    expect(senhas[0]).not.toBe(senhas[1]);
+    expect(passwords).toHaveLength(2);
+    expect(passwords[0]).not.toBe(passwords[1]);
   });
 
-  it("não encosta na sessão de ninguém: criar usuário não é entrar", async () => {
-    await POST(pedido());
+  it("does not touch anyone's session: creating a user is not signing in", async () => {
+    await POST(request());
     expect(h.createSessionClient).not.toHaveBeenCalled();
     const admin = h.admin as ReturnType<typeof adminFake>;
-    // Só a contagem de empresas e o vínculo: nem `team_invites` (convite), nem
-    // tabela de sessão.
+    // Only the company count and the membership: neither `team_invites` (invite) nor
+    // session table.
     expect([...new Set(admin.tabelas)].sort()).toEqual(["organizations", "user_organizations"]);
   });
 
-  it("NÃO manda e-mail — a fatia inteira existe para não depender de SMTP", async () => {
-    const res = await POST(pedido());
+  it("does NOT send an email — the whole slice exists so it does not depend on SMTP", async () => {
+    const res = await POST(request());
     expect(res.status).toBe(201);
     expect(h.sendEmail).not.toHaveBeenCalled();
-    const corpo = await res.json();
-    // Nada de `accept_url`/`email_dispatched`: não há convite, há conta.
-    expect(JSON.stringify(corpo)).not.toContain("accept_url");
-    expect(JSON.stringify(corpo)).not.toContain("email_dispatched");
+    const body = await res.json();
+    // No `accept_url`/`email_dispatched`: there is no invite, there is an account.
+    expect(JSON.stringify(body)).not.toContain("accept_url");
+    expect(JSON.stringify(body)).not.toContain("email_dispatched");
   });
 
   it("audita member.created sem a senha no metadata", async () => {
-    await POST(pedido());
+    await POST(request());
     expect(h.audit).toHaveBeenCalledTimes(1);
     const entrada = h.audit.mock.calls[0]![0];
     expect(entrada.action).toBe("member.created");
     expect(entrada.actorUserId).toBe(ADMIN_ID);
     expect(entrada.organizationId).toBe(ORG);
     expect(entrada.metadata).toMatchObject({
-      target_user_id: NOVO_ID,
+      target_user_id: NEW_ID,
       email: "novo@empresa.test",
       role: "agent",
       senha_provisoria: true,
     });
-    // A trilha responde "quem criou quem" — nunca guarda credencial.
+    // The trail answers "who created whom" — it never keeps a credential.
     const admin = h.admin as ReturnType<typeof adminFake>;
-    const senhaCriada = (admin.auth.admin.createUser.mock.calls[0] as unknown as [{ password: string }])[0]
+    const createdPassword = (admin.auth.admin.createUser.mock.calls[0] as unknown as [{ password: string }])[0]
       .password;
-    expect(JSON.stringify(entrada.metadata)).not.toContain(senhaCriada);
-    expect(JSON.stringify(h.logWarn.mock.calls)).not.toContain(senhaCriada);
-    expect(JSON.stringify(h.logErro.mock.calls)).not.toContain(senhaCriada);
+    expect(JSON.stringify(entrada.metadata)).not.toContain(createdPassword);
+    expect(JSON.stringify(h.logWarn.mock.calls)).not.toContain(createdPassword);
+    expect(JSON.stringify(h.logErro.mock.calls)).not.toContain(createdPassword);
   });
 
-  it("senha no corpo é recusada (422), não aproveitada: quem administra não escolhe a senha", async () => {
-    const res = await POST(pedido({ password: "Escolhida#2026", password_confirm: "Escolhida#2026" }));
+  it("password in the body is refused (422), not used: the administrator does not choose the password", async () => {
+    const res = await POST(request({ password: "Escolhida#2026", password_confirm: "Escolhida#2026" }));
     expect(res.status).toBe(422);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("validation_error");
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_error");
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
   describe("alcance (doc 310 A)", () => {
-    it("admin de empresa numa instalação com VÁRIAS empresas é recusado — o caminho é o convite", async () => {
+    it("a company admin in an installation with SEVERAL companies is refused — the way is the invite", async () => {
       h.admin = adminFake({ empresas: 2 });
-      const res = await POST(pedido());
+      const res = await POST(request());
       expect(res.status).toBe(403);
-      const corpo = await res.json();
-      expect(corpo.error.code).toBe("invite_required");
+      const body = await res.json();
+      expect(body.error.code).toBe("invite_required");
       const admin = h.admin as ReturnType<typeof adminFake>;
       expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
-      // A recusa de alcance não gasta tentativa do limite.
+      // The scope refusal does not spend an attempt from the limit.
       expect(h.rate).not.toHaveBeenCalled();
     });
 
-    it("o dono da instalação (platform admin full) cria mesmo com várias empresas", async () => {
-      sessaoAdmin({ is_platform_admin: true, platform_admin_scope: "full" });
+    it("the installation owner (full platform admin) creates even with several companies", async () => {
+      adminSession({ is_platform_admin: true, platform_admin_scope: "full" });
       h.admin = adminFake({ empresas: 5 });
-      const res = await POST(pedido());
+      const res = await POST(request());
       expect(res.status).toBe(201);
     });
 
-    it("platform admin só-leitura NÃO conta como dono da instalação", async () => {
-      sessaoAdmin({ is_platform_admin: true, platform_admin_scope: "support_readonly" });
+    it("a read-only platform admin does NOT count as the installation owner", async () => {
+      adminSession({ is_platform_admin: true, platform_admin_scope: "support_readonly" });
       h.admin = adminFake({ empresas: 2 });
-      const res = await POST(pedido());
+      const res = await POST(request());
       expect(res.status).toBe(403);
     });
 
     it("contagem de empresas que falha fecha a porta", async () => {
       const admin = adminFake();
       const from = admin.from;
-      admin.from = (tabela: string) =>
-        tabela === "organizations"
+      admin.from = (table: string) =>
+        table === "organizations"
           ? ({ select: async () => ({ count: null, error: { code: "XX000" } }) } as never)
-          : from(tabela);
+          : from(table);
       h.admin = admin;
-      const res = await POST(pedido());
+      const res = await POST(request());
       expect(res.status).toBe(403);
       expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
     });
@@ -254,70 +254,70 @@ describe("POST /api/v1/team/users — criar sem convite (#3876)", () => {
 
   it("limite de tentativas: 429 com Retry-After, sem criar conta", async () => {
     h.rate.mockResolvedValueOnce({ allowed: false, count: 11, limit: 10 });
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("3600");
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("rate_limited");
+    const body = await res.json();
+    expect(body.error.code).toBe("rate_limited");
     expect(h.rate).toHaveBeenCalledWith(`equipe:criar-com-senha:${ORG}`, 10, 3600);
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
-  it("o vínculo nasce marcado, com papel, interface e autoria do admin", async () => {
-    const res = await POST(pedido({ interface_settings: { preset: "simplificada" }, role: "manager" }));
+  it("the membership is born marked, with role, interface and the admin's authorship", async () => {
+    const res = await POST(request({ interface_settings: { preset: "simplificada" }, role: "manager" }));
     expect(res.status).toBe(201);
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.insercao.payload).toMatchObject({
       organization_id: ORG,
-      user_id: NOVO_ID,
+      user_id: NEW_ID,
       role: "manager",
       interface_settings: { preset: "simplificada" },
       invited_by: ADMIN_ID,
       senha_provisoria: true,
     });
-    // `accepted_at` preenchido: a pessoa já é membro — o aceite de convite é
-    // que marca isso no outro caminho, e aqui não existe convite.
+    // `accepted_at` filled in: the person is already a member — the invite acceptance is
+    // what marks that on the other path, and here there is no invite.
     expect(admin.insercao.payload?.accepted_at).toEqual(expect.any(String));
   });
 
-  it("recusa quem não é admin (a autorização é do requireRole, não da tela)", async () => {
+  it("refuses whoever is not an admin (the authorization is requireRole's, not the UI's)", async () => {
     h.role.mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden_role" } }), { status: 403 }),
     });
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(403);
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
-  it("recusa da criação: a resposta é a mesma qualquer que seja o motivo", async () => {
+  it("creation refusal: the response is the same whatever the reason", async () => {
     h.admin = adminFake({ erroCria: { message: "A user with this email address has already been registered", status: 422 } });
-    const existe = await POST(pedido());
-    const corpoExiste = await existe.json();
+    const exists = await POST(request());
+    const existsBody = await exists.json();
 
     h.admin = adminFake({ erroCria: { message: "Database error creating new user", status: 500 } });
-    const falha = await POST(pedido());
-    const corpoFalha = await falha.json();
+    const failure = await POST(request());
+    const failureBody = await failure.json();
 
-    expect(existe.status).toBe(falha.status);
-    expect(corpoExiste.error).toEqual(corpoFalha.error);
-    expect(corpoExiste.error.code).toBe("user_not_created");
-    expect(JSON.stringify(corpoExiste)).not.toMatch(/existe|registered|already/i);
+    expect(exists.status).toBe(failure.status);
+    expect(existsBody.error).toEqual(failureBody.error);
+    expect(existsBody.error.code).toBe("user_not_created");
+    expect(JSON.stringify(existsBody)).not.toMatch(/existe|registered|already/i);
 
-    // O motivo real fica no log e na auditoria do dono da instalação.
-    const recusas = h.audit.mock.calls.map((c) => c[0]).filter((e) => e.action === "member.create_refused");
-    expect(recusas).toHaveLength(2);
-    expect(recusas[0]).toMatchObject({ organizationId: null, metadata: { motivo: "email_ja_tem_conta" } });
-    expect(recusas[1]).toMatchObject({ organizationId: null, metadata: { motivo: "gotrue_recusou" } });
+    // The real reason stays in the log and in the installation owner's audit.
+    const refusals = h.audit.mock.calls.map((c) => c[0]).filter((e) => e.action === "member.create_refused");
+    expect(refusals).toHaveLength(2);
+    expect(refusals[0]).toMatchObject({ organizationId: null, metadata: { motivo: "email_ja_tem_conta" } });
+    expect(refusals[1]).toMatchObject({ organizationId: null, metadata: { motivo: "gotrue_recusou" } });
   });
 
-  it("e-mail do próprio admin é 409 antes de qualquer chamada ao GoTrue", async () => {
-    const res = await POST(pedido({ email: "admin@empresa.test" }));
+  it("the admin's own email is 409 before any call to GoTrue", async () => {
+    const res = await POST(request({ email: "admin@empresa.test" }));
     expect(res.status).toBe(409);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("email_already_registered");
+    const body = await res.json();
+    expect(body.error.code).toBe("email_already_registered");
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
@@ -330,36 +330,36 @@ describe("POST /api/v1/team/users — criar sem convite (#3876)", () => {
       ],
     });
     h.lerLimite.mockResolvedValue(2);
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(409);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("plan_limit_reached");
+    const body = await res.json();
+    expect(body.error.code).toBe("plan_limit_reached");
     const admin = h.admin as ReturnType<typeof adminFake>;
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
-  it("vínculo recusado apaga a conta criada — sem login órfão", async () => {
+  it("a refused membership deletes the created account — no orphaned login", async () => {
     h.admin = adminFake({ erroVinculo: { message: "boom", code: "XX000" } });
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(500);
     const admin = h.admin as ReturnType<typeof adminFake>;
-    expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith(NOVO_ID);
-    // E a trilha de sucesso NÃO roda para uma criação que não existiu.
+    expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_ID);
+    // And the success trail does NOT run for a creation that did not happen.
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("vínculo recusado pelo teto de assentos (PT402) devolve 409 e compensa", async () => {
+  it("a membership refused by the seat ceiling (PT402) returns 409 and compensates", async () => {
     h.admin = adminFake({ erroVinculo: { message: "assentos", code: "PT402" } });
     h.traduzirLimite.mockReturnValue({
       code: "plan_limit_reached",
       message: "Limite de assentos atingido.",
       details: { recurso: "assentos", limite: 3 },
     });
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(409);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("plan_limit_reached");
+    const body = await res.json();
+    expect(body.error.code).toBe("plan_limit_reached");
     const admin = h.admin as ReturnType<typeof adminFake>;
-    expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith(NOVO_ID);
+    expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_ID);
   });
 });

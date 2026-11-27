@@ -11,12 +11,12 @@ import { NODE_VISUALS } from "./nodes/nodeVisuals";
 interface Props {
   onAdd: (type: NodeType) => void;
   /**
-   * Superfície do fluxo: a paleta oferece SÓ as caixas que o motor dela executa
-   * (`NOS_DA_SUPERFICIE`, a mesma lista do publish).
+   * Flow surface: the palette offers ONLY the nodes its engine executes
+   * (`NOS_DA_SUPERFICIE`, the same list used by publish).
    */
   surface?: FollowupFlowSurface;
-  /** "mobile" = mesmo conteúdo dentro do Sheet que `FlowCanvas` abre abaixo de
-   * `lg` — a barra fixa de 224px não cabia perto do canvas num celular. */
+  /** "mobile" = the same content inside the Sheet that `FlowCanvas` opens below
+   * `lg` — the fixed 224px bar did not fit beside the canvas on a phone. */
   variant?: "desktop" | "mobile";
 }
 
@@ -37,8 +37,8 @@ export function NodePalette({ onAdd, variant = "desktop", surface = "followup" }
       <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
         {t("Add node")}
       </h2>
-      {NOS_DA_SUPERFICIE[surface].map((tipo) => {
-        const visual = NODE_VISUALS[tipo];
+      {NOS_DA_SUPERFICIE[surface].map((type) => {
+        const visual = NODE_VISUALS[type];
         const Icon = visual.icon;
         return (
           <Button

@@ -1,5 +1,5 @@
 "use client";
-/** VersionDiff — diff side-by-side de duas versions (S-13.12). */
+/** VersionDiff — side-by-side diff of two versions (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,9 @@ interface Props {
   versionB: AgentVersionRow; // mais nova / candidata
 }
 
-type DiffLine = { kind: "ctx" | "add" | "del"; text: string };
+type VersionDiffLine = { kind: "ctx" | "add" | "del"; text: string };
 
-function diffLines(a: string, b: string): DiffLine[] {
+function calculateLineDiff(a: string, b: string): VersionDiffLine[] {
   const A = a.split("\n");
   const B = b.split("\n");
   const m = A.length;
@@ -35,7 +35,7 @@ function diffLines(a: string, b: string): DiffLine[] {
       row[j] = A[i] === B[j] ? next[j + 1]! + 1 : Math.max(next[j]!, row[j + 1]!);
     }
   }
-  const out: DiffLine[] = [];
+  const out: VersionDiffLine[] = [];
   let i = 0;
   let j = 0;
   while (i < m && j < n) {
@@ -56,7 +56,7 @@ function diffLines(a: string, b: string): DiffLine[] {
   return out;
 }
 
-function diffArr(prev: string[], next: string[]) {
+function compareArrays(prev: string[], next: string[]) {
   const added = next.filter((x) => !prev.includes(x));
   const removed = prev.filter((x) => !next.includes(x));
   return { added, removed };
@@ -97,15 +97,15 @@ function buildFieldChanges(a: AgentVersionRow, b: AgentVersionRow): FieldChange[
 
 export function VersionDiff({ versionA, versionB }: Props) {
   const t = useT();
-  const tools = diffArr(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
-  // Skills por agente (9107): array, e não escalar — o `!==` de buildFieldChanges
-  // compararia referência. `null` (todas) → lista própria é a mudança que importa.
+  const tools = compareArrays(versionA.tool_ids ?? [], versionB.tool_ids ?? []);
+// Per-agent skills (9107): an array, not a scalar — `!==` in buildFieldChanges
+// would compare references. `null` (all) → a custom list is the meaningful change.
   const skillsA = versionA.skill_names ?? null;
   const skillsB = versionB.skill_names ?? null;
-  const skills = diffArr(skillsA ?? [], skillsB ?? []);
-  const skillsModoMudou = (skillsA === null) !== (skillsB === null);
-  const handoffKw = diffArr(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
-  const followupFlows = diffArr(
+  const skills = compareArrays(skillsA ?? [], skillsB ?? []);
+  const skillsModeChanged = (skillsA === null) !== (skillsB === null);
+  const handoffKw = compareArrays(versionA.handoff_keywords ?? [], versionB.handoff_keywords ?? []);
+  const followupFlows = compareArrays(
     versionA.followup?.flow_pointer_ids ?? [],
     versionB.followup?.flow_pointer_ids ?? [],
   );
@@ -115,7 +115,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
   const callbackEnabledB = callbacksHabilitados(versionB.followup);
   const callbackEnabledChanged = callbackEnabledA !== callbackEnabledB;
   const fields = buildFieldChanges(versionA, versionB);
-  const lines = diffLines(versionA.system_prompt ?? "", versionB.system_prompt ?? "");
+  const lines = calculateLineDiff(versionA.system_prompt ?? "", versionB.system_prompt ?? "");
 
   return (
     <div className="flex flex-col gap-4">
@@ -130,7 +130,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
           <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : (
           // `overflow-x-auto` isolado: campos como `channel_session_id`
-          // (uuid, monoespaçado) em 3 colunas passavam da largura de um …
+// (UUID, monospace) across 3 columns exceeded the width of a …
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -163,7 +163,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
       </Section>
 
       <Section title={t("Skills")}>
-        {skillsModoMudou ? (
+        {skillsModeChanged ? (
           <p className="text-xs" data-testid="diff-skills-modo">
             <span className="font-mono text-destructive">
               {skillsA === null ? t("all") : t("own list")}
@@ -176,7 +176,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
         ) : null}
         <Pills label={t("Added")} tone="add" items={skills.added} />
         <Pills label={t("Removed")} tone="del" items={skills.removed} />
-        {!skillsModoMudou && skills.added.length === 0 && skills.removed.length === 0 ? (
+        {!skillsModeChanged && skills.added.length === 0 && skills.removed.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : null}
       </Section>

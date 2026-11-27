@@ -15,30 +15,30 @@ function reqGet(query = "") {
   return new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/stages/win-rates${query}`);
 }
 
-const HOJE = Date.now();
-const DIA = 86400000;
+const TODAY = Date.now();
+const DAY_MS = 86400000;
 
-const instante = (diasAtras: number) => new Date(HOJE - diasAtras * DIA).toISOString();
+const instante = (daysAgo: number) => new Date(TODAY - daysAgo * DAY_MS).toISOString();
 
-function atividade(
+function activity(
   lead: string,
   de: string,
-  para: string,
-  diasAtras: number,
+  toStage: string,
+  daysAgo: number,
   organization_id = ORG_ID,
 ) {
   return {
     lead_id: lead,
     organization_id,
     type: "stage_changed",
-    performed_at: instante(diasAtras),
-    payload: { from_stage_id: de, to_stage_id: para, pipeline_id: PIPE },
+    performed_at: instante(daysAgo),
+    payload: { from_stage_id: de, to_stage_id: toStage, pipeline_id: PIPE },
   };
 }
 
-/** Um negócio que entrou na etapa `etapa` há 30 dias e encerrou há 10. */
-function trajetoria(lead: string, etapa: string, desfecho: string) {
-  return [atividade(lead, "e1", etapa, 30), atividade(lead, etapa, desfecho, 10)];
+/** A deal that entered `stage` 30 days ago and closed 10 days ago. */
+function dealPath(lead: string, stage: string, outcome: string) {
+  return [activity(lead, "e1", stage, 30), activity(lead, stage, outcome, 10)];
 }
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
-  it("sem auth → repassa a recusa do requireRole", async () => {
+  it("without auth → forwards the requireRole rejection", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -58,7 +58,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("exige manager", async () => {
+  it("requires manager", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { GET } = await import("./route");
@@ -66,12 +66,12 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("20 encerrados passaram pela etapa e 8 ganhos → sugestão de 40% com a amostra visível", async () => {
+  it("20 closed deals passed through the stage and 8 won → suggests 40% and shows the sample", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     for (let i = 0; i < 20; i++) {
-      const desfecho = i < 8 ? "e3" : "e4";
-      db.tabelas.crm_lead_activities.push(...trajetoria(`l${i}`, "e2", desfecho));
+      const outcome = i < 8 ? "e3" : "e4";
+      db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", outcome));
     }
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
@@ -85,51 +85,51 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
         taxas: Array<{ etapa_id: string; total: number; ganhos: number; percentual: number | null; sugestao: number | null }>;
       };
     };
-    // O período viaja junto: medida sem amostra não é medida.
+    // Include the period: a measurement without its sample is not useful.
     expect(body.data.dias).toBe(365);
     expect(Date.parse(body.data.inicio)).toBeLessThan(Date.parse(body.data.fim));
 
-    const proposta = body.data.taxas.find((t) => t.etapa_id === "e2");
-    expect(proposta).toEqual({ etapa_id: "e2", total: 20, ganhos: 8, percentual: 40, sugestao: 40 });
-    // Toda etapa do funil aparece, inclusive a que ninguém atravessou.
+    const proposal = body.data.taxas.find((t) => t.etapa_id === "e2");
+    expect(proposal).toEqual({ etapa_id: "e2", total: 20, ganhos: 8, percentual: 40, sugestao: 40 });
+    // Every stage appears, even if no deal passed through it.
     expect(body.data.taxas).toHaveLength(4);
   });
 
-  it("com 7 casos a contagem aparece e a sugestão some", async () => {
+  it("with 7 cases, shows the count but no suggestion", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     for (let i = 0; i < 7; i++) {
-      db.tabelas.crm_lead_activities.push(...trajetoria(`l${i}`, "e2", i < 3 ? "e3" : "e4"));
+      db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", i < 3 ? "e3" : "e4"));
     }
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     const body = (await res.json()) as {
       data: { taxas: Array<{ etapa_id: string; total: number; sugestao: number | null }> };
     };
-    const proposta = body.data.taxas.find((t) => t.etapa_id === "e2");
-    expect(proposta?.total).toBe(7);
-    expect(proposta?.sugestao).toBeNull();
+    const proposal = body.data.taxas.find((t) => t.etapa_id === "e2");
+    expect(proposal?.total).toBe(7);
+    expect(proposal?.sugestao).toBeNull();
   });
 
-  it("etapa sem histórico devolve total 0 e percentual null — nunca 0%", async () => {
+  it("stage with no history returns total 0 and percentage null, never 0%", async () => {
     authOk();
-    // Uma coluna que NINGUÉM atravessou. `e1` não serve de exemplo: ela é a
-    // ORIGEM do primeiro movimento de toda trajetória, então já conta 1.
+    // A column NO deal passed through. `e1` cannot be used: it is the SOURCE
+    // of the first move on every path, so it already counts 1.
     const stages = [...funil(), etapa({ id: "e5", name: "Sem histórico", position: 5000 })];
     const db = makeDb({ stages });
-    db.tabelas.crm_lead_activities.push(...trajetoria("l1", "e2", "e3"));
+    db.tabelas.crm_lead_activities.push(...dealPath("l1", "e2", "e3"));
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     const body = (await res.json()) as {
       data: { taxas: Array<{ etapa_id: string; total: number; percentual: number | null }> };
     };
-    const vazia = body.data.taxas.find((t) => t.etapa_id === "e5");
+    const emptyStage = body.data.taxas.find((t) => t.etapa_id === "e5");
     expect(body.data.taxas).toHaveLength(5);
-    expect(vazia?.total).toBe(0);
-    expect(vazia?.percentual).toBeNull();
+    expect(emptyStage?.total).toBe(0);
+    expect(emptyStage?.percentual).toBeNull();
   });
 
-  it("tempo na etapa: stage_changed_at manda, created_at é reserva, outra org não entra", async () => {
+  it("time in stage uses stage_changed_at, falls back to created_at, and excludes other organizations", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     db.tabelas.crm_leads.push(
@@ -162,43 +162,43 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
         };
       };
     };
-    const bloco = body.data.tempo_na_etapa;
-    // O bloco DIZ o que é: população diferente da `taxas` da mesma resposta.
-    expect(bloco.medida).toBe("etapa atual");
-    expect(bloco.base).toContain("deals that are in the stage NOW — outside the window of days");
-    expect(bloco.amostra).toBe(2);
+    const stageTime = body.data.tempo_na_etapa;
+    // The block labels what it measures: a different population than `taxas` in this response.
+    expect(stageTime.medida).toBe("etapa atual");
+    expect(stageTime.base).toContain("deals that are in the stage NOW — outside the window of days");
+    expect(stageTime.amostra).toBe(2);
 
-    const proposta = bloco.etapas.find((l) => l.etapa_id === "e2");
-    expect(proposta?.quantidade).toBe(2);
-    expect(proposta?.com_carimbo).toBe(1);
-    expect(proposta?.sem_carimbo).toBe(1);
-    // Mediana de 216 h (carimbo, 9 dias) e 72 h (reserva, 3 dias) = 144 h.
-    expect(proposta?.horas_mediana).toBeCloseTo(144, 0);
-    expect(proposta?.horas_media).toBeCloseTo(144, 0);
+    const proposal = stageTime.etapas.find((l) => l.etapa_id === "e2");
+    expect(proposal?.quantidade).toBe(2);
+    expect(proposal?.com_carimbo).toBe(1);
+    expect(proposal?.sem_carimbo).toBe(1);
+    // Median of 216 h (timestamp, 9 days) and 72 h (fallback, 3 days) = 144 h.
+    expect(proposal?.horas_mediana).toBeCloseTo(144, 0);
+    expect(proposal?.horas_media).toBeCloseTo(144, 0);
   });
 
-  it("atividade de OUTRA organização não entra na conta", async () => {
+  it("excludes activity from ANOTHER organization", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     for (let i = 0; i < 20; i++) {
-      db.tabelas.crm_lead_activities.push(...trajetoria(`l${i}`, "e2", "e3"));
+      db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", "e3"));
     }
-    db.tabelas.crm_lead_activities.push(...trajetoria("intruso", "e2", "e3").map((a) => ({ ...a, organization_id: OUTRA_ORG })));
+    db.tabelas.crm_lead_activities.push(...dealPath("intruso", "e2", "e3").map((a) => ({ ...a, organization_id: OUTRA_ORG })));
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     const body = (await res.json()) as {
       data: { taxas: Array<{ etapa_id: string; total: number; ganhos: number }> };
     };
-    const proposta = body.data.taxas.find((t) => t.etapa_id === "e2");
-    expect(proposta?.total).toBe(20);
-    expect(proposta?.ganhos).toBe(20);
+    const proposal = body.data.taxas.find((t) => t.etapa_id === "e2");
+    expect(proposal?.total).toBe(20);
+    expect(proposal?.ganhos).toBe(20);
   });
 
-  /** A proposta inteira: «nada escreve sem confirmação humana». */
-  it("só lê — nenhuma escrita em nenhuma tabela", async () => {
+  /** The entire proposal: nothing writes without human confirmation. */
+  it("only reads — no writes to any table", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
-    db.tabelas.crm_lead_activities.push(...trajetoria("l1", "e2", "e3"));
+    db.tabelas.crm_lead_activities.push(...dealPath("l1", "e2", "e3"));
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     expect(res.status).toBe(200);
@@ -209,7 +209,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     authOk();
     const db = makeDb({ stages: funil(), maxRows });
     for (let i = 0; i < 600; i++) {
-      db.tabelas.crm_lead_activities.push(...trajetoria(`l${i}`, "e2", "e3"));
+      db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", "e3"));
     }
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
@@ -220,11 +220,11 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(body.data.taxas.find((t) => t.etapa_id === "e2")?.total).toBe(600);
   });
 
-  it("passou do teto de leitura → truncado, para a tela avisar que é amostra", async () => {
+  it("read limit exceeded → sets truncado so the UI can identify the sample", async () => {
     authOk();
     const db = makeDb({ stages: funil(), maxRows: 1000 });
     for (let i = 0; i < 5001; i++) {
-      db.tabelas.crm_lead_activities.push(...trajetoria(`l${i}`, "e2", "e3"));
+      db.tabelas.crm_lead_activities.push(...dealPath(`l${i}`, "e2", "e3"));
     }
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
@@ -232,7 +232,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(body.data.truncado).toBe(true);
   });
 
-  it("tempo na etapa: ganho e perda acumulados não consomem o teto das etapas abertas", async () => {
+  it("time in stage: accumulated won and lost deals do not count against the open stage limit", async () => {
     authOk();
     const db = makeDb({ stages: funil(), maxRows: 1000 });
     for (let i = 0; i < 1000; i++) {
@@ -246,13 +246,13 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     const body = (await res.json()) as {
       data: { tempo_na_etapa: { amostra: number; truncado: boolean; etapas: Array<{ etapa_id: string; quantidade: number }> } };
     };
-    const bloco = body.data.tempo_na_etapa;
-    expect(bloco.etapas.find((l) => l.etapa_id === "e2")?.quantidade).toBe(5);
-    expect(bloco.amostra).toBe(5);
-    expect(bloco.truncado).toBe(false);
+    const stageTime = body.data.tempo_na_etapa;
+    expect(stageTime.etapas.find((l) => l.etapa_id === "e2")?.quantidade).toBe(5);
+    expect(stageTime.amostra).toBe(5);
+    expect(stageTime.truncado).toBe(false);
   });
 
-  it("funil só com ganho e perda não lê crm_leads e devolve o bloco vazio", async () => {
+  it("pipeline with only won and lost stages skips crm_leads and returns an empty block", async () => {
     authOk();
     const db = makeDb({
       stages: [
@@ -268,22 +268,22 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     const body = (await res.json()) as { data: { tempo_na_etapa: { amostra: number; etapas: unknown[] } } };
     expect(body.data.tempo_na_etapa.etapas).toEqual([]);
     expect(body.data.tempo_na_etapa.amostra).toBe(0);
-    expect(from.mock.calls.map(([tabela]) => tabela)).not.toContain("crm_leads");
+    expect(from.mock.calls.map(([table]) => table)).not.toContain("crm_leads");
   });
 
-  it("funil sem etapa não lê o histórico", async () => {
+  it("pipeline without stages skips the history read", async () => {
     authOk();
     const db = makeDb({ stages: [] });
-    db.tabelas.crm_lead_activities.push(...trajetoria("l1", "e2", "e3"));
+    db.tabelas.crm_lead_activities.push(...dealPath("l1", "e2", "e3"));
     const from = vi.spyOn(db.client, "from");
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     const body = (await res.json()) as { data: { taxas: unknown[] } };
     expect(body.data.taxas).toEqual([]);
-    expect(from.mock.calls.map(([tabela]) => tabela)).not.toContain("crm_lead_activities");
+    expect(from.mock.calls.map(([table]) => table)).not.toContain("crm_lead_activities");
   });
 
-  it("janela pedida fora dos limites cai no padrão de 12 meses", async () => {
+  it("an out-of-range requested window falls back to the 12-month default", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { GET } = await import("./route");

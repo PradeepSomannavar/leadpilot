@@ -32,54 +32,54 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
   }
   const { id } = params.data;
   const supabase = await createClient();
-  const { data: proposta, error: propostaError } = await supabase
+  const { data: proposal, error: proposalError } = await supabase
     .from("crm_proposals")
     .select("*")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
 
-  if (propostaError) return fail("internal_error", t("Failed to load the proposal."), 500, { requestId });
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if (proposalError) return fail("internal_error", t("Failed to load the proposal."), 500, { requestId });
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
-  const { data: itens, error: itensError } = await supabase
+  const { data: items, error: itemsError } = await supabase
     .from("crm_proposal_items")
     .select("*")
     .eq("organization_id", authz.org.orgId)
     .eq("proposal_id", id)
     .order("position", { ascending: true });
 
-  if (itensError) return fail("internal_error", t("Failed to load the items."), 500, { requestId });
+  if (itemsError) return fail("internal_error", t("Failed to load the items."), 500, { requestId });
 
-  // N4 — preço ATUAL do catálogo junto do item, para o editor detectar drift.
-  // Uma consulta em lote (não N):
-  const idsDeProduto = [...new Set((itens ?? []).map((it) => it.product_id).filter((pid): pid is string => pid !== null))];
-  const precoAtualPorProduto = new Map<string, number>();
-  if (idsDeProduto.length > 0) {
-    const { data: produtos } = await supabase
+  // N4 — include the CURRENT catalog price with each item so the editor can
+  // detect drift. Use a single batch query (not N queries).
+  const productIds = [...new Set((items ?? []).map((it) => it.product_id).filter((pid): pid is string => pid !== null))];
+  const currentPriceByProduct = new Map<string, number>();
+  if (productIds.length > 0) {
+    const { data: products } = await supabase
       .from("catalog_products")
       .select("id, preco_cents")
       .eq("organization_id", authz.org.orgId)
-      .in("id", idsDeProduto);
-    for (const p of (produtos ?? []) as Array<{ id: string; preco_cents: number }>) {
-      precoAtualPorProduto.set(p.id, p.preco_cents);
+      .in("id", productIds);
+    for (const p of (products ?? []) as Array<{ id: string; preco_cents: number }>) {
+      currentPriceByProduct.set(p.id, p.preco_cents);
     }
   }
-  const itensComDrift = (itens ?? []).map((it) => ({
+  const itemsWithDrift = (items ?? []).map((it) => ({
     ...it,
-    preco_catalogo_atual_cents: it.product_id ? (precoAtualPorProduto.get(it.product_id) ?? null) : null,
+    preco_catalogo_atual_cents: it.product_id ? (currentPriceByProduct.get(it.product_id) ?? null) : null,
   }));
 
-  return ok({ ...proposta, itens: itensComDrift }, { requestId });
+  return ok({ ...proposal, itens: itemsWithDrift }, { requestId });
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -89,9 +89,9 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
@@ -103,15 +103,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const input = parsed.data;
   const supabase = await createClient();
-  // D11 — a edição não muda a moeda da proposta (fora de escopo); os itens
-  // são resolvidos contra a moeda JÁ GRAVADA.
-  const { data: propostaAtual } = await supabase
+  // D11 — editing does not change the proposal currency (out of scope); resolve
+  // items against the currency ALREADY SAVED.
+  const { data: currentProposal } = await supabase
     .from("crm_proposals")
     .select("moeda")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!propostaAtual) {
+  if (!currentProposal) {
     return fail(
       "proposal_context_stale",
       t("The proposal changed (or is no longer a draft). Reload before editing."),
@@ -119,11 +119,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       { requestId },
     );
   }
-  const resolvido = await resolverItensDaProposta(supabase, authz.org.orgId, input.itens, (propostaAtual as { moeda: string }).moeda);
+  const resolvido = await resolverItensDaProposta(supabase, authz.org.orgId, input.itens, (currentProposal as { moeda: string }).moeda);
   if (!resolvido.ok) {
     return fail("validation_failed", t(resolvido.motivo), 422, { requestId });
   }
-  const { data: proposta, error } = await supabase
+  const { data: proposal, error } = await supabase
     .from("crm_proposals")
     .update({
       ...(input.titulo !== undefined ? { titulo: input.titulo } : {}),
@@ -143,7 +143,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", t("Failed to edit the proposal."), 500, { requestId });
-  if (!proposta) {
+  if (!proposal) {
     return fail(
       "proposal_context_stale",
       t("The proposal changed (or is no longer a draft). Reload before editing."),
@@ -186,12 +186,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     requestId,
   });
 
-  return ok({ id, revision: proposta.revision, total_cents: resolvido.totalCents }, { requestId });
+  return ok({ id, revision: proposal.revision, total_cents: resolvido.totalCents }, { requestId });
 }
 
 /**
- * D4, item 3 da spec ("descartar a v2 em rascunho não toca na v1") — achado
- * Importante da revisão C4:
+ * D4, item 3 of the spec ("discarding a draft v2 does not affect v1") —
+ * important finding from the C4 review:
  */
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -200,16 +200,16 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const params = paramsSchema.safeParse(await ctx.params);
   if (!params.success) {
     return fail("validation_failed", t("Invalid fields."), 422, { requestId, details: params.error.flatten() });
   }
   const { id } = params.data;
   const supabase = await createClient();
-  const { data: proposta, error } = await supabase
+  const { data: proposal, error } = await supabase
     .from("crm_proposals")
     .update({ status: "cancelada" })
     .eq("organization_id", authz.org.orgId)
@@ -219,7 +219,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", t("Failed to discard the proposal."), 500, { requestId });
-  if (!proposta) {
+  if (!proposal) {
     return fail(
       "proposal_context_stale",
       t("You can only discard a draft proposal."),

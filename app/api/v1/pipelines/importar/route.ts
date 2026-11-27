@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/pipelines/importar — aplica um blueprint de FUNIS na
- * organização ativa (issue #1995, fatia 2).
+ * POST /api/v1/pipelines/importar — applies a PIPELINE blueprint to the
+ * active organization (issue #1995, part 2).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -30,16 +30,16 @@ import { lerFunis } from "../_funis";
 export const dynamic = "force-dynamic";
 
 /**
- * 2 MB, o mesmo teto do import de respostas rápidas. Um arquivo de 200 funis ×
- * 200 etapas cabe com folga;
+ * 2 MB, the same limit as quick reply imports. A file with 200 pipelines ×
+ * 200 stages fits comfortably.
  */
-const TAMANHO_MAXIMO = 2 * 1024 * 1024;
+const MAX_SIZE = 2 * 1024 * 1024;
 
 /**
- * Cada motivo de recusa tem a sua mensagem — as três primeiras são as MESMAS do
- * import de respostas rápidas (o motivo é do envelope, não do tipo);
+ * Each rejection reason has its own message. The first three are the SAME as
+ * in quick reply imports because they concern the envelope, not the type.
  */
-function mensagemDoMotivo(motivo: MotivoDeRecusa): string {
+function rejectionMessage(motivo: MotivoDeRecusa): string {
   switch (motivo) {
     case "formato":
       return "This file isn't a {marca} blueprint.";
@@ -62,39 +62,39 @@ export async function POST(req: NextRequest): Promise<Response> {
     resource: "crm_pipelines",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  // O teto vale sobre os BYTES lidos, com ou sem `content-length`.
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO, {
+  // The limit applies to BYTES read, with or without `content-length`.
+  const body = await lerCorpoComTeto(req, MAX_SIZE, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The file is over 2 MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const texto = await corpo.corpo.text();
+  if (!body.ok) return body.response;
+  const text = await body.corpo.text();
 
   let bruto: unknown;
   try {
-    bruto = JSON.parse(texto);
+    bruto = JSON.parse(text);
   } catch {
     return fail("invalid_request", t("The file isn't valid JSON."), 400, { requestId });
   }
 
-  const lido = lerBlueprintDeFunis(bruto);
-  if (!lido.ok) {
-    // A marca é resolvida só quando a recusa a cita (formato) — a mesma ordem do
-    // import de respostas rápidas:
-    const marca = lido.motivo === "formato" ? (await marcaDaSaida(orgId)).nome : "";
-    const recusa = t(mensagemDoMotivo(lido.motivo)).replace("{marca}", marca);
+  const parsedBlueprint = lerBlueprintDeFunis(bruto);
+  if (!parsedBlueprint.ok) {
+    // Resolve branding only when the rejection mentions it (format), as in
+    // quick reply imports:
+    const branding = parsedBlueprint.motivo === "formato" ? (await marcaDaSaida(orgId)).nome : "";
+    const recusa = t(rejectionMessage(parsedBlueprint.motivo)).replace("{marca}", branding);
     return fail("validation_failed", recusa, 422, {
       requestId,
-      details: lido.detalhes,
+      details: parsedBlueprint.detalhes,
     });
   }
 
   const supabase = await createClient();
-  // A frase de quem usa é esta; o motivo do banco vai para o log, nunca para a resposta.
+  // Users see this message; the database error goes into the log, never the response.
   const falhou = (contexto: string, detalhe: string | undefined) => {
     logger.error(`pipelines.importar.${contexto}`, { requestId, orgId, detail: detalhe });
     return fail("internal_error", t("I couldn't import the pipelines blueprint. Nothing was applied."), 500, {
@@ -102,134 +102,134 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   };
 
-  let funis: FunilEditavel[];
+  let pipelines: FunilEditavel[];
   try {
-    funis = await lerFunis(supabase, orgId);
+    pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
     return falhou("ler_funis", (err as Error).message);
   }
 
-  // As etapas VIVAS do destino, para reconhecer o funil que já foi aplicado.
-  const { data: etapasDoDestino, error: erroDaLeitura } = await supabase
+  // Read the destination's ACTIVE stages to identify pipelines already applied.
+  const { data: destinationStages, error: readError } = await supabase
     .from("crm_stages")
     .select("pipeline_id, name, color, is_won, is_lost")
     .eq("organization_id", orgId)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (erroDaLeitura) return falhou("ler_etapas", erroDaLeitura.message);
+  if (readError) return falhou("ler_etapas", readError.message);
 
-  const etapasPorFunil = new Map<string, EtapaDoBlueprintDeFunil[]>();
-  for (const etapa of (etapasDoDestino ?? []) as Array<{
+  const stagesByPipeline = new Map<string, EtapaDoBlueprintDeFunil[]>();
+  for (const stage of (destinationStages ?? []) as Array<{
     pipeline_id: string;
     name: string;
     color: string | null;
     is_won: boolean;
     is_lost: boolean;
   }>) {
-    const lista = etapasPorFunil.get(etapa.pipeline_id) ?? [];
-    lista.push({ nome: etapa.name, cor: etapa.color, is_won: etapa.is_won, is_lost: etapa.is_lost });
-    etapasPorFunil.set(etapa.pipeline_id, lista);
+    const list = stagesByPipeline.get(stage.pipeline_id) ?? [];
+    list.push({ nome: stage.name, cor: stage.color, is_won: stage.is_won, is_lost: stage.is_lost });
+    stagesByPipeline.set(stage.pipeline_id, list);
   }
-  const destino: FunilDoDestino[] = funis.map((funil) => ({
-    name: funil.name,
-    is_archived: funil.is_archived,
-    etapas: etapasPorFunil.get(funil.id) ?? [],
+  const destino: FunilDoDestino[] = pipelines.map((pipeline) => ({
+    name: pipeline.name,
+    is_archived: pipeline.is_archived,
+    etapas: stagesByPipeline.get(pipeline.id) ?? [],
   }));
 
-  const criados: string[] = [];
-  let etapasCriadas = 0;
+  const createdPipelines: string[] = [];
+  let createdStageCount = 0;
   let renomeados = 0;
-  let jaExistiam = 0;
+  let existingCount = 0;
 
-  // Em série de propósito: o nome do próximo depende dos anteriores (sufixo de
-  // cópia e ordem da lista), e o volume é de até 200 funis.
-  for (const item of lido.itens) {
-    // Reaplicar o mesmo arquivo não duplica (ver `funilJaAplicado`).
+  // Process sequentially: previous entries affect the next name (copy suffix
+  // and list order), and there are at most 200 pipelines.
+  for (const item of parsedBlueprint.itens) {
+    // Reapplying the same file does not create duplicates (see `funilJaAplicado`).
     if (funilJaAplicado(item, destino)) {
-      jaExistiam += 1;
+      existingCount += 1;
       continue;
     }
 
-    const nome = nomeDeCopia(
+    const name = nomeDeCopia(
       item.nome,
-      funis.map((funil) => funil.name),
+      pipelines.map((pipeline) => pipeline.name),
     );
-    if (nome !== item.nome.trim()) renomeados += 1;
+    if (name !== item.nome.trim()) renomeados += 1;
 
-    const linha = {
+    const pipelineRow = {
       organization_id: orgId,
-      name: nome,
+      name: name,
       description: item.descricao,
-      // Arquivados entram na conta do slug: o índice não é parcial.
+      // Archived pipelines still count for slugs: the index is not partial.
       slug: slugDeFunil(
-        nome,
-        funis.map((funil) => funil.slug),
+        name,
+        pipelines.map((pipeline) => pipeline.slug),
       ),
-      // No fim da lista: o arquivo não decide o meio do quadro.
-      position: posicaoEntre(funis[funis.length - 1]?.position ?? null, null),
-      // Organização sem funil vivo ganha o primeiro importado como padrão — a
-      // mesma regra do POST /pipelines (ver o cabeçalho).
-      is_default: funis.filter((funil) => !funil.is_archived).length === 0,
+      // Append to the list: the file does not decide where to insert in the middle.
+      position: posicaoEntre(pipelines[pipelines.length - 1]?.position ?? null, null),
+      // For an organization without active pipelines, the first import becomes
+      // the default — the same rule as POST /pipelines (see the header).
+      is_default: pipelines.filter((pipeline) => !pipeline.is_archived).length === 0,
       is_archived: false,
     };
 
-    const { data: criado, error: erroDoFunil } = await supabase
+    const { data: createdPipeline, error: pipelineError } = await supabase
       .from("crm_pipelines")
-      .insert(linha)
+      .insert(pipelineRow)
       .select("id")
       .single();
 
-    if (erroDoFunil || !criado) {
-      await desfazerCriados(supabase, orgId, criados);
-      return falhou("criar_funil", erroDoFunil?.message);
+    if (pipelineError || !createdPipeline) {
+      await rollbackCreatedPipelines(supabase, orgId, createdPipelines);
+      return falhou("criar_funil", pipelineError?.message);
     }
 
-    const pipelineId = (criado as { id: string }).id;
-    criados.push(pipelineId);
+    const pipelineId = (createdPipeline as { id: string }).id;
+    createdPipelines.push(pipelineId);
 
-    // A ordem é a do array: posição 1000, 2000, … — a mesma régua do POST.
-    const slugsDaEtapa: string[] = [];
-    const etapas = item.etapas.map((etapa, indice) => {
-      const slug = slugDeNome(etapa.nome, slugsDaEtapa);
-      slugsDaEtapa.push(slug);
+    // Follow the array order: positions 1000, 2000, …, using the same scale as POST.
+    const stageSlugs: string[] = [];
+    const stageRows = item.etapas.map((stage, index) => {
+      const slug = slugDeNome(stage.nome, stageSlugs);
+      stageSlugs.push(slug);
       return {
         organization_id: orgId,
         pipeline_id: pipelineId,
-        name: etapa.nome,
+        name: stage.nome,
         slug,
-        position: (indice + 1) * PASSO_DA_POSICAO_DA_ETAPA,
-        color: etapa.cor,
-        is_won: etapa.is_won,
-        is_lost: etapa.is_lost,
+        position: (index + 1) * PASSO_DA_POSICAO_DA_ETAPA,
+        color: stage.cor,
+        is_won: stage.is_won,
+        is_lost: stage.is_lost,
         is_archived: false,
       };
     });
 
-    const { error: erroDasEtapas } = await supabase.from("crm_stages").insert(etapas);
+    const { error: stagesError } = await supabase.from("crm_stages").insert(stageRows);
 
-    if (erroDasEtapas) {
-      await desfazerCriados(supabase, orgId, criados);
-      return falhou("criar_etapas", erroDasEtapas.message);
+    if (stagesError) {
+      await rollbackCreatedPipelines(supabase, orgId, createdPipelines);
+      return falhou("criar_etapas", stagesError.message);
     }
 
-    etapasCriadas += etapas.length;
-    // O próximo funil já enxerga este: nome e posição entram na conta.
-    funis = funis.concat({
+    createdStageCount += stageRows.length;
+    // The next pipeline must account for this one's name and position.
+    pipelines = pipelines.concat({
       id: pipelineId,
-      name: linha.name,
-      slug: linha.slug,
-      description: linha.description,
-      position: linha.position,
-      is_default: linha.is_default,
+      name: pipelineRow.name,
+      slug: pipelineRow.slug,
+      description: pipelineRow.description,
+      position: pipelineRow.position,
+      is_default: pipelineRow.is_default,
       is_client_pipeline: false,
       is_archived: false,
     });
-    destino.push({ name: linha.name, is_archived: false, etapas: item.etapas });
+    destino.push({ name: pipelineRow.name, is_archived: false, etapas: item.etapas });
   }
 
-  // Reaplicar sem criar nada não é mutação, e não audita.
-  if (criados.length === 0) {
-    return ok({ importados: 0, etapas: 0, renomeados: 0, ja_existiam: jaExistiam }, { requestId });
+  // Reapplying without creating anything is not a mutation and is not audited.
+  if (createdPipelines.length === 0) {
+    return ok({ importados: 0, etapas: 0, renomeados: 0, ja_existiam: existingCount }, { requestId });
   }
 
   await audit({
@@ -240,28 +240,28 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceId: null,
     requestId,
     metadata: {
-      // Contagem, nunca nomes: o audit diz o que a organização recebeu.
-      total: criados.length,
-      etapas: etapasCriadas,
+      // Counts, never names: the audit records what the organization received.
+      total: createdPipelines.length,
+      etapas: createdStageCount,
       renomeados,
-      ja_existiam: jaExistiam,
+      ja_existiam: existingCount,
       teto: TETO_DE_ITENS_DO_BLUEPRINT,
     },
   });
 
   return ok(
-    { importados: criados.length, etapas: etapasCriadas, renomeados, ja_existiam: jaExistiam },
+    { importados: createdPipelines.length, etapas: createdStageCount, renomeados, ja_existiam: existingCount },
     { status: 201, requestId },
   );
 }
 
-/** Desfaz TUDO o que esta requisição criou, na ordem inversa. */
-async function desfazerCriados(
+/** Undoes EVERYTHING this request created, in reverse order. */
+async function rollbackCreatedPipelines(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
-  criados: readonly string[],
+  createdPipelines: readonly string[],
 ): Promise<void> {
-  for (const id of [...criados].reverse()) {
+  for (const id of [...createdPipelines].reverse()) {
     await supabase.from("crm_pipelines").delete().eq("id", id).eq("organization_id", orgId);
   }
 }

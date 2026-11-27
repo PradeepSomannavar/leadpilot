@@ -20,19 +20,19 @@ import { CaseDetail } from "./CaseDetail";
 
 export function CaseList({
   heading,
-  aviso = null,
+  aviso: notice = null,
 }: {
   heading?: ReactNode;
   /**
-   * Por que a fila está vazia quando NENHUM agente da organização pode abrir
-   * caso (`lib/ai/cases/liberacao-de-casos`).
+   * Why the queue is empty when NO agent in the organization can open a
+   * case (`lib/ai/cases/liberacao-de-casos`).
    */
   aviso?: AvisoDeVazioDeCasos | null;
 } = {}) {
   const t = useT();
   const [tab, setTab] = useState<"open" | "resolved">("open");
-  // Deep link: o aviso "um atendimento espera decisão" na Central manda para cá
-  // com o id do caso.
+  // Deep link: the "a conversation is waiting for a decision" alert in the
+  // Alert center links here with the case ID.
   const idDaUrl = useSearchParams()?.get("caso") ?? null;
   const [selectedId, setSelectedId] = useState<string | null>(idDaUrl);
   const { data, isLoading } = useCases(tab);
@@ -73,8 +73,8 @@ export function CaseList({
               <Skeleton className="h-16 w-full" />
             </div>
           ) : !data || data.cases.length === 0 ? (
-            aviso && tab === "open" ? (
-              <VazioSemChave aviso={aviso} />
+            notice && tab === "open" ? (
+              <EmptyWithoutKey aviso={notice} />
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center">
                 <Robot size={28} className="text-muted-foreground" aria-hidden />
@@ -118,23 +118,23 @@ export function CaseList({
   );
 }
 
-/** O VAZIO QUE EXPLICA — e que leva ao lugar onde se liga. */
-function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
+/** The empty state that explains the issue and links to where it can be enabled. */
+function EmptyWithoutKey({ aviso: notice }: { aviso: AvisoDeVazioDeCasos }) {
   const t = useT();
 
   const headline =
-    aviso.motivo === "sem_agente"
+    notice.motivo === "sem_agente"
       ? t("No agent configured yet")
-      : aviso.motivo === "falta_publicar"
+      : notice.motivo === "falta_publicar"
         ? t("The option to open cases is on, but the agent has not been published")
         : t("No agent in this organization is allowed to open cases");
 
   const subcopy =
-    aviso.motivo === "sem_agente"
+    notice.motivo === "sem_agente"
       ? t(
           "Cases are internal requests the AI agent opens when it runs into something only a person can resolve. Configure an agent so it can ask for help here.",
         )
-      : aviso.motivo === "falta_publicar"
+      : notice.motivo === "falta_publicar"
         ? t(
             "Turning the option on in the draft is not enough: the published version is the one that answers. Open the agent and publish the version so the AI can start asking for help here.",
           )
@@ -142,14 +142,14 @@ function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
             "This screen is empty because the option “Let the agent ask someone for a task and keep talking”, in the agent’s “Ask for help without leaving the conversation” card, is turned off — it comes off by default. Turn the option on and publish the version.",
           );
 
-  // Sem link para quem a página do agente recusaria: papel `agent` vê Casos mas
-  // não vê agente, e um botão que termina em 403 não é ajuda.
-  const rotulo =
-    aviso.href === null
+  // Do not link to a page the agent role cannot access: agents can see Cases
+  // but not agent pages, and a button that ends in 403 is not helpful.
+  const label =
+    notice.href === null
       ? null
-      : aviso.alvo === "lista"
+      : notice.alvo === "lista"
         ? t("View the agents")
-        : aviso.podeEditar
+        : notice.podeEditar
           ? t("Open the agent")
           : t("View the agent");
 
@@ -159,9 +159,9 @@ function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
         icon={Robot}
         headline={headline}
         subcopy={subcopy}
-        primary={aviso.href !== null && rotulo !== null ? { label: rotulo, href: aviso.href } : undefined}
+        primary={notice.href !== null && label !== null ? { label: label, href: notice.href } : undefined}
       />
-      {aviso.podeEditar ? null : (
+      {notice.podeEditar ? null : (
         <p className="-mt-6 max-w-sm text-center text-xs text-muted-foreground">
           {t("Only an organization administrator can turn this option on.")}
         </p>
@@ -201,8 +201,8 @@ function CaseRow({
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          {/* O assunto vem ANTES do nome: quem tria a fila decide por ele, e o
-              nome só importa depois de escolher o caso. */}
+          {/* Show the subject BEFORE the name: it helps triage the queue, while
+              the name matters only after selecting a case. */}
           {t(tipoDeCasoLabel(item.kind))} · {item.contact_name ?? t("Unnamed contact")} · {when}
         </p>
       </button>

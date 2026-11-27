@@ -1,6 +1,6 @@
 /**
- * GET   /api/v1/settings/task-plans — os planos de tarefa da organização.
- * PATCH /api/v1/settings/task-plans — grava (manager+).
+ * GET   /api/v1/settings/task-plans — the organization's task plans.
+ * PATCH /api/v1/settings/task-plans — saves them (manager+).
  */
 import { randomUUID } from "node:crypto";
 
@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       // This route's `flatten().fieldErrors` is an array (the root schema is a list),
-      // so the path becomes a string: "0.titulo" → "item 0, field titulo".
+      // so the path becomes a string: "0.title" → "item 0, field title".
       details: Object.fromEntries(
         parsed.error.issues.map((problem) => [
           problem.path.map(String).join(".") || "raiz",

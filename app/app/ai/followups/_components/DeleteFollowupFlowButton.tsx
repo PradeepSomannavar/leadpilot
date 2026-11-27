@@ -22,9 +22,9 @@ import { useDeleteFollowupFlow } from "@/hooks/followup/useFollowupFlow";
 type Props = {
   flowId: string;
   flowName: string;
-  /** Depois de apagar o fluxo aberto no editor, volta pra lista. */
+/** Return to the list after deleting the flow open in the editor. */
   redirectToList?: boolean;
-  /** Lista para onde voltar após excluir (a da superfície atual). */
+/** List to return to after deletion (for the current surface). */
   listHref?: string;
   variant?: "outline" | "ghost";
   size?: "sm" | "default";
@@ -41,7 +41,7 @@ export function DeleteFollowupFlowButton({
   const t = useT();
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const del = useDeleteFollowupFlow();
+  const remove = useDeleteFollowupFlow();
 
   return (
     <>
@@ -50,7 +50,7 @@ export function DeleteFollowupFlowButton({
         variant={variant}
         size={size}
         className="text-destructive"
-        disabled={del.isPending}
+        disabled={remove.isPending}
         data-testid="delete-followup-flow"
         onClick={(e) => {
           e.preventDefault();
@@ -74,10 +74,10 @@ export function DeleteFollowupFlowButton({
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={del.isPending}
+              disabled={remove.isPending}
               onClick={(e) => {
                 e.preventDefault();
-                del.mutate(flowId, {
+                remove.mutate(flowId, {
                   onSuccess: () => {
                     setOpen(false);
                     if (redirectToList) router.push(listHref);
@@ -85,7 +85,7 @@ export function DeleteFollowupFlowButton({
                 });
               }}
             >
-              {del.isPending ? t("Deleting…") : t("Delete")}
+              {remove.isPending ? t("Deleting…") : t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

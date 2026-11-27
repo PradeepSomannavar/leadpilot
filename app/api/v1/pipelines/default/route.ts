@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/pipelines/default — pipeline padrão da org ativa (o primeiro
- * não-arquivado, se nenhum estiver marcado `is_default`), com estágios.
+ * GET /api/v1/pipelines/default — the active organization's default pipeline
+ * (the first non-archived one if none is marked `is_default`), with stages.
  */
 import { randomUUID } from "node:crypto";
 
@@ -16,7 +16,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const supabase = await createClient();

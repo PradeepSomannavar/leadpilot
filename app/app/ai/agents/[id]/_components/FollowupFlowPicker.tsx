@@ -1,7 +1,7 @@
 "use client";
 /**
- * Multi-select de fluxos de follow-up PUBLICADOS (status='active') pra
- * vincular ao agente (Task 7.2).
+ * Multi-select of PUBLISHED follow-up flows (status='active') to
+ * link to the agent (Task 7.2).
  */
 import * as React from "react";
 import Link from "next/link";

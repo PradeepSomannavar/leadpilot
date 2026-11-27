@@ -1,6 +1,6 @@
 /**
- * As abas de seção que viviam aqui foram removidas: só apareciam para quem já
- * estava dentro de `/app/ai/*`, o que deixava Conhecimento, Credenciais, Uso …
+ * Section tabs were removed from this layout because they only appeared within
+ * `/app/ai/*`, making Knowledge, Credentials, and Usage hard to find from outside it.
  */
 export default function AiLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/pipelines/[id]/stages — cria uma etapa no fim do funil. */
+/** POST /api/v1/pipelines/[id]/stages — creates a stage at the end of the pipeline. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -18,8 +18,8 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-// `.max(80)`: o nome é o topo de uma coluna do quadro, não um parágrafo. O banco
-// não limita, mas a tela quebra muito antes disso.
+// `.max(80)`: the name is a board column header, not a paragraph. The database
+// has no limit, but the UI breaks well before that.
 const bodySchema = z
   .object({
     name: z.string().min(1).max(80),
@@ -27,23 +27,22 @@ const bodySchema = z
   })
   .strict();
 
-/** GET — as etapas vivas do funil, na ordem do quadro. */
+/** GET — the pipeline's active stages, in board order. */
 export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_stages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("crm_stages")
-    // A janela de esfriando, a chance de fechamento e o aviso de equipe entram
-    // na leitura como as demais colunas de configuração: quem precisa "escolha
-    // a etapa" também precisa saber quanto tempo cada uma leva, qual a
-    // probabilidade calibrada pelo gestor e se a etapa abre aviso na Central —
-    // e sem elas aqui, a tela de configurações do funil mostra os campos vazios
-    // logo depois de salvar (issue #2999).
+    // Read the cooling window, close probability, and team notice alongside the
+    // other settings. Anyone choosing a stage also needs to know how long
+    // each one takes, the probability set by the manager, and whether it
+    // opens a notice in Central. Without these fields, the pipeline settings
+    // screen shows empty values immediately after saving (issue #2999).
     .select(
       "id, name, position, is_won, is_lost, expected_duration_hours, win_probability, avisar_na_central",
     )
@@ -53,15 +52,15 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("position", { ascending: true });
   if (error) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
-  // #3603 — a lista read-only de «quais fluxos disparam ao entrar nesta etapa».
-  let fluxos: Awaited<ReturnType<typeof carregaFluxosPorEtapa>> | null = null;
+  // #3603 — read-only list of flows triggered when entering this stage.
+  let flows: Awaited<ReturnType<typeof carregaFluxosPorEtapa>> | null = null;
   try {
-    fluxos = await carregaFluxosPorEtapa(supabase, authz.org.orgId);
+    flows = await carregaFluxosPorEtapa(supabase, authz.org.orgId);
   } catch {
-    fluxos = null;
+    flows = null;
   }
 
-  return ok(anexaFluxos((data ?? []) as Array<{ id: string }>, fluxos), { requestId });
+  return ok(anexaFluxos((data ?? []) as Array<{ id: string }>, flows), { requestId });
 }
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -71,7 +70,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_stages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { id: pipelineId } = await ctx.params;
 
@@ -92,7 +91,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const { funil } = await criarEtapa(
+    const { funil: pipeline } = await criarEtapa(
       {
         supabase,
         organizationId: authz.org.orgId,
@@ -102,13 +101,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       {
         pipelineId,
         nome: parsed.data.name,
-        // Só quando veio pedido: a chave ausente é o comportamento de hoje.
+        // Include this only when requested; the current behavior is to omit the key.
         ...(parsed.data.expected_duration_hours !== undefined
           ? { expected_duration_hours: parsed.data.expected_duration_hours }
           : {}),
       },
     );
-    return ok(funil, { status: 201, requestId });
+    return ok(pipeline, { status: 201, requestId });
   } catch (err) {
     return respostaDeRecusa(err, requestId);
   }

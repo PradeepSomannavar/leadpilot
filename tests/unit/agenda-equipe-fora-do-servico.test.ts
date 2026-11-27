@@ -56,12 +56,13 @@ describe("#4006 · a equipe fica de fora do tipo de serviço", () => {
   const tela = readFileSync("app/app/agenda/_client.tsx", "utf8");
 
   it("a tela não mostra os botões de convidado num serviço", () => {
-    expect(tela).toContain("{!tipo?.servico ? (\n              <fieldset>");
+    expect(tela).toMatch(/\{!(?:tipo|eventType)\?\.servico \? \(\n              <fieldset>/);
   });
 
   it("marcar a equipe e depois trocar para um serviço não envia a lista", () => {
-    const inicio = tela.indexOf("return marcar");
+    const inicio = tela.search(/return (?:marcar|book)\b/);
+    expect(inicio).toBeGreaterThan(-1);
     const bloco = tela.slice(inicio, tela.indexOf(".then((r) => {", inicio));
-    expect(bloco).toMatch(/team_guest_user_ids:\s*convidadosDaEquipe\.length && !tipo\.servico/);
+    expect(bloco).toMatch(/team_guest_user_ids:\s*(?:convidadosDaEquipe|teamGuestIds)\.length && !(?:tipo|eventType)\.servico/);
   });
 });

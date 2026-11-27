@@ -12,26 +12,26 @@ type Props = {
   size?: "sm" | "default";
 };
 
-/** Baixa o fluxo como `.fluxo.json` — o arquivo que «Importar fluxo» aceita, nesta ou em outra conta. */
+/** Download the flow as `.fluxo.json` — the file accepted by "Import flow" in this or another account. */
 export function ExportFollowupFlowButton({ flowId, variant = "outline", size = "sm" }: Props) {
   const t = useT();
-  const exportar = useExportFollowupFlow();
+  const exportFlow = useExportFollowupFlow();
 
   return (
     <Button
       type="button"
       variant={variant}
       size={size}
-      disabled={exportar.isPending}
+      disabled={exportFlow.isPending}
       data-testid="export-followup-flow"
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        exportar.mutate(flowId);
+        exportFlow.mutate(flowId);
       }}
     >
       <DownloadSimple size={14} aria-hidden className="mr-1" />
-      {exportar.isPending ? t("Exporting…") : t("Export")}
+      {exportFlow.isPending ? t("Exporting…") : t("Export")}
     </Button>
   );
 }

@@ -10,11 +10,11 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: h
 
 import { POST } from "./route";
 
-const chamar = (corpo = '{"event":"message.received"}') =>
+const call = (body = '{"event":"message.received"}') =>
   POST(
     new Request("https://crm.test/api/v1/webhooks/canal-da-instalacao", {
       method: "POST",
-      body: corpo,
+      body: body,
       headers: { "x-qualquer": "1" },
     }) as never,
   );
@@ -26,51 +26,51 @@ beforeEach(() => {
   );
 });
 
-it("sem webhook registrado: 404, como token desconhecido", async () => {
+it("no registered webhook: 404, like an unknown token", async () => {
   h.resolver.mockResolvedValue({
     tipo: "recusa",
     status: 404,
     motivo: "sem_webhook_da_instalacao",
   });
-  expect((await chamar()).status).toBe(404);
+  expect((await call()).status).toBe(404);
   expect(h.processar).not.toHaveBeenCalled();
 });
 
 it("assinatura recusada: 401 e uma linha no log", async () => {
   h.resolver.mockResolvedValue({ tipo: "recusa", status: 401, motivo: "bad_signature" });
-  const r = await chamar();
+  const r = await call();
   expect(r.status).toBe(401);
   expect(h.warn).toHaveBeenCalledTimes(1);
   expect(h.processar).not.toHaveBeenCalled();
 });
 
-it("evento de ninguém: 200 ignorado, para o provedor não reentregar para sempre", async () => {
+it("an event from nobody: 200 ignored, so the provider does not redeliver forever", async () => {
   h.resolver.mockResolvedValue({ tipo: "ignorar", motivo: "conta_desconhecida" });
-  const r = await chamar();
+  const r = await call();
   expect(r.status).toBe(200);
   expect((await r.json()).data).toEqual({ status: "ignored", reason: "conta_desconhecida" });
   expect(h.processar).not.toHaveBeenCalled();
 });
 
-it("sessão achada: o MESMO processamento da rota por token, com o corpo cru e o segredo da instalação", async () => {
-  const sessao = { id: "s-1", organization_id: "org-1", provider: "parceiro" };
-  h.resolver.mockResolvedValue({ tipo: "sessao", sessao, secret: "segredo" });
-  const corpo = '{"event":"message.received","account":{"id":"x"}}';
-  const r = await chamar(corpo);
+it("session found: the SAME processing as the per-token route, with the raw body and the installation's secret", async () => {
+  const session = { id: "s-1", organization_id: "org-1", provider: "parceiro" };
+  h.resolver.mockResolvedValue({ tipo: "sessao", sessao: session, secret: "segredo" });
+  const body = '{"event":"message.received","account":{"id":"x"}}';
+  const r = await call(body);
   expect(r.status).toBe(200);
   const [, entrada] = h.processar.mock.calls[0] ?? [];
-  expect(entrada).toMatchObject({ sessao, rawBody: corpo, secret: "segredo" });
+  expect(entrada).toMatchObject({ sessao: session, rawBody: body, secret: "segredo" });
   expect((entrada as { headers: Headers }).headers.get("x-qualquer")).toBe("1");
 });
 
-it("falha ao ler o banco: 500, que é quando a reentrega é o que queremos", async () => {
+it("failure reading the database: 500, which is when redelivery is what we want", async () => {
   h.resolver.mockRejectedValue(new Error("banco fora"));
-  expect((await chamar()).status).toBe(500);
+  expect((await call()).status).toBe(500);
 });
 
-it("o 500 de uma rota pública não devolve o detalhe do erro interno — ele vai só para o log", async () => {
+it("the 500 of a public route does not return the internal error detail — it goes only to the log", async () => {
   h.resolver.mockRejectedValue(new Error("relation channel_sessions: coluna interna xyz"));
-  const r = await chamar();
+  const r = await call();
   expect(r.status).toBe(500);
   expect(JSON.stringify(await r.json())).not.toContain("coluna interna xyz");
   expect(JSON.stringify(h.error.mock.calls)).toContain("coluna interna xyz");

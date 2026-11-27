@@ -4,17 +4,17 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ActionForm } from "./ActionForm";
 
-const COM_VARIAVEIS = "11111111-1111-4111-8111-111111111111";
-const SEM_VARIAVEIS = "22222222-2222-4222-8222-222222222222";
+const WITH_VARIABLES = "11111111-1111-4111-8111-111111111111";
+const WITHOUT_VARIABLES = "22222222-2222-4222-8222-222222222222";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/inbox/useMessageTemplates", () => ({
-  // Sem grupo (#3245): a barra e o slash-menu são os de antes dos grupos.
+  // Without a group (#3245): the toolbar and slash menu are the pre-group versions.
   useGruposDeRespostas: () => ({ data: [] }),
   useMessageTemplates: () => ({ data: [], isLoading: false, isError: false }),
 }));
-// Um campo do NEGÓCIO e um do CONTATO (#2791): o envio lê só
-// `crm_leads.custom_fields`, então o seletor só pode oferecer o primeiro.
+  // One DEAL field and one CONTACT field (#2791): sending reads only
+  // `crm_leads.custom_fields`, so the selector can offer only the first.
 vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   usePipelines: () => ({
     data: {
@@ -46,7 +46,7 @@ vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
     isError: false,
     data: [
       {
-        id: COM_VARIAVEIS,
+        id: WITH_VARIABLES,
         name: "confirmacao_pedido",
         language: "es",
         texto: "Olá {{1}}! Recebemos seu pedido: {{2}}",
@@ -62,7 +62,7 @@ vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
         ],
       },
       {
-        id: SEM_VARIAVEIS,
+        id: WITHOUT_VARIABLES,
         name: "lembrete",
         language: "es",
         texto: "Ainda tem interesse?",
@@ -72,7 +72,7 @@ vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
   }),
 }));
 
-function montar(config: Parameters<typeof ActionForm>[0]["config"]) {
+function renderForm(config: Parameters<typeof ActionForm>[0]["config"]) {
   const onChange = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -83,11 +83,11 @@ function montar(config: Parameters<typeof ActionForm>[0]["config"]) {
   return onChange;
 }
 
-describe("passo de modelo com variáveis", () => {
-  it("⭐ mostra uma origem por variável, e a mudança chega ao grafo com o mapa inteiro", () => {
-    const onChange = montar({
+describe("template step with variables", () => {
+  it("⭐ shows one source per variable, and the change reaches the graph with the full map", () => {
+    const onChange = renderForm({
       mode: "template",
-      template_id: COM_VARIAVEIS,
+      template_id: WITH_VARIABLES,
       template_values: {
         "1": { kind: "contact_first_name" },
         "2": { kind: "lead_custom", key: "produto" },
@@ -98,14 +98,14 @@ describe("passo de modelo com variáveis", () => {
     expect(screen.getAllByText("{{1}}").length).toBeGreaterThan(0);
     expect(screen.getAllByText("{{2}}").length).toBeGreaterThan(0);
 
-    // `producto` não é campo declarado no funil: a tela mostra a chave livre.
-    const chave = screen.getByLabelText("Deal field key");
-    expect(chave).toHaveValue("produto");
-    fireEvent.change(chave, { target: { value: "produto_nome" } });
+  // `producto` is not a declared pipeline field: the UI shows the raw key.
+    const key = screen.getByLabelText("Deal field key");
+    expect(key).toHaveValue("produto");
+    fireEvent.change(key, { target: { value: "produto_nome" } });
 
     expect(onChange).toHaveBeenLastCalledWith({
       mode: "template",
-      template_id: COM_VARIAVEIS,
+      template_id: WITH_VARIABLES,
       template_values: {
         "1": { kind: "contact_first_name" },
         "2": { kind: "lead_custom", key: "produto_nome" },
@@ -113,25 +113,25 @@ describe("passo de modelo com variáveis", () => {
     });
   });
 
-  it("modelo sem variável não mostra o mapa", () => {
-    montar({ mode: "template", template_id: SEM_VARIAVEIS });
+  it("a template without variables does not show the map", () => {
+    renderForm({ mode: "template", template_id: WITHOUT_VARIABLES });
     expect(screen.queryByText("Where each variable comes from")).toBeNull();
   });
 
-  it("⭐ o seletor oferece campo do negócio, nunca campo do contato", async () => {
-    montar({
+  it("⭐ the selector offers deal fields only, never contact fields", async () => {
+    renderForm({
       mode: "template",
-      template_id: COM_VARIAVEIS,
+      template_id: WITH_VARIABLES,
       template_values: { "1": { kind: "contact_first_name" } },
     });
 
     fireEvent.click(screen.getByRole("combobox", { name: /\{\{2\}\}/ }));
-    const lista = await screen.findByRole("listbox");
-    const opcoes = within(lista)
+    const list = await screen.findByRole("listbox");
+    const options = within(list)
       .getAllByRole("option")
       .map((o) => o.textContent ?? "");
 
-    expect(opcoes).toContain("Modelo (modelo_cafeteira)");
-    expect(opcoes.some((o) => o.includes("cidade"))).toBe(false);
+    expect(options).toContain("Modelo (modelo_cafeteira)");
+    expect(options.some((o) => o.includes("cidade"))).toBe(false);
   });
 });

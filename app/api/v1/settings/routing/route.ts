@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET /api/v1/settings/routing — lê a config de ATENDIMENTO (manager+): */
+/** GET /api/v1/settings/routing — reads the SERVICE configuration (manager+): */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

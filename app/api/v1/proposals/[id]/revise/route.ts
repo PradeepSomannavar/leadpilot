@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/proposals/[id]/revise — D4. Cria a v2 em RASCUNHO a partir de
- * uma proposta ENVIADA:
+ * POST /api/v1/proposals/[id]/revise — D4. Creates v2 as a DRAFT from a SENT
+ * proposal:
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -29,42 +29,42 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
   const parsedBody = bodySchema.safeParse(await req.json().catch(() => ({})));
   const motivo = parsedBody.success ? (parsedBody.data.motivo ?? null) : null;
   const admin = createAdminClient();
 
-  const { data: proposta } = await admin
+  const { data: proposal } = await admin
     .from("crm_proposals")
     .select("*")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   let decisao;
   try {
-    decisao = decidirRevisao(proposta as never);
+    decisao = decidirRevisao(proposal as never);
   } catch {
     return fail("proposal_context_stale", t("This proposal can't be revised in this state."), 409, { requestId });
   }
 
-  const { data: itensDaV1 } = await admin
+  const { data: v1Items } = await admin
     .from("crm_proposal_items")
     .select("*")
     .eq("organization_id", authz.org.orgId)
     .eq("proposal_id", id)
     .order("position");
 
-  // Achado Importante da revisão C4: copiar `preco_unitario_cents` da v1 sem
-  // passar pelo resolvedor único (C3, D5) reintroduzia a mesma classe de bug …
+  // Important C4 review finding: copying `preco_unitario_cents` from v1 without
+  // using the single resolver (C3, D5) reintroduced the same class of bug.
   const resolvido = await resolverItensDaProposta(
     admin,
     authz.org.orgId,
-    (itensDaV1 ?? []).map((it) => ({
+    (v1Items ?? []).map((it) => ({
       product_id: it.product_id,
       descricao: it.descricao,
       quantidade: it.quantidade,
@@ -72,55 +72,55 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       desconto_cents: it.desconto_cents,
       position: it.position,
     })),
-    // D11 — a v2 herda a moeda da v1 (já gravada no INSERT abaixo); item
-    // cujo produto mudou de moeda no catálogo desde a v1 é recusado aqui.
-    proposta.moeda,
+    // D11 — v2 inherits v1's currency (saved in the INSERT below); reject an
+    // item if its catalog product has changed currency since v1.
+    proposal.moeda,
   );
   if (!resolvido.ok) {
     return fail("validation_failed", t(resolvido.motivo), 422, { requestId });
   }
 
-  // §5.3 — a v2 conta como "o" rascunho aberto do negócio. Se por algum
-  // motivo já houver outro rascunho aberto (de uma cadeia diferente), o …
-  const { data: nova, error: novaErr } = await admin
+  // §5.3 — v2 counts as the deal's open draft. If another open draft already
+  // exists for any reason (from a different version chain), reject it.
+  const { data: newProposal, error: newProposalError } = await admin
     .from("crm_proposals")
     .insert({
       organization_id: authz.org.orgId,
-      lead_id: proposta.lead_id,
-      contact_id: proposta.contact_id,
-      conversation_id: proposta.conversation_id,
-      titulo: proposta.titulo,
-      condicoes: proposta.condicoes,
-      valid_until: proposta.valid_until,
+      lead_id: proposal.lead_id,
+      contact_id: proposal.contact_id,
+      conversation_id: proposal.conversation_id,
+      titulo: proposal.titulo,
+      condicoes: proposal.condicoes,
+      valid_until: proposal.valid_until,
       total_cents: resolvido.totalCents,
       pricing_status: resolvido.pricingStatus,
-      moeda: proposta.moeda,
+      moeda: proposal.moeda,
       status: "rascunho",
       numero: decisao.herdaNumero,
       ano: decisao.herdaAno,
       versao: decisao.novaVersao,
       substitui_id: decisao.substituiId,
-      template_slug: proposta.template_slug,
-      template_version: proposta.template_version,
-      template_snapshot: proposta.template_snapshot,
-      briefing_json: proposta.briefing_json,
-      secoes_editadas: proposta.secoes_editadas,
+      template_slug: proposal.template_slug,
+      template_version: proposal.template_version,
+      template_snapshot: proposal.template_snapshot,
+      briefing_json: proposal.briefing_json,
+      secoes_editadas: proposal.secoes_editadas,
       version_reason: motivo,
     })
     .select("id")
     .single();
-  if (novaErr) {
-    if ((novaErr as { code?: string }).code === "23505") {
+  if (newProposalError) {
+    if ((newProposalError as { code?: string }).code === "23505") {
       return fail("validation_failed", t("This deal already has an open proposal draft."), 409, { requestId });
     }
     return fail("internal_error", t("Failed to create the revision."), 500, { requestId });
   }
-  if (!nova) return fail("internal_error", t("Failed to create the revision."), 500, { requestId });
+  if (!newProposal) return fail("internal_error", t("Failed to create the revision."), 500, { requestId });
 
   if (resolvido.itens.length > 0) {
-    const { error: itensErr } = await admin.from("crm_proposal_items").insert(
+    const { error: itemsError } = await admin.from("crm_proposal_items").insert(
       resolvido.itens.map((it) => ({
-        proposal_id: nova.id,
+        proposal_id: newProposal.id,
         organization_id: authz.org.orgId,
         product_id: it.product_id,
         descricao: it.descricao,
@@ -130,10 +130,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         position: it.position,
       })),
     );
-    if (itensErr) {
-      // A v2 nasceu mas sem itens — descarta-a; a v1 continua `enviada` (D3,
-      // mesmo raciocínio de "não substitui uma cadeia por uma v2 vazia").
-      await admin.from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", nova.id);
+    if (itemsError) {
+      // v2 was created without its items, so discard it; v1 remains `enviada`
+      // (D3: do not replace a version chain with an empty v2).
+      await admin.from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", newProposal.id);
       return fail("internal_error", t("Failed to copy the revision's items."), 500, { requestId });
     }
   }
@@ -143,10 +143,10 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "crm_proposals",
-    resourceId: nova.id,
+    resourceId: newProposal.id,
     requestId,
     metadata: { substitui_id: decisao.substituiId },
   });
 
-  return ok({ id: nova.id }, { requestId, status: 201 });
+  return ok({ id: newProposal.id }, { requestId, status: 201 });
 }

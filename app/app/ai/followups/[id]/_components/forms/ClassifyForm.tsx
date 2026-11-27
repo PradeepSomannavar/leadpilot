@@ -23,7 +23,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
-/** ⚠️ AS CLASSES AQUI USAM A SEMÂNTICA v1 DE PROPÓSITO — não é esquecimento. */
+/** ⚠️ These classes INTENTIONALLY use v1 semantics — this is not an oversight. */
 export function ClassifyForm({
   config,
   onChange,
@@ -101,9 +101,9 @@ export function ClassifyForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(ALVOS_DA_CLASSIFICACAO).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {opcoes(ALVOS_DA_CLASSIFICACAO).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>

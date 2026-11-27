@@ -1,5 +1,5 @@
 "use server";
-/** Server actions para o editor de agent (Spec 12 §3 / S-13.11). */
+/** Server actions for the agent editor (Spec 12 §3 / S-13.11). */
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -48,8 +48,8 @@ async function ensureAdmin() {
 
 // saveAgentDraftAction
 
-/** Grava as colunas de cadastro em `ai_agents` — e só quando alguma mudou. */
-async function gravarCadastroDoAgente(
+/** Writes the registry columns into `ai_agents` — and only when one of them changed. */
+async function saveAgentRegistry(
   admin: ReturnType<typeof createAdminClient>,
   args: {
     agentId: string;
@@ -61,15 +61,15 @@ async function gravarCadastroDoAgente(
   },
 ): Promise<{ erro: string; doBanco: unknown } | { mudou: string[] }> {
   const patch: Record<string, unknown> = {};
-  for (const campo of ["name", "description", "priority"] as const) {
-    const novo = args.pedido[campo];
-    if (novo === undefined) continue;
-    if ((args.atual[campo] ?? null) === (novo ?? null)) continue;
-    patch[campo] = novo ?? null;
+  for (const field of ["name", "description", "priority"] as const) {
+    const newValue = args.pedido[field];
+    if (newValue === undefined) continue;
+    if ((args.atual[field] ?? null) === (newValue ?? null)) continue;
+    patch[field] = newValue ?? null;
   }
   if (Object.keys(patch).length === 0) return { mudou: [] };
 
-  // Service role bypassa RLS: o filtro de organização é manual e obrigatório.
+    // Service role bypasses RLS: filtering by organization is manual and mandatory.
   const { error } = await admin
     .from("ai_agents")
     .update({ ...patch, updated_at: new Date().toISOString() })
@@ -92,11 +92,11 @@ async function gravarCadastroDoAgente(
 export async function saveAgentDraftAction(
   agentId: string,
   payload: unknown,
-  /**
-   * Nome, descrição e ordem de preferência — as três colunas que moram em
-   * `ai_agents` e que `ai_agent_versions` NÃO tem.
+    /**
+   * Name, description and preference order — the three columns that live in
+   * `ai_agents` and that `ai_agent_versions` does NOT have.
    */
-  cadastro?: unknown,
+  registry?: unknown,
 ): Promise<ActionResult<{ version_id: string; version_number: number }>> {
   if (!UUID_RX.test(agentId)) return { ok: false, error: "invalid_request" };
   const guard = await ensureAdmin();
@@ -111,19 +111,20 @@ export async function saveAgentDraftAction(
       details: parsed.error.flatten(),
     };
   }
-  // Validado ANTES de qualquer escrita, junto do resto. Se o cadastro fosse
-  // conferido depois, uma ordem inválida devolveria erro com a versão já …
-  const cadastroParsed =
-    cadastro === undefined ? null : agentMcpPatchSchema.safeParse(cadastro);
-  if (cadastroParsed && !cadastroParsed.success) {
-    return { ok: false, error: "validation_failed", details: cadastroParsed.error.flatten() };
+    // Validated BEFORE any write, together with the rest. If the registry were
+  // checked afterwards, an invalid order would return an error with the version already …
+    // checked afterwards, an invalid order would return an error with the version already …
+  const parsedRegistry =
+    registry === undefined ? null : agentMcpPatchSchema.safeParse(registry);
+  if (parsedRegistry && !parsedRegistry.success) {
+    return { ok: false, error: "validation_failed", details: parsedRegistry.error.flatten() };
   }
 
   const v = parsed.data;
   const requestId = randomUUID();
   const admin = createAdminClient();
 
-  // Sanity: o agent existe e é da org? não está arquivado?
+    // Sanity: does the agent exist and belong to the org? Is it not archived?
   const { data: agent } = await admin
     .from("ai_agents")
     .select("id, kind, archived_at, name, description, priority, published_version_id")
@@ -133,8 +134,9 @@ export async function saveAgentDraftAction(
   if (!agent) return { ok: false, error: "not_found" };
   if (agent.archived_at) return { ok: false, error: "agent_archived" };
 
-  // O escopo aponta para coisas que EXISTEM nesta organização. Marcar um
-  // material apagado (ou de outra organização) produz uma configuração
+    // The scope points at things that EXIST in this organization. Marking a
+  // deleted material (or one from another organization) produces a configuration
+    // deleted material (or one from another organization) produces a configuration
   const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, {
     provider: v.provider,
     pipeline_ids: v.pipeline_ids,
@@ -147,9 +149,10 @@ export async function saveAgentDraftAction(
     return { ok: false, error: codigoDoEscopo(escopo), message: mensagemDoEscopo(escopo) };
   }
 
-  // Em QUAL rascunho esta escrita cai — pela MESMA régua que a tela usa para
-  // decidir qual versão abrir (`escolherVersoesDaTela`, chamada em `page.tsx`). …
-  const { data: versoes } = await admin
+    // WHICH draft this write lands in — by the SAME rule the screen uses to
+  // decide which version to open (`escolherVersoesDaTela`, called in `page.tsx`). …
+    // decide which version to open (`escolherVersoesDaTela`, called in `page.tsx`). …
+  const { data: versions } = await admin
     .from("ai_agent_versions")
     .select("id, version_number, status")
     .eq("organization_id", activeOrg.orgId)
@@ -157,14 +160,15 @@ export async function saveAgentDraftAction(
     .order("version_number", { ascending: false });
 
   const { draft: existingDraft } = escolherVersoesDaTela(
-    versoes ?? [],
-    // MEDIDA, não palpite. O ponteiro é o que o motor executa (`agent-config.ts`
+    versions ?? [],
+        // MEASURED, not guessed. The pointer is what the engine executes (`agent-config.ts`
+    // does `join … on v.id = a.published_version_id`);
     // faz `join … on v.id = a.published_version_id`);
     agent.published_version_id ?? null,
   );
 
   if (existingDraft) {
-    // PATCH na draft existente — não infla a sequência de versions.
+        // PATCH on the existing draft — does not inflate the version sequence.
     const patchValidated = versionPatchSchema.safeParse(payload);
     if (!patchValidated.success) {
       return { ok: false, error: "validation_failed", details: patchValidated.error.flatten() };
@@ -192,20 +196,21 @@ export async function saveAgentDraftAction(
       metadata: { agent_id: agentId, fields: Object.keys(update) },
     });
 
-    if (cadastroParsed?.success) {
-      const r = await gravarCadastroDoAgente(admin, {
+    if (parsedRegistry?.success) {
+      const r = await saveAgentRegistry(admin, {
         agentId,
         orgId: activeOrg.orgId,
         actorUserId: authUser.id,
         requestId,
         atual: agent,
-        pedido: cadastroParsed.data,
+        pedido: parsedRegistry.data,
       });
-      // As duas escritas não são atômicas. O desfecho tem de dizer o que
-      // gravou: um toast verde genérico aqui reproduz o defeito com outra cara.
+            // The two writes are not atomic. The outcome has to say what it
+      // wrote: a generic green toast here reproduces the defect with another face.
+            // wrote: a generic green toast here reproduces the defect with another face.
       if ("erro" in r) {
         if (ehNomeDeAgenteRepetido(r.doBanco)) {
-          // O rascunho FOI salvo — o que não entrou foi o nome do cadastro.
+                    // The draft WAS saved — what did not go in was the registry name.
           return {
             ok: false,
             error: CODIGO_NOME_DE_AGENTE_EM_USO,
@@ -231,7 +236,7 @@ export async function saveAgentDraftAction(
     };
   }
 
-  // Cria draft v(max+1) com retry em 23505.
+    // Creates draft v(max+1) with retry on 23505.
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data: maxRow } = await admin
       .from("ai_agent_versions")
@@ -296,18 +301,18 @@ export async function saveAgentDraftAction(
         requestId,
         metadata: { agent_id: agentId, version_number: created.version_number },
       });
-      if (cadastroParsed?.success) {
-        const r = await gravarCadastroDoAgente(admin, {
+      if (parsedRegistry?.success) {
+        const r = await saveAgentRegistry(admin, {
           agentId,
           orgId: activeOrg.orgId,
           actorUserId: authUser.id,
           requestId,
           atual: agent,
-          pedido: cadastroParsed.data,
+          pedido: parsedRegistry.data,
         });
         if ("erro" in r) {
           if (ehNomeDeAgenteRepetido(r.doBanco)) {
-            // Mesmo desfecho do ramo de cima: rascunho salvo, nome não.
+                        // Same outcome as the branch above: draft saved, name did not.
             return {
               ok: false,
               error: CODIGO_NOME_DE_AGENTE_EM_USO,
@@ -349,7 +354,7 @@ export async function publishAgentAction(
   const requestId = randomUUID();
   const admin = createAdminClient();
 
-  // Tool ids check (espelha publish/route.ts).
+    // Tool ids check (mirrors publish/route.ts).
   const valid = new Set<string>(VALID_TOOL_IDS as readonly string[]);
   const { data: targetV } = await admin
     .from("ai_agent_versions")
@@ -385,8 +390,9 @@ export async function publishAgentAction(
     .insert({
       organization_id: activeOrg.orgId,
       event_type: "ai_agent.published",
-      // `entity_kind` é NOT NULL sem default (`baseline.sql`): sem esta linha o
-      // insert viola a constraint e o evento de publicação NUNCA é gravado.
+            // `entity_kind` is NOT NULL without a default (`baseline.sql`): without this line the
+      // insert violates the constraint and the publication event is NEVER written.
+            // insert violates the constraint and the publication event is NEVER written.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,
@@ -457,7 +463,7 @@ export async function revertToVersionAction(
     .maybeSingle();
   if (!source) return { ok: false, error: "version_not_found" };
 
-  // Espelha tool_id check do publish.
+    // Mirrors the publish tool_id check.
   const tools = ((source as { tool_ids: string[] | null }).tool_ids ?? []) as string[];
   const valid = new Set<string>(VALID_TOOL_IDS as readonly string[]);
   const invalid = tools.filter((t) => !toolIdAceito(t, valid));
@@ -465,8 +471,9 @@ export async function revertToVersionAction(
     return { ok: false, error: "tool_id_invalid", details: { invalid } };
   }
 
-  // Voltar a uma versão de quando a assinatura estava ligada regravaria o
-  // provedor que a instalação desligou — a mesma régua do salvar.
+    // Going back to a version from when the subscription was on would rewrite the
+  // provider the installation turned off — the same rule as saving.
+    // provider the installation turned off — the same rule as saving.
   const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, {
     provider: (source as { provider: string }).provider,
   });
@@ -474,7 +481,7 @@ export async function revertToVersionAction(
     return { ok: false, error: codigoDoEscopo(escopo), message: mensagemDoEscopo(escopo) };
   }
 
-  // Cria draft idêntica com retry em 23505 (race no version_number).
+    // Creates an identical draft with retry on 23505 (race on version_number).
   type SourceRow = {
     system_prompt: string;
     provider: string;
@@ -482,8 +489,9 @@ export async function revertToVersionAction(
     credential_id: string;
     tool_ids: string[];
     trigger_config: Record<string, unknown> | null;
-    // Nulo desde a 0239: a versão de origem pode ser um rascunho de quem ainda
-    // não conectou o WhatsApp, e duplicá-la copia o "sem número" adiante.
+        // Null since 0239: the source version may be a draft of someone who has not
+    // connected WhatsApp yet, and duplicating it copies the "no number" forward.
+        // connected WhatsApp yet, and duplicating it copies the "no number" forward.
     channel_session_id: string | null;
     max_steps: number;
     token_budget: number;
@@ -545,30 +553,34 @@ export async function revertToVersionAction(
         history_token_window: src.history_token_window,
         handoff_keywords: src.handoff_keywords,
         handoff_tool_enabled: src.handoff_tool_enabled,
-        // Reverter/duplicar leva a chave junto: voltar para uma versão sem ela
-        // seria publicar uma configuração que nunca existiu (mesma régua de …
+                // Revert/duplicate carries the key along: going back to a version without it
+        // would publish a configuration that never existed (same rule as …
+                // would publish a configuration that never existed (same rule as …
         handoff_legal_enabled: src.handoff_legal_enabled,
-        // A visão de foto vai junto pela mesma régua (9108).
+                // The photo view goes along by the same rule (9108).
         image_vision_enabled: src.image_vision_enabled ?? true,
         proposal_ai_draft_enabled: src.proposal_ai_draft_enabled,
         cases_enabled: src.cases_enabled,
         operator_enabled: src.operator_enabled,
         operator_model: src.operator_model,
         operator_tool_ids: src.operator_tool_ids,
-        // O revert leva o escopo junto: voltar para uma versão e NÃO voltar a
-        // permissão dela seria publicar uma configuração que nunca existiu. …
+                // The revert carries the scope along: going back to a version and NOT restoring
+        // its permission would publish a configuration that never existed. …
+                // its permission would publish a configuration that never existed. …
         pipeline_ids: src.pipeline_ids,
         knowledge_source_ids: src.knowledge_source_ids ?? [],
-        // As skills vão junto pela mesma régua: reverter e o agente voltar a usar
-        // todas (ou outra lista) seria publicar uma configuração que nunca existiu.
+                // The skills go along by the same rule: reverting and having the agent use
+        // all of them again (or another list) would publish a configuration that never existed.
+                // all of them again (or another list) would publish a configuration that never existed.
         skill_names: src.skill_names ?? null,
         split_messages: src.split_messages,
         split_max_chars: src.split_max_chars,
         inbound_debounce_ms: src.inbound_debounce_ms ?? null,
         reply_min_interval_ms: src.reply_min_interval_ms ?? null,
         followup: src.followup,
-        // A voz vai junto pela mesma régua: reverter para uma versão que falava
-        // e ela voltar calada seria publicar uma configuração que nunca existiu.
+                // The voice goes along by the same rule: reverting to a version that spoke
+        // and having it come back silent would publish a configuration that never existed.
+                // and having it come back silent would publish a configuration that never existed.
         voz_enabled: src.voz_enabled,
         voz_quando: src.voz_quando,
         status: "draft",
@@ -597,8 +609,9 @@ export async function revertToVersionAction(
     quemPublicou: { actorUserId: authUser.id, requestId },
   });
   if (!result.ok) {
-    // Rollback: remove draft órfã para não deixar lixo (a draft só existe
-    // como veículo do publish; sem publish, não tem razão de ser).
+        // Rollback: removes the orphan draft so it does not leave litter (the draft only exists
+    // as a vehicle for the publish; without a publish, it has no reason to be).
+        // as a vehicle for the publish; without a publish, it has no reason to be).
     await admin
       .from("ai_agent_versions")
       .delete()
@@ -616,8 +629,9 @@ export async function revertToVersionAction(
     .insert({
       organization_id: activeOrg.orgId,
       event_type: "ai_agent.published",
-      // `entity_kind` é NOT NULL sem default (`baseline.sql`): sem esta linha o
-      // insert viola a constraint e o evento de publicação NUNCA é gravado.
+            // `entity_kind` is NOT NULL without a default (`baseline.sql`): without this line the
+      // insert violates the constraint and the publication event is NEVER written.
+            // insert violates the constraint and the publication event is NEVER written.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,
@@ -657,7 +671,7 @@ export async function revertToVersionAction(
   };
 }
 
-// createMcpAgentAction (página /ai/agents/new)
+// createMcpAgentAction (/ai/agents/new page)
 
 export async function createMcpAgentAction(
   payload: unknown,
@@ -674,13 +688,13 @@ export async function createMcpAgentAction(
   const requestId = randomUUID();
   const admin = createAdminClient();
 
-  // Antes da primeira escrita: recusado aqui, não sobra agente órfão.
+    // Before the first write: refused here, so no orphan agent is left behind.
   const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, parsed.data.version);
   if (!escopo.ok) {
     return { ok: false, error: codigoDoEscopo(escopo), message: mensagemDoEscopo(escopo) };
   }
 
-  // Cria agent kind='mcp_agent' + v1 draft. Compensa rollback se versão falhar.
+    // Creates agent kind='mcp_agent' + v1 draft. Compensates with a rollback if the version fails.
   const { data: agentRow, error: agentErr } = await admin
     .from("ai_agents")
     .insert({
@@ -699,7 +713,8 @@ export async function createMcpAgentAction(
     .single();
 
   if (agentErr || !agentRow) {
-    // Nome repetido na organização (#3952): o índice `ai_agents_name_unique` é
+        // Name repeated in the organization (#3952): the `ai_agents_name_unique` index is
+    // `(organization_id, name)`.
     // `(organization_id, name)`.
     if (ehNomeDeAgenteRepetido(agentErr)) {
       return { ok: false, error: CODIGO_NOME_DE_AGENTE_EM_USO };
@@ -737,8 +752,9 @@ export async function createMcpAgentAction(
     followup: v.followup,
     voz_enabled: v.voz_enabled,
     voz_quando: v.voz_quando,
-    // O corpo ACEITAVA estes cinco e o INSERT os descartava: criar o assistente
-    // pela tela com papel Operador, escopo de funil ou material marcado produzia …
+        // The body ACCEPTED these five and the INSERT dropped them: creating the assistant
+    // through the screen with the Operator role, pipeline scope or a marked material produced …
+        // through the screen with the Operator role, pipeline scope or a marked material produced …
     operator_enabled: v.operator_enabled,
     operator_model: v.operator_model,
     operator_tool_ids: v.operator_tool_ids,
@@ -750,7 +766,7 @@ export async function createMcpAgentAction(
   });
 
   if (versionErr) {
-    // Compensação — archiva o agent recém criado para evitar lixo.
+        // Compensation — archives the freshly created agent to avoid litter.
     await admin
       .from("ai_agents")
       .update({ archived_at: new Date().toISOString() })

@@ -105,7 +105,7 @@ describe("os elos que somem sem barulho", () => {
     // A definição nasce em revisão e não aparece na lista de envio. Se a tela
     // não a mostrasse pendente, ele concluiria que não salvou.
     const fonte = readFileSync("app/api/v1/channels/partner/templates/route.ts", "utf8");
-    const iCriar = fonte.indexOf('corpo.acao === "criar"');
+    const iCriar = fonte.search(/(?:corpo|body)\.acao === "criar"/);
     const iSync = fonte.indexOf("adapter.templates.list");
     expect(iCriar).toBeGreaterThan(-1);
     expect(iSync).toBeGreaterThan(iCriar);

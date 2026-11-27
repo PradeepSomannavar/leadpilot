@@ -17,11 +17,11 @@ vi.mock("@/lib/api/client", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-/** As etapas/funis vêm do hook: o que se mede é a tela, não o fetch. */
-let etapasDoGatilho: EtapaDeGatilho[] = [];
+/** Stages/pipelines come from the hook: this measures the UI, not the fetch. */
+let triggerStages: EtapaDeGatilho[] = [];
 vi.mock("@/hooks/followup/useEtapasDeGatilho", async (importOriginal) => {
   const real = await importOriginal<typeof ModuloDeEtapas>();
-  return { ...real, useEtapasDeGatilho: () => ({ etapas: etapasDoGatilho, carregando: false, falhou: false }) };
+  return { ...real, useEtapasDeGatilho: () => ({ etapas: triggerStages, carregando: false, falhou: false }) };
 });
 
 import { TriggerConfigControl } from "./TriggerConfigControl";
@@ -33,36 +33,36 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-/** `delay: null` — sem isso o Radix Select estoura o teto do vitest sob carga. */
-const usuario = () => userEvent.setup({ delay: null });
+/** `delay: null` — otherwise Radix Select can exceed Vitest's timeout under load. */
+const makeUser = () => userEvent.setup({ delay: null });
 
-const FLUXO = "66666666-6666-4666-8666-666666666666";
-const ETAPA_DE_VENDAS = "aaaaaaaa-1111-4111-8111-111111111111";
-const FUNIL_DE_VENDAS = "b1000000-0000-4000-8000-000000000001";
-const FUNIL_DE_SUPORTE = "b1000000-0000-4000-8000-000000000002";
+const FLOW = "66666666-6666-4666-8666-666666666666";
+const SALES_STAGE = "aaaaaaaa-1111-4111-8111-111111111111";
+const SALES_PIPELINE = "b1000000-0000-4000-8000-000000000001";
+const SUPPORT_PIPELINE = "b1000000-0000-4000-8000-000000000002";
 
-const ETAPAS: EtapaDeGatilho[] = [
-  { stageId: ETAPA_DE_VENDAS, stageName: "New", pipelineId: FUNIL_DE_VENDAS, pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
-  { stageId: "cccccccc-3333-4333-8333-333333333333", stageName: "New", pipelineId: FUNIL_DE_SUPORTE, pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
+const STAGES: EtapaDeGatilho[] = [
+  { stageId: SALES_STAGE, stageName: "New", pipelineId: SALES_PIPELINE, pipelineName: "Sales", isPerda: false, settingsDoFunil: null },
+  { stageId: "cccccccc-3333-4333-8333-333333333333", stageName: "New", pipelineId: SUPPORT_PIPELINE, pipelineName: "Suporte", isPerda: false, settingsDoFunil: null },
 ];
 
-/** O gatilho como ele está hoje em produção: sem filtro nenhum. */
-const GATILHO_DE_CARD = { kind: "lead_created" };
+/** The trigger as it exists in production today: with no filter. */
+const CARD_TRIGGER = { kind: "lead_created" };
 
-function montar(triggerConfig: Record<string, unknown>) {
+function renderForm(triggerConfig: Record<string, unknown>) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } })}>
-      <TriggerConfigControl flowId={FLUXO} triggerConfig={triggerConfig} />
+      <TriggerConfigControl flowId={FLOW} triggerConfig={triggerConfig} />
     </QueryClientProvider>,
   );
 }
 
-async function abrirPainel(user: ReturnType<typeof userEvent.setup>) {
+async function openPanel(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByTestId("trigger-config-button"));
   return screen.getByTestId("trigger-config-panel");
 }
 
-function corpoDoPatch(): Record<string, unknown> {
+function patchBody(): Record<string, unknown> {
   expect(patchMock).toHaveBeenCalledTimes(1);
   const [, body] = patchMock.mock.calls[0]!;
   return (body as { trigger_config: Record<string, unknown> }).trigger_config;
@@ -70,25 +70,25 @@ function corpoDoPatch(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  etapasDoGatilho = ETAPAS;
+  triggerStages = STAGES;
   getMock.mockResolvedValue({ data: [] });
-  patchMock.mockResolvedValue({ data: { id: FLUXO } });
+  patchMock.mockResolvedValue({ data: { id: FLOW } });
 });
 
-describe("o filtro do gatilho «Lead criado» (#4587)", () => {
-  it("oferece funil e etiqueta no gatilho de card, com o padrão «qualquer»", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_CARD);
-    await abrirPainel(user);
+describe("the 'Lead created' trigger filter (#4587)", () => {
+  it("offers pipeline and tag on the card trigger, defaulting to 'any'", async () => {
+    const user = makeUser();
+    renderForm(CARD_TRIGGER);
+    await openPanel(user);
 
     expect(screen.getByTestId("trigger-lead-pipeline")).toHaveTextContent("Any pipeline");
     expect(screen.getByTestId("trigger-lead-tag")).toHaveValue("");
   });
 
-  it("escolher funil e etiqueta grava os dois no trigger_config", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_CARD);
-    await abrirPainel(user);
+  it("saves both pipeline and tag in trigger_config", async () => {
+    const user = makeUser();
+    renderForm(CARD_TRIGGER);
+    await openPanel(user);
 
     await user.click(screen.getByTestId("trigger-lead-pipeline"));
     await user.click(await screen.findByRole("option", { name: "Sales" }));
@@ -96,45 +96,45 @@ describe("o filtro do gatilho «Lead criado» (#4587)", () => {
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
-    expect(corpoDoPatch()).toMatchObject({
+    expect(patchBody()).toMatchObject({
       kind: "lead_created",
-      params: { pipeline_id: FUNIL_DE_VENDAS, tag: "vip" },
+      params: { pipeline_id: SALES_PIPELINE, tag: "vip" },
     });
   });
 
-  it("salvar SEM filtro não grava `params` — o fluxo de hoje não muda", async () => {
-    const user = usuario();
-    montar(GATILHO_DE_CARD);
-    await abrirPainel(user);
+  it("saving WITHOUT a filter does not persist `params` — existing flows are unchanged", async () => {
+    const user = makeUser();
+    renderForm(CARD_TRIGGER);
+    await openPanel(user);
 
-    // Mexe no interruptor que já existia, só para o «Salvar» habilitar.
+// Change the existing switch only to enable Save.
     await user.click(screen.getByLabelText("Cancel if the lead replies"));
     await user.click(screen.getByTestId("trigger-config-save"));
 
     await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
-    const trigger = corpoDoPatch();
+    const trigger = patchBody();
     expect(trigger.kind).toBe("lead_created");
     expect(trigger).not.toHaveProperty("params");
   });
 
-  it("reabrir um fluxo com filtro mostra o que está escolhido, sem uuid na tela", async () => {
-    const user = usuario();
-    montar({ kind: "lead_created", params: { pipeline_id: FUNIL_DE_VENDAS, tag: "vip" } });
+  it("reopening a filtered flow shows the selection without exposing a UUID", async () => {
+    const user = makeUser();
+    renderForm({ kind: "lead_created", params: { pipeline_id: SALES_PIPELINE, tag: "vip" } });
 
-    const botao = screen.getByTestId("trigger-config-button");
-    expect(botao).toHaveTextContent("Sales");
-    expect(botao).toHaveTextContent("vip");
-    expect(botao.textContent).not.toContain(FUNIL_DE_VENDAS);
+    const button = screen.getByTestId("trigger-config-button");
+    expect(button).toHaveTextContent("Sales");
+    expect(button).toHaveTextContent("vip");
+    expect(button.textContent).not.toContain(SALES_PIPELINE);
 
-    await abrirPainel(user);
+    await openPanel(user);
     expect(screen.getByTestId("trigger-lead-pipeline")).toHaveTextContent("Sales");
     expect(screen.getByTestId("trigger-lead-tag")).toHaveValue("vip");
   });
 
-  it("o controle não invade o gatilho de silêncio, que não tem card", async () => {
-    const user = usuario();
-    montar({ kind: "silence", params: { threshold_minutes: 180 } });
-    await abrirPainel(user);
+  it("does not appear on the silence trigger, which has no card", async () => {
+    const user = makeUser();
+    renderForm({ kind: "silence", params: { threshold_minutes: 180 } });
+    await openPanel(user);
 
     expect(screen.queryByTestId("trigger-lead-pipeline")).toBeNull();
     expect(screen.queryByTestId("trigger-lead-tag")).toBeNull();

@@ -19,18 +19,18 @@ import { POST } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function adminCom(o: {
+function adminWith(o: {
   membros: Array<{ user_id: string; provisional_until_handover: boolean }>;
   limite: number | null;
   erroDoLimite?: boolean;
 }) {
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
     is: async () => ({ data: o.membros, error: null }),
   };
   return {
-    from: () => cadeia,
+    from: () => chain,
     rpc: vi.fn(async () =>
       o.erroDoLimite
         ? { data: null, error: { code: "42883", message: "function does not exist" } }
@@ -42,13 +42,13 @@ function adminCom(o: {
   };
 }
 
-const pedido = () =>
+const request = () =>
   new NextRequest("http://localhost/api/v1/team/invite", {
     method: "POST",
     body: JSON.stringify({ invitations: [{ email: "nova@x.test", role: "agent" }] }),
   });
 
-const DOIS_ATIVOS = [
+const TWO_ACTIVE = [
   { user_id: "u1", provisional_until_handover: false },
   { user_id: "u2", provisional_until_handover: false },
 ];
@@ -69,8 +69,8 @@ beforeEach(() => {
 
 describe("convite e o limite de pessoas do plano", () => {
   it("⭐ plano cheio: 409 plan_limit_reached com o número, e nenhum convite sai", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: 2 });
-    const res = await POST(pedido());
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: 2 });
+    const res = await POST(request());
     const body = await res.json();
     expect(res.status).toBe(409);
     expect(body.error.code).toBe("plan_limit_reached");
@@ -80,27 +80,27 @@ describe("convite e o limite de pessoas do plano", () => {
   });
 
   it("com vaga, o convite sai (controle positivo)", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: 3 });
-    expect((await POST(pedido())).status).toBe(201);
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: 3 });
+    expect((await POST(request())).status).toBe(201);
     expect(h.emitir).toHaveBeenCalledTimes(1);
   });
 
   it("sem limite (cobrança desligada ou org isenta), o convite sai", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: null });
-    expect((await POST(pedido())).status).toBe(201);
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: null });
+    expect((await POST(request())).status).toBe(201);
   });
 
   it("o membro provisório do handover não ocupa vaga — a contagem é a do gatilho", async () => {
-    h.admin = adminCom({
-      membros: [DOIS_ATIVOS[0]!, { user_id: "prov", provisional_until_handover: true }],
+    h.admin = adminWith({
+      membros: [TWO_ACTIVE[0]!, { user_id: "prov", provisional_until_handover: true }],
       limite: 2,
     });
-    expect((await POST(pedido())).status).toBe(201);
+    expect((await POST(request())).status).toBe(201);
   });
 
   it("ler o limite falhou: o convite SEGUE e a causa vai ao log (a trava continua no aceite)", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: null, erroDoLimite: true });
-    expect((await POST(pedido())).status).toBe(201);
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: null, erroDoLimite: true });
+    expect((await POST(request())).status).toBe(201);
     expect(h.warn).toHaveBeenCalledWith(
       expect.stringContaining("limite do plano"),
       expect.objectContaining({ causa: expect.stringContaining("42883") }),

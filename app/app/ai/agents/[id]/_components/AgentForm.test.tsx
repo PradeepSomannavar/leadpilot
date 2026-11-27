@@ -4,27 +4,27 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 const ORG = "33333333-3333-4333-8333-333333333333";
-const AGENTE = "44444444-4444-4444-8444-444444444444";
+const AGENT = "44444444-4444-4444-8444-444444444444";
 
-const acoes = vi.hoisted(() => ({ salvar: vi.fn(), publicar: vi.fn(), criar: vi.fn() }));
+const actions = vi.hoisted(() => ({ salvar: vi.fn(), publicar: vi.fn(), criar: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/app/ai/agents/${AGENTE}`,
+  usePathname: () => `/app/ai/agents/${AGENT}`,
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }));
 vi.mock("@/app/app/ai/agents/[id]/_actions", () => ({
-  saveAgentDraftAction: acoes.salvar,
-  publishAgentAction: acoes.publicar,
-  createMcpAgentAction: acoes.criar,
+  saveAgentDraftAction: actions.salvar,
+  publishAgentAction: actions.publicar,
+  createMcpAgentAction: actions.criar,
 }));
 
 import { AgentForm } from "@/app/app/ai/agents/[id]/_components/AgentForm";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
-const AGENTE_ROW = {
-  id: AGENTE,
+const AGENT_ROW = {
+  id: AGENT,
   organization_id: ORG,
   name: "Sofia",
   description: "assistente do consultório",
@@ -43,11 +43,11 @@ const AGENTE_ROW = {
   updated_at: "2026-01-01T00:00:00Z",
 };
 
-function versao(followup: Record<string, unknown>) {
+function version(followup: Record<string, unknown>) {
   return {
     id: "v1",
     organization_id: ORG,
-    agent_id: AGENTE,
+    agent_id: AGENT,
     version_number: 1,
     status: "draft",
     system_prompt: "Você é a Sofia, assistente do consultório. Atenda com acolhimento.",
@@ -80,14 +80,14 @@ function versao(followup: Record<string, unknown>) {
   };
 }
 
-function abrirEditor(followup: Record<string, unknown>) {
-  const v = versao(followup);
+function openEditor(followup: Record<string, unknown>) {
+  const v = version(followup);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
       <AgentForm
         mode="edit"
-        agent={AGENTE_ROW as never}
+        agent={AGENT_ROW as never}
         credentials={[] as never}
         provedoresDaInstalacao={["anthropic"]}
         channelSessions={[] as never}
@@ -113,84 +113,84 @@ function sujarOPrompt() {
   );
 }
 
-async function salvarEVerPayload() {
+async function saveAndGetPayload() {
   fireEvent.click(screen.getByRole("button", { name: /Save draft/i }));
-  await waitFor(() => expect(acoes.salvar).toHaveBeenCalled());
-  const enviado = acoes.salvar.mock.calls[0]?.[1] as {
+  await waitFor(() => expect(actions.salvar).toHaveBeenCalled());
+  const submitted = actions.salvar.mock.calls[0]?.[1] as {
     followup?: Record<string, unknown>;
   };
-  return enviado;
+  return submitted;
 }
 
-const FOLLOWUP_LIGADO = { enabled: true, flow_pointer_ids: [] };
+const FOLLOWUP_ENABLED = { enabled: true, flow_pointer_ids: [] };
 
 describe("follow-up do agente — quando o contato tiver horário marcado", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    acoes.salvar.mockResolvedValue({ ok: true, data: { version_id: "v1", version_number: 1 } });
+    actions.salvar.mockResolvedValue({ ok: true, data: { version_id: "v1", version_number: 1 } });
   });
 
   it("oferece as TRÊS opções, e a padrão marcada é adiar", () => {
-    const { botaoAdiar, botaoEnviar, botaoNaoEnviar } = abrirEditor(FOLLOWUP_LIGADO);
+    const { botaoAdiar: delayButton, botaoEnviar: sendButton, botaoNaoEnviar: noSendButton } = openEditor(FOLLOWUP_ENABLED);
 
-    expect(botaoAdiar()).toBeChecked();
-    expect(botaoEnviar()).not.toBeChecked();
-    expect(botaoNaoEnviar()).not.toBeChecked();
-    // O rótulo do grupo é o da issue, não o nome da chave.
+    expect(delayButton()).toBeChecked();
+    expect(sendButton()).not.toBeChecked();
+    expect(noSendButton()).not.toBeChecked();
+      // The group label is the one from the issue, not the key name.
     expect(screen.getByText("When the contact has an appointment booked")).toBeInTheDocument();
   });
 
   it("escolher NÃO ENVIAR grava a chave no followup da versão salva", async () => {
-    const { botaoNaoEnviar } = abrirEditor(FOLLOWUP_LIGADO);
+    const { botaoNaoEnviar: noSendButton } = openEditor(FOLLOWUP_ENABLED);
 
-    fireEvent.click(botaoNaoEnviar());
-    const enviado = await salvarEVerPayload();
+    fireEvent.click(noSendButton());
+    const submitted = await saveAndGetPayload();
 
-    expect(enviado.followup?.quando_ha_compromisso).toBe("nao_enviar");
-    // E o zod da VERSÃO — o mesmo do servidor — não descarta a chave.
-    const parsed = versionCreateSchema.safeParse(enviado);
+    expect(submitted.followup?.quando_ha_compromisso).toBe("nao_enviar");
+      // And the VERSION's Zod schema — the same one used by the server — does not discard the key.
+    const parsed = versionCreateSchema.safeParse(submitted);
     expect(parsed.success, "o servidor recusaria este envio").toBe(true);
     expect(parsed.success && parsed.data.followup.quando_ha_compromisso).toBe("nao_enviar");
   });
 
   it("round-trip: versão salva com `enviar` reabre com `enviar` marcado", async () => {
-    const { botaoEnviar } = abrirEditor({ ...FOLLOWUP_LIGADO, quando_ha_compromisso: "enviar" });
+    const { botaoEnviar: sendButton } = openEditor({ ...FOLLOWUP_ENABLED, quando_ha_compromisso: "enviar" });
 
-    expect(botaoEnviar()).toBeChecked();
+    expect(sendButton()).toBeChecked();
     sujarOPrompt();
-    const enviado = await salvarEVerPayload();
-    expect(enviado.followup?.quando_ha_compromisso).toBe("enviar");
+    const submitted = await saveAndGetPayload();
+    expect(submitted.followup?.quando_ha_compromisso).toBe("enviar");
   });
 
   it("retrocompatibilidade: versão antiga, SEM a chave, reabre em `adiar`", async () => {
-    const { botaoAdiar } = abrirEditor(FOLLOWUP_LIGADO);
+    const { botaoAdiar: delayButton } = openEditor(FOLLOWUP_ENABLED);
 
-    expect(botaoAdiar()).toBeChecked();
+    expect(delayButton()).toBeChecked();
     sujarOPrompt();
-    // Quem nunca mexeu não ganha a chave no jsonb — o payload é o de sempre.
-    const enviado = await salvarEVerPayload();
-    expect(enviado.followup).not.toHaveProperty("quando_ha_compromisso");
+      // If no one changed it, the key is not added to jsonb — the payload stays as before.
+    const submitted = await saveAndGetPayload();
+    expect(submitted.followup).not.toHaveProperty("quando_ha_compromisso");
   });
 
   it("voltar de `enviar` para `adiar` GRAVA `adiar` (o PATCH funde o followup)", async () => {
-    const { botaoAdiar } = abrirEditor({ ...FOLLOWUP_LIGADO, quando_ha_compromisso: "enviar" });
+    const { botaoAdiar: delayButton } = openEditor({ ...FOLLOWUP_ENABLED, quando_ha_compromisso: "enviar" });
 
-    fireEvent.click(botaoAdiar());
-    const enviado = await salvarEVerPayload();
+    fireEvent.click(delayButton());
+    const submitted = await saveAndGetPayload();
 
-    // Omitir o padrão não apagaria a escolha antiga no servidor
-    // (`{...existing, ...patch}`): a pessoa ficaria presa em "enviar".
-    expect(enviado.followup?.quando_ha_compromisso).toBe("adiar");
+      // Omitting the default would not clear the old server-side choice
+      // (`{...existing, ...patch}`): the person would be stuck with "send".
+    expect(submitted.followup?.quando_ha_compromisso).toBe("adiar");
   });
 
   it("com o follow-up DESLIGADO o seletor fica desabilitado", () => {
-    const { botaoAdiar, botaoEnviar, botaoNaoEnviar } = abrirEditor({
+    const { botaoAdiar: delayButton, botaoEnviar: sendButton, botaoNaoEnviar: noSendButton } = openEditor({
       enabled: false,
       flow_pointer_ids: [],
     });
 
-    expect(botaoAdiar()).toBeDisabled();
-    expect(botaoEnviar()).toBeDisabled();
-    expect(botaoNaoEnviar()).toBeDisabled();
+    expect(delayButton()).toBeDisabled();
+    expect(sendButton()).toBeDisabled();
+    expect(noSendButton()).toBeDisabled();
   });
 });

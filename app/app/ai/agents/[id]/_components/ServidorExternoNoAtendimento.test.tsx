@@ -2,25 +2,25 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listar, patch } = vi.hoisted(() => ({
+const { listar: list, patch } = vi.hoisted(() => ({
   listar: vi.fn(),
   patch: vi.fn(),
 }));
 
 vi.mock("@/app/actions/settings/listarFerramentasMcpExternas", () => ({
-  listarFerramentasMcpExternas: listar,
+  listarFerramentasMcpExternas: list,
 }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
-// `t` devolve a chave: o texto lido aqui é o português que a tela mostra.
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+// `t` returns the key: the text read here is the Portuguese shown by the screen.
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { ServidorExternoNoAtendimento } from "@/app/app/ai/agents/[id]/_components/ServidorExternoNoAtendimento";
 import { TETO_TOOLS_POR_AGENTE } from "@/lib/mcp/tools/selecao-por-pacote";
 
-/** As três ferramentas do ERP do relato da #3586, todas declaradas leitura. */
-const FERRAMENTAS = [
+/** The three ERP tools from the #3586 report, all declared read-only. */
+const TOOLS = [
   {
     nome: "buscar_carros",
     descricao: "Consulta o estoque ao vivo.",
@@ -42,18 +42,18 @@ const FERRAMENTAS = [
 ];
 
 function Bancada({
-  inicial = true,
-  idsIniciais = ["crm_search_products"],
+  inicial: initialValue = true,
+  idsIniciais: initialIds = ["crm_search_products"],
 }: {
   inicial?: boolean;
   idsIniciais?: string[];
 }) {
-  const [toolIds, setToolIds] = useState<string[]>(idsIniciais);
+  const [toolIds, setToolIds] = useState<string[]>(initialIds);
   return (
     <>
       <ServidorExternoNoAtendimento
         agentId="66666666-6666-4666-8666-666666666666"
-        inicial={inicial}
+        inicial={initialValue}
         toolIds={toolIds}
         onChangeToolIds={setToolIds}
       />
@@ -62,21 +62,21 @@ function Bancada({
   );
 }
 
-function idsNaTela(): string[] {
+function visibleIds(): string[] {
   return JSON.parse(screen.getByTestId("tool-ids").textContent ?? "[]") as string[];
 }
 
-function marcar(nome: string) {
-  fireEvent.click(screen.getByTestId(`marcar-${nome}`));
+function selectTool(name: string) {
+  fireEvent.click(screen.getByTestId(`marcar-${name}`));
 }
 
 beforeEach(() => {
-  listar.mockResolvedValue({ ok: true, host: "erp.loja", ferramentas: FERRAMENTAS });
+  list.mockResolvedValue({ ok: true, host: "erp.loja", ferramentas: TOOLS });
   patch.mockResolvedValue({ data: {} });
 });
 afterEach(() => {
   cleanup();
-  listar.mockReset();
+  list.mockReset();
   patch.mockReset();
 });
 
@@ -85,11 +85,11 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
-    marcar("buscar_carros");
-    marcar("detalhes_carro");
-    marcar("resumo_estoque");
+    selectTool("buscar_carros");
+    selectTool("detalhes_carro");
+    selectTool("resumo_estoque");
 
-    expect(idsNaTela()).toEqual([
+    expect(visibleIds()).toEqual([
       "crm_search_products",
       "mcp_externo:escrita:buscar_carros",
       "mcp_externo:escrita:detalhes_carro",
@@ -100,23 +100,23 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
   it("a marca nasce ESCRITA: a declaração do servidor não escolhe por ninguém", async () => {
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
-    marcar("buscar_carros");
+    selectTool("buscar_carros");
 
-    expect(idsNaTela()).toContain("mcp_externo:escrita:buscar_carros");
-    expect(idsNaTela()).not.toContain("mcp_externo:leitura:buscar_carros");
+    expect(visibleIds()).toContain("mcp_externo:escrita:buscar_carros");
+    expect(visibleIds()).not.toContain("mcp_externo:leitura:buscar_carros");
   });
 
   it("o administrador escolhe LEITURA na ferramenta declarada, e o id troca de marca", async () => {
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
-    marcar("buscar_carros");
+    selectTool("buscar_carros");
     fireEvent.change(screen.getByTestId("marca-buscar_carros"), { target: { value: "leitura" } });
 
-    expect(idsNaTela()).toEqual(["crm_search_products", "mcp_externo:leitura:buscar_carros"]);
+    expect(visibleIds()).toEqual(["crm_search_products", "mcp_externo:leitura:buscar_carros"]);
   });
 
   it("leitura NÃO é oferecida para ferramenta que o servidor não declarou", async () => {
-    listar.mockResolvedValue({
+    list.mockResolvedValue({
       ok: true,
       host: "erp.loja",
       ferramentas: [
@@ -130,7 +130,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     });
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
-    marcar("faturar_pedido");
+    selectTool("faturar_pedido");
 
     const select = screen.getByTestId("marca-faturar_pedido") as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(["escrita"]);
@@ -149,9 +149,9 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     );
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
-    marcar("detalhes_carro");
+    selectTool("detalhes_carro");
 
-    expect(idsNaTela()).toEqual([
+    expect(visibleIds()).toEqual([
       "crm_search_products",
       "mcp_externo:leitura:buscar_carros",
       "mcp_externo:leitura:resumo_estoque",
@@ -175,14 +175,14 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
 
     fireEvent.click(screen.getByTestId("remover-remotas-orfas"));
 
-    expect(idsNaTela()).toEqual([
+    expect(visibleIds()).toEqual([
       "crm_search_products",
       "mcp_externo:leitura:buscar_carros",
     ]);
   });
 
   it("servidor fora do ar mostra erro e NÃO apaga a escolha salva", async () => {
-    listar.mockResolvedValue({ ok: false, error: "sem_servidor" });
+    list.mockResolvedValue({ ok: false, error: "sem_servidor" });
     render(
       <Bancada
         idsIniciais={["crm_search_products", "mcp_externo:leitura:buscar_carros"]}
@@ -196,9 +196,9 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(screen.getByTestId("erro-preserva-o-salvo").textContent).toContain(
       "Tools already checked in this version stay as they are.",
     );
-    // O essencial: o que estava salvo continua lá. Nada de "lista vazia ⇒
-    // apaga as escolhas".
-    expect(idsNaTela()).toEqual([
+    // The key point: what was saved remains there. No "empty list ⇒
+    // deletes the selections".
+    expect(visibleIds()).toEqual([
       "crm_search_products",
       "mcp_externo:leitura:buscar_carros",
     ]);
@@ -206,14 +206,14 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
   });
 
   it("com o teto de capacidades cheio, marcar mais uma é recusado e tool_ids não muda", async () => {
-    const cheio = Array.from({ length: TETO_TOOLS_POR_AGENTE }, (_, i) => `nativa_${i}`);
-    render(<Bancada idsIniciais={cheio} />);
+    const full = Array.from({ length: TETO_TOOLS_POR_AGENTE }, (_, i) => `nativa_${i}`);
+    render(<Bancada idsIniciais={full} />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
-    marcar("buscar_carros");
+    selectTool("buscar_carros");
 
     expect(screen.getByTestId("recusa-teto").textContent).toContain(String(TETO_TOOLS_POR_AGENTE));
-    expect(idsNaTela()).toEqual(cheio);
+    expect(visibleIds()).toEqual(full);
   });
 
   it("avisa que a marca escrita não roda na conversa com o cliente", async () => {
@@ -226,9 +226,9 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
   it("agente com a opção DESLIGADA não faz rede e não mexe em tool_ids", async () => {
     render(<Bancada inicial={false} idsIniciais={["crm_search_products"]} />);
 
-    expect(listar).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
     expect(screen.queryByTestId("ferramentas-do-servidor")).toBeNull();
-    expect(idsNaTela()).toEqual(["crm_search_products"]);
+    expect(visibleIds()).toEqual(["crm_search_products"]);
   });
 
   it("opção desligada com escolha salva avisa que ela não entra em conversa", async () => {
@@ -246,7 +246,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(screen.getByTestId("remotas-salvas-com-opcao-desligada").textContent).toContain(
       "tools from the external server are still checked in this version.",
     );
-    expect(idsNaTela()).toEqual([
+    expect(visibleIds()).toEqual([
       "crm_search_products",
       "mcp_externo:leitura:buscar_carros",
       "mcp_externo:leitura:detalhes_carro",

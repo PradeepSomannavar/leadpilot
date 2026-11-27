@@ -13,46 +13,46 @@ vi.mock("@/hooks/followup/useModelosAprovadosDoFluxo", () => ({
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 
-const CORPO = "Hi {{primeiro_nome}}, how are you?";
+const BODY = "Hi {{primeiro_nome}}, how are you?";
 
 function renderizar(config: ConfigOf<"action">, onChange = vi.fn()) {
   render(<ActionForm config={config} onChange={onChange} />);
   return onChange;
 }
 
-describe("ActionForm — redações do passo de mensagem (#4429)", () => {
-  it("mostra as redações que o passo já tem, cada uma no seu campo", () => {
-    renderizar({ mode: "text", body: CORPO, variacoes: ["Primeira alternativa", "Segunda alternativa"] });
+describe("ActionForm — message step copy variants (#4429)", () => {
+  it("shows the variants the step already has, each in its own field", () => {
+    renderizar({ mode: "text", body: BODY, variacoes: ["Primeira alternativa", "Segunda alternativa"] });
 
     expect((screen.getByLabelText("Wording 2") as HTMLTextAreaElement).value).toBe("Primeira alternativa");
     expect((screen.getByLabelText("Wording 3") as HTMLTextAreaElement).value).toBe("Segunda alternativa");
   });
 
-  it("passo de texto único continua sem nenhuma caixa de redação", () => {
-    renderizar({ mode: "text", body: CORPO });
+  it("a single-text step keeps no variant boxes", () => {
+    renderizar({ mode: "text", body: BODY });
 
     expect(screen.queryByLabelText("Wording 2")).toBeNull();
-    expect((screen.getByLabelText("Text sent to the contact") as HTMLTextAreaElement).value).toBe(CORPO);
+    expect((screen.getByLabelText("Text sent to the contact") as HTMLTextAreaElement).value).toBe(BODY);
   });
 
-  it("⭐ o botão abre a caixa e o texto digitado vira `variacoes` no config", () => {
-    const onChange = renderizar({ mode: "text", body: CORPO });
+  it("⭐ the button opens the box and the typed text becomes `variacoes` in the config", () => {
+    const onChange = renderizar({ mode: "text", body: BODY });
 
     fireEvent.click(screen.getByRole("button", { name: "Wording" }));
-    const nova = screen.getByLabelText("Wording 2") as HTMLTextAreaElement;
-    expect(nova.value).toBe("");
+    const newItem = screen.getByLabelText("Wording 2") as HTMLTextAreaElement;
+    expect(newItem.value).toBe("");
 
-    fireEvent.change(nova, { target: { value: "  Outra forma de dizer  " } });
+    fireEvent.change(newItem, { target: { value: "  Outra forma de dizer  " } });
 
     expect(onChange).toHaveBeenLastCalledWith({
       mode: "text",
-      body: CORPO,
+      body: BODY,
       variacoes: ["Outra forma de dizer"],
     });
   });
 
-  it("caixa vazia não entra no config — e o texto principal continua gravando", () => {
-    const onChange = renderizar({ mode: "text", body: CORPO });
+  it("an empty box is not added to the config — and the main text still saves", () => {
+    const onChange = renderizar({ mode: "text", body: BODY });
 
     fireEvent.click(screen.getByRole("button", { name: "Wording" }));
     fireEvent.change(screen.getByLabelText("Text sent to the contact"), { target: { value: "Oi, tudo bem?" } });
@@ -60,18 +60,18 @@ describe("ActionForm — redações do passo de mensagem (#4429)", () => {
     expect(onChange).toHaveBeenLastCalledWith({ mode: "text", body: "Oi, tudo bem?" });
   });
 
-  it("remover a redação tira ela do config", () => {
-    const onChange = renderizar({ mode: "text", body: CORPO, variacoes: ["Fica", "Sai"] });
+  it("removing a variant removes it from the config", () => {
+    const onChange = renderizar({ mode: "text", body: BODY, variacoes: ["Fica", "Sai"] });
 
     fireEvent.click(screen.getAllByRole("button", { name: "Remove wording" })[1]!);
 
-    expect(onChange).toHaveBeenLastCalledWith({ mode: "text", body: CORPO, variacoes: ["Fica"] });
+    expect(onChange).toHaveBeenLastCalledWith({ mode: "text", body: BODY, variacoes: ["Fica"] });
   });
 
-  it("no teto de redações o botão desabilita", () => {
+  it("disables the button at the variant limit", () => {
     renderizar({
       mode: "text",
-      body: CORPO,
+      body: BODY,
       variacoes: ["1", "2", "3", "4", "5"],
     });
 

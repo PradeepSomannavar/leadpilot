@@ -1,4 +1,4 @@
-/** GET /api/v1/pipelines/[id]/forecast — previsão ponderada de UM funil (issue #1535). */
+/** GET /api/v1/pipelines/[id]/forecast — weighted forecast for ONE pipeline (issue #1535). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -19,7 +19,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "pipeline_forecast" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   try {
@@ -29,8 +29,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       pipelineId: id,
       requestId,
     });
-    // Mesmo padrão do quadro (`X-Quadro-Truncado`, #4321): o corpo já carrega
-    // `truncado` quando a leitura não provou o fim, e o cabeçalho avisa quem …
+    // Same pattern as the board (`X-Quadro-Truncado`, #4321): the body includes
+    // `truncado` when the read could not prove the end, and the header alerts consumers.
     return ok(previsao, {
       requestId,
       headers: previsao.truncado ? { "X-Previsao-Truncada": "1" } : undefined,

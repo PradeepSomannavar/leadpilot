@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/pipelines/exportar — os FUNIS da organização ativa, com as
- * etapas, como arquivo (issue #1995, fatia 2).
+ * GET /api/v1/pipelines/exportar — exports the active organization's
+ * PIPELINES and stages as a file (issue #1995, part 2).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -28,34 +28,34 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "crm_pipelines",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
-  const { data: funis, error } = await supabase
+  const { data: pipelines, error } = await supabase
     .from("crm_pipelines")
     .select("id, name, description, position")
     .eq("organization_id", authz.org.orgId)
-    // Arquivado é histórico do destino, não configuração.
+    // Archived pipelines are history at the destination, not configuration.
     .eq("is_archived", false)
     .order("position", { ascending: true })
     .order("id", { ascending: true })
-    // Um a mais que o teto: basta para saber que passou, sem ler a tabela toda.
+    // Read one above the limit to detect overflow without scanning the entire table.
     .limit(TETO_DE_ITENS_DO_BLUEPRINT + 1);
 
   if (error) {
     return fail("internal_error", t("Error exporting pipelines."), 500, { requestId });
   }
 
-  const linhas = (funis ?? []) as unknown as FunilExportavel[];
+  const pipelineRows = (pipelines ?? []) as unknown as FunilExportavel[];
 
-  // Arquivo vazio não é blueprint: quem importa não teria o que aplicar, e a
-  // tela mostraria "importei zero" como se tivesse dado certo.
-  if (linhas.length === 0) {
+  // An empty file is not a blueprint: there would be nothing to apply, and the
+  // UI would report "imported zero" as though the operation succeeded.
+  if (pipelineRows.length === 0) {
     return fail("state_conflict", t("There are no pipelines to export."), 409, { requestId });
   }
 
-  // Acima do teto o import recusaria o próprio arquivo — a recusa é aqui.
-  if (linhas.length > TETO_DE_ITENS_DO_BLUEPRINT) {
+  // The importer would reject a file above the limit, so reject it here.
+  if (pipelineRows.length > TETO_DE_ITENS_DO_BLUEPRINT) {
     return fail(
       "state_conflict",
       t(
@@ -66,32 +66,32 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const { data: etapas, error: erroDasEtapas } = await supabase
+  const { data: stages, error: stagesError } = await supabase
     .from("crm_stages")
     .select("pipeline_id, name, color, is_won, is_lost, position")
     .eq("organization_id", authz.org.orgId)
     .eq("is_archived", false)
     .in(
       "pipeline_id",
-      linhas.map((funil) => funil.id),
+      pipelineRows.map((pipeline) => pipeline.id),
     )
-    // A ordem do quadro é a informação que mais se perde numa migração.
+    // Board order is the information most often lost in a migration.
     .order("position", { ascending: true })
     .order("id", { ascending: true });
 
-  if (erroDasEtapas) {
+  if (stagesError) {
     return fail("internal_error", t("Error exporting pipelines."), 500, { requestId });
   }
 
-  const linhasDeEtapa = (etapas ?? []) as unknown as EtapaExportavel[];
-  const totalPorFunil = new Map<string, number>();
-  for (const etapa of linhasDeEtapa) {
-    totalPorFunil.set(etapa.pipeline_id, (totalPorFunil.get(etapa.pipeline_id) ?? 0) + 1);
+  const stageRows = (stages ?? []) as unknown as EtapaExportavel[];
+  const stageCountsByPipeline = new Map<string, number>();
+  for (const stage of stageRows) {
+    stageCountsByPipeline.set(stage.pipeline_id, (stageCountsByPipeline.get(stage.pipeline_id) ?? 0) + 1);
   }
 
-  // Funil sem etapa ATIVA é quadro morto no destino, e o import recusa um
-  // funil sem etapa pelo motivo `itens` — exportar assim seria entregar um …
-  if (linhas.some((funil) => (totalPorFunil.get(funil.id) ?? 0) === 0)) {
+  // A pipeline without ACTIVE stages is unusable at the destination, and the
+  // importer rejects it with reason `itens`, so do not export it.
+  if (pipelineRows.some((pipeline) => (stageCountsByPipeline.get(pipeline.id) ?? 0) === 0)) {
     return fail(
       "state_conflict",
       t(
@@ -102,7 +102,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  if ([...totalPorFunil.values()].some((total) => total > TETO_DE_ITENS_DO_BLUEPRINT)) {
+  if ([...stageCountsByPipeline.values()].some((total) => total > TETO_DE_ITENS_DO_BLUEPRINT)) {
     return fail(
       "state_conflict",
       t(
@@ -113,7 +113,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const blueprint = blueprintDeFunis(linhas, linhasDeEtapa);
+  const blueprint = blueprintDeFunis(pipelineRows, stageRows);
 
   await audit({
     action: "pipeline.exported",
@@ -123,9 +123,9 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resourceId: null,
     requestId,
     metadata: {
-      // QUANTOS funis e etapas — nunca nome de funil nem de etapa.
+      // Count pipelines and stages; never include their names.
       total: blueprint.itens.length,
-      etapas: linhasDeEtapa.length,
+      etapas: stageRows.length,
       versao: blueprint.versao,
       tipo: blueprint.tipo,
     },

@@ -1,8 +1,8 @@
 // @vitest-environment node
 //
-// Multipart real (File/FormData) precisa do realm do Node — jsdom (default do
-// projeto) tem seu próprio File/FormData que corrompe o corpo ao passar pelo
-// parser de multipart do NextRequest (undici). Mesmo achado documentado em
+// Real multipart (File/FormData) requires the Node realm. jsdom (the project
+// default) has its own File/FormData, which corrupts the body in NextRequest's
+// multipart parser (undici). The same finding is documented in
 // app/api/v1/ai/skills/import/route.test.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
@@ -21,41 +21,41 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/** Cada chamada a `.upsert()`/`.insert()` em `catalog_products`, na ordem em que aconteceu. */
+/** Each `.upsert()`/`.insert()` call on `catalog_products`, in call order. */
 let upserts: Array<Array<Record<string, unknown>>> = [];
-/** Só as que foram por `insert` — o grupo do produto novo que traz foto. */
+/** Only calls made with `insert` — the new-product group that includes a photo. */
 let insercoes: Array<Array<Record<string, unknown>>> = [];
-/** Cada `.update()` em `catalog_products` — o passo à parte da descrição — com os filtros. */
+/** Each `.update()` on `catalog_products` — the separate description step — with its filters. */
 let atualizacoes: Array<{ valores: Record<string, unknown>; filtros: Array<[string, unknown]> }> = [];
 
-const idsFixos = new Map<string, string>();
+const fixedIds = new Map<string, string>();
 
 function idDe(codigo: string): string {
-  const existente = idsFixos.get(codigo);
-  if (existente) return existente;
-  const id = `55555555-5555-4555-8555-${String(idsFixos.size + 1).padStart(12, "0")}`;
-  idsFixos.set(codigo, id);
+  const existing = fixedIds.get(codigo);
+  if (existing) return existing;
+  const id = `55555555-5555-4555-8555-${String(fixedIds.size + 1).padStart(12, "0")}`;
+  fixedIds.set(codigo, id);
   return id;
 }
 
-function supabaseCom(
+function supabaseWith(
   moedaDaOrg: string,
-  codigosExistentes: string[],
+  existingCodes: string[],
   {
-    falhaNaLeitura = false,
-    fotosPorCodigo = {},
-    codigosRecusados = [],
+    falhaNaLeitura: readFailure = false,
+    fotosPorCodigo: photosByCode = {},
+    codigosRecusados: rejectedCodes = [],
   }: { falhaNaLeitura?: boolean; fotosPorCodigo?: Record<string, string[]>; codigosRecusados?: string[] } = {},
 ) {
-  const gravar = (linhas: Array<Record<string, unknown>>) =>
+  const write = (rows: Array<Record<string, unknown>>) =>
     Promise.resolve({
-      error: linhas.some((linha) => codigosRecusados.includes(String(linha.codigo)))
+      error: rows.some((row) => rejectedCodes.includes(String(row.codigo)))
         ? { code: "23514", message: "gravação recusada pelo banco" }
         : null,
     });
   return {
-    from: (tabela: string) => {
-      if (tabela === "organizations") {
+    from: (table: string) => {
+      if (table === "organizations") {
         return {
           select: () => ({
             eq: () => ({
@@ -66,40 +66,40 @@ function supabaseCom(
       }
       // catalog_products
       return {
-        // Página a página, como o PostgREST: `range` é inclusivo nas duas pontas.
+      // Page by page, like PostgREST: `range` includes both endpoints.
         select: () => ({
           eq: () => ({
             order: () => ({
-              range: async (de: number, ate: number) =>
-                falhaNaLeitura
+              range: async (de: number, to: number) =>
+                readFailure
                   ? { data: null, error: { message: "conexão recusada" } }
                   : {
-                      data: codigosExistentes.slice(de, ate + 1).map((codigo) => ({
+                      data: existingCodes.slice(de, to + 1).map((codigo) => ({
                         id: idDe(codigo),
                         codigo,
-                        fotos: fotosPorCodigo[codigo] ?? null,
+                        fotos: photosByCode[codigo] ?? null,
                       })),
                       error: null,
                     },
             }),
           }),
         }),
-        upsert: (linhas: Array<Record<string, unknown>>) => {
-          upserts.push(linhas);
-          return gravar(linhas);
+        upsert: (rows: Array<Record<string, unknown>>) => {
+          upserts.push(rows);
+          return write(rows);
         },
-        insert: (linhas: Array<Record<string, unknown>>) => {
-          insercoes.push(linhas);
-          upserts.push(linhas);
-          return gravar(linhas);
+        insert: (rows: Array<Record<string, unknown>>) => {
+          insercoes.push(rows);
+          upserts.push(rows);
+          return write(rows);
         },
-        update: (valores: Record<string, unknown>) => {
-          const registro = { valores, filtros: [] as Array<[string, unknown]> };
-          atualizacoes.push(registro);
+        update: (values: Record<string, unknown>) => {
+          const record = { valores: values, filtros: [] as Array<[string, unknown]> };
+          atualizacoes.push(record);
           const q: Record<string, unknown> = {};
           Object.assign(q, {
-            eq: (coluna: string, valor: unknown) => {
-              registro.filtros.push([coluna, valor]);
+            eq: (column: string, value: unknown) => {
+              record.filtros.push([column, value]);
               return q;
             },
             then: (ok: (v: unknown) => unknown) => ok({ error: null }),
@@ -111,14 +111,14 @@ function supabaseCom(
   };
 }
 
-function csv(linhas: string): File {
-  const conteudo = `codigo,nome,preco\n${linhas}`;
+function csv(rows: string): File {
+  const conteudo = `codigo,nome,preco\n${rows}`;
   return new File([conteudo], "catalogo.csv", { type: "text/csv" });
 }
 
-function pedido(arquivo: File): Promise<NextRequest> {
+function request(file: File): Promise<NextRequest> {
   const form = new FormData();
-  form.set("file", arquivo);
+  form.set("file", file);
   return pedidoComTamanho("http://localhost/api/v1/products/import", { method: "POST", body: form });
 }
 
@@ -128,7 +128,7 @@ beforeEach(() => {
   upserts = [];
   insercoes = [];
   atualizacoes = [];
-  idsFixos.clear();
+  fixedIds.clear();
   sonda.uploads.length = 0;
   sonda.removidos.length = 0;
   sonda.guardadas.length = 0;
@@ -139,45 +139,45 @@ beforeEach(() => {
   } as never);
 });
 
-describe("POST /api/v1/products/import — reimportar não pisa a moeda de quem já existia", () => {
-  it("produto NOVO herda a moeda da organização", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", []) as never);
+describe("POST /api/v1/products/import — reimporting does not overwrite currency for existing products", () => {
+  it("a NEW product inherits the organization's currency", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("MXN", []) as never);
     const { POST } = await import("./route");
 
-    await POST(await pedido(csv("IP15,iPhone 15,5499,00")));
+    await POST(await request(csv("IP15,iPhone 15,5499,00")));
 
     expect(upserts).toHaveLength(1);
     expect(upserts[0]![0]).toMatchObject({ codigo: "IP15", moeda: "MXN" });
   });
 
-  it("produto EXISTENTE não tem a moeda tocada, mesmo se a organização mudou de moeda", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN", ["AND-01"]) as never);
+  it("an EXISTING product's currency is untouched even if the organization changed currency", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("MXN", ["AND-01"]) as never);
     const { POST } = await import("./route");
 
-    await POST(await pedido(csv("AND-01,Galaxy S24,3999,00")));
+    await POST(await request(csv("AND-01,Galaxy S24,3999,00")));
 
-    const linhaExistente = upserts.flat().find((l) => l.codigo === "AND-01");
-    expect(linhaExistente).toBeDefined();
-    expect(linhaExistente).not.toHaveProperty("moeda");
+    const existingRow = upserts.flat().find((l) => l.codigo === "AND-01");
+    expect(existingRow).toBeDefined();
+    expect(existingRow).not.toHaveProperty("moeda");
   });
 
-  it("planilha com os dois casos grava cada grupo no shape certo", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("USD", ["AND-01"]) as never);
+  it("a spreadsheet with both cases writes each group in the correct shape", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("USD", ["AND-01"]) as never);
     const { POST } = await import("./route");
 
     await POST(
-      await pedido(csv("IP15,iPhone 15,5499,00\nAND-01,Galaxy S24,3999,00")),
+      await request(csv("IP15,iPhone 15,5499,00\nAND-01,Galaxy S24,3999,00")),
     );
 
-    const todas = upserts.flat();
-    const novo = todas.find((l) => l.codigo === "IP15");
-    const existente = todas.find((l) => l.codigo === "AND-01");
-    expect(novo).toMatchObject({ moeda: "USD" });
-    expect(existente).not.toHaveProperty("moeda");
+    const all = upserts.flat();
+    const newProduct = all.find((l) => l.codigo === "IP15");
+    const existing = all.find((l) => l.codigo === "AND-01");
+    expect(newProduct).toMatchObject({ moeda: "USD" });
+    expect(existing).not.toHaveProperty("moeda");
   });
 });
 
-describe("POST /api/v1/products/import — o resumo conta só gravações confirmadas", () => {
+describe("POST /api/v1/products/import — the summary counts only confirmed writes", () => {
   it.each([
     {
       caso: "existente recusado não esconde o produto novo que entrou",
@@ -219,39 +219,39 @@ describe("POST /api/v1/products/import — o resumo conta só gravações confir
       criados: 1,
       atualizados: 1,
     },
-  ])("$caso", async ({ existentes, recusados, linhas, criados, atualizados }) => {
+  ])("$caso", async ({ existentes: existingProducts, recusados: rejected, linhas: rows, criados: created, atualizados: updated }) => {
     vi.mocked(createClient).mockResolvedValue(
-      supabaseCom("BRL", existentes, { codigosRecusados: recusados }) as never,
+      supabaseWith("BRL", existingProducts, { codigosRecusados: rejected }) as never,
     );
     const { POST } = await import("./route");
 
-    const resposta = await POST(await pedido(csv(linhas.join("\n"))));
-    const corpo = await resposta.json();
+    const response = await POST(await request(csv(rows.join("\n"))));
+    const body = await response.json();
 
-    expect(resposta.status).toBe(200);
-    expect(corpo.data.erros).toHaveLength(recusados.length);
-    expect(corpo.data).toMatchObject({ total_linhas: linhas.length, criados, atualizados });
+    expect(response.status).toBe(200);
+    expect(body.data.erros).toHaveLength(rejected.length);
+    expect(body.data).toMatchObject({ total_linhas: rows.length, criados: created, atualizados: updated });
     expect(audit).toHaveBeenLastCalledWith(expect.objectContaining({
       action: "catalog_product.imported",
-      metadata: expect.objectContaining({ criados, atualizados, erros: recusados.length }),
+      metadata: expect.objectContaining({ criados: created, atualizados: updated, erros: rejected.length }),
     }));
   });
 });
 
-describe("POST /api/v1/products/import — o código não diferencia maiúsculas", () => {
-  async function importar(codigosExistentes: string[], linhas: string) {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", codigosExistentes) as never);
+describe("POST /api/v1/products/import — product codes are case-insensitive", () => {
+  async function importProducts(existingCodes: string[], rows: string) {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", existingCodes) as never);
     const { POST } = await import("./route");
-    const res = await POST(await pedido(csv(linhas)));
+    const res = await POST(await request(csv(rows)));
     return { status: res.status, corpo: (await res.json()) as { data: Record<string, unknown> } };
   }
 
-  it("ip15 com IP15 já cadastrado é recusado com aviso, não vira um segundo produto", async () => {
-    const { corpo } = await importar(["IP15"], "ip15,iPhone 15,4999");
+  it("ip15 is rejected with a warning when IP15 already exists; no duplicate product is created", async () => {
+    const { corpo: body } = await importProducts(["IP15"], "ip15,iPhone 15,4999");
 
     expect(upserts.flat()).toEqual([]);
-    expect(corpo.data).toMatchObject({ criados: 0, atualizados: 0, total_linhas: 1 });
-    expect(corpo.data.erros).toEqual([
+    expect(body.data).toMatchObject({ criados: 0, atualizados: 0, total_linhas: 1 });
+    expect(body.data.erros).toEqual([
       {
         linha: 2,
         motivo:
@@ -260,59 +260,59 @@ describe("POST /api/v1/products/import — o código não diferencia maiúsculas
     ]);
   });
 
-  it("o código escrito IGUAL ao do catálogo continua atualizando", async () => {
-    const { corpo } = await importar(["IP15"], "IP15,iPhone 15,4999");
+  it("a code with the EXACT same casing as the catalog still updates", async () => {
+    const { corpo: body } = await importProducts(["IP15"], "IP15,iPhone 15,4999");
 
     expect(upserts.flat().map((l) => l.codigo)).toEqual(["IP15"]);
-    expect(corpo.data).toMatchObject({ criados: 0, atualizados: 1, erros: [] });
+    expect(body.data).toMatchObject({ criados: 0, atualizados: 1, erros: [] });
   });
 
-  it("só a linha em outra caixa sai: o resto da planilha entra", async () => {
-    const { corpo } = await importar(["IP15"], "IP16,iPhone 16,6499\nip15,iPhone 15,4999");
+  it("only the differently cased row is rejected; the rest of the spreadsheet is imported", async () => {
+    const { corpo: body } = await importProducts(["IP15"], "IP16,iPhone 16,6499\nip15,iPhone 15,4999");
 
     expect(upserts.flat().map((l) => l.codigo)).toEqual(["IP16"]);
-    expect(corpo.data).toMatchObject({ criados: 1, atualizados: 0 });
-    expect(corpo.data.erros).toHaveLength(1);
+    expect(body.data).toMatchObject({ criados: 1, atualizados: 0 });
+    expect(body.data.erros).toHaveLength(1);
   });
 
-  it("confere o catálogo INTEIRO, não só a primeira página", async () => {
+  it("checks the ENTIRE catalog, not just the first page", async () => {
     const catalogo = [...Array.from({ length: 1000 }, (_, i) => `A${String(i).padStart(4, "0")}`), "IP15"];
-    const { corpo } = await importar(catalogo, "ip15,iPhone 15,4999");
+    const { corpo: body } = await importProducts(catalogo, "ip15,iPhone 15,4999");
 
     expect(upserts.flat()).toEqual([]);
-    expect(corpo.data.erros).toHaveLength(1);
+    expect(body.data.erros).toHaveLength(1);
   });
 
-  it("sem conseguir ler o catálogo, nada é gravado", async () => {
+  it("if the catalog cannot be read, nothing is written", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      supabaseCom("BRL", [], { falhaNaLeitura: true }) as never,
+      supabaseWith("BRL", [], { falhaNaLeitura: true }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(await pedido(csv("ip15,iPhone 15,4999")));
+    const res = await POST(await request(csv("ip15,iPhone 15,4999")));
 
     expect(res.status).toBe(500);
     expect(upserts).toEqual([]);
   });
 });
 
-describe("POST /api/v1/products/import — estoque inválido não chega ao banco", () => {
-  it("reimportar estoque negativo não sobrescreve o produto; as outras linhas seguem", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", ["P1"]) as never);
+describe("POST /api/v1/products/import — invalid stock never reaches the database", () => {
+  it("reimporting negative stock does not overwrite the product; other rows continue", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", ["P1"]) as never);
     const { POST } = await import("./route");
-    const arquivo = new File([
+    const file = new File([
       "codigo;nome;preco;estoque\nP1;Produto existente;10;-5\nP2;Produto novo;20;3\n",
     ], "catalogo.csv", { type: "text/csv" });
 
-    const res = await POST(await pedido(arquivo));
-    const corpo = await res.json();
+    const res = await POST(await request(file));
+    const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(upserts.flat()).toEqual([
       expect.objectContaining({ codigo: "P2", quantidade: 3, organization_id: ORG_ID }),
     ]);
-    expect(corpo.data).toMatchObject({ total_linhas: 2, criados: 1, atualizados: 0 });
-    expect(corpo.data.erros).toEqual([{
+    expect(body.data).toMatchObject({ total_linhas: 2, criados: 1, atualizados: 0 });
+    expect(body.data.erros).toEqual([{
       linha: 2,
       motivo: 'invalid quantity ("-5") — use a whole number from 0 to 2147483647',
     }]);
@@ -329,8 +329,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     storage: {
       from: () => ({
-        upload: async (caminho: string, bytes: Uint8Array, opcoes: Record<string, unknown>) => {
-          sonda.uploads.push({ caminho, bytes, opcoes });
+        upload: async (path: string, bytes: Uint8Array, options: Record<string, unknown>) => {
+          sonda.uploads.push({ caminho: path, bytes, opcoes: options });
           return { error: null };
         },
         remove: async (caminhos: string[]) => {
@@ -342,8 +342,8 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-// A guarda anti-SSRF resolve o hostname por DNS: exercitada na suíte dela, aqui
-// o que se prende é que ela está NO CAMINHO, antes de qualquer fetch.
+// The anti-SSRF guard resolves hostnames through DNS and is tested in its own
+// suite. Here, verify it is in the request path before any fetch.
 vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
   assertUrlDeMidiaSegura: async (url: string) => {
     sonda.guardadas.push(url);
@@ -351,288 +351,288 @@ vi.mock("@/lib/messaging/media/url-de-midia-externa", () => ({
 }));
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
-const URL_DA_FOTO = "https://cdn.revenda.com.br/carro-1/frente.jpg";
+const PHOTO_URL = "https://cdn.revenda.com.br/carro-1/frente.jpg";
 
-const corpoDe = (bytes: Uint8Array): ArrayBuffer => bytes.slice().buffer as ArrayBuffer;
+const bodyFrom = (bytes: Uint8Array): ArrayBuffer => bytes.slice().buffer as ArrayBuffer;
 
-/** Servidor de fotos: cada URL responde o que o caso mandar (default: 404). */
+/** Photo server: each URL returns the response configured by the test (default: 404). */
 function servidorDeFotos(
-  respostas: Record<string, { status?: number; corpo?: Uint8Array; tipo?: string }> = {},
+  responses: Record<string, { status?: number; corpo?: Uint8Array; tipo?: string }> = {},
 ): string[] {
-  const pedidas: string[] = [];
+  const requested: string[] = [];
   vi.stubGlobal(
     "fetch",
     async (url: string) => {
-      pedidas.push(url);
-      const r = respostas[url] ?? { status: 404 };
-      return new Response(corpoDe(r.corpo ?? new Uint8Array()), {
+      requested.push(url);
+      const r = responses[url] ?? { status: 404 };
+      return new Response(bodyFrom(r.corpo ?? new Uint8Array()), {
         status: r.status ?? 200,
         headers: { "content-type": r.tipo ?? "image/jpeg" },
       });
     },
   );
-  return pedidas;
+  return requested;
 }
 
-function planilhaComFoto(linhas: string): File {
-  return new File([`codigo,nome,preco,foto\n${linhas}\n`], "catalogo.csv", { type: "text/csv" });
+function spreadsheetWithPhoto(rows: string): File {
+  return new File([`codigo,nome,preco,foto\n${rows}\n`], "catalogo.csv", { type: "text/csv" });
 }
 
-describe("POST /api/v1/products/import — foto por URL", () => {
-  it("produto novo: guarda a foto como arquivo NOSSO e grava o caminho no produto", async () => {
-    servidorDeFotos({ [URL_DA_FOTO]: { corpo: JPEG } });
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+describe("POST /api/v1/products/import — photo by URL", () => {
+  it("new product: stores the photo as OUR file and saves its path on the product", async () => {
+    servidorDeFotos({ [PHOTO_URL]: { corpo: JPEG } });
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
-    const res = await POST(await pedido(planilhaComFoto(`IP15,iPhone 15,5499,${URL_DA_FOTO}`)));
-    const corpo = await res.json();
+    const res = await POST(await request(spreadsheetWithPhoto(`IP15,iPhone 15,5499,${PHOTO_URL}`)));
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data).toMatchObject({ criados: 1, atualizados: 0, erros: [] });
+    expect(body.data).toMatchObject({ criados: 1, atualizados: 0, erros: [] });
 
-    const linha = upserts.flat().find((l) => l.codigo === "IP15")!;
-    expect(linha.fotos).toHaveLength(1);
+    const row = upserts.flat().find((l) => l.codigo === "IP15")!;
+    expect(row.fotos).toHaveLength(1);
 
-    // O caminho é o da TELA — é ele que a leitura do agente aceita
-    // (`fotoPertenceAoProduto`), e é a mesma ida ao bucket, não uma segunda.
-    const caminho = (linha.fotos as string[])[0]!;
-    expect(fotoPertenceAoProduto(caminho, ORG_ID, linha.id as string)).toBe(true);
+    // This is the UI path accepted by agent reads (`fotoPertenceAoProduto`),
+    // using the same bucket upload rather than a second one.
+    const path = (row.fotos as string[])[0]!;
+    expect(fotoPertenceAoProduto(path, ORG_ID, row.id as string)).toBe(true);
 
     expect(sonda.uploads).toHaveLength(1);
-    expect(sonda.uploads[0]!.caminho).toBe(caminho);
+    expect(sonda.uploads[0]!.caminho).toBe(path);
     expect(sonda.uploads[0]!.bytes).toEqual(JPEG);
     expect(sonda.uploads[0]!.opcoes).toMatchObject({ contentType: "image/jpeg" });
 
-    // Vai por `insert`, não por upsert: o `id` da pasta da foto não pode ser
-    // reescrito pelo `DO UPDATE` de um código que já existisse por corrida.
+    // Use `insert`, not upsert: a photo-folder `id` must not be overwritten by
+    // `DO UPDATE` if a product with this code appears in a concurrent request.
     expect(insercoes.flat().map((l) => l.codigo)).toEqual(["IP15"]);
   });
 
-  it("a URL é conferida pela guarda de saída ANTES do download", async () => {
-    const pedidas = servidorDeFotos({ [URL_DA_FOTO]: { corpo: JPEG } });
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+  it("the URL is checked by the egress guard BEFORE downloading", async () => {
+    const requested = servidorDeFotos({ [PHOTO_URL]: { corpo: JPEG } });
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
-    await POST(await pedido(planilhaComFoto(`IP15,iPhone 15,5499,${URL_DA_FOTO}`)));
+    await POST(await request(spreadsheetWithPhoto(`IP15,iPhone 15,5499,${PHOTO_URL}`)));
 
-    expect(sonda.guardadas).toEqual([URL_DA_FOTO]);
-    expect(pedidas).toEqual([URL_DA_FOTO]);
+    expect(sonda.guardadas).toEqual([PHOTO_URL]);
+    expect(requested).toEqual([PHOTO_URL]);
   });
 
-  it("linha sem a coluna de foto grava no shape de hoje — sem `fotos`, sem `id`", async () => {
+  it("a row without a photo column uses today's shape — no `fotos` or `id`", async () => {
     servidorDeFotos();
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
-    await POST(await pedido(csv("IP15,iPhone 15,5499,00")));
+    await POST(await request(csv("IP15,iPhone 15,5499,00")));
 
-    const linha = upserts.flat().find((l) => l.codigo === "IP15")!;
-    expect(linha).not.toHaveProperty("fotos");
-    expect(linha).not.toHaveProperty("id");
+    const row = upserts.flat().find((l) => l.codigo === "IP15")!;
+    expect(row).not.toHaveProperty("fotos");
+    expect(row).not.toHaveProperty("id");
     expect(sonda.uploads).toEqual([]);
   });
 
-  it("foto que não baixa recusa SÓ aquela linha, com o motivo, e o resto entra", async () => {
-    servidorDeFotos({ [URL_DA_FOTO]: { status: 404 } });
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+  it("a photo that cannot be downloaded rejects only that row with a reason; the rest are imported", async () => {
+    servidorDeFotos({ [PHOTO_URL]: { status: 404 } });
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
     const res = await POST(
-      await pedido(
+      await request(
         new File(
           [
-            `codigo,nome,preco,foto\nIP15,iPhone 15,5499,${URL_DA_FOTO}\nPERF,212 VIP,449.90,\n`,
+            `codigo,nome,preco,foto\nIP15,iPhone 15,5499,${PHOTO_URL}\nPERF,212 VIP,449.90,\n`,
           ],
           "catalogo.csv",
           { type: "text/csv" },
         ),
       ),
     );
-    const corpo = await res.json();
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data).toMatchObject({ criados: 1, atualizados: 0 });
-    expect(corpo.data.erros).toEqual([
-      { linha: 2, motivo: `não consegui baixar a foto (HTTP 404): ${URL_DA_FOTO}` },
+    expect(body.data).toMatchObject({ criados: 1, atualizados: 0 });
+    expect(body.data.erros).toEqual([
+      { linha: 2, motivo: `não consegui baixar a foto (HTTP 404): ${PHOTO_URL}` },
     ]);
-    // A linha recusada não chega ao banco, e nada sobra no bucket.
+    // The rejected row never reaches the database, and nothing remains in the bucket.
     expect(upserts.flat().map((l) => l.codigo)).toEqual(["PERF"]);
     expect(sonda.uploads).toEqual([]);
   });
 
   it.each(["conexao", "prazo", "redirecionamento"] as const)(
     "falha de %s depois dos headers recusa a linha e deixa a seguinte entrar",
-    async (falha) => {
-      vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
-      const segundaFoto = URL_DA_FOTO + "?foto=2";
-      let pedacos = 0;
+    async (failure) => {
+      vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
+      const secondPhoto = PHOTO_URL + "?foto=2";
+      let chunks = 0;
       vi.stubGlobal("fetch", async (url: string) => {
-        if (url === URL_DA_FOTO) return new Response(corpoDe(JPEG), { status: 200 });
-        if (falha === "redirecionamento") {
+        if (url === PHOTO_URL) return new Response(bodyFrom(JPEG), { status: 200 });
+        if (failure === "redirecionamento") {
           return new Response(null, { status: 302, headers: { location: "http://[" } });
         }
-        // Os headers chegaram: só a leitura do corpo revela a interrupção.
-        const corpo = new ReadableStream<Uint8Array>({
+        // The headers arrived; only reading the body reveals the interruption.
+        const body = new ReadableStream<Uint8Array>({
           pull(controller) {
-            if (pedacos++ === 0) controller.enqueue(JPEG);
-            else controller.error(falha === "prazo"
+            if (chunks++ === 0) controller.enqueue(JPEG);
+            else controller.error(failure === "prazo"
               ? new DOMException("tempo esgotado", "AbortError")
               : new TypeError("conexão interrompida"));
           },
         });
-        return new Response(corpo, { status: 200 });
+        return new Response(body, { status: 200 });
       });
       const { POST } = await import("./route");
 
-      const resposta = await POST(await pedido(planilhaComFoto(
-        "RUIM,Carro incompleto,100.00," + URL_DA_FOTO + "|" + segundaFoto +
+      const response = await POST(await request(spreadsheetWithPhoto(
+        "RUIM,Carro incompleto,100.00," + PHOTO_URL + "|" + secondPhoto +
         "\nBOA,Carro sem foto,200.00,",
       )));
-      const corpo = await resposta.json();
+      const body = await response.json();
 
-      expect(resposta.status).toBe(200);
-      expect(corpo.data).toMatchObject({ criados: 1, atualizados: 0, total_linhas: 2 });
-      expect(corpo.data.erros).toEqual([{
+      expect(response.status).toBe(200);
+      expect(body.data).toMatchObject({ criados: 1, atualizados: 0, total_linhas: 2 });
+      expect(body.data.erros).toEqual([{
         linha: 2,
-        motivo: expect.stringContaining(segundaFoto),
+        motivo: expect.stringContaining(secondPhoto),
       }]);
-      expect(upserts.flat().map((linha) => linha.codigo)).toEqual(["BOA"]);
-      expect(sonda.guardadas).toEqual([URL_DA_FOTO, segundaFoto]);
-      expect(pedacos).toBe(falha === "redirecionamento" ? 0 : 2);
-      // A primeira foto da linha recusada já subiu: a lista parcial sai inteira.
+      expect(upserts.flat().map((row) => row.codigo)).toEqual(["BOA"]);
+      expect(sonda.guardadas).toEqual([PHOTO_URL, secondPhoto]);
+      expect(chunks).toBe(failure === "redirecionamento" ? 0 : 2);
+      // The first photo for the rejected row was already uploaded; remove the entire partial set.
       expect(sonda.uploads).toHaveLength(1);
-      expect(sonda.removidos.flat()).toEqual(sonda.uploads.map((foto) => foto.caminho));
+      expect(sonda.removidos.flat()).toEqual(sonda.uploads.map((photo) => photo.caminho));
     },
   );
 
-  it("link que devolve HTML não vira foto no catálogo", async () => {
+  it("a link returning HTML does not become a catalog photo", async () => {
     servidorDeFotos({
-      [URL_DA_FOTO]: { corpo: new TextEncoder().encode("<html>página</html>"), tipo: "text/html" },
+      [PHOTO_URL]: { corpo: new TextEncoder().encode("<html>página</html>"), tipo: "text/html" },
     });
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
-    const res = await POST(await pedido(planilhaComFoto(`IP15,iPhone 15,5499,${URL_DA_FOTO}`)));
-    const corpo = await res.json();
+    const res = await POST(await request(spreadsheetWithPhoto(`IP15,iPhone 15,5499,${PHOTO_URL}`)));
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data.erros).toEqual([
-      { linha: 2, motivo: `the address didn't return a JPG or PNG photo: ${URL_DA_FOTO}` },
+    expect(body.data.erros).toEqual([
+      { linha: 2, motivo: `the address didn't return a JPG or PNG photo: ${PHOTO_URL}` },
     ]);
     expect(upserts.flat()).toEqual([]);
     expect(sonda.uploads).toEqual([]);
   });
 
-  it("corpo sem content-length para de ser lido ao passar de 5 MB, e a linha é recusada", async () => {
+  it("a body without content-length stops reading after 5 MB and rejects the row", async () => {
     const MEGA = 1024 * 1024;
     let servidos = 0;
     let cancelado = false;
     vi.stubGlobal("fetch", async () => {
-      const corpo = new ReadableStream<Uint8Array>({
-        pull(controle) {
-          if (servidos >= 20) return controle.close();
-          const pedaco = new Uint8Array(MEGA);
-          if (servidos === 0) pedaco.set(JPEG);
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (servidos >= 20) return controller.close();
+          const chunk = new Uint8Array(MEGA);
+          if (servidos === 0) chunk.set(JPEG);
           servidos += 1;
-          controle.enqueue(pedaco);
+          controller.enqueue(chunk);
         },
         cancel() {
           cancelado = true;
         },
       });
-      return new Response(corpo, { status: 200, headers: { "content-type": "image/jpeg" } });
+      return new Response(body, { status: 200, headers: { "content-type": "image/jpeg" } });
     });
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
-    const res = await POST(await pedido(planilhaComFoto(`IP15,iPhone 15,5499,${URL_DA_FOTO}`)));
-    const corpo = await res.json();
+    const res = await POST(await request(spreadsheetWithPhoto(`IP15,iPhone 15,5499,${PHOTO_URL}`)));
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data.erros).toEqual([
-      { linha: 2, motivo: `the photo is over 5 MB: ${URL_DA_FOTO}` },
+    expect(body.data.erros).toEqual([
+      { linha: 2, motivo: `the photo is over 5 MB: ${PHOTO_URL}` },
     ]);
     expect(cancelado).toBe(true);
-    // 6 pedaços bastam para passar do teto; a folga é a leitura antecipada do stream.
+    // Six chunks are enough to exceed the limit; the extra amount comes from stream prefetch.
     expect(servidos).toBeLessThan(10);
     expect(upserts.flat()).toEqual([]);
     expect(sonda.uploads).toEqual([]);
   });
 
-  it("produto que já existe: a pasta é a do id dele e as fotos antigas saem do bucket", async () => {
-    const idAntigo = idDe("AND-01");
-    const fotoAntiga = `${ORG_ID}/${idAntigo}/11111111-1111-4111-8111-111111111111.jpg`;
-    servidorDeFotos({ [URL_DA_FOTO]: { corpo: JPEG } });
+  it("existing product: uses its ID for the folder and removes old photos from the bucket", async () => {
+    const oldId = idDe("AND-01");
+    const oldPhoto = `${ORG_ID}/${oldId}/11111111-1111-4111-8111-111111111111.jpg`;
+    servidorDeFotos({ [PHOTO_URL]: { corpo: JPEG } });
     vi.mocked(createClient).mockResolvedValue(
-      supabaseCom("BRL", ["AND-01"], { fotosPorCodigo: { "AND-01": [fotoAntiga] } }) as never,
+      supabaseWith("BRL", ["AND-01"], { fotosPorCodigo: { "AND-01": [oldPhoto] } }) as never,
     );
     const { POST } = await import("./route");
 
-    await POST(await pedido(planilhaComFoto(`AND-01,Galaxy S24,3999,${URL_DA_FOTO}`)));
+    await POST(await request(spreadsheetWithPhoto(`AND-01,Galaxy S24,3999,${PHOTO_URL}`)));
 
-    const linha = upserts.flat().find((l) => l.codigo === "AND-01")!;
-    // Produto existente NÃO ganha `id` no shape (não reescreve a chave dele).
-    expect(linha).not.toHaveProperty("id");
-    const caminho = (linha.fotos as string[])[0]!;
-    expect(fotoPertenceAoProduto(caminho, ORG_ID, idAntigo)).toBe(true);
+    const row = upserts.flat().find((l) => l.codigo === "AND-01")!;
+    // An existing product does NOT get an `id` in its row shape (do not overwrite its key).
+    expect(row).not.toHaveProperty("id");
+    const path = (row.fotos as string[])[0]!;
+    expect(fotoPertenceAoProduto(path, ORG_ID, oldId)).toBe(true);
     expect(insercoes).toEqual([]);
-    // A foto que a planilha substituiu não fica órfã no bucket.
-    expect(sonda.removidos).toEqual([[fotoAntiga]]);
+    // The photo replaced by the spreadsheet is not left orphaned in the bucket.
+    expect(sonda.removidos).toEqual([[oldPhoto]]);
   });
 
-  it("redirecionamento é seguido com a guarda rodando de novo no endereço novo", async () => {
+  it("follows redirects and reruns the guard for the new address", async () => {
     const destino = "https://169.254.169.254/latest/meta-data";
-    const pedidas: string[] = [];
+    const requested: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
-      pedidas.push(url);
-      if (url === URL_DA_FOTO) {
+      requested.push(url);
+      if (url === PHOTO_URL) {
         return new Response(null, { status: 302, headers: { location: destino } });
       }
-      return new Response(corpoDe(JPEG), { status: 200, headers: { "content-type": "image/jpeg" } });
+      return new Response(bodyFrom(JPEG), { status: 200, headers: { "content-type": "image/jpeg" } });
     });
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", []) as never);
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
     const { POST } = await import("./route");
 
-    await POST(await pedido(planilhaComFoto(`IP15,iPhone 15,5499,${URL_DA_FOTO}`)));
+    await POST(await request(spreadsheetWithPhoto(`IP15,iPhone 15,5499,${PHOTO_URL}`)));
 
-    expect(sonda.guardadas).toEqual([URL_DA_FOTO, destino]);
-    expect(pedidas).toEqual([URL_DA_FOTO, destino]);
+    expect(sonda.guardadas).toEqual([PHOTO_URL, destino]);
+    expect(requested).toEqual([PHOTO_URL, destino]);
   });
 
-  it("GET devolve o modelo com a coluna de foto, e o modelo é planilha que o importador lê", async () => {
+  it("GET returns a template with the photo column that the importer can read", async () => {
     const { GET } = await import("./route");
 
-    const texto = (await (await GET()).text()).replace("\ufeff", "");
+    const text = (await (await GET()).text()).replace("\ufeff", "");
 
-    expect(texto.split("\n")[0]).toBe("codigo,nome,marca,categoria,preco,custo,estoque,descricao,foto");
-    const lido = lerPlanilha(texto);
-    if ("erro" in lido) throw new Error(`o modelo devolvido não é lido pelo importador: ${lido.erro}`);
-    // As linhas do modelo trazem a coluna VAZIA: importado como vem, o modelo
-    // não baixa nada de ninguém e nenhuma linha volta recusada.
-    expect(lido.produtos).toHaveLength(2);
-    for (const produto of lido.produtos) expect(produto).not.toHaveProperty("fotos");
-    expect(texto).not.toMatch(/https?:\/\//);
-    // A coluna de descrição do modelo é DESCRIÇÃO, não um segundo nome.
-    expect(lido.produtos.map((p) => [p.nome, p.descricao])).toEqual([
+    expect(text.split("\n")[0]).toBe("codigo,nome,marca,categoria,preco,custo,estoque,descricao,foto");
+    const parsed = lerPlanilha(text);
+    if ("erro" in parsed) throw new Error(`o modelo devolvido não é lido pelo importador: ${parsed.erro}`);
+    // Template rows have an EMPTY photo column: importing the template as-is
+    // downloads nothing and rejects no rows.
+    expect(parsed.produtos).toHaveLength(2);
+    for (const product of parsed.produtos) expect(product).not.toHaveProperty("fotos");
+    expect(text).not.toMatch(/https?:\/\//);
+    // The template's description column is DESCRIPTION, not a second name.
+    expect(parsed.produtos.map((p) => [p.nome, p.descricao])).toEqual([
       ["iPhone 15 128GB", "Tela de 6,1 polegadas, 128 GB"],
       ["212 VIP Men 100ml", undefined],
     ]);
   });
 });
 
-describe("POST /api/v1/products/import — a descrição da planilha", () => {
-  function planilha(conteudo: string): File {
+describe("POST /api/v1/products/import — spreadsheet descriptions", () => {
+  function spreadsheet(conteudo: string): File {
     return new File([conteudo], "catalogo.csv", { type: "text/csv" });
   }
 
-  it("célula com texto escreve a descrição à parte, filtrando a organização; o upsert não a carrega", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", ["AND-01"]) as never);
+  it("a non-empty cell writes the description separately, scoped to the organization; upsert does not include it", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", ["AND-01"]) as never);
     const { POST } = await import("./route");
 
     const res = await POST(
-      await pedido(planilha("codigo,nome,descricao,preco\nIP15,iPhone 15,Tela de 6 polegadas,5499\nAND-01,Galaxy S24,,3999\n")),
+      await request(spreadsheet("codigo,nome,descricao,preco\nIP15,iPhone 15,Tela de 6 polegadas,5499\nAND-01,Galaxy S24,,3999\n")),
     );
-    const corpo = (await res.json()) as { data: { descricoes: number } };
+    const body = (await res.json()) as { data: { descricoes: number } };
 
     expect(upserts.flat().every((l) => !("descricao" in l))).toBe(true);
     expect(atualizacoes).toEqual([
@@ -644,14 +644,14 @@ describe("POST /api/v1/products/import — a descrição da planilha", () => {
         ],
       },
     ]);
-    expect(corpo.data.descricoes).toBe(1);
+    expect(body.data.descricoes).toBe(1);
   });
 
-  it("planilha sem a coluna de descrição não toca a descrição de ninguém", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", ["AND-01"]) as never);
+  it("a spreadsheet without a description column does not change anyone's description", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", ["AND-01"]) as never);
     const { POST } = await import("./route");
 
-    await POST(await pedido(csv("AND-01,Galaxy S24,3999")));
+    await POST(await request(csv("AND-01,Galaxy S24,3999")));
 
     expect(upserts.flat()).toHaveLength(1);
     expect(atualizacoes).toEqual([]);

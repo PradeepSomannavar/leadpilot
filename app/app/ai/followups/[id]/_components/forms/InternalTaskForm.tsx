@@ -19,14 +19,14 @@ import { PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/ti
 import type { ConfigOf } from "./shared";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-const ROTULO_DA_PRIORIDADE: Record<(typeof PRIORIDADES_DA_TAREFA)[number], string> = {
+const PRIORITY_LABEL: Record<(typeof PRIORIDADES_DA_TAREFA)[number], string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
   urgent: "Urgent",
 };
 
-/** O nó `internal_task` (#1540) — o formulário que faltava no construtor. */
+/** The `internal_task` node (#1540) — the missing builder form. */
 export function InternalTaskForm({
   config,
   onChange,
@@ -36,19 +36,19 @@ export function InternalTaskForm({
 }) {
   const t = useT();
   const { data: members } = useAssignableMembers(true);
-  const [erro, setErro] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const gravar = (candidato: ConfigOf<"internal_task">) => {
-    const parsed = internalTaskConfigSchema.safeParse(candidato);
+  const save = (candidate: ConfigOf<"internal_task">) => {
+    const parsed = internalTaskConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setErro(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
-    setErro(null);
+    setError(null);
     onChange(parsed.data);
   };
 
-  const atribuido =
+  const assigned =
     typeof config.atribuir_a === "object" ? config.atribuir_a.usuario_id : "dono_do_lead";
 
   return (
@@ -63,7 +63,7 @@ export function InternalTaskForm({
         <Input
           id="internal-task-titulo"
           value={config.titulo}
-          onChange={(e) => gravar({ ...config, titulo: e.target.value })}
+          onChange={(e) => save({ ...config, titulo: e.target.value })}
           placeholder={t("Call {{contact.name}} about {{lead.title}}")}
         />
       </div>
@@ -75,22 +75,22 @@ export function InternalTaskForm({
           min={0}
           max={365}
           value={config.vence_em_dias}
-          onChange={(e) => gravar({ ...config, vence_em_dias: Number(e.target.value) })}
+          onChange={(e) => save({ ...config, vence_em_dias: Number(e.target.value) })}
         />
       </div>
       <div className="space-y-1">
         <Label htmlFor="internal-task-prioridade">{t("Priority")}</Label>
         <Select
           value={config.prioridade}
-          onValueChange={(v) => gravar({ ...config, prioridade: v as PrioridadeDaTarefa })}
+          onValueChange={(v) => save({ ...config, prioridade: v as PrioridadeDaTarefa })}
         >
           <SelectTrigger id="internal-task-prioridade">
             <SelectValue placeholder={t("Priority")} />
           </SelectTrigger>
           <SelectContent>
-            {PRIORIDADES_DA_TAREFA.map((valor) => (
-              <SelectItem key={valor} value={valor}>
-                {t(ROTULO_DA_PRIORIDADE[valor])}
+            {PRIORIDADES_DA_TAREFA.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(PRIORITY_LABEL[value])}
               </SelectItem>
             ))}
           </SelectContent>
@@ -99,9 +99,9 @@ export function InternalTaskForm({
       <div className="space-y-1 sm:col-span-2">
         <Label htmlFor="internal-task-atribuir">{t("Assign to")}</Label>
         <Select
-          value={atribuido}
+          value={assigned}
           onValueChange={(v) =>
-            gravar({
+            save({
               ...config,
               atribuir_a: v === "dono_do_lead" ? "dono_do_lead" : { usuario_id: v },
             })
@@ -120,9 +120,9 @@ export function InternalTaskForm({
           </SelectContent>
         </Select>
       </div>
-      {erro && (
+      {error && (
         <p className="text-xs text-error-fg sm:col-span-2" role="alert">
-          {erro}
+          {error}
         </p>
       )}
     </div>

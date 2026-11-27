@@ -30,8 +30,8 @@ export async function listPipelinesHandler(
   ctx: HandlerCtx,
   q: ListPipelinesQuery = {},
 ): Promise<{ pipelines: PipelineRow[] }> {
-  // ⚠️ O FILTRO DE ORGANIZAÇÃO É O QUE SEPARA OS TENANTS AQUI, e ele faltava.
-  // O `ctx.organization_id` chegava e não era usado:
+  // ⚠️ THE ORGANIZATION FILTER IS WHAT SEPARATES TENANTS HERE, and it was missing.
+  // `ctx.organization_id` was provided but not used:
   let query = supabase
     .from("crm_pipelines")
     .select(

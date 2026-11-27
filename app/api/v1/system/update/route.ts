@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/system/update — o clique do dono. */
+/** POST /api/v1/system/update — the owner's click. */
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -22,25 +22,25 @@ import { ehVersaoPublicada, isRunStale } from "@/lib/system/update-run";
 export const dynamic = "force-dynamic";
 
 const RUN_IN_PROGRESS_MESSAGE = "An update is already in progress.";
-const SEM_FALHA_PARA_DESFAZER = "There's no failed update to undo right now.";
-const SEM_FALHA_PARA_FORCAR = "There's no failed update to force right now.";
+const NO_FAILURE_TO_UNDO = "There's no failed update to undo right now.";
+const NO_FAILURE_TO_FORCE = "There's no failed update to force right now.";
 
 /**
- * O corpo é lido com folga de propósito: o clique antigo da própria tela manda
- * `{}` (e uma versão ainda mais antiga nem corpo manda).
+ * The body is read leniently on purpose: the old button in the UI itself sends
+ * `{}` (and an even older version sends no body at all).
  */
-const corpoDoPedido = z.object({ rollback: z.boolean().optional(), force: z.boolean().optional() });
+const requestBodySchema = z.object({ rollback: z.boolean().optional(), force: z.boolean().optional() });
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const user = await loadAuthUser();
-  // `unauthenticated` (não `unauthorized`): esse último é reservado ao segredo
-  // interno das rotas host↔app (lib/api/errors.ts) — aqui falta é sessão.
+  // `unauthenticated` (not `unauthorized`): the latter is reserved for the
+  // internal secret on host↔app routes (lib/api/errors.ts) — here a session is missing.
   if (!user) return fail("unauthenticated", "Log in to continue.", 401);
-  // Atualizar o servidor é ESCRITA da instalação: support_readonly e sessão com
-  // dívida de MFA não disparam. O 401 acima fica: sem sessão é `unauthenticated`.
+  // Updating the server is a WRITE to the installation: support_readonly and sessions
+  // with MFA debt do not trigger it. The 401 above stays: no session means `unauthenticated`.
   try {
     await requirePlatformAdminEscrita();
   } catch (err) {
@@ -60,8 +60,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     .eq("id", 1)
     .maybeSingle();
 
-  // Sem checar o erro, uma falha de leitura (outage, rede) vira `current`/
-  // `latest` vazios — e cai direto no 409 "você já está em dia" abaixo.
+  // Without checking the error, a read failure (outage, network) leaves `current`
+  // and `latest` empty — and falls straight into the 409 "you're already up to date" below.
   if (versionError) {
     logger.error("[system/update] leitura de system_version falhou", {
       error: versionError.message,
@@ -74,10 +74,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     identity.status === "legacy" ? (version?.current_version ?? "") : (identity.base_version ?? "");
   const latest = version?.latest_version ?? "";
 
-  const corpo = corpoDoPedido.safeParse(await req.json().catch(() => ({})));
-  // Força e volta são dois pedidos distintos sobre o MESMO run de falha;
-  const querForcar = corpo.success && corpo.data.force === true;
-  const querVoltar = corpo.success && corpo.data.rollback === true && !querForcar;
+  const body = requestBodySchema.safeParse(await req.json().catch(() => ({})));
+  // Force and rollback are two distinct requests over the SAME failed run;
+  const wantsForce = body.success && body.data.force === true;
+  const wantsRollback = body.success && body.data.rollback === true && !wantsForce;
 
   // A customized image must be reconciled, including on rollback: replacing
   // it with a public tag would silently remove patches.
@@ -96,8 +96,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
   if (
-    !querVoltar &&
-    !querForcar &&
+    !wantsRollback &&
+    !wantsForce &&
     (version?.compare_failed ||
       (identity.status === "confirmed" && newerOfficialRelease(current, latest) !== true))
   ) {
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   if (
-    querForcar &&
+    wantsForce &&
     !supportsForcedUpdate(version?.runtime_confirmation, version?.agent_last_seen_at)
   ) {
     return fail(
@@ -119,36 +119,36 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // O pedido de VOLTAR não é uma atualização qualquer: o alvo é a versão de
-  // onde a última tentativa SAIU (`from_version`), nunca a última publicada …
-  let alvoDaVolta = "";
-  // A frase que o botão de força executa e o `--to` que sai dela — derivados do
-  // MESMO run de falha, como `comandoDeVolta` faz na tela.
-  let alvoDaForca = "";
-  let comandoDaForca = "";
-  let runAnteriorDaForca = "";
-  if (querVoltar) {
-    const { data: ultimaTentativa, error: leituraFalha } = await db
+  // A ROLLBACK request is not just any update: the target is the version the last
+  // attempt LEFT (`from_version`), never the last published release.
+  let rollbackTarget = "";
+  // The command the force button runs and the `--to` it produces — both derived from
+  // the SAME failed run, as `comandoDeVolta` does in the UI.
+  let forceTarget = "";
+  let forceCommand = "";
+  let previousForceRun = "";
+  if (wantsRollback) {
+    const { data: lastAttempt, error: readFailure } = await db
       .from("system_update_runs")
       .select("id, status, from_version")
       .order("dispatched_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (leituraFalha) {
+    if (readFailure) {
       logger.error("[system/update] leitura do run da volta falhou", {
-        error: leituraFalha.message,
+        error: readFailure.message,
       });
       return fail("internal_error", "I couldn't read the last update.", 500);
     }
 
     const falhou =
-      ultimaTentativa?.status === "failed" || ultimaTentativa?.status === "failed_rolled_back";
-    const de = (ultimaTentativa?.from_version ?? "").trim();
-    if (!falhou || !de) return fail("state_conflict", SEM_FALHA_PARA_DESFAZER, 409);
+      lastAttempt?.status === "failed" || lastAttempt?.status === "failed_rolled_back";
+    const de = (lastAttempt?.from_version ?? "").trim();
+    if (!falhou || !de) return fail("state_conflict", NO_FAILURE_TO_UNDO, 409);
 
-    // O MESMO critério do `comandoDeVolta` da tela: só há volta com NOME
-    // quando a versão de onde se saiu é uma versão publicada.
+    // The SAME criteria as the UI's `comandoDeVolta`: a named rollback only exists
+    // when the version we left is a published version.
     if (!ehVersaoPublicada(de)) {
       return fail(
         "state_conflict",
@@ -156,50 +156,51 @@ export async function POST(req: NextRequest): Promise<Response> {
         409,
       );
     }
-    // O agente faz `update.sh --to <isto>`, e as tags do repositório levam o
-    // "v" — `git describe` devolve com ele, mas nem toda fonte guarda assim.
-    alvoDaVolta = /^v/i.test(de) ? de : `v${de}`;
+    // The agent runs `update.sh --to <this>`, and repository tags carry the
+    // "v" — `git describe` returns it, but not every source stores it that way.
+    rollbackTarget = /^v/i.test(de) ? de : `v${de}`;
   }
 
-  // O MESMO run de falha da volta, e a MESMA conta que a tela faz em
+  // The SAME failed run as the rollback, and the SAME calculation the UI does in
   // `comandoDeVolta`:
-  if (querForcar) {
-    const { data: ultimaTentativa, error: leituraFalha } = await db
+  if (wantsForce) {
+    const { data: lastAttempt, error: readFailure } = await db
       .from("system_update_runs")
       .select("id, status, from_version")
       .order("dispatched_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (leituraFalha) {
-      // Silêncio aqui mudaria a AÇÃO: o botão executaria `--force` sem `--to`
-      // enquanto a tela ao lado prometia o retorno para a versão anterior.
+    if (readFailure) {
+      // Silence here would change the ACTION: the button would run `--force` without `--to`
+      // while the UI promised to return to the previous version.
       logger.error("[system/update] leitura do run da força falhou", {
-        error: leituraFalha.message,
+        error: readFailure.message,
       });
       return fail("internal_error", "Couldn't build the force request.", 500);
     }
 
     const falhou =
-      ultimaTentativa?.status === "failed" || ultimaTentativa?.status === "failed_rolled_back";
-    // Sucesso não tem o que forçar: a tela só abre o botão num estado de
-    // falha, e um clique velho (ou cliente desatualizado) cai aqui.
-    if (!falhou) return fail("state_conflict", SEM_FALHA_PARA_FORCAR, 409);
+      lastAttempt?.status === "failed" || lastAttempt?.status === "failed_rolled_back";
+    // There is nothing to force after success: the UI only opens the button in a
+    // failure state, and a stale click (or outdated client) lands here.
+    if (!falhou) return fail("state_conflict", NO_FAILURE_TO_FORCE, 409);
 
-    // Espelho literal de `UpdatePanel.comandoDeVolta`, incluída a SEM normalizar
-    // mais do que ela normaliza:
-    const anterior = (ultimaTentativa?.from_version ?? "").replace(/^v/i, "");
-    const publicada = ehVersaoPublicada(anterior);
-    comandoDaForca = publicada
-      ? `bash hostgator-setup-kit/update.sh --to v${anterior} --force`
+    // Literal mirror of `UpdatePanel.comandoDeVolta`, including its normalization
+    // limit:
+    const previousVersion = (lastAttempt?.from_version ?? "").replace(/^v/i, "");
+    const isPublished = ehVersaoPublicada(previousVersion);
+    forceCommand = isPublished
+      ? `bash hostgator-setup-kit/update.sh --to v${previousVersion} --force`
       : "bash hostgator-setup-kit/update.sh --force";
-    alvoDaForca = publicada ? `v${anterior}` : "";
-    runAnteriorDaForca = ultimaTentativa?.id ?? "";
+    forceTarget = isPublished ? `v${previousVersion}` : "";
+    previousForceRun = lastAttempt?.id ?? "";
   }
 
-  // Só a força (e a volta) passa por aqui: `latest === current` é exatamente o
-  // estado de falha que o botão existe para sair — o checkout já deu certo, o …
-  if (!querVoltar && !querForcar && (!latest || latest === current)) {
+  // Only force (and rollback) gets past here: `latest === current` is exactly the
+  // failure state the button exists to escape — the checkout worked, but the services
+  // are still on the old version.
+  if (!wantsRollback && !wantsForce && (!latest || latest === current)) {
     return fail("state_conflict", "You're already on the latest version.", 409);
   }
 
@@ -215,8 +216,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!isRunStale(running.dispatched_at, new Date())) {
       return fail("state_conflict", RUN_IN_PROGRESS_MESSAGE, 409);
     }
-    // Run "dispatched" vencido (>15min, RUN_STALE_AFTER_MS): o agente do host
-    // morreu no meio (crash, VPS reiniciada, bug) sem nunca reportar o …
+    // Stale "dispatched" run (>15min, RUN_STALE_AFTER_MS): the host agent
+    // died midway (crash, VPS reboot, bug) without ever reporting the outcome.
     const { error: staleError } = await db
       .from("system_update_runs")
       .update({
@@ -236,25 +237,25 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
   }
 
-  // O alvo do run: a força pedida (#2756), a volta pedida (#2757) ou — no
-  // caminho de sempre — a última release publicada.
-  const alvo = alvoDaForca || alvoDaVolta || latest;
+  // The run target: the requested force (#2756), the requested rollback (#2757), or —
+  // on the usual path — the last published release.
+  const target = forceTarget || rollbackTarget || latest;
 
   const { data: run, error } = await db
     .from("system_update_runs")
     .insert({
       from_version: current,
-      to_version: alvo,
+      to_version: target,
       status: "dispatched",
-      force_requested: querForcar,
+      force_requested: wantsForce,
       requested_by: user.id,
     })
     .select()
     .single();
 
   if (error) {
-    // A preparação de extensão e a atualização dividem a mesma cerca no
-    // banco (migration 0271). A recusa tem uma saída pela gestão, não é uma pane.
+    // Extension preparation and updates share the same database guard
+    // (migration 0271). The refusal has a way out through management; it is not an outage.
     if (error.code === "P0001" && error.message === "extension_preparation_in_progress") {
       return fail(
         "state_conflict",
@@ -262,8 +263,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         409,
       );
     }
-    // O índice único parcial `uniq_system_update_runs_dispatched` (migration
-    // 0090) é a garantia de banco contra dois cliques quase simultâneos:
+    // The partial unique index `uniq_system_update_runs_dispatched` (migration
+    // 0090) is the database guarantee against two near-simultaneous clicks:
     if (error.code === "23505") {
       return fail("state_conflict", RUN_IN_PROGRESS_MESSAGE, 409);
     }
@@ -275,16 +276,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", "I couldn't register the update request.", 500);
   }
 
-  // O run criado acima é a ordem — e é a ÚNICA. Havia aqui um segundo write
-  // (`update_requested_at/by` em `system_version`) que respondia à mesma …
+  // The run created above is the order — and it is the ONLY one. A second write used
+  // to live here (`update_requested_at/by` on `system_version`) answering the same
+  // question, and it was removed.
 
-  // A prova de que o clique virou comando (#2756): a frase derivada aqui é a
-  // MESMA que a tela mostra ao lado do botão, e este log é o que diz, sem SSH …
-  if (querForcar) {
+  // Proof that the click became a command (#2756): the command derived here is the
+  // SAME one the UI shows next to the button, and this log records it without SSH.
+  if (wantsForce) {
     logger.info("[system/update] força pedida", {
-      comando: comandoDaForca,
-      alvo,
-      run_anterior: runAnteriorDaForca,
+      comando: forceCommand,
+      alvo: target,
+      run_anterior: previousForceRun,
     });
   }
 
@@ -293,16 +295,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     resourceType: "system_update_run",
     resourceId: run.id,
-    // `rollback` distingue o pedido de voltar do de atualizar: são a MESMA
-    // ação no banco e no agente, e a auditoria é o lugar onde os dois ficam …
+    // `rollback` distinguishes a rollback request from an update: they are the SAME
+    // action in the database and the agent, and the audit is where the two stay
+    // distinguishable.
     metadata: {
       from_version: current,
-      to_version: alvo,
-      rollback: querVoltar,
-      ...(querForcar ? { force: true, comando: comandoDaForca } : {}),
+      to_version: target,
+      rollback: wantsRollback,
+      ...(wantsForce ? { force: true, comando: forceCommand } : {}),
     },
     actingAsPlatformAdmin: true,
   });
 
-  return ok({ run_id: run.id, to_version: alvo });
+  return ok({ run_id: run.id, to_version: target });
 }

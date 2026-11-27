@@ -36,13 +36,13 @@ const CREDENTIAL_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 /**
- * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
- * Credenciais.
+ * Providers whose key came with the INSTALLATION (`.env`), not from the
+ * Credentials screen.
  */
-function provedoresDaInstalacao(): string[] {
+function installationProviders(): string[] {
   const a = lerAmbiente();
   return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
+    .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
 }
 
@@ -69,8 +69,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   const agent = agentRow as unknown as AgentRow;
   const readOnly = ROLE_RANK[activeOrg.role] < ROLE_RANK.admin;
 
-  // Agente de voz não passa pelo fluxo de versão/publicação (esse é todo
-  // desenhado em torno de `channel_session_id`, um número de WhatsApp …
+  // Voice agents do not use the version/publish flow (that flow is built around
+  // `channel_session_id`, a WhatsApp number …
   if (agent.channel === "voice") {
     return (
       <div className="flex h-full flex-col gap-6 p-6">
@@ -80,7 +80,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   }
 
   // mcp_agent: busca versions + lookups.
-  const [versionsRes, credentialsRes, channelSessions, routerMemberRes, funisRes, acervoRes] =
+  const [versionsRes, credentialsRes, channelSessions, routerMemberRes, pipelineResult, acervoRes] =
     await Promise.all([
       supabase
         .from("ai_agent_versions")
@@ -100,16 +100,16 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("agent_id", id)
         .limit(1)
         .maybeSingle(),
-      // Os funis vêm com a página, não por fetch no cliente: a marcação usa
-      // "nenhum funil" para dizer algo importante, e uma lista que chega vazia no …
+  // Pipelines come with the page, not from a client fetch: selection uses
+  // "no pipelines" to communicate something important, and a list that arrives empty …
       supabase
         .from("crm_pipelines")
         .select("id, name, slug, description, position, is_default")
         .eq("organization_id", activeOrg.orgId)
         .eq("is_archived", false)
         .order("position"),
-      // O acervo vem com a página pelo mesmo motivo dos funis: a seção usa
-      // "nenhum material" para dizer algo importante, e uma lista que chega vazia …
+  // The knowledge base comes with the page for the same reason as pipelines: the section uses
+  // "no materials" to communicate something important, and a list that arrives empty …
       supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
@@ -119,31 +119,31 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     ]);
 
   const versions = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
-  const funis = (funisRes.data ?? []) as unknown as FunilDaResposta[];
+  const pipelines = (pipelineResult.data ?? []) as unknown as FunilDaResposta[];
   const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
 
-  // Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4).
-  const { data: etapasRes } = await supabase
+  // How much of each pipeline the assistant can navigate (spec 17 step 4).
+  const { data: stageResult } = await supabase
     .from("crm_stages")
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_archived", false);
-  const etapasPorFunil = new Map<string, EtapaDoMapa[]>();
-  for (const e of (etapasRes ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
-    etapasPorFunil.set(e.pipeline_id, [...(etapasPorFunil.get(e.pipeline_id) ?? []), e]);
+  const stagesByPipeline = new Map<string, EtapaDoMapa[]>();
+  for (const e of (stageResult ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
+    stagesByPipeline.set(e.pipeline_id, [...(stagesByPipeline.get(e.pipeline_id) ?? []), e]);
   }
-  const cobertura: CoberturaPorFunil = {};
-  for (const f of funis) {
-    const c = coberturaDoFunil(etapasPorFunil.get(f.id) ?? []);
-    cobertura[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
+  const coverage: CoberturaPorFunil = {};
+  for (const f of pipelines) {
+    const c = coberturaDoFunil(stagesByPipeline.get(f.id) ?? []);
+    coverage[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
   }
   const credentials = (credentialsRes.data ?? []) as CredentialRow[];
   const routerMemberRow = routerMemberRes.data as {
     router_id: string;
     ai_routers: { name: string; organization_id: string; channel_session_id: string } | null;
   } | null;
-  // A tela não deve confiar só em uma linha de ai_router_members: confirmar que
-  // o próprio roteador pertence à organização ativa antes de liberar a publicação.
+  // The screen must not trust only an ai_router_members row: confirm that
+  // the router itself belongs to the active organization before allowing publication.
   const routerDaOrg =
     routerMemberRow?.ai_routers?.organization_id === activeOrg.orgId
       ? { routerId: routerMemberRow.router_id, roteador: routerMemberRow.ai_routers }
@@ -158,28 +158,28 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
       }
     : null;
 
-  // A regra mora em `lib/ai/agents/versoes-da-tela.ts` (pura e testada): rascunho
-  // VIGENTE > publicada > última versão que existiu.
+  // The rule lives in `lib/ai/agents/versoes-da-tela.ts` (pure and tested): draft
+  // CURRENT > published > latest existing version.
   const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
     versions,
     agent.published_version_id ?? null,
   );
 
-  // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
-  // `is_active = true`, então o id marcado e arquivado não voltava para a tela:
-  const idsMarcadosForaDaLista = (base?.knowledge_source_ids ?? []).filter(
+  // ARCHIVED material that remains CHECKED (issue #774). The collection is filtered by
+  // `is_active = true`, so a checked, archived ID did not return to the screen:
+  const checkedIdsOutsideList = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),
   );
-  const arquivadosMarcadosRes = idsMarcadosForaDaLista.length
+  const checkedArchivedResult = checkedIdsOutsideList.length
     ? await supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
         .eq("organization_id", activeOrg.orgId)
-        .in("id", idsMarcadosForaDaLista)
+        .in("id", checkedIdsOutsideList)
     : null;
-  const materiaisArquivadosMarcados = (arquivadosMarcadosRes?.data ??
+  const checkedArchivedMaterials = (checkedArchivedResult?.data ??
     []) as unknown as MaterialDoAcervo[];
-  const materiais = [...materiaisVivos, ...materiaisArquivadosMarcados];
+  const materiais = [...materiaisVivos, ...checkedArchivedMaterials];
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -201,11 +201,11 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         draftObsoleto={draftObsoleto}
         versions={versions}
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
+        provedoresDaInstalacao={installationProviders()}
         provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
         channelSessions={channelSessions}
-        funis={funis}
-        cobertura={cobertura}
+        funis={pipelines}
+        cobertura={coverage}
         materiais={materiais}
         skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
         routerMembership={routerMembership}

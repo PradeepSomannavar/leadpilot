@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
-/** `versao_publicada` vem por join porque `ai_agents.model` é o valor do CADASTRO: */
+/** `versao_publicada` comes from a join because `ai_agents.model` is the REGISTRY value: */
 const AGENT_COLUMNS =
   "id, organization_id, name, description, model, system_prompt, is_active, is_default, kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at, config, guardrails, active_kb_version_id, created_at, updated_at, " +
   "versao_publicada:ai_agent_versions!ai_agents_published_version_id_fkey(provider, model)";
@@ -30,8 +30,8 @@ export default async function AgentsListPage() {
     .eq("organization_id", activeOrg.orgId)
     .order("created_at", { ascending: false });
 
-  // Sem ler o `error`, "não consegui perguntar" e "você não tem agente nenhum"
-  // pintam a MESMA tela — e a segunda é uma afirmação forte sobre o trabalho de …
+// Without reading `error`, "could not load" and "you have no agents"
+// render the SAME screen — and the latter makes a strong claim about the work …
   if (error) {
     logger.error("[ai/agents] não consegui listar os agentes — a tela vai parecer vazia", {
       organization_id: activeOrg.orgId,

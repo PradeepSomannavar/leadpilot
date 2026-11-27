@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/proposals — lista as propostas da organização ativa.
- * POST /api/v1/proposals — cria um RASCUNHO.
+ * GET /api/v1/proposals — lists proposals for the active organization.
+ * POST /api/v1/proposals — creates a DRAFT.
  */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
@@ -26,8 +26,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
+  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
 
   const supabase = await createClient();
   const status = req.nextUrl.searchParams.get("status");
@@ -39,8 +39,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     .order("created_at", { ascending: false })
     .limit(500);
   if (status) q = q.eq("status", status);
-  // D10: a tela de excluir negócio consulta este filtro para avisar quando
-  // há proposta enviada antes de apagar (KanbanCardActions / BulkActionBar).
+  // D10: the deal deletion UI uses this filter to warn about sent proposals
+  // before deletion (KanbanCardActions / BulkActionBar).
   if (leadId) q = q.eq("lead_id", leadId);
 
   const { data, error } = await q;
@@ -49,17 +49,17 @@ export async function GET(req: NextRequest): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  // Guarda de EFEITO: um acompanhamento de suporte só-leitura (ou já
-  // encerrado) não pode criar rascunho na organização do cliente.
+  // Effect guard: a read-only or already-ended support session cannot create
+  // a draft in the customer's organization.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const parsed = propostaCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -68,8 +68,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   const input = parsed.data;
   const supabase = await createClient();
 
-  // O lead_id do body nunca é confiado sozinho: confirma que pertence à
-  // organização ativa ANTES de gravar qualquer coisa vinculada a ele …
+  // Never trust the body lead_id alone: confirm that it belongs to the active
+  // organization BEFORE writing anything linked to it.
   const { data: lead } = await supabase
     .from("crm_leads")
     .select("id, contact_id")
@@ -78,8 +78,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     .maybeSingle();
   if (!lead) return fail("not_found", t("Deal not found in this organization."), 404, { requestId });
 
-  // crm_proposals.contact_id é NOT NULL (baseline.sql), e crm_leads.contact_id
-  // é opcional — um negócio sem contato vinculado quebraria o INSERT com um …
+  // crm_proposals.contact_id is NOT NULL (baseline.sql), while
+  // crm_leads.contact_id is optional. A deal without a linked contact would
+  // make the INSERT fail with a database error.
   if (!lead.contact_id) {
     return fail(
       "validation_failed",
@@ -89,26 +90,25 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // §5.3 — um rascunho aberto por negócio. Pré-checagem para dar mensagem
-  // clara;
-  const { data: rascunhoExistente } = await supabase
+  // §5.3 — one open draft per deal. Pre-check to provide a clear message.
+  const { data: existingDraft } = await supabase
     .from("crm_proposals")
     .select("id")
     .eq("organization_id", authz.org.orgId)
     .eq("lead_id", input.lead_id)
     .eq("status", "rascunho")
     .maybeSingle();
-  if (rascunhoExistente) {
+  if (existingDraft) {
     return fail(
       "validation_failed",
       t("This deal already has an open proposal draft. Open it and continue there."),
       409,
-      { requestId, details: { rascunho_aberto_id: rascunhoExistente.id } },
+      { requestId, details: { rascunho_aberto_id: existingDraft.id } },
     );
   }
 
-  // D11 — a proposta nasce na moeda da organização; item de catálogo em
-  // moeda diferente é recusado dentro do resolvedor, nunca convertido.
+  // D11 — proposals use the organization's currency. The resolver rejects
+  // catalog items in a different currency; it never converts them.
   const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
   const resolvido = await resolverItensDaProposta(supabase, authz.org.orgId, input.itens, moeda);
   if (!resolvido.ok) {
@@ -116,23 +116,23 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const { data: org } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
-  const padroes = resolverPadroesDaProposta((org as { settings?: unknown } | null)?.settings);
+  const defaults = resolverPadroesDaProposta((org as { settings?: unknown } | null)?.settings);
 
   let validUntil = input.valid_until;
   if (validUntil === undefined) {
-    const fuso = await fusoDaOrganizacao(supabase, authz.org.orgId);
-    validUntil = somarDiasNoFuso(new Date(), padroes.defaultValidDays, fuso);
+    const timeZone = await fusoDaOrganizacao(supabase, authz.org.orgId);
+    validUntil = somarDiasNoFuso(new Date(), defaults.defaultValidDays, timeZone);
   }
-  const condicoes = input.condicoes ?? padroes.defaultConditions;
+  const conditions = input.condicoes ?? defaults.defaultConditions;
 
-  const { data: proposta, error: propErr } = await supabase
+  const { data: proposal, error: propErr } = await supabase
     .from("crm_proposals")
     .insert({
       organization_id: authz.org.orgId,
       lead_id: input.lead_id,
       contact_id: lead.contact_id,
       titulo: input.titulo,
-      condicoes,
+      condicoes: conditions,
       valid_until: validUntil ?? null,
       total_cents: resolvido.totalCents,
       pricing_status: resolvido.pricingStatus,
@@ -142,19 +142,19 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select("id")
     .single();
   if (propErr) {
-    // 23505 = a corrida que a pré-checagem acima não pegou (dois cliques
-    // quase simultâneos) — o índice único do banco é quem decide de verdade.
+    // 23505 means the pre-check missed a race (two near-simultaneous clicks).
+    // The database's unique index is the final authority.
     if ((propErr as { code?: string }).code === "23505") {
       return fail("validation_failed", t("This deal already has an open proposal draft."), 409, { requestId });
     }
     return fail("internal_error", t("Failed to create the proposal."), 500, { requestId });
   }
-  if (!proposta) return fail("internal_error", t("Failed to create the proposal."), 500, { requestId });
+  if (!proposal) return fail("internal_error", t("Failed to create the proposal."), 500, { requestId });
 
   if (resolvido.itens.length > 0) {
-    const { error: itensErr } = await supabase.from("crm_proposal_items").insert(
+    const { error: itemsError } = await supabase.from("crm_proposal_items").insert(
       resolvido.itens.map((it) => ({
-        proposal_id: proposta.id,
+        proposal_id: proposal.id,
         organization_id: authz.org.orgId,
         product_id: it.product_id,
         descricao: it.descricao,
@@ -164,23 +164,23 @@ export async function POST(req: NextRequest): Promise<Response> {
         position: it.position,
       })),
     );
-    if (itensErr) {
-      // Sem isto, a proposta ficava um rascunho VAZIO — e, depois da C3, um
-      // rascunho vazio ainda ocupa a trava de "um rascunho por negócio" …
-      await createAdminClient().from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", proposta.id);
+    if (itemsError) {
+      // Without this, the proposal would remain an EMPTY draft, which still
+      // occupies the "one draft per deal" constraint after C3.
+      await createAdminClient().from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", proposal.id);
       return fail("internal_error", t("Failed to save the items."), 500, { requestId });
     }
   }
 
-  // Vocabulário fechado da timeline (lib/leads/activity-vocabulary.ts) e
-  // escritor canônico (lib/leads/activity-emitter.ts) — mesmo caminho que o …
+  // Use the closed timeline vocabulary (lib/leads/activity-vocabulary.ts) and
+  // canonical writer (lib/leads/activity-emitter.ts).
   await emitLeadActivity(supabase, {
     organizationId: authz.org.orgId,
     leadId: input.lead_id,
     contactId: lead.contact_id,
     type: "proposal_drafted",
     sourceModule: "proposals",
-    sourceId: proposta.id,
+    sourceId: proposal.id,
     actor: { type: "user", id: authz.user.id },
     reason: `Proposal draft created: ${input.titulo}`,
   });
@@ -190,9 +190,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: "crm_proposals",
-    resourceId: proposta.id,
+    resourceId: proposal.id,
     requestId,
   });
 
-  return ok({ id: proposta.id }, { requestId, status: 201 });
+  return ok({ id: proposal.id }, { requestId, status: 201 });
 }

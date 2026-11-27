@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/pipelines — lista os funis da org ativa (nome + slug), RLS-scoped.
- * Existia só o handler interno (usado pelo MCP);
+ * GET /api/v1/pipelines — lists the active organization's pipelines (name + slug), RLS-scoped.
+ * Previously, only the internal handler existed (used by MCP);
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -28,7 +28,7 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const supabase = await createClient();
   try {
@@ -43,8 +43,8 @@ export async function GET(): Promise<Response> {
   }
 }
 
-// `.max(80)`: o nome é o título de uma linha da lista e o topo do quadro, não um
-// parágrafo. O banco não limita, mas a tela quebra muito antes disso.
+// `.max(80)`: the name is the title of a list row and the board header, not a
+// paragraph. The database has no limit, but the UI breaks well before that.
 const bodySchema = z
   .object({
     name: z.string().min(1).max(80),
@@ -52,16 +52,16 @@ const bodySchema = z
   })
   .strict();
 
-/** As etapas com que o funil nasce, já com a régua de posição do board. */
-function etapasIniciais(orgId: string, pipelineId: string) {
-  return ETAPAS_INICIAIS.map((etapa, i) => ({
+/** The stages created with a pipeline, using the board's position scale. */
+function initialStages(orgId: string, pipelineId: string) {
+  return ETAPAS_INICIAIS.map((stage, i) => ({
     organization_id: orgId,
     pipeline_id: pipelineId,
-    name: etapa.name,
-    slug: etapa.slug,
+    name: stage.name,
+    slug: stage.slug,
     position: (i + 1) * 1000,
-    is_won: etapa.is_won,
-    is_lost: etapa.is_lost,
+    is_won: stage.is_won,
+    is_lost: stage.is_lost,
   }));
 }
 
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_pipelines" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   let json: unknown;
@@ -94,52 +94,52 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  let funis: FunilEditavel[];
+  let pipelines: FunilEditavel[];
   try {
-    funis = await lerFunis(supabase, orgId);
+    pipelines = await lerFunis(supabase, orgId);
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }
 
-  // ⚠️ VALIDAR ANTES DE TOCAR O BANCO. O índice único é a rede de segurança, não
-  // a primeira linha: um 23505 cru não diz QUAL funil já tem esse nome.
-  const veredito = validarNomeDeFunil(name, funis, null);
-  if (!veredito.ok) return fail("unprocessable_entity", veredito.erro, 422, { requestId });
+  // ⚠️ VALIDATE BEFORE TOUCHING THE DATABASE. The unique index is the safety net, not
+  // the first line of defense: a raw 23505 does not say WHICH pipeline already has this name.
+  const validation = validarNomeDeFunil(name, pipelines, null);
+  if (!validation.ok) return fail("unprocessable_entity", validation.erro, 422, { requestId });
 
   const row = {
     organization_id: orgId,
     name,
     description,
-    // Arquivados entram na conta do slug: `uniq_crm_pipelines_org_slug` não é parcial.
-    slug: slugDeFunil(name, funis.map((f) => f.slug)),
-    // No fim da lista: funil novo aparecendo no meio seria a tela decidindo por
-    // quem criou. `lerFunis` vem ordenado.
-    position: posicaoEntre(funis[funis.length - 1]?.position ?? null, null),
-    // ⚠️ O PRIMEIRO FUNIL DA ORGANIZAÇÃO NASCE PADRÃO. Numa instalação onde o
-    // gatilho de seed não rodou, a org fica sem padrão nenhum — e todo lead …
-    is_default: funis.filter((f) => !f.is_archived).length === 0,
+    // Archived pipelines count toward the slug: `uniq_crm_pipelines_org_slug` is not partial.
+    slug: slugDeFunil(name, pipelines.map((f) => f.slug)),
+    // At the end of the list: placing a new pipeline in the middle would make the UI decide
+    // on behalf of whoever created it. `lerFunis` returns them in order.
+    position: posicaoEntre(pipelines[pipelines.length - 1]?.position ?? null, null),
+    // ⚠️ THE ORGANIZATION'S FIRST PIPELINE IS CREATED AS THE DEFAULT. On an installation where the
+    // seed trigger did not run, the organization has no default pipeline — and every lead…
+    is_default: pipelines.filter((f) => !f.is_archived).length === 0,
   };
 
-  const { data: criado, error } = await supabase
+  const { data: createdPipeline, error } = await supabase
     .from("crm_pipelines")
     .insert(row)
     .select("id")
     .single();
 
   if (error) {
-    const conflito = conflitoDoBanco(error as { code?: string }, name, requestId);
-    if (conflito) return conflito;
+    const conflict = conflitoDoBanco(error as { code?: string }, name, requestId);
+    if (conflict) return conflict;
     return fail("internal_error", error.message, 500, { requestId });
   }
-  const pipelineId = (criado as { id: string }).id;
+  const pipelineId = (createdPipeline as { id: string }).id;
 
-  const { error: etapasErr } = await supabase
+  const { error: stagesError } = await supabase
     .from("crm_stages")
-    .insert(etapasIniciais(orgId, pipelineId));
+    .insert(initialStages(orgId, pipelineId));
 
-  // ⚠️ COMPENSAÇÃO, PORQUE SÃO DUAS ESCRITAS SEM TRANSAÇÃO. Um funil sem etapa é
-  // quadro morto:
-  if (etapasErr) {
+  // ⚠️ COMPENSATION, BECAUSE THESE ARE TWO WRITES WITHOUT A TRANSACTION. A pipeline without stages is
+  // a dead board:
+  if (stagesError) {
     await supabase
       .from("crm_pipelines")
       .delete()
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       "internal_error",
       `Couldn't create the stages of «${name}». Nothing was saved — try again.`,
       500,
-      { requestId, details: { erro: etapasErr.message } },
+      { requestId, details: { erro: stagesError.message } },
     );
   }
 
@@ -163,10 +163,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     metadata: { name, slug: row.slug, is_default: row.is_default },
   });
 
-  // Relê em vez de espelhar o que foi pedido: a tela mostra o que o banco tem.
+  // Read back instead of echoing the request: the UI shows what is in the database.
   try {
-    const depois = await lerFunis(supabase, orgId);
-    return ok(corpo(depois), { status: 201, requestId });
+    const refreshedPipelines = await lerFunis(supabase, orgId);
+    return ok(corpo(refreshedPipelines), { status: 201, requestId });
   } catch (err) {
     return fail("internal_error", (err as Error).message, 500, { requestId });
   }

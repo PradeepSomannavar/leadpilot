@@ -6,9 +6,9 @@ import type { EtapasDoFluxo } from "../EtapasDoFluxo";
 import { ConditionForm } from "./ConditionForm";
 import type { ConfigOf } from "./shared";
 
-/** As etapas que o construtor enxerga, trocadas por teste — sem react-query nem rede. */
-let etapasDoFluxo: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
-vi.mock("../EtapasDoFluxo", () => ({ useEtapasDoFluxo: () => etapasDoFluxo }));
+  /** Stages visible to the builder, replaced by the test — no react-query or network. */
+let flowStages: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
+vi.mock("../EtapasDoFluxo", () => ({ useEtapasDoFluxo: () => flowStages }));
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -17,10 +17,10 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
 });
 
-/** `delay: null` — sem isso o Radix Select estoura o teto do vitest sob carga. */
-const usuario = () => userEvent.setup({ delay: null });
+  /** `delay: null` — otherwise Radix Select can exceed Vitest's timeout under load. */
+const makeUser = () => userEvent.setup({ delay: null });
 
-const POR_REGRA: ConfigOf<"condition"> = {
+const PER_RULE: ConfigOf<"condition"> = {
   combinator: "and",
   branching: "per_check",
   checks: [
@@ -29,88 +29,88 @@ const POR_REGRA: ConfigOf<"condition"> = {
   ],
 };
 
-function renderizar(config: ConfigOf<"condition">, ramosLigados: string[] = []) {
-  const gravados: ConfigOf<"condition">[] = [];
-  render(<ConditionForm config={config} onChange={(c) => gravados.push(c)} ramosLigados={ramosLigados} />);
-  return gravados;
+function renderizar(config: ConfigOf<"condition">, connectedBranches: string[] = []) {
+  const saved: ConfigOf<"condition">[] = [];
+  render(<ConditionForm config={config} onChange={(c) => saved.push(c)} ramosLigados={connectedBranches} />);
+  return saved;
 }
 
-describe("ConditionForm — o modo sobrevive a uma edição qualquer", () => {
-  it("editar o valor de uma regra NÃO apaga o modo uma-saída-por-regra", async () => {
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA);
+describe("ConditionForm — the mode survives any edit", () => {
+  it("editing a rule value does NOT erase one-output-per-rule mode", async () => {
+    const user = makeUser();
+    const saved = renderizar(PER_RULE);
 
     await user.type(screen.getAllByLabelText("Value")[0]!, "x");
 
-    expect(gravados.length).toBeGreaterThan(0);
-    expect(gravados.at(-1)!.branching).toBe("per_check");
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved.at(-1)!.branching).toBe("per_check");
   });
 
-  it("editar mantém os ids das regras — é o que segura a aresta no lugar", async () => {
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA);
+  it("editing keeps the rule IDs — that is what holds the edge in place", async () => {
+    const user = makeUser();
+    const saved = renderizar(PER_RULE);
 
     await user.type(screen.getByLabelText("Output name 1"), "!");
 
-    expect(gravados.at(-1)!.checks.map((c) => c.id)).toEqual(["regra-1", "regra-2"]);
+    expect(saved.at(-1)!.checks.map((c) => c.id)).toEqual(["regra-1", "regra-2"]);
   });
 
-  it("apagar o nome da saída remove o campo em vez de gravar vazio e reprovar", async () => {
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA);
+  it("clearing the output name drops the field instead of saving empty and failing", async () => {
+    const user = makeUser();
+    const saved = renderizar(PER_RULE);
 
     await user.clear(screen.getByLabelText("Output name 1"));
 
-    expect(gravados.at(-1)!.checks[0]!.label).toBeUndefined();
-    expect(gravados.at(-1)!.checks[0]!.id).toBe("regra-1");
+    expect(saved.at(-1)!.checks[0]!.label).toBeUndefined();
+    expect(saved.at(-1)!.checks[0]!.id).toBe("regra-1");
   });
 
-  it("um nó de fluxo antigo não ganha a chave nova só por ser editado", async () => {
-    const user = usuario();
+  it("an old flow node does not gain the new key just by being edited", async () => {
+    const user = makeUser();
     const v1: ConfigOf<"condition"> = {
       combinator: "and",
       checks: [{ field: "tag", op: "contains", value: "vip" }],
     };
-    const gravados = renderizar(v1);
+    const saved = renderizar(v1);
 
     await user.type(screen.getByLabelText("Value"), "x");
 
-    expect(gravados.at(-1)).not.toHaveProperty("branching");
+    expect(saved.at(-1)).not.toHaveProperty("branching");
   });
 });
 
-describe("ConditionForm — trocar de modo avisa antes", () => {
-  it("com ligação que vai ficar órfã, pergunta e diz QUANTAS antes de aplicar", async () => {
-    const user = usuario();
-    // As duas regras estão ligadas; no modo combinado esses ramos deixam de existir.
-    const gravados = renderizar(POR_REGRA, ["regra-1", "regra-2"]);
+describe("ConditionForm — changing modes warns first", () => {
+  it("with a connection about to be orphaned, asks and says HOW MANY before applying", async () => {
+    const user = makeUser();
+    // Both rules are enabled; these branches do not exist in combined mode.
+    const saved = renderizar(PER_RULE, ["regra-1", "regra-2"]);
 
     await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
     await user.click(await screen.findByRole("option", { name: /Avaliar as regras juntas/ }));
 
-    const aviso = screen.getByTestId("cond-troca-aviso");
-    expect(aviso).toHaveTextContent("2 ligações sem saída");
-    // E, principalmente: NADA foi gravado ainda.
-    expect(gravados).toEqual([]);
+    const warning = screen.getByTestId("cond-troca-aviso");
+    expect(warning).toHaveTextContent("2 ligações sem saída");
+    // And most importantly: NOTHING has been saved yet.
+    expect(saved).toEqual([]);
 
     await user.click(screen.getByRole("button", { name: "Switch anyway" }));
-    expect(gravados.at(-1)).not.toHaveProperty("branching");
+    expect(saved.at(-1)).not.toHaveProperty("branching");
   });
 
-  it("cancelar deixa tudo como estava", async () => {
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA, ["regra-1"]);
+  it("canceling leaves everything as it was", async () => {
+    const user = makeUser();
+    const saved = renderizar(PER_RULE, ["regra-1"]);
 
     await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
     await user.click(await screen.findByRole("option", { name: /Avaliar as regras juntas/ }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByTestId("cond-troca-aviso")).toBeNull();
-    expect(gravados).toEqual([]);
+    expect(saved).toEqual([]);
   });
 
-  it("sem nenhuma ligação órfã, troca direto e já dá id estável para cada regra", async () => {
-    const user = usuario();
+  it("with no orphaned connection, switches immediately and assigns a stable ID to each rule", async () => {
+    const user = makeUser();
     const v1: ConfigOf<"condition"> = {
       combinator: "and",
       checks: [
@@ -118,118 +118,118 @@ describe("ConditionForm — trocar de modo avisa antes", () => {
         { field: "steps_taken", op: "gte", value: 3 },
       ],
     };
-    const gravados = renderizar(v1, []);
+    const saved = renderizar(v1, []);
 
     await user.click(screen.getByRole("combobox", { name: "How the rules decide the path" }));
     await user.click(await screen.findByRole("option", { name: "One output per rule" }));
 
     expect(screen.queryByTestId("cond-troca-aviso")).toBeNull();
-    const ultimo = gravados.at(-1)!;
-    expect(ultimo.branching).toBe("per_check");
-    const ids = ultimo.checks.map((c) => c.id);
+    const last = saved.at(-1)!;
+    expect(last.branching).toBe("per_check");
+    const ids = last.checks.map((c) => c.id);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
     expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
   });
 });
 
-describe("ConditionForm — a regra nasce e muda sem decidir sozinha", () => {
-  const ID_PAGO = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+describe("ConditionForm — a rule is created and changed without deciding on its own", () => {
+  const PAID_ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
 
   beforeEach(() => {
-    etapasDoFluxo = {
-      etapas: [{ stageId: ID_PAGO, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null }],
+    flowStages = {
+      etapas: [{ stageId: PAID_ID, stageName: "Pago", pipelineId: "p1", pipelineName: "Sales", isPerda: false, settingsDoFunil: null }],
       carregando: false,
       falhou: false,
-      nomes: { etapa: (id) => (id === ID_PAGO ? "Pago · Vendas" : null) },
+      nomes: { etapa: (id) => (id === PAID_ID ? "Pago · Vendas" : null) },
     };
   });
 
-  it("'+ Condição' acrescenta uma regra A PREENCHER — nunca uma que vale para todo lead", async () => {
-    // Era `passos ≥ 0`: verdadeira sempre, e no modo por regra desviava todo lead.
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA);
+  it("'+ Condition' adds a rule LEFT TO BE FILLED IN — never one that matches every lead", async () => {
+    // It used to be `passos ≥ 0`: always true, and in per-rule mode it diverted every lead.
+    const user = makeUser();
+    const saved = renderizar(PER_RULE);
 
     await user.click(screen.getByRole("button", { name: "Condition" }));
 
-    expect(gravados.at(-1)!.checks.at(-1)).toEqual({ id: "regra-3", field: "lead_stage", op: "eq", value: "" });
+    expect(saved.at(-1)!.checks.at(-1)).toEqual({ id: "regra-3", field: "lead_stage", op: "eq", value: "" });
   });
 
-  it("a etapa é escolhida na lista pelo nome e grava o id que o motor compara", async () => {
-    const user = usuario();
-    const gravados = renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "" }] });
+  it("the stage is selected from the list by name and saves the ID the engine compares", async () => {
+    const user = makeUser();
+    const saved = renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "" }] });
 
     await user.click(screen.getByRole("combobox", { name: "Value" }));
     await user.click(await screen.findByRole("option", { name: "Pago · Vendas" }));
 
-    expect(gravados.at(-1)!.checks[0]!.value).toBe(ID_PAGO);
+    expect(saved.at(-1)!.checks[0]!.value).toBe(PAID_ID);
     expect(screen.getByText("The lead is in stage “Pago · Vendas”")).toBeInTheDocument();
   });
 
-  it("o nome digitado à mão num fluxo antigo aparece como AVISO, não como etapa escolhida", () => {
+  it("a manually typed name in a legacy flow appears as a WARNING, not as a selected stage", () => {
     renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: "PAGO" }] });
 
-    const aviso = screen.getByTestId("regra-etapa-solta");
-    expect(aviso).toHaveTextContent("“PAGO” foi digitado à mão e não é uma etapa do funil");
+    const warning = screen.getByTestId("regra-etapa-solta");
+    expect(warning).toHaveTextContent("“PAGO” foi digitado à mão e não é uma etapa do funil");
     expect(screen.getByRole("combobox", { name: "Value" })).toHaveTextContent("Choose the stage");
   });
 
-  it("etapa apagada avisa sem mostrar o id", () => {
-    const APAGADA = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
-    renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "neq", value: APAGADA }] });
+  it("a deleted stage warns without showing its ID", () => {
+    const DELETED = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d";
+    renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "neq", value: DELETED }] });
 
-    const aviso = screen.getByTestId("regra-etapa-solta");
-    expect(aviso).toHaveTextContent("The chosen stage is no longer in the list of active stages — it was archived or deleted.");
-    expect(document.body).not.toHaveTextContent(APAGADA);
+    const warning = screen.getByTestId("regra-etapa-solta");
+    expect(warning).toHaveTextContent("The chosen stage is no longer in the list of active stages — it was archived or deleted.");
+    expect(document.body).not.toHaveTextContent(DELETED);
   });
 
-  it("enquanto as etapas carregam, não acusa etapa solta", () => {
-    etapasDoFluxo = { etapas: [], carregando: true, falhou: false, nomes: { etapa: () => "…" } };
-    renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: ID_PAGO }] });
+  it("does not flag a stray stage while stages are loading", () => {
+    flowStages = { etapas: [], carregando: true, falhou: false, nomes: { etapa: () => "…" } };
+    renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: PAID_ID }] });
 
     expect(screen.queryByTestId("regra-etapa-solta")).toBeNull();
   });
 
-  it("leitura que falhou não acusa a regra: diz que não deu para carregar, e preserva o valor", () => {
-    etapasDoFluxo = { etapas: [], carregando: false, falhou: true, nomes: { etapa: () => "…" } };
-    renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: ID_PAGO }] });
+  it("a failed read does not flag the rule: says it could not load, and preserves the value", () => {
+    flowStages = { etapas: [], carregando: false, falhou: true, nomes: { etapa: () => "…" } };
+    renderizar({ combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: PAID_ID }] });
 
     expect(screen.getByTestId("regra-etapas-indisponiveis")).toHaveTextContent("I couldn't load the stages right now.");
     expect(screen.queryByTestId("regra-etapa-solta")).toBeNull();
   });
 
-  it("a regra que vale para todo contato se avisa enquanto se escreve", () => {
-    // Era o padrão do produto (`passos ≥ 0`) e continua digitável: no modo uma
-    // saída por regra ela leva todo mundo e as outras saídas morrem.
+  it("a rule matching every contact is flagged while it is being written", () => {
+    // It was the product default (`passos ≥ 0`) and remains editable: in one-output-
+    // per-rule mode it takes everyone, leaving the other outputs unused.
     renderizar({ combinator: "and", checks: [{ field: "steps_taken", op: "gte", value: 0 }] });
 
     expect(screen.getByTestId("regra-vale-sempre-0")).toHaveTextContent("This rule applies to every contact.");
   });
 
-  it("passos com valor de verdade não é acusado de valer sempre", () => {
+  it("steps with a real value is not flagged as always matching", () => {
     renderizar({ combinator: "and", checks: [{ field: "steps_taken", op: "gte", value: 3 }] });
 
     expect(screen.queryByTestId("regra-vale-sempre-0")).toBeNull();
   });
 
-  it("passos digitado grava NÚMERO — o motor não compara texto com número", async () => {
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA);
+  it("typed steps save a NUMBER — the engine does not compare text with a number", async () => {
+    const user = makeUser();
+    const saved = renderizar(PER_RULE);
 
-    const campo = screen.getAllByLabelText("Value")[1]!;
-    await user.clear(campo);
-    await user.type(campo, "5");
+    const field = screen.getAllByLabelText("Value")[1]!;
+    await user.clear(field);
+    await user.type(field, "5");
 
-    expect(gravados.at(-1)!.checks[1]!.value).toBe(5);
+    expect(saved.at(-1)!.checks[1]!.value).toBe(5);
   });
 
-  it("trocar o campo recomeça o valor — o 3 de passos não vira a etapa “3”", async () => {
-    const user = usuario();
-    const gravados = renderizar(POR_REGRA);
+  it("changing the field resets the value — the 3 from steps does not become stage “3”", async () => {
+    const user = makeUser();
+    const saved = renderizar(PER_RULE);
 
     await user.click(screen.getAllByRole("combobox", { name: "Field" })[1]!);
     await user.click(await screen.findByRole("option", { name: "Contact tag" }));
 
-    expect(gravados.at(-1)!.checks[1]).toMatchObject({ id: "regra-2", field: "tag", value: "" });
+    expect(saved.at(-1)!.checks[1]).toMatchObject({ id: "regra-2", field: "tag", value: "" });
   });
 });

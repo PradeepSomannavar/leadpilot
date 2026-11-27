@@ -40,7 +40,7 @@ interface Props {
 
 export function AgentRowMenu({ agent }: Props) {
   const t = useT();
-  const recarregarLista = useRecarregarListaDeAgentes();
+  const reloadList = useRecarregarListaDeAgentes();
   const [isPending, startTransition] = useTransition();
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -56,7 +56,7 @@ export function AgentRowMenu({ agent }: Props) {
         const res = await action();
         if (res.ok) {
           toast.success(label);
-          await recarregarLista();
+          await reloadList();
         } else {
           const message =
             res.error === "cannot_archive_default"
@@ -132,8 +132,8 @@ export function AgentRowMenu({ agent }: Props) {
               e.preventDefault();
               setArchiveOpen(true);
             }}
-            // O item desabilitado herda `pointer-events-none`, e sem hover o
-            // `title` acima nunca aparece.
+// The disabled item inherits `pointer-events-none`, and without hover the
+// The `title` above is never shown.
             className="text-destructive focus:text-destructive data-[disabled]:pointer-events-auto"
           >
             <Archive size={14} aria-hidden className="mr-2" /> {t("Archive")}

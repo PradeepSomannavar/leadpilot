@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * O cartão "Mapas" em Provedores: a chave do Google que transforma o pino de
- * localização do WhatsApp em rua e cidade aproximadas.
+ * The "Maps" card in Providers: the Google key that turns WhatsApp location
+ * pins into approximate street addresses and cities.
  */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -15,14 +15,14 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import type { MotivoDaFalha } from "@/lib/mapas/geocodificacao";
 
-interface Estado {
+interface MapState {
   configurada: boolean;
   ultimos4: string | null;
 }
 
 type Teste = { ok: true; endereco: string } | { ok: false; motivo: MotivoDaFalha | "erro"; detalhe: string | null };
 
-async function lerCorpo(res: Response): Promise<{ data?: unknown; error?: { message?: string } }> {
+async function readBody(res: Response): Promise<{ data?: unknown; error?: { message?: string } }> {
   try {
     return (await res.json()) as { data?: unknown; error?: { message?: string } };
   } catch {
@@ -32,92 +32,92 @@ async function lerCorpo(res: Response): Promise<{ data?: unknown; error?: { mess
 
 export function CartaoDeMapas() {
   const t = useT();
-  const [estado, setEstado] = useState<Estado | null>(null);
-  const [erroDeCarga, setErroDeCarga] = useState(false);
-  const [chave, setChave] = useState("");
-  const [ocupado, setOcupado] = useState<null | "salvar" | "testar" | "remover">(null);
+  const [state, setState] = useState<MapState | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState<null | "salvar" | "testar" | "remover">(null);
   const [teste, setTeste] = useState<Teste | null>(null);
 
-  const carregar = useCallback(async () => {
+  const load = useCallback(async () => {
     const res = await fetch("/api/v1/ai/mapas").catch(() => null);
     if (!res || !res.ok) {
-      setErroDeCarga(true);
+      setLoadError(true);
       return;
     }
-    const corpo = await lerCorpo(res);
-    setEstado(corpo.data as Estado);
-    setErroDeCarga(false);
+    const body = await readBody(res);
+    setState(body.data as MapState);
+    setLoadError(false);
   }, []);
 
   useEffect(() => {
-    void carregar();
-  }, [carregar]);
+    void load();
+  }, [load]);
 
-  async function salvar() {
-    setOcupado("salvar");
+  async function save() {
+    setBusy("salvar");
     setTeste(null);
     try {
       const res = await fetch("/api/v1/ai/mapas", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ api_key: chave.trim() }),
+        body: JSON.stringify({ api_key: key.trim() }),
       });
-      const corpo = await lerCorpo(res);
+      const body = await readBody(res);
       if (!res.ok) {
-        toast.error(corpo.error?.message ?? t("I couldn't save the key."));
+        toast.error(body.error?.message ?? t("I couldn't save the key."));
         return;
       }
-      setEstado(corpo.data as Estado);
-      setChave("");
+      setState(body.data as MapState);
+      setKey("");
       toast.success(t("Maps key saved."));
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   }
 
-  async function testar() {
-    setOcupado("testar");
+  async function test() {
+    setBusy("testar");
     setTeste(null);
     try {
       const res = await fetch("/api/v1/ai/mapas/testar", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(chave.trim() ? { api_key: chave.trim() } : {}),
+        body: JSON.stringify(key.trim() ? { api_key: key.trim() } : {}),
       });
-      const corpo = await lerCorpo(res);
+      const body = await readBody(res);
       if (!res.ok) {
-        toast.error(corpo.error?.message ?? t("I couldn't test right now."));
+        toast.error(body.error?.message ?? t("I couldn't test right now."));
         return;
       }
-      setTeste(corpo.data as Teste);
+      setTeste(body.data as Teste);
     } catch {
       setTeste({ ok: false, motivo: "erro", detalhe: null });
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   }
 
-  async function remover() {
-    setOcupado("remover");
+  async function remove() {
+    setBusy("remover");
     setTeste(null);
     try {
       const res = await fetch("/api/v1/ai/mapas", { method: "DELETE" });
-      const corpo = await lerCorpo(res);
+      const body = await readBody(res);
       if (!res.ok) {
-        toast.error(corpo.error?.message ?? t("I couldn't remove the key."));
+        toast.error(body.error?.message ?? t("I couldn't remove the key."));
         return;
       }
-      setEstado({ configurada: false, ultimos4: null });
+      setState({ configurada: false, ultimos4: null });
       toast.success(t("Maps key removed."));
     } finally {
-      setOcupado(null);
+      setBusy(null);
     }
   }
 
-  const podeTestar = Boolean(chave.trim()) || Boolean(estado?.configurada);
+  const canTest = Boolean(key.trim()) || Boolean(state?.configurada);
 
-  // O que cada falha pede de quem configura — em frase de gente, não o status do Google.
-  const explicacao: Record<MotivoDaFalha | "erro", string> = {
+// Explain what each failure requires in plain language, not Google's status.
+  const explanation: Record<MotivoDaFalha | "erro", string> = {
     api_desativada: t(
       "The Geocoding API is not enabled in this key's project. In Google Cloud: APIs & Services › Library › Geocoding API › Enable.",
     ),
@@ -135,10 +135,10 @@ export function CartaoDeMapas() {
     <Card className="mt-8 p-4" data-testid="cartao-de-mapas">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{t("Maps (Google)")}</h2>
-        {estado &&
-          (estado.configurada ? (
+        {state &&
+          (state.configurada ? (
             <Badge variant="secondary" data-testid="mapas-estado">
-              {t("Key saved")} ···{estado.ultimos4}
+              {t("Key saved")} ···{state.ultimos4}
             </Badge>
           ) : (
             <Badge variant="outline" data-testid="mapas-estado">
@@ -152,20 +152,20 @@ export function CartaoDeMapas() {
         )}
       </p>
 
-      {erroDeCarga && (
+      {loadError && (
         <p className="mt-3 text-sm text-destructive">{t("I couldn't read the maps settings.")}</p>
       )}
 
       <div className="mt-4 space-y-2">
         <Label htmlFor="chave-de-mapas">
-          {estado?.configurada ? t("Change the Geocoding API key") : t("Geocoding API key")}
+          {state?.configurada ? t("Change the Geocoding API key") : t("Geocoding API key")}
         </Label>
         <Input
           id="chave-de-mapas"
           type="password"
           autoComplete="off"
-          value={chave}
-          onChange={(e) => setChave(e.target.value)}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
           placeholder="AIza…"
           data-testid="mapas-chave"
         />
@@ -177,14 +177,14 @@ export function CartaoDeMapas() {
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={salvar} disabled={!chave.trim() || ocupado !== null} data-testid="mapas-salvar">
+        <Button onClick={save} disabled={!key.trim() || busy !== null} data-testid="mapas-salvar">
           {t("Save key")}
         </Button>
-        <Button variant="outline" onClick={testar} disabled={!podeTestar || ocupado !== null} data-testid="mapas-testar">
-          {ocupado === "testar" ? t("Testing…") : t("Test")}
+        <Button variant="outline" onClick={test} disabled={!canTest || busy !== null} data-testid="mapas-testar">
+          {busy === "testar" ? t("Testing…") : t("Test")}
         </Button>
-        {estado?.configurada && (
-          <Button variant="ghost" onClick={remover} disabled={ocupado !== null} data-testid="mapas-remover">
+        {state?.configurada && (
+          <Button variant="ghost" onClick={remove} disabled={busy !== null} data-testid="mapas-remover">
             {t("Remove key")}
           </Button>
         )}
@@ -201,7 +201,7 @@ export function CartaoDeMapas() {
             </p>
           ) : (
             <>
-              <p>{explicacao[teste.motivo]}</p>
+              <p>{explanation[teste.motivo]}</p>
               {teste.detalhe && <p className="mt-1 text-xs text-muted-foreground">{teste.detalhe}</p>}
             </>
           )}

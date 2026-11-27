@@ -23,7 +23,7 @@ interface Props {
   onChange: (id: string) => void;
   disabled?: boolean;
   id?: string;
-  /** A instalação tem chave deste provedor no `.env`? */
+/** Does the installation have a key for this provider in `.env`? */
   instalacaoTemChave?: boolean;
 }
 
@@ -35,7 +35,7 @@ export const STATUS_LABEL: Record<ReturnType<typeof credentialStatus>, string> =
   inactive: "inactive",
 };
 
-/** O valor que representa "a chave que veio na instalação". */
+/** The value representing "the key provided with the installation". */
 export const CHAVE_DA_INSTALACAO = "__instalacao__";
 
 export function CredentialPicker({
@@ -45,13 +45,13 @@ export function CredentialPicker({
   onChange,
   disabled,
   id,
-  instalacaoTemChave = false,
+  instalacaoTemChave: installationHasKey = false,
 }: Props) {
   const t = useT();
   const filtered = credentials.filter((c) => c.provider === provider);
-  // Sem nenhuma das duas origens não há o que escolher — e é aí que o atalho
-  // para cadastrar precisa aparecer.
-  const semOpcao = filtered.length === 0 && !instalacaoTemChave;
+// With neither source available there is nothing to choose — that is when the shortcut
+  // to add a credential needs to appear.
+  const noOption = filtered.length === 0 && !installationHasKey;
 
   return (
     <div className="space-y-1">
@@ -67,7 +67,7 @@ export function CredentialPicker({
             runtime sempre soube usá-la; só esta tela não deixava escolhê-la, e o
             resultado era um editor onde o dono não conseguia salvar nada.
           */}
-          {instalacaoTemChave ? (
+          {installationHasKey ? (
             <SelectItem value={CHAVE_DA_INSTALACAO}>
               {t("This installation's key")} ({provider})
             </SelectItem>
@@ -80,14 +80,14 @@ export function CredentialPicker({
               </SelectItem>
             );
           })}
-          {semOpcao ? (
+          {noOption ? (
             <SelectItem value="__none__" disabled>
               {t("No credential")} {provider} {t("added")}
             </SelectItem>
           ) : null}
         </SelectContent>
       </Select>
-      {semOpcao ? (
+      {noOption ? (
         <p className="text-xs text-muted-foreground">
           <Link
             href="/app/ai/credentials"

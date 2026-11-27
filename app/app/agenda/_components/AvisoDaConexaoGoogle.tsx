@@ -8,34 +8,34 @@ import { Warning, X } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-/** O LEITOR que faltava. */
+/** Read and display the result of connecting to Google Calendar. */
 
-type Desfecho = {
-  /** `aviso` desenha faixa que fica; `nota` sai em toast e some. */
+type Outcome = {
+  /** `aviso` displays a persistent banner; `nota` displays a temporary toast. */
   formato: "aviso" | "nota";
   titulo: string;
   corpo: string;
-  /** Quem consegue resolver: a própria pessoa, ou quem cuidou da instalação. */
+  /** Who can resolve it: the person connecting or the installation administrator. */
   acao?: "reconectar" | "falar_com_quem_instalou";
 };
 
-const DESFECHOS: Record<string, Desfecho> = {
-  // ---- o único sucesso ----
+const OUTCOMES: Record<string, Outcome> = {
+  // ---- the only successful outcome ----
   agenda_conectada: {
     formato: "nota",
     titulo: "Google Calendar connected.",
     corpo: "Appointments already there show up here, and what you book here goes there too.",
   },
 
-  // ---- NÃO É ERRO: a pessoa clicou "Cancelar" na tela do Google ----
-  // Merece frase própria.
+  // ---- not an error: the person clicked "Cancel" on the Google screen ----
+  // Show a separate message for cancellation.
   conexao_cancelada: {
     formato: "nota",
     titulo: "You canceled the connection.",
     corpo: "Nothing changed. Connect again whenever you want.",
   },
 
-  // ---- da INSTALAÇÃO, não da pessoa: ela não tem o que fazer sozinha ----
+  // ---- installation issues the person cannot resolve on their own ----
   google_nao_configurado: {
     formato: "aviso",
     titulo: "This installation doesn't have the Google connection set up yet",
@@ -51,7 +51,7 @@ const DESFECHOS: Record<string, Desfecho> = {
     acao: "falar_com_quem_instalou",
   },
 
-  // ---- transitórios: tentar de novo costuma resolver ----
+  // ---- transient failures that retrying usually resolves ----
   retorno_nao_verificavel: {
     formato: "aviso",
     titulo: "The connection took too long and expired",
@@ -77,7 +77,7 @@ const DESFECHOS: Record<string, Desfecho> = {
     corpo: "The connection was authorized, but Google didn't say which account it is. Try again.",
     acao: "reconectar",
   },
-  /** O 403 que NÃO passa com o tempo. */
+  /** This 403 does not resolve on its own. */
   google_recusou_o_acesso: {
     formato: "aviso",
     titulo: "Google refused access to the calendar",
@@ -93,7 +93,7 @@ const DESFECHOS: Record<string, Desfecho> = {
     acao: "reconectar",
   },
 
-  // ---- a pessoa precisa refazer marcando as caixas ----
+  // ---- the person must reconnect with the permissions checked ----
   permissao_incompleta: {
     formato: "aviso",
     titulo: "Permission to read and write to your calendar is missing",
@@ -103,65 +103,65 @@ const DESFECHOS: Record<string, Desfecho> = {
   },
 };
 
-/** Fallback para código que esta tela ainda não conhece. */
-const DESCONHECIDO: Desfecho = {
+/** Fallback for an outcome code this screen does not recognize. */
+const UNKNOWN_OUTCOME: Outcome = {
   formato: "aviso",
   titulo: "I couldn't connect your Google Calendar",
   corpo: "The rest of the calendar keeps working normally. Trying again usually fixes it.",
   acao: "reconectar",
 };
 
-function lerDesfecho(params: URLSearchParams | ReturnType<typeof useSearchParams>) {
+function readOutcome(params: URLSearchParams | ReturnType<typeof useSearchParams>) {
   const ok = params.get("ok");
-  const erro = params.get("erro");
-  if (!ok && !erro) return null;
-  const chave = ok ?? erro!;
-  return { chave, desfecho: DESFECHOS[chave] ?? (ok ? DESFECHOS.agenda_conectada! : DESCONHECIDO) };
+  const error = params.get("erro");
+  if (!ok && !error) return null;
+  const code = ok ?? error!;
+  return { chave: code, desfecho: OUTCOMES[code] ?? (ok ? OUTCOMES.agenda_conectada! : UNKNOWN_OUTCOME) };
 }
 
 export function AvisoDaConexaoGoogle() {
   const t = useT();
   const params = useSearchParams();
   const router = useRouter();
-  const jaTratou = useRef(false);
+  const handled = useRef(false);
 
-  /** Estado derivado na PRIMEIRA leitura, não dentro de um efeito. */
-  const [faixa, setFaixa] = useState<Desfecho | null>(() => {
-    const lido = lerDesfecho(params);
-    return lido && lido.desfecho.formato === "aviso" ? lido.desfecho : null;
+  /** Derive state on the first read rather than inside an effect. */
+  const [banner, setBanner] = useState<Outcome | null>(() => {
+    const result = readOutcome(params);
+    return result && result.desfecho.formato === "aviso" ? result.desfecho : null;
   });
 
   useEffect(() => {
-    if (jaTratou.current) return;
-    const lido = lerDesfecho(params);
-    if (!lido) return;
-    jaTratou.current = true;
-    const { chave, desfecho } = lido;
+    if (handled.current) return;
+    const result = readOutcome(params);
+    if (!result) return;
+    handled.current = true;
+    const { chave: code, desfecho: outcome } = result;
 
-    if (desfecho.formato === "aviso") {
-      // a faixa já veio do estado inicial; aqui só se limpa a URL
+    if (outcome.formato === "aviso") {
+      // The banner comes from the initial state; this effect only clears the URL.
     } else {
-      // `import()` em vez de import de topo: o toast só é necessário em dois dos
-      // dez desfechos, e carregá-lo sempre pesaria a tela que abre todo dia.
+      // Use `import()` rather than a top-level import: only two of the ten outcomes
+      // need a toast, so do not load it every time the calendar opens.
       void import("sonner").then(({ toast }) => {
-        // `t()` aqui e não no catálogo: `DESFECHOS` é módulo, não componente,
-        // e um Record de rótulos fechados se traduz no ponto de render — a …
-        if (chave === "agenda_conectada") toast.success(t(desfecho.titulo), { description: t(desfecho.corpo) });
-        else toast(t(desfecho.titulo), { description: t(desfecho.corpo) });
+        // Call `t()` here, not in the catalog: the catalog is module-level data,
+        // so translate its fixed labels where they are displayed.
+        if (code === "agenda_conectada") toast.success(t(outcome.titulo), { description: t(outcome.corpo) });
+        else toast(t(outcome.titulo), { description: t(outcome.corpo) });
       });
     }
 
-    // Limpa a query para o reload não repetir o aviso — mesma razão do
-    // precedente da casa.
+    // Clear the query string so reloading does not repeat the notice, as in
+    // the existing codebase pattern.
     router.replace("/app/agenda");
   }, [params, router, t]);
 
-  if (!faixa) return null;
+  if (!banner) return null;
 
   return (
     <div
       data-testid="aviso-conexao-google"
-      data-acao={faixa.acao ?? "nenhuma"}
+      data-acao={banner.acao ?? "nenhuma"}
       role="alert"
       className={cn(
         "flex items-start gap-3 rounded-lg border p-3",
@@ -170,10 +170,10 @@ export function AvisoDaConexaoGoogle() {
     >
       <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-warning" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-text">{t(faixa.titulo)}</p>
-        <p className="mt-0.5 text-xs leading-4 text-text-muted">{t(faixa.corpo)}</p>
+        <p className="text-sm font-semibold text-text">{t(banner.titulo)}</p>
+        <p className="mt-0.5 text-xs leading-4 text-text-muted">{t(banner.corpo)}</p>
       </div>
-      {faixa.acao === "reconectar" && (
+      {banner.acao === "reconectar" && (
         <Button variant="outline" size="sm" data-testid="reconectar" className="shrink-0">
           {t("Connect again")}
         </Button>
@@ -182,7 +182,7 @@ export function AvisoDaConexaoGoogle() {
         type="button"
         aria-label={t("Close alert")}
         data-testid="fechar-aviso-google"
-        onClick={() => setFaixa(null)}
+        onClick={() => setBanner(null)}
         className="shrink-0 rounded-sm p-1 text-text-muted transition-colors hover:bg-surface hover:text-text"
       >
         <X size={14} weight="bold" aria-hidden />
@@ -191,5 +191,5 @@ export function AvisoDaConexaoGoogle() {
   );
 }
 
-/** Os códigos que esta tela sabe ler — exportado para o teste cobrar cobertura. */
-export const CODIGOS_CONHECIDOS = Object.keys(DESFECHOS);
+/** Export the codes this screen recognizes so the test can enforce coverage. */
+export const CODIGOS_CONHECIDOS = Object.keys(OUTCOMES);

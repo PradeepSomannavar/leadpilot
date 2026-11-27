@@ -22,8 +22,8 @@ const destino: FlowNode = {
   config: { outcome: "exhausted" },
 };
 
-describe("EdgeConfigPanel — excluir aresta", () => {
-  it("oferece Excluir aresta e dispara onDelete", async () => {
+describe("EdgeConfigPanel — delete edge", () => {
+  it("offers Delete edge and calls onDelete", async () => {
     const onDelete = vi.fn();
     render(
       <EdgeConfigPanel
@@ -35,9 +35,9 @@ describe("EdgeConfigPanel — excluir aresta", () => {
       />,
     );
 
-    const botao = screen.getByTestId("delete-edge");
-    expect(botao).toHaveTextContent("Delete edge");
-    await userEvent.setup({ delay: null }).click(botao);
+    const button = screen.getByTestId("delete-edge");
+    expect(button).toHaveTextContent("Delete edge");
+    await userEvent.setup({ delay: null }).click(button);
     expect(onDelete).toHaveBeenCalledOnce();
   });
 });

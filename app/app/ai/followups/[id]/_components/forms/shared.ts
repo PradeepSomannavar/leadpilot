@@ -1,6 +1,6 @@
 import type { FlowNode } from "@/lib/followup/graph-schema";
 
-/** Config do nó daquele `type` — o mesmo estreitamento que o painel usa para escolher o formulário. */
+/** Config for that node `type` — the same narrowing the panel uses to choose the form. */
 export type ConfigOf<T extends FlowNode["type"]> = Extract<FlowNode, { type: T }>["config"];
 
 export function msToMin(ms: number): number {

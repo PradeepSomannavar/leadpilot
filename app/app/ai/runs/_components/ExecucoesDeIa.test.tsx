@@ -74,7 +74,7 @@ describe("ExecucoesDeIa — the Jev filter", () => {
     await waitFor(() => expect(requested).toContain("/api/v1/ai/runs?status=erro&provider=typesafe"));
   });
 
-  it("'Só o Jev' adds the filter to the URL and removes it on the next click", async () => {
+  it("'Jev only' adds the filter to the URL and removes it on the next click", async () => {
     fetching = "";
     const { unmount } = render(<ExecucoesDeIa />);
     fireEvent.click(await screen.findByTestId("filtro-jev"));

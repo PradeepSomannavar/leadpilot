@@ -8,8 +8,8 @@ vi.mock("@/lib/api/client", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-// As etapas vêm de um hook com react-query; aqui o painel não precisa delas
-// (a regra de data não é regra de etapa), e sem o stub o provider faltaria.
+    // Stages come from a react-query hook; this panel does not need them
+    // (a date rule is not a stage rule), and without the stub the provider would be missing.
 vi.mock("@/hooks/followup/useEtapasDoFluxo", () => ({
   useEtapasDoFluxo: () => ({ etapas: [], carregando: false, falhou: false, nomes: {} }),
   etapasPorFunil: () => [],
@@ -18,7 +18,7 @@ vi.mock("@/hooks/followup/useEtapasDoFluxo", () => ({
 import { ConditionForm } from "./ConditionForm";
 
 beforeAll(() => {
-  // Radix Select usa pointer capture e scrollIntoView; o jsdom não tem nenhum.
+    // Radix Select uses pointer capture and scrollIntoView; jsdom implements neither.
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};
@@ -27,9 +27,9 @@ beforeAll(() => {
 
 type Check = { field: string; op: string; value: string | number; key?: string; id?: string };
 
-const REGRA_DE_ETAPA: Check = { field: "lead_stage", op: "eq", value: "" };
+const STAGE_RULE: Check = { field: "lead_stage", op: "eq", value: "" };
 
-function montar(checks: Check[] = [REGRA_DE_ETAPA]) {
+function renderForm(checks: Check[] = [STAGE_RULE]) {
   const onChange = vi.fn();
   render(
     <ConditionForm
@@ -40,17 +40,17 @@ function montar(checks: Check[] = [REGRA_DE_ETAPA]) {
   return { onChange };
 }
 
-/** A última regra que o painel entregou ao grafo. */
-function ultimaRegra(onChange: ReturnType<typeof vi.fn>): Check {
+  /** The last rule the panel passed to the graph. */
+function lastRule(onChange: ReturnType<typeof vi.fn>): Check {
   expect(onChange).toHaveBeenCalled();
-  const ultima = onChange.mock.calls.at(-1)![0] as { checks: Check[] };
-  return ultima.checks[0]!;
+  const last = onChange.mock.calls.at(-1)![0] as { checks: Check[] };
+  return last.checks[0]!;
 }
 
-/** Troca o campo da primeira regra para a opção de nome `rotulo`. */
-async function escolherCampo(user: ReturnType<typeof userEvent.setup>, rotulo: string) {
+  /** Change the first rule's field to the `rotulo` name option. */
+async function chooseField(user: ReturnType<typeof userEvent.setup>, label: string) {
   await user.click(screen.getByLabelText("Field"));
-  await user.click(await screen.findByRole("option", { name: rotulo }));
+  await user.click(await screen.findByRole("option", { name: label }));
 }
 
 beforeEach(() => {
@@ -58,10 +58,10 @@ beforeEach(() => {
   getMock.mockResolvedValue({ data: [] });
 });
 
-describe("a regra de data aparece no seletor de campo", () => {
-  it("«Data de um campo do negócio» é oferecida", async () => {
+describe("the date rule appears in the field selector", () => {
+  it("offers “Date from a deal field”", async () => {
     const user = userEvent.setup();
-    montar();
+    renderForm();
 
     await user.click(screen.getByLabelText("Field"));
 
@@ -70,30 +70,30 @@ describe("a regra de data aparece no seletor de campo", () => {
     ).toBeInTheDocument();
   });
 
-  it("escolhida, as DUAS entradas aparecem — qual campo e quantos dias", async () => {
+  it("once chosen, BOTH inputs appear — which field and how many days", async () => {
     const user = userEvent.setup();
-    montar();
+    renderForm();
 
-    await escolherCampo(user, "Date from a deal field");
+    await chooseField(user, "Date from a deal field");
 
     expect(screen.getByLabelText("Deal field with the date")).toBeInTheDocument();
     expect(screen.getByLabelText("Deadline in days")).toBeInTheDocument();
   });
 
-  it("o prazo nasce em 0, e a tela diz que 0 inclui hoje", async () => {
+  it("the deadline starts at 0, and the UI says 0 includes today", async () => {
     const user = userEvent.setup();
-    montar();
+    renderForm();
 
-    await escolherCampo(user, "Date from a deal field");
+    await chooseField(user, "Date from a deal field");
 
     expect(screen.getByLabelText("Deadline in days")).toHaveValue(0);
     expect(screen.getByPlaceholderText("0 = includes today")).toBeInTheDocument();
   });
 
-  it("o operador oferecido é o de data, não «é igual a»", async () => {
+  it("the operator offered is the date one, not “is equal to”", async () => {
     const user = userEvent.setup();
-    montar();
-    await escolherCampo(user, "Date from a deal field");
+    renderForm();
+    await chooseField(user, "Date from a deal field");
 
     await user.click(screen.getByLabelText("Operator"));
 
@@ -102,7 +102,7 @@ describe("a regra de data aparece no seletor de campo", () => {
     expect(screen.queryByRole("option", { name: "is equal to" })).not.toBeInTheDocument();
   });
 
-  it("o texto de ajuda explica o fuso e o zero", async () => {
+  it("the help text explains the time zone and zero", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <ConditionForm
@@ -117,80 +117,80 @@ describe("a regra de data aparece no seletor de campo", () => {
   });
 });
 
-describe("o que o painel GRAVA no grafo", () => {
-  it("campo «fim_teste» com prazo 0 é o caso do período de teste", async () => {
+describe("what the panel SAVES in the graph", () => {
+  it("field “fim_teste” with a deadline of 0 is the trial period case", async () => {
     const user = userEvent.setup();
-    const { onChange } = montar();
-    await escolherCampo(user, "Date from a deal field");
+    const { onChange } = renderForm();
+    await chooseField(user, "Date from a deal field");
 
     await user.type(screen.getByLabelText("Deal field with the date"), "fim_teste");
 
-    await waitFor(() => expect(ultimaRegra(onChange).key).toBe("fim_teste"));
-    const regra = ultimaRegra(onChange);
-    expect(regra.field).toBe("lead_date");
-    expect(regra.op).toBe("passou_ha");
-    expect(regra.value).toBe(0);
+    await waitFor(() => expect(lastRule(onChange).key).toBe("fim_teste"));
+    const rule = lastRule(onChange);
+    expect(rule.field).toBe("lead_date");
+    expect(rule.op).toBe("passou_ha");
+    expect(rule.value).toBe(0);
   });
 
-  it("prazo digitado vira NÚMERO, não texto (texto nunca compararia)", async () => {
+  it("a typed deadline becomes a NUMBER, not text (text would never compare)", async () => {
     const user = userEvent.setup();
-    const { onChange } = montar();
-    await escolherCampo(user, "Date from a deal field");
+    const { onChange } = renderForm();
+    await chooseField(user, "Date from a deal field");
 
     await user.type(screen.getByLabelText("Deal field with the date"), "fim_teste");
-    const prazo = screen.getByLabelText("Deadline in days");
-    await user.clear(prazo);
-    await user.type(prazo, "7");
+    const deadline = screen.getByLabelText("Deadline in days");
+    await user.clear(deadline);
+    await user.type(deadline, "7");
 
-    await waitFor(() => expect(ultimaRegra(onChange).value).toBe(7));
-    expect(typeof ultimaRegra(onChange).value).toBe("number");
+    await waitFor(() => expect(lastRule(onChange).value).toBe(7));
+    expect(typeof lastRule(onChange).value).toBe("number");
   });
 
-  it("o nome do campo é gravado sem espaços nas pontas", async () => {
+  it("the field name is saved without surrounding whitespace", async () => {
     const user = userEvent.setup();
-    const { onChange } = montar();
-    await escolherCampo(user, "Date from a deal field");
+    const { onChange } = renderForm();
+    await chooseField(user, "Date from a deal field");
 
     await user.type(screen.getByLabelText("Deal field with the date"), "  fim_teste  ");
 
-    await waitFor(() => expect(ultimaRegra(onChange).key).toBe("fim_teste"));
+    await waitFor(() => expect(lastRule(onChange).key).toBe("fim_teste"));
   });
 
-  it("APAGAR o nome do campo grava a chave vazia, sem erro cru na tela", async () => {
+  it("CLEARING the field name saves an empty key, with no raw error on screen", async () => {
     const user = userEvent.setup();
-    const { onChange } = montar([
+    const { onChange } = renderForm([
       { field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" },
     ]);
 
     await user.clear(screen.getByLabelText("Deal field with the date"));
 
-    await waitFor(() => expect(ultimaRegra(onChange).key).toBe(""));
+    await waitFor(() => expect(lastRule(onChange).key).toBe(""));
     expect(screen.queryByText(/too small/i)).not.toBeInTheDocument();
   });
 
-  it("trocar para OUTRO campo descarta a chave — regra de etiqueta não guarda fim_teste", async () => {
+  it("switching to ANOTHER field discards the key — a tag rule does not keep fim_teste", async () => {
     const user = userEvent.setup();
-    const { onChange } = montar([
+    const { onChange } = renderForm([
       { field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" },
     ]);
 
-    await escolherCampo(user, "Contact tag");
+    await chooseField(user, "Contact tag");
 
-    await waitFor(() => expect(ultimaRegra(onChange).field).toBe("tag"));
-    expect(ultimaRegra(onChange)).not.toHaveProperty("key");
+    await waitFor(() => expect(lastRule(onChange).field).toBe("tag"));
+    expect(lastRule(onChange)).not.toHaveProperty("key");
   });
 
-  it("voltando para a regra de data, o prazo recomeça em 0 e não herda valor de texto", async () => {
+  it("switching back to the date rule resets the deadline to 0 and inherits no text value", async () => {
     const user = userEvent.setup();
-    const { onChange } = montar([{ field: "tag", op: "eq", value: "vip" }]);
+    const { onChange } = renderForm([{ field: "tag", op: "eq", value: "vip" }]);
 
-    await escolherCampo(user, "Date from a deal field");
+    await chooseField(user, "Date from a deal field");
 
-    await waitFor(() => expect(ultimaRegra(onChange).field).toBe("lead_date"));
-    expect(ultimaRegra(onChange).value).toBe(0);
+    await waitFor(() => expect(lastRule(onChange).field).toBe("lead_date"));
+    expect(lastRule(onChange).value).toBe(0);
   });
 
-  it("a frase da regra é legível, com o prazo em palavras", async () => {
+  it("the rule sentence is readable, with the deadline in words", async () => {
     render(
       <ConditionForm
         config={{ combinator: "and", checks: [{ field: "lead_date", op: "passou_ha", value: 3, key: "fim_teste" }] } as never}
@@ -201,7 +201,7 @@ describe("o que o painel GRAVA no grafo", () => {
     expect(screen.getByText(/The field's date passed 3 dias or more ago/i)).toBeInTheDocument();
   });
 
-  it("com prazo 0 a frase diz «hoje ou já passou», não «há 0 dias»", async () => {
+  it("with a deadline of 0 the sentence says “today or already passed”, not “0 days ago”", async () => {
     render(
       <ConditionForm
         config={{ combinator: "and", checks: [{ field: "lead_date", op: "passou_ha", value: 0, key: "fim_teste" }] } as never}

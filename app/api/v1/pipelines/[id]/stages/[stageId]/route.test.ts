@@ -36,8 +36,8 @@ function reqPatch(body: unknown) {
   });
 }
 
-function reqDelete(destino?: string) {
-  return new NextRequest(destino ? `${url}?destino=${destino}` : url, { method: "DELETE" });
+function reqDelete(destination?: string) {
+  return new NextRequest(destination ? `${url}?destino=${destination}` : url, { method: "DELETE" });
 }
 
 beforeEach(() => {
@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
-  it("sem auth → repassa a resposta do requireRole, sem escrever", async () => {
+  it("without auth → forwards the requireRole response without writing", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Insufficient permission. Requires role >= manager.", 403, {}),
@@ -57,7 +57,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("exige manager", async () => {
+  it("requires manager", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -65,7 +65,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("etapa de outra organização → 404 e NENHUMA escrita", async () => {
+  it("stage from another organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
       stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
@@ -78,7 +78,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("funil de outra organização → 404 e NENHUMA escrita", async () => {
+  it("pipeline from another organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
       pipelineOrg: OUTRA_ORG,
@@ -91,7 +91,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("etapa de outro funil da mesma organização → 404 e NENHUMA escrita", async () => {
+  it("stage from another pipeline in the same organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
       stages: [
@@ -106,7 +106,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("marcar uma etapa ARQUIVADA como ganho → 409 e NENHUMA escrita", async () => {
+  it("marking an ARCHIVED stage as won → 409 and NO writes", async () => {
     authOk();
     const db = makeDb({
       stages: [
@@ -119,12 +119,12 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
 
     expect(res.status).toBe(409);
     expect((await res.json() as { error: { message: string } }).error.message).toContain("archived");
-    // O veredito não é o status: é que a etapa de ganho de verdade continua sendo «Pago».
+    // The status is not enough: the actual won stage must still be «Pago».
     expect(db.escritas).toEqual([]);
     expect(db.tabelas.crm_stages.find((e) => e.id === "e3")?.is_won).toBe(true);
   });
 
-  it("renomear uma etapa ARQUIVADA → 409 e nenhuma escrita", async () => {
+  it("renaming an ARCHIVED stage → 409 and no writes", async () => {
     authOk();
     const db = makeDb({
       stages: [...funil(), etapa({ id: "e9", name: "Antiga", slug: "antiga", is_archived: true })],
@@ -136,7 +136,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("corpo vazio → 422, e nenhuma escrita", async () => {
+  it("empty body → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -146,7 +146,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("renomear → um update só, com os filtros de tenant", async () => {
+  it("renaming → a single update with tenant filters", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -159,14 +159,14 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(db.escritas[0]?.filtros).toContainEqual(["pipeline_id", PIPE]);
 
-    // O slug NÃO acompanha o nome: é chave técnica sob índice único.
+    // The slug does NOT follow the name: it is a technical key with a unique index.
     expect(db.escritas[0]?.patch).not.toHaveProperty("slug");
 
     const body = (await res.json()) as { data: { etapas: Array<{ id: string; name: string }> } };
     expect(body.data.etapas.find((e) => e.id === "e2")?.name).toBe("Budget");
   });
 
-  it("nome já usado por outra etapa → 422 com a mensagem da regra, e nenhuma escrita", async () => {
+  it("name already used by another stage → 422 with the rule's message and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -178,7 +178,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("definir a chance de fechamento da etapa → um update só, com os filtros de tenant", async () => {
+  it("setting the stage's close probability → a single update with tenant filters", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -190,12 +190,12 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.filtros).toContainEqual(["id", "e2"]);
     expect(db.escritas[0]?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(db.escritas[0]?.filtros).toContainEqual(["pipeline_id", PIPE]);
-    // Ganho e perda não ganham número junto: valem 100 e 0 na regra.
+    // Won and lost do not get a number here: the rule treats them as 100 and 0.
     expect(db.escritas[0]?.patch).not.toHaveProperty("is_won");
     expect(db.escritas[0]?.patch).not.toHaveProperty("is_lost");
   });
 
-  it("limpar a calibração → win_probability null no update, não ausente", async () => {
+  it("clearing calibration → win_probability is null in the update, not omitted", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -206,7 +206,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ win_probability: null }));
   });
 
-  it("chance fora de 0 a 100 → 422 do Zod e nenhuma escrita", async () => {
+  it("probability outside 0 to 100 → Zod 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -216,7 +216,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("chance que não é número inteiro → 422 e nenhuma escrita", async () => {
+  it("non-integer probability → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -226,7 +226,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("mover a marcação de ganho → dois updates em SEQUÊNCIA, desmarcando primeiro", async () => {
+  it("moving the won flag → two updates in SEQUENCE, clearing the old flag first", async () => {
     authOk();
     const stages = funil().map((e) =>
       e.id === "e3" ? { ...e, agent_stage_hint: "won" } : e,
@@ -237,8 +237,8 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
 
     expect(res.status).toBe(200);
     expect(db.escritas.map((e) => [e.filtros.find(([c]) => c === "id")?.[1], e.patch])).toEqual([
-      // O passo do assistente acompanha a marcação: sem isso o CHECK
-      // `crm_stages_hint_coerente_com_won_lost` estoura com 23514.
+      // The assistant step follows the flag: otherwise the CHECK
+      // `crm_stages_hint_coerente_com_won_lost` fails with 23514.
       ["e3", comAutoria({ is_won: false, agent_stage_hint: null })],
       ["e2", comAutoria({ is_won: true, agent_stage_hint: "won" })],
     ]);
@@ -250,7 +250,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     ]);
   });
 
-  it("desmarcar o ganho sem substituta → 422, e nenhuma escrita", async () => {
+  it("clearing the won flag without a replacement → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -262,11 +262,11 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("reordenar: depois_de calcula a posição entre as vizinhas", async () => {
+  it("reordering: depois_de computes the position between neighbors", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    // «Proposta» (2000) vai para depois de «Pago» (3000), antes de «Cancelado» (4000).
+    // «Proposta» (2000) moves after «Pago» (3000), before «Cancelado» (4000).
     const res = await PATCH(reqPatch({ depois_de: "e3" }), ctx());
 
     expect(res.status).toBe(200);
@@ -274,7 +274,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ position: 3500 }));
   });
 
-  it("reordenar para o começo: depois_de null vai antes da primeira", async () => {
+  it("moving to the start: depois_de null goes before the first stage", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -284,22 +284,22 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ position: 0 }));
   });
 
-  it("reordenar depois de uma etapa que não existe → 422, e nenhuma escrita", async () => {
+  it("moving after a nonexistent stage → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
-    // Sem a recusa, «não achei a vizinha» viraria «vai para o começo do funil»:
-    // a coluna salta para o topo do quadro e ninguém pediu isso.
+    // Without the rejection, a missing neighbor would move the stage to the
+    // start of the board even though nobody requested it.
     const res = await PATCH(reqPatch({ depois_de: "e99" }), ctx());
 
     expect(res.status).toBe(422);
     expect(db.escritas).toEqual([]);
   });
 
-  it("reordenar com vizinhas empatadas → 409, e nenhuma escrita", async () => {
+  it("reordering with tied neighbors → 409 and no writes", async () => {
     authOk();
-    // `midpoint` devolve NaN com vizinhas de mesma posição; NaN vira `null` no
-    // JSON e a coluna é NOT NULL — 23502 cru. Recusa antes de tocar o banco.
+    // `midpoint` returns NaN for tied positions; NaN becomes `null` in JSON and
+    // the column is NOT NULL (raw 23502). Reject before querying the database.
     const db = makeDb({
       stages: [
         etapa({ id: "e1", name: "New", slug: "novo", position: 1000 }),
@@ -314,7 +314,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("renomear e reordenar juntos → um único update", async () => {
+  it("renaming and reordering together → a single update", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -325,7 +325,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[0]?.patch).toEqual(comAutoria({ name: "Budget", position: 3500 }));
   });
 
-  it("renomear junto com a marcação → o nome viaja no update do alvo, não num terceiro", async () => {
+  it("renaming while setting the flag → the name goes in the target update, not a third update", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -338,7 +338,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     ]);
   });
 
-  it("audita pipeline.stage_updated", async () => {
+  it("audits pipeline.stage_updated", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { PATCH } = await import("./route");
@@ -354,7 +354,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     );
   });
 
-  it("23505 do índice único → 409 em português, sem texto do Postgres", async () => {
+  it("unique index 23505 → 409 in Portuguese without PostgreSQL text", async () => {
     authOk();
     makeDb({
       stages: funil(),
@@ -374,13 +374,13 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
     expect(body.error.message).toContain("Pago");
-    // Sem esta metade, um 500 devolvendo a mensagem crua do Postgres também
-    // conteria o nome da etapa e passaria.
+    // Without this part, a 500 returning the raw PostgreSQL message would
+    // also include the stage name and pass.
     expect(body.error.message).not.toContain("unique");
     expect(body.error.message).not.toContain("constraint");
   });
 
-  it("erro inesperado do banco → 500", async () => {
+  it("unexpected database error → 500", async () => {
     authOk();
     makeDb({
       stages: funil(),
@@ -393,7 +393,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
 });
 
 describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
-  it("exige manager", async () => {
+  it("requires manager", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { DELETE } = await import("./route");
@@ -401,7 +401,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("etapa de outra organização → 404 e NENHUMA escrita", async () => {
+  it("stage from another organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
       stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
@@ -415,7 +415,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("com negócios e sem destino → 422 com a CONTAGEM na mensagem, e nenhuma escrita", async () => {
+  it("deals without a destination → 422 with the COUNT in the message and no writes", async () => {
     authOk();
     const db = makeDb({
       stages: funil(),
@@ -428,17 +428,17 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     const body = (await res.json()) as {
       error: { message: string; details?: { negocios?: number; precisa_destino?: boolean } };
     };
-    // 2, não 3: o negócio de «Cancelado» não está nesta etapa.
+    // 2, not 3: the deal in «Cancelado» is not in this stage.
     expect(body.error.message).toContain("2 negócios");
     expect(body.error.message).toContain("«Proposta»");
-    // ⭐ E o MESMO 2 chega em `details`, como número. É o que a tela usa para
-    // perguntar "para onde vão os 2 negócios?" sem extrair dígito de frase.
+    // ⭐ The SAME 2 arrives in `details` as a number. The UI uses it to ask
+    // "where should the 2 deals go?" without parsing the message.
     expect(body.error.details?.negocios).toBe(2);
     expect(body.error.details?.precisa_destino).toBe(true);
     expect(db.escritas).toEqual([]);
   });
 
-  it("com destino → move os negócios ANTES de arquivar a etapa", async () => {
+  it("with a destination → moves deals BEFORE archiving the stage", async () => {
     authOk();
     const db = makeDb({
       stages: funil(),
@@ -461,15 +461,15 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
       "start:crm_stages:1",
       "end:crm_stages:1",
     ]);
-    // Cada negócio ficou onde devia: os dois da etapa arquivada andaram, o de
-    // «Cancelado» não se mexeu.
+    // Every deal ended up where it should: the two in the archived stage moved,
+    // and the one in «Cancelado» stayed put.
     expect(db.tabelas.crm_leads.map((l) => [l.id, l.stage_id])).toEqual([
       ["l1", "e1"],
       ["l2", "e1"],
       ["l3", "e4"],
     ]);
-    // Os dois UPDATEs são filtrados por tenant — o de negócios pela etapa de
-    // origem, o da etapa pelo funil.
+    // Both UPDATEs are scoped to the tenant: the deal update by source stage,
+    // and the stage update by pipeline.
     expect(db.escritas[0]?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(db.escritas[0]?.filtros).toContainEqual(["stage_id", "e2"]);
     expect(db.escritas[1]?.filtros).toContainEqual(["organization_id", ORG_ID]);
@@ -477,7 +477,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas[1]?.filtros).toContainEqual(["id", "e2"]);
   });
 
-  it("com destino → grava a atividade de cada negócio movido, num ÚNICO insert", async () => {
+  it("with a destination → records activity for each moved deal in a SINGLE insert", async () => {
     authOk();
     const db = makeDb({
       stages: funil(),
@@ -486,26 +486,26 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     const { DELETE } = await import("./route");
     await DELETE(reqDelete("e1"), ctx());
 
-    const insercoes = db.escritas.filter((e) => e.table === "crm_lead_activities");
-    // UM insert, não N idas ao banco.
-    expect(insercoes).toHaveLength(1);
+    const inserts = db.escritas.filter((e) => e.table === "crm_lead_activities");
+    // ONE insert, not N database round trips.
+    expect(inserts).toHaveLength(1);
 
-    const linhas = insercoes[0]!.patch as Array<Record<string, unknown>>;
-    expect(linhas.map((l) => l.lead_id)).toEqual(["l1", "l2"]);
-    expect(linhas[0]).toMatchObject({
+    const rows = inserts[0]!.patch as Array<Record<string, unknown>>;
+    expect(rows.map((l) => l.lead_id)).toEqual(["l1", "l2"]);
+    expect(rows[0]).toMatchObject({
       organization_id: ORG_ID,
       contact_id: "c1",
       type: "stage_changed",
-      // Foi uma PESSOA que arquivou a etapa — não o sistema sozinho.
+      // A PERSON archived the stage — not the system acting alone.
       actor_kind: "user",
       performed_by_user_id: USER_ID,
       payload: { from_stage_id: "e2", to_stage_id: "e1", stage_archived: true },
     });
-    // A razão é lida por gente: cita as duas colunas e o motivo.
-    expect(linhas[0]!.reason).toBe("Moved from Proposal to New (a etapa «Proposal» foi arquivada)");
+    // People read the reason: it names both columns and explains the move.
+    expect(rows[0]!.reason).toBe("Moved from Proposal to New (a etapa «Proposal» foi arquivada)");
   });
 
-  it("falha ao gravar as atividades → 200 mesmo assim, com o aviso em event_log", async () => {
+  it("activity write fails → still returns 200 and warns in event_log", async () => {
     authOk();
     const db = makeDb({
       stages: funil(),
@@ -521,10 +521,10 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.rpcs.map((r) => r.nome)).toEqual(["emit_event"]);
   });
 
-  it("destino é a etapa de GANHO → 422, e nenhuma escrita", async () => {
+  it("destination is the WON stage → 422 and no writes", async () => {
     authOk();
-    // `fn_crm_lead_close_on_stage` marcaria os negócios como ganhos com
-    // `closed_at=now()`: receita mexida por uma ação de configuração.
+    // `fn_crm_lead_close_on_stage` would mark the deals won with
+    // `closed_at=now()`, changing revenue through a settings action.
     const db = makeDb({ stages: funil(), leads: [negocio("l1", "e2")] });
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete("e3"), ctx());
@@ -535,10 +535,10 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("destino é a etapa de PERDA → 422, e nenhuma escrita", async () => {
+  it("destination is the LOST stage → 422 and no writes", async () => {
     authOk();
-    // Aqui o banco levantaria 22023 (`fn_validate_lost_reason_required`) e a
-    // tela receberia o texto do Postgres colado numa frase em português.
+    // The database would raise 22023 (`fn_validate_lost_reason_required`) and
+    // the UI would receive PostgreSQL text embedded in a Portuguese message.
     const db = makeDb({ stages: funil(), leads: [negocio("l1", "e2")] });
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete("e4"), ctx());
@@ -547,7 +547,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("etapa vazia sem destino → arquiva direto", async () => {
+  it("empty stage without a destination → archives directly", async () => {
     authOk();
     const db = makeDb({ stages: funil(), leads: [negocio("l1", "e1")] });
     const { DELETE } = await import("./route");
@@ -560,7 +560,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(body.data.etapas.map((e) => e.id)).toEqual(["e1", "e3", "e4"]);
   });
 
-  it("etapa de ganho → 422, e nenhuma escrita", async () => {
+  it("won stage → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { DELETE } = await import("./route");
@@ -572,7 +572,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("destino fora do funil → 422, e nenhuma escrita", async () => {
+  it("destination outside the pipeline → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil(), leads: [negocio("l1", "e2")] });
     const { DELETE } = await import("./route");
@@ -582,7 +582,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("audita pipeline.stage_archived com a contagem movida", async () => {
+  it("audits pipeline.stage_archived with the number of moved deals", async () => {
     authOk();
     makeDb({ stages: funil(), leads: [negocio("l1", "e2"), negocio("l2", "e2")] });
     const { DELETE } = await import("./route");
@@ -599,7 +599,7 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
     );
   });
 
-  it("falha ao mover os negócios → 500 e a etapa continua no quadro", async () => {
+  it("moving deals fails → 500 and the stage stays on the board", async () => {
     authOk();
     const db = makeDb({
       stages: funil(),
@@ -621,28 +621,28 @@ describe("DELETE /api/v1/pipelines/[id]/stages/[stageId]", () => {
   });
 });
 
-describe("ciclo salvar → recarregar a etapa (#2999)", () => {
-  const urlDoFunil = `http://localhost/api/v1/pipelines/${PIPE}/stages`;
-  const ctxDoFunil = { params: Promise.resolve({ id: PIPE }) };
+describe("save → reload the stage (#2999)", () => {
+  const stagesUrl = `http://localhost/api/v1/pipelines/${PIPE}/stages`;
+  const pipelineContext = { params: Promise.resolve({ id: PIPE }) };
 
-  it("25% com o aviso ligado sobrevive ao GET depois do PATCH", async () => {
+  it("25% and notifications enabled survive the GET after PATCH", async () => {
     authOk();
-    // Estado de FÁBRICA da etapa: calibração nula e aviso desligado, como a
-    // coluna nasce depois da migration — `null` de verdade, não coluna ausente.
+    // DEFAULT stage state: no calibration and notifications disabled, as set
+    // by the migration — an actual `null`, not a missing column.
     makeDb({
       stages: funil().map((e) => ({ ...e, win_probability: null, avisar_na_central: false })),
     });
     const { GET } = await import("../route");
     const { PATCH } = await import("./route");
 
-    const antes = await GET(new NextRequest(urlDoFunil, { method: "GET" }), ctxDoFunil);
-    const corpoAntes = (await antes.json()) as {
+    const before = await GET(new NextRequest(stagesUrl, { method: "GET" }), pipelineContext);
+    const beforeBody = (await before.json()) as {
       data: Array<{ id: string; win_probability: number | null; avisar_na_central: boolean }>;
     };
-    const e2Antes = corpoAntes.data.find((e) => e.id === "e2");
-    // Estado de fábrica: sem calibração e sem aviso — `null`, não `undefined`.
-    expect(e2Antes?.win_probability).toBeNull();
-    expect(e2Antes?.avisar_na_central).toBe(false);
+    const stage2Before = beforeBody.data.find((e) => e.id === "e2");
+    // Default state: no calibration and no notice — `null`, not `undefined`.
+    expect(stage2Before?.win_probability).toBeNull();
+    expect(stage2Before?.avisar_na_central).toBe(false);
 
     const res = await PATCH(
       reqPatch({ win_probability: 25, avisar_na_central: true }),
@@ -650,30 +650,30 @@ describe("ciclo salvar → recarregar a etapa (#2999)", () => {
     );
     expect(res.status).toBe(200);
 
-    // O corpo do PATCH já traz a etapa completa com os dois campos.
-    const corpoDoPatch = (await res.json()) as {
+    // The PATCH body already includes the full stage with both fields.
+    const patchBody = (await res.json()) as {
       data: { etapas: Array<{ id: string; win_probability: number | null; avisar_na_central: boolean }> };
     };
-    const e2DoPatch = corpoDoPatch.data.etapas.find((e) => e.id === "e2");
-    expect(e2DoPatch?.win_probability).toBe(25);
-    expect(e2DoPatch?.avisar_na_central).toBe(true);
+    const stage2AfterPatch = patchBody.data.etapas.find((e) => e.id === "e2");
+    expect(stage2AfterPatch?.win_probability).toBe(25);
+    expect(stage2AfterPatch?.avisar_na_central).toBe(true);
 
-    // E o GET que a tela faz em seguida — o caminho do cache do SWR — devolve o
-    // mesmo. É este passo que reprova quando o `select()` perde a coluna.
-    const depois = await GET(new NextRequest(urlDoFunil, { method: "GET" }), ctxDoFunil);
-    const corpoDepois = (await depois.json()) as {
+    // The UI's subsequent GET through the SWR cache returns the same thing.
+    // This step fails if `select()` omits the column.
+    const after = await GET(new NextRequest(stagesUrl, { method: "GET" }), pipelineContext);
+    const afterBody = (await after.json()) as {
       data: Array<{ id: string; win_probability: number | null; avisar_na_central: boolean }>;
     };
-    const e2Depois = corpoDepois.data.find((e) => e.id === "e2");
-    expect(e2Depois?.win_probability).toBe(25);
-    expect(e2Depois?.avisar_na_central).toBe(true);
-    // E as outras etapas seguem no estado delas: nada de herdar o valor salvo.
-    const e1Depois = corpoDepois.data.find((e) => e.id === "e1");
-    expect(e1Depois?.win_probability).toBeNull();
+    const stage2After = afterBody.data.find((e) => e.id === "e2");
+    expect(stage2After?.win_probability).toBe(25);
+    expect(stage2After?.avisar_na_central).toBe(true);
+    // The other stages keep their state: they do not inherit the saved value.
+    const stage1After = afterBody.data.find((e) => e.id === "e1");
+    expect(stage1After?.win_probability).toBeNull();
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authorization is covered by its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

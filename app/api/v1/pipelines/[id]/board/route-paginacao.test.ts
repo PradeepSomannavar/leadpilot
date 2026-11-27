@@ -22,7 +22,7 @@ import {
   type LeadRow,
 } from "@/tests/helpers/stages-db-double";
 
-function linhaCompleta(id: string, posicao: number, over: Partial<LeadRow> = {}) {
+function fullLine(id: string, posicao: number, over: Partial<LeadRow> = {}) {
   return {
     ...negocio(id, "e1"),
     title: `Negócio ${id}`,
@@ -55,8 +55,8 @@ function linhaCompleta(id: string, posicao: number, over: Partial<LeadRow> = {})
   };
 }
 
-/** Banco do quadro: um funil, as etapas e os negócios declarados. */
-function banco(opts: DbOpts = {}) {
+/** Board database: one pipeline, the stages and the declared deals. */
+function fakeDb(opts: DbOpts = {}) {
   return makeDb({
     pipelines: [funilRow({ id: PIPE, name: "Orders", settings: { fields: [], lost_reasons: [] } })],
     stages: [etapa({ id: "e1", name: "New", position: 1000 })],
@@ -64,7 +64,7 @@ function banco(opts: DbOpts = {}) {
   });
 }
 
-async function lerQuadro(): Promise<{
+async function readBoard(): Promise<{
   status: number;
   corpo: {
     data?: {
@@ -83,73 +83,73 @@ async function lerQuadro(): Promise<{
   return { status: res.status, corpo: (await res.json()) as never, headers: res.headers };
 }
 
-function bancoQueRegistra(opts: DbOpts = {}) {
-  const db = banco(opts);
+function recordingDb(opts: DbOpts = {}) {
+  const db = fakeDb(opts);
   const real = db.client as unknown as {
     from: (t: string) => Record<string, unknown>;
     rpc: unknown;
     auth: unknown;
   };
-  const consultas: Array<{ tabela: string; chamadas: Array<{ metodo: string; args: unknown[] }> }> =
+  const queries: Array<{ tabela: string; chamadas: Array<{ metodo: string; args: unknown[] }> }> =
     [];
 
   const client = {
     rpc: real.rpc,
     auth: real.auth,
-    from(tabela: string) {
-      const alvo = real.from(tabela);
-      const registro = { tabela, chamadas: [] as Array<{ metodo: string; args: unknown[] }> };
-      consultas.push(registro);
-      const soma: unknown = new Proxy(alvo, {
+    from(table: string) {
+      const target = real.from(table);
+      const record = { tabela: table, chamadas: [] as Array<{ metodo: string; args: unknown[] }> };
+      queries.push(record);
+      const sum: unknown = new Proxy(target, {
         get(obj, prop) {
-          const valor = Reflect.get(obj, prop);
-          if (typeof valor !== "function") return valor;
+          const value = Reflect.get(obj, prop);
+          if (typeof value !== "function") return value;
           return (...args: unknown[]) => {
-            registro.chamadas.push({ metodo: String(prop), args });
-            const r = (valor as (...a: unknown[]) => unknown).apply(obj, args);
-            return r === obj ? soma : r;
+            record.chamadas.push({ metodo: String(prop), args });
+            const r = (value as (...a: unknown[]) => unknown).apply(obj, args);
+            return r === obj ? sum : r;
           };
         },
       });
-      return soma;
+      return sum;
     },
   };
   vi.mocked(createClient).mockResolvedValue(client as never);
   return {
     db,
-    /** A leitura paginada dos negócios: a única de `crm_leads` que usa `.range()`. */
+/** The paginated read of the deals: the only `crm_leads` one that uses `.range()`. */
     leituraDosNegocios() {
-      const achada = consultas.find(
+      const found = queries.find(
         (c) => c.tabela === "crm_leads" && c.chamadas.some((m) => m.metodo === "range"),
       );
-      if (!achada) throw new Error("a rota não emitiu leitura paginada de crm_leads");
-      return achada.chamadas;
+      if (!found) throw new Error("a rota não emitiu leitura paginada de crm_leads");
+      return found.chamadas;
     },
   };
 }
 
-const argDe = (chamadas: Array<{ metodo: string; args: unknown[] }>, metodo: string) =>
-  chamadas.filter((c) => c.metodo === metodo).map((c) => c.args);
+const argDe = (calls: Array<{ metodo: string; args: unknown[] }>, metodo: string) =>
+  calls.filter((c) => c.metodo === metodo).map((c) => c.args);
 
-describe("GET /board — a leitura dos negócios não corta calado (#4321)", () => {
-  it("⭐ (a) a consulta montada filtra pela organização e pede colunas EXPLÍCITAS", async () => {
-    const registro = bancoQueRegistra({ leads: [linhaCompleta("n1", 10)] });
+describe("GET /board — deal reads are not silently truncated (#4321)", () => {
+  it("⭐ (a) filters the query by organization and selects explicit columns", async () => {
+    const record = recordingDb({ leads: [fullLine("n1", 10)] });
 
-    const { status } = await lerQuadro();
+    const { status } = await readBoard();
     expect(status).toBe(200);
 
-    const chamadas = registro.leituraDosNegocios();
-    const selecao = String(argDe(chamadas, "select")[0]?.[0] ?? "");
+    const calls = record.leituraDosNegocios();
+    const selection = String(argDe(calls, "select")[0]?.[0] ?? "");
 
-    // Forma da consulta: organização da sessão (a do funil que a RLS liberou) e
-    // o funil pedido. Sem o primeiro, o índice não serve para nada.
-    expect(argDe(chamadas, "eq")).toContainEqual(["organization_id", ORG_ID]);
-    expect(argDe(chamadas, "eq")).toContainEqual(["pipeline_id", PIPE]);
-    expect(argDe(chamadas, "neq")).toContainEqual(["status", "archived"]);
+    // Query shape: the session's organization (the one of the pipeline RLS released) and
+    // the requested pipeline. Without the first, the index is useless.
+    expect(argDe(calls, "eq")).toContainEqual(["organization_id", ORG_ID]);
+    expect(argDe(calls, "eq")).toContainEqual(["pipeline_id", PIPE]);
+    expect(argDe(calls, "neq")).toContainEqual(["status", "archived"]);
 
-    // Nada de `select("*")`: a lista é a do contrato do quadro.
-    expect(selecao).not.toContain("*");
-    for (const coluna of [
+    // No `select("*")`: the list is the board contract's.
+    expect(selection).not.toContain("*");
+    for (const column of [
       "id",
       "organization_id",
       "pipeline_id",
@@ -160,28 +160,28 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
       "custom_fields",
       "tags",
     ]) {
-      expect(selecao).toContain(coluna);
+      expect(selection).toContain(column);
     }
 
-    // A ordem do quadro e a prova do fim vêm do mesmo builder.
-    const ordem = argDe(chamadas, "order").map((a) => a[0]);
-    expect(ordem).toEqual(["position_in_stage", "id"]);
-    expect(argDe(chamadas, "range")[0]).toEqual([0, 999]);
-    // A primeira página pede o `count` exato: é ele que prova onde o quadro acaba.
-    expect(argDe(chamadas, "select")[0]?.[1]).toEqual({ count: "exact" });
+    // The board order and the proof of the end come from the same builder.
+    const order = argDe(calls, "order").map((a) => a[0]);
+    expect(order).toEqual(["position_in_stage", "id"]);
+    expect(argDe(calls, "range")[0]).toEqual([0, 999]);
+    // The first page asks for the exact `count`: it is what proves where the board ends.
+    expect(argDe(calls, "select")[0]?.[1]).toEqual({ count: "exact" });
   });
 
-  it("⭐ (b) 1.200 negócios voltam TODOS, na ordem position_in_stage, id", async () => {
-    const linhas = Array.from({ length: 1200 }, (_, i) =>
-      linhaCompleta(`n${String(i).padStart(4, "0")}`, (i % 37) * 10),
+  it("⭐ (b) returns all 1,200 deals, ordered by position_in_stage and id", async () => {
+    const rows = Array.from({ length: 1200 }, (_, i) =>
+      fullLine(`n${String(i).padStart(4, "0")}`, (i % 37) * 10),
     );
-    banco({ leads: linhas, maxRows: 1000 });
+    fakeDb({ leads: rows, maxRows: 1000 });
 
-    const { status, corpo } = await lerQuadro();
+    const { status, corpo: body } = await readBoard();
     expect(status).toBe(200);
 
-    const leads = corpo.data?.leads ?? [];
-    const esperado = [...linhas]
+    const leads = body.data?.leads ?? [];
+    const expected = [...rows]
       .sort(
         (a, b) =>
           a.position_in_stage - b.position_in_stage ||
@@ -189,56 +189,56 @@ describe("GET /board — a leitura dos negócios não corta calado (#4321)", () 
       )
       .map((l) => l.id);
 
-    // O corte silencioso de 1.000 é exatamente o defeito: 200 negócios sumiam.
+    // The silent cut at 1,000 is exactly the defect: 200 deals vanished.
     expect(leads).toHaveLength(1200);
-    expect(leads.map((l) => l.id)).toEqual(esperado);
-    expect(corpo.data?.truncado).toBeUndefined();
+    expect(leads.map((l) => l.id)).toEqual(expected);
+    expect(body.data?.truncado).toBeUndefined();
   });
 
-  it("⭐ (c) o funil pequeno responde EXATAMENTE o que respondia antes", async () => {
-    const linhas = Array.from({ length: 10 }, (_, i) => linhaCompleta(`n${i}`, (i + 1) * 10));
-    banco({ leads: linhas });
+  it("⭐ (c) preserves the exact response for a small pipeline", async () => {
+    const rows = Array.from({ length: 10 }, (_, i) => fullLine(`n${i}`, (i + 1) * 10));
+    fakeDb({ leads: rows });
 
-    const { status, corpo, headers } = await lerQuadro();
+    const { status, corpo: body, headers } = await readBoard();
     expect(status).toBe(200);
 
-    // O contrato de cima não muda: as três chaves de sempre, e mais nada.
-    expect(Object.keys(corpo.data ?? {})).toEqual(["pipeline", "stages", "leads"]);
-    expect(corpo.data?.pipeline?.id).toBe(PIPE);
-    expect(corpo.data?.stages).toEqual([etapa({ id: "e1", name: "New", position: 1000 })]);
-    expect(corpo.data?.leads).toEqual(linhas);
-    // Sem aviso nenhum quando o fim foi provado — o corpo é o de sempre.
+    // The contract above does not change: the same three keys, and nothing else.
+    expect(Object.keys(body.data ?? {})).toEqual(["pipeline", "stages", "leads"]);
+    expect(body.data?.pipeline?.id).toBe(PIPE);
+    expect(body.data?.stages).toEqual([etapa({ id: "e1", name: "New", position: 1000 })]);
+    expect(body.data?.leads).toEqual(rows);
+    // No warning at all when the end was proven — the body is the usual one.
     expect(headers.get("X-Quadro-Truncado")).toBeNull();
   });
 
-  it("⭐ (d) fim que não dá para provar AVISA em vez de silêncio", async () => {
-    const linhas = Array.from({ length: 5200 }, (_, i) =>
-      linhaCompleta(`n${String(i).padStart(4, "0")}`, i),
+  it("⭐ (d) warns when the end of the results cannot be verified", async () => {
+    const rows = Array.from({ length: 5200 }, (_, i) =>
+      fullLine(`n${String(i).padStart(4, "0")}`, i),
     );
-    banco({ leads: linhas, maxRows: 1000 });
+    fakeDb({ leads: rows, maxRows: 1000 });
 
-    const { status, corpo, headers } = await lerQuadro();
+    const { status, corpo: body, headers } = await readBoard();
     expect(status).toBe(200);
 
-    // O que veio é honesto sobre si mesmo: um recorte, não o funil inteiro.
-    expect(corpo.data?.truncado).toBe(true);
+    // What came is honest about itself: a slice, not the whole pipeline.
+    expect(body.data?.truncado).toBe(true);
     expect(headers.get("X-Quadro-Truncado")).toBe("1");
-    expect(corpo.data?.leads).toHaveLength(5000);
+    expect(body.data?.leads).toHaveLength(5000);
   });
 
-  it("⭐ (e) negócio de OUTRA organização não aparece no quadro", async () => {
-    banco({
+  it("⭐ (e) excludes deals from another organization", async () => {
+    fakeDb({
       leads: [
-        linhaCompleta("da-casa-1", 10),
-        linhaCompleta("da-casa-2", 20),
-        linhaCompleta("de-fora", 30, { organization_id: OUTRA_ORG }),
+        fullLine("da-casa-1", 10),
+        fullLine("da-casa-2", 20),
+        fullLine("de-fora", 30, { organization_id: OUTRA_ORG }),
       ],
     });
 
-    const { status, corpo } = await lerQuadro();
+    const { status, corpo: body } = await readBoard();
     expect(status).toBe(200);
 
-    const ids = (corpo.data?.leads ?? []).map((l) => l.id);
+    const ids = (body.data?.leads ?? []).map((l) => l.id);
     expect(ids).toEqual(["da-casa-1", "da-casa-2"]);
     expect(ids).not.toContain("de-fora");
   });

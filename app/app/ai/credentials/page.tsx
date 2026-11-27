@@ -56,35 +56,35 @@ export default async function CredentialsPage() {
     .eq("organization_id", activeOrg.orgId)
     .order("created_at", { ascending: false });
 
-  const todas = (data ?? []) as CredentialRow[];
+  const allRows = (data ?? []) as CredentialRow[];
 
-  // O INTERRUPTOR DA INSTALAÇÃO (#1672, itens 6 e 9): desligado, a linha do
-  // login por assinatura NÃO aparece aqui — nem no painel, nem na lista de …
-  const moduloLoginCodex = await moduloLigado(createAdminClient(), "login_codex");
+  // Installation toggle (#1672, items 6 and 9): when disabled, do not show
+  // the subscription login row in the panel or the credentials list.
+  const codexLoginModule = await moduloLigado(createAdminClient(), "login_codex");
 
-  // A linha do login por assinatura não é uma CHAVE de API: ela guarda o par
-  // de tokens da conta da empresa, e vai para o painel próprio.
-  const linhaDeLogin = moduloLoginCodex
-    ? (todas.find((c) => c.provider === PROVEDOR_POR_ASSINATURA) ?? null)
+  // The subscription login row is not an API key. It holds the organization's
+  // token pair and belongs in the dedicated panel.
+  const loginRow = codexLoginModule
+    ? (allRows.find((c) => c.provider === PROVEDOR_POR_ASSINATURA) ?? null)
     : null;
-  const credentials = todas.filter((c) => c.provider !== PROVEDOR_POR_ASSINATURA);
+  const credentials = allRows.filter((c) => c.provider !== PROVEDOR_POR_ASSINATURA);
   const canWrite = ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
-  // O par PKCE DESTA renderização: o link mostrado e o verifier do campo de
-  // colagem nascem juntos — e só JUNTOS valem:
-  let sessaoPkce: ReturnType<typeof criarSessaoPkce> | null = null;
-  let siwcAutorizado = false;
-  if (moduloLoginCodex) {
+  // Use the PKCE pair from this render. Generate the link and the paste
+  // field's verifier together; they only work as a pair.
+  let pkceSession: ReturnType<typeof criarSessaoPkce> | null = null;
+  let siwcAuthorized = false;
+  if (codexLoginModule) {
     try {
       const admin = createAdminClient();
       const [hostId, tokens] = await Promise.all([
         lerOuCriarHostIdSiwc(admin),
         lerLoginCodex({ admin, orgId: activeOrg.orgId }),
       ]);
-      siwcAutorizado = tokens !== null;
+      siwcAuthorized = tokens !== null;
       if (!hostId) throw new Error("host_siwc_nao_persistido");
       const clientId = tokens?.client_id;
       const nonce = gerarNonceSiwc();
-      sessaoPkce = criarSessaoPkce(
+      pkceSession = criarSessaoPkce(
         emitirEstado(
           {
             organizationId: activeOrg.orgId,
@@ -102,8 +102,8 @@ export default async function CredentialsPage() {
     }
   }
 
-  // Mesma regra do DELETE — e a mesma da FK `ON DELETE RESTRICT`: TODA versão
-  // que aponta para a credencial trava a exclusão, não só a publicada.
+  // Match DELETE and the `ON DELETE RESTRICT` foreign key. Every version
+  // referencing the credential blocks deletion, not only the published one.
   let usageMap: Record<string, number> = {};
   if (credentials.length > 0) {
     const { data: linked } = await supabase
@@ -114,35 +114,35 @@ export default async function CredentialsPage() {
     usageMap = contarUsoQueBloqueia((linked ?? []) as unknown as VersaoVinculada[]);
   }
 
-  // "Usada em" e o aviso de exclusão da chave do Jev saem da LISTA VIVA, no
-  // cliente (`CredentialsList`):
+  // Derive "Used in" and Jev's key deletion warning on the client from the
+  // live list (`CredentialsList`).
   const { data: orgRow } = await supabase
     .from("organizations")
     .select("settings")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
   const configDoJev = lerConfigDoJev(orgRow?.settings);
-  const jevLigado = configDoJev.ligado;
-  // A camada que a manipulação acompanha: desligada, a tarefa não roda. Leitura
-  // que falha não cai no padrão do ambiente (que liga a camada):
-  const { data: linhasDasCamadas, error: erroDasCamadas } = jevLigado
+  const jevEnabled = configDoJev.ligado;
+  // Manipulation checks follow this layer: when it is off, the task does not run.
+  // Do not fall back to the environment default, which enables it, on a read failure.
+  const { data: layerRows, error: layersError } = jevEnabled
     ? await supabase.from("org_guardrail_layers").select("layer, enabled").eq("organization_id", activeOrg.orgId)
     : { data: null, error: null };
-  const camadas = erroDasCamadas ? null : camadasEfetivas(linhasDasCamadas ?? []);
-  // O roteador: sem um ativo que o Jev possa perguntar, ele não escolhe agente
-  // nenhum. Leitura que falha: a tarefa sai da lista, pelo mesmo motivo.
-  const { data: roteadoresAtivos, error: erroDosRoteadores } = jevLigado
+  const camadas = layersError ? null : camadasEfetivas(layerRows ?? []);
+  // Jev cannot choose an agent without an active router. Omit the task
+  // when the read fails for the same reason.
+  const { data: activeRouters, error: routersError } = jevEnabled
     ? await supabase
         .from("ai_routers")
         .select("id, intencoes:ai_router_members(count)")
         .eq("organization_id", activeOrg.orgId)
         .eq("is_active", true)
     : { data: null, error: null };
-  const temRoteadorQuePergunta = !erroDosRoteadores && algumRoteadorQuePergunta(roteadoresAtivos ?? []);
-  // O follow-up: sem um publicado com o passo "Classificar (IA)", nem uma
-  // inscrição andando numa versão com ele, ninguém lê a resposta do cliente — a …
-  const [{ data: fluxosPublicados, error: erroDosPublicados }, { data: versoesEmCurso, error: erroDasEmCurso }] =
-    jevLigado
+  const hasAskingRouter = !routersError && algumRoteadorQuePergunta(activeRouters ?? []);
+  // A customer's reply is not classified unless a published follow-up has
+  // the "Classify (AI)" step or someone is enrolled in a version that has it.
+  const [{ data: publishedFlows, error: publishedError }, { data: runningVersions, error: runningError }] =
+    jevEnabled
       ? await Promise.all([
           supabase
             .from("followup_flow_pointers")
@@ -157,30 +157,30 @@ export default async function CredentialsPage() {
             .limit(1, { referencedTable: "inscricoes" }),
         ])
       : [{ data: null, error: null }, { data: null, error: null }];
-  const erroDosFluxos = erroDosPublicados ?? erroDasEmCurso;
-  const temFluxoQueClassifica =
-    !erroDosFluxos &&
-    algumFluxoQueClassifica([...(fluxosPublicados ?? []), ...(versoesEmCurso ?? []).map((versao) => ({ versao }))]);
-  if (erroDasCamadas || erroDosRoteadores || erroDosFluxos) {
+  const flowsError = publishedError ?? runningError;
+  const hasClassifyingFlow =
+    !flowsError &&
+    algumFluxoQueClassifica([...(publishedFlows ?? []), ...(runningVersions ?? []).map((version) => ({ versao: version }))]);
+  if (layersError || routersError || flowsError) {
     logger.warn("credenciais: o \"Usada em\" do Jev saiu sem conferir a camada, o roteador ou os follow-ups", {
       organization_id: activeOrg.orgId,
-      camadas: erroDasCamadas?.message ?? null,
-      roteadores: erroDosRoteadores?.message ?? null,
-      fluxos: erroDosFluxos?.message ?? null,
+      camadas: layersError?.message ?? null,
+      roteadores: routersError?.message ?? null,
+      fluxos: flowsError?.message ?? null,
     });
   }
-  // A mesma pergunta que o worker faz: sem a chave do Jev, há IA principal para medir?
-  const jev = jevLigado
+  // Ask the same question as the worker: can the primary AI evaluate without Jev's key?
+  const jev = jevEnabled
     ? {
-        // De onde o Jev responde: decide QUAL credencial a lista marca como dele.
+        // Jev's provider determines which credential the list marks as his.
         origem: configDoJev.origem,
-        // Só as tarefas que a chave de fato serve agora.
+        // Include only the tasks that currently use the key.
         tarefas: TAREFAS_DO_JEV.filter(
           (t) =>
             estadoEfetivoDaTarefa(configDoJev, t) !== "desligada" &&
             (camadas === null ? t.camada === undefined : !tarefaSemCamada(t, camadas)) &&
-            !tarefaSemRoteador(t, temRoteadorQuePergunta) &&
-            !tarefaSemFluxo(t, temFluxoQueClassifica),
+            !tarefaSemRoteador(t, hasAskingRouter) &&
+            !tarefaSemFluxo(t, hasClassifyingFlow),
         ).map((t) => t.rotulo),
         temIaPrincipal:
           (await resolverModeloDoPonto("sentiment_classify", activeOrg.orgId, DEFAULT_CLASSIFIER_MODEL, {
@@ -189,19 +189,19 @@ export default async function CredentialsPage() {
       }
     : null;
 
-  // A chave do `.env` também é "IA principal" — sem ela na conta, a lista
-  // acusaria falta de IA a quem atende com a chave que veio na instalação.
-  const ambiente = lerAmbiente();
-  const instalacaoTemIa =
-    ambiente.gateway || Object.values(ambiente.chavesDeProvedor).some(Boolean);
+  // The `.env` key also counts as primary AI. Otherwise the list would report
+  // missing AI to anyone using the key supplied during installation.
+  const environment = lerAmbiente();
+  const installationHasAi =
+    environment.gateway || Object.values(environment.chavesDeProvedor).some(Boolean);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">{traduzir("AI access keys", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
-          {/* Os provedores saem da lista única: escritos à mão, a frase citava
-              três quando já eram cinco. */}
+          {/* Use the source provider list. The hand-written text still said
+              three when there were already five. */}
           {traduzir(
             "The AI account is yours: you sign up directly with {provedores} and paste the key here. The key is stored encrypted and never appears on screen again after it's saved — not even for you. Jev (TypeSafe) doesn't talk to the customer: its key is only used for quick decisions.",
             idioma,
@@ -213,13 +213,13 @@ export default async function CredentialsPage() {
           )}
         </p>
       </header>
-      {/* O AVISO DE QUEM NÃO VÊ O PAINEL (#4438). O #1672 decidiu que,
-          desligado, o login por assinatura não aparece — e a tela ficava muda:
-          quem procurava a assinatura do ChatGPT concluía que o produto não tem
-          o recurso. Aqui a tela DIZ que ele existe, para que serve e onde se
-          liga, sem oferecer conexão nenhuma: nada de painel, nada de token.
-          Este bloco só existe com o módulo FORA; ligado, a tela é a de sempre. */}
-      {!moduloLoginCodex && (
+      {/* Notice for people who cannot see the panel (#4438). #1672 hides the
+          subscription login when disabled, but without an explanation people
+          looking for ChatGPT subscriptions assumed the feature did not exist.
+          Explain what it does and where to enable it without exposing a
+          connection panel or token. Show this only while the module is off;
+          when enabled the screen is unchanged. */}
+      {!codexLoginModule && (
         <Card data-testid="aviso-login-codex-desligado">
           <CardHeader>
             <CardTitle>{traduzir("ChatGPT subscription", idioma)}</CardTitle>
@@ -246,13 +246,13 @@ export default async function CredentialsPage() {
           </CardContent>
         </Card>
       )}
-      {moduloLoginCodex && sessaoPkce && (
+      {codexLoginModule && pkceSession && (
         <PainelDeLoginCodex
-          url={sessaoPkce.url}
-          codeVerifier={sessaoPkce.codeVerifier}
-          conectado={linhaDeLogin !== null}
-          validada={linhaDeLogin?.validated_at != null}
-          siwcAutorizado={siwcAutorizado}
+          url={pkceSession.url}
+          codeVerifier={pkceSession.codeVerifier}
+          conectado={loginRow !== null}
+          validada={loginRow?.validated_at != null}
+          siwcAutorizado={siwcAuthorized}
         />
       )}
       <CredentialsList
@@ -260,7 +260,7 @@ export default async function CredentialsPage() {
         canWrite={canWrite}
         usageMap={usageMap}
         jev={jev}
-        instalacaoTemIa={instalacaoTemIa}
+        instalacaoTemIa={installationHasAi}
       />
     </div>
   );

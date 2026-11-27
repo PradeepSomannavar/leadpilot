@@ -7,7 +7,7 @@ import { PainelDeProvedores } from "./_components/PainelDeProvedores";
 
 export const dynamic = "force-dynamic";
 
-/** Onde o dono do negócio vê e escolhe qual IA atende cada parte do sistema. */
+/** Where the business owner views and chooses which AI handles each part of the system. */
 export default async function ProvedoresPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

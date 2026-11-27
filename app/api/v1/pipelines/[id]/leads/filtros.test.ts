@@ -8,20 +8,20 @@ import { ORG_ID, PIPE, authOk, makeDb, type LeadRow } from "@/tests/helpers/stag
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BIA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const AGENTE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const AGENT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 const ctx = () => ({ params: Promise.resolve({ id: PIPE }) });
-const requisicao = (qs: string) =>
+const request = (qs: string) =>
   new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/leads${qs}`);
 
-function negocio(id: string, pos: number, over: Record<string, unknown> = {}): LeadRow {
+function deal(id: string, position: number, over: Record<string, unknown> = {}): LeadRow {
   return {
     id,
     stage_id: "e1",
     pipeline_id: PIPE,
     organization_id: ORG_ID,
     contact_id: null,
-    position_in_stage: pos,
+    position_in_stage: position,
     status: "open",
     title: id,
     owner_user_id: null,
@@ -30,132 +30,132 @@ function negocio(id: string, pos: number, over: Record<string, unknown> = {}): L
   } as unknown as LeadRow;
 }
 
-/** Bia nas três primeiras posições, Ana nas duas últimas, mais um do agente e um sem dono. */
-const FUNIL: LeadRow[] = [
-  negocio("l1", 10, { owner_user_id: BIA }),
-  negocio("l2", 20, { owner_user_id: BIA, status: "won" }),
-  negocio("l3", 30, { owner_user_id: BIA, status: "lost" }),
-  negocio("l4", 40, { owner_user_id: ANA }),
-  negocio("l5", 50, { owner_user_id: ANA, status: "won" }),
-  negocio("l6", 60, { owner_agent_id: AGENTE }),
-  negocio("l7", 70),
+/** Bia owns the first three and Ana the next two, with one agent-owned and one unassigned. */
+const PIPELINE: LeadRow[] = [
+  deal("l1", 10, { owner_user_id: BIA }),
+  deal("l2", 20, { owner_user_id: BIA, status: "won" }),
+  deal("l3", 30, { owner_user_id: BIA, status: "lost" }),
+  deal("l4", 40, { owner_user_id: ANA }),
+  deal("l5", 50, { owner_user_id: ANA, status: "won" }),
+  deal("l6", 60, { owner_agent_id: AGENT }),
+  deal("l7", 70),
 ];
 
 async function ids(res: Response) {
-  const corpo = (await res.json()) as { data: Array<{ id: string }>; meta?: { has_more: boolean } };
-  return { ids: corpo.data.map((l) => l.id), hasMore: corpo.meta?.has_more };
+  const body = (await res.json()) as { data: Array<{ id: string }>; meta?: { has_more: boolean } };
+  return { ids: body.data.map((l) => l.id), hasMore: body.meta?.has_more };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET …/leads com os filtros da barra", () => {
-  it("⭐ Responsável filtra ANTES do range: a página 1 da Ana são os negócios DELA", async () => {
+describe("GET …/leads with toolbar filters", () => {
+  it("⭐ Owner filters BEFORE pagination: Ana's first page contains HER deals", async () => {
     authOk();
-    makeDb({ leads: FUNIL });
+    makeDb({ leads: PIPELINE });
     const { GET } = await import("./route");
 
-    const r = await ids(await GET(requisicao(`?page=1&per_page=2&owner=${ANA}`), ctx()));
+    const r = await ids(await GET(request(`?page=1&per_page=2&owner=${ANA}`), ctx()));
 
-    // Filtrar a página [l1, l2] depois de lida daria [] — o defeito da tela.
+    // Filtering page [l1, l2] after reading it would yield [] — the original UI bug.
     expect(r.ids).toEqual(["l4", "l5"]);
     expect(r.hasMore).toBe(false);
   });
 
-  it("trocar de pessoa troca a resposta (era o sintoma: Vânia e Josi viam o mesmo)", async () => {
+  it("changing the owner changes the response (Vânia and Josi used to see the same results)", async () => {
     authOk();
-    makeDb({ leads: FUNIL });
+    makeDb({ leads: PIPELINE });
     const { GET } = await import("./route");
 
-    const daAna = await ids(await GET(requisicao(`?owner=${ANA}`), ctx()));
-    const daBia = await ids(await GET(requisicao(`?owner=${BIA}`), ctx()));
+    const anaDeals = await ids(await GET(request(`?owner=${ANA}`), ctx()));
+    const biaDeals = await ids(await GET(request(`?owner=${BIA}`), ctx()));
 
-    expect(daAna.ids).toEqual(["l4", "l5"]);
-    expect(daBia.ids).toEqual(["l1", "l2", "l3"]);
+    expect(anaDeals.ids).toEqual(["l4", "l5"]);
+    expect(biaDeals.ids).toEqual(["l1", "l2", "l3"]);
   });
 
-  it("`agent:<uuid>` casa o dono AGENTE, e não uma pessoa com o mesmo id", async () => {
+  it("`agent:<uuid>` matches the AGENT owner, not a person with the same ID", async () => {
     authOk();
-    makeDb({ leads: FUNIL });
+    makeDb({ leads: PIPELINE });
     const { GET } = await import("./route");
 
-    const r = await ids(await GET(requisicao(`?owner=agent:${AGENTE}`), ctx()));
+    const r = await ids(await GET(request(`?owner=agent:${AGENT}`), ctx()));
 
     expect(r.ids).toEqual(["l6"]);
   });
 
-  it("`unassigned` é sem dono NENHUM — negócio com agente tem dono, como no quadro", async () => {
+  it("`unassigned` means NO owner — an agent-owned deal has an owner, just as on the board", async () => {
     authOk();
-    makeDb({ leads: FUNIL });
+    makeDb({ leads: PIPELINE });
     const { GET } = await import("./route");
 
-    const r = await ids(await GET(requisicao("?owner=unassigned"), ctx()));
+    const r = await ids(await GET(request("?owner=unassigned"), ctx()));
 
     expect(r.ids).toEqual(["l7"]);
   });
 
-  it("Status filtra, e combina com Responsável (E, não OU)", async () => {
+  it("Status filters and combines with Owner (AND, not OR)", async () => {
     authOk();
-    makeDb({ leads: FUNIL });
+    makeDb({ leads: PIPELINE });
     const { GET } = await import("./route");
 
-    const ganhos = await ids(await GET(requisicao("?status=won"), ctx()));
-    const ganhosDaBia = await ids(await GET(requisicao(`?status=won&owner=${BIA}`), ctx()));
+    const wonDeals = await ids(await GET(request("?status=won"), ctx()));
+    const biaWonDeals = await ids(await GET(request(`?status=won&owner=${BIA}`), ctx()));
 
-    expect(ganhos.ids).toEqual(["l2", "l5"]);
-    expect(ganhosDaBia.ids).toEqual(["l2"]);
+    expect(wonDeals.ids).toEqual(["l2", "l5"]);
+    expect(biaWonDeals.ids).toEqual(["l2"]);
   });
 
-  it("`any` e `all` são o \"Todos\" que a barra escreve: o funil inteiro, como sem filtro", async () => {
+  it("toolbar values `any` and `all` return the entire pipeline, just like no filter", async () => {
     authOk();
-    makeDb({ leads: FUNIL });
+    makeDb({ leads: PIPELINE });
     const { GET } = await import("./route");
 
-    const todos = await ids(await GET(requisicao("?owner=any&status=all"), ctx()));
+    const allItems = await ids(await GET(request("?owner=any&status=all"), ctx()));
 
-    expect(todos.ids).toEqual(["l1", "l2", "l3", "l4", "l5", "l6", "l7"]);
+    expect(allItems.ids).toEqual(["l1", "l2", "l3", "l4", "l5", "l6", "l7"]);
   });
 
-  it("filtro que não se entende é 422 — e o banco de negócios nem é lido", async () => {
+  it("an unrecognized filter returns 422 without querying deals", async () => {
     authOk();
-    const lidas: string[] = [];
+    const reads: string[] = [];
     makeDb({
-      leads: FUNIL,
-      readError: (tabela) => {
-        lidas.push(tabela);
+      leads: PIPELINE,
+      readError: (table) => {
+        reads.push(table);
         return null;
       },
     });
     const { GET } = await import("./route");
 
-    const donoRuim = await GET(requisicao("?owner=vania"), ctx());
-    const statusRuim = await GET(requisicao("?status=ganho"), ctx());
-    const agenteRuim = await GET(requisicao("?owner=agent:xyz"), ctx());
+    const invalidOwner = await GET(request("?owner=vania"), ctx());
+    const invalidStatus = await GET(request("?status=ganho"), ctx());
+    const invalidAgent = await GET(request("?owner=agent:xyz"), ctx());
 
-    expect(donoRuim.status).toBe(422);
-    expect(statusRuim.status).toBe(422);
-    expect(agenteRuim.status).toBe(422);
-    // O funil inteiro com cara de filtrado é a resposta que não pode sair.
-    expect(lidas).not.toContain("crm_leads");
+    expect(invalidOwner.status).toBe(422);
+    expect(invalidStatus.status).toBe(422);
+    expect(invalidAgent.status).toBe(422);
+    // The response must not return the entire pipeline as if it were filtered.
+    expect(reads).not.toContain("crm_leads");
   });
 
-  it("o filtro não abre outra organização: `organization_id` continua na consulta", async () => {
+  it("filters do not expose another organization: `organization_id` stays in the query", async () => {
     authOk();
-    const vistos: Array<Array<[string, unknown]>> = [];
+    const seen: Array<Array<[string, unknown]>> = [];
     makeDb({
-      leads: FUNIL,
-      readError: (tabela, filtros) => {
-        if (tabela === "crm_leads") vistos.push(filtros);
+      leads: PIPELINE,
+      readError: (table, filters) => {
+        if (table === "crm_leads") seen.push(filters);
         return null;
       },
     });
     const { GET } = await import("./route");
 
-    await GET(requisicao(`?owner=${ANA}&status=open`), ctx());
+    await GET(request(`?owner=${ANA}&status=open`), ctx());
 
-    expect(vistos[0]).toContainEqual(["organization_id", ORG_ID]);
-    expect(vistos[0]).toContainEqual(["owner_user_id", ANA]);
-    expect(vistos[0]).toContainEqual(["status", "open"]);
+    expect(seen[0]).toContainEqual(["organization_id", ORG_ID]);
+    expect(seen[0]).toContainEqual(["owner_user_id", ANA]);
+    expect(seen[0]).toContainEqual(["status", "open"]);
   });
 });

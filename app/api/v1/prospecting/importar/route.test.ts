@@ -1,8 +1,8 @@
 // @vitest-environment node
 //
-// Multipart real (File/FormData) precisa do realm do Node: o jsdom (default do projeto)
-// tem File/FormData próprios que o NextRequest não sabe ler — mesmo achado de
-// `app/api/v1/products/import/route.test.ts`.
+// Real multipart (File/FormData) requires the Node realm: jsdom (the project
+// default) has its own File/FormData, which NextRequest cannot read. Same
+// finding as in `app/api/v1/products/import/route.test.ts`.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
 
@@ -42,17 +42,17 @@ import { montarPrevia, type LeituraComMotivos } from "@/lib/prospecting/importac
 const ORG_DA_AUTH = "99999999-9999-4999-8999-999999999999";
 const ORG_DO_FORMULARIO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
-const CAMPANHA = "22222222-2222-4222-8222-222222222222";
-const NOME_DO_ARQUIVO = "lista-da-maria-silva.csv";
+const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
+const FILENAME = "lista-da-maria-silva.csv";
 
-const CSV_DE_TRES = [
+const THREE_ROW_CSV = [
   "empresa;telefone;site",
   "Padaria Um;(11) 99999-0001;https://um.com.br",
   "Padaria Dois;;",
   "Padaria Tres;(11) 99999-0003;",
 ].join("\n");
 
-function formulario(opcoes: {
+function formulario(options: {
   arquivo?: { nome: string; conteudo: string | Uint8Array } | null;
   extras?: Record<string, string>;
   omitir?: string[];
@@ -65,10 +65,10 @@ function formulario(opcoes: {
     origem_da_lista: "clientes da feira X",
     avaliar_site: "true",
     gerar_previa: "false",
-    ...opcoes.extras,
+    ...options.extras,
   };
-  for (const [k, v] of Object.entries(base)) if (!opcoes.omitir?.includes(k)) f.set(k, v);
-  const arq = opcoes.arquivo === undefined ? { nome: NOME_DO_ARQUIVO, conteudo: CSV_DE_TRES } : opcoes.arquivo;
+  for (const [k, v] of Object.entries(base)) if (!options.omitir?.includes(k)) f.set(k, v);
+  const arq = options.arquivo === undefined ? { nome: FILENAME, conteudo: THREE_ROW_CSV } : options.arquivo;
   if (arq) f.set("file", new File([arq.conteudo as BlobPart], arq.nome));
   return f;
 }
@@ -86,27 +86,27 @@ beforeEach(() => {
   deps.support.mockResolvedValue(null);
   deps.checkRateLimit.mockResolvedValue({ allowed: true });
   deps.pool.mockReturnValue({});
-  deps.requireRole.mockImplementation(async (papel: string) =>
-    papel === "admin"
+  deps.requireRole.mockImplementation(async (role: string) =>
+    role === "admin"
       ? { ok: true, org: { orgId: ORG_DA_AUTH }, user: { id: "user-1", idioma: "pt" } }
       : { ok: false, response: new Response(null, { status: 403 }) },
   );
-  // A importação mockada responde como a de verdade: a resposta carrega a MESMA classificação
-  // que a prévia faria (o serviço recalcula dentro do lock).
+  // The mocked import responds like the real one: the response carries the SAME
+  // classification as preview (the service recalculates inside the lock).
   deps.importar.mockImplementation(
     async (
       _pool: unknown,
       _org: string,
       _requestId: string,
-      _campos: unknown,
-      planilha: LeituraComMotivos,
+      _fields: unknown,
+      spreadsheet: LeituraComMotivos,
     ) => {
-      const previa = montarPrevia(planilha, {
+      const previa = montarPrevia(spreadsheet, {
         contatos: new Set<string>(),
         suprimidos: new Set<string>(),
       });
       return {
-        campaign: { id: CAMPANHA },
+        campaign: { id: CAMPAIGN },
         inseridos: previa.entram.length,
         ja_na_base: previa.fora.length,
         classesPuras: { "sem-site": 1 },
@@ -117,14 +117,14 @@ beforeEach(() => {
       };
     },
   );
-  // A prévia real barata: sem fontes, o que passa é o que a planilha já aceitou.
-  deps.previa.mockImplementation(async (_db: unknown, _org: string, planilha: LeituraComMotivos) =>
-    montarPrevia(planilha, { contatos: new Set<string>(), suprimidos: new Set<string>() }),
+  // A lightweight real preview: without sources, accepted spreadsheet rows pass through.
+  deps.previa.mockImplementation(async (_db: unknown, _org: string, spreadsheet: LeituraComMotivos) =>
+    montarPrevia(spreadsheet, { contatos: new Set<string>(), suprimidos: new Set<string>() }),
   );
 });
 
 describe("POST /api/v1/prospecting/importar", () => {
-  it("suporte sem permissão de escrita: devolve o 403 dele e não toca em nada", async () => {
+  it("support session without write permission returns its 403 and touches nothing", async () => {
     deps.support.mockResolvedValueOnce(new Response(null, { status: 403 }));
     const res = await POST(await post(formulario({})));
     expect(res.status).toBe(403);
@@ -132,14 +132,14 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("autenticação que falha devolve a resposta dela", async () => {
+  it("failed authentication returns its response", async () => {
     deps.requireRole.mockResolvedValueOnce({ ok: false, response: new Response(null, { status: 401 }) });
     const res = await POST(await post(formulario({})));
     expect(res.status).toBe(401);
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("quem não é administrador leva 403", async () => {
+  it("a non-admin receives 403", async () => {
     deps.requireRole.mockImplementationOnce(async () => ({
       ok: false,
       response: new Response(null, { status: 403 }),
@@ -149,7 +149,7 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect(deps.requireRole).toHaveBeenCalledWith("admin", expect.anything());
   });
 
-  it("token (dsk_) leva 403 e nada é importado", async () => {
+  it("a token (dsk_) receives 403 and imports nothing", async () => {
     deps.validateBearerToken.mockResolvedValue({
       organizationId: ORG_DA_AUTH,
       scopes: ["mcp:read", "mcp:write"],
@@ -162,35 +162,35 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("sem arquivo: 422", async () => {
+  it("without a file: returns 422", async () => {
     const res = await POST(await post(formulario({ arquivo: null })));
     expect(res.status).toBe(422);
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it(".pdf: 422", async () => {
+  it(".pdf: returns 422", async () => {
     const res = await POST(await post(formulario({ arquivo: { nome: "lista.pdf", conteudo: "%PDF" } })));
     expect(res.status).toBe(422);
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("arquivo maior que 2 MB: 422 antes de ler o conteúdo", async () => {
-    const grande = new Uint8Array(2 * 1024 * 1024 + 1);
-    const res = await POST(await post(formulario({ arquivo: { nome: "grande.csv", conteudo: grande } })));
+  it("a file larger than 2 MB returns 422 before reading its contents", async () => {
+    const large = new Uint8Array(2 * 1024 * 1024 + 1);
+    const res = await POST(await post(formulario({ arquivo: { nome: "grande.csv", conteudo: large } })));
     expect(res.status).toBe(422);
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("corpo declarado grande demais: 413 sem ler o formulário", async () => {
+  it("a declared oversized body returns 413 without reading the form", async () => {
     const req = await post(formulario({}), { "content-length": String(3 * 1024 * 1024) });
-    const lerFormulario = vi.spyOn(req, "formData");
+    const readForm = vi.spyOn(req, "formData");
     const res = await POST(req);
     expect(res.status).toBe(413);
-    expect(lerFormulario).not.toHaveBeenCalled();
+    expect(readForm).not.toHaveBeenCalled();
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("campo obrigatório ausente ou inválido: 422", async () => {
+  it("a missing or invalid required field returns 422", async () => {
     for (const form of [
       formulario({ omitir: ["origem_da_lista"] }),
       formulario({ extras: { name: "A" } }),
@@ -203,22 +203,22 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("campo a mais no formulário (organization_id) é 422: nada dele vira organização", async () => {
+  it("an extra form field (organization_id) returns 422 and cannot set the organization", async () => {
     const res = await POST(await post(formulario({ extras: { organization_id: ORG_DO_FORMULARIO } })));
     expect(res.status).toBe(422);
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("CSV de 3 linhas, 1 sem telefone: 200, a organização é a da AUTENTICAÇÃO e a recusada traz a linha", async () => {
+  it("a 3-row CSV with 1 missing phone returns 200; organization comes from AUTH and rejection includes the row", async () => {
     const res = await POST(await post(formulario({})));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     const { data } = await res.json();
     expect(data).toMatchObject({
-      campaign_id: CAMPANHA,
+      campaign_id: CAMPAIGN,
       inseridos: 2,
-      // `skipped_count` da campanha conta TODA linha lida que não entrou — a recusada da
-      // planilha inclusive, como na busca (lá, `items.length - inserted`).
+      // Campaign `skipped_count` counts EVERY row read but not imported,
+      // including spreadsheet rejections, as in search (`items.length - inserted`).
       ja_na_base: 1,
       total_recusadas: 1,
       repetida: false,
@@ -228,10 +228,10 @@ describe("POST /api/v1/prospecting/importar", () => {
     ]);
 
     expect(deps.importar).toHaveBeenCalledTimes(1);
-    const [, org, requestId, campos, planilha] = deps.importar.mock.calls[0]!;
+    const [, org, requestId, fields, spreadsheet] = deps.importar.mock.calls[0]!;
     expect(org).toBe(ORG_DA_AUTH);
     expect(requestId).toBe(REQUEST_ID);
-    expect(campos).toMatchObject({
+    expect(fields).toMatchObject({
       name: "Lista da feira",
       niche: "padarias",
       origem_da_lista: "clientes da feira X",
@@ -239,31 +239,31 @@ describe("POST /api/v1/prospecting/importar", () => {
       gerar_previa: false,
       linhas: 3,
     });
-    expect(campos).not.toHaveProperty("arquivo");
-    // O quinto argumento é a PLANILHA lida (candidato + linha), não a lista solta: a importação
-    // precisa da linha para classificar contato/LGPD e devolver o motivo.
-    expect(planilha.candidatos.map((c: { prospect: { phone: string } }) => c.prospect.phone)).toEqual([
+    expect(fields).not.toHaveProperty("arquivo");
+    // The fifth argument is the parsed SPREADSHEET (candidate + row), not a
+    // bare list: import needs row numbers for contact/LGPD classification and rejection reasons.
+    expect(spreadsheet.candidatos.map((c: { prospect: { phone: string } }) => c.prospect.phone)).toEqual([
       "+5511999990001",
       "+5511999990003",
     ]);
-    expect(planilha.candidatos.map((c: { linha: number }) => c.linha)).toEqual([2, 4]);
+    expect(spreadsheet.candidatos.map((c: { linha: number }) => c.linha)).toEqual([2, 4]);
   });
 
-  it("gerar_previa sem avaliar_site vira false", async () => {
+  it("gerar_previa without avaliar_site becomes false", async () => {
     await POST(await post(formulario({ extras: { avaliar_site: "false", gerar_previa: "true" } })));
     expect(deps.importar.mock.calls[0]![3]).toMatchObject({ avaliar_site: false, gerar_previa: false });
   });
 
-  it("audita uma vez, com contagens e SEM o nome do arquivo", async () => {
+  it("audits once with counts and WITHOUT the filename", async () => {
     await POST(await post(formulario({})));
     expect(audit).toHaveBeenCalledTimes(1);
-    const chamada = vi.mocked(audit).mock.calls[0]![0];
-    expect(chamada).toMatchObject({
+    const call = vi.mocked(audit).mock.calls[0]![0];
+    expect(call).toMatchObject({
       action: "prospecting.changed",
       organizationId: ORG_DA_AUTH,
       actorUserId: "user-1",
       resourceType: "prospecting",
-      resourceId: CAMPANHA,
+      resourceId: CAMPAIGN,
       metadata: {
         operation: "importar_planilha",
         linhas: 3,
@@ -274,15 +274,15 @@ describe("POST /api/v1/prospecting/importar", () => {
         classes_puras: { "sem-site": 1 },
       },
     });
-    const texto = JSON.stringify(chamada);
-    expect(texto).not.toContain(NOME_DO_ARQUIVO);
-    expect(texto).not.toContain("maria");
-    expect(texto).not.toContain("Padaria");
+    const text = JSON.stringify(call);
+    expect(text).not.toContain(FILENAME);
+    expect(text).not.toContain("maria");
+    expect(text).not.toContain("Padaria");
   });
 
-  it("envio repetido (repetida: true) não audita", async () => {
+  it("a repeated submission (repetida: true) is not audited", async () => {
     deps.importar.mockResolvedValueOnce({
-      campaign: { id: CAMPANHA },
+      campaign: { id: CAMPAIGN },
       inseridos: 2,
       ja_na_base: 0,
       classesPuras: {},
@@ -297,7 +297,7 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("nenhuma linha válida: 422 com as recusadas em details", async () => {
+  it("no valid rows returns 422 with rejected rows in details", async () => {
     const res = await POST(
       await post(
         formulario({
@@ -319,7 +319,7 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect(deps.importar).not.toHaveBeenCalled();
   });
 
-  it("planilha sem coluna de telefone: 422 com as colunas encontradas", async () => {
+  it("a spreadsheet without a phone column returns 422 with the detected columns", async () => {
     const res = await POST(
       await post(formulario({ arquivo: { nome: "x.csv", conteudo: "empresa;cidade\nA Ltda;Rio\n" } })),
     );
@@ -327,10 +327,10 @@ describe("POST /api/v1/prospecting/importar", () => {
     expect((await res.json()).error.message).toContain("empresa, cidade");
   });
 
-  it("mais de 500 linhas: 422 e nada é gravado", async () => {
-    const linhas = Array.from({ length: 501 }, (_, i) => `Empresa ${i};(11) 9${String(i).padStart(4, "0")}-0000`);
+  it("more than 500 rows returns 422 and writes nothing", async () => {
+    const rows = Array.from({ length: 501 }, (_, i) => `Empresa ${i};(11) 9${String(i).padStart(4, "0")}-0000`);
     const res = await POST(
-      await post(formulario({ arquivo: { nome: "grande.csv", conteudo: ["empresa;telefone", ...linhas].join("\n") } })),
+      await post(formulario({ arquivo: { nome: "grande.csv", conteudo: ["empresa;telefone", ...rows].join("\n") } })),
     );
     expect(res.status).toBe(422);
     expect((await res.json()).error.message).toContain("500");
@@ -338,8 +338,8 @@ describe("POST /api/v1/prospecting/importar", () => {
   });
 });
 
-describe("POST /api/v1/prospecting/importar — prévia", () => {
-  it("previa=true confere e devolve as contagens SEM importar nem auditar", async () => {
+describe("POST /api/v1/prospecting/importar — preview", () => {
+  it("previa=true checks and returns counts WITHOUT importing or auditing", async () => {
     const res = await POST(await post(formulario({ extras: { previa: "true" } })));
     expect(res.status).toBe(200);
     const { data } = await res.json();
@@ -355,10 +355,10 @@ describe("POST /api/v1/prospecting/importar — prévia", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("a prévia traz o motivo de cada linha: contato do CRM e supressão da LGPD", async () => {
+  it("preview includes each row's reason: CRM contact and LGPD suppression", async () => {
     deps.previa.mockImplementationOnce(
-      async (_db: unknown, _org: string, planilha: LeituraComMotivos) =>
-        montarPrevia(planilha, {
+      async (_db: unknown, _org: string, spreadsheet: LeituraComMotivos) =>
+        montarPrevia(spreadsheet, {
           contatos: new Set(["+5511999990001"]),
           suprimidos: new Set(["+5511999990003"]),
         }),
@@ -381,10 +381,10 @@ describe("POST /api/v1/prospecting/importar — prévia", () => {
     expect(data.resumo).toMatchObject({ contato_do_crm: 1, suprimido_lgpd: 1 });
   });
 
-  it("importação de verdade: se nada pode entrar, 422 com o motivo de cada linha", async () => {
+  it("real import returns 422 with each row's reason when nothing can be imported", async () => {
     deps.previa.mockImplementationOnce(
-      async (_db: unknown, _org: string, planilha: LeituraComMotivos) =>
-        montarPrevia(planilha, {
+      async (_db: unknown, _org: string, spreadsheet: LeituraComMotivos) =>
+        montarPrevia(spreadsheet, {
           contatos: new Set<string>(),
           suprimidos: new Set(["+5511999990001", "+5511999990003"]),
         }),

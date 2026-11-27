@@ -1,7 +1,7 @@
 "use client";
 /**
- * O painel do papel SEGURANÇA (spec 16 §3.3 e §6) — o terceiro papel, que existia
- * no motor e não existia na tela.
+ * The SECURITY role panel (spec 16 §3.3 and §6) — the third role, which existed
+ * in the engine but not on screen.
  */
 import * as React from "react";
 
@@ -22,12 +22,12 @@ import {
 } from "@/lib/ai/guardrails/lista-de-conferencia";
 import { AjustesDeEstilo } from "./AjustesDeEstilo";
 
-function Conferencia({
+function CheckItem({
   c,
-  ordem,
-  estado,
-  podeEditar,
-  salvando,
+  ordem: order,
+  estado: status,
+  podeEditar: canEdit,
+  salvando: saving,
   onToggle,
 }: {
   c: ConferenciaDeSaida;
@@ -35,19 +35,19 @@ function Conferencia({
   estado: CamadaDeSeguranca | undefined;
   podeEditar: boolean;
   salvando: boolean;
-  /** Só o valor: QUAL camada gravar é decisão de quem monta o item, não do item. */
+/** Value only: WHICH layer to write is decided by the caller, not the item. */
   onToggle: (v: boolean) => void;
 }) {
   const t = useT();
-  // Prefixo próprio para o ITEM: os controles dentro dele têm testid começando em
-  // `conferencia-`, e contar por esse prefixo misturava os dois — a contagem …
+// A prefix unique to the ITEM: its controls have test IDs starting with
+// `conferencia-`, and counting with that prefix mixed the two — the count …
   return (
     <li data-testid={`item-conferencia-${c.nome}`} className="flex gap-3 py-3">
       <span
         aria-hidden
         className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
       >
-        {ordem ?? "•"}
+        {order ?? "•"}
       </span>
       <div className="space-y-1">
         <p className="text-sm font-medium">{t(c.rotulo)}</p>
@@ -64,21 +64,21 @@ function Conferencia({
             <div className="flex items-center gap-2">
               <Switch
                 data-testid={`conferencia-${c.nome}-liga`}
-                checked={estado?.efetivo ?? false}
-                disabled={!podeEditar || salvando}
+                checked={status?.efetivo ?? false}
+                disabled={!canEdit || saving}
                 onCheckedChange={(v) => onToggle(v)}
                 aria-label={t(c.rotulo)}
               />
               <span className="text-xs text-muted-foreground">
-                {estado === undefined
+                {status === undefined
                   ? t("loading…")
-                  : estado.escolha === null
+                  : status.escolha === null
                     ? c.escolha.consultaModelo
-                      ? `${estado.efetivo ? t("On") : t("Off")} ${t("— comes from the server configuration")}`
-                      : estado.efetivo
+                      ? `${status.efetivo ? t("On") : t("Off")} ${t("— comes from the server configuration")}`
+                      : status.efetivo
                         ? t("On")
                         : t("Off")
-                    : estado.escolha
+                    : status.escolha
                       ? t("Turned on by you")
                       : t("Turned off by you")}
               </span>
@@ -93,7 +93,7 @@ function Conferencia({
                 .
               </p>
             ) : (
-              // Sem modelo, sem link para Provedores: a camada não usa nenhum.
+// No model, no link to Providers: this layer uses none.
               <p className="text-xs text-muted-foreground">{t(c.escolha.custo)}</p>
             )}
           </div>
@@ -106,18 +106,18 @@ function Conferencia({
 export function PainelDeSeguranca() {
   const t = useT();
   const camadas = useGuardrailLayers();
-  const gravar = useSetGuardrailLayer();
+  const save = useSetGuardrailLayer();
 
-  const porNome = new Map((camadas.data?.camadas ?? []).map((c) => [c.layer as string, c]));
-  const podeEditar = camadas.data?.podeEditar ?? false;
-  // `camada` — a chave de `org_guardrail_layers` — e NÃO `nome`, que é o
-  // identificador de tela.
-  const props = (camada: ConferenciaDeSaida["camada"]) => ({
-    estado: camada === null ? undefined : porNome.get(camada),
-    podeEditar,
-    salvando: gravar.isPending,
+  const byName = new Map((camadas.data?.camadas ?? []).map((c) => [c.layer as string, c]));
+  const canEdit = camadas.data?.podeEditar ?? false;
+// `camada` — the key in `org_guardrail_layers` — NOT `nome`, which is the
+  // screen identifier.
+  const props = (layer: ConferenciaDeSaida["camada"]) => ({
+    estado: layer === null ? undefined : byName.get(layer),
+    podeEditar: canEdit,
+    salvando: save.isPending,
     onToggle: (v: boolean) => {
-      if (camada !== null) gravar.mutate({ layer: camada, enabled: v });
+      if (layer !== null) save.mutate({ layer: layer, enabled: v });
     },
   });
 
@@ -136,7 +136,7 @@ export function PainelDeSeguranca() {
         </p>
         <ul className="divide-y">
           {CONFERENCIAS_DE_SAIDA.map((c, i) => (
-            <Conferencia key={c.nome} c={c} ordem={i + 1} {...props(c.camada)} />
+            <CheckItem key={c.nome} c={c} ordem={i + 1} {...props(c.camada)} />
           ))}
         </ul>
       </Card>
@@ -147,7 +147,7 @@ export function PainelDeSeguranca() {
           {t("This one runs on the incoming message, before the others — that's why it appears separately.")}
         </p>
         <ul className="divide-y">
-          <Conferencia c={CONFERENCIA_DE_ENTRADA} ordem={null} {...props(CONFERENCIA_DE_ENTRADA.camada)} />
+          <CheckItem c={CONFERENCIA_DE_ENTRADA} ordem={null} {...props(CONFERENCIA_DE_ENTRADA.camada)} />
         </ul>
       </Card>
     </div>

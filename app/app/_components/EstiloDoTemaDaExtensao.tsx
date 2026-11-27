@@ -1,4 +1,4 @@
-/** O bloco de CSS do tema de EXTENSÃO da organização. */
+/** The organization's EXTENSION theme CSS block. */
 export function EstiloDoTemaDaExtensao({ css }: { css: string | null }) {
   if (!css) return null;
   return (

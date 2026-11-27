@@ -22,10 +22,10 @@ import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
-function novoId(usados: ReadonlySet<string>): string {
+function newId(usados: ReadonlySet<string>): string {
   for (let n = 1; ; n++) {
-    const candidato = `br_${n}`;
-    if (!usados.has(candidato)) return candidato;
+    const candidate = `br_${n}`;
+    if (!usados.has(candidate)) return candidate;
   }
 }
 
@@ -43,8 +43,8 @@ export function MatchReplyForm({
   const [ifExists, setIfExists] = useState<IfExists>(config.if_exists ?? "overwrite");
   const [error, setError] = useState<string | null>(null);
   const pipelines = usePipelines();
-  const campos = (pipelines.data?.data ?? []).flatMap((p) => camposDoFunil(p.settings));
-  const camposUnicos = [...new Map(campos.map((c) => [c.key, c])).values()];
+  const fields = (pipelines.data?.data ?? []).flatMap((p) => camposDoFunil(p.settings));
+  const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
 
   const commit = (next: {
     branches: MatchReplyBranch[];
@@ -66,7 +66,7 @@ export function MatchReplyForm({
     onChange(parsed.data);
   };
 
-  const atualizar = (index: number, patch: Partial<MatchReplyBranch>) => {
+  const update = (index: number, patch: Partial<MatchReplyBranch>) => {
     const next = branches.map((b, i) => (i === index ? { ...b, ...patch } : b));
     setBranches(next);
     commit({ branches: next, graceMin, saveTo, ifExists });
@@ -81,13 +81,13 @@ export function MatchReplyForm({
             <Input
               aria-label={`Rule ${index + 1} label`}
               value={branch.label}
-              onChange={(e) => atualizar(index, { label: e.target.value })}
+              onChange={(e) => update(index, { label: e.target.value })}
               placeholder={t("Label")}
             />
             <div className="flex gap-2">
               <Select
                 value={branch.op}
-                onValueChange={(v) => atualizar(index, { op: v as MatchReplyBranch["op"] })}
+                onValueChange={(v) => update(index, { op: v as MatchReplyBranch["op"] })}
               >
                 <SelectTrigger aria-label={`${t("Rule comparison")} ${index + 1}`}>
                   <SelectValue />
@@ -100,7 +100,7 @@ export function MatchReplyForm({
               <Input
                 aria-label={`Rule ${index + 1} text`}
                 value={branch.pattern}
-                onChange={(e) => atualizar(index, { pattern: e.target.value })}
+                onChange={(e) => update(index, { pattern: e.target.value })}
                 placeholder={t("text to match")}
               />
               <Button
@@ -129,7 +129,7 @@ export function MatchReplyForm({
               const usados = new Set(branches.map((b) => b.id));
               const next = [
                 ...branches,
-                { id: novoId(usados), label: "Nova regra", op: "contains" as const, pattern: "ok" },
+                { id: newId(usados), label: "Nova regra", op: "contains" as const, pattern: "ok" },
               ];
               setBranches(next);
               commit({ branches: next, graceMin, saveTo, ifExists });
@@ -161,7 +161,7 @@ export function MatchReplyForm({
             saveTo?.kind === "contact_name"
               ? "__contact_name__"
               : saveTo?.kind === "lead_custom"
-                ? camposUnicos.some((c) => c.key === saveTo.key)
+                ? uniqueFields.some((c) => c.key === saveTo.key)
                   ? saveTo.key
                   : "__livre__"
                 : "__none__"
@@ -182,7 +182,7 @@ export function MatchReplyForm({
           <SelectContent>
             <SelectItem value="__none__">{t("Don't save")}</SelectItem>
             <SelectItem value="__contact_name__">{t("Contact name")}</SelectItem>
-            {camposUnicos.map((c) => (
+            {uniqueFields.map((c) => (
               <SelectItem key={c.key} value={c.key}>
                 {c.label} ({c.key})
               </SelectItem>
@@ -190,7 +190,7 @@ export function MatchReplyForm({
             <SelectItem value="__livre__">{t("Free-form key (use")} {t("{{volta}}")} {t("in the loop)")}</SelectItem>
           </SelectContent>
         </Select>
-        {saveTo?.kind === "lead_custom" && !camposUnicos.some((c) => c.key === saveTo.key) && (
+        {saveTo?.kind === "lead_custom" && !uniqueFields.some((c) => c.key === saveTo.key) && (
           <Input
             aria-label={t("Custom field key")}
             value={saveTo.key}

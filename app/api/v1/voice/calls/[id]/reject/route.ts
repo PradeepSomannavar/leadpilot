@@ -1,4 +1,4 @@
-/** POST /api/v1/voice/calls/[id]/reject — recusa uma chamada recebida (§5.2). */
+/** POST /api/v1/voice/calls/[id]/reject — declines an incoming call (§5.2). */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
@@ -16,10 +16,10 @@ export async function POST(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  // Acompanhamento administrativo somente-leitura não liga, não atende, não
-  // desliga e não pareia: o efeito é do tenant, não de quem observa.
-  const suporteNegado = await requireSupportWrite();
-  if (suporteNegado) return suporteNegado;
+  // Read-only administrative oversight does not call, answer,
+  // end or pair: the effect belongs to the tenant, not to the observer.
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const { id } = await params;
@@ -30,27 +30,27 @@ export async function POST(
 
   const supabase = await createClient();
 
-  const { data: linha } = await supabase
+  const { data: row } = await supabase
     .from("voice_calls")
     .select("provider, contact_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!linha) return fail("not_found", "Call not found.", 404, { requestId });
+  if (!row) return fail("not_found", "Call not found.", 404, { requestId });
 
-  if ((linha as { provider: string }).provider === "sip") {
-    let resultado;
+  if ((row as { provider: string }).provider === "sip") {
+    let result;
     try {
-      resultado = await recusarChamadaSip(supabase, activeOrg.orgId, id, new Date());
+      result = await recusarChamadaSip(supabase, activeOrg.orgId, id, new Date());
     } catch (err) {
       return fail("internal_error", err instanceof Error ? err.message : "recusa_falhou", 500, { requestId });
     }
-    if (resultado === "nao_encontrada") return fail("not_found", "Call not found.", 404, { requestId });
-    if (resultado === "ja_atendida") {
+    if (result === "nao_encontrada") return fail("not_found", "Call not found.", 404, { requestId });
+    if (result === "ja_atendida") {
       return fail("state_conflict", "The call has already been answered and can no longer be declined.", 409, { requestId });
     }
-    // `ja_encerrada` é sucesso: quem clicou queria a ligação fora da tela, e ela está.
-    if (resultado === "recusada") {
+    // `ja_encerrada` is success: whoever clicked wanted the call off the screen, and it is.
+    if (result === "recusada") {
       void audit({
         action: "voice.call_rejected",
         actorUserId: user.id,
@@ -58,7 +58,7 @@ export async function POST(
         resourceType: "voice_call",
         resourceId: id,
         requestId,
-        metadata: { contact_id: (linha as { contact_id: string | null }).contact_id, provider: "sip" },
+        metadata: { contact_id: (row as { contact_id: string | null }).contact_id, provider: "sip" },
       });
     }
     return ok({ id, status: "ended" }, { requestId });

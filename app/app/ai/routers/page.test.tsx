@@ -22,56 +22,56 @@ import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 
 /** O `RoutersClient` do JSX (o componente é `null`; o que interessa são as props). */
-function propsDoCliente(no: unknown): Record<string, unknown> | null {
+function clientProps(no: unknown): Record<string, unknown> | null {
   if (no === null || typeof no !== "object") return null;
-  const elemento = no as { props?: Record<string, unknown> };
-  const props = elemento.props;
+  const element = no as { props?: Record<string, unknown> };
+  const props = element.props;
   if (props && "initialState" in props) return props;
-  const filhos = (props?.children ?? []) as unknown;
-  for (const filho of Array.isArray(filhos) ? filhos : [filhos]) {
-    const achado = propsDoCliente(filho);
-    if (achado !== null) return achado;
+  const children = (props?.children ?? []) as unknown;
+  for (const filho of Array.isArray(children) ? children : [children]) {
+    const found = clientProps(filho);
+    if (found !== null) return found;
   }
   return null;
 }
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const ROTEADOR_DO_NUMERO_ANTIGO = "55555555-5555-4555-8555-555555555551";
-const ROTEADOR_OK = "55555555-5555-4555-8555-555555555552";
-const CANAL_ANTIGO = "44444444-4444-4444-8444-444444444441";
-const CANAL_NOVO = "44444444-4444-4444-8444-444444444442";
-const CANAL_COM_ROTEADOR = "44444444-4444-4444-8444-444444444443";
+const ROUTER_FOR_OLD_NUMBER = "55555555-5555-4555-8555-555555555551";
+const VALID_ROUTER = "55555555-5555-4555-8555-555555555552";
+const OLD_CHANNEL = "44444444-4444-4444-8444-444444444441";
+const NEW_CHANNEL = "44444444-4444-4444-8444-444444444442";
+const CHANNEL_WITH_ROUTER = "44444444-4444-4444-8444-444444444443";
 
-const ROTEADORES = [
+const ROUTERS_FIXTURE = [
   {
-    id: ROTEADOR_DO_NUMERO_ANTIGO,
+    id: ROUTER_FOR_OLD_NUMBER,
     name: "Support",
-    channel_session_id: CANAL_ANTIGO,
+    channel_session_id: OLD_CHANNEL,
     is_active: true,
     fallback_agent_id: null,
     updated_at: "2026-10-01T00:00:00Z",
   },
   {
-    id: ROTEADOR_OK,
+    id: VALID_ROUTER,
     name: "Suporte",
-    channel_session_id: CANAL_COM_ROTEADOR,
+    channel_session_id: CHANNEL_WITH_ROUTER,
     is_active: true,
     fallback_agent_id: null,
     updated_at: "2026-10-01T00:00:00Z",
   },
 ];
 
-/** O número antigo NÃO está aqui: foi arquivado. O novo está, sem roteador. */
-const CANAIS = [
+  /** The old number is NOT here: it was archived. The new number has no router. */
+const CHANNELS_FIXTURE = [
   {
-    id: CANAL_NOVO,
+    id: NEW_CHANNEL,
     display_name: "Appointment",
     status: "connected",
     phone_number: "5511999990000",
     aceitaMensagemLivre: true,
   },
   {
-    id: CANAL_COM_ROTEADOR,
+    id: CHANNEL_WITH_ROUTER,
     display_name: "Suporte",
     status: "connected",
     phone_number: "5511999990001",
@@ -79,7 +79,7 @@ const CANAIS = [
   },
 ] as unknown as SelectableChannel[];
 
-function cadeia(resultado: unknown) {
+function chain(result: unknown) {
   const q = {
     select() {
       return q;
@@ -90,59 +90,59 @@ function cadeia(resultado: unknown) {
     is() {
       return q;
     },
-    order: () => Promise.resolve({ data: resultado, error: null }),
-    maybeSingle: () => Promise.resolve({ data: resultado, error: null }),
+    order: () => Promise.resolve({ data: result, error: null }),
+    maybeSingle: () => Promise.resolve({ data: result, error: null }),
   };
   return q;
 }
 
-describe("#4340 lista de roteadores — a leitura conta o número, não só a linha", () => {
-  it("o roteador do número removido sai INATIVO e o número sem roteador é listado", async () => {
+describe("#4340 router list — reflect number state, not just the row", () => {
+  it("marks a router for a removed number INACTIVE and lists numbers without routers", async () => {
     requireAuthMock.mockResolvedValue({ is_platform_admin: true, support: false, idioma: "pt-BR" });
     resolveActiveOrgMock.mockResolvedValue({ orgId: ORG, role: "admin" });
-    selectableMock.mockResolvedValue(CANAIS);
+    selectableMock.mockResolvedValue(CHANNELS_FIXTURE);
     createClientMock.mockReturnValue({
-      from: (tabela: string) =>
-        cadeia(
-          tabela === "ai_routers"
-            ? ROTEADORES
-            : tabela === "ai_router_members"
-              ? [{ router_id: ROTEADOR_OK }]
+      from: (table: string) =>
+        chain(
+          table === "ai_routers"
+            ? ROUTERS_FIXTURE
+            : table === "ai_router_members"
+              ? [{ router_id: VALID_ROUTER }]
               : [],
         ),
     });
 
-    const props = propsDoCliente(await RoutersPage()) as unknown as {
+    const props = clientProps(await RoutersPage()) as unknown as {
       initialState: { routers: RouterListItem[] };
       numerosSemRoteador: Array<{ id: string; rotulo: string }>;
     };
-    const porId = new Map(props.initialState.routers.map((r) => [r.id, r]));
+    const byId = new Map(props.initialState.routers.map((r) => [r.id, r]));
 
-    // O defeito: roteador apontando para número arquivado seguia "ativo".
+  // The bug: a router pointing to an archived number remained "active."
     expect(
-      porId.get(ROTEADOR_DO_NUMERO_ANTIGO)?.is_active,
+      byId.get(ROUTER_FOR_OLD_NUMBER)?.is_active,
       "o roteador de número removido continua parecendo ativo",
     ).toBe(false);
-    // O roteador de um número que existe não é afetado.
-    expect(porId.get(ROTEADOR_OK)?.is_active).toBe(true);
-    // O número NOVO, sem roteador, precisa aparecer com o aviso.
+  // A router whose number still exists is unaffected.
+    expect(byId.get(VALID_ROUTER)?.is_active).toBe(true);
+  // The NEW number, with no router, must appear with the notice.
     expect(props.numerosSemRoteador).toEqual([
-      { id: CANAL_NOVO, rotulo: "Agendamento · 5511999990000" },
+      { id: NEW_CHANNEL, rotulo: "Agendamento · 5511999990000" },
     ]);
   });
 
-  it("a régua pura: número oferecível com roteador não vira aviso", () => {
-    const estado = lerEstadoDosRoteadores(
-      ROTEADORES.map((r) => ({ ...r, member_count: 0 })) as RouterListItem[],
-      CANAIS,
+  it("does not show a notice for an available number that already has a router", () => {
+    const state = lerEstadoDosRoteadores(
+      ROUTERS_FIXTURE.map((r) => ({ ...r, member_count: 0 })) as RouterListItem[],
+      CHANNELS_FIXTURE,
     );
 
-    expect(estado.numerosRemovidos).toEqual([ROTEADOR_DO_NUMERO_ANTIGO]);
-    expect(estado.numerosSemRoteador.map((n) => n.id)).toEqual([CANAL_NOVO]);
-    expect(estado.itens).toHaveLength(2);
+    expect(state.numerosRemovidos).toEqual([ROUTER_FOR_OLD_NUMBER]);
+    expect(state.numerosSemRoteador.map((n) => n.id)).toEqual([NEW_CHANNEL]);
+    expect(state.itens).toHaveLength(2);
   });
 
-  it("o rótulo do número é o mesmo em qualquer tela", () => {
-    expect(rotuloDoNumero({ ...CANAIS[0]!, phone_number: null })).toBe("Appointment");
+  it("uses the same number label on every screen", () => {
+    expect(rotuloDoNumero({ ...CHANNELS_FIXTURE[0]!, phone_number: null })).toBe("Appointment");
   });
 });

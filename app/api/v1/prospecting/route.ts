@@ -44,12 +44,12 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 const headers = { "Cache-Control": "no-store" };
-const ACOES_ABERTAS_AO_TOKEN = new Set<string>(["configure", "search", "pause"]);
+const ACTIONS_OPEN_TO_TOKENS = new Set<string>(["configure", "search", "pause"]);
 /**
- * Espelho SQL de `pontuarCandidato` (oferta `site` + automação via
- * `c.config->'ofertas'->>0`). Ordenação com paginação; o TS exibe badge+motivo.
+ * SQL mirror of `pontuarCandidato` (the `site` offer and automation via
+ * `c.config->'ofertas'->>0`). Ordering with pagination; TypeScript shows the badge and reason.
  */
-const ORDENACAO_POR_SCORE = `(least(greatest(coalesce((p.data->>'rating')::float, 0) - 4.0, 0), 1) * 40
+const SCORE_ORDERING = `(least(greatest(coalesce((p.data->>'rating')::float, 0) - 4.0, 0), 1) * 40
   + least(coalesce((p.data->>'reviews')::int, 0), case when coalesce(c.config->'ofertas'->>0, 'site') like '%automacao%' then 150 else 100 end)
     * case when coalesce(c.config->'ofertas'->>0, 'site') like '%automacao%' then 0.4 else 0.3 end
   + case when coalesce((p.data->'site'->>'provisorio')::boolean, false) then 18
@@ -64,8 +64,8 @@ const ORDENACAO_POR_SCORE = `(least(greatest(coalesce((p.data->>'rating')::float
       else 0 end end) desc, p.created_at desc`;
 function failure(error: unknown, requestId: string) {
   return fail(
-    // O CÓDIGO do erro quando ele declara um (conflito de número:
-    // `prospecting_channel_busy`); sem ele, o genérico de sempre.
+    // Preserve the error CODE when present (number conflict:
+    // `prospecting_channel_busy`); otherwise use the usual generic code.
     error instanceof ProspectingError
       ? (error.codigo ?? "prospecting_unavailable")
       : "prospecting_unavailable",
@@ -76,8 +76,8 @@ function failure(error: unknown, requestId: string) {
     {
       requestId,
       headers,
-      // `details` é o caminho para a tela oferecer "abrir essa campanha" em vez
-      // de só mostrar a frase — sem ele o 409 do número ocupado obrigava o …
+      // `details` lets the UI offer "open this campaign" instead of only
+      // showing a message; without it, a busy-number 409 would force the ...
       ...(error instanceof ProspectingError && error.detalhes
         ? { details: error.detalhes }
         : {}),
@@ -93,8 +93,8 @@ export async function GET(req: NextRequest) {
     scope: "mcp:read",
   });
   if (!auth.ok) return auth.response;
-  const ordenar = req.nextUrl.searchParams.get("ordenar");
-  if (ordenar !== null && ordenar !== "score")
+  const orderCandidates = req.nextUrl.searchParams.get("ordenar");
+  if (orderCandidates !== null && orderCandidates !== "score")
     return fail("validation_failed", "Invalid sort: use 'score' or leave it out.", 422, {
       requestId,
       headers,
@@ -102,18 +102,18 @@ export async function GET(req: NextRequest) {
   try {
     const db = getRequestPool();
     const org = auth.organizationId;
-    const ordemCandidatos =
-      ordenar === "score" ? ORDENACAO_POR_SCORE : "p.created_at desc";
-    const [settings, campaigns, candidates, agents, channels, stages, organizacao] = await Promise.all([
+    const candidateOrder =
+      orderCandidates === "score" ? SCORE_ORDERING : "p.created_at desc";
+    const [settings, campaigns, candidates, agents, channels, stages, organization] = await Promise.all([
       db.query("select organization_id from prospecting_settings where organization_id=$1", [org]),
       db.query(
-        // #4359: as NÃO arquivadas vêm primeiro porque a lista é limitada a 50 e a
-        // tela separa as duas.
+        // #4359: non-archived campaigns come first because the list is limited
+        // to 50 and the UI separates the two groups.
         "select id,name,search,config,status,search_status,run_id,cost_usd,result_count,skipped_count,error,next_send_at,created_at,channel_session_id from prospecting_campaigns where organization_id=$1 order by (config->>'arquivada_em' is null) desc, created_at desc limit 50",
         [org],
       ),
       db.query(
-        `select p.id,p.campaign_id,p.data,p.status,p.selected,p.error,p.lead_id,p.conversation_id,p.attempted_at,p.automatic_sends,p.exit_offered_at,m.status as message_status,ct.is_blocked,case when l.stage_id::text=c.config->>'qualified_stage_id' then 'qualified' when v.last_inbound_at is not null then 'replied' else p.status end as progress from prospecting_candidates p join prospecting_campaigns c on c.organization_id=p.organization_id and c.id=p.campaign_id left join crm_leads l on l.organization_id=p.organization_id and l.id=p.lead_id left join conversations v on v.organization_id=p.organization_id and v.id=p.conversation_id left join messages m on m.organization_id=p.organization_id and m.id=p.message_id left join contacts ct on ct.organization_id=p.organization_id and ct.id=p.contact_id where p.organization_id=$1 order by ${ordemCandidatos} limit 5000`,
+        `select p.id,p.campaign_id,p.data,p.status,p.selected,p.error,p.lead_id,p.conversation_id,p.attempted_at,p.automatic_sends,p.exit_offered_at,m.status as message_status,ct.is_blocked,case when l.stage_id::text=c.config->>'qualified_stage_id' then 'qualified' when v.last_inbound_at is not null then 'replied' else p.status end as progress from prospecting_candidates p join prospecting_campaigns c on c.organization_id=p.organization_id and c.id=p.campaign_id left join crm_leads l on l.organization_id=p.organization_id and l.id=p.lead_id left join conversations v on v.organization_id=p.organization_id and v.id=p.conversation_id left join messages m on m.organization_id=p.organization_id and m.id=p.message_id left join contacts ct on ct.organization_id=p.organization_id and ct.id=p.contact_id where p.organization_id=$1 order by ${candidateOrder} limit 5000`,
         [org],
       ),
       db.query(
@@ -128,25 +128,26 @@ export async function GET(req: NextRequest) {
         "select s.id,s.name,s.pipeline_id,p.name as pipeline_name from crm_stages s join crm_pipelines p on p.id=s.pipeline_id and p.organization_id=s.organization_id where s.organization_id=$1 and not s.is_archived and not s.is_won and not s.is_lost order by p.name,s.position",
         [org],
       ),
-      // O idioma da ORGANIZAÇÃO, a mesma fonte do rodapé que o worker envia: a dica
-      // da tela cita a frase enviada, não a do idioma da interface.
+      // Use the ORGANIZATION language, the same source used by the worker's
+      // footer: the UI hint quotes the sent message, not the interface language.
       db.query<{ settings: unknown; locale: string | null }>(
         "select settings, locale from organizations where id=$1",
         [org],
       ),
     ]);
-    // A tela só promete "Gerando prévia…" a uma campanha sem agente se existe um
-    // agente padrão para escrevê-la (`config-padrao.ts`). Falha aqui não derruba a lista.
+    // The UI only promises "Generating preview…" for a campaign without an
+    // agent when a default agent exists (`config-padrao.ts`). Failure here does not break the list.
     const previaPadrao = await configPadraoDaOrganizacao(db, org)
       .then((p) => p !== null)
       .catch(() => false);
-    // `configured` libera a busca na tela. O `local-http` (#2942) não grava chave
-    // por organização (a URL é da instalação), então a linha em …
+    // `configured` enables search in the UI. `local-http` (#2942) does not save
+    // a per-organization key (the URL belongs to the installation), so no saved
+    // organization credential is required.
     const configured =
       !!settings.rows.length ||
       !(await provedorExigeCredencialDaOrganizacao(db, org).catch(() => true));
-    const personalizacao = lerPersonalizacao(
-      (organizacao.rows[0] as { settings?: unknown } | undefined)?.settings,
+    const personalization = lerPersonalizacao(
+      (organization.rows[0] as { settings?: unknown } | undefined)?.settings,
     );
     return ok(
       {
@@ -154,7 +155,7 @@ export async function GET(req: NextRequest) {
         campaigns: campaigns.rows,
         candidates: candidates.rows,
         previa_padrao: previaPadrao,
-        personalizacao,
+        personalizacao: personalization,
         agents: agents.rows,
         channels: channels.rows.filter((c) => {
           try {
@@ -164,7 +165,7 @@ export async function GET(req: NextRequest) {
           }
         }),
         stages: stages.rows,
-        organization_locale: organizacao.rows[0]?.locale ?? null,
+        organization_locale: organization.rows[0]?.locale ?? null,
       },
       { requestId, headers },
     );
@@ -183,8 +184,8 @@ export async function POST(req: NextRequest) {
     scope: "mcp:write",
   });
   if (!auth.ok) return auth.response;
-  const teto = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
-  if (teto) return teto;
+  const limitResponse = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
+  if (limitResponse) return limitResponse;
 
   const parsed = prospectingInputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
@@ -195,9 +196,10 @@ export async function POST(req: NextRequest) {
       { requestId, headers },
     );
   const body = parsed.data;
-  // Lista de PERMISSÃO, não de negação: iniciar e retomar campanha ENVIAM
-  // mensagem a quem nunca falou com a empresa, e a #1875 pede o envio sob …
-  if (auth.via === "token" && !ACOES_ABERTAS_AO_TOKEN.has(body.action))
+  // Use an allowlist, not a denylist: starting or resuming a campaign SENDS
+  // messages to people who have never contacted the company; #1875 keeps sending
+  // under a person's control.
+  if (auth.via === "token" && !ACTIONS_OPEN_TO_TOKENS.has(body.action))
     return fail(
       "forbidden",
       "With a token, prospecting can only configure, search and pause. Starting or resuming a campaign requires the screen: sending stays under a person's control.",
@@ -232,16 +234,16 @@ export async function POST(req: NextRequest) {
         interval_minutes: body.interval_minutes,
       });
       result = next;
-      // O histórico precisa dizer DE QUANTO PARA QUANTO — só o nome da ação não diz.
+      // History must record the BEFORE and AFTER values; the action name alone is not enough.
       auditMetadata = { operation: body.action, previous, next };
     } else if (body.action === "adjust_tags") {
-      // Mesma régua do ritmo (spec 27): só campanha pausada, e a auditoria diz de quanto para quanto.
+      // Same pacing rule (spec 27): only paused campaigns; audit the before and after values.
       const { previous, next } = await adjustTags(pool, org, body.id, body.contact_tags);
       result = next;
       auditMetadata = { operation: body.action, previous, next };
     } else if (body.action === "edit_briefing") {
-      // Mesma régua do ritmo (#4570): só campanha pausada. O texto e as ofertas são
-      // lidos da config a cada turno, então o que se grava aqui alcança as próximas …
+      // Same pacing rule (#4570): only paused campaigns. Text and offers are
+      // read from config each turn, so saving here affects future turns.
       const { previous, next } = await editBriefing(pool, org, body.id, {
         instruction: body.instruction,
         qualification: body.qualification,
@@ -266,20 +268,20 @@ export async function POST(req: NextRequest) {
         return { selected: body.selected, candidates_id: rows.map((r) => r.id) };
       });
     } else if (body.action === "select_in_queue") {
-      const fila = await selecionarNaFila(pool, org, body.id, body.candidate_ids, body.selected);
-      result = fila;
-      // Quantas empresas de fato mudaram (o servidor ignora as que não podiam mudar).
+      const queue = await selecionarNaFila(pool, org, body.id, body.candidate_ids, body.selected);
+      result = queue;
+      // Count companies that actually changed (the server ignores those that could not change).
       auditMetadata = {
         operation: body.action,
         selected: body.selected,
-        changed: fila.changed_ids.length,
+        changed: queue.changed_ids.length,
       };
     } else if (body.action === "discard_unselected") {
-      const descarte = await descartarDesmarcadas(pool, org, body.id);
-      result = descarte;
-      // O histórico precisa dizer QUANTAS linhas saíram: apagar é o único gesto desta rota
-      // que não tem volta, e "alguém excluiu" sem número não deixa conferir nada depois.
-      auditMetadata = { operation: body.action, discarded: descarte.discarded };
+      const discard = await descartarDesmarcadas(pool, org, body.id);
+      result = discard;
+      // History must record HOW MANY rows were removed: deletion is this route's
+      // only irreversible action, and "someone deleted" without a count cannot be audited later.
+      auditMetadata = { operation: body.action, discarded: discard.discarded };
     } else if (body.action === "reanalisar_site") {
       const reanalise = await withProspectingLock(pool, org, async (db) => {
         const alvos = (
@@ -288,20 +290,20 @@ export async function POST(req: NextRequest) {
             [org, body.id, body.candidate_ids],
           )
         ).rows;
-        const agoraIso = new Date().toISOString();
+        const currentIso = new Date().toISOString();
         const classes: Record<string, number> = {};
         let reenriquecidos = 0;
-        for (const alvo of alvos) {
-          if (!alvo.website || alvo.website.trim() === "") continue;
+        for (const target of alvos) {
+          if (!target.website || target.website.trim() === "") continue;
           try {
-            const veredito = await auditarSite(alvo.website, agoraIso);
-            const atualizado = await db.query(
+            const verdict = await auditarSite(target.website, currentIso);
+            const updated = await db.query(
               "update prospecting_candidates set data = data || jsonb_build_object('site', $4::jsonb), updated_at = now() where organization_id=$1 and campaign_id=$2 and id=$3",
-              [org, body.id, alvo.id, JSON.stringify(veredito)],
+              [org, body.id, target.id, JSON.stringify(verdict)],
             );
-            if ((atualizado.rowCount ?? 0) > 0) {
+            if ((updated.rowCount ?? 0) > 0) {
               reenriquecidos++;
-              classes[veredito.classe] = (classes[veredito.classe] ?? 0) + 1;
+              classes[verdict.classe] = (classes[verdict.classe] ?? 0) + 1;
             }
           } catch {
             continue;
@@ -316,13 +318,13 @@ export async function POST(req: NextRequest) {
         classes: reanalise.classes,
       };
     } else if (body.action === "prever_abordagem") {
-      // Gera a copy, GUARDA a prévia no candidato (B1) e audita. Deixou de ser
-      // somente leitura:
-      const linhas = await pool.query(
+      // Generate the copy, SAVE the candidate preview (B1), and audit it.
+      // This operation is no longer read-only.
+      const rows = await pool.query(
         "select pc.id, pc.data, pc.status, pc.contact_id, pc.campaign_id, c.config, c.search from prospecting_candidates pc join prospecting_campaigns c on c.organization_id=pc.organization_id and c.id=pc.campaign_id where pc.organization_id=$1 and pc.campaign_id=$2 and pc.id=$3",
         [org, body.id, body.candidate_id],
       );
-      const linha = linhas.rows[0] as
+      const row = rows.rows[0] as
         | {
             id: string;
             data: Prospect;
@@ -332,37 +334,37 @@ export async function POST(req: NextRequest) {
             search: { niche?: string };
           }
         | undefined;
-      if (!linha) throw new ProspectingError("Candidate not found.", 404);
-      // A geração mora em `gerarPreviaDoCandidato` (B2), a MESMA que o preparo
-      // automático do tick chama:
-      const configDaCampanha = campaignConfigSchema.safeParse(linha.config);
+      if (!row) throw new ProspectingError("Candidate not found.", 404);
+      // Generation lives in `gerarPreviaDoCandidato` (B2), the SAME function
+      // called by automatic tick preparation.
+      const campaignConfig = campaignConfigSchema.safeParse(row.config);
       const padrao =
-        configDaCampanha.success && configDaCampanha.data.agent_id
+        campaignConfig.success && campaignConfig.data.agent_id
           ? null
           : await configPadraoDaOrganizacao(pool, org);
-      const gerada = await gerarPreviaDoCandidato(
+      const generated = await gerarPreviaDoCandidato(
         pool,
         org,
-        padrao ? { ...linha, config: padrao.config } : linha,
+        padrao ? { ...row, config: padrao.config } : row,
       );
-      if (!gerada.ok) {
-        if (gerada.motivo === "auditoria_pendente")
-          // Quem tem site na web e ainda espera a auditoria. Quem não tem site
-          // próprio já tem `sem-site` derivado e nunca cai aqui.
+      if (!generated.ok) {
+        if (generated.motivo === "auditoria_pendente")
+          // This is for candidates with a website who still need a verdict.
+          // Candidates without their own site already have derived `sem-site` and never reach this branch.
           throw new ProspectingError(
             "Audit pending for this candidate. Wait for the tick or use Reanalyze site.",
             409,
           );
-        // Config parcial salva pelo meio (sem `agent_id`) não é campanha
-        // configurada: 422 que a tela entende, não um ZodError (500).
-        if (gerada.motivo === "sem_agente")
+        // Partially saved config (without `agent_id`) is not a configured
+        // campaign: return a UI-readable 422, not a ZodError (500).
+        if (generated.motivo === "sem_agente")
           throw new ProspectingError("Choose the campaign's agent to preview.", 422);
-        throw new ProspectingError(`The AI didn't produce an approach: ${gerada.detalhe}.`, 422);
+        throw new ProspectingError(`The AI didn't produce an approach: ${generated.detalhe}.`, 422);
       }
-      const { previa, estrategia, score } = gerada;
-      // A prévia é ancorada na CHAVE da auditoria, nunca num instante solto.
+      const { previa, estrategia: strategy, score } = generated;
+      // Anchor the preview to the audit KEY, never an arbitrary timestamp.
       // FAIL-OPEN:
-      let salva = false;
+      let saved = false;
       try {
         await gravarPrevia(pool, {
           organizationId: org,
@@ -370,7 +372,7 @@ export async function POST(req: NextRequest) {
           candidateId: body.candidate_id,
           previa,
         });
-        salva = true;
+        saved = true;
         await audit({
           action: "prospecting.preview_saved",
           organizationId: org,
@@ -389,10 +391,10 @@ export async function POST(req: NextRequest) {
           message: error instanceof Error ? error.message : "erro desconhecido",
         });
       }
-      result = { mensagem: gerada.texto, estrategia, score, salva };
+      result = { mensagem: generated.texto, estrategia: strategy, score, salva: saved };
     } else if (body.action === "verificar_sites") {
-      // "Verificar agora" (spec 24): ADIANTA o que o preparo automático do tick
-      // faria sozinho (`prepararCandidatos`) — o MESMO enriquecimento, com teto de …
+      // "Check now" (spec 24): runs automatic tick preparation
+      // (`prepararCandidatos`) early — the SAME enrichment, with a two-minute time budget.
       const enriquecido = await withProspectingLock(pool, org, async (db) =>
         enriquecerSitesPendentes(db, org, requestId, Date.now() + 120_000, body.id),
       );
@@ -403,54 +405,54 @@ export async function POST(req: NextRequest) {
         classes: enriquecido.classes,
       };
     } else if (body.action === "completar_fichas") {
-      // "Completar fichas" (spec 26 §3.3): para cada candidato da campanha que já tem
-      // contato, acrescenta à ficha os links que faltam (o que a pessoa digitou fica). …
-      const TETO_DE_GRAVACOES = 100;
-      const resumo = await withProspectingLock(pool, org, async (db) => {
-        const candidatos = (
+      // "Complete profiles" (spec 26 §3.3): for each campaign candidate who
+      // already has a contact, add missing links to the profile (preserving user-entered data).
+      const MAX_WRITES = 100;
+      const summary = await withProspectingLock(pool, org, async (db) => {
+        const candidates = (
           await db.query<{ contact_id: string; data: Prospect }>(
             "select contact_id, data from prospecting_candidates where organization_id=$1 and campaign_id=$2 and contact_id is not null order by id",
             [org, body.id],
           )
         ).rows;
-        let completadas = 0;
+        let completed = 0;
         let jaCompletas = 0;
-        let semLinks = 0;
-        let faltam = 0;
-        for (const candidato of candidatos) {
-          const links = linksDoCandidato(candidato.data);
+        let withoutLinks = 0;
+        let remaining = 0;
+        for (const candidate of candidates) {
+          const links = linksDoCandidato(candidate.data);
           if (Object.keys(links).length === 0) {
-            semLinks++;
+            withoutLinks++;
             continue;
           }
-          if (completadas >= TETO_DE_GRAVACOES) {
-            if (await contatoPrecisaDeLinks(db, org, candidato.contact_id, links)) faltam++;
+          if (completed >= MAX_WRITES) {
+            if (await contatoPrecisaDeLinks(db, org, candidate.contact_id, links)) remaining++;
             else jaCompletas++;
             continue;
           }
-          if (await completarLinksDoContato(db, org, candidato.contact_id, links)) completadas++;
+          if (await completarLinksDoContato(db, org, candidate.contact_id, links)) completed++;
           else jaCompletas++;
         }
-        return { completadas, ja_completas: jaCompletas, sem_links: semLinks, faltam };
+        return { completadas: completed, ja_completas: jaCompletas, sem_links: withoutLinks, faltam: remaining };
       });
-      result = resumo;
-      // Sem endereços na trilha: só contagens (o log não carrega dado de contato).
+      result = summary;
+      // No addresses in the audit trail: counts only (the log contains no contact data).
       auditMetadata = {
         operation: body.action,
-        completadas: resumo.completadas,
-        ja_completas: resumo.ja_completas,
-        sem_links: resumo.sem_links,
+        completadas: summary.completadas,
+        ja_completas: summary.ja_completas,
+        sem_links: summary.sem_links,
       };
     } else if (body.action === "arquivar" || body.action === "desarquivar") {
-      // #4359 — ARQUIVAR NÃO EXCLUI. O único efeito é o marcador `config.arquivada_em`
-      // (e a pausa de uma campanha que estava `running`):
+      // #4359 — ARCHIVING DOES NOT DELETE. The only effect is the
+      // `config.arquivada_em` marker (and pausing a campaign that was `running`).
       const arquivamento =
         body.action === "arquivar"
           ? await arquivarCampanha(pool, org, body.id)
           : await desarquivarCampanha(pool, org, body.id);
       result = arquivamento;
-      // O estado DEPOIS do gesto vai para a trilha: "arquivei" sem dizer que a
-      // campanha ficou pausada não deixa conferir, depois, se o envio parou.
+      // Record the state AFTER the action: "archived" without saying whether
+      // the campaign was paused does not show later if sending stopped.
       auditMetadata = {
         operation: body.action,
         ja_estava: arquivamento.ja_estava,
@@ -465,12 +467,12 @@ export async function POST(req: NextRequest) {
           )
         ).rows[0];
         if (!c?.config) throw new ProspectingError("Paused campaign not found.", 404);
-        // #4359: campanha ARQUIVADA não retoma pelo servidor. Ela saiu da lista para
-        // não ser mais vista;
+        // #4359: an ARCHIVED campaign cannot be resumed by the server. It was
+        // removed from the list so it would no longer be visible.
         if (arquivadaEm(c.config))
           throw new ProspectingError("Unarchive the campaign before resuming.", 409);
         const config = await validateConfig(db, org, c.config);
-        // A MESMA régua do `start` (#3896): a retomada também é do NÚMERO.
+        // Same rule as `start` (#3896): resumption also applies to the NUMBER.
         await assertCanalLivre(db, org, body.id, config.channel_session_id);
         try {
           await db.query(
@@ -478,8 +480,8 @@ export async function POST(req: NextRequest) {
             [org, body.id, config.channel_session_id],
           );
         } catch (error) {
-          // 23505 = `prospecting_one_running_canal`: alguém ocupou o número
-          // entre a checagem e o UPDATE.
+          // 23505 = `prospecting_one_running_canal`: someone claimed the number
+          // between the check and the UPDATE.
           if ((error as { code?: string }).code === "23505")
             await assertCanalLivre(db, org, body.id, config.channel_session_id);
           throw error;
@@ -488,8 +490,8 @@ export async function POST(req: NextRequest) {
       });
     }
     const resourceId = "id" in body ? body.id : null;
-    // A prévia audita DENTRO do bloco (só quando a gravação venceu): aqui é só
-    // devolver, para não gravar uma trilha de "changed" que não houve.
+    // Preview is audited INSIDE the block (only after the save succeeds).
+    // Return here without recording a "changed" event for a change that did not happen.
     if (body.action === "prever_abordagem") return ok(result, { requestId, headers });
     await audit({
       action: "prospecting.changed",

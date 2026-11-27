@@ -17,47 +17,47 @@ import {
 
 interface Props {
   agentId: string;
-  /** `ai_agents.config.aviso_de_handoff` como está no banco (pode ser undefined). */
+/** `ai_agents.config.aviso_de_handoff` as stored in the database (may be undefined). */
   inicial?: unknown;
   disabled?: boolean;
 }
 
-/** Cartão "Frase do aviso de passagem" na tela do AGENTE (#3725, tela no #3816). */
-export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
+/** "Handoff notice phrase" card on the AGENT screen (#3725, screen in #3816). */
+export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props) {
   const t = useT();
-  const gravado = typeof inicial === "string" ? inicial : "";
-  const [frase, setFrase] = useState(gravado);
-  const [ultimoSalvo, setUltimoSalvo] = useState(gravado);
-  const [salvando, setSalvando] = useState(false);
+  const savedValue = typeof initialValue === "string" ? initialValue : "";
+  const [frase, setFrase] = useState(savedValue);
+  const [lastSaved, setLastSaved] = useState(savedValue);
+  const [saving, setSaving] = useState(false);
 
-  const semAlteracao = frase.trim() === ultimoSalvo.trim();
+  const unchanged = frase.trim() === lastSaved.trim();
 
-  async function salvar() {
-    const limpa = frase.replace(/\s+/g, " ").trim();
-    // Frase vazia é o caminho de VOLTA ao padrão; qualquer outra precisa passar
-    // na validação do runtime antes de virar PATCH.
-    if (limpa !== "" && normalizarFraseDoAviso(limpa) === null) {
+  async function save() {
+    const cleanValue = frase.replace(/\s+/g, " ").trim();
+// An empty phrase restores the default; any other value must pass runtime
+// validation before becoming a PATCH.
+    if (cleanValue !== "" && normalizarFraseDoAviso(cleanValue) === null) {
       toast.error(
         t("The sentence must be between 3 and 320 characters, with at least one letter or number."),
       );
       return;
     }
-    setSalvando(true);
+    setSaving(true);
     try {
       await apiClient.patch(`/api/v1/ai/agents/${agentId}`, {
-        config: { aviso_de_handoff: limpa === "" ? null : limpa },
+        config: { aviso_de_handoff: cleanValue === "" ? null : cleanValue },
       });
-      setFrase(limpa);
-      setUltimoSalvo(limpa);
+      setFrase(cleanValue);
+      setLastSaved(cleanValue);
       toast.success(
-        limpa === ""
+        cleanValue === ""
           ? t("Custom sentence removed — the customer goes back to reading the default notice.")
           : t("Notice sentence saved — it applies to the next handoff notice."),
       );
     } catch (err) {
       showApiError(err);
     } finally {
-      setSalvando(false);
+      setSaving(false);
     }
   }
 
@@ -78,7 +78,7 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
           value={frase}
           onChange={(e) => setFrase(e.target.value)}
           placeholder={t("E.g.: I've already called someone from the team — we'll get back to you shortly.")}
-          disabled={disabled || salvando}
+          disabled={disabled || saving}
         />
         {/* Sem `maxLength` de propósito: o teto é conferido no salvar, com a MESMA
             função do runtime. `maxLength` esconderia o excesso (o texto colado
@@ -94,8 +94,8 @@ export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
         <Button
           type="button"
           size="sm"
-          onClick={salvar}
-          disabled={disabled || salvando || semAlteracao}
+          onClick={save}
+          disabled={disabled || saving || unchanged}
         >
           {t("Save sentence")}
         </Button>

@@ -26,22 +26,22 @@ interface Props {
 }
 
 /**
- * Painel da aresta selecionada. As opções são as SAÍDAS DO NÓ DE ORIGEM, as
- * mesmas que o canvas desenha e com o mesmo texto — coerência por construção …
+ * Selected edge panel. Options are the OUTPUTS OF THE SOURCE NODE, the same
+ * ones drawn by the canvas with the same text — consistency by construction …
  */
 export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, onDelete }: Props) {
   const t = useT();
-  const { nomes } = useEtapasDoFluxo();
+  const { nomes: names } = useEtapasDoFluxo();
   const options = nodeBranches(
     sourceNode ?? { type: "trigger", config: {} },
   ).map((branch) => ({
     key: conditionKey(branch.condition),
-    label: t(rotuloDoRamo(branch, nomes)),
+    label: t(rotuloDoRamo(branch, names)),
     condition: branch.condition,
   }));
-  // Aresta apontando para um ramo que não existe mais (a regra foi apagada):
-  const ramoAtual = branchIdForCondition(sourceNode, condition);
-  const currentKey = ramoAtual === null ? "" : conditionKey(condition);
+  // The edge points to a branch that no longer exists (the rule was deleted):
+  const currentBranch = branchIdForCondition(sourceNode, condition);
+  const currentKey = currentBranch === null ? "" : conditionKey(condition);
 
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto" data-testid="edge-config-panel">

@@ -10,26 +10,26 @@ const {
   saveMock,
   pipelinesMock,
   stagesMock,
-  estagiosMock,
+  estagiosMock: pipelineStagesMock,
   routerDataMock,
   refreshMock,
 } = vi.hoisted(() => ({
   authMock: vi.fn(),
   flowsMock: vi.fn(),
-  // O tipo de retorno explícito evita que o tsc infira `undefined` do default
-  // e reprove os mockReturnValue de teste (#2415).
+  // An explicit return type prevents tsc from inferring the default `undefined`
+  // and rejecting test mockReturnValue calls (#2415).
   pipelinesMock: vi.fn((): { data: unknown } => ({ data: undefined })),
   stagesMock: vi.fn((): { data: unknown } => ({ data: undefined })),
-  // #2569 — as etapas do funil gravado, pela rota leve (`/pipelines/<id>/stages`).
+  // #2569 — stages for the saved pipeline, via the lightweight route (`/pipelines/<id>/stages`).
   estagiosMock: vi.fn(
     (_id?: string | null): { data: unknown; isPending?: boolean } => ({ data: undefined }),
   ),
   testeMock: vi.fn(() => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, data: undefined as unknown })),
   updateMock: vi.fn(async () => ({})),
   saveMock: vi.fn(async () => ({})),
-  // #2415 — o que o React Query devolve no refetch: undefined = sem query em cache.
+  // #2415 — what React Query returns on refetch: undefined means no cached query.
   routerDataMock: vi.fn((): { data: unknown } => ({ data: undefined })),
-  // #4340 — estável entre renders, para o teste ver o refresh depois de mover.
+  // #4340 — stable across renders so the test can observe the refresh after moving.
   refreshMock: vi.fn(),
 }));
 
@@ -37,8 +37,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: authMock, usePermission: () => true, usePaisDaOrgAtiva: () => "BR" }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/hooks/followup/useFollowupFlows", () => ({ useFollowupFlows: flowsMock }));
-// #2155 — o seletor de funil/etapa de destino usa os MESMOS hooks dos webhooks:
-// sem o mock, a renderização estoura "No QueryClient set" (não há provider aqui).
+// #2155 — the destination pipeline/stage selector uses the SAME hooks as webhooks.
+// Without this mock, rendering fails with "No QueryClient set" (there is no provider here).
 vi.mock("@/hooks/webhooks/useWebhookSources", () => ({
   usePipelines: pipelinesMock,
   usePipelineStages: stagesMock,
@@ -51,9 +51,9 @@ vi.mock("@/hooks/ai/useRouters", () => {
     useDeleteRouter: mut,
     useSaveMembers: () => ({ mutate: vi.fn(), mutateAsync: saveMock, isPending: false }),
     useTestRouter: testeMock,
-    // #2569 — o editor pede as etapas do funil gravado por esta porta, e o id
-    // do funil é argumento: é ele que diz QUAIS etapas são válidas.
-    useEstagiosDoFunil: (id: string | null) => estagiosMock(id),
+    // #2569 — the editor fetches saved-pipeline stages through this hook, with
+    // the pipeline ID identifying WHICH stages are valid.
+    useEstagiosDoFunil: (id: string | null) => pipelineStagesMock(id),
   };
 });
 
@@ -61,7 +61,7 @@ import { RouterEditorClient } from "./_client";
 
 afterEach(cleanup);
 
-function renderizar() {
+function renderEditor() {
   return render(
     <RouterEditorClient
       routerId="r1"
@@ -94,41 +94,41 @@ function renderizar() {
   );
 }
 
-describe("seletor de roteiro na intenção × módulo", () => {
-  it("desligado: o seletor não aparece e a lista de roteiros nem é buscada", () => {
+describe("intent flow selector × module", () => {
+  it("hides the selector and does not fetch flows when the module is disabled", () => {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
-    renderizar();
-    // Controle positivo: a intenção foi desenhada.
+    renderEditor();
+    // Positive control: the intent was rendered.
     expect(screen.getByDisplayValue("financiamento")).toBeTruthy();
     expect(screen.queryByTestId("seletor-de-roteiro")).toBeNull();
     expect(flowsMock).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
   });
 
-  it("ligado: o seletor aparece", () => {
+  it("shows the selector when the module is enabled", () => {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: ["fluxos_atendimento"] } });
     flowsMock.mockReturnValue({ data: [{ id: "f1", name: "Sign-up" }] });
-    renderizar();
+    renderEditor();
     expect(screen.getByTestId("seletor-de-roteiro")).toBeTruthy();
   });
 });
 
-describe("tamanho do contexto do roteador", () => {
-  it("roteador legado mostra quatro mensagens e salva oito quando o admin escolhe", async () => {
+describe("router context size", () => {
+  it("shows four messages for a legacy router and saves eight when selected by an admin", async () => {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
     updateMock.mockClear();
-    renderizar();
-    const campo = screen.getByLabelText("Previous messages for routing");
-    expect(campo).toHaveValue(4);
-    fireEvent.change(campo, { target: { value: "8" } });
+    renderEditor();
+    const field = screen.getByLabelText("Previous messages for routing");
+    expect(field).toHaveValue(4);
+    fireEvent.change(field, { target: { value: "8" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(updateMock).toHaveBeenCalledWith(expect.objectContaining({ config: expect.objectContaining({ context_message_count: 8 }) }));
   });
 });
 
-describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
-  const RESULTADO = {
+describe("Test classification with Jev (Jev wave 2, section 2.2)", () => {
+  const RESULT = {
     intent_name: "financiamento",
     confidence: 0.82,
     min_confidence: 0.6,
@@ -145,21 +145,21 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     decide: false,
   };
 
-  function comResultado(data: unknown) {
+  function withResult(data: unknown) {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
     testeMock.mockReturnValue({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, data });
-    renderizar();
+    renderEditor();
   }
 
-  it("Jev desligado: a tela é a de sempre, sem o lado dele", () => {
-    comResultado({ ...RESULTADO, jev: null });
+  it("keeps the usual screen without Jev's side when Jev is disabled", () => {
+    withResult({ ...RESULT, jev: null });
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
     expect(screen.queryByTestId("teste-com-o-jev")).toBeNull();
   });
 
-  it("observando: as duas escolhas lado a lado, e quem atende é o da sua IA", () => {
-    comResultado({ ...RESULTADO, jev: DO_JEV });
+  it("shows both choices side by side in observe mode; your AI's choice handles the conversation", () => {
+    withResult({ ...RESULT, jev: DO_JEV });
     expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("Agente Financiamento");
     expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("82%");
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("Agente Suporte");
@@ -168,28 +168,28 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/only observes/);
   });
 
-  it("decidindo: quem atende é o escolhido pelo Jev", () => {
-    comResultado({ ...RESULTADO, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
+  it("uses Jev's choice to handle the conversation in decide mode", () => {
+    withResult({ ...RESULT, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
     expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/in production, its choice counts, and your AI stays on standby\./);
   });
 
-  it("sob demanda distingue a reserva dispensada de falha de resposta", () => {
-    comResultado({ ...RESULTADO, confidence: null, ia_consultada: false, modo_roteador: "sob_demanda", jev: { ...DO_JEV, estado: "decidindo", decide: true } });
+  it("distinguishes a skipped fallback from a missing response in on-demand mode", () => {
+    withResult({ ...RESULT, confidence: null, ia_consultada: false, modo_roteador: "sob_demanda", jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     expect(screen.getByTestId("teste-escolha-da-ia").textContent).toContain("There was no need to consult the usual AI.");
     expect(screen.getByTestId("teste-quem-decide").textContent).toContain("Jev decided on its own; the usual AI wasn't called.");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
   });
 
-  it("sob demanda explica reserva por baixa confiança mesmo quando Jev respondeu", () => {
-    comResultado({ ...RESULTADO, ia_consultada: true, modo_roteador: "sob_demanda", jev: { ...DO_JEV, confidence: 0.3, estado: "decidindo", decide: false } });
+  it("explains the low-confidence fallback in on-demand mode even when Jev responded", () => {
+    withResult({ ...RESULT, ia_consultada: true, modo_roteador: "sob_demanda", jev: { ...DO_JEV, confidence: 0.3, estado: "decidindo", decide: false } });
     expect(screen.getByTestId("teste-quem-decide").textContent).toContain("Jev needed a fallback.");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
   });
 
-  it("decidindo sem a sua IA (R2): quem atende NÃO é o do Jev", () => {
-    comResultado({
-      ...RESULTADO,
+  it("does not use Jev's choice without your AI in decide mode (R2)", () => {
+    withResult({
+      ...RESULT,
       intent_name: null,
       confidence: null,
       agent_id: null,
@@ -201,23 +201,23 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
     expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
   });
 
-  it("decidindo: o resultado de cima é todo do Jev — a IA abaixo do mínimo não diz que cairia no padrão", () => {
-    comResultado({ ...RESULTADO, confidence: 0.4, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
-    const resultado = screen.getByTestId("teste-resultado");
-    expect(resultado.textContent).not.toMatch(/cairia no atendimento padrão/);
-    expect(resultado.textContent).toContain("Intenção: suporte");
-    expect(resultado.textContent).toContain("91%");
+  it("shows only Jev's result above in decide mode; below-minimum AI confidence does not claim the default would apply", () => {
+    withResult({ ...RESULT, confidence: 0.4, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
+    const result = screen.getByTestId("teste-resultado");
+    expect(result.textContent).not.toMatch(/cairia no atendimento padrão/);
+    expect(result.textContent).toContain("Intenção: suporte");
+    expect(result.textContent).toContain("91%");
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Suporte");
 
-    // Controle: o Jev abaixo do mínimo é quem cairia no padrão.
+  // Control: Jev below the threshold is the one that would fall back to the default.
     cleanup();
-    comResultado({ ...RESULTADO, jev: { ...DO_JEV, confidence: 0.3, estado: "decidindo", decide: true } });
+    withResult({ ...RESULT, jev: { ...DO_JEV, confidence: 0.3, estado: "decidindo", decide: true } });
     expect(screen.getByTestId("teste-resultado").textContent).toMatch(/30% — abaixo do mínimo de 60%/);
   });
 
-  it("decidindo, e nem a sua IA nem o Jev responderam: vale a regra de sempre, e não 'a sua IA decidiria'", () => {
-    comResultado({
-      ...RESULTADO,
+  it("uses the usual rule when neither your AI nor Jev responds in decide mode", () => {
+    withResult({
+      ...RESULT,
       intent_name: null,
       confidence: null,
       agent_id: null,
@@ -233,41 +233,41 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
         agent_name: null,
       },
     });
-    const quemDecide = screen.getByTestId("teste-quem-decide").textContent;
-    expect(quemDecide).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
-    expect(quemDecide).not.toMatch(/a sua IA decidiria/);
+    const decisionExplanation = screen.getByTestId("teste-quem-decide").textContent;
+    expect(decisionExplanation).toMatch(/Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone\./);
+    expect(decisionExplanation).not.toMatch(/a sua IA decidiria/);
   });
 
-  it("decidindo, a sua IA respondeu e o Jev não: em produção, a sua IA decide no lugar dele", () => {
-    comResultado({
-      ...RESULTADO,
+  it("uses your AI's response in production when Jev does not respond in decide mode", () => {
+    withResult({
+      ...RESULT,
       jev: { ...DO_JEV, estado: "decidindo", decide: false, respondeu: false, intent_name: null, confidence: null, agent_id: null, agent_name: null },
     });
     expect(screen.getByTestId("teste-quem-decide").textContent).toMatch(/in production, your AI would decide in its place\./);
     expect(screen.getByTestId("teste-agente-que-atenderia").textContent).toBe("Agente Financiamento");
   });
 
-  it("observando, e a sua IA não respondeu: vale a regra de sempre, e não 'a escolha da sua IA'", () => {
-    comResultado({ ...RESULTADO, intent_name: null, confidence: null, agent_id: "a9", agent_name: "Agente Reserva", jev: DO_JEV });
-    const quemDecide = screen.getByTestId("teste-quem-decide").textContent;
-    expect(quemDecide).toMatch(/only observes/);
-    expect(quemDecide).toMatch(/Without your AI’s response, in production the usual rule applies:/);
-    expect(quemDecide).not.toMatch(/vale a escolha da sua IA/);
+  it("uses the usual rule when your AI does not respond in observe mode", () => {
+    withResult({ ...RESULT, intent_name: null, confidence: null, agent_id: "a9", agent_name: "Agente Reserva", jev: DO_JEV });
+    const decisionExplanation = screen.getByTestId("teste-quem-decide").textContent;
+    expect(decisionExplanation).toMatch(/only observes/);
+    expect(decisionExplanation).toMatch(/Without your AI’s response, in production the usual rule applies:/);
+    expect(decisionExplanation).not.toMatch(/vale a escolha da sua IA/);
   });
 
-  it("a escolha da sua IA abaixo do mínimo leva a marca, como a do Jev", () => {
-    comResultado({ ...RESULTADO, confidence: 0.42, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
+  it("marks your AI's below-minimum choice the same way as Jev's", () => {
+    withResult({ ...RESULT, confidence: 0.42, jev: { ...DO_JEV, estado: "decidindo", decide: true } });
     expect(screen.getByTestId("teste-escolha-da-ia").textContent).toMatch(/42% — abaixo do mínimo/);
   });
 
-  it("ligado e sem resposta: o lado dele diz que não respondeu, sem número inventado", () => {
-    comResultado({
-      ...RESULTADO,
+  it("shows that Jev did not respond when enabled, without inventing a confidence score", () => {
+    withResult({
+      ...RESULT,
       jev: { ...DO_JEV, respondeu: false, intent_name: null, confidence: null, agent_id: null, agent_name: null },
     });
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).toContain("did not respond");
     expect(screen.getByTestId("teste-escolha-do-jev").textContent).not.toContain("%");
-    // E leva ao motivo, que mora no cartão dele.
+  // Link to the reason shown on Jev's card.
     expect(within(screen.getByTestId("teste-escolha-do-jev")).getByRole("link", { name: "See the reason on Jev’s card" })).toHaveAttribute(
       "href",
       "/app/ai/providers",
@@ -275,8 +275,8 @@ describe("Testar classificação com o Jev (onda 2 do Jev, bloco 2.2)", () => {
   });
 });
 
-describe("destino do funil/etapa do roteador (#2415)", () => {
-  const ROTEADOR = {
+describe("router pipeline/stage destination (#2415)", () => {
+  const ROUTER_FIXTURE = {
     id: "r1",
     name: "Router",
     channel_session_id: "s1",
@@ -285,8 +285,8 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
     fallback_agent_id: null,
     passagem_ao_cliente: null,
   };
-  // O SSR legado chegava SEM os campos de destino (o defeito da issue).
-  const MEMBRO_SEM_DESTINO = {
+  // Legacy SSR arrived WITHOUT the destination fields (the issue being fixed).
+  const MEMBER_WITHOUT_DESTINATION = {
     id: "m1",
     agent_id: "a1",
     intent_name: "financiamento",
@@ -295,8 +295,8 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
     position: 0,
     flow_pointer_id: null,
   } as never;
-  // A resposta completa da API de detalhe (já selecionava os dois campos).
-  const MEMBRO_COM_DESTINO = {
+  // The complete detail API response already selected both fields.
+  const MEMBER_WITH_DESTINATION = {
     id: "m1",
     agent_id: "a1",
     intent_name: "financiamento",
@@ -308,11 +308,11 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
     stage_id: "e1",
   } as never;
 
-  function elemento() {
+  function element() {
     return (
       <RouterEditorClient
         routerId="r1"
-        initialState={{ router: ROTEADOR, members: [MEMBRO_SEM_DESTINO] }}
+        initialState={{ router: ROUTER_FIXTURE, members: [MEMBER_WITHOUT_DESTINATION] }}
         agents={[{ id: "a1", name: "Agent" }]}
         channelSessions={[]}
         classifierModels={[]}
@@ -320,38 +320,37 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
     );
   }
 
-  function comFunisDoOrgao() {
+  function withOrgPipelines() {
     routerDataMock.mockReturnValue({ data: undefined });
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
     pipelinesMock.mockReturnValue({ data: { data: [{ id: "p1", name: "Funil Vendas" }] } });
-    // #2569 — as etapas do destino vêm da rota do funil (`useEstagiosDoFunil`),
-    // não mais do quadro inteiro.
-    estagiosMock.mockReturnValue({ data: [{ id: "e1", name: "Prospecting" }], isPending: false });
+  // #2569 — destination stages come from the pipeline route (`useEstagiosDoFunil`),
+  // not the entire board.
+    pipelineStagesMock.mockReturnValue({ data: [{ id: "e1", name: "Prospecting" }], isPending: false });
   }
 
-  it("o refetch com a resposta completa da API reidrata o destino no draft", () => {
-    comFunisDoOrgao();
-    const { rerender } = render(elemento());
-    // Controle negativo: o SSR legado nasce sem destino.
+  it("rehydrates the destination draft from the complete API response on refetch", () => {
+    withOrgPipelines();
+    const { rerender } = render(element());
+  // Negative control: legacy SSR starts without a destination.
     expect(screen.getByRole("combobox", { name: "Destination pipeline (optional)" })).toHaveTextContent(
       "No destination — just choose the agent",
     );
-    // O refetch chega com pipeline_id + stage_id (o que a API devolve).
-    routerDataMock.mockReturnValue({ data: { router: ROTEADOR, members: [MEMBRO_COM_DESTINO] } });
-    rerender(elemento());
+  // Refetch returns pipeline_id + stage_id (the API response).
+    routerDataMock.mockReturnValue({ data: { router: ROUTER_FIXTURE, members: [MEMBER_WITH_DESTINATION] } });
+    rerender(element());
     expect(screen.getByRole("combobox", { name: "Destination pipeline (optional)" })).toHaveTextContent("Funil Vendas");
     expect(screen.getByRole("combobox", { name: "Destination stage" })).toHaveTextContent("Prospecting");
   });
 
-  it("refetch não sobrescreve edição local pendente", () => {
-    comFunisDoOrgao();
-    const { rerender } = render(elemento());
+  it("does not overwrite pending local edits on refetch", () => {
+    withOrgPipelines();
+    const { rerender } = render(element());
     fireEvent.change(screen.getByDisplayValue("financiamento"), { target: { value: "financiamento novo" } });
-    routerDataMock.mockReturnValue({ data: { router: ROTEADOR, members: [MEMBRO_COM_DESTINO] } });
-    rerender(elemento());
-    // A edição local fica; o destino continua vazio porque o refetch não pode
-    // apagar o que a pessoa acabou de digitar.
+    routerDataMock.mockReturnValue({ data: { router: ROUTER_FIXTURE, members: [MEMBER_WITH_DESTINATION] } });
+    rerender(element());
+  // Preserve local edits; refetch must not erase what the person just entered.
     expect(screen.getByDisplayValue("financiamento novo")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Destination pipeline (optional)" })).toHaveTextContent(
       "No destination — just choose the agent",
@@ -359,8 +358,8 @@ describe("destino do funil/etapa do roteador (#2415)", () => {
   });
 });
 
-describe("destino do funil/etapa já gravado, na primeira renderização (#2569)", () => {
-  const ROTEADOR = {
+describe("saved pipeline/stage destination on first render (#2569)", () => {
+  const ROUTER_FIXTURE = {
     id: "r1",
     name: "Router",
     channel_session_id: "s1",
@@ -369,7 +368,7 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     fallback_agent_id: null,
     passagem_ao_cliente: null,
   };
-  const MEMBRO_COM_FUNIL_E_ETAPA = {
+  const MEMBER_WITH_PIPELINE_AND_STAGE = {
     id: "m1",
     agent_id: "a1",
     intent_name: "financiamento",
@@ -380,21 +379,21 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     pipeline_id: "p1",
     stage_id: "e1",
   } as never;
-  const MEMBRO_COM_FUNIL_SEM_ETAPA = {
-    ...(MEMBRO_COM_FUNIL_E_ETAPA as unknown as Record<string, unknown>),
+  const MEMBER_WITH_PIPELINE_NO_STAGE = {
+    ...(MEMBER_WITH_PIPELINE_AND_STAGE as unknown as Record<string, unknown>),
     stage_id: null,
   } as never;
-  const MEMBRO_SEM_FUNIL = {
-    ...(MEMBRO_COM_FUNIL_E_ETAPA as unknown as Record<string, unknown>),
+  const MEMBER_WITHOUT_PIPELINE = {
+    ...(MEMBER_WITH_PIPELINE_AND_STAGE as unknown as Record<string, unknown>),
     pipeline_id: null,
     stage_id: null,
   } as never;
 
-  function elemento(members: unknown) {
+  function element(members: unknown) {
     return (
       <RouterEditorClient
         routerId="r1"
-        initialState={{ router: ROTEADOR as never, members: members as never }}
+        initialState={{ router: ROUTER_FIXTURE as never, members: members as never }}
         agents={[{ id: "a1", name: "Agent" }]}
         channelSessions={[]}
         classifierModels={[]}
@@ -402,87 +401,87 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
     );
   }
 
-  const funil = () => screen.getByRole("combobox", { name: "Destination pipeline (optional)" });
-  const etapa = () => screen.getByRole("combobox", { name: "Destination stage" });
+  const pipeline = () => screen.getByRole("combobox", { name: "Destination pipeline (optional)" });
+  const stage = () => screen.getByRole("combobox", { name: "Destination stage" });
 
-  function baseLimpa() {
+  function cleanBaseline() {
     saveMock.mockClear();
     routerDataMock.mockReturnValue({ data: undefined });
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
   }
 
-  /** O estado REAL ao abrir a tela: as listas de funis e de etapas ainda não voltaram. */
-  function antesDasListas() {
+/** Actual state when the screen opens: pipeline and stage lists have not returned yet. */
+  function beforeLists() {
     pipelinesMock.mockReturnValue({ data: undefined });
-    estagiosMock.mockReturnValue({ data: undefined, isPending: true });
+    pipelineStagesMock.mockReturnValue({ data: undefined, isPending: true });
   }
 
-  /** Depois que `/pipelines` e `/pipelines/<id>/stages` respondem. */
-  function comAsListas() {
+/** After `/pipelines` and `/pipelines/<id>/stages` respond. */
+  function withLists() {
     pipelinesMock.mockReturnValue({ data: { data: [{ id: "p1", name: "Funil Vendas" }] } });
-    estagiosMock.mockImplementation((id?: string | null) => ({
+    pipelineStagesMock.mockImplementation((id?: string | null) => ({
       data: id === "p1" ? [{ id: "e1", name: "Prospecting" }] : [],
       isPending: false,
     }));
   }
 
   beforeAll(() => {
-    // Radix Select usa pointer capture e scrollIntoView; o jsdom não tem nenhum.
+  // Radix Select uses pointer capture and scrollIntoView; jsdom implements neither.
     Element.prototype.hasPointerCapture ??= () => false;
     Element.prototype.setPointerCapture ??= () => {};
     Element.prototype.releasePointerCapture ??= () => {};
     Element.prototype.scrollIntoView ??= () => {};
   });
 
-  it("funil e etapa gravados: o gatilho nunca fica vazio e o seletor de etapa já existe", () => {
-    baseLimpa();
-    antesDasListas();
-    const { rerender } = render(elemento([MEMBRO_COM_FUNIL_E_ETAPA]));
+  it("keeps the trigger populated and shows the stage selector when pipeline and stage are saved", () => {
+    cleanBaseline();
+    beforeLists();
+    const { rerender } = render(element([MEMBER_WITH_PIPELINE_AND_STAGE]));
 
-    // Primeiro render, antes das listas: HÁ destino gravado. Gatilho vazio era
-    // lido como "nenhum destino" — o defeito da issue na forma que sobrou.
-    expect(funil().textContent).toBe("Selected pipeline");
-    expect(funil().textContent).not.toContain("Sem destino");
-    // O seletor de etapa depende do FUNIL, não da lista de etapas ter chegado.
-    expect(etapa()).toBeTruthy();
+  // First render, before the lists load: a destination IS saved. An empty
+  // trigger used to be read as "no destination"—the remaining issue.
+    expect(pipeline().textContent).toBe("Selected pipeline");
+    expect(pipeline().textContent).not.toContain("Sem destino");
+  // The stage selector depends on the PIPELINE, not on the stage list loading.
+    expect(stage()).toBeTruthy();
 
-    comAsListas();
-    rerender(elemento([MEMBRO_COM_FUNIL_E_ETAPA]));
-    // Sem clique nenhum: o nome do funil gravado e a etapa gravada.
-    expect(funil().textContent).toBe("Funil Vendas");
-    expect(etapa().textContent).toBe("Prospecting");
-    // E as etapas foram pedidas para o funil DA INTENÇÃO.
-    expect(estagiosMock).toHaveBeenCalledWith("p1");
+    withLists();
+    rerender(element([MEMBER_WITH_PIPELINE_AND_STAGE]));
+  // No clicks: the saved pipeline and stage names are displayed.
+    expect(pipeline().textContent).toBe("Funil Vendas");
+    expect(stage().textContent).toBe("Prospecting");
+  // Stages were requested for the intent's pipeline.
+    expect(pipelineStagesMock).toHaveBeenCalledWith("p1");
   });
 
-  it("funil gravado com etapa nula: mostra o funil e o seletor em \"Primeira etapa aberta\"", () => {
-    baseLimpa();
-    antesDasListas();
-    const { rerender } = render(elemento([MEMBRO_COM_FUNIL_SEM_ETAPA]));
+  it("shows the saved pipeline and \"First open stage\" when its stage is null", () => {
+    cleanBaseline();
+    beforeLists();
+    const { rerender } = render(element([MEMBER_WITH_PIPELINE_NO_STAGE]));
 
-    expect(funil().textContent).toBe("Selected pipeline");
-    expect(funil().textContent).not.toContain("Sem destino");
-    expect(etapa().textContent).toBe("First open stage");
+    expect(pipeline().textContent).toBe("Selected pipeline");
+    expect(pipeline().textContent).not.toContain("Sem destino");
+    expect(stage().textContent).toBe("First open stage");
 
-    comAsListas();
-    rerender(elemento([MEMBRO_COM_FUNIL_SEM_ETAPA]));
-    expect(funil().textContent).toBe("Funil Vendas");
-    expect(etapa().textContent).toBe("First open stage");
+    withLists();
+    rerender(element([MEMBER_WITH_PIPELINE_NO_STAGE]));
+    expect(pipeline().textContent).toBe("Funil Vendas");
+    expect(stage().textContent).toBe("First open stage");
   });
 
-  it("sem funil: continua \"Sem destino — só escolher o agente\" e sem seletor de etapa", () => {
-    baseLimpa();
-    comAsListas();
-    render(elemento([MEMBRO_SEM_FUNIL]));
+  it("keeps \"No destination — just choose the agent\" and hides the stage selector without a pipeline", () => {
+    cleanBaseline();
+    withLists();
+    render(element([MEMBER_WITHOUT_PIPELINE]));
 
-    expect(funil().textContent).toBe("No destination — just choose the agent");
+    expect(pipeline().textContent).toBe("No destination — just choose the agent");
     expect(screen.queryByRole("combobox", { name: "Destination stage" })).toBeNull();
   });
 
-  it("trocar o funil limpa a etapa e o que vai para a API leva pipeline_id novo e stage_id nulo", async () => {
+  it("clears the stage when changing pipelines and sends the new pipeline_id with a null stage_id", async () => {
     const user = userEvent.setup();
-    baseLimpa();
+    cleanBaseline();
     pipelinesMock.mockReturnValue({
       data: {
         data: [
@@ -491,8 +490,8 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
         ],
       },
     });
-    // Uma etapa de cada funil: a de `p1` não existe em `p2`.
-    estagiosMock.mockImplementation((id?: string | null) => ({
+  // One stage per pipeline: the stage from `p1` does not exist in `p2`.
+    pipelineStagesMock.mockImplementation((id?: string | null) => ({
       data:
         id === "p1"
           ? [{ id: "e1", name: "Prospecting" }]
@@ -501,15 +500,15 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
             : [],
       isPending: false,
     }));
-    render(elemento([MEMBRO_COM_FUNIL_E_ETAPA]));
-    expect(etapa().textContent).toBe("Prospecting");
+    render(element([MEMBER_WITH_PIPELINE_AND_STAGE]));
+    expect(stage().textContent).toBe("Prospecting");
 
-    await user.click(funil());
+    await user.click(pipeline());
     await user.click(await screen.findByRole("option", { name: "Funil Suporte" }));
 
-    // A etapa de `p1` não pertence a `p2`: o destino volta a "primeira aberta".
-    expect(funil().textContent).toBe("Funil Suporte");
-    expect(etapa().textContent).toBe("First open stage");
+  // The `p1` stage does not belong to `p2`: destination returns to "first open."
+    expect(pipeline().textContent).toBe("Funil Suporte");
+    expect(stage().textContent).toBe("First open stage");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(saveMock).toHaveBeenCalledWith([
@@ -518,8 +517,8 @@ describe("destino do funil/etapa já gravado, na primeira renderização (#2569)
   });
 });
 
-describe('regras por remetente', () => {
-  it('carrega a associação e salva a troca de telefone', () => {
+describe('sender rules', () => {
+  it('loads the association and saves the phone change', () => {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
     routerDataMock.mockReturnValue({ data: undefined });
@@ -540,8 +539,8 @@ describe('regras por remetente', () => {
   });
 });
 
-describe("#4340 — mover o roteador para o número novo", () => {
-  function renderNumeroRemovido(numerosLivres: Array<{ id: string; rotulo: string }>) {
+describe("#4340 — move the router to the replacement number", () => {
+  function renderRemovedNumber(availableNumbers: Array<{ id: string; rotulo: string }>) {
     authMock.mockReturnValue({ activeOrg: { modulos_ligados: [] } });
     flowsMock.mockReturnValue({ data: undefined });
     routerDataMock.mockReturnValue({ data: undefined });
@@ -562,37 +561,37 @@ describe("#4340 — mover o roteador para o número novo", () => {
           members: [],
         }}
         agents={[]}
-        // s1 não está entre os oferecíveis: o número antigo foi arquivado.
+  // s1 is not among the available channels: the old number was archived.
         channelSessions={[]}
         classifierModels={[]}
         numeroRemovido
-        numerosLivres={numerosLivres}
+        numerosLivres={availableNumbers}
       />,
     );
   }
 
-  it("com um único número livre, o número já vem escolhido e o gesto é um clique", async () => {
-    renderNumeroRemovido([{ id: "s2", rotulo: "Atendimento · 5511999999999" }]);
+  it("preselects the only available number so the move takes one click", async () => {
+    renderRemovedNumber([{ id: "s2", rotulo: "Atendimento · 5511999999999" }]);
 
-    const botao = screen.getByTestId("mover-roteador-de-numero") as HTMLButtonElement;
-    // Não há segundo campo a preencher: o único destino possível já está no
-    // seletor, então o botão nasce habilitado — o gesto é um clique só.
-    expect(botao.disabled).toBe(false);
+    const button = screen.getByTestId("mover-roteador-de-numero") as HTMLButtonElement;
+  // There is no second field: the only possible destination is already
+  // selected, so the button starts enabled and the action takes one click.
+    expect(button.disabled).toBe(false);
 
-    fireEvent.click(botao);
+    fireEvent.click(button);
 
     expect(updateMock, "o clique não pediu a mudança do roteador").toHaveBeenCalledWith({
       channel_session_id: "s2",
     });
-    // O aviso e o selo vêm do SSR: sem refresh, o "número removido" fica na
-    // tela ao lado do toast de sucesso.
+  // The notice and badge come from SSR: without refresh, "number removed"
+  // would remain on screen next to the success toast.
     await waitFor(() =>
       expect(refreshMock, "a tela não recarregou o SSR depois de mover").toHaveBeenCalled(),
     );
   });
 
-  it("sem número livre, a tela explica em vez de oferecer um destino impossível", () => {
-    renderNumeroRemovido([]);
+  it("explains when no number is available instead of offering an impossible destination", () => {
+    renderRemovedNumber([]);
 
     expect(screen.queryByTestId("mover-roteador-de-numero")).toBeNull();
     expect(screen.getByText("No free number to move to: connect the new number in Channels.")).toBeTruthy();

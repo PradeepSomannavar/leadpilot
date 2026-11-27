@@ -1,5 +1,5 @@
 "use client";
-/** Tabs do detalhe de agent. Wave 12 (S-13.12) entrega Test, Runs e History. */
+/** Agent detail tabs. Wave 12 (S-13.12) adds Test, Runs and History. */
 import * as React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";
@@ -18,31 +18,31 @@ import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 interface Props {
-  /** Funis da org, para a marcação de escopo do agente (spec 17 passo 3). */
+/** Organization pipelines, for setting the agent's scope (spec 17 step 3). */
   funis?: FunilDaResposta[];
   cobertura?: CoberturaPorFunil;
-  /** O acervo da organização, para a seção "o que ele consulta" (0181). */
+/** The organization's knowledge base, for the "what it consults" section (0181). */
   materiais?: MaterialDoAcervo[];
-  /** As skills da organização, para a seção "quais skills ele usa" (9107). */
+/** The organization's skills, for the "which skills it uses" section (9107). */
   skills?: SkillDisponivel[];
   agent: AgentRow;
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
-  /** De onde o formulário se hidrata — ver `lib/ai/agents/versoes-da-tela.ts`. */
+/** What hydrates the form — see `lib/ai/agents/versoes-da-tela.ts`. */
   base?: AgentVersionRow | null;
-  /** Rascunho anterior à publicada: existe, mas não abre nem publica. */
+/** Draft older than the published version: exists, but cannot be opened or published. */
   draftObsoleto?: AgentVersionRow | null;
   versions: AgentVersionRow[];
   credentials: CredentialRow[];
-  /** Provedores cuja chave veio na instalação — ver `AgentForm`. */
+/** Providers whose key came with the installation — see `AgentForm`. */
   provedoresDaInstalacao?: string[];
-  /** Os provedores que a instalação oferece — ver `AgentForm`. */
+/** Providers offered by the installation — see `AgentForm`. */
   provedoresOferecidos?: readonly string[];
   channelSessions: ChannelSessionLite[];
   routerMembership?: { routerId: string; routerName: string; channelSessionId: string; channelStatus: string | null } | null;
   readOnly?: boolean;
   organizationTimezone?: string;
-  /** Módulo opcional `mcp_por_agente` ligado — ver `AgentForm`. */
+/** Optional `mcp_por_agente` module enabled — see `AgentForm`. */
   mcpPorAgente?: boolean;
 }
 

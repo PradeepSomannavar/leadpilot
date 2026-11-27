@@ -23,7 +23,7 @@ interface SentItem {
   invite_id: string;
   expires_at: string;
   email_dispatched: boolean;
-  /** Por que não saiu, quando não saiu. Vocabulário de `lib/email/roteador.ts`. */
+  /** Why it did not go out, when it did not. Vocabulary from `lib/email/roteador.ts`. */
   email_error?: EmailDeliveryError;
   accept_url: string;
 }
@@ -59,8 +59,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = isServiceRoleConfigured() ? createAdminClient() : null;
   const inviterName = authUser.full_name ?? authUser.email ?? "A colleague";
-  // Emails com membership ATIVA na org — para pular o reconvite de quem já é membro.
-  // O schema `auth` NÃO é acessível via PostgREST (erro "Invalid schema:
+  // Emails with ACTIVE membership in the org — to skip re-inviting whoever is already a member.
+  // The `auth` schema is NOT reachable through PostgREST ("Invalid schema: error
   const memberEmails = new Set<string>();
   if (admin) {
     const { data: members } = await admin
@@ -69,12 +69,12 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("organization_id", activeOrg.orgId)
       .is("revoked_at", null);
 
-    // Plano cheio: RECUSA antes do e-mail (spec cobrança §5, D-10; decisão do
-    // dono de 30/09), com a saída na frase.
-    const ativos = (members ?? []).filter((m) => !m.provisional_until_handover).length;
-    let limite: number | null = null;
+    // Plan full: REFUSES before the email (billing spec §5, D-10; owner's decision of
+    // 30/09), with the way out in the sentence.
+    const activeMembers = (members ?? []).filter((m) => !m.provisional_until_handover).length;
+    let planLimit: number | null = null;
     try {
-      limite = await lerLimiteDoPlano(admin, activeOrg.orgId, "assentos");
+      planLimit = await lerLimiteDoPlano(admin, activeOrg.orgId, "assentos");
     } catch (err) {
       logger.warn("team.invite: limite do plano não pôde ser lido — o convite segue", {
         organization_id: activeOrg.orgId,
@@ -82,10 +82,10 @@ export async function POST(req: NextRequest): Promise<Response> {
         causa: err instanceof Error ? err.message : String(err),
       });
     }
-    if (limite !== null && ativos >= limite) {
-      return fail("plan_limit_reached", mensagemDoLimite("assentos", limite, authUser.idioma), 409, {
+    if (planLimit !== null && activeMembers >= planLimit) {
+      return fail("plan_limit_reached", mensagemDoLimite("assentos", planLimit, authUser.idioma), 409, {
         requestId,
-        details: { recurso: "assentos", limite },
+        details: { recurso: "assentos", limite: planLimit },
       });
     }
 
@@ -99,14 +99,14 @@ export async function POST(req: NextRequest): Promise<Response> {
   for (const inv of input.invitations) {
     const email = inv.email.trim().toLowerCase();
 
-    // já é membro ativo → pula (não reenvia convite)
+    // already an active member → skip (does not resend the invite)
     if (memberEmails.has(email)) {
       failed.push({ email, reason: "already_member" });
       continue;
     }
 
     if (admin) {
-      const { convite, accept_url, email_dispatched, email_error } = await emitirConvite(admin, {
+      const { convite: invite, accept_url, email_dispatched, email_error } = await emitirConvite(admin, {
         email,
         role: inv.role,
         interfaceSettings: inv.interface_settings,
@@ -118,8 +118,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
       sent.push({
         email,
-        invite_id: convite.id,
-        expires_at: convite.expires_at,
+        invite_id: invite.id,
+        expires_at: invite.expires_at,
         email_dispatched,
         email_error,
         accept_url,

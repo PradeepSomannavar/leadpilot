@@ -1,5 +1,5 @@
 "use client";
-/** A LISTA DOS ÚLTIMOS AVISOS — a superfície do registro de entregas. */
+/** The latest alerts list: the delivery log's user-facing surface. */
 import Link from "next/link";
 import { format } from "date-fns";
 
@@ -11,21 +11,21 @@ import type { EntregaNaTela } from "@/lib/escalacao/tela-do-aviso";
 import type { LacoDoAviso } from "@/lib/escalacao/laco-do-aviso";
 import { ArrowSquareOut } from "@/lib/ui/icons";
 
-/** A palavra que descreve cada estado da entrega para quem não programa. */
-const SITUACAO_DA_ENTREGA = {
+/** Plain-language label for each delivery status. */
+const DELIVERY_STATUS = {
   pendente: "Trying to send",
   enviado: "Delivered",
   falhou: "Not sent",
   cancelado: "Canceled",
 } as const;
 
-function situacao(status: string): string {
-  return status in SITUACAO_DA_ENTREGA
-    ? SITUACAO_DA_ENTREGA[status as keyof typeof SITUACAO_DA_ENTREGA]
+function status(status: string): string {
+  return status in DELIVERY_STATUS
+    ? DELIVERY_STATUS[status as keyof typeof DELIVERY_STATUS]
     : status;
 }
 
-function fraseDoErro(codigo: string | null): string | null {
+function errorMessage(codigo: string | null): string | null {
   if (!codigo) return null;
   return codigo in FRASE_DO_ERRO_DO_AVISO
     ? FRASE_DO_ERRO_DO_AVISO[codigo as keyof typeof FRASE_DO_ERRO_DO_AVISO]
@@ -33,8 +33,8 @@ function fraseDoErro(codigo: string | null): string | null {
 }
 
 export function EntregasDoAviso({
-  entregas,
-  laco,
+  entregas: deliveries,
+  laco: loop,
 }: {
   entregas: EntregaNaTela[];
   laco: LacoDoAviso;
@@ -53,7 +53,7 @@ export function EntregasDoAviso({
         </p>
       </div>
 
-      {entregas.length === 0 ? (
+      {deliveries.length === 0 ? (
         <p
           className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground"
           data-testid="entregas-vazias"
@@ -64,26 +64,26 @@ export function EntregasDoAviso({
         </p>
       ) : (
         <ul className="divide-y rounded-lg border" data-testid="lista-de-entregas">
-          {entregas.map((entrega) => {
-            const frase = fraseDoErro(entrega.erro_codigo);
-            const quando = entrega.enviado_em ?? entrega.created_at;
+          {deliveries.map((delivery) => {
+            const frase = errorMessage(delivery.erro_codigo);
+            const when = delivery.enviado_em ?? delivery.created_at;
             return (
-              <li key={entrega.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 p-3">
+              <li key={delivery.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 p-3">
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {format(new Date(quando), "MM/dd 'at' HH:mm", { locale })}
+                  {format(new Date(when), "MM/dd 'at' HH:mm", { locale })}
                 </span>
                 <span
                   className="text-xs font-medium"
-                  data-testid={`entrega-situacao-${entrega.status}`}
+                  data-testid={`entrega-situacao-${delivery.status}`}
                 >
-                  {t(situacao(entrega.status))}
+                  {t(status(delivery.status))}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t(entrega.update_event_id ? "Client reply" : "Opening")}
+                  {t(delivery.update_event_id ? "Client reply" : "Opening")}
                 </span>
-                <span className="text-xs text-muted-foreground">{entrega.destino_mascarado}</span>
+                <span className="text-xs text-muted-foreground">{delivery.destino_mascarado}</span>
                 <Link
-                  href={`/app/ai/cases?caso=${entrega.case_id}`}
+                  href={`/app/ai/cases?caso=${delivery.case_id}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
                   {t("Open the conversation")}
@@ -98,23 +98,22 @@ export function EntregasDoAviso({
         </ul>
       )}
 
-      <LacoDeRetorno laco={laco} />
+      <FeedbackLoop laco={loop} />
     </Card>
   );
 }
 
 /**
- * "O aviso adiantou alguma coisa?" — a única pergunta que justifica o recurso
- * continuar existindo.
+ * "Did the alert help?"—the only question that justifies keeping this feature.
  */
-function LacoDeRetorno({ laco }: { laco: LacoDoAviso }) {
+function FeedbackLoop({ laco: loop }: { laco: LacoDoAviso }) {
   const t = useT();
-  const temAmostra = laco.comAviso.respondidos > 0 || laco.semAviso.respondidos > 0;
+  const hasSample = loop.comAviso.respondidos > 0 || loop.semAviso.respondidos > 0;
 
   return (
     <div className="mt-4 border-t pt-3" data-testid="laco-do-aviso">
       <h3 className="text-xs font-semibold">{t("Is the alert speeding up response?")}</h3>
-      {!temAmostra ? (
+      {!hasSample ? (
         <p className="mt-1 text-xs text-muted-foreground">
           {t(
             "There aren't enough cases in the last 30 days to compare yet. The comparison will appear on its own once there are.",
@@ -122,17 +121,17 @@ function LacoDeRetorno({ laco }: { laco: LacoDoAviso }) {
         </p>
       ) : (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <Medida
+          <Metric
             titulo={t("Cases where the alert arrived")}
-            casos={laco.comAviso.casos}
-            respondidos={laco.comAviso.respondidos}
-            minutos={laco.comAviso.medianaMinutos}
+            casos={loop.comAviso.casos}
+            respondidos={loop.comAviso.respondidos}
+            minutos={loop.comAviso.medianaMinutos}
           />
-          <Medida
+          <Metric
             titulo={t("Cases without an alert")}
-            casos={laco.semAviso.casos}
-            respondidos={laco.semAviso.respondidos}
-            minutos={laco.semAviso.medianaMinutos}
+            casos={loop.semAviso.casos}
+            respondidos={loop.semAviso.respondidos}
+            minutos={loop.semAviso.medianaMinutos}
           />
         </div>
       )}
@@ -145,11 +144,11 @@ function LacoDeRetorno({ laco }: { laco: LacoDoAviso }) {
   );
 }
 
-function Medida({
+function Metric({
   titulo,
-  casos,
+  casos: cases,
   respondidos,
-  minutos,
+  minutos: minutes,
 }: {
   titulo: string;
   casos: number;
@@ -161,10 +160,10 @@ function Medida({
     <div className="rounded-lg border p-3">
       <p className="text-xs text-muted-foreground">{titulo}</p>
       <p className="text-lg font-semibold tabular-nums">
-        {minutos === null ? "—" : `${minutos} min`}
+        {minutes === null ? "—" : `${minutes} min`}
       </p>
       <p className="text-[11px] text-muted-foreground">
-        {respondidos}/{casos} {t("cases already had a team action")}
+        {respondidos}/{cases} {t("cases already had a team action")}
       </p>
     </div>
   );

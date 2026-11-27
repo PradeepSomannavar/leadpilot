@@ -1,4 +1,4 @@
-/** O que as DUAS entradas de canal fazem depois de saber de quem é o evento: */
+/** What the TWO channel entries do after knowing whose event it is: */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 
@@ -14,17 +14,17 @@ import {
 } from "@/lib/channels/inbound";
 import { logger } from "@/lib/logger";
 
-/** Segundos sugeridos ao provedor no `Retry-After` do 503. */
-const REENTREGA_EM_SEGUNDOS = 5;
+/** Seconds suggested to the provider in the 503 `Retry-After`. */
+const REDELIVER_IN_SECONDS = 5;
 
 /**
- * Agenda o trabalho para DEPOIS de a resposta sair. `after()` do Next roda no
- * servidor próprio (`next start` / standalone no Docker), e o encerramento …
+ * Schedules the work for AFTER the response leaves. Next's `after()` runs on the
+ * server itself (`next start` / standalone on Docker), and the shutdown …
  */
-function agendar(tarefa: () => Promise<void>): void {
+function schedule(task: () => Promise<void>): void {
   after(async () => {
     try {
-      await tarefa();
+      await task();
     } catch (err) {
       logger.error("[webhook-canal] processamento depois da resposta lançou", {
         detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
@@ -43,30 +43,30 @@ export async function processarEntradaDoCanal(
     requestId: string;
   },
 ): Promise<Response> {
-  const { sessao, rawBody, secret, requestId } = entrada;
+  const { sessao: session, rawBody, secret, requestId } = entrada;
   const req = { headers: entrada.headers };
-  // Se o processo morrer no meio — exceção, OOM, deploy no instante errado — o
-  // payload continua gravado, que é justamente quando alguém vai querer lê-lo. …
-  const arquivo = await abrirArquivoDoWebhook(admin, {
-    organizationId: sessao.organization_id,
-    channelSessionId: sessao.id,
-    provider: sessao.provider,
+  // If the process dies halfway — exception, OOM, deploy at the wrong instant — the
+  // payload stays recorded, which is exactly when someone will want to read it. …
+  const archive = await abrirArquivoDoWebhook(admin, {
+    organizationId: session.organization_id,
+    channelSessionId: session.id,
+    provider: session.provider,
     rawBody,
     headers: req.headers,
   });
 
-  if (!verifyInboundWebhookSignature(sessao.provider, rawBody, req.headers, secret)) {
-    await fecharArquivoDoWebhook(admin, arquivo, {
+  if (!verifyInboundWebhookSignature(session.provider, rawBody, req.headers, secret)) {
+    await fecharArquivoDoWebhook(admin, archive, {
       status: "error",
       validSignature: false,
       erro: "bad_signature",
     });
-    // E DEIXA RASTRO NO LOG, que é onde quem opera olha primeiro. `warn` e não
+    // AND LEAVES A TRACE IN THE LOG, which is where whoever operates looks first. `warn` and not
     // `error`:
     logger.warn("[webhook-canal] assinatura recusada", {
-      organization_id: sessao.organization_id,
-      channel_session_id: sessao.id,
-      provider: sessao.provider,
+      organization_id: session.organization_id,
+      channel_session_id: session.id,
+      provider: session.provider,
       request_id: requestId,
     });
     return fail("unauthorized", "bad_signature", 401, { requestId });
@@ -74,14 +74,14 @@ export async function processarEntradaDoCanal(
 
   if (
     !(await inboundPayloadBelongsToSession(admin, {
-      session: sessao,
+      session: session,
       rawBody,
       headers: req.headers,
       secret,
     }))
   ) {
-    // Assinatura BOA, conta errada: `validSignature: true` de propósito.
-    await fecharArquivoDoWebhook(admin, arquivo, {
+    // GOOD signature, wrong account: `validSignature: true` on purpose.
+    await fecharArquivoDoWebhook(admin, archive, {
       status: "error",
       validSignature: true,
       erro: "evento_de_outra_conta",
@@ -89,57 +89,57 @@ export async function processarEntradaDoCanal(
     return ok({ status: "ignored", reason: "evento_de_outra_conta" }, { requestId });
   }
 
-  // O provedor dá por falha a entrega que não responde em poucos segundos e
-  // reentrega;
-  if (processaDepoisDeResponder(sessao.provider, rawBody)) {
-    const arquivoId = arquivo;
-    if (arquivoId === null || !(await aceitarEntrada(admin, arquivoId))) {
-      // A linha que abriu e não se deixou marcar fecha como recusada:
-      await fecharArquivoDoWebhook(admin, arquivoId, {
+  // The provider counts as a failure the delivery that does not answer within a few seconds and
+  // redelivers;
+  if (processaDepoisDeResponder(session.provider, rawBody)) {
+    const archiveId = archive;
+    if (archiveId === null || !(await aceitarEntrada(admin, archiveId))) {
+      // The row that opened and did not let itself be claimed closes as refused:
+      await fecharArquivoDoWebhook(admin, archiveId, {
         status: "error",
         validSignature: true,
         erro: "nao_aceita_reentrega_pedida",
       });
       logger.warn("[webhook-canal] arquivo indisponível — pedindo a reentrega", {
-        organization_id: sessao.organization_id,
-        channel_session_id: sessao.id,
+        organization_id: session.organization_id,
+        channel_session_id: session.id,
         request_id: requestId,
       });
       return fail("upstream_unavailable", "file unavailable — redeliver the event", 503, {
         requestId,
-        headers: { "Retry-After": String(REENTREGA_EM_SEGUNDOS) },
+        headers: { "Retry-After": String(REDELIVER_IN_SECONDS) },
       });
     }
-    agendar(async () => {
-      await processarDepoisDaResposta(admin, { sessao, rawBody, arquivoId, requestId });
+    schedule(async () => {
+      await processarDepoisDaResposta(admin, { sessao: session, rawBody, arquivoId: archiveId, requestId });
     });
     return ok({ status: "accepted" }, { requestId });
   }
 
   try {
     const r = await handleInboundWebhook(admin, {
-      session: sessao,
+      session: session,
       rawBody,
       headers: req.headers,
       secret,
     });
 
     if (r.ok) {
-      await fecharArquivoDoWebhook(admin, arquivo, {
+      await fecharArquivoDoWebhook(admin, archive, {
         status: "processed",
         validSignature: true,
-        // O desfecho do seam vai junto: é ele que distingue "ingerido" de
-        // "ignorado por falta de identidade" quando alguém for contar depois.
+        // The seam's outcome goes along: it is what distinguishes "ingested" from
+        // "ignored for lack of identity" when someone counts later.
         erro: typeof r.body.reason === "string" ? r.body.reason : null,
       });
       return ok(r.body, { requestId });
     }
 
     const status = r.code === "unauthorized" ? 401 : 400;
-    await fecharArquivoDoWebhook(admin, arquivo, {
+    await fecharArquivoDoWebhook(admin, archive, {
       status: "error",
-      // `false` SÓ quando a recusa foi por assinatura. Um payload bem assinado
-      // que o parser recusou não é problema de segredo, e marcá-lo como se …
+      // `false` ONLY when the refusal was for signature. A well-signed payload
+      // that the parser refused is not a secret problem, and marking it as if …
       validSignature: r.code === "unauthorized" ? false : null,
       erro: r.message,
     });
@@ -148,7 +148,7 @@ export async function processarEntradaDoCanal(
     });
   } catch (err) {
     const detalhe = err instanceof Error ? err.message : "ingest_failed";
-    await fecharArquivoDoWebhook(admin, arquivo, {
+    await fecharArquivoDoWebhook(admin, archive, {
       status: "error",
       validSignature: null,
       erro: detalhe,

@@ -27,9 +27,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -39,20 +39,20 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const supabase = await createClient();
-  // Consolidado numa unica query (o texto original consultava crm_proposals
-  // duas vezes) — ja traz lead_id/contact_id que so seriam usados depois.
-  const { data: proposta } = await supabase
+  // Consolidated into one query (the original code queried crm_proposals
+  // twice); it also retrieves lead_id/contact_id needed later.
+  const { data: proposal } = await supabase
     .from("crm_proposals")
     .select("lead_id, contact_id, titulo, condicoes, valid_until, briefing_json, status, revision, moeda")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
-  if (proposta.status !== "rascunho" || proposta.revision !== parsed.data.revision) {
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if (proposal.status !== "rascunho" || proposal.revision !== parsed.data.revision) {
     return fail("proposal_context_stale", t("The proposal changed. Generate the suggestions again."), 409, { requestId });
   }
 
-  const { data: itens } = await supabase
+  const { data: items } = await supabase
     .from("crm_proposal_items")
     .select("id, product_id, descricao, quantidade, preco_unitario_cents, desconto_cents, position")
     .eq("organization_id", authz.org.orgId)
@@ -60,38 +60,38 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .order("position");
 
   const briefing =
-    proposta.briefing_json && typeof proposta.briefing_json === "object" && !Array.isArray(proposta.briefing_json)
-      ? (proposta.briefing_json as Record<string, unknown>)
+    proposal.briefing_json && typeof proposal.briefing_json === "object" && !Array.isArray(proposal.briefing_json)
+      ? (proposal.briefing_json as Record<string, unknown>)
       : {};
 
-  const estadoAntes: EstadoDaProposta = {
-    titulo: proposta.titulo,
-    condicoes: proposta.condicoes,
-    valid_until: proposta.valid_until,
+  const previousState: EstadoDaProposta = {
+    titulo: proposal.titulo,
+    condicoes: proposal.condicoes,
+    valid_until: proposal.valid_until,
     briefing,
-    itens: itens ?? [],
+    itens: items ?? [],
   };
-  const estadoDepois = aplicarMudancas(estadoAntes, parsed.data.mudancas);
+  const nextState = aplicarMudancas(previousState, parsed.data.mudancas);
 
-  // C3 (revisão) — o assistente é mais um caminho que escreve item de
-  // proposta, e o preço de item de catálogo nunca pode vir de fora do …
+  // C3 (review) — the assistant is another path that writes proposal items,
+  // and a catalog item's price must never come from outside the catalog.
   const resolvido = await resolverItensDaProposta(
     supabase,
     authz.org.orgId,
-    estadoDepois.itens,
-    (proposta as { moeda: string }).moeda,
+    nextState.itens,
+    (proposal as { moeda: string }).moeda,
   );
   if (!resolvido.ok) {
     return fail("validation_failed", t(resolvido.motivo), 422, { requestId });
   }
 
-  const { data: atualizada, error } = await supabase
+  const { data: updated, error } = await supabase
     .from("crm_proposals")
     .update({
-      titulo: estadoDepois.titulo,
-      condicoes: estadoDepois.condicoes,
-      valid_until: estadoDepois.valid_until,
-      briefing_json: estadoDepois.briefing,
+      titulo: nextState.titulo,
+      condicoes: nextState.condicoes,
+      valid_until: nextState.valid_until,
+      briefing_json: nextState.briefing,
       total_cents: resolvido.totalCents,
       pricing_status: resolvido.pricingStatus,
       revision: parsed.data.revision + 1,
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("revision", parsed.data.revision)
     .select("id, revision")
     .maybeSingle();
-  if (error || !atualizada) {
+  if (error || !updated) {
     return fail("proposal_context_stale", t("The proposal changed. Generate the suggestions again."), 409, { requestId });
   }
 
@@ -121,13 +121,13 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   }
 
-  // D10: proposta órfã (negócio apagado, `lead_id` nulo) segue editável pelo
-  // assistente — só não há negócio para registrar atividade nele.
-  if (proposta.lead_id) {
+  // D10: an orphaned proposal (deleted deal, null `lead_id`) remains editable
+  // by the assistant; there is simply no deal on which to record activity.
+  if (proposal.lead_id) {
     await emitLeadActivity(supabase, {
       organizationId: authz.org.orgId,
-      leadId: proposta.lead_id,
-      contactId: proposta.contact_id,
+      leadId: proposal.lead_id,
+      contactId: proposal.contact_id,
       type: "proposal_drafted",
       sourceModule: "proposals",
       sourceId: id,
@@ -146,5 +146,5 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     metadata: { quantidade_de_mudancas: parsed.data.mudancas.length },
   });
 
-  return ok({ id, revision: atualizada.revision, total_cents: resolvido.totalCents }, { requestId });
+  return ok({ id, revision: updated.revision, total_cents: resolvido.totalCents }, { requestId });
 }

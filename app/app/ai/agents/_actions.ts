@@ -1,5 +1,5 @@
 "use server";
-/** Server Actions para a tela de lista de agents. */
+/** Server Actions for the agent list screen. */
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -137,7 +137,7 @@ export async function archiveAgentAction(id: string): Promise<ActionResult> {
   if (!existing) return { ok: false, error: "not_found" };
   if (existing.is_default) return { ok: false, error: "cannot_archive_default" };
 
-  /** Arquivar carimba a data e tira do ar — nos DOIS kinds. */
+/** Archiving stamps the date and takes the agent offline — for BOTH kinds. */
   const updates: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
     archived_at: new Date().toISOString(),
@@ -182,8 +182,8 @@ export async function renameAgentAction(id: string, name: string): Promise<Actio
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId);
   if (error) {
-    // Renomear para um nome já usado na organização fura o mesmo índice
-    // `ai_agents_name_unique` da criação (#3952):
+// Renaming to a name already used in the organization violates the same
+// `ai_agents_name_unique` index as creation (#3952):
     if (ehNomeDeAgenteRepetido(error)) return { ok: false, error: CODIGO_NOME_DE_AGENTE_EM_USO };
     return { ok: false, error: "internal_error", message: error.message };
   }
@@ -209,7 +209,7 @@ export async function duplicateAgentAction(id: string): Promise<ActionResult<{ n
 
   const admin = createAdminClient();
 
-  // Mesma implementação da rota /api/v1/ai/agents/:id/duplicate.
+// Same implementation as the /api/v1/ai/agents/:id/duplicate route.
   const result = await duplicateAgentWithVersion(admin, {
     orgId: activeOrg.orgId,
     agentId: id,
@@ -235,8 +235,8 @@ export async function duplicateAgentAction(id: string): Promise<ActionResult<{ n
     resourceId: cloned.id,
     metadata: {
       source_agent_id: id,
-      // Mesma ação (`ai_agent.duplicated`) emitida de dois lugares: os dois metadata
-      // têm de ter a MESMA forma, senão quem lê o audit não sabe se o campo faltou …
+// Same action (`ai_agent.duplicated`) emitted from two places: both metadata objects
+// must have the SAME shape, or audit readers cannot tell whether a field is missing …
       source_version_id: result.sourceVersionId,
       source_version_copied: result.version !== null,
     },

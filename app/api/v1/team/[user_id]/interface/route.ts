@@ -38,8 +38,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
     return fail("validation_error", "Select at least one area allowed for the role.", 400, {
       requestId,
     });
-  // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
+  // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
+  // that updates "live" (event → `router.refresh`) asks for the old value in …
   invalidarUsuario(user_id);
 
   const { data, error } = await db
@@ -57,8 +57,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
   if (!data)
     return fail("conflict", "The membership changed. Refresh and try again.", 409, { requestId });
 
-  // #3696: `interface_settings` viaja DENTRO do snapshot de permissões (a tela
-  // inteira depende dele), então a escrita aqui também derruba o cache.
+  // #3696: `interface_settings` travels INSIDE the permissions snapshot (the whole
+  // screen depends on it), so the write here also drops the cache.
   invalidarUsuario(user_id);
   void audit({
     action: "team.interface_changed",

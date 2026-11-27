@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/webhooks/pagamento/[provedor] — o aviso de "pago" do CLIENTE FINAL
- * (issue #3509, degrau 1).
+ * POST /api/v1/webhooks/pagamento/[provedor] — the END CUSTOMER's "paid" notification
+ * (issue #3509, step 1).
  */
 import { randomUUID } from "node:crypto";
 
@@ -30,27 +30,27 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Recusas por minuto por IP. Aviso VÁLIDO nunca entra neste balde. */
-const RECUSAS_POR_MINUTO = 120;
+/** Refusals per minute per IP. A VALID notification never enters this bucket. */
+const REFUSALS_PER_MINUTE = 120;
 
-/** A forma do aviso, TOLERANTE e mínima. */
-const avisoSchema = z
+/** The notification's shape, TOLERANT and minimal. */
+const notificationSchema = z
   .object({
-    // Forma real medida na InfinitePay em 31/10/2026 (aviso de R$ 1,00 por Pix):
+    // Real shape measured on InfinitePay on 2026-10-31 (a R$ 1.00 Pix notification):
     event_type: z.string().min(1).max(64).optional(),
     invoice_slug: z.string().min(1).max(256).optional(),
     transaction_nsu: z.string().min(1).max(256).optional(),
     order_nsu: z.string().min(1).max(256).optional(),
     invoice_type: z.string().min(1).max(64).optional(),
     capture_method: z.string().min(1).max(32).optional(),
-    // O `paid` do link criado pelo PAINEL chega SEM `event_type` e SEM
-    // `invoice_type`, mas com estes dois (medido em 31/10/2026).
+    // The `paid` of the link created by the PANEL arrives WITHOUT `event_type` and WITHOUT
+    // `invoice_type`, but with these two (measured on 2026-10-31).
     paid_amount: z.number().optional(),
-    // O valor da cobrança em centavos (100 = R$ 1,00, medido em 31/10), em todo
-    // aviso. É o que se compara com o registrado.
+    // The charge amount in cents (100 = R$ 1.00, measured on 31/10), on every
+    // notification. It is what gets compared with the recorded one.
     amount: z.number().optional(),
     receipt_url: z.string().max(512).optional(),
-    // Forma genérica que outros provedores usam (e a que já existia aqui).
+    // Generic shape that other providers use (and the one that already existed here).
     id: z.string().min(1).max(256).optional(),
     event: z.string().min(1).max(64).optional(),
     type: z.string().min(1).max(64).optional(),
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   if (!ehProvedorDeRecebimento(bruto)) {
     return fail("not_found", "Not found", 404, { requestId });
   }
-  const provedor = bruto;
+  const provider = bruto;
 
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "link_de_pagamento"))) {
@@ -79,113 +79,113 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   if (Number(req.headers.get("content-length") ?? "0") > LIMITE_DO_CORPO) {
     return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
-  const corpo = await req.text();
-  if (Buffer.byteLength(corpo, "utf8") > LIMITE_DO_CORPO) {
+  const body = await req.text();
+  if (Buffer.byteLength(body, "utf8") > LIMITE_DO_CORPO) {
     return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
-  // Lidos por NOME: o provedor devolve os parâmetros em ordem que muda.
-  const recebimentoId = req.nextUrl.searchParams.get(PARAMETRO_DO_RECEBIMENTO_NA_URL);
-  const lido = z.string().uuid().safeParse(recebimentoId).success
-    ? await lerRecebimentoDoAviso(admin, provedor, recebimentoId!)
+  // Read by NAME: the provider returns the parameters in an order that changes.
+  const receiptId = req.nextUrl.searchParams.get(PARAMETRO_DO_RECEBIMENTO_NA_URL);
+  const read = z.string().uuid().safeParse(receiptId).success
+    ? await lerRecebimentoDoAviso(admin, provider, receiptId!)
     : ({ ok: true, recebimento: null } as const);
-  if (!lido.ok) {
-    // 500 e o provedor reentrega: o banco não respondeu, nada foi decidido.
+  if (!read.ok) {
+    // 500 and the provider redelivers: the database did not answer, nothing was decided.
     return fail("internal_error", "Couldn't read the payment.", 500, { requestId });
   }
-  const veredito = lido.recebimento
-    ? verificarOrigem(req.headers, req.nextUrl.searchParams.get(PARAMETRO_DO_TOKEN_NA_URL), lido.recebimento.aviso_token_hash)
+  const verdict = read.recebimento
+    ? verificarOrigem(req.headers, req.nextUrl.searchParams.get(PARAMETRO_DO_TOKEN_NA_URL), read.recebimento.aviso_token_hash)
     : ({ ok: false, motivo: "token_invalido" } as const);
-  if (!veredito.ok || !lido.recebimento) {
-    // O balde é o IP de quem NÃO se autenticou. Sem proxy à frente, é um balde
-    // só — e só recusas o dividem, então não bloqueia ninguém de verdade.
-    const balde = ipDoCliente(req.headers) ?? "sem-proxy";
-    const taxa = await checkRateLimit(`pagamento-webhook-recusado:${balde}`, RECUSAS_POR_MINUTO, 60);
-    if (!taxa.allowed) {
+  if (!verdict.ok || !read.recebimento) {
+    // The bucket is the IP of whoever did NOT authenticate. With no proxy in front, it is a single
+    // bucket — and only refusals divide it, so it does not really block anyone.
+    const bucket = ipDoCliente(req.headers) ?? "sem-proxy";
+    const rate = await checkRateLimit(`pagamento-webhook-recusado:${bucket}`, REFUSALS_PER_MINUTE, 60);
+    if (!rate.allowed) {
       return fail("rate_limited", "Too many refused notifications in a row.", 429, {
         requestId,
         headers: { "Retry-After": "60" },
       });
     }
-    // Nem corpo, nem URL, nem cabeçalho no log: a URL leva o segredo. O motivo
-    // é tudo o que o dono precisa.
+    // Neither body, nor URL, nor header in the log: the URL carries the secret. The reason
+    // is everything the owner needs.
     logger.warn("[pagamentos.webhook] aviso recusado", {
-      provedor,
-      motivo: veredito.ok ? "token_invalido" : veredito.motivo,
+      provedor: provider,
+      motivo: verdict.ok ? "token_invalido" : verdict.motivo,
     });
     return fail("unauthorized", "Notification not recognized.", 401, { requestId });
   }
-  const recebimento = lido.recebimento;
+  const receipt = read.recebimento;
 
   let json: unknown;
   try {
-    json = JSON.parse(corpo);
+    json = JSON.parse(body);
   } catch {
-    // Origem conferida e não é JSON: recusar é a leitura segura.
+    // Origin checked and it is not JSON: refusing is the safe reading.
     return fail("validation_failed", "Invalid announcement.", 400, { requestId });
   }
-  const aviso = avisoSchema.safeParse(json);
-  if (!aviso.success) {
+  const notification = notificationSchema.safeParse(json);
+  if (!notification.success) {
     return fail("validation_failed", "Invalid announcement.", 400, { requestId });
   }
 
-  const evento = eventoDoAviso(aviso.data);
-  if (evento === "paid" && eventoDeclarado(aviso.data) === "") {
-    // O link criado pelo PAINEL manda o `paid` sem dizer que é `paid`. Registrar
-    // isto é o que separa "aceitamos" de "adivinhamos sem contar a ninguém".
+  const event = eventFromNotification(notification.data);
+  if (event === "paid" && declaredEvent(notification.data) === "") {
+    // The link created by the PANEL sends `paid` without saying it is `paid`. Recording
+    // this is what separates "we accepted it" from "we guessed without telling anyone".
     logger.info("[pagamentos.webhook] evento inferido pela forma do corpo", {
-      provedor,
+      provedor: provider,
       inferido: "paid",
-      marcadores: aviso.data.transaction_nsu ? "transaction_nsu" : "receipt_url",
+      marcadores: notification.data.transaction_nsu ? "transaction_nsu" : "receipt_url",
     });
   }
-  /** O id do pagamento NO PROVEDOR é o `invoice_slug` — e isso é MEDIÇÃO: */
-  const idNoProvedor = (
-    aviso.data.invoice_slug ??
-    aviso.data.transaction_nsu ??
-    aviso.data.data?.id ??
-    aviso.data.id ??
+/** The payment id AT THE PROVIDER is the `invoice_slug` — and that is MEASUREMENT: */
+  const providerId = (
+    notification.data.invoice_slug ??
+    notification.data.transaction_nsu ??
+    notification.data.data?.id ??
+    notification.data.id ??
     ""
   ).trim();
 
-  if (evento === "" || !(EVENTOS_QUE_PAGAM as readonly string[]).includes(evento)) {
-    // Inclui os eventos de encerramento: estorno e cancelamento são fatia
-    // seguinte, e "não implementado" tem de ser IGNORADO, nunca virar `paga`.
-    const encerra = (EVENTOS_QUE_ENCERRAM as readonly string[]).includes(evento);
+  if (event === "" || !(EVENTOS_QUE_PAGAM as readonly string[]).includes(event)) {
+    // It includes the closing events: chargeback and cancellation are the next
+    // slice, and "not implemented" must be IGNORED, never become `paga`.
+    const closing = (EVENTOS_QUE_ENCERRAM as readonly string[]).includes(event);
     logger.info("[pagamentos.webhook] evento sem efeito neste degrau", {
-      provedor,
-      evento: evento === "" ? "ausente" : evento,
-      encerramento: encerra,
+      provedor: provider,
+      evento: event === "" ? "ausente" : event,
+      encerramento: closing,
     });
-    return ok({ ignorado: true, evento: evento === "" ? null : evento }, { requestId });
+    return ok({ ignorado: true, evento: event === "" ? null : event }, { requestId });
   }
-  if (idNoProvedor === "" || idNoProvedor.length > TAMANHO_MAXIMO_DO_ID_EXTERNO) {
+  if (providerId === "" || providerId.length > TAMANHO_MAXIMO_DO_ID_EXTERNO) {
     return fail("validation_failed", "Notification without the payment identifier.", 400, { requestId });
   }
 
-  const valorAvisado = aviso.data.amount ?? aviso.data.paid_amount;
+  const announcedAmount = notification.data.amount ?? notification.data.paid_amount;
   const r = await confirmarPagamento(admin, {
-    recebimento,
-    idNoProvedor,
-    valorAvisadoCents: typeof valorAvisado === "number" && Number.isInteger(valorAvisado) ? valorAvisado : null,
+    recebimento: receipt,
+    idNoProvedor: providerId,
+    valorAvisadoCents: typeof announcedAmount === "number" && Number.isInteger(announcedAmount) ? announcedAmount : null,
     quando: new Date(),
   });
   if (!r.ok) {
-    // 500 e o provedor reentrega. Nada foi marcado (ou foi marcado e a
-    // reentrega é inofensiva, pelo compare-and-set).
+    // 500 and the provider redelivers. Nothing was marked (or it was marked and the
+    // redelivery is harmless, thanks to compare-and-set).
     return fail("internal_error", r.message, r.status, { requestId });
   }
   if (r.efeito === "valor_divergente" || r.efeito === "id_ja_usado") {
-    // 200: a reentrega traz o mesmo corpo e daria o mesmo veredito. O log da
-    // confirmação diz qual recebimento, para o humano conferir no extrato.
+    // 200: the redelivery brings the same body and would give the same verdict. The confirmation
+    // log says which receipt it is, so the human can check it against the statement.
     return ok({ ignorado: r.efeito }, { requestId });
   }
   if (r.efeito === "duplicado") {
-    // Reentrega do MESMO evento: 200 sem efeito. 409 faria o provedor insistir.
+    // Redelivery of the SAME event: 200 with no effect. 409 would make the provider insist.
     return ok({ duplicado: true, status: r.status }, { requestId });
   }
 
-  // Só quem venceu o compare-and-set chega aqui: uma linha por pagamento.
+  // Only whoever won the compare-and-set gets here: one row per payment.
   await audit({
     action: "pagamento.confirmado",
     actorUserId: null,
@@ -195,7 +195,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     requestId,
     metadata: {
       actor_type: "webhook_source",
-      provedor,
+      provedor: provider,
       valor_cents: r.recebimento.valor_cents,
       moeda: r.recebimento.moeda,
       lead_id: r.recebimento.lead_id,
@@ -204,7 +204,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   });
 
   logger.info("[pagamentos.webhook] pagamento confirmado", {
-    provedor,
+    provedor: provider,
     organization_id: r.recebimento.organization_id,
     moveu: r.movido.moveu,
     ...(r.movido.moveu ? {} : { motivo_do_nao_movimento: r.movido.motivo }),
@@ -219,22 +219,22 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   );
 }
 
-function normalizar(evento: string): string {
-  return evento.trim().toLowerCase();
+function normalizeEvent(event: string): string {
+  return event.trim().toLowerCase();
 }
 
-/** O evento como o provedor DECLAROU no corpo ("" quando não declarou nenhum). */
-function eventoDeclarado(dados: {
+/** The event as the provider DECLARED it in the body ("" when it declared none). */
+function declaredEvent(data: {
   event_type?: string;
   event?: string;
   type?: string;
   status?: string;
 }): string {
-  return normalizar(dados.event_type ?? dados.event ?? dados.type ?? dados.status ?? "");
+  return normalizeEvent(data.event_type ?? data.event ?? data.type ?? data.status ?? "");
 }
 
-/** O evento do aviso, com a inferência do link criado pelo PAINEL. */
-function eventoDoAviso(dados: {
+/** The notification's event, with the inference for the link created by the PANEL. */
+function eventFromNotification(data: {
   event_type?: string;
   event?: string;
   type?: string;
@@ -242,8 +242,8 @@ function eventoDoAviso(dados: {
   transaction_nsu?: string;
   receipt_url?: string;
 }): string {
-  const declarado = eventoDeclarado(dados);
-  if (declarado !== "") return declarado;
-  if (dados.transaction_nsu || dados.receipt_url) return "paid";
+  const declared = declaredEvent(data);
+  if (declared !== "") return declared;
+  if (data.transaction_nsu || data.receipt_url) return "paid";
   return "";
 }

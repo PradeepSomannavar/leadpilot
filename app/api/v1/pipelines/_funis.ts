@@ -1,4 +1,4 @@
-/** Leitura compartilhada pelas rotas de funil (criar, editar, arquivar/excluir). */
+/** Shared reading for pipeline routes (create, edit, archive/delete). */
 import { fail } from "@/lib/api/wrappers";
 import {
   regrasQueApontamPara,
@@ -10,22 +10,22 @@ import type { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** `position` entra: a reordenação calcula em cima dela. */
-const COLUNAS =
+/** `position` is included: reordering is calculated from it. */
+const COLUMNS =
   "id, name, slug, description, position, is_default, is_client_pipeline, is_archived";
 
-/** Os funis da organização, na ordem da lista, arquivados inclusive. */
+/** The organization's pipelines, in list order, including archived ones. */
 export async function lerFunis(supabase: Supabase, orgId: string): Promise<FunilEditavel[]> {
   const { data, error } = await supabase
     .from("crm_pipelines")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", orgId)
     .order("position", { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as FunilEditavel[];
 }
 
-/** O que amarra o funil ao resto do sistema. */
+/** What links the pipeline to the rest of the system. */
 export async function lerDependencias(
   supabase: Supabase,
   orgId: string,
@@ -38,27 +38,27 @@ export async function lerDependencias(
     .eq("pipeline_id", pipelineId);
   if (leadsErr) throw new Error(leadsErr.message);
 
-  const { data: fontes, error: fontesErr } = await supabase
+  const { data: sources, error: sourcesErr } = await supabase
     .from("webhook_sources")
     .select("name")
     .eq("organization_id", orgId)
     .eq("default_pipeline_id", pipelineId);
-  if (fontesErr) throw new Error(fontesErr.message);
+  if (sourcesErr) throw new Error(sourcesErr.message);
 
-  const { data: regras, error: regrasErr } = await supabase
+  const { data: rules, error: rulesErr } = await supabase
     .from("automation_rules")
     .select("name, is_active, actions")
     .eq("organization_id", orgId);
-  if (regrasErr) throw new Error(regrasErr.message);
+  if (rulesErr) throw new Error(rulesErr.message);
 
   return {
     negocios: count ?? 0,
-    fontesDeWebhook: ((fontes ?? []) as Array<{ name: string }>).map((f) => f.name),
-    regrasAtivas: regrasQueApontamPara((regras ?? []) as RegraDeAutomacao[], pipelineId),
+    fontesDeWebhook: ((sources ?? []) as Array<{ name: string }>).map((f) => f.name),
+    regrasAtivas: regrasQueApontamPara((rules ?? []) as RegraDeAutomacao[], pipelineId),
   };
 }
 
-/** Um funil como a tela o desenha — a MESMA forma para o vivo e para o arquivado. */
+/** A pipeline as rendered by the UI — the SAME shape for active and archived. */
 export interface FunilDoCorpo {
   id: string;
   name: string;
@@ -69,7 +69,7 @@ export interface FunilDoCorpo {
   is_client_pipeline: boolean;
 }
 
-function paraATela(f: FunilEditavel): FunilDoCorpo {
+function toUI(f: FunilEditavel): FunilDoCorpo {
   return {
     id: f.id,
     name: f.name,
@@ -77,36 +77,36 @@ function paraATela(f: FunilEditavel): FunilDoCorpo {
     description: f.description ?? null,
     position: f.position,
     is_default: f.is_default,
-    // `?? false` e não `!` — um clone que ainda não aplicou a 0262 devolve
-    // `undefined` aqui, e a tela precisa de um booleano para decidir se …
+    // `?? false`, not `!` — a clone that has not applied 0262 yet returns
+    // `undefined` here, and the UI needs a boolean to decide whether …
     is_client_pipeline: f.is_client_pipeline ?? false,
   };
 }
 
 /**
- * O que a tela recebe de volta: os vivos na ordem da lista, e os arquivados À
- * PARTE.
+ * What the UI receives: active pipelines in list order, with archived ones
+ * SEPARATE.
  */
-export function corpo(funis: FunilEditavel[]): {
+export function corpo(pipelines: FunilEditavel[]): {
   pipelines: FunilDoCorpo[];
   arquivados: FunilDoCorpo[];
 } {
   return {
-    pipelines: funis.filter((f) => !f.is_archived).map(paraATela),
-    arquivados: funis.filter((f) => f.is_archived).map(paraATela),
+    pipelines: pipelines.filter((f) => !f.is_archived).map(toUI),
+    arquivados: pipelines.filter((f) => f.is_archived).map(toUI),
   };
 }
 
-/** Recusa do banco traduzida — ou `null` se o erro não é de conflito. */
+/** Translated database rejection — or `null` if the error is not a conflict. */
 export function conflitoDoBanco(
-  erro: { code?: string } | null | undefined,
-  nomeDoFunil: string,
+  error: { code?: string } | null | undefined,
+  pipelineName: string,
   requestId: string,
 ) {
-  if (erro?.code !== "23505") return null;
+  if (error?.code !== "23505") return null;
   return fail(
     "state_conflict",
-    `«${nomeDoFunil}» changed while you were editing — another pipeline already has that name or the default spot. Reload the page and try again.`,
+    `«${pipelineName}» changed while you were editing — another pipeline already has that name or the default spot. Reload the page and try again.`,
     409,
     { requestId },
   );

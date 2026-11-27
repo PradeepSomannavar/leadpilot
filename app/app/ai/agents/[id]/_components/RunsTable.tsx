@@ -1,5 +1,5 @@
 "use client";
-/** RunsTable — tabela de execuções com Realtime (S-13.12). */
+/** RunsTable — executions table with Realtime (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";

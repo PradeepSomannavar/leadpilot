@@ -20,32 +20,32 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const SEGMENTOS_PROIBIDOS = new Set(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
 
-const secaoSchema = z.object({
+const sectionSchema = z.object({
   secaoId: z.string().trim().min(1).max(100),
-  // null = voltar ao texto do modelo. Texto vazio não é aceito: esvaziar uma
-  // seção obrigatória sem dizer nada é pior que o [a definir] que ela tinha.
+  // null = revert to the template text. Empty text is not accepted: leaving a
+  // required section blank is worse than its previous [to be determined] value.
   texto: z.string().trim().min(1).max(20000).nullable(),
 });
-const campoSchema = z.object({
+const fieldSchema = z.object({
   campo: z
     .string()
     .max(200)
     .regex(/^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)*$/)
-    .refine((c) => !c.split(".").some((s) => SEGMENTOS_PROIBIDOS.has(s))),
+    .refine((c) => !c.split(".").some((s) => FORBIDDEN_SEGMENTS.has(s))),
   valor: z.string().trim().min(1).max(4000),
 });
-const patchSchema = z.union([secaoSchema, campoSchema]);
+const patchSchema = z.union([sectionSchema, fieldSchema]);
 
 type Ctx = { params: Promise<{ id: string }> };
 type Admin = ReturnType<typeof createAdminClient>;
 
-interface LinhaDaProposta {
+interface ProposalRow {
   id: string;
   organization_id: string;
   status: string;
-  /** O negócio da proposta (#4533): a rota faz `select("*")`, o campo já vem. */
+  /** The proposal's deal (#4533): the route uses `select("*")`, so this field is included. */
   lead_id: string | null;
   template_slug: string | null;
   template_slug_sugerido: string | null;
@@ -62,17 +62,17 @@ interface LinhaDaProposta {
   created_at: string;
 }
 
-async function buscarProposta(admin: Admin, orgId: string, id: string): Promise<LinhaDaProposta | null> {
+async function findProposal(admin: Admin, orgId: string, id: string): Promise<ProposalRow | null> {
   const { data } = await admin
     .from("crm_proposals")
     .select("*")
     .eq("organization_id", orgId)
     .eq("id", id)
     .maybeSingle();
-  return (data as LinhaDaProposta | null) ?? null;
+  return (data as ProposalRow | null) ?? null;
 }
 
-async function buscarContato(admin: Admin, orgId: string, contactId: string | null): Promise<ContatoParaDocumento | null> {
+async function findContact(admin: Admin, orgId: string, contactId: string | null): Promise<ContatoParaDocumento | null> {
   if (!contactId) return null;
   const { data } = await admin
     .from("contacts")
@@ -83,8 +83,8 @@ async function buscarContato(admin: Admin, orgId: string, contactId: string | nu
   return (data as ContatoParaDocumento | null) ?? null;
 }
 
-function comoObjeto(valor: unknown): Record<string, unknown> {
-  return valor && typeof valor === "object" && !Array.isArray(valor) ? (valor as Record<string, unknown>) : {};
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -94,59 +94,59 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
   const admin = createAdminClient();
 
-  const proposta = await buscarProposta(admin, authz.org.orgId, id);
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  const proposal = await findProposal(admin, authz.org.orgId, id);
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   const base = {
-    status: proposta.status,
-    modeloSlug: proposta.template_slug,
-    modeloSlugSugerido: proposta.template_slug_sugerido,
+    status: proposal.status,
+    modeloSlug: proposal.template_slug,
+    modeloSlugSugerido: proposal.template_slug_sugerido,
     secoes: [] as unknown[],
     variaveisFaltando: [] as string[],
     camposFaltando: [] as unknown[],
-    temSecaoEditada: Object.keys(lerSecoesEditadas(proposta.secoes_editadas)).length > 0,
+    temSecaoEditada: Object.keys(lerSecoesEditadas(proposal.secoes_editadas)).length > 0,
     prontidao: null as unknown,
     resumoComercial: null,
   };
-  if (!proposta.template_slug) return ok(base, { requestId });
+  if (!proposal.template_slug) return ok(base, { requestId });
 
-  const contato = await buscarContato(admin, authz.org.orgId, proposta.contact_id);
-  const documento = await montarDocumentoDaProposta(admin, authz.org.orgId, proposta, contato);
-  if (!documento) return ok(base, { requestId });
+  const contact = await findContact(admin, authz.org.orgId, proposal.contact_id);
+  const document = await montarDocumentoDaProposta(admin, authz.org.orgId, proposal, contact);
+  if (!document) return ok(base, { requestId });
 
-  const { data: itens } = await admin
+  const { data: items } = await admin
     .from("crm_proposal_items")
     .select("preco_unitario_cents")
     .eq("organization_id", authz.org.orgId)
     .eq("proposal_id", id);
-  const temItensComPreco = (itens ?? []).length > 0 && (itens ?? []).every((it) => it.preco_unitario_cents !== null);
+  const hasPricedItems = (items ?? []).length > 0 && (items ?? []).every((it) => it.preco_unitario_cents !== null);
 
   const prontidao = montarEntradaDeProntidao(
     {
-      contact_id: proposta.contact_id,
-      titulo: proposta.titulo,
-      pricing_status: proposta.pricing_status,
-      prazo_dias_uteis: proposta.prazo_dias_uteis,
-      pagamento: proposta.pagamento,
-      valid_until: proposta.valid_until,
-      briefing_json: proposta.briefing_json,
+      contact_id: proposal.contact_id,
+      titulo: proposal.titulo,
+      pricing_status: proposal.pricing_status,
+      prazo_dias_uteis: proposal.prazo_dias_uteis,
+      pagamento: proposal.pagamento,
+      valid_until: proposal.valid_until,
+      briefing_json: proposal.briefing_json,
     },
-    temItensComPreco,
+    hasPricedItems,
   );
 
   return ok(
     {
       ...base,
-      modeloSlug: documento.modelo.slug,
-      secoes: documento.secoes,
-      variaveisFaltando: documento.pendencias,
-      camposFaltando: documento.camposFaltando,
+      modeloSlug: document.modelo.slug,
+      secoes: document.secoes,
+      variaveisFaltando: document.pendencias,
+      camposFaltando: document.camposFaltando,
       prontidao,
     },
     { requestId },
@@ -160,38 +160,38 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await sePropostasDesligadas(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const admin = createAdminClient();
-  const proposta = await buscarProposta(admin, authz.org.orgId, id);
-  if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
-  // Achado do plano M6 que ficou sem dono: editar uma proposta já enviada
-  // mudava a tela sem mudar o que o cliente recebeu.
-  if (proposta.status !== "rascunho") {
+  const proposal = await findProposal(admin, authz.org.orgId, id);
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  // M6 plan finding without an owner: editing an already-sent proposal changed
+  // the UI without changing what the customer received.
+  if (proposal.status !== "rascunho") {
     return fail("proposal_context_stale", t("You can only edit the document of a proposal that's in draft."), 409, {
       requestId,
     });
   }
 
   if ("campo" in parsed.data) {
-    const { campo, valor } = parsed.data;
-    const contato = await buscarContato(admin, authz.org.orgId, proposta.contact_id);
-    const documento = await montarDocumentoDaProposta(admin, authz.org.orgId, proposta, contato);
-    if (!documento) {
+    const { campo: field, valor: value } = parsed.data;
+    const contact = await findContact(admin, authz.org.orgId, proposal.contact_id);
+    const document = await montarDocumentoDaProposta(admin, authz.org.orgId, proposal, contact);
+    if (!document) {
       return fail("validation_failed", t("Choose the proposal template before filling in fields."), 422, { requestId });
     }
-    const variaveisDoModelo = new Set(documento.modelo.sections.flatMap((s) => extrairVariaveis(s.body)));
-    if (!variaveisDoModelo.has(campo) || ondePreencher(campo) !== "briefing") {
+    const templateVariables = new Set(document.modelo.sections.flatMap((s) => extrairVariaveis(s.body)));
+    if (!templateVariables.has(field) || ondePreencher(field) !== "briefing") {
       return fail("validation_failed", t("This field isn't filled in from here."), 422, { requestId });
     }
 
-    const briefing = definirCaminho(comoObjeto(proposta.briefing_json), campo, valor);
+    const briefing = definirCaminho(asObject(proposal.briefing_json), field, value);
     const { error } = await admin
       .from("crm_proposals")
       .update({ briefing_json: briefing })
@@ -207,20 +207,20 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       resourceType: "crm_proposals",
       resourceId: id,
       requestId,
-      metadata: { campo },
+      metadata: { campo: field },
     });
-    return ok({ campo }, { requestId });
+    return ok({ campo: field }, { requestId });
   }
 
-  const { secaoId, texto } = parsed.data;
-  const editadas = lerSecoesEditadas(proposta.secoes_editadas);
-  if (texto === null) delete editadas[secaoId];
-  else editadas[secaoId] = texto;
-  const secoesEditadas = Object.keys(editadas).length > 0 ? editadas : null;
+  const { secaoId: sectionId, texto: text } = parsed.data;
+  const edited = lerSecoesEditadas(proposal.secoes_editadas);
+  if (text === null) delete edited[sectionId];
+  else edited[sectionId] = text;
+  const editedSections = Object.keys(edited).length > 0 ? edited : null;
 
   const { error } = await admin
     .from("crm_proposals")
-    .update({ secoes_editadas: secoesEditadas })
+    .update({ secoes_editadas: editedSections })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id);
   if (error) return fail("internal_error", t("Could not save the section."), 500, { requestId });
@@ -233,8 +233,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "crm_proposals",
     resourceId: id,
     requestId,
-    metadata: { secaoId, restaurada: texto === null },
+    metadata: { secaoId: sectionId, restaurada: text === null },
   });
 
-  return ok({ secoesEditadas }, { requestId });
+  return ok({ secoesEditadas: editedSections }, { requestId });
 }

@@ -69,7 +69,7 @@ beforeEach(() => {
   });
 });
 
-describe("POST /api/v1/prospecting por token", () => {
+describe("POST /api/v1/prospecting with a token", () => {
   const CONFIG = {
     agent_id: ID,
     channel_session_id: ID,
@@ -84,9 +84,9 @@ describe("POST /api/v1/prospecting por token", () => {
   it.each([
     ["start", { action: "start", id: ID, config: CONFIG }],
     ["resume", { action: "resume", id: ID }],
-    // Spec 27: trocar as etiquetas de contato de uma campanha segue a régua do ritmo — fechada ao token.
+    // Spec 27: changing campaign contact labels follows the pacing rule, which is closed to tokens.
     ["adjust_tags", { action: "adjust_tags", id: ID, contact_tags: ["estetica"] }],
-    // #4570: editar o texto da campanha também é ato de quem está na tela.
+    // #4570: editing campaign text is also an action reserved for the UI.
     [
       "edit_briefing",
       {
@@ -98,11 +98,11 @@ describe("POST /api/v1/prospecting por token", () => {
       },
     ],
     ["completar_fichas", { action: "completar_fichas", id: ID }],
-    // #4359: arquivar ESCONDE uma campanha da lista. Por token, esconderia uma
-    // campanha que a pessoa nunca abriu — o gesto é de quem lê a tela.
+    // #4359: archiving HIDES a campaign from the list. A token could hide a
+    // campaign the user has never opened; this action belongs to a UI user.
     ["arquivar", { action: "arquivar", id: ID }],
     ["desarquivar", { action: "desarquivar", id: ID }],
-  ])("%s responde 403 sem tocar no banco", async (_nome, body) => {
+  ])("%s responde 403 sem tocar no banco", async (_name, body) => {
     const res = await POST(tokenPost(body));
     expect(res.status).toBe(403);
     expect(deps.pool).not.toHaveBeenCalled();
@@ -111,21 +111,21 @@ describe("POST /api/v1/prospecting por token", () => {
     expect(deps.desarquivar).not.toHaveBeenCalled();
   });
 
-  it("pause segue aberto ao token", async () => {
+  it("pause remains available to tokens", async () => {
     const res = await POST(tokenPost({ action: "pause", id: ID }));
     expect(res.status).toBe(200);
   });
 });
 
-describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
+describe("POST /api/v1/prospecting prever_abordagem without a contact", () => {
   const ORG = "99999999-9999-4999-8999-999999999999";
-  const CAMPANHA = "22222222-2222-4222-8222-222222222222";
-  const CANDIDATO = "33333333-3333-4333-8333-333333333333";
-  const CONTATO = "44444444-4444-4434-8434-444444444444";
-  const AGENTE = "55555555-5555-4555-8555-555555555555";
+  const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
+  const CANDIDATE = "33333333-3333-4333-8333-333333333333";
+  const CONTACT = "44444444-4444-4434-8434-444444444444";
+  const AGENT = "55555555-5555-4555-8555-555555555555";
 
   const CONFIG = {
-    agent_id: AGENTE,
+    agent_id: AGENT,
     channel_session_id: "66666666-6666-4666-8666-666666666666",
     pipeline_id: "77777777-7777-4777-8777-777777777777",
     stage_id: "88888888-8888-4888-8888-888888888888",
@@ -152,9 +152,9 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
     tentativas: 0,
   };
 
-  function linhaDoCandidato(contact_id: string | null) {
+  function candidateRow(contact_id: string | null) {
     return {
-      id: CANDIDATO,
+      id: CANDIDATE,
       data: {
         name: "Clínica Vitta",
         category: "Estética",
@@ -173,11 +173,11 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
     };
   }
 
-  function previaSessao(candidate_id: string) {
+  function sessionPreview(candidate_id: string) {
     return new NextRequest("http://localhost/api/v1/prospecting", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "prever_abordagem", id: CAMPANHA, candidate_id }),
+      body: JSON.stringify({ action: "prever_abordagem", id: CAMPAIGN, candidate_id }),
     });
   }
 
@@ -190,111 +190,111 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
     deps.generate.mockResolvedValue({ ok: true, texto: "Olá! Vi o site de vocês." });
   });
 
-  it("caso A: sem contato, leadId é null (nunca o id do candidato)", async () => {
+  it("case A: without a contact, leadId is null (never the candidate ID)", async () => {
     deps.pool.mockReturnValue({
       query: async (sql: string) =>
         sql.includes("from prospecting_candidates")
-          ? { rows: [linhaDoCandidato(null)] }
+          ? { rows: [candidateRow(null)] }
           : { rows: [] },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
     expect(vi.mocked(gerarAbordagemDeFormulario)).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ leadId: null }),
     );
-    const chamada = vi.mocked(gerarAbordagemDeFormulario).mock.calls[0]![2] as { leadId: unknown };
-    expect(chamada.leadId).not.toBe(CANDIDATO);
-    expect(chamada.leadId).toBeNull();
-    // A prévia deixou de ser somente leitura (B1): ela é guardada, e gravar
-    // audita. O caso A continua sendo do leadId; a trilha é medida no caso C.
+    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls[0]![2] as { leadId: unknown };
+    expect(call.leadId).not.toBe(CANDIDATE);
+    expect(call.leadId).toBeNull();
+    // Preview is no longer read-only (B1): it is saved, and saving is audited.
+    // Case A still tests leadId; the audit trail is checked in case C.
     const body = await res.json();
     expect(body.data.salva).toBe(true);
   });
 
-  it("caso B: com contato, leadId é o contact_id", async () => {
+  it("case B: with a contact, leadId is the contact_id", async () => {
     deps.pool.mockReturnValue({
       query: async (sql: string) =>
         sql.includes("from prospecting_candidates")
-          ? { rows: [linhaDoCandidato(CONTATO)] }
+          ? { rows: [candidateRow(CONTACT)] }
           : { rows: [] },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
     expect(vi.mocked(gerarAbordagemDeFormulario)).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
-      expect.objectContaining({ leadId: CONTATO }),
+      expect.objectContaining({ leadId: CONTACT }),
     );
   });
 
-  it("caso C: sem site próprio (website vazio, sem veredito) deriva sem-site e responde 200", async () => {
-    const base = linhaDoCandidato(null);
+  it("case C: without its own site (empty website, no verdict), derives sem-site and returns 200", async () => {
+    const base = candidateRow(null);
     deps.pool.mockReturnValue({
       query: async (sql: string) =>
         sql.includes("from prospecting_candidates")
           ? { rows: [{ ...base, data: { ...base.data, website: null, site: null } }] }
           : { rows: [] },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
     expect(vi.mocked(gerarAbordagemDeFormulario)).toHaveBeenCalled();
   });
 
-  it("campanha SEM agente: a prévia usa o agente PADRÃO da organização (e grava o agente dele)", async () => {
-    const gravados: unknown[][] = [];
+  it("a campaign WITHOUT an agent uses the organization's DEFAULT agent for preview (and saves that agent)", async () => {
+    const savedRows: unknown[][] = [];
     deps.pool.mockReturnValue({
       query: async (sql: string, p?: unknown[]) => {
-        if (/update prospecting_candidates/.test(sql)) gravados.push(p ?? []);
+        if (/update prospecting_candidates/.test(sql)) savedRows.push(p ?? []);
         if (sql.includes("join ai_agents")) return { rows: [{ config: CONFIG }] };
         if (sql.includes("from prospecting_candidates"))
-          return { rows: [{ ...linhaDoCandidato(null), config: { instruction: "busca nova" } }] };
+          return { rows: [{ ...candidateRow(null), config: { instruction: "busca nova" } }] };
         return { rows: [] };
       },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    const chamada = vi.mocked(gerarAbordagemDeFormulario).mock.calls.at(-1)![2] as { agentId: string };
-    expect(chamada.agentId).toBe(CONFIG.agent_id);
-    expect((JSON.parse(String(gravados[0]![3])) as { agente_id: string }).agente_id).toBe(CONFIG.agent_id);
+    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls.at(-1)![2] as { agentId: string };
+    expect(call.agentId).toBe(CONFIG.agent_id);
+    expect((JSON.parse(String(savedRows[0]![3])) as { agente_id: string }).agente_id).toBe(CONFIG.agent_id);
   });
 
-  it("campanha SEM agente e SEM padrão na organização: 422 pedindo o agente", async () => {
+  it("a campaign WITHOUT an agent and with NO organization default returns 422 requesting an agent", async () => {
     deps.pool.mockReturnValue({
       query: async (sql: string) =>
         sql.includes("from prospecting_candidates")
-          ? { rows: [{ ...linhaDoCandidato(null), config: null }] }
+          ? { rows: [{ ...candidateRow(null), config: null }] }
           : { rows: [] },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(422);
   });
 
-  it("caso D: com site na web e sem veredito continua 409 (a prévia precisa da auditoria)", async () => {
-    const base = linhaDoCandidato(null);
+  it("case D: with a website but no verdict, still returns 409 (preview requires the audit verdict)", async () => {
+    const base = candidateRow(null);
     deps.pool.mockReturnValue({
       query: async (sql: string) =>
         sql.includes("from prospecting_candidates")
           ? { rows: [{ ...base, data: { ...base.data, site: null } }] }
           : { rows: [] },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(409);
     expect(vi.mocked(gerarAbordagemDeFormulario)).not.toHaveBeenCalled();
   });
 
-  it("caso C: guarda a prévia no candidato e audita prospecting.preview_saved", async () => {
+  it("case C: saves the preview on the candidate and audits prospecting.preview_saved", async () => {
     const sqls: string[] = [];
     deps.pool.mockReturnValue({
       query: async (sql: string) => {
         sqls.push(sql);
         return sql.includes("from prospecting_candidates")
-          ? { rows: [linhaDoCandidato(null)] }
+          ? { rows: [candidateRow(null)] }
           : { rows: [] };
       },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.salva).toBe(true);
@@ -305,28 +305,28 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "prospecting.preview_saved" }),
     );
-    // A mesma estratégia que a tela mostra sobe para o agente (par com o envio).
-    const chamada = vi.mocked(gerarAbordagemDeFormulario).mock.calls[0]![2] as {
+    // The same strategy shown in the UI is passed to the agent (paired with sending).
+    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls[0]![2] as {
       instrucao: string;
       dados: Record<string, string>;
     };
-    expect(chamada.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
-    expect(chamada.instrucao).toContain("Scenario: Site ok");
+    expect(call.instrucao).toContain("Outreach strategy defined for this lead (follow the angle):");
+    expect(call.instrucao).toContain("Scenario: Site ok");
   });
 
-  it("a prévia gera DO ZERO: mesmo com prévia válida guardada, não manda o rascunho e grava o agente", async () => {
+  it("preview generates FROM SCRATCH: even with a valid saved preview, does not send the draft and saves the agent", async () => {
     const params: unknown[][] = [];
     deps.pool.mockReturnValue({
       query: async (sql: string, p?: unknown[]) => {
         if (/update prospecting_candidates/.test(sql)) params.push(p ?? []);
         if (!sql.includes("from prospecting_candidates")) return { rows: [] };
-        const linha = linhaDoCandidato(null);
+        const row = candidateRow(null);
         return {
           rows: [
             {
-              ...linha,
+              ...row,
               data: {
-                ...linha.data,
+                ...row.data,
                 previa: {
                   texto: "RASCUNHO-ANTIGO",
                   baseada_em: `${SITE_OK.classe}@${SITE_OK.verificado_em}`,
@@ -339,47 +339,47 @@ describe("POST /api/v1/prospecting prever_abordagem sem contato", () => {
         };
       },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
-    const chamada = vi.mocked(gerarAbordagemDeFormulario).mock.calls.at(-1)![2] as {
+    const call = vi.mocked(gerarAbordagemDeFormulario).mock.calls.at(-1)![2] as {
       dados: Record<string, string>;
     };
-    expect(chamada.dados["Rascunho de abordagem"]).toBeUndefined();
-    const gravado = JSON.parse(String(params[0]![3])) as { agente_id: string };
-    expect(gravado.agente_id).toBe(CONFIG.agent_id);
+    expect(call.dados["Rascunho de abordagem"]).toBeUndefined();
+    const saved = JSON.parse(String(params[0]![3])) as { agente_id: string };
+    expect(saved.agente_id).toBe(CONFIG.agent_id);
   });
 
-  it("caso G: falha ao gravar é FAIL-OPEN — responde a prévia com salva:false e loga sem o texto", async () => {
+  it("case G: a save failure is FAIL-OPEN — returns preview with salva:false and logs without the text", async () => {
     const sqls: string[] = [];
     deps.pool.mockReturnValue({
       query: async (sql: string) => {
         sqls.push(sql);
-        if (sql.includes("from prospecting_candidates")) return { rows: [linhaDoCandidato(null)] };
+        if (sql.includes("from prospecting_candidates")) return { rows: [candidateRow(null)] };
         if (/update prospecting_candidates/.test(sql)) throw new Error("db down");
         return { rows: [] };
       },
     });
-    const res = await POST(previaSessao(CANDIDATO));
+    const res = await POST(sessionPreview(CANDIDATE));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.salva).toBe(false);
     expect(body.data.mensagem, "a prévia não some porque a gravação falhou").toBe(
       "Olá! Vi o site de vocês.",
     );
-    // Sem mutação efetiva, sem trilha.
+    // No effective mutation means no audit trail.
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
-    // O log NÃO pode carregar o texto da mensagem (LGPD: conteúdo do cliente).
+    // Logs must NOT contain message text (LGPD: customer content).
     expect(deps.warn).toHaveBeenCalled();
     expect(JSON.stringify(deps.warn.mock.calls)).not.toContain("Olá! Vi o site de vocês.");
   });
 });
 
-describe("GET /api/v1/prospecting: configured segue o provedor (#2942)", () => {
-  function poolCom(chaveSalva: boolean, settings: unknown) {
+describe("GET /api/v1/prospecting: configured follows the provider (#2942)", () => {
+  function poolWith(savedKey: boolean, settings: unknown) {
     return {
       query: vi.fn(async (sql: string) => {
         if (sql.includes("from prospecting_settings"))
-          return { rows: chaveSalva ? [{ organization_id: ID }] : [] };
+          return { rows: savedKey ? [{ organization_id: ID }] : [] };
         if (sql.includes("from organizations")) return { rows: [{ settings, locale: null }] };
         return { rows: [] };
       }),
@@ -395,50 +395,50 @@ describe("GET /api/v1/prospecting: configured segue o provedor (#2942)", () => {
     return ((await res.json()) as { data: { configured: boolean } }).data.configured;
   }
 
-  it("local-http sem chave salva: configured=true (a URL é da instalação)", async () => {
-    deps.pool.mockReturnValue(poolCom(false, { prospecting: { provider: "local-http" } }));
+  it("local-http without a saved key: configured=true (the URL belongs to the installation)", async () => {
+    deps.pool.mockReturnValue(poolWith(false, { prospecting: { provider: "local-http" } }));
     expect(await configured()).toBe(true);
   });
 
-  it("Apify (sem escolha) sem chave salva: configured=false, como sempre", async () => {
-    deps.pool.mockReturnValue(poolCom(false, {}));
+  it("Apify (not selected) without a saved key: configured=false, as before", async () => {
+    deps.pool.mockReturnValue(poolWith(false, {}));
     expect(await configured()).toBe(false);
   });
 
-  it("Apify com chave salva: configured=true", async () => {
-    deps.pool.mockReturnValue(poolCom(true, {}));
+  it("Apify with a saved key: configured=true", async () => {
+    deps.pool.mockReturnValue(poolWith(true, {}));
     expect(await configured()).toBe(true);
   });
 
-  it("escolha desconhecida sem chave: configured=false e a lista responde 200", async () => {
-    deps.pool.mockReturnValue(poolCom(false, { prospecting: { provider: "nao-existe" } }));
+  it("an unknown selection without a key: configured=false and the list returns 200", async () => {
+    deps.pool.mockReturnValue(poolWith(false, { prospecting: { provider: "nao-existe" } }));
     expect(await configured()).toBe(false);
   });
 });
 
-describe("POST /api/v1/prospecting completar_fichas (sessão de admin)", () => {
+describe("POST /api/v1/prospecting completar_fichas (admin session)", () => {
   const ORG = "99999999-9999-4999-8999-999999999999";
-  const CAMPANHA = "22222222-2222-4222-8222-222222222222";
-  const COM_REDES = { website: "https://clinica.test/", socials: ["https://instagram.com/clinica"] };
+  const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
+  const WITH_LINKS = { website: "https://clinica.test/", socials: ["https://instagram.com/clinica"] };
   const SO_SITE = { website: "https://ja.test/" };
 
-  type Chamada = { text: string; params: unknown[] };
+  type Call = { text: string; params: unknown[] };
 
-  function bancoDeCompletar(
-    candidatos: { contact_id: string; data: object }[],
-    precisam: Set<string>,
-  ): Chamada[] {
-    const chamadas: Chamada[] = [];
+  function completionDatabase(
+    candidates: { contact_id: string; data: object }[],
+    needCompletion: Set<string>,
+  ): Call[] {
+    const calls: Call[] = [];
     const db = {
       query: vi.fn(async (text: string, params: unknown[] = []) => {
-        chamadas.push({ text, params });
+        calls.push({ text, params });
         if (text.includes("from prospecting_candidates"))
-          return { rows: candidatos, rowCount: candidatos.length };
+          return { rows: candidates, rowCount: candidates.length };
         if (text.includes("update public.contacts"))
-          return { rows: [], rowCount: precisam.has(params[1] as string) ? 1 : 0 };
+          return { rows: [], rowCount: needCompletion.has(params[1] as string) ? 1 : 0 };
         if (text.includes("select 1 from public.contacts"))
           return {
-            rows: precisam.has(params[1] as string) ? [{ "?column?": 1 }] : [],
+            rows: needCompletion.has(params[1] as string) ? [{ "?column?": 1 }] : [],
             rowCount: 0,
           };
         return { rows: [], rowCount: 0 };
@@ -448,14 +448,14 @@ describe("POST /api/v1/prospecting completar_fichas (sessão de admin)", () => {
       (async (_pool: unknown, _org: unknown, fn: (d: unknown) => Promise<unknown>) =>
         fn(db)) as never,
     );
-    return chamadas;
+    return calls;
   }
 
-  function completar(corpo: Record<string, unknown> = {}) {
+  function complete(body: Record<string, unknown> = {}) {
     return new NextRequest("http://localhost/api/v1/prospecting", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "completar_fichas", id: CAMPANHA, ...corpo }),
+      body: JSON.stringify({ action: "completar_fichas", id: CAMPAIGN, ...body }),
     });
   }
 
@@ -467,16 +467,16 @@ describe("POST /api/v1/prospecting completar_fichas (sessão de admin)", () => {
     } as never);
   });
 
-  it("aceita por sessão de admin e devolve as contagens", async () => {
-    bancoDeCompletar(
+  it("accepts an admin session and returns the counts", async () => {
+    completionDatabase(
       [
-        { contact_id: "contato-1", data: COM_REDES },
+        { contact_id: "contato-1", data: WITH_LINKS },
         { contact_id: "contato-2", data: SO_SITE },
         { contact_id: "contato-3", data: {} },
       ],
       new Set(["contato-1"]),
     );
-    const res = await POST(completar());
+    const res = await POST(complete());
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: unknown };
     expect(body.data).toEqual({ completadas: 1, ja_completas: 1, sem_links: 1, faltam: 0 });
@@ -484,74 +484,74 @@ describe("POST /api/v1/prospecting completar_fichas (sessão de admin)", () => {
       expect.objectContaining({
         action: "prospecting.changed",
         organizationId: ORG,
-        resourceId: CAMPANHA,
+        resourceId: CAMPAIGN,
         metadata: { operation: "completar_fichas", completadas: 1, ja_completas: 1, sem_links: 1 },
       }),
     );
   });
 
-  it("a trilha de auditoria não leva endereço nenhum", async () => {
-    bancoDeCompletar([{ contact_id: "contato-1", data: COM_REDES }], new Set(["contato-1"]));
-    await POST(completar());
-    const trilha = JSON.stringify(vi.mocked(audit).mock.calls[0]![0]);
-    expect(trilha).not.toContain("https://");
-    expect(trilha).not.toContain("instagram.com");
+  it("the audit trail contains no addresses", async () => {
+    completionDatabase([{ contact_id: "contato-1", data: WITH_LINKS }], new Set(["contato-1"]));
+    await POST(complete());
+    const auditTrail = JSON.stringify(vi.mocked(audit).mock.calls[0]![0]);
+    expect(auditTrail).not.toContain("https://");
+    expect(auditTrail).not.toContain("instagram.com");
   });
 
-  it("com 101 contatos que precisam: grava 100 e devolve faltam 1", async () => {
-    const candidatos = Array.from({ length: 101 }, (_, i) => ({
+  it("with 101 contacts needing updates, saves 100 and returns faltam=1", async () => {
+    const candidates = Array.from({ length: 101 }, (_, i) => ({
       contact_id: `contato-${i}`,
       data: SO_SITE,
     }));
-    const chamadas = bancoDeCompletar(
-      candidatos,
-      new Set(candidatos.map((c) => c.contact_id)),
+    const calls = completionDatabase(
+      candidates,
+      new Set(candidates.map((c) => c.contact_id)),
     );
-    const res = await POST(completar());
+    const res = await POST(complete());
     const body = (await res.json()) as { data: unknown };
     expect(body.data).toEqual({ completadas: 100, ja_completas: 0, sem_links: 0, faltam: 1 });
-    expect(chamadas.filter((c) => c.text.includes("update public.contacts"))).toHaveLength(100);
+    expect(calls.filter((c) => c.text.includes("update public.contacts"))).toHaveLength(100);
   });
 
-  it("toda leitura e escrita de contato filtra organization_id, vindo da sessão", async () => {
-    const candidatos = Array.from({ length: 101 }, (_, i) => ({
+  it("every contact read and write filters by organization_id from the session", async () => {
+    const candidates = Array.from({ length: 101 }, (_, i) => ({
       contact_id: `contato-${i}`,
       data: SO_SITE,
     }));
-    const chamadas = bancoDeCompletar(
-      candidatos,
-      new Set(candidatos.map((c) => c.contact_id)),
+    const calls = completionDatabase(
+      candidates,
+      new Set(candidates.map((c) => c.contact_id)),
     );
-    await POST(completar());
-    const contatos = chamadas.filter(
+    await POST(complete());
+    const contacts = calls.filter(
       (c) => c.text.includes("public.contacts") || c.text.includes("prospecting_candidates"),
     );
-    expect(contatos.length).toBeGreaterThan(100);
-    for (const c of contatos) {
+    expect(contacts.length).toBeGreaterThan(100);
+    for (const c of contacts) {
       expect(c.text).toContain("organization_id");
       expect(c.params[0]).toBe(ORG);
     }
-    const lista = chamadas.find((c) => c.text.includes("from prospecting_candidates"));
-    expect(lista?.params).toEqual([ORG, CAMPANHA]);
+    const list = calls.find((c) => c.text.includes("from prospecting_candidates"));
+    expect(list?.params).toEqual([ORG, CAMPAIGN]);
   });
 
-  it("organization_id no corpo é recusado com 422 e não toca no banco", async () => {
-    const chamadas = bancoDeCompletar([], new Set());
-    const res = await POST(completar({ organization_id: "outra-org" }));
+  it("organization_id in the body is rejected with 422 and does not touch the database", async () => {
+    const calls = completionDatabase([], new Set());
+    const res = await POST(complete({ organization_id: "outra-org" }));
     expect(res.status).toBe(422);
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
   });
 });
 
-describe("POST /api/v1/prospecting arquivar/desarquivar por sessão", () => {
+describe("POST /api/v1/prospecting archive/unarchive with a session", () => {
   const ORG = "99999999-9999-4999-8999-999999999999";
-  const CAMPANHA = "22222222-2222-4222-8222-222222222222";
+  const CAMPAIGN = "22222222-2222-4222-8222-222222222222";
 
-  function pedido(action: "arquivar" | "desarquivar") {
+  function request(action: "arquivar" | "desarquivar") {
     return new NextRequest("http://localhost/api/v1/prospecting", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action, id: CAMPANHA }),
+      body: JSON.stringify({ action, id: CAMPAIGN }),
     });
   }
 
@@ -563,43 +563,43 @@ describe("POST /api/v1/prospecting arquivar/desarquivar por sessão", () => {
     } as never);
   });
 
-  it("arquivar chama a loja com a organização da SESSÃO e audita", async () => {
+  it("archiving calls the store with the SESSION organization and audits it", async () => {
     deps.arquivar.mockResolvedValue({
       arquivada: true,
       ja_estava: false,
       status: "paused",
       arquivada_em: "2026-11-11T12:00:00.000Z",
     });
-    const res = await POST(pedido("arquivar"));
+    const res = await POST(request("arquivar"));
     expect(res.status).toBe(200);
-    expect(deps.arquivar).toHaveBeenCalledWith(deps.pool(), ORG, CAMPANHA);
+    expect(deps.arquivar).toHaveBeenCalledWith(deps.pool(), ORG, CAMPAIGN);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "prospecting.changed",
         organizationId: ORG,
-        resourceId: CAMPANHA,
+        resourceId: CAMPAIGN,
         metadata: expect.objectContaining({ operation: "arquivar", ja_estava: false }),
       }),
     );
   });
 
-  it("desarquivar devolve a campanha à lista (arquivada:false)", async () => {
+  it("unarchiving returns the campaign to the list (arquivada:false)", async () => {
     deps.desarquivar.mockResolvedValue({
       arquivada: false,
       ja_estava: false,
       status: "paused",
       arquivada_em: null,
     });
-    const res = await POST(pedido("desarquivar"));
+    const res = await POST(request("desarquivar"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { arquivada: boolean } };
     expect(body.data.arquivada).toBe(false);
-    expect(deps.desarquivar).toHaveBeenCalledWith(deps.pool(), ORG, CAMPANHA);
+    expect(deps.desarquivar).toHaveBeenCalledWith(deps.pool(), ORG, CAMPAIGN);
   });
 
-  it("campanha de outra organização: 404 da loja chega como 404, não como 500", async () => {
+  it("a campaign from another organization returns the store's 404, not 500", async () => {
     deps.arquivar.mockRejectedValue(new ProspectingError("Campaign not found.", 404));
-    const res = await POST(pedido("arquivar"));
+    const res = await POST(request("arquivar"));
     expect(res.status).toBe(404);
   });
 });

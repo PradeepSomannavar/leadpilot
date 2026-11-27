@@ -37,8 +37,8 @@ interface Props {
   initialState: { routers: RouterListItem[] };
   channelSessions: ChannelSessionLite[];
   /**
-   * #4340 — números que recebem conversas e NÃO têm roteador nenhum. A leitura
-   * do servidor os calcula (`estado-dos-numeros.ts`);
+   * #4340 — numbers that receive conversations and have NO router. The server
+   * calculates these (`estado-dos-numeros.ts`).
    */
   numerosSemRoteador?: NumeroSemRoteador[];
 }
@@ -46,14 +46,14 @@ interface Props {
 function channelLabel(
   sessions: ChannelSessionLite[],
   id: string,
-  t: (texto: string) => string = (texto) => texto,
+  t: (text: string) => string = (text) => text,
 ): string {
   const s = sessions.find((c) => c.id === id);
   if (!s) return t("Number removed");
   return s.phone_number ? `${s.display_name} · ${s.phone_number}` : s.display_name;
 }
 
-export function RoutersClient({ initialState, channelSessions, numerosSemRoteador = [] }: Props) {
+export function RoutersClient({ initialState, channelSessions, numerosSemRoteador: numbersWithoutRouter = [] }: Props) {
   const t = useT();
   const { data } = useRouters(initialState);
   const routers = data?.routers ?? [];
@@ -113,7 +113,7 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
         </ul>
       )}
 
-      {numerosSemRoteador.length > 0 && (
+      {numbersWithoutRouter.length > 0 && (
         <Card className="flex flex-col gap-2 border-amber-500/40 bg-amber-500/5 p-4" data-testid="numeros-sem-roteador">
           <p className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-400">
             <Warning size={16} aria-hidden /> {t("Numbers without a router")}
@@ -124,7 +124,7 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
             )}
           </p>
           <ul className="flex flex-col gap-1 text-sm">
-            {numerosSemRoteador.map((numero) => (
+            {numbersWithoutRouter.map((numero) => (
               <li key={numero.id}>{numero.rotulo}</li>
             ))}
           </ul>

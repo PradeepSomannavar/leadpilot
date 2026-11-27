@@ -21,7 +21,7 @@ export async function changeMemberRole(
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
   const { user: authUser, org: activeOrg } = authz;
-  const t = (texto: string) => traduzir(texto, authUser.idioma);
+  const t = (text: string) => traduzir(text, authUser.idioma);
 
   let input;
   try {
@@ -68,8 +68,8 @@ export async function changeMemberRole(
     }
   }
 
-  // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
+  // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
+  // that updates "live" (event → `router.refresh`) asks for the old value in …
   invalidarUsuario(targetUserId);
 
   const { error: updErr } = await supabase
@@ -78,8 +78,8 @@ export async function changeMemberRole(
     .eq("id", target.id);
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
-  // #3696: papel novo vale a partir da PRÓXIMA requisição. Sem isto, uma
-  // promoção (ou um rebaixamento) ficaria até 30 s atrás do cache.
+  // #3696: the new role applies from the NEXT request on. Without this, a
+  // promotion (or a demotion) would stay up to 30 s behind the cache.
   invalidarUsuario(targetUserId);
 
   await audit({

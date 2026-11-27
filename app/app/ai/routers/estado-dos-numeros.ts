@@ -1,55 +1,55 @@
 /**
- * #4340 — a leitura da lista de roteadores precisa contar a verdade sobre o
- * NÚMERO, não só sobre a linha de `ai_routers`.
+ * #4340 — the router list must reflect the actual state of the NUMBER, not
+ * only the `ai_routers` row.
  */
 import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 
-/** Um número que recebe conversas e não tem roteador nenhum apontando para ele. */
+/** A number that receives conversations and has no router assigned to it. */
 export interface NumeroSemRoteador {
   id: string;
-  /** `display_name · phone_number`, o mesmo rótulo das outras telas. */
+/** `display_name · phone_number`, matching the label used on other screens. */
   rotulo: string;
 }
 
 export interface EstadoDosRoteadores {
-  /** Os roteadores com o `is_active` EFETIVO (número removido ⇒ inativo). */
+/** Routers with their EFFECTIVE `is_active` state (removed number ⇒ inactive). */
   itens: RouterListItem[];
   numerosSemRoteador: NumeroSemRoteador[];
-  /** Ids dos roteadores cujo número não existe mais entre os oferecíveis. */
+/** Router IDs whose number is no longer among the available options. */
   numerosRemovidos: string[];
 }
 
-/** O rótulo de um número — um lugar só, para a tela não inventar formato. */
-export function rotuloDoNumero(canal: SelectableChannel): string {
-  return canal.phone_number ? `${canal.display_name} · ${canal.phone_number}` : canal.display_name;
+/** Format a number label in one place so screens do not invent their own format. */
+export function rotuloDoNumero(channel: SelectableChannel): string {
+  return channel.phone_number ? `${channel.display_name} · ${channel.phone_number}` : channel.display_name;
 }
 
-/** O canal do roteador, ou `undefined` quando ele foi arquivado/removido. */
+/** The router's channel, or `undefined` if it was archived or removed. */
 export function canalDoRoteador(
-  canais: SelectableChannel[],
+  channels: SelectableChannel[],
   channelSessionId: string,
 ): SelectableChannel | undefined {
-  return canais.find((c) => c.id === channelSessionId);
+  return channels.find((c) => c.id === channelSessionId);
 }
 
 export function lerEstadoDosRoteadores(
-  roteadores: RouterListItem[],
-  canais: SelectableChannel[],
+  routers: RouterListItem[],
+  channels: SelectableChannel[],
 ): EstadoDosRoteadores {
-  const numerosRemovidos: string[] = [];
-  const itens = roteadores.map((r) => {
-    if (canalDoRoteador(canais, r.channel_session_id) !== undefined) return r;
-    numerosRemovidos.push(r.id);
-    // Um roteador já inativo continua inativo; um ativo apontando para número
-    // que não existe deixa de estar ativo.
+  const removedNumbers: string[] = [];
+  const items = routers.map((r) => {
+    if (canalDoRoteador(channels, r.channel_session_id) !== undefined) return r;
+    removedNumbers.push(r.id);
+  // An inactive router stays inactive; an active router pointing to a
+  // nonexistent number is no longer active.
     return r.is_active ? { ...r, is_active: false } : r;
   });
 
-  const comRoteador = new Set(roteadores.map((r) => r.channel_session_id));
-  const numerosSemRoteador = canais
-    .filter((c) => !comRoteador.has(c.id))
+  const withRouter = new Set(routers.map((r) => r.channel_session_id));
+  const numbersWithoutRouter = channels
+    .filter((c) => !withRouter.has(c.id))
     .map((c) => ({ id: c.id, rotulo: rotuloDoNumero(c) }));
 
-  return { itens, numerosSemRoteador, numerosRemovidos };
+  return { itens: items, numerosSemRoteador: numbersWithoutRouter, numerosRemovidos: removedNumbers };
 }

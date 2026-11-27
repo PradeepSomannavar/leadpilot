@@ -33,65 +33,65 @@ import {
 } from "@/lib/followup/modelos";
 import { Clock, PaperPlaneTilt } from "@/lib/ui/icons";
 
-/** A GALERIA DE MODELOS — a porta pela qual uma clínica sai do zero. */
+/** The TEMPLATE GALLERY — the entry point for a clinic starting from scratch. */
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Nomes dos fluxos que a organização já tem — marca o modelo já instalado. */
+/** Names of flows the organization already has — used to mark an installed template. */
   nomesExistentes: string[];
 }
 
-const DIA_MS = 86_400_000;
+const DAY_MS = 86_400_000;
 
 /**
- * "10 dias", "2 meses" — o horizonte na régua de quem opera, não em ms.
- * A unidade passa por t(): escrita aqui, saía « da seguimiento durante 12 dias » em espanhol.
+ * "10 days," "2 months" — the operator-facing time horizon, not milliseconds.
+ * The unit passes through t(): hardcoding it here produced "da seguimiento durante 12 dias" in Spanish.
  */
-function horizonteLegivel(ms: number, t: (texto: string) => string): string {
-  const dias = Math.round(ms / DIA_MS);
-  if (dias < 31) return dias <= 1 ? `1 ${t("day")}` : `${dias} ${t("days")}`;
-  const meses = Math.round(dias / 30);
-  return meses <= 1 ? `1 ${t("month")}` : `${meses} ${t("months")}`;
+function readableHorizon(ms: number, t: (text: string) => string): string {
+  const days = Math.round(ms / DAY_MS);
+  if (days < 31) return days <= 1 ? `1 ${t("day")}` : `${days} ${t("days")}`;
+  const months = Math.round(days / 30);
+  return months <= 1 ? `1 ${t("month")}` : `${months} ${t("months")}`;
 }
 
-export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
+export function ModelosDialog({ open, onOpenChange, nomesExistentes: existingNames }: Props) {
   const t = useT();
   const router = useRouter();
-  const instalar = useInstalarModelo();
-  const [etapaPorModelo, setEtapaPorModelo] = useState<Record<string, string>>({});
-  const [erro, setErro] = useState<{ modelo: string; mensagem: string } | null>(null);
+  const install = useInstalarModelo();
+  const [stageByTemplate, setStageByTemplate] = useState<Record<string, string>>({});
+  const [error, setError] = useState<{ modelo: string; mensagem: string } | null>(null);
 
-  // Só busca as etapas quando o diálogo abre — o catálogo é lido muito mais
-  // vezes do que instalado, e dois terços dos modelos nem pedem etapa.
-  const { etapas, carregando } = useEtapasDeGatilho(open);
+// Fetch stages only when the dialog opens — the catalog is viewed far more
+// often than templates are installed, and two-thirds of templates need no stage.
+  const { etapas: stages, carregando: loading } = useEtapasDeGatilho(open);
 
-  const porFunil = etapas.reduce<Array<{ id: string; nome: string; etapas: typeof etapas }>>(
-    (grupos, etapa) => {
-      const grupo = grupos.find((g) => g.id === etapa.pipelineId);
-      if (grupo) grupo.etapas.push(etapa);
-      else grupos.push({ id: etapa.pipelineId, nome: etapa.pipelineName, etapas: [etapa] });
-      return grupos;
+  const byPipeline = stages.reduce<Array<{ id: string; nome: string; etapas: typeof stages }>>(
+    (groups, stage) => {
+      const group = groups.find((g) => g.id === stage.pipelineId);
+      if (group) group.etapas.push(stage);
+      else groups.push({ id: stage.pipelineId, nome: stage.pipelineName, etapas: [stage] });
+      return groups;
     },
     [],
   );
 
-  const aoInstalar = (modelo: ModeloDeFollowup) => {
-    setErro(null);
-    instalar.mutate(
+  const onInstall = (template: ModeloDeFollowup) => {
+    setError(null);
+    install.mutate(
       {
-        model_id: modelo.id,
-        ...(modelo.pedeEtapa ? { stage_id: etapaPorModelo[modelo.id] } : {}),
+        model_id: template.id,
+        ...(template.pedeEtapa ? { stage_id: stageByTemplate[template.id] } : {}),
       },
       {
-        // Leva direto ao construtor: instalar não é o fim, é o começo — ali a
-        // pessoa lê os textos, ajusta a voz da clínica e publica.
-        onSuccess: (criado) => {
+// Go straight to the builder: installation is not the end but the beginning —
+// there the user reviews the copy, adjusts the clinic's voice, and publishes.
+        onSuccess: (created) => {
           onOpenChange(false);
-          router.push(`/app/ai/followups/${criado.id}`);
+          router.push(`/app/ai/followups/${created.id}`);
         },
         onError: (err: unknown) => {
-          setErro({
-            modelo: modelo.id,
+          setError({
+            modelo: template.id,
             mensagem:
               err instanceof Error && err.message
                 ? t(err.message)
@@ -115,27 +115,27 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
         </DialogHeader>
 
         <ul className="flex flex-col gap-3">
-          {MODELOS_DE_FOLLOWUP.map((modelo) => {
-            const jaInstalado = nomesExistentes.includes(modelo.nome);
-            const etapaEscolhida = etapaPorModelo[modelo.id];
-            const faltaEtapa = modelo.pedeEtapa && !etapaEscolhida;
-            const instalando = instalar.isPending && instalar.variables?.model_id === modelo.id;
+          {MODELOS_DE_FOLLOWUP.map((template) => {
+            const alreadyInstalled = existingNames.includes(template.nome);
+            const selectedStage = stageByTemplate[template.id];
+            const missingStage = template.pedeEtapa && !selectedStage;
+            const installing = install.isPending && install.variables?.model_id === template.id;
 
             return (
               <li
-                key={modelo.id}
-                data-testid={`modelo-${modelo.id}`}
+                key={template.id}
+                data-testid={`modelo-${template.id}`}
                 className="flex flex-col gap-3 rounded-lg border border-border p-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="neutral">{t(modelo.jornada)}</Badge>
-                      <h3 className="font-medium">{modelo.nome}</h3>
+                      <Badge variant="neutral">{t(template.jornada)}</Badge>
+                      <h3 className="font-medium">{template.nome}</h3>
                     </div>
-                    <p className="mt-1 text-sm text-text-muted">{t(modelo.resumo)}</p>
+                    <p className="mt-1 text-sm text-text-muted">{t(template.resumo)}</p>
                   </div>
-                  {jaInstalado && <Badge variant="success">{t("Already installed")}</Badge>}
+                  {alreadyInstalled && <Badge variant="success">{t("Already installed")}</Badge>}
                 </div>
 
                 <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-text-muted">
@@ -143,50 +143,50 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
                     <PaperPlaneTilt size={13} aria-hidden />
                     <dt className="sr-only">{t("Messages")}</dt>
                     <dd>
-                      {toquesDoModelo(modelo.grafo)} {t("messages, if no one replies")}
+                      {toquesDoModelo(template.grafo)} {t("messages, if no one replies")}
                     </dd>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Clock size={13} aria-hidden />
                     <dt className="sr-only">{t("Duration")}</dt>
                     <dd>
-                      {t("follows up for")} {horizonteLegivel(horizonteDoModeloMs(modelo.grafo), t)}
+                      {t("follows up for")} {readableHorizon(horizonteDoModeloMs(template.grafo), t)}
                     </dd>
                   </div>
                 </dl>
 
                 <p className="text-xs text-text-muted">
                   <span className="font-medium text-text">{t("Triggers when")}:</span>{" "}
-                  {t(modelo.oQueDispara)}
+                  {t(template.oQueDispara)}
                 </p>
 
-                {modelo.pedeEtapa && (
+                {template.pedeEtapa && (
                   <div className="space-y-1.5">
-                    <Label htmlFor={`etapa-${modelo.id}`} className="text-xs">
+                    <Label htmlFor={`etapa-${template.id}`} className="text-xs">
                       {t("Pipeline stage that triggers")}
                     </Label>
                     <Select
-                      value={etapaEscolhida ?? ""}
+                      value={selectedStage ?? ""}
                       onValueChange={(v) =>
-                        setEtapaPorModelo((antes) => ({ ...antes, [modelo.id]: v }))
+                        setStageByTemplate((before) => ({ ...before, [template.id]: v }))
                       }
                     >
-                      <SelectTrigger id={`etapa-${modelo.id}`}>
+                      <SelectTrigger id={`etapa-${template.id}`}>
                         <SelectValue
                           placeholder={
-                            carregando ? t("Loading stages…") : t("Choose the stage")
+                            loading ? t("Loading stages…") : t("Choose the stage")
                           }
                         />
                       </SelectTrigger>
                       <SelectContent>
-                        {porFunil.map((funil) => (
-                          <SelectGroup key={funil.id}>
-                            <SelectLabel>{funil.nome}</SelectLabel>
-                            {funil.etapas.map((etapa) => (
-                              // O nome da etapa sozinho não identifica a etapa:
-                              // dois funis já bastam para nomes repetidos.
-                              <SelectItem key={etapa.stageId} value={etapa.stageId}>
-                                {etapa.stageName} · {etapa.pipelineName}
+                        {byPipeline.map((pipeline) => (
+                          <SelectGroup key={pipeline.id}>
+                            <SelectLabel>{pipeline.nome}</SelectLabel>
+                            {pipeline.etapas.map((stage) => (
+// A stage name alone does not identify a stage:
+// two pipelines are enough to create duplicate names.
+                              <SelectItem key={stage.stageId} value={stage.stageId}>
+                                {stage.stageName} · {stage.pipelineName}
                               </SelectItem>
                             ))}
                           </SelectGroup>
@@ -196,19 +196,19 @@ export function ModelosDialog({ open, onOpenChange, nomesExistentes }: Props) {
                   </div>
                 )}
 
-                {erro?.modelo === modelo.id && (
+                {error?.modelo === template.id && (
                   <p role="alert" data-testid="erro-do-modelo" className="text-sm text-error-fg">
-                    {erro.mensagem}
+                    {error.mensagem}
                   </p>
                 )}
 
                 <div className="flex justify-end">
                   <Button
                     size="sm"
-                    onClick={() => aoInstalar(modelo)}
-                    disabled={instalando || faltaEtapa}
+                    onClick={() => onInstall(template)}
+                    disabled={installing || missingStage}
                   >
-                    {instalando ? t("Installing…") : t("Install")}
+                    {installing ? t("Installing…") : t("Install")}
                   </Button>
                 </div>
               </li>

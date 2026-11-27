@@ -134,19 +134,19 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     console.error("[nuvemshop.webhook] webhook_events_log insert failed", insertErr.message);
   }
 
-  // Dois desencontros no mesmo caminho, e cada um sozinho já bastava para o
-  // material do agente ficar vazio para sempre:
-  const ehProduto = event.startsWith("product/");
+  // Two mismatches on the same path, and each one alone was already enough for the
+  // agent's material to stay empty forever:
+  const isProduct = event.startsWith("product/");
   // event_type for event_log must match `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
   // Map e.g. "order/created" -> "nuvemshop.order_created".
-  const eventLogType = ehProduto
+  const eventLogType = isProduct
     ? "nuvemshop.product_synced"
     : `nuvemshop.${event.replace("/", "_")}`;
   const { error: emitErr } = await admin.rpc("emit_event", {
     p_event_type: eventLogType,
     p_entity_kind: "nuvemshop_webhook",
     p_entity_id: null,
-    p_payload: ehProduto
+    p_payload: isProduct
       ? ({
           ...(body as unknown as Record<string, unknown>),
           product_id: String((body as { id?: unknown }).id ?? ""),
@@ -164,8 +164,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     action: "nuvemshop.webhook_received",
     organizationId: integration.organization_id,
     resourceType: "nuvemshop_webhook",
-    // `resource_id` é uuid; o id externo (`product/created:<loja>:<produto>`)
-    // ali fazia o INSERT falhar em todo aviso e a entrada nunca existia.
+    // `resource_id` is a uuid; the external id (`product/created:<store>:<product>`)
+    // there made the INSERT fail on every notification and the entry never existed.
     resourceId: null,
     metadata: { event, store_id: storeId, external_id: externalId },
   });

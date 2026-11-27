@@ -40,15 +40,15 @@ import { POST } from "./route";
 
 const ORG = "org-1";
 const TOKEN = "token-da-fonte-0001";
-const CARD_DA_CONVERSA = "lead-whatsapp";
+const CONVERSATION_CARD = "lead-whatsapp";
 
-/** A fonte com o reuso LIGADO — o estado de quem abre a issue. */
-const FONTE = {
+/** The source with reuse ON — the state of whoever opens the issue. */
+const SOURCE = {
   id: "fonte-1",
   name: "Integração do produto",
   organization_id: ORG,
-  // Sem segredo: a fonte entra pela rota pública (a assinatura é exigida no
-  // PATCH da fonte, não na captação).
+  // No secret: the source comes in through the public route (the signature is required on the
+  // source's PATCH, not on capture).
   secret_encrypted: null,
   default_pipeline_id: "pipe-1",
   default_stage_id: "stage-1",
@@ -61,46 +61,46 @@ const FONTE = {
   reuse_open_lead_on_capture: true,
 };
 
-const ETAPAS = [
+const STAGES = [
   { id: "stage-1", name: "Em conversa", position: 1 },
   { id: "stage-2", name: "Teste iniciado", position: 2 },
 ];
 
-/** O card que a CONVERSA abriu, na etapa de entrada do funil da fonte. */
-const CARD_ABERTO = {
-  id: CARD_DA_CONVERSA,
+/** The card the CONVERSATION opened, at the source pipeline's entry stage. */
+const OPEN_CARD = {
+  id: CONVERSATION_CARD,
   contact_id: "contato-1",
   title: "Joana",
   custom_fields: { evento: "conversa_iniciada" },
   pipeline_id: "pipe-1",
   stage_id: "stage-1",
   source: "whatsapp",
-  /** Card sem identidade de integração: é ele o adotável (#3366, portão 3). */
+  /** Card with no integration identity: it is the adoptable one (#3366, gate 3). */
   external_id: null as string | null,
 };
 
-const CONTATO = { id: "contato-1", phone_number: "+5532984793302", name: "Joana" };
+const CONTACT = { id: "contato-1", phone_number: "+5532984793302", name: "Joana" };
 
-interface Mundo {
+interface World {
   fonte: Record<string, unknown>;
-  /** O que `findLeadByExternalId` acha: `null` = o id é inédito. */
+  /** What `findLeadByExternalId` finds: `null` = the id is brand new. */
   porExternalId: Record<string, unknown> | null;
-  /** O card aberto do contato no funil da fonte. */
+  /** The contact's open card in the source pipeline. */
   cardAberto: Record<string, unknown> | null;
   contato: Record<string, unknown> | null;
 }
 
-let m: Mundo;
+let m: World;
 
-const COLUNAS_FALSAS = new Set(["source", "webhook_source_id", "external_id"]);
+const FAKE_COLUMNS = new Set(["source", "webhook_source_id", "external_id"]);
 
-/** A linha fake passa quando TODOS os filtros da cadeia batem. */
-function casaNosFiltros(c: Cadeia, linha: Record<string, unknown> | null): boolean {
-  if (!linha) return false;
-  return filtros(c).every(([metodo, coluna, valor]) => {
-    if (!COLUNAS_FALSAS.has(String(coluna))) return true;
-    if (metodo === "eq") return linha[String(coluna)] === valor;
-    if (metodo === "is") return (linha[String(coluna)] ?? null) === valor;
+/** The fake row matches when ALL the chain's filters match. */
+function matchesFilters(c: Cadeia, row: Record<string, unknown> | null): boolean {
+  if (!row) return false;
+  return filtros(c).every(([metodo, column, value]) => {
+    if (!FAKE_COLUMNS.has(String(column))) return true;
+    if (metodo === "eq") return row[String(column)] === value;
+    if (metodo === "is") return (row[String(column)] ?? null) === value;
     return true;
   });
 }
@@ -108,34 +108,34 @@ function casaNosFiltros(c: Cadeia, linha: Record<string, unknown> | null): boole
 function responder(c: Cadeia): Resposta {
   if (c.tabela === "webhook_sources") return { data: m.fonte };
   if (c.tabela === "contacts") {
-    const colunas = String(argumentos(c, "select")?.[0] ?? "");
-    if (colunas.includes("is_anonymized")) return { data: { is_anonymized: false } };
+    const columns = String(argumentos(c, "select")?.[0] ?? "");
+    if (columns.includes("is_anonymized")) return { data: { is_anonymized: false } };
     return { data: m.contato ? [m.contato] : [] };
   }
-  if (c.tabela === "crm_stages") return { data: ETAPAS };
+  if (c.tabela === "crm_stages") return { data: STAGES };
   if (c.tabela === "crm_leads") {
     if (operacao(c) === "update") return { data: null };
     if (operacao(c) === "insert") return { data: { id: "lead-novo" } };
-    // As buscas por id (o fast-path do #2316 e a leitura 2 do carimbo) filtram
-    // `external_id` — e agora também respeitam o que veio junto.
+    // The lookups by id (the #2316 fast-path and read 2 of the stamp) filter
+    // `external_id` — and now also honor whatever came along with it.
     if (valorDoFiltro(c, "eq", "external_id") !== undefined)
-      return { data: casaNosFiltros(c, m.porExternalId) ? m.porExternalId : null };
+      return { data: matchesFilters(c, m.porExternalId) ? m.porExternalId : null };
     return { data: m.cardAberto };
   }
   return { data: null };
 }
 
-async function enviar(corpo: Record<string, unknown>): Promise<Response> {
+async function send(body: Record<string, unknown>): Promise<Response> {
   const req = new NextRequest(`http://localhost/api/v1/webhooks/in/${TOKEN}`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
   return (await POST(req, { params: Promise.resolve({ token: TOKEN }) })) as Response;
 }
 
-/** As leituras do card aberto do contato — a pergunta do #3101. */
-const leiturasDoCardAberto = () =>
+/** The reads of the contact's open card — the #3101 question. */
+const openCardReads = () =>
   h.banco.cadeias.filter(
     (c) =>
       c.tabela === "crm_leads" &&
@@ -143,7 +143,7 @@ const leiturasDoCardAberto = () =>
       valorDoFiltro(c, "eq", "status") === "open",
   );
 
-/** Os UPDATE que carimbam o id do envio no card (a coluna só existe neles). */
+/** The UPDATEs that stamp the submission id onto the card (the column only exists on them). */
 const carimbos = () =>
   h.banco.cadeias.filter((c) => {
     if (c.tabela !== "crm_leads" || operacao(c) !== "update") return false;
@@ -151,13 +151,13 @@ const carimbos = () =>
     return !!payload && "external_id" in payload;
   });
 
-function desfecho(): string | undefined {
-  const chamadas = h.registrar.mock.calls as unknown as Array<[unknown, { outcome?: string }]>;
-  return chamadas.at(-1)?.[1]?.outcome;
+function lastOutcome(): string | undefined {
+  const calls = h.registrar.mock.calls as unknown as Array<[unknown, { outcome?: string }]>;
+  return calls.at(-1)?.[1]?.outcome;
 }
 
-/** O envio de quem cria conta no sistema de fora: id inédito e evento novo. */
-const ENVIO_DO_TRIAL = {
+/** The submission of whoever creates an account in the outside system: new id and new event. */
+const TRIAL_SUBMISSION = {
   external_id: "conta-3357",
   nome: "Joana",
   telefone: "+5532984793302",
@@ -167,29 +167,29 @@ const ENVIO_DO_TRIAL = {
 beforeEach(() => {
   vi.clearAllMocks();
   h.criarLead.mockResolvedValue({ id: "lead-novo" });
-  h.atualizarLead.mockResolvedValue({ id: CARD_DA_CONVERSA });
-  h.moverLead.mockResolvedValue({ id: CARD_DA_CONVERSA });
+  h.atualizarLead.mockResolvedValue({ id: CONVERSATION_CARD });
+  h.moverLead.mockResolvedValue({ id: CONVERSATION_CARD });
   m = {
-    fonte: { ...FONTE },
+    fonte: { ...SOURCE },
     porExternalId: null,
-    cardAberto: { ...CARD_ABERTO },
-    contato: { ...CONTATO },
+    cardAberto: { ...OPEN_CARD },
+    contato: { ...CONTACT },
   };
   h.banco = bancoFalso(responder, () => ({}));
 });
 
-describe("primeiro envio com external_id inédito adota o card aberto (#3357)", () => {
+describe("first submission with a brand-new external_id adopts the open card (#3357)", () => {
   it("⭐ adota o card da conversa e carimba nele o external_id e a fonte — nenhum segundo card", async () => {
-    const res = await enviar(ENVIO_DO_TRIAL);
+    const res = await send(TRIAL_SUBMISSION);
 
     expect(
       h.criarLead,
       "com a opção ligada o contato ficou com DOIS cards abertos no mesmo funil — o defeito da issue",
     ).not.toHaveBeenCalled();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { lead_id: CARD_DA_CONVERSA } });
+    expect(await res.json()).toEqual({ data: { lead_id: CONVERSATION_CARD } });
 
-    // O id do envio passa a apontar para o card que a equipe já está tocando.
+    // The submission id now points to the card the team is already working on.
     const feitos = carimbos();
     expect(feitos).toHaveLength(1);
     expect(argumentos(feitos[0]!, "update")?.[0]).toEqual({
@@ -198,76 +198,76 @@ describe("primeiro envio com external_id inédito adota o card aberto (#3357)", 
     });
     expect(filtros(feitos[0]!)).toEqual([
       ["eq", "organization_id", ORG],
-      ["eq", "id", CARD_DA_CONVERSA],
+      ["eq", "id", CONVERSATION_CARD],
       ["is", "external_id", null],
     ]);
 
-    // O evento novo entra NELE — não num card novo.
-    expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CARD_DA_CONVERSA);
+    // The new event goes INTO IT — not into a new card.
+    expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CONVERSATION_CARD);
     expect(h.atualizarLead.mock.calls[0]?.[3]).toEqual({
       custom_fields: { evento: "trial_iniciado" },
     });
-    expect(desfecho()).toBe("atualizado");
+    expect(lastOutcome()).toBe("atualizado");
   });
 
-  it("⭐ o SEGUNDO envio do mesmo id acha o card ADOPTADO pelo carimbo e casa por id (#3366)", async () => {
+  it("⭐ the SECOND submission of the same id finds the card ADOPTED by the stamp and matches by id (#3366)", async () => {
     m.porExternalId = {
-      ...CARD_ABERTO,
+      ...OPEN_CARD,
       external_id: "conta-3357",
       webhook_source_id: "fonte-1",
     };
-    m.fonte = { ...FONTE, update_existing_lead_on_capture: true };
+    m.fonte = { ...SOURCE, update_existing_lead_on_capture: true };
 
-    const res = await enviar({ ...ENVIO_DO_TRIAL, evento: "trial_ativado", stage: "Teste iniciado" });
+    const res = await send({ ...TRIAL_SUBMISSION, evento: "trial_ativado", stage: "Teste iniciado" });
 
     expect(h.criarLead).not.toHaveBeenCalled();
     expect(carimbos()).toHaveLength(0);
     expect(
-      leiturasDoCardAberto(),
+      openCardReads(),
       "o envio de um id já existente foi procurar card aberto: o id é quem manda",
     ).toHaveLength(0);
 
-    const buscas = h.banco.cadeias.filter(
+    const lookups = h.banco.cadeias.filter(
       (c) =>
         c.tabela === "crm_leads" &&
         operacao(c) === "select" &&
         valorDoFiltro(c, "eq", "external_id") !== undefined,
     );
-    expect(buscas).toHaveLength(2);
-    expect(valorDoFiltro(buscas[0]!, "eq", "source")).toBe("webhook");
-    expect(valorDoFiltro(buscas[1]!, "eq", "webhook_source_id")).toBe("fonte-1");
+    expect(lookups).toHaveLength(2);
+    expect(valorDoFiltro(lookups[0]!, "eq", "source")).toBe("webhook");
+    expect(valorDoFiltro(lookups[1]!, "eq", "webhook_source_id")).toBe("fonte-1");
 
-    expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CARD_DA_CONVERSA);
+    expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CONVERSATION_CARD);
     expect(h.atualizarLead.mock.calls[0]?.[3]).toEqual({
       custom_fields: { evento: "trial_ativado" },
     });
-    // O `stage` reservado (#2316) é obedecido neste caminho — o segundo caso
-    // vermelho do review, que morria ignorado quando o card não era achado.
+    // The reserved `stage` (#2316) is obeyed on this path — the review's second
+    // red case, which died ignored when the card was not found.
     expect(h.moverLead.mock.calls[0]?.[3]).toEqual({ to_stage_id: "stage-2" });
-    expect(desfecho()).toBe("atualizado");
+    expect(lastOutcome()).toBe("atualizado");
     expect(res.status).toBe(200);
   });
 });
 
-describe("regressões do caminho com external_id (#3357)", () => {
-  it("⭐ id JÁ existente continua mandando: atualiza o card DO ID, e o card aberto do contato não é tocado", async () => {
-    m.fonte = { ...FONTE, update_existing_lead_on_capture: true };
-    // O card que ESTA rota criou: `source: "webhook"` com o id do envio — a
-    // leitura de sempre acha ele na primeira tentativa (#3366).
+describe("regressions of the external_id path (#3357)", () => {
+  it("⭐ an ALREADY existing id keeps ruling: it updates the card OF THE ID, and the contact's open card is not touched", async () => {
+    m.fonte = { ...SOURCE, update_existing_lead_on_capture: true };
+    // The card THIS route created: `source: "webhook"` with the submission id — the
+    // usual read finds it on the first try (#3366).
     m.porExternalId = {
-      ...CARD_ABERTO,
+      ...OPEN_CARD,
       id: "lead-do-id",
       source: "webhook",
       external_id: "conta-3357",
       webhook_source_id: "fonte-1",
     };
-    // O contato TEM outro card aberto no funil — e ele não pode virar o alvo.
-    m.cardAberto = { ...CARD_ABERTO, id: "lead-outro-card" };
+    // The contact HAS another open card in the pipeline — and it must not become the target.
+    m.cardAberto = { ...OPEN_CARD, id: "lead-outro-card" };
 
-    const res = await enviar(ENVIO_DO_TRIAL);
+    const res = await send(TRIAL_SUBMISSION);
 
     expect(h.criarLead).not.toHaveBeenCalled();
-    expect(leiturasDoCardAberto()).toHaveLength(0);
+    expect(openCardReads()).toHaveLength(0);
     expect(carimbos()).toHaveLength(0);
     expect(
       h.banco.cadeias.filter(
@@ -279,16 +279,16 @@ describe("regressões do caminho com external_id (#3357)", () => {
       "o card `source: \"webhook\"` foi achado na leitura de sempre: a do carimbo não roda",
     ).toHaveLength(1);
     expect(h.atualizarLead.mock.calls[0]?.[2]).toBe("lead-do-id");
-    expect(desfecho()).toBe("atualizado");
+    expect(lastOutcome()).toBe("atualizado");
     expect(res.status).toBe(200);
   });
 
-  it("⭐ opção DESLIGADA: o primeiro envio com id inédito cria o card como hoje", async () => {
-    m.fonte = { ...FONTE, reuse_open_lead_on_capture: false };
+  it("⭐ option OFF: the first submission with a brand-new id creates the card as it does today", async () => {
+    m.fonte = { ...SOURCE, reuse_open_lead_on_capture: false };
 
-    const res = await enviar(ENVIO_DO_TRIAL);
+    const res = await send(TRIAL_SUBMISSION);
 
-    expect(leiturasDoCardAberto()).toHaveLength(0);
+    expect(openCardReads()).toHaveLength(0);
     expect(carimbos()).toHaveLength(0);
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     const leadInput = h.criarLead.mock.calls[0]?.[2] as Record<string, unknown>;
@@ -296,20 +296,20 @@ describe("regressões do caminho com external_id (#3357)", () => {
     expect(leadInput.contact_id).toBe("contato-1");
     expect(leadInput.pipeline_id).toBe("pipe-1");
     expect(leadInput.stage_id).toBe("stage-1");
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
     expect(await res.json()).toEqual({ data: { lead_id: "lead-novo" } });
   });
 
-  it("⭐ segundo id DISTINTO do mesmo contato cria o card do segundo id — dois ids, dois cards (#3366)", async () => {
-    // O estado que o primeiro envio deixou: o card do contato está ABERTO e já
-    // responde pelo id A. O envio do id B chega em seguida.
+  it("⭐ a second DISTINCT id of the same contact creates the second id's card — two ids, two cards (#3366)", async () => {
+    // The state the first submission left: the contact's card is OPEN and already
+    // answers to id A. The submission of id B arrives right after.
     m.cardAberto = {
-      ...CARD_ABERTO,
+      ...OPEN_CARD,
       external_id: "conta-3357",
       webhook_source_id: "fonte-1",
     };
 
-    const res = await enviar({ ...ENVIO_DO_TRIAL, external_id: "conta-9999" });
+    const res = await send({ ...TRIAL_SUBMISSION, external_id: "conta-9999" });
 
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     expect((h.criarLead.mock.calls[0]?.[2] as Record<string, unknown>).external_id).toBe("conta-9999");
@@ -317,53 +317,53 @@ describe("regressões do caminho com external_id (#3357)", () => {
       carimbos(),
       "o carimbo tentou trocar a identidade do card que já respondia por outro id",
     ).toHaveLength(0);
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
     expect(res.status).toBe(200);
   });
 
-  it("card aberto carimbado por OUTRA fonte também não é adotado (#3366)", async () => {
+  it("an open card stamped by ANOTHER source is also not adopted (#3366)", async () => {
     m.cardAberto = {
-      ...CARD_ABERTO,
+      ...OPEN_CARD,
       external_id: "conta-de-outra-fonte",
       webhook_source_id: "fonte-outra",
     };
 
-    await enviar(ENVIO_DO_TRIAL);
+    await send(TRIAL_SUBMISSION);
 
-    // Escrever por cima do card de outra fonte seria a fonte A reescrever o
-    // card que a B identifica — a mesma pergunta do portão 2 do reenvio.
+    // Writing over another source's card would be source A rewriting the
+    // card that B identifies — the same question as gate 2 of the resend.
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     expect(carimbos()).toHaveLength(0);
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
   });
 
-  it("⭐ coluna AUSENTE (instalação sem a migration): também cria o card como hoje", async () => {
-    const semColuna = { ...FONTE } as Record<string, unknown>;
-    delete semColuna.reuse_open_lead_on_capture;
-    m.fonte = semColuna;
+  it("⭐ ABSENT column (installation without the migration): also creates the card as it does today", async () => {
+    const withoutColumn = { ...SOURCE } as Record<string, unknown>;
+    delete withoutColumn.reuse_open_lead_on_capture;
+    m.fonte = withoutColumn;
 
-    await enviar(ENVIO_DO_TRIAL);
+    await send(TRIAL_SUBMISSION);
 
-    expect(leiturasDoCardAberto()).toHaveLength(0);
+    expect(openCardReads()).toHaveLength(0);
     expect(carimbos()).toHaveLength(0);
     expect(h.criarLead).toHaveBeenCalledTimes(1);
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
   });
 
-  it("⭐ contato sem card aberto no funil da fonte: cria o card como hoje", async () => {
+  it("⭐ contact with no open card in the source pipeline: creates the card as it does today", async () => {
     m.cardAberto = null;
 
-    const res = await enviar(ENVIO_DO_TRIAL);
+    const res = await send(TRIAL_SUBMISSION);
 
-    expect(leiturasDoCardAberto()).toHaveLength(1);
+    expect(openCardReads()).toHaveLength(1);
     expect(carimbos()).toHaveLength(0);
     expect(h.criarLead).toHaveBeenCalledTimes(1);
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
     expect(res.status).toBe(200);
   });
 
-  it("o carimbo é compare-and-set: dois primeiros envios simultâneos não reescrevem o id do vencedor", async () => {
-    await enviar(ENVIO_DO_TRIAL);
+  it("the stamp is compare-and-set: two simultaneous first submissions do not rewrite the winner's id", async () => {
+    await send(TRIAL_SUBMISSION);
 
     const feitos = carimbos();
     expect(feitos).toHaveLength(1);
@@ -374,77 +374,77 @@ describe("regressões do caminho com external_id (#3357)", () => {
   });
 });
 
-describe("as bordas do portão 3 (#3366)", () => {
-  it("⭐ envio SEM external_id continua reusando o card aberto que já tem id — o portão é só do envio COM id (#3101)", async () => {
-    m.cardAberto = { ...CARD_ABERTO, external_id: "conta-3357", webhook_source_id: "fonte-1" };
-    const { external_id: _semId, ...semId } = ENVIO_DO_TRIAL;
+describe("the edges of gate 3 (#3366)", () => {
+  it("⭐ a submission WITHOUT external_id keeps reusing the open card that already has an id — the gate applies only to submissions WITH an id (#3101)", async () => {
+    m.cardAberto = { ...OPEN_CARD, external_id: "conta-3357", webhook_source_id: "fonte-1" };
+    const { external_id: _withoutId, ...withoutId } = TRIAL_SUBMISSION;
 
-    const res = await enviar(semId);
+    const res = await send(withoutId);
 
     expect(h.criarLead, "o envio sem id abriu um segundo card ao lado do card com id").not.toHaveBeenCalled();
     expect(carimbos()).toHaveLength(0);
-    expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CARD_DA_CONVERSA);
-    expect(desfecho()).toBe("atualizado");
+    expect(h.atualizarLead.mock.calls[0]?.[2]).toBe(CONVERSATION_CARD);
+    expect(lastOutcome()).toBe("atualizado");
     expect(res.status).toBe(200);
   });
 
-  it("envio SEM external_id não reusa o card de OUTRA fonte de webhook", async () => {
-    m.cardAberto = { ...CARD_ABERTO, webhook_source_id: "fonte-outra" };
-    const { external_id: _semId, ...semId } = ENVIO_DO_TRIAL;
+  it("a submission WITHOUT external_id does not reuse the card of ANOTHER webhook source", async () => {
+    m.cardAberto = { ...OPEN_CARD, webhook_source_id: "fonte-outra" };
+    const { external_id: _withoutId, ...withoutId } = TRIAL_SUBMISSION;
 
-    await enviar(semId);
+    await send(withoutId);
 
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     expect(h.atualizarLead).not.toHaveBeenCalled();
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
   });
 
-  it("envio COM id não adota card de OUTRA fonte nem quando o card ainda não tem id", async () => {
-    m.cardAberto = { ...CARD_ABERTO, webhook_source_id: "fonte-outra" };
+  it("a submission WITH an id does not adopt a card from ANOTHER source even when the card has no id yet", async () => {
+    m.cardAberto = { ...OPEN_CARD, webhook_source_id: "fonte-outra" };
 
-    await enviar(ENVIO_DO_TRIAL);
+    await send(TRIAL_SUBMISSION);
 
     expect(h.criarLead).toHaveBeenCalledTimes(1);
     expect(carimbos()).toHaveLength(0);
-    expect(desfecho()).toBe("criado");
+    expect(lastOutcome()).toBe("criado");
   });
 
-  it("⭐ card aberto que já tem ESTE id (o vencedor da corrida carimbou entre as duas leituras) é adotado, não duplicado", async () => {
-    // Dois primeiros envios simultâneos do mesmo id: o perdedor leu o id como
-    // inédito, e quando foi ler o card aberto o vencedor já o tinha carimbado.
-    m.cardAberto = { ...CARD_ABERTO, external_id: "conta-3357", webhook_source_id: "fonte-1" };
+  it("⭐ an open card that already has THIS id (the race winner stamped between the two reads) is adopted, not duplicated", async () => {
+    // Two simultaneous first submissions of the same id: the loser read the id as
+    // brand new, and when it went to read the open card the winner had already stamped it.
+    m.cardAberto = { ...OPEN_CARD, external_id: "conta-3357", webhook_source_id: "fonte-1" };
 
-    const res = await enviar(ENVIO_DO_TRIAL);
+    const res = await send(TRIAL_SUBMISSION);
 
     expect(h.criarLead, "a corrida de dois primeiros envios abriu um segundo card").not.toHaveBeenCalled();
-    expect(await res.json()).toEqual({ data: { lead_id: CARD_DA_CONVERSA } });
+    expect(await res.json()).toEqual({ data: { lead_id: CONVERSATION_CARD } });
   });
 
-  it("⭐ segundo envio do mesmo id com \"Atualizar o card existente\" DESLIGADA: sucesso e card intocado (o que o fragmento afirma)", async () => {
-    m.porExternalId = { ...CARD_ABERTO, external_id: "conta-3357", webhook_source_id: "fonte-1" };
-    // Só "Reaproveitar" ligada — `update_existing_lead_on_capture: false` é o default da FONTE.
+  it("⭐ second submission of the same id with \"Update the existing card\" OFF: success and an untouched card (what the fragment states)", async () => {
+    m.porExternalId = { ...OPEN_CARD, external_id: "conta-3357", webhook_source_id: "fonte-1" };
+    // Only "Reuse" on — `update_existing_lead_on_capture: false` is the SOURCE default.
 
-    const res = await enviar({ ...ENVIO_DO_TRIAL, evento: "trial_ativado" });
+    const res = await send({ ...TRIAL_SUBMISSION, evento: "trial_ativado" });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { lead_id: CARD_DA_CONVERSA } });
+    expect(await res.json()).toEqual({ data: { lead_id: CONVERSATION_CARD } });
     expect(h.criarLead).not.toHaveBeenCalled();
     expect(h.atualizarLead).not.toHaveBeenCalled();
     expect(h.moverLead).not.toHaveBeenCalled();
     expect(carimbos()).toHaveLength(0);
-    expect(leiturasDoCardAberto()).toHaveLength(0);
-    expect(desfecho()).toBe("duplicado");
+    expect(openCardReads()).toHaveLength(0);
+    expect(lastOutcome()).toBe("duplicado");
   });
 });
 
-describe("captação passa `manterForaDaLista` nas três escritas (#3508)", () => {
-  const ENVIO_COM_OPCAO = { nome: "Joana", telefone: "+553****3302", estado: "sao paulo" };
+describe("capture passes `manterForaDaLista` on all three writes (#3508)", () => {
+  const SUBMISSION_WITH_OPTION = { nome: "Joana", telefone: "+553****3302", estado: "sao paulo" };
 
-  it("criação: o valor do formulário chega ao handler, e a opção vai junto", async () => {
-    m.fonte = { ...FONTE, reuse_open_lead_on_capture: false };
+  it("creation: the form value reaches the handler, and the option goes along", async () => {
+    m.fonte = { ...SOURCE, reuse_open_lead_on_capture: false };
     m.cardAberto = null;
 
-    await enviar(ENVIO_COM_OPCAO);
+    await send(SUBMISSION_WITH_OPTION);
 
     const leadInput = h.criarLead.mock.calls[0]?.[2] as Record<string, unknown>;
     expect(leadInput.custom_fields).toMatchObject({ estado: "sao paulo" });
@@ -454,18 +454,18 @@ describe("captação passa `manterForaDaLista` nas três escritas (#3508)", () =
     ).toEqual({ exigirCamposDaEtapa: false, exigirPadraoDoCampo: false, manterForaDaLista: true });
   });
 
-  it("reenvio de um id já conhecido: a atualização também não recusa", async () => {
-    m.porExternalId = { ...CARD_ABERTO, external_id: "conta-3357", webhook_source_id: "fonte-1" };
-    m.fonte = { ...FONTE, update_existing_lead_on_capture: true };
+  it("resend of an already known id: the update does not refuse either", async () => {
+    m.porExternalId = { ...OPEN_CARD, external_id: "conta-3357", webhook_source_id: "fonte-1" };
+    m.fonte = { ...SOURCE, update_existing_lead_on_capture: true };
 
-    await enviar({ ...ENVIO_COM_OPCAO, external_id: "conta-3357" });
+    await send({ ...SUBMISSION_WITH_OPTION, external_id: "conta-3357" });
 
     expect(h.atualizarLead).toHaveBeenCalledTimes(1);
     expect(h.atualizarLead.mock.calls[0]?.[4]).toEqual({ manterForaDaLista: true });
   });
 
-  it("card aberto adotado: a atualização do card leva a mesma opção", async () => {
-    await enviar({ ...ENVIO_DO_TRIAL, external_id: "conta-3508", estado: "sao paulo" });
+  it("adopted open card: the card update carries the same option", async () => {
+    await send({ ...TRIAL_SUBMISSION, external_id: "conta-3508", estado: "sao paulo" });
 
     expect(h.atualizarLead).toHaveBeenCalledTimes(1);
     expect(h.atualizarLead.mock.calls[0]?.[4]).toEqual({ manterForaDaLista: true });

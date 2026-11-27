@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/pipelines/[id]/stages", () => {
-  it("sem auth → repassa a resposta do requireRole, sem escrever", async () => {
+  it("without auth → forwards the requireRole response without writing", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -38,7 +38,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("exige manager", async () => {
+  it("requires manager", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { POST } = await import("./route");
@@ -46,7 +46,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("funil de outra organização → 404 e NENHUMA escrita", async () => {
+  it("pipeline from another organization → 404 and NO writes", async () => {
     authOk();
     const db = makeDb({
       pipelineOrg: OUTRA_ORG,
@@ -60,11 +60,11 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("nome já usado no funil → 422 com a mensagem da regra, e nenhuma escrita", async () => {
+  it("name already used in the pipeline → 422 with the rule's message and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { POST } = await import("./route");
-    // "proposta" difere de «Proposta» só por caixa — o usuário lê como a mesma coluna.
+    // "proposta" differs from «Proposta» only in case; users read them as the same column.
     const res = await POST(reqPost({ name: "proposal" }), ctx);
 
     expect(res.status).toBe(422);
@@ -76,7 +76,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("nome em branco → 422, e nenhuma escrita", async () => {
+  it("blank name → 422 and no writes", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { POST } = await import("./route");
@@ -86,7 +86,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it("cria no fim do funil, com slug e tenant do JWT", async () => {
+  it("creates a stage at the end of the pipeline, with a slug and the tenant from the JWT", async () => {
     authOk();
     const db = makeDb({ stages: funil() });
     const { POST } = await import("./route");
@@ -101,8 +101,8 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
         pipeline_id: PIPE,
         name: "Pós-venda",
         slug: "pos-venda",
-        // A última posição do funil é 4000 (a fixture chega embaralhada): a etapa
-        // nova entra DEPOIS dela, não no meio.
+        // The pipeline's last position is 4000 (the fixture is out of order):
+        // the new stage goes AFTER it, not in the middle.
         position: 5000,
       }),
     );
@@ -117,9 +117,9 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     ]);
   });
 
-  it("slug ocupado por etapa ARQUIVADA ganha sufixo", async () => {
+  it("adds a suffix when an ARCHIVED stage already uses the slug", async () => {
     authOk();
-    // `uniq_crm_stages_pipeline_slug` NÃO é parcial: arquivada continua ocupando.
+    // `uniq_crm_stages_pipeline_slug` is NOT partial: archived stages still hold their slugs.
     const db = makeDb({
       stages: [
         ...funil(),
@@ -133,7 +133,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(db.escritas[0]?.patch).toMatchObject({ slug: "follow-up-2" });
   });
 
-  it("caminho feliz audita pipeline.stage_created", async () => {
+  it("successful creation audits pipeline.stage_created", async () => {
     authOk();
     makeDb({ stages: funil() });
     const { POST } = await import("./route");
@@ -148,7 +148,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     );
   });
 
-  it("23505 do índice único → 409 em português, sem texto do Postgres", async () => {
+  it("unique index 23505 → 409 in Portuguese without PostgreSQL text", async () => {
     authOk();
     makeDb({
       stages: funil(),
@@ -168,7 +168,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
     expect(body.error.message).not.toContain("constraint");
   });
 
-  it("erro inesperado do banco → 500, sem inventar sucesso", async () => {
+  it("unexpected database error → 500 without claiming success", async () => {
     authOk();
     makeDb({
       stages: funil(),
@@ -182,7 +182,7 @@ describe("POST /api/v1/pipelines/[id]/stages", () => {
 });
 
 describe("GET /api/v1/pipelines/[id]/stages", () => {
-  it("traz a chance de fechamento e o aviso de equipe gravados na etapa", async () => {
+  it("returns the stage's saved close probability and team notice setting", async () => {
     authOk();
     const stages = funil().map((e) =>
       e.id === "e2"
@@ -200,18 +200,18 @@ describe("GET /api/v1/pipelines/[id]/stages", () => {
     const body = (await res.json()) as {
       data: Array<{ id: string; win_probability: number | null; avisar_na_central: boolean }>;
     };
-    const porId = Object.fromEntries(body.data.map((e) => [e.id, e]));
-    // A etapa calibrada devolve o valor gravado — se o select omitir a coluna,
-    // o campo vem undefined e o `toEqual` falha.
-    expect(porId["e2"]?.win_probability).toEqual(40);
-    expect(porId["e2"]?.avisar_na_central).toEqual(true);
-    // Ganho vale 100 NA REGRA (não gravado aqui); o valor calibrado viaja igual.
-    expect(porId["e3"]?.win_probability).toEqual(100);
-    // Etapa sem calibração devolve null, não undefined — o select trouxe a coluna.
-    expect(porId["e1"]?.win_probability).toEqual(null);
+    const byId = Object.fromEntries(body.data.map((e) => [e.id, e]));
+    // A calibrated stage returns its saved value. If the select omits the column,
+    // the field is undefined and `toEqual` fails.
+    expect(byId["e2"]?.win_probability).toEqual(40);
+    expect(byId["e2"]?.avisar_na_central).toEqual(true);
+    // Won counts as 100 IN THE RULE (not stored here); the calibrated value is returned unchanged.
+    expect(byId["e3"]?.win_probability).toEqual(100);
+    // An uncalibrated stage returns null, not undefined, because the select includes the column.
+    expect(byId["e1"]?.win_probability).toEqual(null);
   });
 
-  it("respeita o tenant do JWT (etapa de outra org não aparece)", async () => {
+  it("honors the tenant from the JWT (stages from other organizations are omitted)", async () => {
     authOk();
     const stages = funil().map((e) => ({
       ...e,
@@ -230,7 +230,7 @@ describe("GET /api/v1/pipelines/[id]/stages", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authorization is covered by its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

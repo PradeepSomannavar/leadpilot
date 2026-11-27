@@ -6,24 +6,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/types";
 import { ImportFlowDialog } from "./ImportFlowDialog";
 
-const importar = vi.fn();
+const importFlow = vi.fn();
 vi.mock("@/hooks/followup/useFollowupFlows", () => ({
-  useImportFollowupFlow: () => ({ mutate: importar, isPending: false }),
+  useImportFollowupFlow: () => ({ mutate: importFlow, isPending: false }),
 }));
 
-interface Opcoes {
+interface ResponseOptions {
   onSuccess?: (data: unknown) => void;
-  onError?: (erro: unknown) => void;
+  onError?: (error: unknown) => void;
 }
 
-function respondeCom(resposta: (opts: Opcoes) => void): void {
-  importar.mockImplementation((...args: unknown[]) => {
-    const opts = args[1] as Opcoes | undefined;
-    if (opts) resposta(opts);
+function respondsWith(response: (opts: ResponseOptions) => void): void {
+  importFlow.mockImplementation((...args: unknown[]) => {
+    const opts = args[1] as ResponseOptions | undefined;
+    if (opts) response(opts);
   });
 }
 
-function montar() {
+function renderForm() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -32,27 +32,27 @@ function montar() {
   );
 }
 
-async function colaEImporta(texto: string) {
+async function pasteAndImport(text: string) {
   const user = userEvent.setup({ delay: null });
-  montar();
-  // `fireEvent.change` e não `user.type`: o userEvent interpreta `{` como tecla especial.
+  renderForm();
+  // Use `fireEvent.change`, not `user.type`: userEvent interprets `{` as a special key.
   fireEvent.change(screen.getByLabelText("Or paste the file contents"), {
-    target: { value: texto },
+    target: { value: text },
   });
   await user.click(screen.getByRole("button", { name: "Import" }));
 }
 
 describe("ImportFlowDialog", () => {
-  beforeEach(() => importar.mockReset());
+  beforeEach(() => importFlow.mockReset());
 
-  it("JSON quebrado é recusado na própria tela, sem chamar o servidor", async () => {
-    await colaEImporta("{ isto não é json");
+  it("rejects malformed JSON in the UI without calling the server", async () => {
+    await pasteAndImport("{ isto não é json");
     expect(await screen.findByRole("alert")).toHaveTextContent("The content is not valid JSON.");
-    expect(importar).not.toHaveBeenCalled();
+    expect(importFlow).not.toHaveBeenCalled();
   });
 
-  it("arquivo recusado lista cada problema com o caminho até o campo", async () => {
-    respondeCom((opts) =>
+  it("lists each file issue with its path to the field", async () => {
+    respondsWith((opts) =>
       opts.onError?.(
         new ApiError(
           422,
@@ -63,14 +63,14 @@ describe("ImportFlowDialog", () => {
         ),
       ),
     );
-    await colaEImporta('{"flow":{}}');
-    const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent("The file is not a valid flow.");
-    expect(alerta).toHaveTextContent("flow.graph.nodes.1.config.duration_ms: muito pequeno");
+    await pasteAndImport('{"flow":{}}');
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The file is not a valid flow.");
+    expect(alert).toHaveTextContent("flow.graph.nodes.1.config.duration_ms: muito pequeno");
   });
 
-  it("depois de importar, separa o que bloqueia do que foi ajustado e leva ao fluxo", async () => {
-    respondeCom((opts) =>
+  it("after import, separates blockers from adjustments and links to the flow", async () => {
+    respondsWith((opts) =>
       opts.onSuccess?.({
         flow: { id: "f1", name: "Retomada (importado)" },
         pendencias: [
@@ -84,7 +84,7 @@ describe("ImportFlowDialog", () => {
         ],
       }),
     );
-    await colaEImporta('{"flow":{}}');
+    await pasteAndImport('{"flow":{}}');
     expect(await screen.findByText("Retomada (importado)")).toBeInTheDocument();
     expect(screen.getByText("Fix before publishing:")).toBeInTheDocument();
     expect(screen.getByText(/«Mover»: a etapa não existe nesta conta/)).toHaveTextContent(
@@ -98,14 +98,14 @@ describe("ImportFlowDialog", () => {
     );
   });
 
-  it("nome digitado vai junto; em branco, não manda o campo", async () => {
+  it("includes the entered name and omits the field when blank", async () => {
     const user = userEvent.setup({ delay: null });
-    montar();
+    renderForm();
     fireEvent.change(screen.getByLabelText("Or paste the file contents"), {
       target: { value: '{"a":1}' },
     });
     await user.type(screen.getByLabelText("Name (optional)"), "Clínica B");
     await user.click(screen.getByRole("button", { name: "Import" }));
-    expect(importar.mock.calls[0]![0]).toEqual({ file: { a: 1 }, name: "Clínica B" });
+    expect(importFlow.mock.calls[0]![0]).toEqual({ file: { a: 1 }, name: "Clínica B" });
   });
 });

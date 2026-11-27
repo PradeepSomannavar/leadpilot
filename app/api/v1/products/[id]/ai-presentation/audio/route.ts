@@ -95,13 +95,13 @@ export async function POST(
     return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
-  const corpo = await lerCorpoComTeto(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  const body = await lerCorpoComTeto(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("The audio must be up to 16 MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
   const file = form?.get("file");
   const mutation = catalogProductPresentationAudioMutationSchema.safeParse({
     expected_updated_at: expectedFromForm(form?.get("expected_updated_at") ?? null),
@@ -134,7 +134,7 @@ export async function POST(
     : await transcodificarNotaDeVoz({
         buffer: raw,
         mime: file.type || "application/octet-stream",
-        // Sem a marca, o m4a do iPhone (AAC) volta intacto e cai no 415 abaixo.
+        // Without this flag, iPhone M4A (AAC) comes back unchanged and gets the 415 below.
         notaDeVoz: true,
       });
   if (!isOggOpus(normalized.buffer)) {
@@ -143,8 +143,8 @@ export async function POST(
       details: { content_type_declarado: file.type || null },
     });
   }
-  // A conversão pode crescer o arquivo (m4a longo vira Opus maior): o teto que
-  // o bucket e a CHECK impõem vale para o que vai ser guardado, não para a entrada.
+  // Conversion can increase file size (a long M4A can become a larger Opus file).
+  // The bucket and CHECK limit applies to the stored file, not the input.
   if (normalized.buffer.length > TAMANHO_MAXIMO_DO_AUDIO) {
     return fail("payload_too_large", t("The audio must be up to 16 MB."), 413, { requestId });
   }

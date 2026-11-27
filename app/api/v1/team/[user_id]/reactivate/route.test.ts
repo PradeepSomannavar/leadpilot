@@ -17,21 +17,21 @@ vi.mock("@/lib/audit", async (orig) => ({
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ADMIN = "22222222-2222-4222-8222-222222222222";
-const ALVO = "33333333-3333-4333-8333-333333333333";
+const TARGET = "33333333-3333-4333-8333-333333333333";
 
-/** O `update` observado, para as asserções. */
-let ultimoUpdate: Record<string, unknown> | null = null;
+/** The observed `update`, for the assertions. */
+let lastUpdate: Record<string, unknown> | null = null;
 
-function bancoCom(linha: unknown, erroUpdate: { message: string; code?: string } | null = null) {
-  ultimoUpdate = null;
-  const update = vi.fn((valores: Record<string, unknown>) => {
-    ultimoUpdate = valores;
-    return { eq: vi.fn(async () => ({ error: erroUpdate })) };
+function dbWith(row: unknown, updateError: { message: string; code?: string } | null = null) {
+  lastUpdate = null;
+  const update = vi.fn((values: Record<string, unknown>) => {
+    lastUpdate = values;
+    return { eq: vi.fn(async () => ({ error: updateError })) };
   });
   vi.mocked(createClient).mockResolvedValue({
     from: () => ({
       select: () => ({
-        eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: linha, error: null }) }) }),
+        eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }),
       }),
       update,
     }),
@@ -39,10 +39,10 @@ function bancoCom(linha: unknown, erroUpdate: { message: string; code?: string }
   return { update };
 }
 
-function pedido() {
+function request() {
   return new NextRequest("http://localhost/api/v1/team/x/reactivate", { method: "POST" });
 }
-const ctx = { params: Promise.resolve({ user_id: ALVO }) };
+const ctx = { params: Promise.resolve({ user_id: TARGET }) };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -54,96 +54,96 @@ beforeEach(() => {
 });
 
 describe("reativar membro", () => {
-  it("⭐ limpa a revogação e devolve o papel que a pessoa tinha", async () => {
-    bancoCom({ id: "m1", user_id: ALVO, role: "agent", revoked_at: "2026-09-10T22:45:53Z" });
+  it("⭐ clears the revocation and gives back the role the person had", async () => {
+    dbWith({ id: "m1", user_id: TARGET, role: "agent", revoked_at: "2026-09-10T22:45:53Z" });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body.data.user_id).toBe(ALVO);
-    expect(ultimoUpdate).toMatchObject({ revoked_at: null });
+    expect(body.data.user_id).toBe(TARGET);
+    expect(lastUpdate).toMatchObject({ revoked_at: null });
   });
 
-  it("NÃO mexe no papel — reativar não é promover", async () => {
-    // Juntar as duas coisas faria uma reativação distraída virar promoção
-    // silenciosa. Trocar papel tem rota própria.
-    bancoCom({ id: "m1", user_id: ALVO, role: "agent", revoked_at: "2026-09-10T22:45:53Z" });
+  it("does NOT touch the role — reactivating is not promoting", async () => {
+    // Joining the two things would turn a careless reactivation into a silent
+    // promotion. Changing the role has a route of its own.
+    dbWith({ id: "m1", user_id: TARGET, role: "agent", revoked_at: "2026-09-10T22:45:53Z" });
     const { POST } = await import("./route");
-    await POST(pedido(), ctx);
+    await POST(request(), ctx);
 
-    expect(ultimoUpdate).not.toHaveProperty("role");
+    expect(lastUpdate).not.toHaveProperty("role");
   });
 
-  it("registra quem devolveu o acesso — a coluna não guarda histórico", async () => {
-    bancoCom({ id: "m1", user_id: ALVO, role: "manager", revoked_at: "2026-09-10T22:45:53Z" });
+  it("records who gave the access back — the column keeps no history", async () => {
+    dbWith({ id: "m1", user_id: TARGET, role: "manager", revoked_at: "2026-09-10T22:45:53Z" });
     const { POST } = await import("./route");
-    await POST(pedido(), ctx);
+    await POST(request(), ctx);
 
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "member.reactivated",
         actorUserId: ADMIN,
         organizationId: ORG,
-        metadata: expect.objectContaining({ target_user_id: ALVO, restored_role: "manager" }),
+        metadata: expect.objectContaining({ target_user_id: TARGET, restored_role: "manager" }),
       }),
     );
   });
 
-  it("é idempotente: quem já está ativo não vira erro na cara de quem clica", async () => {
-    bancoCom({ id: "m1", user_id: ALVO, role: "agent", revoked_at: null });
+  it("is idempotent: whoever is already active does not become an error in the clicker's face", async () => {
+    dbWith({ id: "m1", user_id: TARGET, role: "agent", revoked_at: null });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data.already_active).toBe(true);
-    expect(ultimoUpdate).toBeNull();
+    expect(lastUpdate).toBeNull();
   });
 
-  it("membro de outra organização não é encontrado", async () => {
-    bancoCom(null);
+  it("a member from another organization is not found", async () => {
+    dbWith(null);
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     expect(res.status).toBe(404);
   });
 
-  it("CONTROLE — só admin passa", async () => {
-    // Sem este caso, uma rota sem gate passaria verde: qualquer membro
-    // devolveria o acesso de quem o admin acabou de tirar.
+  it("CONTROL — only admin gets through", async () => {
+    // Without this case, a route with no gate would go green: any member
+    // would give back the access the admin just removed.
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 403 }),
     } as never);
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     expect(res.status).toBe(403);
   });
 
-  it("falha do banco não vira sucesso silencioso", async () => {
-    bancoCom({ id: "m1", user_id: ALVO, role: "agent", revoked_at: "2026-09-10T22:45:53Z" }, {
+  it("a database failure does not become silent success", async () => {
+    dbWith({ id: "m1", user_id: TARGET, role: "agent", revoked_at: "2026-09-10T22:45:53Z" }, {
       message: "deadlock",
     });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     expect(res.status).toBe(500);
   });
 
-  it("⭐ plano sem vaga: 409 plan_limit_reached com o número, e nada é auditado", async () => {
-    // Spec da cobrança §5: o gatilho de assentos recusa com PT402. Antes era 500
-    // "internal_error" — o admin clicava de novo e de novo.
-    bancoCom(
-      { id: "m1", user_id: ALVO, role: "agent", revoked_at: "2026-09-10T22:45:53Z" },
+  it("⭐ plan with no seat left: 409 plan_limit_reached with the number, and nothing is audited", async () => {
+    // Billing spec §5: the seat trigger refuses with PT402. It used to be a 500
+    // "internal_error" — the admin clicked again and again.
+    dbWith(
+      { id: "m1", user_id: TARGET, role: "agent", revoked_at: "2026-09-10T22:45:53Z" },
       { code: "PT402", message: "limite_do_plano:assentos:3" },
     );
     const { POST } = await import("./route");
 
-    const res = await POST(pedido(), ctx);
+    const res = await POST(request(), ctx);
     const body = await res.json();
 
     expect(res.status).toBe(409);

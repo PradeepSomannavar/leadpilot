@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/voice/sessions/status — estado do pareamento de chamada de voz
- * da organização ativa.
+ * GET /api/v1/voice/sessions/status — voice call pairing state of the
+ * active organization.
  */
 import { randomUUID } from "node:crypto";
 
@@ -16,9 +16,9 @@ export async function GET(): Promise<Response> {
 
   const user = await loadAuthUser();
   if (!user) return comIdDaRequisicao(new Response(null, { status: 401 }), requestId);
-  const ativa = await orgAtivaDaApi(user, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const active = await orgAtivaDaApi(user, requestId);
+  if (!active.ok) return active.response;
+  const activeOrg = active.org;
   if (!activeOrg) return comIdDaRequisicao(new Response(null, { status: 403 }), requestId);
 
   const supabase = await createClient();

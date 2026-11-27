@@ -43,8 +43,8 @@ export default async function RoutersPage() {
     member_count: counts.get(r.id) ?? 0,
   }));
 
-  // #4340 — a lista conta o número, não só a linha de `ai_routers`:
-  const estado = lerEstadoDosRoteadores(routers, channelSessions);
+  // #4340 — the list reflects the number, not just the `ai_routers` row:
+  const state = lerEstadoDosRoteadores(routers, channelSessions);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -58,9 +58,9 @@ export default async function RoutersPage() {
         </p>
       </header>
       <RoutersClient
-        initialState={{ routers: estado.itens }}
+        initialState={{ routers: state.itens }}
         channelSessions={channelSessions}
-        numerosSemRoteador={estado.numerosSemRoteador}
+        numerosSemRoteador={state.numerosSemRoteador}
       />
     </div>
   );

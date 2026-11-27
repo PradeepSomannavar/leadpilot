@@ -34,21 +34,21 @@ function RenameForm({
 }) {
   const t = useT();
   const [name, setName] = useState(flowName);
-  const [erro, setErro] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const rename = useRenameFollowupFlow();
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErro(null);
+    setError(null);
     rename.mutate(
       { id: flowId, name: name.trim() },
       {
         onSuccess: () => {
-          setErro(null);
+          setError(null);
           onClose();
         },
         onError: (err: unknown) => {
-          setErro(
+          setError(
             err instanceof Error && err.message
               ? t(err.message)
               : t("Couldn't rename the flow. Try again."),
@@ -71,9 +71,9 @@ function RenameForm({
           autoFocus
         />
       </div>
-      {erro && (
+      {error && (
         <p role="alert" data-testid="rename-flow-error" className="text-sm text-error-fg">
-          {erro}
+          {error}
         </p>
       )}
       <DialogFooter>

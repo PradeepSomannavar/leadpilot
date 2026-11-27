@@ -285,8 +285,8 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
   if (!existing) return fail("not_found", t("Source not found."), 404, { requestId });
 
-  const { error: delErr } = await supabase.from("webhook_sources").delete().eq("id", id);
-  if (delErr) return fail("internal_error", delErr.message, 500, { requestId });
+  const { error: deleteError } = await supabase.from("webhook_sources").delete().eq("id", id);
+  if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });
 
   void audit({
     action: "webhook.source_deleted",

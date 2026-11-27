@@ -85,7 +85,7 @@ export function PublishBar({
   const rollback = useRollbackFollowupFlow(flowId);
   const handoffPolicy = useUpdateHandoffPolicy(flowId);
   const sendWhenAssigned = useUpdateSendWhenAssigned(flowId);
-  const deRoteiro = flow.surface === "atendimento";
+  const fromServiceFlow = flow.surface === "atendimento";
 
   const onSave = () => {
     save.mutate(graph, { onSuccess: () => onSaved(graph) });
@@ -131,7 +131,7 @@ export function PublishBar({
 
   const busy =
     save.isPending || publish.isPending || disable.isPending || rollback.isPending;
-  const busyDaOpcao = busy || sendWhenAssigned.isPending;
+  const optionBusy = busy || sendWhenAssigned.isPending;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
@@ -156,9 +156,9 @@ export function PublishBar({
             Início do grafo) e encerra quando um humano assume (0397): o gatilho
             de relógio e a política de handoff do follow-up não valem para ele —
             na prova do #1130 esta barra aparecia igual e confundia. */}
-        {!deRoteiro && <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />}
+        {!fromServiceFlow && <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />}
 
-        {!deRoteiro && (
+        {!fromServiceFlow && (
           <Select value={flow.handoff_policy} onValueChange={(v) => handoffPolicy.mutate(v as FollowupFlowDetailRow["handoff_policy"])}>
             <SelectTrigger className="w-56" aria-label={t("Handoff policy")}>
               <SelectValue />
@@ -176,7 +176,7 @@ export function PublishBar({
         {/* #3974 — a opção do FLUXO, ao lado da política de handoff: o que muda
             é o follow-up PROGRAMADO poder sair com uma pessoa dona da conversa.
             A política de handoff continua valendo para a IA responder. */}
-        {!deRoteiro && (
+        {!fromServiceFlow && (
           <label
             className="flex items-center gap-2 text-xs text-text"
             title={t(
@@ -186,7 +186,7 @@ export function PublishBar({
             <Switch
               checked={flow.send_when_assigned === true}
               onCheckedChange={(v) => sendWhenAssigned.mutate(v)}
-              disabled={busyDaOpcao}
+              disabled={optionBusy}
               aria-label={t("Send even when the conversation is assigned to a person")}
               data-testid="send-when-assigned"
             />
@@ -277,7 +277,7 @@ export function PublishBar({
             flowId={flowId}
             flowName={flow.name}
             redirectToList
-            listHref={deRoteiro ? "/app/ai/atendimento" : "/app/ai/followups"}
+            listHref={fromServiceFlow ? "/app/ai/atendimento" : "/app/ai/followups"}
           />
         )}
       </div>

@@ -4,80 +4,80 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { patch, sucesso, erro } = vi.hoisted(() => ({
+const { patch, sucesso: success, erro: error } = vi.hoisted(() => ({
   patch: vi.fn(),
   sucesso: vi.fn(),
   erro: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", () => ({ apiClient: { patch } }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
-vi.mock("sonner", () => ({ toast: { success: sucesso, error: erro } }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
+vi.mock("sonner", () => ({ toast: { success: success, error: error } }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
 import { FraseDoAviso } from "@/app/app/ai/agents/[id]/_components/FraseDoAviso";
 import { TETO_DA_FRASE_DO_AVISO } from "@/lib/escalacao/frase-do-aviso-configurada";
 
-const AGENTE = "agente-1";
+const AGENT = "agente-1";
 
-function campo(): HTMLElement {
+function field(): HTMLElement {
   return screen.getByLabelText("Handoff notice sentence");
 }
 
 beforeEach(() => {
   patch.mockReset().mockResolvedValue({});
-  sucesso.mockReset();
-  erro.mockReset();
+  success.mockReset();
+  error.mockReset();
 });
 afterEach(cleanup);
 
-describe("cartão da frase do aviso de passagem", () => {
-  it("mostra a frase já gravada", () => {
-    render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time, pode ficar tranquilo!" />);
-    expect((campo() as HTMLInputElement).value).toBe("Já chamei o time, pode ficar tranquilo!");
+describe("handoff notice phrase card", () => {
+  it("shows the saved phrase", () => {
+    render(<FraseDoAviso agentId={AGENT} inicial="Já chamei o time, pode ficar tranquilo!" />);
+    expect((field() as HTMLInputElement).value).toBe("Já chamei o time, pode ficar tranquilo!");
   });
 
-  it("salvar grava `ai_agents.config.aviso_de_handoff", async () => {
-    render(<FraseDoAviso agentId={AGENTE} />);
-    fireEvent.change(campo(), { target: { value: "  Já chamei o time.  " } });
+  it("saving writes `ai_agents.config.aviso_de_handoff", async () => {
+    render(<FraseDoAviso agentId={AGENT} />);
+    fireEvent.change(field(), { target: { value: "  Já chamei o time.  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-    expect(patch).toHaveBeenCalledWith(`/api/v1/ai/agents/${AGENTE}`, {
+    expect(patch).toHaveBeenCalledWith(`/api/v1/ai/agents/${AGENT}`, {
       config: { aviso_de_handoff: "Já chamei o time." },
     });
-    expect(sucesso).toHaveBeenCalled();
+    expect(success).toHaveBeenCalled();
   });
 
-  it("esvaziar grava `null` — é assim que se volta ao padrão", async () => {
-    render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time." />);
-    fireEvent.change(campo(), { target: { value: "   " } });
+  it("clearing writes `null` — this restores the default", async () => {
+    render(<FraseDoAviso agentId={AGENT} inicial="Já chamei o time." />);
+    fireEvent.change(field(), { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-    expect(patch).toHaveBeenCalledWith(`/api/v1/ai/agents/${AGENTE}`, {
+    expect(patch).toHaveBeenCalledWith(`/api/v1/ai/agents/${AGENT}`, {
       config: { aviso_de_handoff: null },
     });
   });
 
-  it("frase acima do teto não é enviada", async () => {
-    render(<FraseDoAviso agentId={AGENTE} />);
-    fireEvent.change(campo(), { target: { value: "x".repeat(TETO_DA_FRASE_DO_AVISO + 1) } });
+  it("does not submit a phrase above the limit", async () => {
+    render(<FraseDoAviso agentId={AGENT} />);
+    fireEvent.change(field(), { target: { value: "x".repeat(TETO_DA_FRASE_DO_AVISO + 1) } });
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
-    expect(erro).toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
   });
 
-  it("não salva quando nada mudou", () => {
-    render(<FraseDoAviso agentId={AGENTE} inicial="Já chamei o time." disabled={false} />);
+  it("does not save when nothing changed", () => {
+    render(<FraseDoAviso agentId={AGENT} inicial="Já chamei o time." disabled={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Save sentence" }));
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it("o editor do agente MONTA o cartão", () => {
-    const fonte = readFileSync(
+  it("the agent editor RENDERS the card", () => {
+    const source = readFileSync(
       join(process.cwd(), "app/app/ai/agents/[id]/_components/AgentForm.tsx"),
       "utf8",
     );
-    expect(fonte).toContain("<FraseDoAviso");
-    expect(fonte).toContain("aviso_de_handoff");
+    expect(source).toContain("<FraseDoAviso");
+    expect(source).toContain("aviso_de_handoff");
   });
 });

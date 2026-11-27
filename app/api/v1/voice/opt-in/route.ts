@@ -1,4 +1,4 @@
-/** GET/PUT /api/v1/voice/opt-in — a chamada de voz desta organização está ligada? */
+/** GET/PUT /api/v1/voice/opt-in — is this organization's voice calling on? */
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -28,28 +28,28 @@ export async function GET(): Promise<Response> {
 
   const db = await createClient();
 
-  // Falha FECHADA na informação de estado: dizer "ligada" porque a leitura
-  // estourou faria a tela oferecer parear um número cujo consentimento ninguém …
-  let escolha, riscoAceitoEm;
+  // Fails CLOSED on the state information: saying "on" because the read
+  // blew up would make the UI offer pairing a number whose consent nobody …
+  let escolha, riskAcceptedAt;
   try {
-    ({ escolha, riscoAceitoEm } = await lerEscolhaDaOrg(db, org.orgId));
+    ({ escolha, riscoAceitoEm: riskAcceptedAt } = await lerEscolhaDaOrg(db, org.orgId));
   } catch (err) {
     return fail("read_failed", err instanceof Error ? err.message : String(err), 500, {
       requestId,
     });
   }
 
-  const estado = estadoDaVoz(escolha, instalacaoOfereceVoz(env.WACALLS_API_BASE_URL));
+  const state = estadoDaVoz(escolha, instalacaoOfereceVoz(env.WACALLS_API_BASE_URL));
 
   return ok(
-    { ...estado, riscoAceitoEm, podeEditar: roleAtLeast(org.role, "admin") },
+    { ...state, riscoAceitoEm: riskAcceptedAt, podeEditar: roleAtLeast(org.role, "admin") },
     { requestId },
   );
 }
 
-const corpoDoPut = z.object({
+const putBodySchema = z.object({
   enabled: z.boolean(),
-  /** Ligar exige aceitar o risco EXPLICITAMENTE, no mesmo corpo. */
+  /** Turning it on requires accepting the risk EXPLICITLY, in the same body. */
   riscoAceito: z.boolean().optional(),
 });
 
@@ -61,19 +61,19 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "org_voice_calls" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
+  const parsed = putBodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("invalid_body", t("invalid body"), 422, {
       requestId,
       details: parsed.error.issues,
     });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
-  if (corpo.enabled && !corpo.riscoAceito) {
+  if (body.enabled && !body.riscoAceito) {
     return fail(
       "voice_risco_nao_aceito",
       t(
@@ -84,9 +84,9 @@ export async function PUT(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Ligar num ambiente sem o serviço grava uma escolha que não vira capacidade
-  // nenhuma, e a tela mostraria "ligada" com o botão de parear devolvendo 503. …
-  if (corpo.enabled && !instalacaoOfereceVoz(env.WACALLS_API_BASE_URL)) {
+  // Turning it on in an environment without the service saves a choice that becomes no
+  // capability at all, and the UI would show "on" with the pair button returning 503. …
+  if (body.enabled && !instalacaoOfereceVoz(env.WACALLS_API_BASE_URL)) {
     return fail(
       "voice_indisponivel_na_instalacao",
       t(
@@ -99,21 +99,21 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const db = await createClient();
 
-  // ═══ DESLIGAR DESCONECTA DE VERDADE ═══
-  let aparelhoDesconectado = false;
-  if (!corpo.enabled) {
+  // ═══ TURNING IT OFF REALLY DISCONNECTS ═══
+  let deviceDisconnected = false;
+  if (!body.enabled) {
     const wacalls = getWacallsClient();
     if (wacalls) {
       try {
-        const resultado = await despareaVoz(db, wacalls, org.orgId);
-        aparelhoDesconectado = resultado.desapareado;
-        if (resultado.desapareado) {
+        const result = await despareaVoz(db, wacalls, org.orgId);
+        deviceDisconnected = result.desapareado;
+        if (result.desapareado) {
           void audit({
             action: "voice.session_unpaired",
             actorUserId: user.id,
             organizationId: org.orgId,
             resourceType: "channel_session",
-            resourceId: resultado.channelSessionId,
+            resourceId: result.channelSessionId,
             requestId,
             metadata: { origem: "desligou_a_feature" },
           });
@@ -127,23 +127,23 @@ export async function PUT(req: NextRequest): Promise<Response> {
         return fail("wacalls_error", wacallsFriendlyError(err), 502, { requestId });
       }
     }
-    // `wacalls === null` (instalação sem o serviço) NÃO bloqueia o desligamento:
-    // não há a quem pedir o logout, e impedir a organização de registrar que não
-    // quer mais a feature seria prendê-la na decisão por causa da configuração
-    // de outra pessoa.
+    // `wacalls === null` (installation without the service) does NOT block turning it off:
+    // there is nobody to ask for the logout, and stopping the organization from recording that it
+    // no longer wants the feature would trap it in the decision because of someone
+    // else's configuration.
   }
 
-  const agora = new Date().toISOString();
-  const { data: gravado, error } = await db
+  const nowIso = new Date().toISOString();
+  const { data: saved, error } = await db
     .from("org_voice_calls")
     .upsert(
       {
         organization_id: org.orgId,
-        enabled: corpo.enabled,
-        // Desligar não apaga quem aceitou: o rastro de que alguém autorizou
-        // aquilo um dia é o que responde "quem foi" depois de um bloqueio.
-        ...(corpo.enabled ? { risco_aceito_em: agora, risco_aceito_por: user.id } : {}),
-        updated_at: agora,
+        enabled: body.enabled,
+        // Turning it off does not erase whoever accepted: the trace that someone authorized
+        // it one day is what answers "who it was" after a block.
+        ...(body.enabled ? { risco_aceito_em: nowIso, risco_aceito_por: user.id } : {}),
+        updated_at: nowIso,
       },
       { onConflict: "organization_id" },
     )
@@ -151,9 +151,9 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("save_failed", error.message, 500, { requestId });
-  if (!gravado) {
-    // Upsert que casa zero linhas devolve SUCESSO no PostgREST — a tela diria
-    // "salvo" sem nada ter sido gravado. Mesmo cuidado da rota de guardrails.
+  if (!saved) {
+    // An upsert matching zero rows returns SUCCESS in PostgREST — the UI would say
+    // "saved" without anything being saved. Same care as the guardrails route.
     return fail(
       "save_failed",
       t("nothing was saved — check the organization's permissions"),
@@ -167,12 +167,12 @@ export async function PUT(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "org_voice_calls",
-    // A chave é a própria organização — não há uuid de recurso a referenciar.
+    // The key is the organization itself — there is no resource uuid to reference.
     resourceId: null,
     requestId,
-    metadata: { enabled: corpo.enabled },
+    metadata: { enabled: body.enabled },
   });
 
-  // `aparelhoDesconectado` viaja porque a TELA não pode inventá-lo.
-  return ok({ ...gravado, aparelhoDesconectado }, { requestId });
+  // `aparelhoDesconectado` travels along because the UI must not invent it.
+  return ok({ ...saved, aparelhoDesconectado: deviceDisconnected }, { requestId });
 }

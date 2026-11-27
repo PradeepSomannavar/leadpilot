@@ -22,18 +22,18 @@ export interface BusinessHoursValue {
   end: string;
   weekdays: number[];
   /**
-   * Aviso de fora do horário (#1926) — texto fixo enviado NA HORA quando o
-   * cliente escreve fora da janela, uma vez por contato por período fechado. …
+   * Out-of-hours notice (#1926) — fixed text sent IMMEDIATELY when the
+   * customer writes outside the window, once per contact per closed period. …
    */
   notice?: string | null;
   /**
-   * Aviso PRÓPRIO de feriado nacional (#3877) — a chave é opcional: em branco,
-   * o feriado sai com o `notice` de cima, sem texto novo nenhum.
+   * CUSTOM national-holiday notice (#3877) — the key is optional: when blank,
+   * the holiday uses the `notice` above, with no new text.
    */
   notice_feriado?: string | null;
   /**
-   * "Não atender em feriado nacional" (#3877, doc de decisão 316 A). Desligada
-   * de fábrica (ausente = `false`):
+   * "Do not serve on national holidays" (#3877, decision doc 316 A). Disabled
+   * by default (absent = `false`):
    */
   fechado_em_feriado_nacional?: boolean;
 }
@@ -46,8 +46,8 @@ export interface TriggerValue {
     keyword_regex: string | null;
     business_hours: BusinessHoursValue | null;
     /**
-     * PÚBLICO do agente (#3722). `include_` = só atende quem cumpre;
-     * `exclude_` = não atende quem cumpre, e a exclusão vence.
+     * Agent AUDIENCE (#3722). `include_` = serves only those who match;
+     * `exclude_` = does not serve those who match, and exclusion takes precedence.
      */
     include_tags?: string[];
     exclude_tags?: string[];
@@ -66,58 +66,58 @@ interface Props {
   disabled?: boolean;
   organizationTimezone?: string;
   /**
-   * Os funis da organização, para o público escolher por FUNIL. Vem por prop
-   * pelo mesmo motivo da marcação de escopo (já é server component na página) …
+   * The organization's pipelines, so the audience can be selected by PIPELINE. Passed as a prop
+   * for the same reason as scope selection (the page is already a server component) …
    */
   funis?: readonly { id: string; name: string }[];
 }
 
-/** Etiquetas digitadas como lista: separa por vírgula, tira vazio e repetida. */
-function listaDeEtiquetas(texto: string): string[] {
+/** Labels entered as a list: split on commas, remove empty and duplicate values. */
+function listLabels(text: string): string[] {
   const vistas = new Set<string>();
   const saida: string[] = [];
-  for (const crua of texto.split(",")) {
-    const nome = crua.trim();
-    if (nome === "") continue;
-    const chave = nome.toLowerCase();
-    if (vistas.has(chave)) continue;
-    vistas.add(chave);
-    saida.push(nome);
+  for (const crua of text.split(",")) {
+    const name = crua.trim();
+    if (name === "") continue;
+    const key = name.toLowerCase();
+    if (vistas.has(key)) continue;
+    vistas.add(key);
+    saida.push(name);
   }
   return saida;
 }
 
 /**
- * Campo de etiquetas separadas por vírgula. O TEXTO digitado mora aqui, e a
- * lista sai para o pai a cada tecla:
+ * Field for comma-separated labels. The entered TEXT lives here, and the
+ * list is sent to the parent on every keystroke:
  */
-function CampoDeEtiquetas({
+function LabelsField({
   id,
-  valor,
+  valor: value,
   onChange,
   placeholder,
   disabled,
 }: {
   id: string;
   valor: readonly string[];
-  onChange: (lista: string[]) => void;
+  onChange: (list: string[]) => void;
   placeholder: string;
   disabled?: boolean;
 }) {
-  const [texto, setTexto] = React.useState(() => valor.join(", "));
-  // O pai pode trocar a lista por fora (o "Descartar alterações" volta ao
+  const [text, setText] = React.useState(() => value.join(", "));
+// The parent can replace the list externally ("Discard changes" restores
   // salvo):
-  const exibido =
-    JSON.stringify(listaDeEtiquetas(texto)) === JSON.stringify(valor)
-      ? texto
-      : valor.join(", ");
+  const displayValue =
+    JSON.stringify(listLabels(text)) === JSON.stringify(value)
+      ? text
+      : value.join(", ");
   return (
     <Input
       id={id}
-      value={exibido}
+      value={displayValue}
       onChange={(e) => {
-        setTexto(e.target.value);
-        onChange(listaDeEtiquetas(e.target.value));
+        setText(e.target.value);
+        onChange(listLabels(e.target.value));
       }}
       placeholder={placeholder}
       disabled={disabled}
@@ -127,15 +127,15 @@ function CampoDeEtiquetas({
 }
 
 /**
- * Lista de funis com caixa de seleção — o "só estes" / "não estes" do público
- * (#3722). Sem `t()` aqui de propósito:
+ * Pipeline checklist — the audience's "only these" / "not these" (#3722).
+ * Deliberately no `t()` here:
  */
-function ListaDeFunis({
+function PipelineList({
   id,
-  rotulo,
-  ajuda,
-  funis,
-  selecionados,
+  rotulo: label,
+  ajuda: helpText,
+  funis: pipelines,
+  selecionados: selected,
   onChange,
   disabled,
 }: {
@@ -147,14 +147,14 @@ function ListaDeFunis({
   onChange: (ids: string[]) => void;
   disabled?: boolean;
 }) {
-  if (!funis || funis.length === 0) return null;
-  const marcados = new Set(selecionados);
+  if (!pipelines || pipelines.length === 0) return null;
+  const checkedItems = new Set(selected);
   return (
     <div className="space-y-1" id={id}>
-      <Label>{rotulo}</Label>
+      <Label>{label}</Label>
       <div className="flex flex-wrap gap-2">
-        {funis.map((f) => {
-          const marcado = marcados.has(f.id);
+        {pipelines.map((f) => {
+          const marcado = checkedItems.has(f.id);
           return (
             <label
               key={f.id}
@@ -168,7 +168,7 @@ function ListaDeFunis({
                 aria-label={f.name}
                 onChange={() =>
                   onChange(
-                    marcado ? selecionados.filter((x) => x !== f.id) : [...selecionados, f.id],
+                    marcado ? selected.filter((x) => x !== f.id) : [...selected, f.id],
                   )
                 }
               />
@@ -177,16 +177,16 @@ function ListaDeFunis({
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">{ajuda}</p>
+      <p className="text-xs text-muted-foreground">{helpText}</p>
     </div>
   );
 }
 
 /**
- * As origens que a tela oferece: as do filtro de origem da lista de contatos
- * (`app/app/contacts/_client.tsx`) mais `prospecting`, a de quem nasce de uma …
+ * Sources offered by the screen: those in the contact list's source filter
+ * (`app/app/contacts/_client.tsx`) plus `prospecting`, for contacts created from a …
  */
-const ORIGENS_OFERECIDAS = [
+const OFFERED_SOURCES = [
   "whatsapp",
   "prospecting",
   "site",
@@ -198,7 +198,7 @@ const ORIGENS_OFERECIDAS = [
   "nuvemshop",
 ] as const;
 
-function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
+function sourceLabel(source: string, t: (text: string) => string): string {
   switch (source) {
     case "whatsapp":
       return t("Came through WhatsApp");
@@ -224,14 +224,13 @@ function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
 }
 
 /**
- * Lista de origens com caixa de seleção — o "só estas" / "não estas" do
- * público.
+ * Source checklist — the audience's "only these" / "not these".
  */
-function ListaDeOrigens({
+function SourceList({
   id,
-  rotulo,
-  ajuda,
-  selecionados,
+  rotulo: label,
+  ajuda: helpText,
+  selecionados: selected,
   onChange,
   disabled,
 }: {
@@ -243,17 +242,17 @@ function ListaDeOrigens({
   disabled?: boolean;
 }) {
   const t = useT();
-  const marcados = new Set(selecionados.map((o) => o.toLowerCase()));
-  const conhecidas: readonly string[] = ORIGENS_OFERECIDAS;
-  const extras = selecionados.filter((o) => !conhecidas.includes(o.toLowerCase()));
-  const opcoes = [...conhecidas, ...extras];
+  const checkedItems = new Set(selected.map((o) => o.toLowerCase()));
+  const conhecidas: readonly string[] = OFFERED_SOURCES;
+  const extras = selected.filter((o) => !conhecidas.includes(o.toLowerCase()));
+  const options = [...conhecidas, ...extras];
   return (
     <div className="space-y-1" id={id}>
-      <Label>{rotulo}</Label>
+      <Label>{label}</Label>
       <div className="flex flex-wrap gap-2">
-        {opcoes.map((origem) => {
-          const marcado = marcados.has(origem.toLowerCase());
-          const nome = rotuloDaOrigem(origem, t);
+        {options.map((origem) => {
+          const marcado = checkedItems.has(origem.toLowerCase());
+          const name = sourceLabel(origem, t);
           return (
             <label
               key={origem}
@@ -264,21 +263,21 @@ function ListaDeOrigens({
                 className="h-3.5 w-3.5 accent-primary"
                 checked={marcado}
                 disabled={disabled}
-                aria-label={nome}
+                aria-label={name}
                 onChange={() =>
                   onChange(
                     marcado
-                      ? selecionados.filter((x) => x.toLowerCase() !== origem.toLowerCase())
-                      : [...selecionados, origem],
+                      ? selected.filter((x) => x.toLowerCase() !== origem.toLowerCase())
+                      : [...selected, origem],
                   )
                 }
               />
-              {nome}
+              {name}
             </label>
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">{ajuda}</p>
+      <p className="text-xs text-muted-foreground">{helpText}</p>
     </div>
   );
 }
@@ -293,7 +292,7 @@ const WEEKDAYS = [
   { id: 6, label: "Sat" },
 ];
 
-export function TriggerEditor({ value, onChange, disabled, organizationTimezone, funis }: Props) {
+export function TriggerEditor({ value, onChange, disabled, organizationTimezone, funis: pipelines }: Props) {
   const t = useT();
   const defaultTimezone = organizationTimezone ?? FUSO_PADRAO;
 
@@ -421,45 +420,45 @@ export function TriggerEditor({ value, onChange, disabled, organizationTimezone,
 
         <div className="space-y-1">
           <Label htmlFor="include_tags">{t("Only serve those with these tags")}</Label>
-          <CampoDeEtiquetas
+          <LabelsField
             id="include_tags"
             valor={value.filters.include_tags ?? []}
-            onChange={(lista) => patchFilters({ include_tags: lista })}
+            onChange={(list) => patchFilters({ include_tags: list })}
             placeholder={t("E.g.: active customer, contract")}
             disabled={disabled}
           />
         </div>
         <div className="space-y-1">
           <Label htmlFor="exclude_tags">{t("Don't serve those with these tags")}</Label>
-          <CampoDeEtiquetas
+          <LabelsField
             id="exclude_tags"
             valor={value.filters.exclude_tags ?? []}
-            onChange={(lista) => patchFilters({ exclude_tags: lista })}
+            onChange={(list) => patchFilters({ exclude_tags: list })}
             placeholder={t("E.g.: active customer, contract")}
             disabled={disabled}
           />
         </div>
 
-        <ListaDeFunis
+        <PipelineList
           id="include_pipeline_ids"
           rotulo={t("Only serve those in these pipelines")}
           ajuda={t("Being in a pipeline means having an OPEN deal in it. Someone who doesn't have a card yet isn't included in \"only these pipelines\".")}
-          funis={funis}
+          funis={pipelines}
           selecionados={value.filters.include_pipeline_ids ?? []}
           onChange={(ids) => patchFilters({ include_pipeline_ids: ids })}
           disabled={disabled}
         />
-        <ListaDeFunis
+        <PipelineList
           id="exclude_pipeline_ids"
           rotulo={t("Don't serve those in these pipelines")}
           ajuda={t("Being in a pipeline means having an OPEN deal in it. Someone who doesn't have a card yet is NOT blocked by this list.")}
-          funis={funis}
+          funis={pipelines}
           selecionados={value.filters.exclude_pipeline_ids ?? []}
           onChange={(ids) => patchFilters({ exclude_pipeline_ids: ids })}
           disabled={disabled}
         />
 
-        <ListaDeOrigens
+        <SourceList
           id="include_sources"
           rotulo={t("Only serve those who came from these sources")}
           ajuda={t("The source is how the contact entered the CRM. When blank, any source works.")}
@@ -467,7 +466,7 @@ export function TriggerEditor({ value, onChange, disabled, organizationTimezone,
           onChange={(origens) => patchFilters({ include_sources: origens })}
           disabled={disabled}
         />
-        <ListaDeOrigens
+        <SourceList
           id="exclude_sources"
           rotulo={t("Don't serve those who came from these sources")}
           ajuda={t("E.g.: check Prospecting so replies to a campaign stay with the agent that did the outreach.")}
