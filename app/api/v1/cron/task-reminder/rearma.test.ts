@@ -55,10 +55,10 @@ function run(tasks: TarefaLida[], jaAvisados: ReadonlySet<string>) {
   return lembretesDaRodada({ tarefas: tasks, preferencias: NO_PREFERENCE, membrosAtivos: TEAM, jaAvisados }, NOW);
 }
 
-describe("#3639 — trocar o responsável rearma o lembrete para quem assumiu", () => {
+describe("#3639 — changing the assignee re-arms the reminder for whoever took over", () => {
   const noticeForA = chavesJaAvisadas([storedNotice(task({ assigned_to: "A" }))]);
 
-  it("o responsável NOVO recebe no prazo, e o ANTERIOR não é avisado de novo", () => {
+  it("the NEW assignee receives on time, and the PREVIOUS one is not notified again", () => {
     const r = run([task({ assigned_to: "B" })], noticeForA);
     expect(r).toHaveLength(1);
     expect(r[0]?.categoria).toBe("task_due");
@@ -66,12 +66,12 @@ describe("#3639 — trocar o responsável rearma o lembrete para quem assumiu", 
     expect(avisoDaCentral(r[0]!)).toMatchObject({ para_user_id: "B", ref_id: "tarefa-1" });
   });
 
-  it("CONTROLE: sem mudança de responsável, a rodada repetida não duplica", () => {
+  it("CONTROL: with no assignee change, the repeated run does not duplicate", () => {
     const notice = chavesJaAvisadas([storedNotice(task({ assigned_to: "A" }))]);
     expect(run([task({ assigned_to: "A" })], notice)).toEqual([]);
   });
 
-  it("CONTROLE: voltar ao responsável anterior reencontra a ocasião antiga e não repete", () => {
+  it("CONTROL: going back to the previous assignee finds the old occasion again and does not repeat", () => {
     // A→B (notice for B written) and back to A: A's occasion already existed.
     // The rearm is for a NEW situation, not for every edit of the task.
     const notices = chavesJaAvisadas([
@@ -82,10 +82,10 @@ describe("#3639 — trocar o responsável rearma o lembrete para quem assumiu", 
   });
 });
 
-describe("#3639 — adiar o prazo rearma a antecedência nova", () => {
+describe("#3639 — postponing the deadline re-arms the new lead time", () => {
   const todayNotice = chavesJaAvisadas([storedNotice(task())]);
 
-  it("o prazo adiado tem uma nova ocasião de antecedência", () => {
+  it("the postponed deadline has a new lead-time occasion", () => {
     const tomorrowInWindow = new Date("2026-10-29T15:00:00.000Z");
     const r = lembretesDaRodada(
       {
@@ -101,17 +101,17 @@ describe("#3639 — adiar o prazo rearma a antecedência nova", () => {
     expect(avisoDaCentral(r[0]!).task_reminder_due_at).toBe(new Date(DUE_TOMORROW).toISOString());
   });
 
-  it("a janela continua valendo: adiar para amanhã NÃO avisa hoje", () => {
+  it("the window still holds: postponing to tomorrow does NOT notify today", () => {
     // The rearm can't become "always notify": the person's lead time is the
     // ruler, and the new deadline is still 24h away.
     expect(run([task({ due_date: DUE_TOMORROW })], todayNotice)).toEqual([]);
   });
 
-  it("CONTROLE: o mesmo prazo, de novo, não duplica — a idempotência da #2529 segue de pé", () => {
+  it("CONTROL: the same deadline, again, does not duplicate — #2529's idempotency still stands", () => {
     expect(run([task()], todayNotice)).toEqual([]);
   });
 
-  it("CONTROLE: a trava é por CATEGORIA — o aviso de antecedência não engole a vencida", () => {
+  it("CONTROL: the lock is per CATEGORY — the lead-time notice does not swallow the overdue one", () => {
     const overdue = task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString() });
     const r = lembretesDaRodada(
       {
@@ -126,8 +126,8 @@ describe("#3639 — adiar o prazo rearma a antecedência nova", () => {
   });
 });
 
-describe("#3639 — a chave da ocasião é uma só, dos dois lados da trava", () => {
-  it("ida e volta: o que a escrita grava é o que a leitura reconhece", () => {
+describe("#3639 — the occasion key is a single one, on both sides of the lock", () => {
+  it("round trip: what the write stores is what the read recognizes", () => {
     // The silent defect of this design would be the write and the read
     // disagreeing: the run would resend forever (or never notify again).
     const t = task({ assigned_to: "B" });
@@ -137,54 +137,54 @@ describe("#3639 — a chave da ocasião é uma só, dos dois lados da trava", ()
     expect(chaveDoAviso(savedOccasion!)).toBe(chaveDoAviso(ocasiaoDaTarefa(t, "task_due")));
   });
 
-  it("o MESMO instante escrito de duas formas é a MESMA ocasião", () => {
+  it("the SAME instant written two ways is the SAME occasion", () => {
     expect(prazoDaOcasiao("2026-10-28T15:30:00+00:00")).toBe(prazoDaOcasiao("2026-10-28T15:30:00Z"));
     const withOffset = task({ due_date: "2026-10-28T15:30:00+00:00" });
     const stored = chavesJaAvisadas([storedNotice(task({ due_date: "2026-10-28T15:30:00Z" }))]);
     expect(run([withOffset], stored)).toEqual([]);
   });
 
-  it("responsável diferente é ocasião diferente; prazo diferente também", () => {
+  it("a different assignee is a different occasion; a different deadline too", () => {
     const base = ocasiaoDaTarefa(task(), "task_due");
     expect(chaveDoAviso(ocasiaoDaTarefa(task({ assigned_to: "B" }), "task_due"))).not.toBe(chaveDoAviso(base));
     expect(chaveDoAviso(ocasiaoDaTarefa(task({ due_date: DUE_TOMORROW }), "task_due"))).not.toBe(chaveDoAviso(base));
     expect(chaveDoAviso(ocasiaoDaTarefa(task(), "task_overdue"))).not.toBe(chaveDoAviso(base));
   });
 
-  it("aviso sem tarefa (ref_id nulo) não entra na trava — não há ocasião a comparar", () => {
+  it("a notice without a task (null ref_id) does not enter the lock — there is no occasion to compare", () => {
     expect(ocasiaoDoAvisoSalvo({ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null })).toBeNull();
     expect(chavesJaAvisadas([{ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null }]).size).toBe(0);
   });
 
-  it("prazo ilegível não vira instante inventado: fica o texto, e ele não avisa", () => {
+  it("an unreadable deadline does not become an invented instant: the text stays, and it does not notify", () => {
     expect(prazoDaOcasiao("amanhã de manhã")).toBe("amanhã de manhã");
     expect(run([task({ due_date: "amanhã de manhã" })], new Set())).toEqual([]);
   });
 });
 
-describe("#3639 — a trava é gravada e lida no item da Central, com prazo e dono", () => {
+describe("#3639 — the lock is written and read on the Central item, with deadline and owner", () => {
   const ROOT = process.cwd();
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
   const baseline = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
   const migrations = readdirSync(join(ROOT, "supabase", "migrations")).filter((f) => f.endsWith(".sql"));
 
-  it("a leitura traz o prazo e o responsável — sem eles a ocasião não existe", () => {
+  it("the read brings the deadline and the assignee — without them the occasion does not exist", () => {
     const query = source.slice(source.indexOf('.from("agent_inbox_items")'));
     expect(query.slice(0, 400)).toContain('.select("kind, ref_id, para_user_id, task_reminder_due_at")');
   });
 
-  it("a escrita grava o prazo que motivou o aviso", () => {
+  it("the write stores the deadline that motivated the notice", () => {
     expect(source).toContain("task_reminder_due_at: prazoDaOcasiao(tarefa.due_date)");
   });
 
-  it("a corrida de duas rodadas na MESMA ocasião é a trava trabalhando, não erro", () => {
+  it("two runs racing on the SAME occasion is the lock working, not an error", () => {
     // The unique index (9038) refuses the second INSERT of the same occasion: recording
     // that as `aviso_falhou` would be a lie in the log, because the notice went out.
     expect(source).toContain('erroInbox.code === "23505"');
     expect(source).toContain('pular("corrida_na_mesma_ocasiao")');
   });
 
-  it("a migration existe, é idempotente e fecha a ocasião com índice único", () => {
+  it("the migration exists, is idempotent and closes the occasion with a unique index", () => {
     const file = migrations.find((f) => f.includes("9038") && f.includes("rearma_na_ocasiao"));
     expect(file, "migration 9038 ausente").toBeTruthy();
     const sql = readFileSync(join(ROOT, "supabase", "migrations", file!), "utf8");
@@ -199,7 +199,7 @@ describe("#3639 — a trava é gravada e lida no item da Central, com prazo e do
     expect(occasionIndex(sql)).toContain("status <> 'resolved'");
   });
 
-  it("o baseline do self-host espelha a coluna e o índice (senão o kit não recebe)", () => {
+  it("the self-host baseline mirrors the column and the index (otherwise the kit does not receive them)", () => {
     expect(baseline).toContain("add column if not exists task_reminder_due_at timestamptz");
     expect(baseline).toContain("create unique index if not exists inbox_task_reminder_ocasiao_unique");
     expect(occasionIndex(baseline)).toContain("status <> 'resolved'");

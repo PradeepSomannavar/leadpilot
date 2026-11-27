@@ -114,7 +114,7 @@ const arm = (...ids: string[]) => ({ enabled: true, flow_pointer_ids: ids });
 beforeEach(() => vi.clearAllMocks());
 
 describe("GET /api/v1/cron/followup-sem-agente", () => {
-  it("abre aviso para o fluxo automático que nenhum agente arma", async () => {
+  it("opens a notice for the automatic flow that no agent arms", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({ ponteiros: [flow("f1", "silence", ORG, "Consulta · retomar quem sumiu")], cap }) as never,
@@ -170,7 +170,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     },
   );
 
-  it("não avisa quando um agente publicado arma o fluxo", async () => {
+  it("does not notify when a published agent arms the flow", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
@@ -185,7 +185,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos).toEqual([]);
   });
 
-  it("NÃO avisa sobre o fluxo automático cujo grafo é só texto fixo — ele dispara sem agente", async () => {
+  it("does NOT notify about the automatic flow whose graph is only fixed text — it fires without an agent", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
@@ -210,7 +210,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos).toEqual([]);
   });
 
-  it("FECHA o aviso quando o grafo passa a ser só texto fixo", async () => {
+  it("CLOSES the notice when the graph becomes only fixed text", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
@@ -236,7 +236,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.resolvidos).toEqual([{ status: "resolved" }]);
   });
 
-  it("FECHA o aviso quando o vínculo com o agente aparece — o laço se completa", async () => {
+  it("CLOSES the notice when the link to the agent appears — the loop closes", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
@@ -252,7 +252,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.resolvidos).toEqual([{ status: "resolved" }]);
   });
 
-  it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
+  it("does not open a second notice while the first is open", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({ ponteiros: [flow("f1", "silence")], avisoAbertoDe: new Set(["f1"]), cap }) as never,
@@ -263,7 +263,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos).toEqual([]);
   });
 
-  it("o agente de uma organização não arma o fluxo de outra", async () => {
+  it("one organization's agent does not arm another's flow", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
@@ -279,7 +279,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos[0]).toMatchObject({ organization_id: OTHER_ORG, ref_id: "f1" });
   });
 
-  it("rodada que não mexeu em nada NÃO audita", async () => {
+  it("a run that touched nothing does NOT audit", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
         ponteiros: [flow("f1", "silence")],
@@ -292,7 +292,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada que abriu ou fechou aviso audita com os dois números", async () => {
+  it("a run that opened or closed a notice audits with both numbers", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       admin({ ponteiros: [flow("f1", "silence")], cap: emptyCapture() }) as never,
     );
@@ -306,7 +306,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     );
   });
 
-  it("sem o segredo do cron, 403 e nenhuma leitura", async () => {
+  it("without the cron secret, 403 and no reads", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin({ ponteiros: [], cap }) as never);
 
