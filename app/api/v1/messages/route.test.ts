@@ -87,9 +87,9 @@ function fakeDatabase() {
       const l = rows.find(matches);
       return { data: l ?? null, error: l ? null : { message: "no rows" } };
     };
-    b.then = (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
+    b.then = (onOk: (v: unknown) => unknown, onError: (e: unknown) => unknown) => {
       apply();
-      return Promise.resolve({ data: null, error: null }).then(comOk, comErro);
+      return Promise.resolve({ data: null, error: null }).then(onOk, onError);
     };
     return b;
   };

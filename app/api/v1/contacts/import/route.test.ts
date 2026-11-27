@@ -70,13 +70,13 @@ function mockDatabase(options: {
       eq: vi.fn().mockReturnThis(),
       is: vi.fn().mockReturnThis(),
       not: vi.fn().mockReturnThis(),
-      in: vi.fn(async (coluna: "phone_number" | "email_normalized", valores: string[]) => {
+      in: vi.fn(async (column: "phone_number" | "email_normalized", values: string[]) => {
         expect(query.eq).toHaveBeenCalledWith("organization_id", ORG);
         const mergeFilter = query.is.mock.calls.find(([column]) => column === "is_merged_into");
         return {
           data: (options.existentes ?? []).filter((r) =>
             (r.organization_id ?? ORG) === ORG
-            && valores.includes(r[coluna] ?? "")
+            && values.includes(r[column] ?? "")
             && (!mergeFilter || (r.is_merged_into ?? null) === mergeFilter[1]),
           ),
           error: null,
@@ -299,8 +299,8 @@ describe("POST /api/v1/contacts/import — the spreadsheet follows the organizat
       mensagemInvalido: "Bilhete inválido",
       confereDigito: false,
       apelidosDoCabecalho: ["bilhete"],
-      valida: (valor) => /^\d{9}[A-Z]{2}\d{3}$/.test(valor),
-      normaliza: (valor) => valor.toUpperCase().replace(/[^0-9A-Z]/g, ""),
+      valida: (value) => /^\d{9}[A-Z]{2}\d{3}$/.test(value),
+      normaliza: (value) => value.toUpperCase().replace(/[^0-9A-Z]/g, ""),
     },
     idioma: "xi-XI",
     fusoDoSugerido: "UTC",

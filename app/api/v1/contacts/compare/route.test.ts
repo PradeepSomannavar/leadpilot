@@ -47,18 +47,18 @@ function fakeSupabase(rowsByTable: Record<string, Row[]>, counts: Record<string,
       const predicates: Array<(l: Row) => boolean> = [];
       const builder: Record<string, unknown> = {};
       let head = false;
-      builder.select = (_c: string, opcoes?: { head?: boolean }) => {
-        head = opcoes?.head === true;
+      builder.select = (_c: string, options?: { head?: boolean }) => {
+        head = options?.head === true;
         return builder;
       };
-      builder.eq = (column: string, valor: unknown) => {
-        entry.filtros.push([column, valor]);
-        predicates.push((l) => l[column] === valor);
+      builder.eq = (column: string, value: unknown) => {
+        entry.filtros.push([column, value]);
+        predicates.push((l) => l[column] === value);
         return builder;
       };
-      builder.in = (column: string, valores: unknown[]) => {
-        entry.filtros.push([column, valores]);
-        predicates.push((l) => valores.includes(l[column]));
+      builder.in = (column: string, values: unknown[]) => {
+        entry.filtros.push([column, values]);
+        predicates.push((l) => values.includes(l[column]));
         return builder;
       };
       const resolve = () => {

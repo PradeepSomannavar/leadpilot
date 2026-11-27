@@ -32,8 +32,8 @@ const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
 const CONV_B = "bbbbbbbb-1111-4000-8000-000000000002";
-const DONO = "aaaaaaaa-3333-4000-8000-000000000003";
-const COLEGA = "aaaaaaaa-3333-4000-8000-000000000004";
+const OWNER = "aaaaaaaa-3333-4000-8000-000000000003";
+const COLLEAGUE = "aaaaaaaa-3333-4000-8000-000000000004";
 const VIEWER = "aaaaaaaa-3333-4000-8000-000000000005";
 
 type Row = Record<string, unknown>;
@@ -155,7 +155,7 @@ function makeRequest(url: string, method: string, body?: unknown) {
 const routeContext = (id = CONV_A) => ({ params: Promise.resolve({ id }) });
 
 /** The logged-in session (which provides the language) and its organization role. */
-function setSession(callerId = DONO, role = "agent") {
+function setSession(callerId = OWNER, role = "agent") {
   vi.mocked(loadAuthUser).mockResolvedValue({ id: callerId, idioma: "pt-BR" } as never);
   vi.mocked(orgAtivaSemPortao).mockResolvedValue({
     orgId: ORG_A,
@@ -165,7 +165,7 @@ function setSession(callerId = DONO, role = "agent") {
   } as never);
 }
 
-function autoriza(effectiveRole: Role = "manager", callerId = DONO) {
+function authorize(effectiveRole: Role = "manager", callerId = OWNER) {
   vi.mocked(requireRole).mockImplementation(async (role: string) => {
     if (ROLE_RANK[effectiveRole] >= ROLE_RANK[role as Role]) {
       return {
@@ -187,8 +187,8 @@ function autoriza(effectiveRole: Role = "manager", callerId = DONO) {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  conversations = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: DONO }];
-  members = [{ user_id: COLEGA, organization_id: ORG_A, role: "agent", revoked_at: null }];
+  conversations = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: OWNER }];
+  members = [{ user_id: COLLEAGUE, organization_id: ORG_A, role: "agent", revoked_at: null }];
   participants = [];
   visibleConversationIds = new Set([CONV_A]);
   conversationUpdates = 0;
@@ -202,13 +202,13 @@ beforeEach(async () => {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   vi.mocked(createAdminClient).mockReturnValue(admin as never);
   setSession();
-  autoriza("manager");
+  authorize("manager");
 });
 
 describe("read and write authorization are distinct", () => {
   it("treats an invalid external ID as not found without querying the database with an invalid UUID", async () => {
     for (const method of [GET, POST, DELETE]) {
-      const response = await method(makeRequest("/api/v1/conversations/undefined/participants", method === GET ? "GET" : "POST", { user_id: COLEGA }), routeContext("undefined"));
+      const response = await method(makeRequest("/api/v1/conversations/undefined/participants", method === GET ? "GET" : "POST", { user_id: COLLEAGUE }), routeContext("undefined"));
       expect(response.status).toBe(404);
     }
     expect(participants).toEqual([]);
@@ -217,7 +217,7 @@ describe("read and write authorization are distinct", () => {
   it("also treats a personal conversation as not found through the participants endpoint", async () => {
     conversations[0]!["contacts"] = { is_personal: true };
     for (const method of [GET, POST, DELETE]) {
-      const response = await method(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, method === GET ? "GET" : "POST", { user_id: COLEGA }), routeContext());
+      const response = await method(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, method === GET ? "GET" : "POST", { user_id: COLLEAGUE }), routeContext());
       expect(response.status).toBe(404);
     }
     expect(participants).toEqual([]);
@@ -233,7 +233,7 @@ describe("read and write authorization are distinct", () => {
   it("the same support user cannot invite or remove participants or audit a write", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "read-only", 403));
     for (const method of [POST, DELETE]) {
-      const response = await method(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }), routeContext());
+      const response = await method(makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLLEAGUE }), routeContext());
       expect(response.status).toBe(403);
     }
     expect(participants).toEqual([]);
@@ -244,27 +244,27 @@ describe("read and write authorization are distinct", () => {
 describe("POST /api/v1/conversations/[id]/participants — invite", () => {
   it("the OWNER invites a colleague: 201, the link is created, and ownership is unchanged", async () => {
     const response = await POST(
-      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }),
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLLEAGUE }),
       routeContext(),
     );
 
     expect(response.status).toBe(201);
     const body = (await response.json()) as { data: { participante: { user_id: string } } };
-    expect(body.data.participante.user_id).toBe(COLEGA);
+    expect(body.data.participante.user_id).toBe(COLLEAGUE);
     expect(participants).toHaveLength(1);
-    expect(participants[0]).toMatchObject({ user_id: COLEGA, invited_by: DONO, left_at: null });
+    expect(participants[0]).toMatchObject({ user_id: COLLEAGUE, invited_by: OWNER, left_at: null });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.invited", resourceId: CONV_A }),
     );
     // The issue's case: joining is not taking ownership. The conversation was not updated.
     expect(conversationUpdates).toBe(0);
-    expect(conversations[0]?.["assigned_to_user_id"]).toBe(DONO);
+    expect(conversations[0]?.["assigned_to_user_id"]).toBe(OWNER);
   });
 
   it("an agent who is neither the owner nor a manager gets 403 and invites nobody", async () => {
-    autoriza("agent", COLEGA);
+    authorize("agent", COLLEAGUE);
     const response = await POST(
-      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLEGA }),
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "POST", { user_id: COLLEAGUE }),
       routeContext(),
     );
 
@@ -290,9 +290,9 @@ describe("POST /api/v1/conversations/[id]/participants — invite", () => {
   });
 
   it("returns 404 for a conversation in ANOTHER organization and invites nobody", async () => {
-    conversations = [{ id: CONV_B, organization_id: ORG_B, assigned_to_user_id: DONO }];
+    conversations = [{ id: CONV_B, organization_id: ORG_B, assigned_to_user_id: OWNER }];
     const response = await POST(
-      makeRequest(`/api/v1/conversations/${CONV_B}/participants`, "POST", { user_id: COLEGA }),
+      makeRequest(`/api/v1/conversations/${CONV_B}/participants`, "POST", { user_id: COLLEAGUE }),
       routeContext(CONV_B),
     );
 
@@ -317,10 +317,10 @@ describe("POST /api/v1/conversations/[id]/participants — invite", () => {
 describe("DELETE /api/v1/conversations/[id]/participants — remove / leave", () => {
   it("the OWNER removes a participant: 200, left_at is set, and ownership is unchanged", async () => {
     participants = [
-      { id: "00000000-0000-4000-8000-0000000000aa", conversation_id: CONV_A, user_id: COLEGA, organization_id: ORG_A, left_at: null },
+      { id: "00000000-0000-4000-8000-0000000000aa", conversation_id: CONV_A, user_id: COLLEAGUE, organization_id: ORG_A, left_at: null },
     ];
     const response = await DELETE(
-      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: COLEGA }),
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: COLLEAGUE }),
       routeContext(),
     );
 
@@ -338,11 +338,11 @@ describe("DELETE /api/v1/conversations/[id]/participants — remove / leave", ()
   it("a participant can LEAVE without being the owner or a manager", async () => {
     // Body `user_id` matches the caller: the "leave the conversation" case.
     participants = [
-      { id: "00000000-0000-4000-8000-0000000000bb", conversation_id: CONV_A, user_id: DONO, organization_id: ORG_A, left_at: null },
+      { id: "00000000-0000-4000-8000-0000000000bb", conversation_id: CONV_A, user_id: OWNER, organization_id: ORG_A, left_at: null },
     ];
-    autoriza("agent");
+    authorize("agent");
     const response = await DELETE(
-      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: DONO }),
+      makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "DELETE", { user_id: OWNER }),
       routeContext(),
     );
 
@@ -353,9 +353,9 @@ describe("DELETE /api/v1/conversations/[id]/participants — remove / leave", ()
 
 describe("GET /api/v1/conversations/[id]/participants — list", () => {
   it("the OWNER reads the active participants list", async () => {
-    autoriza("agent");
+    authorize("agent");
     participants = [
-      { id: "00000000-0000-4000-8000-0000000000cc", conversation_id: CONV_A, user_id: COLEGA, organization_id: ORG_A, invited_by: DONO, joined_at: "2026-10-14T00:00:00Z", left_at: null },
+      { id: "00000000-0000-4000-8000-0000000000cc", conversation_id: CONV_A, user_id: COLLEAGUE, organization_id: ORG_A, invited_by: OWNER, joined_at: "2026-10-14T00:00:00Z", left_at: null },
     ];
     const response = await GET(
       makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
@@ -365,15 +365,15 @@ describe("GET /api/v1/conversations/[id]/participants — list", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { data: { participantes: Array<{ user_id: string }> } };
     expect(body.data.participantes).toHaveLength(1);
-    expect(body.data.participantes[0]?.user_id).toBe(COLEGA);
+    expect(body.data.participantes[0]?.user_id).toBe(COLLEAGUE);
   });
 
   it("(i) an agent opening a QUEUE conversation (not owner or participant) does NOT record authz.denied", async () => {
     conversations = [{ id: CONV_A, organization_id: ORG_A, assigned_to_user_id: null }];
     // Neither owner nor manager: if the audited endpoint is restored, it DENIES access.
-    autoriza("agent");
+    authorize("agent");
     participants = [
-      { id: "00000000-0000-4000-8000-0000000000dd", conversation_id: CONV_A, user_id: VIEWER, organization_id: ORG_A, invited_by: DONO, joined_at: "2026-10-14T00:00:00Z", left_at: null },
+      { id: "00000000-0000-4000-8000-0000000000dd", conversation_id: CONV_A, user_id: VIEWER, organization_id: ORG_A, invited_by: OWNER, joined_at: "2026-10-14T00:00:00Z", left_at: null },
     ];
     const response = await GET(
       makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
@@ -390,7 +390,7 @@ describe("GET /api/v1/conversations/[id]/participants — list", () => {
     // `fn_can_view_conversation` grants organization-wide reads to viewer/manager/admin.
     // A `viewer` does NOT meet the top-level `agent` requirement: if the endpoint returns, it denies access.
     setSession(VIEWER, "viewer");
-    autoriza("viewer", VIEWER);
+    authorize("viewer", VIEWER);
     const response = await GET(
       makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
       routeContext(),
@@ -402,10 +402,10 @@ describe("GET /api/v1/conversations/[id]/participants — list", () => {
   });
 
   it("(iii) the invited PARTICIPANT can still see the LIST (the RLS branch)", async () => {
-    setSession(COLEGA);
-    autoriza("agent", COLEGA);
+    setSession(COLLEAGUE);
+    authorize("agent", COLLEAGUE);
     participants = [
-      { id: "00000000-0000-4000-8000-0000000000ee", conversation_id: CONV_A, user_id: COLEGA, organization_id: ORG_A, invited_by: DONO, joined_at: "2026-10-14T00:00:00Z", left_at: null },
+      { id: "00000000-0000-4000-8000-0000000000ee", conversation_id: CONV_A, user_id: COLLEAGUE, organization_id: ORG_A, invited_by: OWNER, joined_at: "2026-10-14T00:00:00Z", left_at: null },
     ];
     const response = await GET(
       makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
@@ -415,12 +415,12 @@ describe("GET /api/v1/conversations/[id]/participants — list", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { data: { participantes: Array<{ user_id: string }> } };
     expect(body.data.participantes).toHaveLength(1);
-    expect(body.data.participantes[0]?.user_id).toBe(COLEGA);
+    expect(body.data.participantes[0]?.user_id).toBe(COLLEAGUE);
     expect(audit).not.toHaveBeenCalled();
   });
 
   it("someone RLS does NOT allow to see the conversation gets 404 and no audit entry", async () => {
-    autoriza("agent");
+    authorize("agent");
     visibleConversationIds = new Set();
     const response = await GET(
       makeRequest(`/api/v1/conversations/${CONV_A}/participants`, "GET", {}),
