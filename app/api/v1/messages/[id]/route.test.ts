@@ -40,8 +40,8 @@ vi.mock("@/lib/supabase/server", () => ({
         select: () => q, eq: () => q, is: () => q, order: () => q, limit: () => q,
         update: (update: Record<string, unknown>) => { state.calls.push({ table, update }); return q; },
         // Direct `await` (update without reading back).
-        then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-          Promise.resolve({ data: null, error: null }).then(ok, falha),
+        then: (ok: (v: unknown) => unknown, onError?: (e: unknown) => unknown) =>
+          Promise.resolve({ data: null, error: null }).then(ok, onError),
         maybeSingle: async () => ({ data: table === "messages"
           ? state.calls.some((c) => c.table === "messages" && c.update)
             ? { id: state.message?.id, body: state.message?.body, edited_at: "agora", revoked_at: null }

@@ -18,7 +18,7 @@ import { POST } from "@/app/api/v1/message-templates/route";
 
 const ORG = "b7c30000-0000-4000-8000-000000000001";
 const USER = "b7c30000-0000-4000-8000-000000000002";
-const CHAVE = "b7c30000-0000-4000-8000-000000000003";
+const KEY = "b7c30000-0000-4000-8000-000000000003";
 
 type Row = Record<string, unknown>;
 
@@ -130,8 +130,8 @@ describe("POST /api/v1/message-templates — idempotency", () => {
   it("(1) same key and same body: creates ONE template and responds the same both times", async () => {
     const fake = fakeDb();
 
-    const first = await POST(request(BODY, CHAVE));
-    const secondResponse = await POST(request(BODY, CHAVE));
+    const first = await POST(request(BODY, KEY));
+    const secondResponse = await POST(request(BODY, KEY));
 
     expect(first.status).toBe(201);
     expect(secondResponse.status).toBe(201);
@@ -144,8 +144,8 @@ describe("POST /api/v1/message-templates — idempotency", () => {
   it("(2) same key and different body: 409 idempotency_conflict, without creating again", async () => {
     const fake = fakeDb();
 
-    await POST(request(BODY, CHAVE));
-    const conflict = await POST(request({ ...BODY, title: "Outro assunto" }, CHAVE));
+    await POST(request(BODY, KEY));
+    const conflict = await POST(request({ ...BODY, title: "Outro assunto" }, KEY));
 
     expect(conflict.status).toBe(409);
     expect((await conflict.json()).error.code).toBe("idempotency_conflict");

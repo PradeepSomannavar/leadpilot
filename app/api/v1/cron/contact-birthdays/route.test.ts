@@ -11,8 +11,8 @@ describe("diasDeAniversarioAgora", () => {
   });
 
   it("fora da hora marcada não devolve nada — é o que faz a varredura horária agir uma vez", () => {
-    const umaHoraDepois = new Date("2026-09-14T13:00:00.000Z");
-    expect(diasDeAniversarioAgora(umaHoraDepois, "America/Sao_Paulo")).toEqual([]);
+    const anHourLater = new Date("2026-09-14T13:00:00.000Z");
+    expect(diasDeAniversarioAgora(anHourLater, "America/Sao_Paulo")).toEqual([]);
   });
 
   it("o MESMO instante age em um fuso e não em outro", () => {

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { encontrarPropostasVencidas } from "./route";
 
-const FUSOS = new Map<string, string>();
+const TIMEZONES = new Map<string, string>();
 
 describe("encontrarPropostasVencidas", () => {
   it("proposta enviada com valid_until no passado: vencida", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "enviada", valid_until: "2026-09-01" }],
       new Date("2026-09-17"),
-      FUSOS,
+      TIMEZONES,
     );
     expect(r).toHaveLength(1);
   });
@@ -17,7 +17,7 @@ describe("encontrarPropostasVencidas", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "enviada", valid_until: "2026-12-01" }],
       new Date("2026-09-17"),
-      FUSOS,
+      TIMEZONES,
     );
     expect(r).toHaveLength(0);
   });
@@ -26,7 +26,7 @@ describe("encontrarPropostasVencidas", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "aceita", valid_until: "2026-09-01" }],
       new Date("2026-09-17"),
-      FUSOS,
+      TIMEZONES,
     );
     expect(r).toHaveLength(0);
   });
@@ -35,7 +35,7 @@ describe("encontrarPropostasVencidas", () => {
     const r = encontrarPropostasVencidas(
       [{ id: "p1", organization_id: "org-1", lead_id: "l1", contact_id: "c1", status: "enviada", valid_until: null }],
       new Date("2026-09-17"),
-      FUSOS,
+      TIMEZONES,
     );
     expect(r).toHaveLength(0);
   });

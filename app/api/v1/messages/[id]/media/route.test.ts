@@ -52,9 +52,9 @@ type Row = {
 };
 
 /** What was asked of Storage — the only place where the name can become a download. */
-const ASSINATURAS: Array<{ bucket: string; path: string; ttl: number; opcoes?: unknown }> = [];
+const SIGNED_URL_CALLS: Array<{ bucket: string; path: string; ttl: number; opcoes?: unknown }> = [];
 
-let MENSAGENS: Row[] = [];
+let MESSAGE_ROWS: Row[] = [];
 
 function row(over: Partial<Row> = {}): Row {
   return {
@@ -80,7 +80,7 @@ function queryMessages() {
     },
     maybeSingle: async () => ({
       data:
-        MENSAGENS.find((m) =>
+        MESSAGE_ROWS.find((m) =>
           filters.every(
             ([c, v]) => (m as unknown as Record<string, unknown>)[c] === v,
           ),
@@ -102,7 +102,7 @@ function adminFake() {
     storage: {
       from: (bucket: string) => ({
         createSignedUrl: async (path: string, ttl: number, options?: unknown) => {
-          ASSINATURAS.push({ bucket, path, ttl, opcoes: options });
+          SIGNED_URL_CALLS.push({ bucket, path, ttl, opcoes: options });
           return {
             data: { signedUrl: `https://storage.test/signed/${path}?token=t` },
             error: null,
@@ -120,8 +120,8 @@ function url(query = ""): string {
 const PARAMS = { params: Promise.resolve({ id: MESSAGE }) };
 
 beforeEach(() => {
-  ASSINATURAS.length = 0;
-  MENSAGENS = [];
+  SIGNED_URL_CALLS.length = 0;
+  MESSAGE_ROWS = [];
   vi.mocked(createAdminClient).mockReturnValue(adminFake() as never);
   vi.mocked(createClient).mockResolvedValue({
     auth: { getUser: async () => ({ data: { user: { id: USER_ID } }, error: null }) },
@@ -137,18 +137,18 @@ beforeEach(() => {
 
 describe("?baixar=1 with a stored original name", () => {
     it("signs with `download` = original name, so the file arrives named", async () => {
-    MENSAGENS = [row({ metadata: { media_filename: NAME } })];
+    MESSAGE_ROWS = [row({ metadata: { media_filename: NAME } })];
 
     const res = await GET(new NextRequest(url("?baixar=1")), PARAMS);
 
     expect(res.status).toBe(302);
-    expect(ASSINATURAS).toHaveLength(1);
-    expect(ASSINATURAS[0]).toMatchObject({ bucket: "whatsapp-media", ttl: 3600 });
-    expect(ASSINATURAS[0]?.opcoes).toEqual({ download: NAME });
+    expect(SIGNED_URL_CALLS).toHaveLength(1);
+    expect(SIGNED_URL_CALLS[0]).toMatchObject({ bucket: "whatsapp-media", ttl: 3600 });
+    expect(SIGNED_URL_CALLS[0]?.opcoes).toEqual({ download: NAME });
   });
 
     it("a name with accents and spaces arrives intact at Storage", async () => {
-    MENSAGENS = [
+    MESSAGE_ROWS = [
       row({
         media_mime: "application/pdf",
         media_storage_path: `${ORG_ID}/conv/${MESSAGE}.pdf`,
@@ -158,13 +158,13 @@ describe("?baixar=1 with a stored original name", () => {
 
     await GET(new NextRequest(url("?baixar=1")), PARAMS);
 
-    expect(ASSINATURAS[0]?.opcoes).toEqual({ download: "Orçamento Ação 2026.pdf" });
+    expect(SIGNED_URL_CALLS[0]?.opcoes).toEqual({ download: "Orçamento Ação 2026.pdf" });
   });
 });
 
 describe("?baixar=1 without an original name", () => {
     it("[DISCRIMINATES] the PHOTO (the official API sends no name) is downloaded with a type, date and time name", async () => {
-    MENSAGENS = [
+    MESSAGE_ROWS = [
       row({
         metadata: null,
         media_mime: "image/jpeg",
@@ -178,32 +178,32 @@ describe("?baixar=1 without an original name", () => {
     expect(res.status).toBe(302);
     // The double has no `organizations.timezone`: the product default timezone applies
     // (America/Sao_Paulo), which is 14:14 for 17:14 UTC.
-    expect(ASSINATURAS[0]?.opcoes).toEqual({ download: "foto-2026-11-09-14h14-555555.jpg" });
+    expect(SIGNED_URL_CALLS[0]?.opcoes).toEqual({ download: "foto-2026-11-09-14h14-555555.jpg" });
   });
 
     it("an old document without a stored name is also downloaded, as `arquivo-…`", async () => {
-    MENSAGENS = [row({ metadata: { raw_type: "document" } })];
+    MESSAGE_ROWS = [row({ metadata: { raw_type: "document" } })];
 
     await GET(new NextRequest(url("?baixar=1")), PARAMS);
 
-    expect(ASSINATURAS[0]?.opcoes).toEqual({ download: "arquivo-555555.xlsx" });
+    expect(SIGNED_URL_CALLS[0]?.opcoes).toEqual({ download: "arquivo-555555.xlsx" });
   });
 });
 
 describe("without ?baixar=1", () => {
     it("follows the 302 without `download`: the card opens the PDF instead of downloading it", async () => {
-    MENSAGENS = [row({ metadata: { media_filename: NAME } })];
+    MESSAGE_ROWS = [row({ metadata: { media_filename: NAME } })];
 
     const res = await GET(new NextRequest(url()), PARAMS);
 
     expect(res.status).toBe(302);
-    expect(ASSINATURAS[0]?.opcoes).toBeUndefined();
+    expect(SIGNED_URL_CALLS[0]?.opcoes).toBeUndefined();
   });
 });
 
 describe("worker window (bytes still on the channel)", () => {
   function withoutBytes(metadata: Record<string, unknown>) {
-    MENSAGENS = [
+    MESSAGE_ROWS = [
       row({
         media_storage_path: null,
         media_url: "https://canal.test/media/abc",
@@ -265,7 +265,7 @@ describe("the name crosses the installed SDK without duplicate encoding", () => 
 
   function useRealSdk(metadata: Record<string, unknown> | null) {
     vi.mocked(createAdminClient).mockReturnValue({ storage: sdk.storage } as never);
-    MENSAGENS = [row({ media_storage_path: path, metadata })];
+    MESSAGE_ROWS = [row({ media_storage_path: path, metadata })];
   }
 
   it.each(["arquivo.xlsx", "Relatório sintético.xlsx", "Planilha [100%] + final.xlsx"])(

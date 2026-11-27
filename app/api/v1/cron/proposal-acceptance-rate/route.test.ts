@@ -3,12 +3,12 @@ import { calcularTaxaDeAceite, organizacoesComPropostas } from "./route";
 
 describe("calcularTaxaDeAceite", () => {
   it("3 aceitas de 10 decididas (aceita+recusada): 30%", () => {
-    const propostas = [
+    const proposals = [
       ...Array(3).fill({ status: "aceita" }),
       ...Array(7).fill({ status: "recusada" }),
       ...Array(2).fill({ status: "enviada" }), // ainda não decidida — fora do denominador
     ];
-    expect(calcularTaxaDeAceite(propostas as never)).toBe(0.3);
+    expect(calcularTaxaDeAceite(proposals as never)).toBe(0.3);
   });
 
   it("zero decididas: null (sem dado suficiente, não é zero)", () => {

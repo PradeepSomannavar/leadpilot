@@ -72,14 +72,14 @@ const ctx = { params: Promise.resolve({ id }) };
 const url = `http://localhost/api/v1/messages/${id}/texto-retido`;
 
 /** FICTIONAL text: nothing real from a customer goes into a test (rule from #4500). */
-const TEXTO_FICTICIO = "combinado fictício de teste, 3 caixas";
+const FICTIONAL_TEXT = "combinado fictício de teste, 3 caixas";
 
 const deletedMessage = () => ({
   id,
   organization_id: "org-1",
   conversation_id: "conversa-1",
   direction: "inbound",
-  body: TEXTO_FICTICIO,
+  body: FICTIONAL_TEXT,
   media_derived_text: null,
   revoked_at: "2026-11-10T12:00:00.000Z",
 });
@@ -112,7 +112,7 @@ describe("with permission", () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data?: { texto?: string } };
-    expect(body.data?.texto).toBe(TEXTO_FICTICIO);
+    expect(body.data?.texto).toBe(FICTIONAL_TEXT);
   });
 });
 
@@ -132,7 +132,7 @@ describe("without permission", () => {
     it("the response does NOT carry the text — neither in an extra field nor in an error message", async () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     const bruto = await res.text();
-    expect(bruto).not.toContain(TEXTO_FICTICIO);
+    expect(bruto).not.toContain(FICTIONAL_TEXT);
     expect(bruto.toLowerCase()).toContain("permission");
   });
 });
@@ -147,7 +147,7 @@ describe("Read-only role (viewer)", () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { data?: { texto?: string } }).data?.texto).toBe(TEXTO_FICTICIO);
+    expect(((await res.json()) as { data?: { texto?: string } }).data?.texto).toBe(FICTIONAL_TEXT);
     expect(lastEntry().action).toBe("message.retained_text_revealed");
     expect(lastEntry().metadata).toMatchObject({ role: "viewer", result: "revelado" });
   });
@@ -159,7 +159,7 @@ describe("Read-only role (viewer)", () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(res.status).toBe(403);
-    expect(await res.text()).not.toContain(TEXTO_FICTICIO);
+    expect(await res.text()).not.toContain(FICTIONAL_TEXT);
     expect(lastEntry().action).toBe("message.retained_text_denied");
     expect(lastEntry().metadata).toMatchObject({ role: "viewer", result: "negado" });
   });
@@ -174,7 +174,7 @@ describe("another organization", () => {
     const bruto = await res.text();
 
     expect(res.status).toBe(409);
-    expect(bruto).not.toContain(TEXTO_FICTICIO);
+    expect(bruto).not.toContain(FICTIONAL_TEXT);
     // The organization filter is the gate: without it the other company's row comes through.
     expect(state.filtrosDaMensagem).toContainEqual(["organization_id", "org-1"]);
   });
@@ -236,7 +236,7 @@ describe("audit of each click", () => {
     const entry = lastEntry();
     expect(entry.action).toBe("message.retained_text_denied");
     expect(entry.metadata).toMatchObject({ result: "negado", message_id: id });
-    expect(JSON.stringify(entry)).not.toContain(TEXTO_FICTICIO);
+    expect(JSON.stringify(entry)).not.toContain(FICTIONAL_TEXT);
   });
 
     it("UNAVAILABLE also audits", async () => {
@@ -257,6 +257,6 @@ describe("audit of each click", () => {
     await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(state.audit.length).toBe(3);
-    expect(JSON.stringify(state.audit)).not.toContain(TEXTO_FICTICIO);
+    expect(JSON.stringify(state.audit)).not.toContain(FICTIONAL_TEXT);
   });
 });
