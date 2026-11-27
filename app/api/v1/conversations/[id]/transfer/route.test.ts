@@ -154,7 +154,7 @@ beforeEach(() => {
 });
 
 function req(body: unknown): NextRequest {
-  return new NextRequest(`http://localhost/api/v1/conversas/${CONV_A}/transfer`, {
+  return new NextRequest(`http://localhost/api/v1/conversations/${CONV_A}/transfer`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -176,7 +176,7 @@ function transferMetadata(): Record<string, unknown> {
   return (entrada?.metadata ?? {}) as Record<string, unknown>;
 }
 
-describe("POST /api/v1/conversas/[id]/transfer — the deal rule belongs to the database (#4019)", () => {
+describe("POST /api/v1/conversations/[id]/transfer — the deal rule belongs to the database (#4019)", () => {
   it("the route does not write to the pipeline: the assignment request carries the card", async () => {
     const res = await transfer();
 
@@ -265,7 +265,7 @@ describe("#3642 (doc 237, 2-A) — the number in the transfer", () => {
   function preview(toUserId: string) {
     return GET(
       new NextRequest(
-        `http://localhost/api/v1/conversas/${CONV_A}/transfer?to_user_id=${toUserId}`,
+        `http://localhost/api/v1/conversations/${CONV_A}/transfer?to_user_id=${toUserId}`,
       ),
       params,
     );

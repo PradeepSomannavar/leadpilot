@@ -291,7 +291,7 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "let pulados",
   "const motivos",
   "const pular",
-  "const organizations",
+  "const organizacoes",
   "const organizacaoDe",
   "for (linha of linhas)",
   "if (enviados > 0)",
@@ -365,17 +365,17 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // One query per organization per run, not per appointment: timezone is passed
     // to `degrausPendentes` before any other row lookup.
-  const organizations = new Map<string, { timezone: string | null; locale: string | null } | null>();
+  const organizacoes = new Map<string, { timezone: string | null; locale: string | null } | null>();
   const organizacaoDe = async (id: string) => {
-    if (!organizations.has(id)) {
+    if (!organizacoes.has(id)) {
       const { data: o } = await admin
         .from("organizations")
         .select("timezone, locale")
         .eq("id", id)
         .maybeSingle();
-      organizations.set(id, o ?? null);
+      organizacoes.set(id, o ?? null);
     }
-    return organizations.get(id) ?? null;
+    return organizacoes.get(id) ?? null;
   };
 
   for (const linha of linhas) {

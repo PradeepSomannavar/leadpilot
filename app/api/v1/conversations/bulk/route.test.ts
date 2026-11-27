@@ -220,7 +220,7 @@ beforeEach(() => {
 });
 
 function request(body: unknown): NextRequest {
-  return new NextRequest("http://localhost/api/v1/conversas/bulk", {
+  return new NextRequest("http://localhost/api/v1/conversations/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -265,7 +265,7 @@ async function bodyOf(res: Response): Promise<{
   return { status: res.status, data: parsed.data ?? {}, error: parsed.error };
 }
 
-describe("POST /api/v1/conversas/bulk", () => {
+describe("POST /api/v1/conversations/bulk", () => {
   it("MIXED ids: the one from another organization is refused AT THE ITEM and does not take the others down", async () => {
     const res = await POST(
       request({ action: "close", ids: [CONV_A, CONV_B, GHOST_CONV] }),
@@ -534,7 +534,7 @@ describe("POST /api/v1/conversas/bulk", () => {
     await POST(request({ action: "close", ids: [CONV_A] }));
     expect(requireRole).toHaveBeenCalledWith(
       "agent",
-      expect.objectContaining({ resource: "conversas" }),
+      expect.objectContaining({ resource: "conversations" }),
     );
   });
 });

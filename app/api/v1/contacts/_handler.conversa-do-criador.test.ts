@@ -176,7 +176,7 @@ function context(actor: Actor, organizationId = ORG): HandlerCtx {
 }
 
 const input = {
-  nome: "Cliente Novo",
+  name: "Cliente Novo",
   phone_number: "32999990000",
   source: "manual",
 } as Parameters<typeof createContactHandler>[2];
