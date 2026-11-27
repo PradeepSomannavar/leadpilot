@@ -30,7 +30,7 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
 
   // The saved end of day anchors the bar and countdown. Previously, both
   // measured to midnight UTC on the deadline date:
-  const diasRestantes = diasAtePrazo(due_at, now);
+  const daysRemaining = diasAtePrazo(due_at, now);
 
   const elapsed = now.getTime() - receivedAt.getTime();
   const progress = progressoDoPrazo(received_at, due_at, now);
@@ -60,11 +60,11 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
         <div className="flex justify-between text-xs text-muted-foreground">
           <span>D+{daysElapsed} ({t("today")})</span>
           <span>
-            {diasRestantes > 0
-              ? `${diasRestantes}d ${t("remaining")}`
-              : diasRestantes === 0
+            {daysRemaining > 0
+              ? `${daysRemaining}d ${t("remaining")}`
+              : daysRemaining === 0
                 ? t("due today")
-                : `${Math.abs(diasRestantes)}d ${t("overdue")}`}
+                : `${Math.abs(daysRemaining)}d ${t("overdue")}`}
           </span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
