@@ -14,27 +14,27 @@ export const dynamic = "force-dynamic";
  * destinations — decision 22-d, issue #1004.
  */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
 
-  const estado = await estadoDosDestinosInternos();
+  const state = await estadoDosDestinosInternos();
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Internal destinations", usuario.idioma)}
+          {traduzir("Internal destinations", user.idioma)}
         </h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "Addresses on this server's network that the installation can reach.",
-            usuario.idioma,
+            user.idioma,
           )}
         </p>
       </div>
       <FormularioDeDestinosInternos
-        listaInicial={[...estado.lista]}
-        vemDoPiso={estado.vemDoPiso}
+        listaInicial={[...state.lista]}
+        vemDoPiso={state.vemDoPiso}
       />
     </div>
   );
