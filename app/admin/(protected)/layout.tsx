@@ -12,13 +12,13 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   // tree and receives the READY value.
   const locale = (user.user_metadata?.locale as string | undefined) ?? null;
   // Two parallel reads for the INSTALLATION in the layout:
-  const [modulos, semSmtp] = await Promise.all([
+  const [enabledModules, withoutSmtp] = await Promise.all([
     modulosLigados(createAdminClient()),
     instalacaoSemSmtp(),
   ]);
   return (
     <IdiomaProvider locale={locale}>
-      <AdminShell userEmail={user.email ?? ""} modulosLigados={modulos} semSmtp={semSmtp}>
+      <AdminShell userEmail={user.email ?? ""} modulosLigados={enabledModules} semSmtp={withoutSmtp}>
         {children}
       </AdminShell>
     </IdiomaProvider>
