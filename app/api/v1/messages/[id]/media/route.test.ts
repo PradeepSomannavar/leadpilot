@@ -35,11 +35,11 @@ import { GET } from "./route";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const MENSAGEM = "55555555-5555-4555-8555-555555555555";
-const SESSAO = "66666666-6666-4666-8666-666666666666";
-const NOME = "Relatorio_Vendas_Outubro.xlsx";
+const MESSAGE = "55555555-5555-4555-8555-555555555555";
+const SESSION = "66666666-6666-4666-8666-666666666666";
+const NAME = "Relatorio_Vendas_Outubro.xlsx";
 
-type Linha = {
+type Row = {
   id: string;
   organization_id: string;
   media_url: string | null;
@@ -54,18 +54,18 @@ type Linha = {
 /** What was asked of Storage — the only place where the name can become a download. */
 const ASSINATURAS: Array<{ bucket: string; path: string; ttl: number; opcoes?: unknown }> = [];
 
-let MENSAGENS: Linha[] = [];
+let MENSAGENS: Row[] = [];
 
-function row(over: Partial<Linha> = {}): Linha {
+function row(over: Partial<Row> = {}): Row {
   return {
-    id: MENSAGEM,
+    id: MESSAGE,
     organization_id: ORG_ID,
     media_url: null,
     media_mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     media_size_bytes: 2048,
-    media_storage_path: `${ORG_ID}/conv/${MENSAGEM}.xlsx`,
+    media_storage_path: `${ORG_ID}/conv/${MESSAGE}.xlsx`,
     metadata: null,
-    channel_session_id: SESSAO,
+    channel_session_id: SESSION,
     ...over,
   };
 }
@@ -114,10 +114,10 @@ function adminFake() {
 }
 
 function url(query = ""): string {
-  return `http://localhost/api/v1/messages/${MENSAGEM}/media${query}`;
+  return `http://localhost/api/v1/messages/${MESSAGE}/media${query}`;
 }
 
-const PARAMS = { params: Promise.resolve({ id: MENSAGEM }) };
+const PARAMS = { params: Promise.resolve({ id: MESSAGE }) };
 
 beforeEach(() => {
   ASSINATURAS.length = 0;
@@ -137,21 +137,21 @@ beforeEach(() => {
 
 describe("?baixar=1 with a stored original name", () => {
     it("signs with `download` = original name, so the file arrives named", async () => {
-    MENSAGENS = [row({ metadata: { media_filename: NOME } })];
+    MENSAGENS = [row({ metadata: { media_filename: NAME } })];
 
     const res = await GET(new NextRequest(url("?baixar=1")), PARAMS);
 
     expect(res.status).toBe(302);
     expect(ASSINATURAS).toHaveLength(1);
     expect(ASSINATURAS[0]).toMatchObject({ bucket: "whatsapp-media", ttl: 3600 });
-    expect(ASSINATURAS[0]?.opcoes).toEqual({ download: NOME });
+    expect(ASSINATURAS[0]?.opcoes).toEqual({ download: NAME });
   });
 
     it("a name with accents and spaces arrives intact at Storage", async () => {
     MENSAGENS = [
       row({
         media_mime: "application/pdf",
-        media_storage_path: `${ORG_ID}/conv/${MENSAGEM}.pdf`,
+        media_storage_path: `${ORG_ID}/conv/${MESSAGE}.pdf`,
         metadata: { media_filename: "Orçamento Ação 2026.pdf" },
       }),
     ];
@@ -168,7 +168,7 @@ describe("?baixar=1 without an original name", () => {
       row({
         metadata: null,
         media_mime: "image/jpeg",
-        media_storage_path: `${ORG_ID}/conv/${MENSAGEM}.jpg`,
+        media_storage_path: `${ORG_ID}/conv/${MESSAGE}.jpg`,
         sent_at: "2026-11-09T17:14:30.000Z",
       }),
     ];
@@ -192,7 +192,7 @@ describe("?baixar=1 without an original name", () => {
 
 describe("without ?baixar=1", () => {
     it("follows the 302 without `download`: the card opens the PDF instead of downloading it", async () => {
-    MENSAGENS = [row({ metadata: { media_filename: NOME } })];
+    MENSAGENS = [row({ metadata: { media_filename: NAME } })];
 
     const res = await GET(new NextRequest(url()), PARAMS);
 
@@ -249,7 +249,7 @@ describe("worker window (bytes still on the channel)", () => {
 });
 
 describe("the name crosses the installed SDK without duplicate encoding", () => {
-  const path = `${ORG_ID}/conv/${MENSAGEM}.xlsx`;
+  const path = `${ORG_ID}/conv/${MESSAGE}.xlsx`;
   const token = "token_ficticio.A-B_C.123";
 
   // Synthetic transport, real SDK from the lockfile: no real network or Storage.
