@@ -22,13 +22,13 @@ describe("a âncora da agenda", () => {
     ).toBe(false);
 
     expect(
-      /setAncora\(\s*new Date\(\)\s*\)/.test(fonte),
+      /(?:setAncora|setAnchorDate)\(\s*new Date\(\)\s*\)/.test(fonte),
       'o botão "Hoje" voltou a usar o relógio do navegador: ele desfaz a âncora do ' +
         "servidor a um clique, e o defeito volta sem passar por nenhum outro teste.",
     ).toBe(false);
 
     expect(
-      fonte.includes("ancoraLocalDoDia(hojeNaOrganizacao)"),
+      /ancoraLocalDoDia\((?:hojeNaOrganizacao|todayInOrganization)\)/.test(fonte),
       "o cliente não ancora mais na data que o servidor resolveu",
     ).toBe(true);
   });
@@ -42,19 +42,19 @@ describe("a âncora da agenda", () => {
     ).toBe(true);
 
     expect(
-      /fusoUtilizavel\([^)]*fusoDeApresentacao/.test(fonte),
+      /fusoUtilizavel\([^)]*(?:fusoDeApresentacao|displayTimeZone)/.test(fonte),
       "o fuso da PESSOA voltou a decidir a semana — a decisão do dono é que o " +
         "relógio é da organização (#1350)",
     ).toBe(false);
 
     expect(
-      fonte.includes("hojeNaOrganizacao={hojeNaOrganizacao}"),
+      /hojeNaOrganizacao=\{(?:hojeNaOrganizacao|todayInOrganization)\}/.test(fonte),
       "a data resolvida parou de viajar ao cliente — sem ela ele recalcula sozinho",
     ).toBe(true);
   });
 
   it("a varredura ENCONTRA os dois arquivos — regex quebrado passaria por vacuidade", () => {
-    expect(semProsa(CLIENTE)).toMatch(/setAncora/);
+    expect(semProsa(CLIENTE)).toMatch(/setAncora|setAnchorDate/);
     expect(semProsa(SERVIDOR)).toMatch(/semanaSemente\(/);
   });
 });

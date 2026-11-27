@@ -94,31 +94,33 @@ describe("o gesto não colide com o card", () => {
 describe("o elo que some sem barulho", () => {
   it("a rota do quadro anexa a conversa — sem isso o slot nunca tem o que mostrar", () => {
     const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
-    expect(fonte, "falta withConversas").toContain("withConversas");
+    expect(fonte, "falta withConversas").toMatch(/withConversas|withConversations/);
     expect(fonte, "withConversas não foi chamada").toMatch(
-      /leadsComConversa\s*=\s*await withConversas/,
+      /(?:leadsComConversa|dealsWithConversation)\s*=\s*await (?:withConversas|withConversations)/,
     );
     expect(
       fonte,
       "o resultado de withConversas não alimenta withMarcadoresDoContato (cadeia: withConversas → withMarcadoresDoContato → resposta)",
-    ).toMatch(/withMarcadoresDoContato\(\s*supabase,[\s\S]*?leadsComConversa\.leads/);
+    ).toMatch(/(?:withMarcadoresDoContato|withContactMarkers)\(\s*supabase,[\s\S]*?(?:leadsComConversa|dealsWithConversation)\.leads/);
     expect(
       fonte,
       "a resposta não sai da última etapa (cadeia: withConversas → withMarcadoresDoContato → resposta)",
-    ).toMatch(/leads:\s*leadsComMarcadores\.leads/);
+    ).toMatch(/leads:\s*(?:leadsComMarcadores|dealsWithMarkers)\.leads/);
   });
 
   it("contato SEM conversa sai como `null`, não ausente — senão \"Abrir conversa\" nunca aparece (#1993)", () => {
     const fonte = readFileSync("app/api/v1/pipelines/[id]/board/route.ts", "utf8");
-    const corpo = fonte.slice(fonte.indexOf("async function withConversas"));
+    const inicio = fonte.search(/async function (?:withConversas|withConversations)\b/);
+    expect(inicio).toBeGreaterThan(-1);
+    const corpo = fonte.slice(inicio);
     const daFuncao = corpo.slice(0, corpo.indexOf("\n}\n"));
     // Lead sem contato continua sem o campo: ele sai antes, e é ausência legítima.
     expect(daFuncao).toMatch(/if \(!lead\.contact_id\) return lead;/);
     expect(daFuncao, "contato sem conversa precisa virar `conversa: null`").toMatch(
-      /conversa:\s*conversa\s*\?\?\s*null/,
+      /conversa:\s*(?:conversa|conversation)\s*\?\?\s*null/,
     );
     expect(daFuncao, "espalhar condicional deixa o campo ausente (undefined)").not.toMatch(
-      /\.\.\.\(conversa\s*\?/,
+      /\.\.\.\((?:conversa|conversation)\s*\?/,
     );
   });
 

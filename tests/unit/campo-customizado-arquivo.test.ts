@@ -328,9 +328,9 @@ describe("fiação — o card do quadro lê o anexo que a rota anexou", () => {
     expect(rota, "a rota não importa a regra do card").toMatch(
       /from\s*"@\/lib\/kanban\/anexos-no-card"/,
     );
-    expect(rota, "a rota não chama withAnexos").toMatch(/leadsComAnexos\s*=\s*await withAnexos\(/);
+    expect(rota, "a rota não chama withAnexos").toMatch(/(?:leadsComAnexos|dealsWithAttachments)\s*=\s*await (?:withAnexos|withAttachments)\(/);
     expect(rota, "o resultado de withAnexos não chega à resposta").toMatch(
-      /withConversas\(\s*supabase,\s*\(pipeline as Pipeline\)\.organization_id,\s*leadsComAnexos\.leads,?\s*\)/,
+      /(?:withConversas|withConversations)\(\s*supabase,\s*\(pipeline as Pipeline\)\.organization_id,\s*(?:leadsComAnexos|dealsWithAttachments)\.leads,?\s*\)/,
     );
     expect(rota, "a leitura não é em lotes").toMatch(/crm_lead_attachments/);
     expect(rota, "a leitura não filtra pela organização da sessão").toMatch(

@@ -92,7 +92,7 @@ describe("nomeDoContato — o nome de gente, sem telefone nem literal", () => {
 describe("a sétima cópia não nasce", () => {
   const CADEIA = /(display_name\b\s*(\?\.\s*trim\(\)\s*)?(\|\||\?\?))|((\|\||\?\?)\s*[\w$.?]*display_name\b)/;
 
-  const LEITURAS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string; motivo: string }> = [
+  const LEITURAS_LEGITIMAS: ReadonlyArray<{ arquivo: string; trecho: string | RegExp; motivo: string }> = [
     // ── prospecção (PR #963): nenhuma destas é nome de CONTATO ──────────────
     {
       arquivo: "components/connections/CanalBotClient.tsx",
@@ -122,7 +122,7 @@ describe("a sétima cópia não nasce", () => {
     },
     {
       arquivo: "app/api/v1/conversations/[id]/transfer/route.ts",
-      trecho: "display_name: linha?.display_name ?? null,",
+      trecho: /display_name: (?:linha|sessionRow)\?\.display_name \?\? null,/,
       motivo: "a prévia da transferência devolve as colunas do CANAL (channel_sessions) cruas; quem rotula é a tela",
     },
     {
@@ -132,7 +132,7 @@ describe("a sétima cópia não nasce", () => {
     },
     {
       arquivo: "app/api/v1/channels/official/route.ts",
-      trecho: 'display_name: existente?.display_name || (validacao.verifiedName ?? "Official channel"),',
+      trecho: /display_name: (?:existente|existing)\?\.display_name \|\| \((?:validacao|validation)\.verifiedName \?\? "Official channel"\),/,
       motivo: "nome interno do CANAL oficial preservado ao salvar a credencial de novo, não de contato",
     },
     {
@@ -142,12 +142,12 @@ describe("a sétima cópia não nasce", () => {
     },
     {
       arquivo: "app/api/v1/contacts/import/route.ts",
-      trecho: "display_name: contato.display_name ?? null,",
+      trecho: /display_name: (?:contato|contact)\.display_name \?\? null,/,
       motivo: "grava a coluna lida do CSV; não decide o nome exibido",
     },
     {
       arquivo: "app/api/v1/cron/channel-health/route.ts",
-      trecho: 'const apelido = s.display_name ?? s.phone_number ?? "no name";',
+      trecho: /const (?:apelido|label) = s\.display_name \?\? s\.phone_number \?\? "no name";/,
       motivo: "apelido do CANAL no aviso de saúde; `channel_sessions` não tem `name`",
     },
     {
@@ -205,9 +205,12 @@ describe("a sétima cópia não nasce", () => {
       linhas.forEach((linha, i) => {
         // Fora as organizações: `organizations.display_name` é outro conceito e
         // tem cadeia própria e legítima.
-        if (!CADEIA.test(linha) || /org|tenant|session/i.test(linha)) return;
-        const legitima = LEITURAS_LEGITIMAS.find((l) => l.arquivo === f && linha.includes(l.trecho));
+        if (!CADEIA.test(linha)) return;
+        const legitima = LEITURAS_LEGITIMAS.find((l) =>
+          l.arquivo === f && (typeof l.trecho === "string" ? linha.includes(l.trecho) : l.trecho.test(linha)),
+        );
         if (legitima) autorizadas.add(legitima);
+        else if (/org|tenant|session/i.test(linha)) return;
         else reincidentes.push(`${f}:${i + 1}: ${linha.trim().slice(0, 110)}`);
       });
     }

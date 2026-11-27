@@ -17,7 +17,7 @@ describe("ajuste determinístico de estilo na tela", () => {
   it("mostra o primeiro item da lista fechada como toggle — → ,", () => {
     expect(componente).toContain('data-testid="ajuste-sem-travessao-longo"');
     expect(componente).toContain("— → ,");
-    expect(componente).toContain('checked={ligado}');
+    expect(componente).toMatch(/checked=\{(?:ligado|enabled)\}/);
     expect(componente).toContain('ajuste: "sem_travessao_longo", enabled');
   });
 

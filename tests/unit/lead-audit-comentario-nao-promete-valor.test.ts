@@ -12,15 +12,16 @@ const PROMESSA_ANTIGA = "Quem precisa do valor anterior tem `api_audit_log`";
 const CONFESSAO_VELHA = "O valor anterior NÃO é guardado em lugar nenhum";
 
 /** A regra medida que a #1755 passou a vigiar: lista branca, não acesso geral. */
-const REGRA_NOVA = "ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII";
+const REGRA_NOVA = /ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII|BEFORE-AND-AFTER OF ONLY THE TYPED FIELDS WITHOUT PII/;
 
 describe("o comentário da timeline não promete o valor anterior", () => {
   it("diz a regra medida: antes-depois só dos campos tipados sem PII", () => {
     const fonte = fs.readFileSync(HANDLER, "utf8");
-    expect(fonte).toContain(REGRA_NOVA);
+    expect(fonte).toMatch(REGRA_NOVA);
     // CONTROLE DE VACUIDADE: a frase de quando NADA era guardado também não
     // pode voltar — hoje ela seria mentira no sentido oposto.
     expect(fonte).not.toContain(CONFESSAO_VELHA);
+    expect(fonte).not.toMatch(/the previous value is not stored anywhere/i);
   });
 
   it("não reaparece a promessa de que 'quem precisa do valor anterior tem api_audit_log'", () => {
@@ -28,6 +29,7 @@ describe("o comentário da timeline não promete o valor anterior", () => {
     expect(fonte).not.toContain(PROMESSA_ANTIGA);
     expect(fonte).not.toMatch(/valor anterior[^\n]{0,80}tem[^\n]{0,40}?api_audit_log/);
     expect(fonte).not.toMatch(/tem[^\n]{0,80}api_audit_log[^\n]*(registra a|guarda a)/);
+    expect(fonte).not.toMatch(/(?:need|needs)[^\n]{0,80}previous value[^\n]{0,80}api_audit_log/i);
   });
 
   it("o audit de lead.updated leva os nomes e o par antes/depois da lista branca", () => {

@@ -336,7 +336,7 @@ describe("ContatoDoNegocio — o escritor das pessoas relacionadas (a #3083 F1)"
 describe("a fiação — quem usa a regra a chama", () => {
   it("⭐ a rota lê o dado do contato na MESMA consulta dos marcadores e o aplica nos leads", () => {
     const rota = fonte("app/api/v1/pipelines/[id]/board/route.ts");
-    const inicio = rota.indexOf("async function withMarcadoresDoContato");
+    const inicio = rota.search(/async function (?:withMarcadoresDoContato|withContactMarkers)\b/);
     const fim = rota.indexOf("async function withNextActions");
     expect(inicio, "a etapa dos marcadores sumiu da rota").toBeGreaterThan(-1);
     const etapa = rota.slice(inicio, fim);
@@ -345,11 +345,11 @@ describe("a fiação — quem usa a regra a chama", () => {
       /\.select\(\s*"id, tags, phone_number, email, custom_fields, is_anonymized"\s*\)/,
     );
     expect(etapa, "anexarDadosDoContato não é chamada na etapa").toMatch(
-      /anexarDadosDoContato\(\s*leadsDoQuadro,\s*linhas\s*\)/,
+      /anexarDadosDoContato\(\s*(?:leadsDoQuadro|boardDeals),\s*(?:linhas|rows)\s*\)/,
     );
     // sem etapa nova na cadeia: `funil-filtro-de-tag-le-as-duas-caixas` e
     // `kanban-atalho-conversa` vigiam withConversas → withMarcadoresDoContato → resposta
-    expect(rota).toMatch(/leads:\s*leadsComMarcadores\.leads/);
+    expect(rota).toMatch(/leads:\s*(?:leadsComMarcadores|dealsWithMarkers)\.leads/);
   });
 
   it("o card e o dossiê renderizam os componentes novos", () => {

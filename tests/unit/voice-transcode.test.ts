@@ -101,14 +101,14 @@ describe("o elo que some sem barulho", () => {
     // destinatário, e deixaria guardado um formato que só um canal aceita.
     const fonte = readFileSync("app/api/v1/conversations/[id]/media/route.ts", "utf8");
     expect(fonte).toContain("transcodificarNotaDeVoz");
-    expect(fonte).toMatch(/upload\(storagePath,\s*buffer,\s*\{\s*contentType:\s*mimeFinal/);
+    expect(fonte).toMatch(/upload\(storagePath,\s*buffer,\s*\{\s*contentType:\s*(?:mimeFinal|finalMime)/);
   });
 
   it("devolve o mime do arquivo GUARDADO, não o que chegou", () => {
     // Devolver o original mandaria o canal buscar um `webm` que já não existe —
     // o mesmo defeito, um passo adiante.
     const fonte = readFileSync("app/api/v1/conversations/[id]/media/route.ts", "utf8");
-    expect(fonte).toMatch(/media_mime:\s*mimeFinal/);
+    expect(fonte).toMatch(/media_mime:\s*(?:mimeFinal|finalMime)/);
     expect(fonte).toMatch(/media_size_bytes:\s*buffer\.length/);
   });
 });

@@ -154,29 +154,31 @@ describe("num serviço a tela não oferece nem envia duração", () => {
   });
 
   it("o campo some em qualquer serviço — inclusive o individual por profissional", () => {
-    expect(tela).toContain("permiteEscolherDuracao={!tipo.servico}");
-    expect(tela).not.toContain("permiteEscolherDuracao={!remarcandoId");
+    expect(tela).toMatch(/permiteEscolherDuracao=\{!(?:tipo|eventType)\.servico\}/);
+    expect(tela).not.toMatch(/permiteEscolherDuracao=\{!(?:remarcandoId|reschedulingId)/);
   });
 
   it("o POST de um serviço não leva duration_minutes", () => {
-    const inicio = tela.indexOf("return marcar");
+    const inicio = tela.search(/return (?:marcar|book)\b/);
+    expect(inicio).toBeGreaterThan(-1);
     const bloco = tela.slice(inicio, tela.indexOf(".then((r) => {", inicio));
-    expect(bloco).toContain("duration_minutes: tipo.servico ? undefined : duracaoDoAtendimento");
+    expect(bloco).toMatch(/duration_minutes: (?:tipo|eventType)\.servico \? undefined : (?:duracaoDoAtendimento|appointmentDuration)/);
   });
 
   it("a consulta de horários de um serviço não manda duracao_minutos", () => {
-    expect(tela).toMatch(/duracao_minutos: tipo\.servico\s*\?\s*undefined/);
+    expect(tela).toMatch(/duracao_minutos: (?:tipo|eventType)\.servico\s*\?\s*undefined/);
   });
 
   it("⭐ o PATCH da remarcação LEVA a duração escolhida (#4450)", () => {
-    const inicio = tela.indexOf("return remarcar");
+    const inicio = tela.search(/return (?:remarcar|reschedule)\b/);
+    expect(inicio).toBeGreaterThan(-1);
     const bloco = tela.slice(inicio, tela.indexOf(".then((r) => {", inicio));
-    expect(bloco).toContain("duration_minutes: tipo.servico ? undefined : duracaoDoAtendimento");
+    expect(bloco).toMatch(/duration_minutes: (?:tipo|eventType)\.servico \? undefined : (?:duracaoDoAtendimento|appointmentDuration)/);
   });
 
   it("⭐ ao remarcar, a consulta de horários usa a duração DIGITADA, não a do bloco (#4450)", () => {
     expect(tela).toMatch(
-      /duracao_minutos: tipo\.servico\s*\?\s*undefined\s*:\s*\(duracaoEscolhida \?\? duracaoDoCompromisso \?\? tipo\.duracaoMin\)/,
+      /duracao_minutos: (?:tipo|eventType)\.servico\s*\?\s*undefined\s*:\s*\((?:duracaoEscolhida|selectedDuration) \?\? (?:duracaoDoCompromisso|reschedulingDuration) \?\? (?:tipo|eventType)\.duracaoMin\)/,
     );
   });
 });

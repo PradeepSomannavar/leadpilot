@@ -87,7 +87,7 @@ describe("o outro lado: assinatura BOA não pode ser marcada como inválida", ()
     const s = fonte();
     const depoisDoArquivo = s.slice(onde(s, "await abrirArquivoDoWebhook("));
     const entrega = onde(depoisDoArquivo, 'return ok({ status: "accepted" }');
-    const agendamento = onde(depoisDoArquivo, /agendar\(async \(\) => \{\s*await processarDepoisDaResposta\(/);
+    const agendamento = onde(depoisDoArquivo, /(?:agendar|schedule)\(async \(\) => \{\s*await processarDepoisDaResposta\(/);
     expect(entrega, "a saída que responde antes sumiu — o caso de cima deixou de vigiá-la").toBeGreaterThan(-1);
     expect(agendamento).toBeGreaterThan(-1);
     expect(agendamento).toBeLessThan(entrega);

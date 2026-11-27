@@ -18,7 +18,7 @@ describe("endereço e observação existem na marcação e chegam ao compromisso
     expect(tela).toContain('data-testid="observacao-do-compromisso"');
     // Remarcar não oferece: o PATCH ainda não aceita estes campos.
     const bloco = tela.slice(
-      tela.indexOf("{!remarcandoId ? ("),
+      tela.search(/\{!(?:remarcandoId|reschedulingId) \? \(/),
       tela.indexOf("<PainelDeMarcacao"),
     );
     expect(bloco).toContain("EnderecoDaMarcacao");
@@ -26,7 +26,8 @@ describe("endereço e observação existem na marcação e chegam ao compromisso
   });
 
   it("o POST manda location_details e description — não notes", () => {
-    const inicio = tela.indexOf("return marcar");
+    const inicio = tela.search(/return (?:marcar|book)\b/);
+    expect(inicio).toBeGreaterThan(-1);
     const bloco = tela.slice(inicio, tela.indexOf(".then((r) => {", inicio));
     expect(bloco).toContain("location_details:");
     expect(bloco).toContain("description:");
