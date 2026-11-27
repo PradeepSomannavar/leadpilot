@@ -147,7 +147,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!parsed.success) {
     return fail("invalid_request", t("Missing name, language, or content."), 422, { requestId });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
   const adapter = getAdapter(r.ctx.provider);
   if (!adapter.templates) {
@@ -155,12 +155,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   try {
-    if (corpo.acao === "editar" || corpo.acao === "apagar") {
+    if (body.acao === "editar" || body.acao === "apagar") {
       const management = await executarGestao(
         adapter.templates,
         createAdminClient(),
         { orgId: r.ctx.orgId, sessionId: r.ctx.sessionId, sessionRef: r.ctx.sessionRef },
-        corpo,
+        body,
       );
       if (!management.ok) {
         // Deleting a template in use would make the follow-up step skip and the agent
@@ -179,21 +179,21 @@ export async function POST(req: NextRequest): Promise<Response> {
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    if (corpo.acao === "criar") {
+    if (body.acao === "criar") {
       // The platform validates the name format and returns the reason with a code. We don't
       // duplicate the rule: copied rules age separately from their source.
       await adapter.templates.create({
         organizationId: r.ctx.orgId,
         sessionRef: r.ctx.sessionRef,
         draft: {
-          name: corpo.name,
-          language: corpo.language,
-          category: corpo.category,
-          components: corpo.components,
+          name: body.name,
+          language: body.language,
+          category: body.category,
+          components: body.components,
         },
       });
       await audit({
@@ -203,7 +203,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
