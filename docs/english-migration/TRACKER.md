@@ -3,16 +3,16 @@
 Owner ticks a box **after merging** the ticket's PR into `feat/english-code`. Agents never edit this file.
 Plan: [PLAN.md](PLAN.md) · Rules for agents: [AGENT-BRIEF.md](AGENT-BRIEF.md) · Prompts: [tickets/README.md](tickets/README.md)
 
-## ▶ Resume here (updated 2026-11-23)
-- **Merged:** W2-EXP-01…09, W2-PATHS, W2-ROUTES, W2-DB-01, 02, 04, W2-CONTRACTS (PRs #3–#7, #9–#11, #13, #15–#20) · W1-C01 parts 1–3 (#8, #12, #14: 77 of 503 files, branch `en/W1-C01`).
-- **All 18 W2 naming maps merged.** In progress: W1-C01 (rest), W1-C02, W1-C03.
-- **Not started yet:** W1-C02…C24, W1-D01…D20, W1-SH, W1-SQL.
-- **Review tools (Claude):** `check-w1.mjs <ID>`, `check-db-map.mjs <maps…>`, `check-contracts-map.mjs`. Path and route maps are checked by replaying them on `git ls-tree` (W3-apply.md notes the apply order).
+## ▶ Resume here (updated 2026-11-28)
+- **Merged:** all W2 naming-map PRs listed below; W1-C01 through #33; W1-D01 through #31. Coordinator: GPT-6.1 Sol.
+- **Merged as partial, NOT complete:** W1-C02 #34 and W1-C03 #32. C02 needs retained-local review; C03 still has substantial untranslated test titles. See [the review and remaining work](reviews/2026-11-28-w1-review.md).
+- **Not started yet:** W1-C04…C24, W1-D02…D20, W1-SH, W1-SQL. G1/W3 have not started.
+- **Review tools:** `check-w1.mjs <ID>`, `check-db-map.mjs <maps…>`, `check-contracts-map.mjs`. The W1 checker does NOT prove semantic equivalence or title completeness: it missed a removed default and untranslated titles. Source-reading guards must be baseline-compared, not deferred automatically to W5.
 - **To restart:** one OpenCode session per ticket, each with the line
   `Ticket <ID>: follow C:\Users\Asus\DeskcommCRM\docs\english-migration\tickets\WORKER.md exactly, with TICKET=<ID>.`
   Keep about 4 at a time.
-- **W1-C01 continues on its branch:** `git merge origin/feat/english-code`, then the remaining files in big batches, checks once at the end.
-- **Reviewing a W1 PR (Claude):** `node tools/english-migration/check-w1.mjs <ID>`. Map PRs are checked for existing names and cross-ticket consistency.
+- **Continue C02/C03:** start from the latest `origin/feat/english-code`, preserve the reviewed fixes, and list every remaining file/guard-dependent exception honestly. Merging a partial PR does not finish its ticket.
+- **Verification:** 465-file integration run, all failing files rerun on unchanged baseline, 29 introduced failures corrected; affected checks, typecheck and lint rerun. There remain 118 baseline failures in that selected run; this is not a full-suite green. Details and limits are in the review above.
 
 ## Done before the agents (Claude, 2026-11-22)
 - [x] P0 freeze: tag `checkpoint/ui-english`, branch `feat/english-code`, tag `en-phase-0`
@@ -26,9 +26,9 @@ Code — [tickets/W1-C.md](tickets/W1-C.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| ◐ #8, #12, #14, #25 (229/503 files) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
-| ◐ #26 (50/328 files) | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
-| ◐ #24 (74/382 files) | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
+| [x] #8, #12, #14, #25, #33 (reviewed) | W1-C01 | 503 | 419k | app/(public)/, app/403/, app/500/, app/503/, app/account-suspended/, app/acesso-revogado/ +27 |
+| ◐ #26, #34 — retained-local review remains | W1-C02 | 328 | 421k | app/api/v1/contacts/, app/api/v1/conversation-tags/, app/api/v1/conversations/, app/api/v1/conversions/, app/api/v1/cron/, app/api/v1/demandas/ +23 |
+| ◐ #24, #32 — untranslated titles remain | W1-C03 | 382 | 444k | app/api/v1/pipelines/, app/api/v1/plataformas-de-anuncio/, app/api/v1/products/, app/api/v1/proposals/, app/api/v1/prospecting/, app/api/v1/rastreio/ +22 |
 | [ ] | W1-C04 | 415 | 449k | app/app/campaigns/, app/app/cold-call/, app/app/comandas/, app/app/companies/, app/app/connections/, app/app/contacts/ +39 |
 | [ ] | W1-C05 | 373 | 443k | components/ai/, components/app/, components/auth/, components/branding/, components/campanhas/, components/channels/ +23 |
 | [ ] | W1-C06 | 454 | 357k | curso/, evidence/, hooks/, lib/admin/, lib/agencias/, lib/agenda/ +1 |
@@ -55,7 +55,7 @@ Docs — [tickets/W1-D.md](tickets/W1-D.md):
 
 | ✓ | Ticket | Files | Size | Areas |
 |---|---|---|---|---|
-| ◐ #23, #27 (37+ of 89 files) | W1-D01 | 89 | 663k | .agents/, .changes/, .claude/, .github/, .specs/, app/ +3 |
+| [x] #23, #27, #31 (reviewed) | W1-D01 | 89 | 663k | .agents/, .changes/, .claude/, .github/, .specs/, app/ +3 |
 | [ ] | W1-D02 | 38 | 598k | docs/architecture/, docs/audits/, docs/brand/, docs/business-rules/, docs/decola-ai/, docs/deploy-hostgator/ +2 |
 | [ ] | W1-D03 | 46 | 589k | docs/design/, docs/doctrine/, docs/evidence/, docs/features/, docs/growth/, docs/handoff/ +1 |
 | [ ] | W1-D04 | 4 | 649k | docs/handoffs/ |
