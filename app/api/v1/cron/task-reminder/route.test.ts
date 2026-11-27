@@ -38,8 +38,8 @@ const NOTHING_SEEN = new Set<string>();
 /** Who is still on the team, in the `${organization_id}:${user_id}` pair the route builds. */
 const TEAM = new Set(["org-1:pessoa-1"]);
 
-describe("lembretesDaRodada — a janela de aviso", () => {
-  it("tarefa que vence em 2h, com a janela padrão de 1h: a rodada não avisa", () => {
+describe("lembretesDaRodada — the notification window", () => {
+  it("a task due in 2h, with the default 1h window: the run does not notify", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM, tarefas: [task({ due_date: new Date(NOW.getTime() + 120 * MIN).toISOString() })], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -47,7 +47,7 @@ describe("lembretesDaRodada — a janela de aviso", () => {
     expect(r).toEqual([]);
   });
 
-  it("tarefa que vence em 30min: a rodada avisa, como task_due", () => {
+  it("a task due in 30min: the run notifies, as task_due", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM, tarefas: [task({ due_date: new Date(NOW.getTime() + 30 * MIN).toISOString() })], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -56,7 +56,7 @@ describe("lembretesDaRodada — a janela de aviso", () => {
     expect(r[0]?.categoria).toBe("task_due");
   });
 
-  it("a janela que a PESSOA escolheu é a que vale", () => {
+  it("the window the PERSON chose is the one that counts", () => {
     const t = task({ due_date: new Date(NOW.getTime() + 30 * MIN).toISOString() });
     const preferences = new Map([["pessoa-1", pref({ antecedencia_min: 15 })]]);
     expect(lembretesDaRodada({ membrosAtivos: TEAM, tarefas: [t], preferencias: preferences, jaAvisados: NOTHING_SEEN }, NOW)).toEqual([]);
@@ -68,8 +68,8 @@ describe("lembretesDaRodada — a janela de aviso", () => {
   });
 });
 
-describe("lembretesDaRodada — a vencida sem conclusão", () => {
-  it("tarefa vencida e pendente, com task_overdue ligado: dispara", () => {
+describe("lembretesDaRodada — the overdue one with no completion", () => {
+  it("an overdue and pending task, with task_overdue on: fires", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM,
         tarefas: [task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString() })],
@@ -82,7 +82,7 @@ describe("lembretesDaRodada — a vencida sem conclusão", () => {
     expect(r[0]?.categoria).toBe("task_overdue");
   });
 
-  it("tarefa vencida MAS concluída não gera aviso nenhum", () => {
+  it("an overdue BUT completed task generates no notice at all", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM,
         tarefas: [task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString(), status: "done" })],
@@ -94,7 +94,7 @@ describe("lembretesDaRodada — a vencida sem conclusão", () => {
     expect(r).toEqual([]);
   });
 
-  it("o padrão do produto NÃO repete em vencida — quem não escolheu recebe só o aviso de antecedência", () => {
+  it("the product default does NOT repeat on overdue — whoever did not choose receives only the lead-time notice", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM, tarefas: [task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString() })], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -103,8 +103,8 @@ describe("lembretesDaRodada — a vencida sem conclusão", () => {
   });
 });
 
-describe("lembretesDaRodada — a preferência desligada não manda nada", () => {
-  it("task_due desligado: a tarefa dentro da janela fica sem aviso", () => {
+describe("lembretesDaRodada — a switched-off preference sends nothing", () => {
+  it("task_due off: the task inside the window stays without a notice", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM,
         tarefas: [task({ due_date: new Date(NOW.getTime() + 5 * MIN).toISOString() })],
@@ -116,7 +116,7 @@ describe("lembretesDaRodada — a preferência desligada não manda nada", () =>
     expect(r).toEqual([]);
   });
 
-  it("task_overdue desligado: a tarefa vencida fica sem aviso", () => {
+  it("task_overdue off: the overdue task stays without a notice", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM,
         tarefas: [task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString() })],
@@ -128,7 +128,7 @@ describe("lembretesDaRodada — a preferência desligada não manda nada", () =>
     expect(r).toEqual([]);
   });
 
-  it("as duas desligadas: nenhuma tarefa da rodada vira aviso", () => {
+  it("both off: no task in the run becomes a notice", () => {
     const preferences = new Map([["pessoa-1", pref({ task_due: false, task_overdue: false })]]);
     const tasks = [
       task({ id: "t1", due_date: new Date(NOW.getTime() + 5 * MIN).toISOString() }),
@@ -138,8 +138,8 @@ describe("lembretesDaRodada — a preferência desligada não manda nada", () =>
   });
 });
 
-describe("lembretesDaRodada — o que nunca vira aviso", () => {
-  it("tarefa sem responsável não avisa: não há a quem mandar", () => {
+describe("lembretesDaRodada — what never becomes a notice", () => {
+  it("a task with no assignee does not notify: there is nobody to send to", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM, tarefas: [task({ assigned_to: null })], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -147,13 +147,13 @@ describe("lembretesDaRodada — o que nunca vira aviso", () => {
     expect(r).toEqual([]);
   });
 
-  it("a ocasião já avisada não repete — é a trava que o item da Central grava", () => {
+  it("an already-notified occasion does not repeat — that is the lock the Central item stores", () => {
     const t = task({ due_date: new Date(NOW.getTime() + 5 * MIN).toISOString() });
     const jaAvisados = new Set([chaveDoAviso(ocasiaoDaTarefa(t, "task_due"))]);
     expect(lembretesDaRodada({ membrosAtivos: TEAM, tarefas: [t], preferencias: NO_PREFERENCE, jaAvisados }, NOW)).toEqual([]);
   });
 
-  it("a trava é POR CATEGORIA: task_due já avisado não impede o task_overdue", () => {
+  it("the lock is PER CATEGORY: an already-notified task_due does not block the task_overdue", () => {
     // The same task has two moments, and the second doesn't vanish because the first
     // became a Central item — the person still needs to know the deadline passed.
     const t = task({ due_date: new Date(NOW.getTime() - 5 * MIN).toISOString() });
@@ -169,7 +169,7 @@ describe("lembretesDaRodada — o que nunca vira aviso", () => {
     expect(r[0]?.categoria).toBe("task_overdue");
   });
 
-  it("responsável sem preferência gravada cai no PADRÃO do produto, e não no silêncio", () => {
+  it("an assignee with no stored preference falls back to the product DEFAULT, not to silence", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: TEAM, tarefas: [task({ due_date: new Date(NOW.getTime() + 5 * MIN).toISOString() })], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -178,43 +178,43 @@ describe("lembretesDaRodada — o que nunca vira aviso", () => {
   });
 });
 
-describe("a rota escreve na ORGANIZAÇÃO DA TAREFA, e com o par que a trava lê", () => {
+describe("the route writes into the TASK'S ORGANIZATION, and with the pair the lock reads", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("o item da Central nasce com organization_id vindo da linha da tarefa", () => {
+  it("the Central item is born with organization_id coming from the task row", () => {
     expect(source).toContain("organization_id: tarefa.organization_id");
     expect(source).not.toContain('searchParams.get("organization_id")');
   });
 
-  it("o aviso carrega `ref_kind: task` e o id da tarefa — é o par que a trava lê", () => {
+  it("the notice carries `ref_kind: task` and the task id — that is the pair the lock reads", () => {
     expect(source).toContain('ref_kind: "task"');
     expect(source).toContain("ref_id: tarefa.id");
   });
 
-  it("a trava lê a MESMA ocasião que a escrita grava (categoria + tarefa + responsável + prazo)", () => {
+  it("the lock reads the SAME occasion the write stores (category + task + assignee + deadline)", () => {
     expect(source).toContain("chaveDoAviso(");
     expect(source.match(/chaveDoAviso\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(source).toContain("para_user_id, task_reminder_due_at");
     expect(source).toContain("task_reminder_due_at: prazoDaOcasiao(tarefa.due_date)");
   });
 
-  it("o push vai ao RESPONSÁVEL, e não à organização", () => {
+  it("the push goes to the ASSIGNEE, not to the organization", () => {
     expect(source).toContain("enviarPushAoUsuario(tarefa.organization_id, responsavel");
   });
 
-  it("o toque no push abre as tarefas do responsável", () => {
+  it("tapping the push opens the assignee's tasks", () => {
     expect(source).toContain("href: HREF_MINHAS_TAREFAS");
   });
 
-  it("audit só quando houve efeito", () => {
+  it("audit only when there was an effect", () => {
     expect(source).toMatch(/if \(resultado\.avisadas > 0\) \{\s*void audit\(/);
   });
 });
 
-describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
+describe("the WhatsApp door is decided BEFORE any query", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("sem opt-in a rodada nem busca canal da organização", () => {
+  it("without opt-in the run does not even look up the organization's channel", () => {
     const optIn = source.indexOf("if (pref.whatsapp)");
     const channel = source.indexOf("sessaoProntaParaEnvio(");
     expect(optIn).toBeGreaterThan(-1);
@@ -222,7 +222,7 @@ describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
     expect(optIn).toBeLessThan(channel);
   });
 
-  it("o número da pessoa é procurado na forma em que o contato é gravado", () => {
+  it("the person's number is looked up in the form the contact is stored in", () => {
     // The screen stores digits only; `contacts.phone_number` only accepts E.164 with `+`.
     // Comparing the raw number left the WhatsApp opt-in always at `sem_contato`.
     const busca = source.slice(source.indexOf('.from("contacts")'));
@@ -230,7 +230,7 @@ describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
     expect(source).toContain("phoneLookupVariants(telefone)");
   });
 
-  it("o número só de dígitos, como a tela grava, vira uma variante que o CHECK do contato aceita", () => {
+  it("the digits-only number, as the screen stores it, becomes a variant the contact CHECK accepts", () => {
     // `contacts_phone_e164_format` is `^\+\d{8,15}$`: without a variant in that shape
     // the search never matches, whatever the query text is.
     const e164 = /^\+\d{8,15}$/;
@@ -238,24 +238,24 @@ describe("a porta do WhatsApp é decidida ANTES de qualquer consulta", () => {
     expect(phoneLookupVariants("5511999990000").some((v) => e164.test(v))).toBe(true);
   });
 
-  it("o contato é buscado DENTRO da organização da tarefa", () => {
+  it("the contact is looked up INSIDE the task's organization", () => {
     const busca = source.slice(source.indexOf('.from("contacts")'));
     expect(busca.slice(0, 400)).toContain('.eq("organization_id", tarefa.organization_id)');
   });
 
-  it("a decisão passa por `decidirWhatsappDoLembrete` — a regra mora no módulo puro", () => {
+  it("the decision goes through `decidirWhatsappDoLembrete` — the rule lives in the pure module", () => {
     expect(source).toContain("decidirWhatsappDoLembrete(");
   });
 
-  it("o pulo do WhatsApp é registrado, nunca silencioso", () => {
+  it("the WhatsApp skip is recorded, never silent", () => {
     expect(source).toContain("pular(`whatsapp_${decisao.motivo}`)");
   });
 });
 
-describe("lembretesDaRodada — só quem ainda é da equipe recebe", () => {
+describe("lembretesDaRodada — only whoever is still on the team receives", () => {
   const dueSoon = () => task({ due_date: new Date(NOW.getTime() + 5 * MIN).toISOString() });
 
-  it("responsável que saiu da organização não vira aviso", () => {
+  it("an assignee who left the organization does not become a notice", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: new Set<string>(), tarefas: [dueSoon()], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -263,7 +263,7 @@ describe("lembretesDaRodada — só quem ainda é da equipe recebe", () => {
     expect(r).toEqual([]);
   });
 
-  it("vínculo ativo em OUTRA organização não conta", () => {
+  it("an active membership in ANOTHER organization does not count", () => {
     const r = lembretesDaRodada(
       { membrosAtivos: new Set(["org-2:pessoa-1"]), tarefas: [dueSoon()], preferencias: NO_PREFERENCE, jaAvisados: NOTHING_SEEN },
       NOW,
@@ -272,15 +272,15 @@ describe("lembretesDaRodada — só quem ainda é da equipe recebe", () => {
   });
 });
 
-describe("a varredura que alimenta a régua", () => {
+describe("the sweep that feeds the ruler", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("tem PISO no prazo: vencida antiga não ocupa o teto da rodada", () => {
+  it("there is a FLOOR on the deadline: a long-overdue task does not fill the run's ceiling", () => {
     expect(source).toMatch(/\.gte\("due_date", piso\)/);
     expect(source).toMatch(/\.lte\("due_date", corte\)/);
   });
 
-  it("a janela vai de 1 dia atrás até a maior antecedência: o sentido do piso e do corte", () => {
+  it("the window goes from 1 day back to the largest lead time: the direction of the floor and the cutoff", () => {
     const { piso: floor, corte: cutoff } = janelaDaVarredura(NOW);
     const p = Date.parse(floor);
     const c = Date.parse(cutoff);
@@ -292,22 +292,22 @@ describe("a varredura que alimenta a régua", () => {
     expect(within(NOW.getTime() - 2 * 1440 * MIN)).toBe(false); // overdue by 2 days
   });
 
-  it("lê o vínculo ATIVO de cada responsável", () => {
+  it("reads each assignee's ACTIVE membership", () => {
     const busca = source.slice(source.indexOf('.from("user_organizations")'));
     expect(source).toContain('.from("user_organizations")');
     expect(busca.slice(0, 300)).toContain('.is("revoked_at", null)');
   });
 });
 
-describe("avisoDaCentral — o aviso de prazo é do RESPONSÁVEL (doc 162, migration 0689)", () => {
-  it("leva o responsável em para_user_id: o colega não vê, e o Marcar todos dele não resolve", () => {
+describe("avisoDaCentral — the deadline notice belongs to the ASSIGNEE (doc 162, migration 0689)", () => {
+  it("carries the assignee in para_user_id: the colleague does not see it, and their Mark all does not clear it", () => {
     const row = avisoDaCentral({ tarefa: task({ assigned_to: "pessoa-7" }), categoria: "task_due" });
     expect(row.para_user_id).toBe("pessoa-7");
     expect(row.organization_id).toBe("org-1");
     expect(row).toMatchObject({ kind: "task_due", ref_kind: "task", ref_id: "t1" });
   });
 
-  it("o título do item é o NOME da tarefa — a frase do push não vai para a Central", () => {
+  it("the item's title is the task NAME — the push sentence does not go to Central", () => {
     for (const category of ["task_due", "task_overdue"] as const) {
       const row = avisoDaCentral({ tarefa: task({ title: "  Ligar para a Ana  " }), categoria: category });
       expect(row.title).toBe("Ligar para a Ana");
@@ -315,22 +315,22 @@ describe("avisoDaCentral — o aviso de prazo é do RESPONSÁVEL (doc 162, migra
     }
   });
 
-  it("a rodada grava pela função, e não por um insert à mão que perderia o dono", () => {
+  it("the run writes through the function, not a hand-made insert that would lose the owner", () => {
     const source = readFileSync(join(__dirname, "route.ts"), "utf8");
     expect(source).toMatch(/\.from\("agent_inbox_items"\)\s*\.insert\(avisoDaCentral\(/);
   });
 });
 
-describe("o lembrete por telefone pede o canal que alcança o aparelho (#3358)", () => {
+describe("the phone reminder asks for the channel that reaches the device (#3358)", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("a porta que escolhe a sessão recebe a preferência por telefone", () => {
+  it("the door that chooses the session receives the phone preference", () => {
     expect(source).toContain(
       "sessaoProntaParaEnvio(admin, tarefa.organization_id, { preferirTelefone: true })",
     );
   });
 
-  it("a sessão escolhida é a MESMA que vai para `ensureConversation`", () => {
+  it("the chosen session is the SAME one that goes to `ensureConversation`", () => {
     // The preference only counts if it reaches sending: it's this `canalId` that opens the
     // conversation and the path the text goes out through.
     expect(source).toContain("ensureConversation(admin, tarefa.organization_id, contatoId, canalId)");
