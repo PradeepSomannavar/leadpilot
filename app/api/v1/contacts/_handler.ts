@@ -465,7 +465,7 @@ async function uniqueConflictError(
   ctx: HandlerCtx,
   fields: { phone_number?: unknown; email?: unknown; cpf_hash?: unknown },
   error: { code?: string; message?: string; details?: string | null; constraint?: string | null },
-  excluirId?: string,
+  excludeId?: string,
 ): Promise<ApiError | null> {
   if (error.code !== "23505") return null;
   const language = ctx.idioma ?? "en";
@@ -510,7 +510,7 @@ async function uniqueConflictError(
   const phone = typeof fields.phone_number === "string" ? fields.phone_number : null;
   if (phone) {
     const existingContact = await encontrarContatoPorTelefone(supabase, ctx.organization_id, phone);
-    if (existingContact && existingContact.id !== excluirId) {
+    if (existingContact && existingContact.id !== excludeId) {
       return new ApiError(
         409,
         "contact_exists",
@@ -544,7 +544,7 @@ export async function createContactHandler(
   ctx: HandlerCtx,
   input: ContactCreate,
   linkedLeadId?: string,
-  opcoes: CreateContactOptions = {},
+  options: CreateContactOptions = {},
 ): Promise<CreateContactResult> {
   // The form is the first entry point, not a guarantee: clients can POST directly to the API.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
@@ -617,7 +617,7 @@ export async function createContactHandler(
   // One source of truth for the rule that this entry point opens a conversation but CSV import does not:
   // `lib/contacts/conversa-ao-criar.ts`.
   const conversation = await abrirConversaDoContatoNovo(createAdminClient(), {
-    porta: opcoes.porta ?? "manual",
+    porta: options.porta ?? "manual",
     organizationId: ctx.organization_id,
     contactId: contact.id,
     phoneNumber: contact.phone_number,
@@ -894,10 +894,10 @@ export async function patchContactHandler(
   /** The BEFORE/AFTER pair for the fields named in L-06. */
   const before = existing as Record<string, unknown>;
   const sensitiveFields: Record<string, unknown> = {};
-  for (const campo of ["email", "phone_number", "name", "display_name"]) {
-    if (patch[campo] !== undefined && patch[campo] !== before[campo]) {
-      sensitiveFields[`old_${campo}`] = before[campo] ?? null;
-      sensitiveFields[`new_${campo}`] = patch[campo] ?? null;
+  for (const field of ["email", "phone_number", "name", "display_name"]) {
+    if (patch[field] !== undefined && patch[field] !== before[field]) {
+      sensitiveFields[`old_${field}`] = before[field] ?? null;
+      sensitiveFields[`new_${field}`] = patch[field] ?? null;
     }
   }
   if (input.consent !== undefined) {
