@@ -26,9 +26,9 @@ const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_ORG = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 const USER = "11111111-1111-4111-8111-111111111111";
 const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const FUNIL_OUTRO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const OTHER_PIPELINE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const STAGE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
 
 type Deal = {
   id: string;
@@ -44,7 +44,7 @@ function deal(overrides: Partial<Deal> = {}): Deal {
     id: "lead-ja-aberto",
     title: "Michelle — contrato antigo",
     organization_id: ORG,
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     pipeline_id: PIPELINE,
     status: "open",
     ...overrides,
@@ -101,7 +101,7 @@ function createBody(overrides: Record<string, unknown> = {}) {
     pipeline_id: PIPELINE,
     stage_id: STAGE,
     title: "Segundo negócio da Michelle",
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     source: "manual",
     ...overrides,
   };
@@ -138,7 +138,7 @@ describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
   });
 
     it("same OPEN contact in ANOTHER pipeline → creates WITHOUT warning", async () => {
-    const { cliente: client } = supabaseWith([deal({ pipeline_id: FUNIL_OUTRO })]);
+    const { cliente: client } = supabaseWith([deal({ pipeline_id: OTHER_PIPELINE })]);
     vi.mocked(createClient).mockResolvedValue(client);
 
     const res = await POST(req(createBody()));
@@ -239,7 +239,7 @@ describe("POST /api/v1/leads — attendant default owner in 'own' mode (#2547)",
     expect(sentOwner()).toBe(USER);
     expect(filters).toEqual([
       { tabela: "organizations", coluna: "id", valor: ORG },
-      { tabela: "contacts", coluna: "id", valor: CONTATO },
+      { tabela: "contacts", coluna: "id", valor: CONTACT },
       { tabela: "contacts", coluna: "organization_id", valor: ORG },
     ]);
   });

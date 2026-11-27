@@ -335,12 +335,12 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(body.data.feitos).toBe(2);
     // Two entries, each with its own conversation's resourceId.
     expect(audit).toHaveBeenCalledTimes(2);
-    const recursos = vi
+    const resources = vi
       .mocked(audit)
       .mock.calls.map((c) => (c[0] as { resourceId: string }).resourceId);
-    expect(recursos).toEqual([CONV_A, CONV_A2]);
+    expect(resources).toEqual([CONV_A, CONV_A2]);
     // No aggregated entry (resourceId null) comes through here.
-    expect(recursos).not.toContain(null);
+    expect(resources).not.toContain(null);
     // Every item carries its own sub-call's request_id, for correlation.
     expect(body.data.resultados?.[0]?.request_id).toBeTruthy();
     expect(body.data.resultados?.[1]?.request_id).toBeTruthy();
@@ -525,8 +525,8 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(res.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
 
-    const vazio = await POST(request({ action: "close", ids: [] }));
-    expect(vazio.status).toBe(422);
+    const emptyResponse = await POST(request({ action: "close", ids: [] }));
+    expect(emptyResponse.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
   });
 

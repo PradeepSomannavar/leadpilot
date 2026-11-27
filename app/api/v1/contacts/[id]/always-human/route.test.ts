@@ -15,8 +15,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const OUTRO = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const OTHER = "33333333-3333-4333-8333-333333333333";
 
 interface ContactRow {
   id: string;
@@ -29,9 +29,9 @@ interface ContactRow {
 let contacts: ContactRow[];
 let failUpdate = false;
 
-const context = (id = CONTATO) => ({ params: Promise.resolve({ id }) });
+const context = (id = CONTACT) => ({ params: Promise.resolve({ id }) });
 const request = (method: "POST" | "DELETE") =>
-  new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}/always-human`, { method });
+  new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}/always-human`, { method });
 
 function fakeQuery() {
   let patch: Record<string, unknown> | null = null;
@@ -66,8 +66,8 @@ function fakeQuery() {
 beforeEach(() => {
   vi.clearAllMocks();
   contacts = [
-    { id: CONTATO, organization_id: ORG, display_name: "Mello", ai_opt_out: false, force_human: false },
-    { id: OUTRO, organization_id: "99999999-9999-4999-8999-999999999999", display_name: "Alheio", ai_opt_out: false, force_human: false },
+    { id: CONTACT, organization_id: ORG, display_name: "Mello", ai_opt_out: false, force_human: false },
+    { id: OTHER, organization_id: "99999999-9999-4999-8999-999999999999", display_name: "Alheio", ai_opt_out: false, force_human: false },
   ];
   failUpdate = false;
   vi.mocked(loadAuthUser).mockResolvedValue(null);
@@ -111,7 +111,7 @@ describe("always-human contact (issue 2379)", () => {
   });
 
   it("an ID from another organization is not marked — 404, nothing changed or audited", async () => {
-    const response = await POST(request("POST"), context(OUTRO));
+    const response = await POST(request("POST"), context(OTHER));
     expect(response.status).toBe(404);
     expect(contacts[1]).toMatchObject({ ai_opt_out: false, force_human: false });
     expect(audit).not.toHaveBeenCalled();
@@ -127,9 +127,9 @@ describe("always-human contact (issue 2379)", () => {
       action: "contacts.always_human_marked",
       organizationId: ORG,
       resourceType: "contact",
-      resourceId: CONTATO,
+      resourceId: CONTACT,
     });
-    expect(JSON.stringify(auditCall.metadata)).toContain(CONTATO);
+    expect(JSON.stringify(auditCall.metadata)).toContain(CONTACT);
     expect(JSON.stringify(auditCall.metadata)).not.toContain("Mello");
   });
 

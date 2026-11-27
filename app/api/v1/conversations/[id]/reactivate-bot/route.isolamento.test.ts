@@ -21,8 +21,8 @@ const ORG_B = "bbbbbbbb-0000-4000-8000-00000000000b";
 const USER_A = "aaaaaaaa-3333-4000-8000-00000000000a";
 const USER_B = "bbbbbbbb-3333-4000-8000-00000000000b";
 const CONV_A = "aaaaaaaa-1111-4000-8000-00000000000a";
-const CONTATO_A = "aaaaaaaa-5555-4000-8000-00000000000a";
-const SILENCIO_A = "2026-10-20T12:00:00.000Z";
+const CONTACT_A = "aaaaaaaa-5555-4000-8000-00000000000a";
+const SILENCE_A = "2026-10-20T12:00:00.000Z";
 
 type Row = Record<string, unknown>;
 
@@ -166,18 +166,18 @@ function seedState(options: { dono: string | null } = { dono: USER_A }) {
         {
           id: CONV_A,
           organization_id: ORG_A,
-          contact_id: CONTATO_A,
+          contact_id: CONTACT_A,
           status: "open",
           // `assignee_kind='user'` requires an owner (CHECK 0032); without an owner,
           // the conversation is already assigned to the AI.
           assigned_to_user_id: options.dono,
           assignee_kind: options.dono ? "user" : "ai",
-          bot_silenced_until: options.dono ? SILENCIO_A : null,
-          last_handoff_at: options.dono ? SILENCIO_A : null,
+          bot_silenced_until: options.dono ? SILENCE_A : null,
+          last_handoff_at: options.dono ? SILENCE_A : null,
         },
       ],
       contacts: [
-        { id: CONTATO_A, organization_id: ORG_A, ai_opt_out: false, force_human: options.dono !== null },
+        { id: CONTACT_A, organization_id: ORG_A, ai_opt_out: false, force_human: options.dono !== null },
       ],
     },
     rpcs: [],
@@ -222,7 +222,7 @@ describe("reactivate-bot — another tenant's conversation does not exist for me
       organization_id: ORG_A,
       assigned_to_user_id: USER_A,
       assignee_kind: "user",
-      bot_silenced_until: SILENCIO_A,
+      bot_silenced_until: SILENCE_A,
     });
     // Neither the assignment RPC nor the handback signal was called.
     expect(state.rpcs).toHaveLength(0);
@@ -259,7 +259,7 @@ describe("reactivate-bot — another tenant's conversation does not exist for me
       bot_silenced_until: null,
     });
     // The contact's hard lock was cleared (the defect fixed by `retomada.ts`).
-    expect((state.tabelas.contacts ?? []).find((c) => c.id === CONTATO_A)?.force_human).toBe(false);
+    expect((state.tabelas.contacts ?? []).find((c) => c.id === CONTACT_A)?.force_human).toBe(false);
     expect(state.rpcs.map((r) => r.nome)).toContain("emit_event");
     const event = state.rpcs.find((r) => r.nome === "emit_event");
     expect(event?.params.p_payload).toMatchObject({ conversation_id: CONV_A, organization_id: ORG_A });
@@ -283,10 +283,10 @@ describe("reactivate-bot — another tenant's conversation does not exist for me
 
 
 describe("reactivate-bot — read failure and concurrency", () => {
-  function esperarRecusaSemRetomada() {
-    expect(findRow(state.tabelas.contacts!, CONTATO_A).force_human).toBe(true);
+  function expectRefusalWithoutResume() {
+    expect(findRow(state.tabelas.contacts!, CONTACT_A).force_human).toBe(true);
     expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
-      assignee_kind: "user", bot_silenced_until: SILENCIO_A, last_handoff_at: SILENCIO_A,
+      assignee_kind: "user", bot_silenced_until: SILENCE_A, last_handoff_at: SILENCE_A,
     });
     expect(state.escritasDeComando).toEqual([]);
     expect(state.rpcs.map((r) => r.nome)).not.toContain("emit_event");
@@ -298,7 +298,7 @@ describe("reactivate-bot — read failure and concurrency", () => {
     state.erroNaLeituraDoDono = true;
     const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(500);
-    esperarRecusaSemRetomada();
+    expectRefusalWithoutResume();
     expect(state.rpcs).toEqual([]);
   });
 
@@ -309,7 +309,7 @@ describe("reactivate-bot — read failure and concurrency", () => {
     const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
     expect(findRow(state.tabelas.conversations!, CONV_A).assigned_to_user_id).toBe(USER_B);
-    esperarRecusaSemRetomada();
+    expectRefusalWithoutResume();
     expect(state.rpcs).toEqual([]);
   });
 
@@ -320,7 +320,7 @@ describe("reactivate-bot — read failure and concurrency", () => {
     const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
     expect(findRow(state.tabelas.conversations!, CONV_A).assigned_to_user_id).toBe(USER_B);
-    esperarRecusaSemRetomada();
+    expectRefusalWithoutResume();
   });
 
   it("another release leaves the conversation unowned: an empty CAS result does not authorize resuming on its own", async () => {
@@ -332,9 +332,9 @@ describe("reactivate-bot — read failure and concurrency", () => {
     const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
     expect(findRow(state.tabelas.conversations!, CONV_A)).toMatchObject({
-      assigned_to_user_id: null, assignee_kind: null, bot_silenced_until: SILENCIO_A,
+      assigned_to_user_id: null, assignee_kind: null, bot_silenced_until: SILENCE_A,
     });
-    expect(findRow(state.tabelas.contacts!, CONTATO_A).force_human).toBe(true);
+    expect(findRow(state.tabelas.contacts!, CONTACT_A).force_human).toBe(true);
     expect(state.escritasDeComando).toEqual([]);
     expect(state.rpcs.map((r) => r.nome)).toEqual(["fn_conversation_assign"]);
     expect(audit).not.toHaveBeenCalled();
@@ -344,7 +344,7 @@ describe("reactivate-bot — read failure and concurrency", () => {
     state.reciboVazio = true;
     const res = await callAs(ORG_A, USER_A);
     expect(res.status).toBe(409);
-    esperarRecusaSemRetomada();
+    expectRefusalWithoutResume();
   });
 
   it("control: ownership remains unchanged and the full handback completes", async () => {

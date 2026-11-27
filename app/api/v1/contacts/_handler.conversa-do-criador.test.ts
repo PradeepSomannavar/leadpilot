@@ -60,7 +60,7 @@ function fakeDatabase(scenario: Scenario = {}) {
     table: string,
     filters: Array<[string, unknown]>,
     op: string,
-    forma: "single" | "lista",
+    resultShape: "single" | "lista",
   ) => {
     if (table === "channel_sessions") {
       return {
@@ -85,7 +85,7 @@ function fakeDatabase(scenario: Scenario = {}) {
       // Only the INSERT fails. The second lookup by phone turns the
       // 23505 into a 409 `contact_exists`.
       if (op === "insert" && scenario.erroDoInsert) return { data: null, error: scenario.erroDoInsert };
-      return { data: forma === "lista" ? [SAVED_CONTACT] : SAVED_CONTACT, error: null };
+      return { data: resultShape === "lista" ? [SAVED_CONTACT] : SAVED_CONTACT, error: null };
     }
     return { data: [], error: null };
   };
