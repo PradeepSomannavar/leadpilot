@@ -52,7 +52,7 @@ interface Write {
   filtros: Array<[string, unknown]>;
 }
 
-interface Record {
+interface DbRecord {
   escritas: Write[];
   /** Observable order of EVERYTHING with side effects (transport + database). */
   eventos: string[];
@@ -83,8 +83,8 @@ function channel(over: Row = {}): Row {
   };
 }
 
-function makeDb(opts: DbOpts = {}): Record {
-  const record: Record = {
+function makeDb(opts: DbOpts = {}): DbRecord {
+  const record: DbRecord = {
     escritas: [],
     eventos: [],
     linhas: (t) => tables[t] ?? [],
@@ -221,7 +221,7 @@ function authOk(): void {
 }
 
 /** Transport for the QR-paired channel, recording order alongside the database. */
-function wahaOk(record: Record) {
+function wahaOk(record: DbRecord) {
   const client = {
     logoutSession: vi.fn(async () => {
       record.eventos.push("waha:logout");
@@ -819,7 +819,7 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
   }
 
   function graphDublado(
-    record: Record,
+    record: DbRecord,
     response?: { status: number; body: unknown },
   ): GraphCall[] {
     const calls: GraphCall[] = [];

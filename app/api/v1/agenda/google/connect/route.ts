@@ -38,7 +38,7 @@ async function optionalScopesForOrganization(orgId: string): Promise<string[]> {
 /** Returns to the Calendar with a code the screen can translate. */
 function returnWithError(code: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/agenda?erro=${codigo}`, base)), req);
+  return comIdDaRequisicao(NextResponse.redirect(new URL(`/app/agenda?erro=${code}`, base)), req);
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {

@@ -197,7 +197,7 @@ export async function GET(
     }
     phoneConflict = true;
     phoneNumber = session.phone_number as string | null;
-    const { phone_number: _discarded, semTelefone: withoutPhone } = patch;
+    const { phone_number: _discarded, ...withoutPhone } = patch;
     const { error: retryErr } = await save(withoutPhone);
     if (retryErr) return fail("internal_error", retryErr.message, 500, { requestId });
   }
