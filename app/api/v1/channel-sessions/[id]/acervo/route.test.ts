@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 
 describe("a opção de acervo por conexão (#999)", () => {
-  it("exige admin para ler e para escrever, sem tocar no banco se negado", async () => {
+  it("requires admin for reads and writes without touching the database when denied", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
     expect((await GET(req(), context())).status).toBe(403);
     expect((await PATCH(req({ guardar_historico: true }), context())).status).toBe(403);
@@ -46,7 +46,7 @@ describe("a opção de acervo por conexão (#999)", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("canal de outra organização responde 404 e não grava nem audita", async () => {
+  it("a channel from another organization returns 404 without writing or auditing", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: org }, org: { orgId: channel, role: "admin" } } as Awaited<ReturnType<typeof requireRole>>);
     expect((await GET(req(), context())).status).toBe(404);
     expect((await PATCH(req({ guardar_historico: true }), context())).status).toBe(404);
@@ -54,7 +54,7 @@ describe("a opção de acervo por conexão (#999)", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("corpo ou id inválido responde 422 sem gravar", async () => {
+  it("an invalid body or id returns 422 without writing", async () => {
     for (const body of [{}, { guardar_historico: "sim" }, { guardar_historico: null }]) {
       expect((await PATCH(req(body), context())).status).toBe(422);
     }
@@ -63,7 +63,7 @@ describe("a opção de acervo por conexão (#999)", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("grava a chave preservando o resto do metadata, com escopo de org, e audita", async () => {
+  it("saves the setting while preserving other metadata, scopes by org, and audits", async () => {
     const response = await PATCH(req({ guardar_historico: true, organization_id: channel }), context());
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({ guardar_historico: true, aplicado: false });

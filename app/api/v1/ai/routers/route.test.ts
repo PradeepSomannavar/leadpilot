@@ -411,7 +411,7 @@ describe("router auth dual", () => {
   it.each([
     { nome: "mcp:read de admin", scopes: ["mcp:read"], role: "admin" as const },
     { nome: "config:read sem papel de admin", scopes: ["config:read"], role: "agent" as const },
-  ])("Bearer com $nome não lista (403)", async ({ scopes, role }) => {
+  ])("Bearer with $nome cannot list (403)", async ({ scopes, role }) => {
     dualDeps.validateBearerToken.mockResolvedValue(token(scopes, role) as never);
     const { GET } = await import("./route");
 

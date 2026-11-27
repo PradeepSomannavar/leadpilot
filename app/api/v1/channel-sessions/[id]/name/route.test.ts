@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe("PATCH …/channel-sessions/[id]/name", () => {
-  it("grava o nome somente dentro da organização ativa e audita a troca", async () => {
+  it("saves the name only within the active organization and audits the change", async () => {
     const calls: Array<[string, unknown]> = [];
     // Write filters separately: the read's `.eq` must not be mistaken for the update filter.
     const updateFilters: Array<[string, unknown]> = [];
@@ -73,7 +73,7 @@ describe("PATCH …/channel-sessions/[id]/name", () => {
     );
   });
 
-  it("recusa nome vazio antes de tocar no banco", async () => {
+  it("rejects an empty name before touching the database", async () => {
     const response = await PATCH(request("   "), { params: Promise.resolve({ id: CHANNEL }) });
     expect(response.status).toBe(422);
     expect(createAdminClient).not.toHaveBeenCalled();

@@ -499,7 +499,7 @@ describe("reminder channel in the type API", () => {
   });
   it.each([
     { organization_id: OTHER_ORG }, { archived_at: "2026-10-01T00:00:00Z" }, { provider: CHANNEL_PROVIDER_WACALLS },
-  ])("recusa canal %j antes de escrever", async (patch) => {
+  ])("rejects channel %j before writing", async (patch) => {
     authOk();
     const { escritas: writes } = makeAdmin([row({ id: ORG_TYPE, organization_id: ORG })], [
       { id: CHANNEL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null, ...patch },
@@ -553,7 +553,7 @@ describe("out-of-window reminder template in the type API", () => {
     ["com variável nomeada", { parameter_format: "NAMED", components: [{ type: "BODY", text: "Oi {{nome}}" }] }],
     ["com mídia no cabeçalho", { components: [{ type: "HEADER", format: "IMAGE" }, { type: "BODY", text: "Oi {{1}}" }] }],
     ["com mais de quatro variáveis", { components: [{ type: "BODY", text: "{{1}} {{2}} {{3}} {{4}} {{5}}" }] }],
-  ])("recusa modelo %s antes de escrever", async (_case, over) => {
+  ])("rejects template %s before writing", async (_case, over) => {
     authOk();
     const { escritas: writes } = makeAdmin([row({ id: ORG_TYPE, organization_id: ORG })], [orgChannel], [template(over)]);
     const { PATCH } = await import("./route");

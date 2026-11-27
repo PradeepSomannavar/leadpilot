@@ -166,7 +166,7 @@ describe("#3008 — writes do not happen when they are not allowed", () => {
     ["id que não existe", [{ id: "modulo-inventado", visivel: true }]],
     ["sem a flag de visibilidade", [{ id: "acervo" }]],
     ["não é lista", "acervo"],
-  ])("%s → recusa de validação, sem tocar no banco", async (_case, input) => {
+  ])("%s → validation rejection without touching the database", async (_case, input) => {
     const response = await salvarModulosDaLateral(input as never);
 
     expect(response).toEqual({ ok: false, erro: "validacao" });

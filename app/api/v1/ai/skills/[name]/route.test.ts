@@ -461,7 +461,7 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
   });
 });
 
-describe("GET avisa quando a skill é de pacote", () => {
+describe("GET warns when the skill belongs to a package", () => {
   it("manifest with a file → tem_arquivos_do_pacote: true and lists the paths", async () => {
     mockAuthzOk();
     mockInstalledSkill([{ path: "refs/tabela.md", kind: "reference" }]);

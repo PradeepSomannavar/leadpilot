@@ -431,7 +431,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas).toEqual([]);expect(waha.logoutSession).not.toHaveBeenCalled();expect(waha.deleteSession).not.toHaveBeenCalled();
   });
 
-  it.each(["other_tenant", "other_channel", "failed", "expired"])("recibo %s não bloqueia a exclusão autorizada", async (scenario) => {
+  it.each(["other_tenant", "other_channel", "failed", "expired"])("receipt %s does not block authorized deletion", async (scenario) => {
     authOk();
     const receipt = { id: "r1", organization_id: scenario === "other_tenant" ? OTHER_ORG : ORG,
       channel_session_id: scenario === "other_channel" ? USER : CHANNEL,

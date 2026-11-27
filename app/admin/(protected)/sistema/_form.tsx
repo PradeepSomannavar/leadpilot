@@ -48,7 +48,7 @@ export interface AssinaturaNaTela {
  */
 export function FormularioDeComportamento({
   inicial: initial,
-  assinatura: subscription,
+  assinatura: subscription = null,
 }: {
   inicial: ComportamentoDaInstalacao;
   assinatura?: AssinaturaNaTela | null;

@@ -1022,7 +1022,7 @@ describe("Jev per task in the route", () => {
     ["o atendimento com um sistema de fora", { ai_dispatch_mode: "external" }, true, "externo"],
     ["há quem atenda (controle)", {}, true, null],
     ["o modo nativo dito por extenso, e há quem atenda (controle)", { ai_dispatch_mode: "native" }, true, null],
-  ] as const)("GET: nas tarefas de pedido, o motivo de não rodar — %s", async (_case, settings, anyoneAnswering, motivo) => {
+  ] as const)("GET: the reason request tasks do not run — %s", async (_case, settings, anyoneAnswering, motivo) => {
     fakeState.settings = { jev: { ligado: true, aceite: OLD_CONSENT }, ...settings };
     vi.mocked(haQuemAtendaAOrganizacao).mockResolvedValue(anyoneAnswering);
     const d = (await readRoute()).corpo.data;
@@ -1169,7 +1169,7 @@ describe("Jev per task in the route", () => {
     ["tarefa e `modo` juntos", { tarefa: "clima", estado: "decidindo", modo: "decide" }],
     ["tarefa que não existe", { tarefa: "futura", estado: "observando" }],
     ["estado que não existe", { tarefa: "clima", estado: "turbo" }],
-  ])("%s é recusado, sem escrever", async (_case, body) => {
+  ])("%s is rejected without writing", async (_case, body) => {
     fakeState.settings = { jev: { ligado: true, modo: "observacao", aceite: OLD_CONSENT } };
     expect((await patch(body)).status).toBe(422);
     expect(writes()).toEqual([]);

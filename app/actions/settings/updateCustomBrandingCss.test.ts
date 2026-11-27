@@ -33,14 +33,14 @@ describe("updateCustomBrandingCss", () => {
     mocks.gravarPelaTela.mockResolvedValue({ ok: true });
   });
 
-  it("recusa entrada que não é texto sem gravar", async () => {
+  it("rejects non-text input without writing", async () => {
     const result = await updateCustomBrandingCss({ css: CSS } as never);
 
     expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("quem não pode gravar recebe a recusa, não a mensagem do validador", async () => {
+  it("users without write access receive the rejection, not the validator message", async () => {
     mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden" });
 
     for (const entrada of ["body { color: red; }", { css: CSS } as never]) {
@@ -52,7 +52,7 @@ describe("updateCustomBrandingCss", () => {
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("recusa escopo de plataforma insuficiente", async () => {
+  it("rejects insufficient platform scope", async () => {
     mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden_scope" });
 
     const result = await updateCustomBrandingCss(CSS);
@@ -65,7 +65,7 @@ describe("updateCustomBrandingCss", () => {
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("recusa sessão com dívida de verificação em duas etapas", async () => {
+  it("rejects a session with pending two-step verification", async () => {
     mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "mfa_required" });
 
     const result = await updateCustomBrandingCss(CSS);
@@ -74,7 +74,7 @@ describe("updateCustomBrandingCss", () => {
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("recusa alteração durante acompanhamento administrativo", async () => {
+  it("rejects changes during administrative support", async () => {
     mocks.loadAuthUser.mockResolvedValue({ support: { status: "active" } });
 
     const result = await updateCustomBrandingCss(CSS);
@@ -83,7 +83,7 @@ describe("updateCustomBrandingCss", () => {
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("grava a folha validada e audita apenas metadados, não o CSS", async () => {
+  it("saves the validated stylesheet and audits only metadata, not CSS", async () => {
     const result = await updateCustomBrandingCss({ claro: CSS, escuro: "" });
 
     expect(result).toEqual({ ok: true });
@@ -103,7 +103,7 @@ describe("updateCustomBrandingCss", () => {
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(CSS);
   });
 
-  it("grava o tema escuro na chave dele, e as duas folhas no mesmo salvamento", async () => {
+  it("saves the dark theme under its own key and both stylesheets in one save", async () => {
     const DARK = ".card { background-color: #10261a; }";
 
     expect(await updateCustomBrandingCss({ claro: CSS, escuro: DARK })).toEqual({ ok: true });
@@ -125,7 +125,7 @@ describe("updateCustomBrandingCss", () => {
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(DARK);
   });
 
-  it("escuro inválido recusa o salvamento INTEIRO — o claro também não é gravado", async () => {
+  it("an invalid dark theme rejects the ENTIRE save — the light theme is not saved either", async () => {
     const result = await updateCustomBrandingCss({
       claro: CSS,
       escuro: ".card { position: fixed; }",

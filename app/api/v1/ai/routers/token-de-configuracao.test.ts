@@ -106,7 +106,7 @@ describe("token-based router requires permission to configure AI (#2194)", () =>
     },
   );
 
-  it.each(PORTAS)("$nome: permissão de configurar sem role:admin recebe 403", async ({ chamar: call, leitura }) => {
+  it.each(PORTAS)("$nome: configuration permission without role:admin receives 403", async ({ chamar: call, leitura }) => {
     withToken([leitura ? "config:read" : "config:write", "role:manager"], "manager");
 
     const res = await call();
@@ -115,7 +115,7 @@ describe("token-based router requires permission to configure AI (#2194)", () =>
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it.each(PORTAS.filter((p) => !p.leitura))("$nome: config:read + role:admin não escreve (403)", async ({ chamar: call }) => {
+  it.each(PORTAS.filter((p) => !p.leitura))("$nome: config:read + role:admin cannot write (403)", async ({ chamar: call }) => {
     withToken(["config:read", "role:admin"], "admin");
 
     const res = await call();

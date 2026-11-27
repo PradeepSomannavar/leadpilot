@@ -134,7 +134,7 @@ beforeEach(() => {
 const future = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 describe("POST /api/v1/channel-schedules", () => {
-  it("sem papel admin não há escrita sequer", async () => {
+  it("without the admin role there is no write at all", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response("negado", { status: 403 }),
@@ -184,7 +184,7 @@ describe("POST /api/v1/channel-schedules", () => {
     );
   });
 
-  it("canal de outra organização não vira escopo (404)", async () => {
+  it("a channel from another organization cannot become the scope (404)", async () => {
     database.canal = null;
     const r = await POST(
       reqPost({ starts_at: future(2), ends_at: future(3), channel_session_id: CHANNEL }),
@@ -198,7 +198,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
   const reqDelete = () =>
     new NextRequest(`http://localhost/api/v1/channel-schedules/${WINDOW}`, { method: "DELETE" });
 
-  it("cancelar duas vezes não é erro: a segunda muda nada", async () => {
+  it("canceling twice is not an error: the second call changes nothing", async () => {
     database.agendas.push({
       id: WINDOW,
       organization_id: ORG,
@@ -216,7 +216,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("id que não é uuid é 404, sem chegar ao banco", async () => {
+  it("a non-UUID id returns 404 without reaching the database", async () => {
     const r = await DELETE(reqDelete(), { params: Promise.resolve({ id: "nao-e-uuid" }) });
     expect(r.status).toBe(404);
     expect(createAdminClient).not.toHaveBeenCalled();
@@ -248,7 +248,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
     );
   });
 
-  it("janela que já terminou recebe 409 dizendo que cancelar não desfaz", async () => {
+  it("an ended window receives 409 explaining that cancellation cannot undo it", async () => {
     database.agendas.push({
       id: WINDOW,
       organization_id: ORG,

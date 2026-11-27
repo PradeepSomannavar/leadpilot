@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 describe("configuração de acesso da IA", () => {
-  it("exige admin tanto para ler quanto para escrever e não consulta DB se negado", async () => {
+  it("requires admin for reads and writes and does not query the DB when denied", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
     expect((await GET(req(), context())).status).toBe(403);
     expect((await PATCH(req(), context())).status).toBe(403);
@@ -55,26 +55,26 @@ describe("configuração de acesso da IA", () => {
     expect(rpc).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
-  it("retorna somente modo e telefones, com escopo de organização e canal ativo", async () => {
+  it("returns only mode and phone numbers, scoped to the organization and active channel", async () => {
     const response = await GET(req(), context());
     expect((await response.json()).data).toEqual({ mode: "pre_go_live", test_phone_numbers: [phone] });
     expect(filters).toEqual({ organization_id: org, id: channel, archived_at: null });
     expect((await GET(req(), context(org))).status).toBe(404);
   });
-  it("normaliza a lista, ignora organização do body e audita sem telefone", async () => {
+  it("normalizes the list, ignores the body organization, and audits without phone numbers", async () => {
     const response = await PATCH(req({ mode: "pre_go_live", test_phone_numbers: ["+55 (11) 99999-8888", phone], organization_id: channel }), context());
     expect(response.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("fn_configurar_pre_go_live_canal", { p_org: org, p_canal: channel, p_modo: "pre_go_live", p_numeros: [phone] });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.ai_access_updated", metadata: { mode: "pre_go_live", test_phone_numbers_count: 1 } }));
     expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain(phone);
   });
-  it("recusa lista ou modo inválido sem alteração", async () => {
+  it("rejects an invalid list or mode without changes", async () => {
     for (const body of [{ mode: "open" }, { mode: "allowlist", test_phone_numbers: [] }, { mode: "open", test_phone_numbers: ["abc5511999998888"] }]) {
       expect((await PATCH(req(body), context())).status).toBe(422);
     }
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("não anuncia sucesso nem audita falha de banco ou canal ausente", async () => {
+  it("does not announce success or audit a database failure or missing channel", async () => {
     rpc.mockResolvedValueOnce({ data: 0, error: null });
     expect((await PATCH(req({ mode: "open", test_phone_numbers: [] }), context())).status).toBe(404);
     rpc.mockResolvedValueOnce({ data: null, error: { message: "rpc ausente" } });

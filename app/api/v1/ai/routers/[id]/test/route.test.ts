@@ -375,7 +375,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     });
 
     it.each([null, jevChoice("suporte", 0.4, "decidindo"), jevChoice("inventada", 0.99, "decidindo"), jevChoice(null, 0.99, "decidindo")])(
-      "sob demanda: ausência ou intenção não confiável chama a reserva uma vez (%j)", async (choice) => {
+      "on demand: missing or untrusted intent calls the fallback once (%j)", async (choice) => {
         routerWithTwoMembers();
         jevWith("decidindo", choice, "sob_demanda");
         vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
