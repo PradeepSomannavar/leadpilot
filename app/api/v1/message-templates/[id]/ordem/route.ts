@@ -49,7 +49,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const { depois_de } = parsed.data;
+  const { depois_de: neighborId } = parsed.data;
 
   const supabase = await createClient();
   // The VISIBLE list of the active organization, in the order the screen shows it:
@@ -73,7 +73,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     return fail("not_found", t("Template not found."), 404, { requestId });
   }
   // The media ownership rule, applied to the neighbor coming from the client:
-  if (depois_de !== null && !current.some((row) => row.id === depois_de)) {
+  if (neighborId !== null && !current.some((row) => row.id === neighborId)) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: { depois_de: [t("Neighbor that doesn't belong to this organization.")] },
@@ -85,12 +85,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   let previous: number | null;
   let next: number | null;
   let index: number;
-  if (depois_de === null) {
+  if (neighborId === null) {
     previous = null;
     next = withoutTarget[0]?.ordem ?? null;
     index = 0;
   } else {
-    const i = withoutTarget.findIndex((row) => row.id === depois_de);
+    const i = withoutTarget.findIndex((row) => row.id === neighborId);
     previous = withoutTarget[i]!.ordem;
     next = withoutTarget[i + 1]?.ordem ?? null;
     index = i + 1;
@@ -174,7 +174,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   return finish(true, ordemDaRenumeracao(index));
 
   /** Records the effect and returns the final row. */
-  async function finish(renumbered: boolean, ordem: number): Promise<Response> {
+  async function finish(renumbered: boolean, position: number): Promise<Response> {
     void audit({
       action: "template.reordered",
       actorUserId: user.id,
@@ -182,7 +182,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       resourceType: "message_template",
       resourceId: id,
       requestId,
-      metadata: { depois_de, ordem, renumerada: renumbered },
+      metadata: { depois_de: neighborId, ordem: position, renumerada: renumbered },
     });
     const { data, error } = await supabase
       .from("message_templates")

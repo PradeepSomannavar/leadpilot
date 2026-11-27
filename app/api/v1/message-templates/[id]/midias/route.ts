@@ -63,16 +63,16 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
   if (!row) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const { owner_user_id: owner, midias } = row as {
+  const { owner_user_id: owner, midias: storedMedia } = row as {
     owner_user_id: string | null;
     midias: MidiaDeTemplate[] | null;
   };
   // The current schema requires a non-null array. Data outside that contract can't
   // become an empty list and authorize an upload over another version.
-  if (!snapshotDeMidiasSchema.safeParse(midias).success) {
+  if (!snapshotDeMidiasSchema.safeParse(storedMedia).success) {
     return fail("conflict", t("The media changed. Reload the page."), 409, { requestId });
   }
-  const currentMedia = midias as MidiaDeTemplate[];
+  const currentMedia = storedMedia as MidiaDeTemplate[];
   // The SAME rule as the creation POST: shared only by manager+. RLS
   // would block it anyway; this gives the clear error BEFORE uploading the file.
   if (owner === null && !roleAtLeast(org.role, "manager")) {

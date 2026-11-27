@@ -149,10 +149,10 @@ async function handle(req: NextRequest): Promise<Response> {
       let finalStatus = s.status;
       if (health.reachable && health.status && health.status !== s.status) {
         finalStatus = health.status;
-        const agora = new Date().toISOString();
+        const now = new Date().toISOString();
         await admin
           .from("channel_sessions")
-          .update({ status: health.status, last_status_change_at: agora })
+          .update({ status: health.status, last_status_change_at: now })
           .eq("id", s.id)
           .eq("organization_id", s.organization_id);
       }

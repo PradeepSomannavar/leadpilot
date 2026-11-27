@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
     return ok(outcome.resposta, { requestId });
   } catch (paymentError) {
-    if (paymentError instanceof Denial) return paymentError.resposta;
+    if (paymentError instanceof Denial) return paymentError.response;
     return fail("internal_error", "Error recording the payment.", 500, { requestId });
   }
 }
@@ -131,7 +131,7 @@ type PaidInstallment = {
 
 /** The function's denial as the corresponding HTTP response. */
 class Denial extends Error {
-  constructor(readonly resposta: Response) {
+  constructor(readonly response: Response) {
     super("recusa");
   }
 }
