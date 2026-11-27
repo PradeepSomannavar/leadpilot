@@ -45,7 +45,7 @@ function fakeDatabase(scenario: Scenario = {}) {
   const SAVED_CONTACT = {
     id: CONTACT,
     organization_id: ORG,
-    nome: "Cliente Novo",
+    name: "Cliente Novo",
     display_name: null,
     is_group: false,
     is_personal: false,

@@ -89,7 +89,7 @@ interface AppointmentDue {
   reminder_sent_at: string | null;
   calendar_event_types: AppointmentType | AppointmentType[] | null;
     /** Embedded organization status — `ehOperante` decides, not an id list. */
-  organizacoes?: { status?: string | null } | Array<{ status?: string | null }> | null;
+  organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
 /** PostgREST joins return an object or array depending on inferred cardinality. */
@@ -166,7 +166,7 @@ export function montarLembrete(input: {
   quando: Date;
   timezone: string;
   local: string | null;
-    /** Organization's locale (`organizacoes.locale`), not a literal. */
+    /** Organization's locale (`organizations.locale`), not a literal. */
   idioma?: Idioma;
     /** Custom text for this appointment type. Empty/null = default sentence. */
   molde?: string | null;
@@ -216,7 +216,7 @@ export function vesperaNoDiaDaMarcacao(
   timezone: string | null | undefined,
 ): boolean {
   if (!marcadoEm || !timezone || degrauMin < 1440) return false;
-  // `organizacoes.timezone` is free text (Zod only limits its length):
+  // `organizations.timezone` is free text (Zod only limits its length):
   let day: Intl.DateTimeFormat;
   try {
     day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
@@ -291,7 +291,7 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "let pulados",
   "const motivos",
   "const pular",
-  "const organizacoes",
+  "const organizations",
   "const organizacaoDe",
   "for (linha of linhas)",
   "if (enviados > 0)",
@@ -323,12 +323,12 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("calendar_appointments")
     .select(
       "id, organization_id, contact_id, conversation_id, title, starts_at, created_at, starts_at_marked_at, location_details, location_kind, meeting_state, meeting_url, reminder_sent_offsets_minutes, reminder_sent_at, " +
-        "calendar_event_types!inner(name, reminder_channel_session_id, reminder_meta_template_id, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details), organizacoes:organization_id!inner(status)",
+        "calendar_event_types!inner(name, reminder_channel_session_id, reminder_meta_template_id, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details), organizations:organization_id!inner(status)",
     )
     .eq("status", "confirmed")
     // Org parada sai no banco, ANTES do `limit`: filtrar só em memória a deixaria
     // ocupar a janela da varredura enquanto a org segue parada.
-    .eq("organizacoes.status", STATUS_OPERANTE)
+    .eq("organizations.status", STATUS_OPERANTE)
     .eq("calendar_event_types.reminder_enabled", true)
     .not("contact_id", "is", null)
     // ⚠️ NÃO se filtra por `reminder_sent_at is null` aqui, e a ausência é a
@@ -365,17 +365,17 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // One query per organization per run, not per appointment: timezone is passed
     // to `degrausPendentes` before any other row lookup.
-  const organizacoes = new Map<string, { timezone: string | null; locale: string | null } | null>();
+  const organizations = new Map<string, { timezone: string | null; locale: string | null } | null>();
   const organizacaoDe = async (id: string) => {
-    if (!organizacoes.has(id)) {
+    if (!organizations.has(id)) {
       const { data: o } = await admin
-        .from("organizacoes")
+        .from("organizations")
         .select("timezone, locale")
         .eq("id", id)
         .maybeSingle();
-      organizacoes.set(id, o ?? null);
+      organizations.set(id, o ?? null);
     }
-    return organizacoes.get(id) ?? null;
+    return organizations.get(id) ?? null;
   };
 
   for (const linha of linhas) {
@@ -417,7 +417,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
         // Before looking up the contact or conversation: a stopped org must not open a conversation or stamp
         // the appointment (the later check handles the race after stamping, at the gate …
-    if (!ehOperante(statusDaOrgEmbutida(linha.organizacoes))) {
+    if (!ehOperante(statusDaOrgEmbutida(linha.organizations))) {
       pular("org_nao_operante");
       continue;
     }

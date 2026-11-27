@@ -29,14 +29,14 @@ type Row = Record<string, unknown>;
 
 /** Mutable state of the double, recreated for every test. */
 interface State {
-  conversations: Row[];
-  members: Row[];
+  conversas: Row[];
+  membros: Row[];
   leads: Row[];
   /** The patches that reached `crm_leads` — the exact count from #3177. */
-  leadWrites: Row[];
+  escritasDeLead: Row[];
   rpcs: Array<{ nome: string; params: Row }>;
   /** Id whose write to the database BLOWS UP — simulates the handler that dies without responding. */
-  explodeOn: string | null;
+  explodirEm: string | null;
 }
 
 function conversation(id: string, organizationId: string, extra: Row = {}): Row {
@@ -74,10 +74,10 @@ function fakeClient(state: State) {
     const filters: Array<[string, unknown]> = [];
     let patch: Row | null = null;
     const rows = () =>
-      table === "conversations"
-        ? state.conversations
+      table === "conversas"
+        ? state.conversas
         : table === "user_organizations"
-          ? state.members
+          ? state.membros
           : table === "crm_leads"
             ? state.leads
             : [];
@@ -102,7 +102,7 @@ function fakeClient(state: State) {
       maybeSingle: async () => {
         if (patch) {
           const targets = rows().filter(matches);
-          if (targets.length > 0) state.leadWrites.push({ ...patch });
+          if (targets.length > 0) state.escritasDeLead.push({ ...patch });
           for (const l of targets) Object.assign(l, patch);
           patch = null;
           return { data: targets[0] ?? null, error: null };
@@ -121,18 +121,18 @@ function fakeClient(state: State) {
       const conversationId = (params.p_conversation ?? params.p_conversation_id) as
         | string
         | undefined;
-      if (state.explodeOn !== null && conversationId === state.explodeOn) {
+      if (state.explodirEm !== null && conversationId === state.explodirEm) {
         throw new Error("banco caiu no meio da escrita");
       }
       if (name === "fn_service_status") {
-        const conversation = state.conversations.find((c) => c.id === conversationId);
+        const conversation = state.conversas.find((c) => c.id === conversationId);
         if (!conversation) return { data: null, error: { code: "P0002", message: "not found" } };
         conversation.status = params.p_status as string;
         conversation.service_revision = (conversation.service_revision as number) + 1;
         return { data: conversation, error: null };
       }
       if (name === "fn_conversation_assign") {
-        const conv = state.conversations.find((c) => c.id === conversationId);
+        const conv = state.conversas.find((c) => c.id === conversationId);
         if (!conv) return { data: [], error: null };
         conv.assigned_to_user_id = params.p_to_user_id as string;
         conv.assignee_kind = "user";
@@ -144,11 +144,11 @@ function fakeClient(state: State) {
 }
 
 /** Mutable per test, read from inside the mock (hoisted: created before the imports). */
-const auth = vi.hoisted(() => ({ deny: false }));
+const auth = vi.hoisted(() => ({ negar: false }));
 
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(() =>
-    auth.deny
+    auth.negar
       ? {
           ok: false,
           response: NextResponse.json(
@@ -179,14 +179,14 @@ let state: State;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.deny = false;
+  auth.negar = false;
   state = {
-    conversations: [
+    conversas: [
       conversation(CONV_A, ORG_A),
       conversation(CONV_A2, ORG_A),
       conversation(CONV_B, ORG_B),
     ],
-    members: [
+    membros: [
       {
         organization_id: ORG_A,
         user_id: RECIPIENT,
@@ -195,9 +195,9 @@ beforeEach(() => {
       },
     ],
     leads: [],
-    leadWrites: [],
+    escritasDeLead: [],
     rpcs: [],
-    explodeOn: null,
+    explodirEm: null,
   };
   vi.mocked(createClient).mockResolvedValue(
     fakeClient(state) as unknown as SupabaseClient,
@@ -220,7 +220,7 @@ beforeEach(() => {
 });
 
 function request(body: unknown): NextRequest {
-  return new NextRequest("http://localhost/api/v1/conversations/bulk", {
+  return new NextRequest("http://localhost/api/v1/conversas/bulk", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -265,7 +265,7 @@ async function bodyOf(res: Response): Promise<{
   return { status: res.status, data: parsed.data ?? {}, error: parsed.error };
 }
 
-describe("POST /api/v1/conversations/bulk", () => {
+describe("POST /api/v1/conversas/bulk", () => {
   it("MIXED ids: the one from another organization is refused AT THE ITEM and does not take the others down", async () => {
     const res = await POST(
       request({ action: "close", ids: [CONV_A, CONV_B, GHOST_CONV] }),
@@ -293,8 +293,8 @@ describe("POST /api/v1/conversations/bulk", () => {
       },
     ]);
     // The good item was really closed; the one from the other organization stays intact.
-    expect(state.conversations.find((c) => c.id === CONV_A)?.status).toBe("closed");
-    expect(state.conversations.find((c) => c.id === CONV_B)?.status).toBe("open");
+    expect(state.conversas.find((c) => c.id === CONV_A)?.status).toBe("closed");
+    expect(state.conversas.find((c) => c.id === CONV_B)?.status).toBe("open");
     // One audit entry only — the one for the conversation that existed for this session.
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
@@ -323,7 +323,7 @@ describe("POST /api/v1/conversations/bulk", () => {
       feito: false,
       codigo: "not_found",
     });
-    expect(state.conversations.find((c) => c.id === CONV_B)?.status).toBe("open");
+    expect(state.conversas.find((c) => c.id === CONV_B)?.status).toBe("open");
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -375,7 +375,7 @@ describe("POST /api/v1/conversations/bulk", () => {
   });
 
   it("viewer: 403 on the CALL, with zero sub-calls", async () => {
-    auth.deny = true;
+    auth.negar = true;
 
     const res = await POST(request({ action: "close", ids: [CONV_A] }));
 
@@ -415,7 +415,7 @@ describe("POST /api/v1/conversations/bulk", () => {
   });
 
   it("batch transfer: the open deal belongs to the database — the batch does not write to the pipeline (#4019)", async () => {
-    state.conversations = [conversation(CONV_A, ORG_A), conversation(CONV_A2, ORG_A, { contact_id: OTHER_CONTACT })];
+    state.conversas = [conversation(CONV_A, ORG_A), conversation(CONV_A2, ORG_A, { contact_id: OTHER_CONTACT })];
     state.leads = [
       pipelineDeal(LEAD_OF_CONV_A, "aaaaaaaa-5555-4000-8000-000000000009", USER),
       pipelineDeal(LEAD_OF_CONV_A2, OTHER_CONTACT, USER),
@@ -432,7 +432,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     const assigns = state.rpcs.filter((r) => r.nome === "fn_conversation_assign");
     expect(assigns).toHaveLength(2);
     expect(assigns.every((r) => r.params.p_reason === "transfer")).toBe(true);
-    expect(state.leadWrites).toHaveLength(0);
+    expect(state.escritasDeLead).toHaveLength(0);
     expect(state.leads.map((l) => l.owner_user_id)).toEqual([USER, USER, null]);
   });
 
@@ -443,7 +443,7 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(body.data.feitos).toBe(1);
     expect(body.data.resultados?.[0]?.feito).toBe(true);
     expect(body.data.resultados?.[1]).toMatchObject({ feito: false, codigo: "not_found" });
-    expect(state.conversations.find((c) => c.id === CONV_A)?.status).toBe("archived");
+    expect(state.conversas.find((c) => c.id === CONV_A)?.status).toBe("archived");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.archived", resourceId: CONV_A }),
     );
@@ -454,8 +454,8 @@ describe("POST /api/v1/conversations/bulk", () => {
 
     const body = await bodyOf(res);
     expect(body.data.feitos).toBe(1);
-    expect(state.conversations.find((c) => c.id === CONV_A)?.unread_count_for_assignee).toBe(0);
-    expect(state.conversations.find((c) => c.id === CONV_B)?.unread_count_for_assignee).toBe(2);
+    expect(state.conversas.find((c) => c.id === CONV_A)?.unread_count_for_assignee).toBe(0);
+    expect(state.conversas.find((c) => c.id === CONV_B)?.unread_count_for_assignee).toBe(2);
   });
 
   it("pause-ai audits conversation.ai_paused per conversation", async () => {
@@ -463,7 +463,7 @@ describe("POST /api/v1/conversations/bulk", () => {
 
     const body = await bodyOf(res);
     expect(body.data.feitos).toBe(1);
-    expect(state.conversations.find((c) => c.id === CONV_A)?.bot_silenced_until).toBe("infinity");
+    expect(state.conversas.find((c) => c.id === CONV_A)?.bot_silenced_until).toBe("infinity");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "conversation.ai_paused", resourceId: CONV_A }),
     );
@@ -503,7 +503,7 @@ describe("POST /api/v1/conversations/bulk", () => {
   });
 
   it("an item whose handler BLOWS UP refuses only that item — the batch goes on", async () => {
-    state.explodeOn = CONV_A2;
+    state.explodirEm = CONV_A2;
 
     const res = await POST(request({ action: "close", ids: [CONV_A, CONV_A2, CONV_B] }));
 
@@ -530,11 +530,11 @@ describe("POST /api/v1/conversations/bulk", () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("requireRole is called with agent and resource conversations — the usual permission", async () => {
+  it("requireRole is called with agent and resource conversas — the usual permission", async () => {
     await POST(request({ action: "close", ids: [CONV_A] }));
     expect(requireRole).toHaveBeenCalledWith(
       "agent",
-      expect.objectContaining({ resource: "conversations" }),
+      expect.objectContaining({ resource: "conversas" }),
     );
   });
 });

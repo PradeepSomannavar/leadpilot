@@ -89,16 +89,16 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
   };
-  await passo("open recuperacoes from the drops", async () => {
+  await passo("open recoveries from the drops", async () => {
     recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, agora)).criadas;
   });
-  await passo("prepare pending recuperacoes", async () => {
+  await passo("prepare pending recoveries", async () => {
     const r = await prepararRecuperacoesAguardando(admin, agora);
     recuperacoes.promovidas = r.promovidas;
     recuperacoes.canceladas = r.canceladas;
   });
   let operantes: string[] = [];
-  await passo("list operantes organizations", async () => {
+  await passo("list operating organizations", async () => {
     operantes = await organizacoesOperantes(admin);
   });
   for (const organizationId of operantes) {
