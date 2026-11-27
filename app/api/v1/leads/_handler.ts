@@ -542,6 +542,7 @@ export async function createLeadHandler(
      * design: the `webhook_lead_captures` row is pruned after 365 days. It doesn't come
      * from the request body — the capture route passes it, having resolved the
      * source by `path_token`.
+     */
     webhook_source_id?: string | null;
     /**
      * Internal (spreadsheet import). Marks `lead.created` with
