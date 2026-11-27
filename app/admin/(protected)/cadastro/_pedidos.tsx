@@ -9,7 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-admin";
 import type { PedidoPendente } from "@/lib/auth/registration-requests";
 
-const ERROS: Record<string, string> = {
+const ERRORS: Record<string, string> = {
   ...MENSAGEM_DA_RECUSA_DE_ESCRITA,
   not_found: "This request has already been decided.",
   account_unavailable: "The account for this request no longer exists or hasn't confirmed its email yet.",
@@ -19,16 +19,16 @@ const ERROS: Record<string, string> = {
  * The queue for `com_aprovacao` mode (migration 0383). Approval creates the
  * company and makes the requester its administrator.
  */
-export function PedidosPendentes({ pedidos }: { pedidos: PedidoPendente[] }) {
+export function PedidosPendentes({ pedidos: requests }: { pedidos: PedidoPendente[] }) {
   const t = useT();
-  const [erro, setErro] = useState<string | null>(null);
-  const [emCurso, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [inProgress, startTransition] = useTransition();
 
-  function decidir(requestId: string, decision: "approve" | "reject") {
-    setErro(null);
+  function decide(requestId: string, decision: "approve" | "reject") {
+    setError(null);
     startTransition(async () => {
       const r = await decideRegistrationRequest({ requestId, decision });
-      if (!r.ok) setErro(t(ERROS[r.error] ?? "Couldn't save. Try again in a moment."));
+      if (!r.ok) setError(t(ERRORS[r.error] ?? "Couldn't save. Try again in a moment."));
     });
   }
 
@@ -41,36 +41,36 @@ export function PedidosPendentes({ pedidos }: { pedidos: PedidoPendente[] }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {pedidos.length === 0 && (
+        {requests.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("No requests waiting.")}</p>
         )}
-        {pedidos.map((pedido) => (
+        {requests.map((request) => (
           <div
-            key={pedido.id}
+            key={request.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
           >
             <div className="min-w-0 space-y-0.5">
-              <p className="truncate font-medium">{pedido.organizationName}</p>
-              <p className="truncate text-sm text-muted-foreground">{pedido.email ?? "—"}</p>
+              <p className="truncate font-medium">{request.organizationName}</p>
+              <p className="truncate text-sm text-muted-foreground">{request.email ?? "—"}</p>
             </div>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={emCurso}
-                onClick={() => decidir(pedido.id, "reject")}
+                disabled={inProgress}
+                onClick={() => decide(request.id, "reject")}
               >
                 {t("Decline")}
               </Button>
-              <Button size="sm" disabled={emCurso} onClick={() => decidir(pedido.id, "approve")}>
+              <Button size="sm" disabled={inProgress} onClick={() => decide(request.id, "approve")}>
                 {t("Approve")}
               </Button>
             </div>
           </div>
         ))}
-        {erro && (
+        {error && (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {error}
           </p>
         )}
       </CardContent>
