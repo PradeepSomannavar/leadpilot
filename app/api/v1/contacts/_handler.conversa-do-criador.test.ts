@@ -25,7 +25,7 @@ const CONTACT = "c0d00000-3333-4000-8000-000000000001";
 const CONVERSATION = "c0d00000-4444-4000-8000-000000000001";
 const SESSION = "c0d00000-2222-4000-8000-000000000001";
 
-type Rpc = { nome: string; args: Record<string, unknown> };
+type Rpc = { name: string; args: Record<string, unknown> };
 
 type Scenario = {
   /** `organizations.settings.visibility_mode` for the organization in context. */
@@ -131,9 +131,9 @@ function fakeDatabase(scenario: Scenario = {}) {
       reads.push({ tabela: table, filtros: filters });
       return queryChain(table, filters);
     },
-    rpc: async (nome: string, args: Record<string, unknown> = {}) => {
-      rpcs.push({ nome, args });
-      if (nome === "fn_service_begin") {
+    rpc: async (name: string, args: Record<string, unknown> = {}) => {
+      rpcs.push({ name, args });
+      if (name === "fn_service_begin") {
         return {
           data: {
             organization_id: ORG,
@@ -148,7 +148,7 @@ function fakeDatabase(scenario: Scenario = {}) {
           error: null,
         };
       }
-      if (nome === "fn_conversation_assign") {
+      if (name === "fn_conversation_assign") {
         if (scenario.erroDoClaim) return { data: null, error: scenario.erroDoClaim };
         if (scenario.conversaJaTinhaDono) return { data: [], error: null };
         return {
@@ -185,7 +185,7 @@ const agent: Actor = { type: "user", id: AGENT, role: "agent" };
 const manager: Actor = { type: "user", id: MANAGER, role: "manager" };
 
 function findDatabaseClaim(rpcs: Rpc[]): Rpc | undefined {
-  return rpcs.find((r) => r.nome === "fn_conversation_assign");
+  return rpcs.find((r) => r.name === "fn_conversation_assign");
 }
 
 beforeEach(() => {
@@ -221,7 +221,7 @@ describe("contact creation in 'Only yours' mode — the human agent gets the new
     await createContactHandler(database.db, context(agent), input);
 
     const ids = database.rpcs
-      .filter((r) => r.nome === "fn_conversation_assign")
+      .filter((r) => r.name === "fn_conversation_assign")
       .map((r) => r.args.p_to_user_id);
     expect(ids).toEqual([AGENT]);
     expect(ids).not.toContain(COLLEAGUE);
@@ -259,7 +259,7 @@ describe("contact creation in 'Only yours' mode — the human agent gets the new
     // no "claimed" event and no timeline activity.
     expect(
       database.rpcs.filter(
-        (r) => r.nome === "emit_event" && r.args.p_event_type === "conversation.claimed",
+        (r) => r.name === "emit_event" && r.args.p_event_type === "conversation.claimed",
       ),
     ).toEqual([]);
   });
@@ -275,7 +275,7 @@ describe("contact creation in 'Only yours' mode — the human agent gets the new
       status: 409,
     });
 
-    expect(database.rpcs.some((r) => r.nome === "fn_service_begin")).toBe(false);
+    expect(database.rpcs.some((r) => r.name === "fn_service_begin")).toBe(false);
     expect(findDatabaseClaim(database.rpcs)).toBeUndefined();
   });
 
@@ -314,7 +314,7 @@ describe("contact creation in 'Only yours' mode — the human agent gets the new
 
     const read = database.leituras.find((l) => l.tabela === "organizations");
     expect(read?.filtros).toContainEqual(["id", OTHER_ORG]);
-    expect(database.rpcs.find((r) => r.nome === "fn_conversation_assign")?.args).toMatchObject({
+    expect(database.rpcs.find((r) => r.name === "fn_conversation_assign")?.args).toMatchObject({
       p_organization_id: OTHER_ORG,
     });
   });
