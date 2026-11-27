@@ -86,8 +86,8 @@ vi.mock("@/lib/messaging/open-shared-contact-conversation", () => ({
   openSharedContactConversation: vi.fn(),
 }));
 
-describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
-  it("⭐ a sessão do navegador pede o claim da conversa que acabou de abrir", async () => {
+describe("#3479 — opening the conversation claims the conversation with NO owner", () => {
+  it("⭐ the browser session asks for the claim of the conversation it just opened", async () => {
     const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
     mResolve.mockResolvedValue(sessionAuthz(client));
 
@@ -114,7 +114,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
     expect(rpcs[0]?.params).not.toHaveProperty("p_negocio_so_sem_dono");
   });
 
-  it("o cliente é o da SESSÃO, nunca o admin que abriu a conversa", async () => {
+  it("the client is the SESSION's, never the admin that opened the conversation", async () => {
     const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
     mResolve.mockResolvedValue(sessionAuthz(client));
 
@@ -123,7 +123,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
     expect(mockedOpen).toHaveBeenCalledOnce();
   });
 
-  it("token de servidor NÃO assume em nome de ninguém", async () => {
+  it("a server token does NOT claim on anyone's behalf", async () => {
     const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
     mResolve.mockResolvedValue(authzDeToken(client));
 
@@ -132,7 +132,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
     expect(rpcs).toHaveLength(0);
   });
 
-  it("conversa que já tinha dono (zero linhas) não vira erro nem muda a resposta", async () => {
+  it("a conversation that already had an owner (zero rows) becomes no error and does not change the response", async () => {
     const { cliente: client, rpcs } = fakeClient({ data: [], error: null });
     mResolve.mockResolvedValue(sessionAuthz(client));
 
@@ -144,7 +144,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
     });
   });
 
-  it("falha do claim não derruba a abertura (a conversa já existe)", async () => {
+  it("a claim failure does not break the opening (the conversation already exists)", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { cliente: client } = fakeClient({ data: null, error: { message: "boom" } });
     mResolve.mockResolvedValue(sessionAuthz(client));
@@ -156,7 +156,7 @@ describe("#3479 — abrir a conversa assume a conversa SEM dono", () => {
     errorSpy.mockRestore();
   });
 
-  it("canal escolhido desligado/fora do ar recusa com o motivo, sem criar e sem assumir", async () => {
+  it("a chosen channel that is off/offline refuses with the reason, without creating and without claiming", async () => {
     const { cliente: client, rpcs } = fakeClient({ data: [ORG_CONVERSATION], error: null });
     mResolve.mockResolvedValue(sessionAuthz(client));
     mockedOpen.mockRejectedValue(new Error("session_unavailable"));

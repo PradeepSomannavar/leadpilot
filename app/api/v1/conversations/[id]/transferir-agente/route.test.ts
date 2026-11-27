@@ -127,7 +127,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     process.env.SUPABASE_DB_URL = "postgres://dubl/e";
   });
 
-  it("403: viewer (sem escrita) não transfere nada — nem lê, nem escreve", async () => {
+  it("403: viewer (no write) transfers nothing — reads nothing, writes nothing", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: NextResponse.json({ error: { code: "forbidden_role" } }, { status: 403 }),
@@ -143,7 +143,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("403 antes de 400: sem permissão, o id inválido nem é olhado", async () => {
+  it("403 before 400: without permission, the invalid id is never even looked at", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: NextResponse.json({ error: { code: "forbidden_role" } }, { status: 403 }),
@@ -156,7 +156,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     expect(res.status).toBe(403);
   });
 
-  it("400: id inválido, com permissão", async () => {
+  it("400: invalid id, with permission", async () => {
     vi.mocked(requireRole).mockResolvedValue(authzOk as never);
 
     const res = await POST(request({ agente_id: TARGET_AGENT }), {
@@ -167,7 +167,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("200: a conversa passa para o agente X e a decisão é registrada com origem ação", async () => {
+  it("200: the conversation moves to agent X and the decision is recorded with origin action", async () => {
     vi.mocked(requireRole).mockResolvedValue(authzOk as never);
     const session = sessionClient(true);
     vi.mocked(createClient).mockResolvedValue(session.client as never);
@@ -201,7 +201,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     );
   });
 
-  it("404: conversa fora do alcance de quem pede — nada é escrito", async () => {
+  it("404: conversation out of the requester's reach — nothing is written", async () => {
     vi.mocked(requireRole).mockResolvedValue(authzOk as never);
     vi.mocked(createClient).mockResolvedValue(sessionClient(false).client as never);
     const pool = poolFake();
@@ -213,7 +213,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     expect(pool.escritas).toHaveLength(0);
   });
 
-  it("409: número sem roteador — recusa com código próprio e NADA muda", async () => {
+  it("409: number without a router — refused with its own code and NOTHING changes", async () => {
     vi.mocked(requireRole).mockResolvedValue(authzOk as never);
     vi.mocked(createClient).mockResolvedValue(sessionClient(true).client as never);
     const pool = poolFake({ roteador: null });
@@ -227,7 +227,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     expect(pool.escritas).toHaveLength(0);
   });
 
-  it("422: agente inexistente/fora da organização — recusa e NADA muda", async () => {
+  it("422: unknown agent/outside the organization — refused and NOTHING changes", async () => {
     vi.mocked(requireRole).mockResolvedValue(authzOk as never);
     vi.mocked(createClient).mockResolvedValue(sessionClient(true).client as never);
     const pool = poolFake({ destinoPublicado: false });
@@ -241,7 +241,7 @@ describe("POST /api/v1/conversations/[id]/transferir-agente", () => {
     expect(pool.escritas).toHaveLength(0);
   });
 
-  it("422: o corpo não escolhe o motivo — nem um do vocabulário, nem pedido_do_agente", async () => {
+  it("422: the body does not choose the reason — neither one from the vocabulary nor pedido_do_agente", async () => {
     vi.mocked(requireRole).mockResolvedValue(authzOk as never);
     vi.mocked(createClient).mockResolvedValue(sessionClient(true).client as never);
     const pool = poolFake();

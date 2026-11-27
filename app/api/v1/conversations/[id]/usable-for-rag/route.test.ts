@@ -61,8 +61,8 @@ beforeEach(() => {
   vi.mocked(audit).mockResolvedValue(undefined);
 });
 
-describe("usable-for-rag: desmarcar tira os trechos já aprendidos", () => {
-  it("desmarcar remove, com o org da sessão, e leva a contagem à resposta e à auditoria", async () => {
+describe("usable-for-rag: unchecking removes the already-learned excerpts", () => {
+  it("unchecking removes with the session's org, and carries the count to the response and the audit", async () => {
     const response = await sendToggle(false);
     expect(response.status).toBe(200);
     expect(rpcCalls).toEqual([
@@ -76,14 +76,14 @@ describe("usable-for-rag: desmarcar tira os trechos já aprendidos", () => {
     });
   });
 
-  it("marcar não remove nada", async () => {
+  it("checking removes nothing", async () => {
     const response = await sendToggle(true);
     expect(response.status).toBe(200);
     expect(rpcCalls).toEqual([]);
     expect(vi.mocked(audit).mock.calls[0]?.[0]?.metadata).not.toHaveProperty("trechos_removidos");
   });
 
-  it("falha da remoção vira 500, não um 200 que promete o que não fez", async () => {
+  it("a removal failure becomes 500, not a 200 that promises what it did not do", async () => {
     vi.mocked(createAdminClient).mockReturnValue({
       rpc: async () => ({ data: null, error: { message: "boom" } }),
     } as unknown as ReturnType<typeof createAdminClient>);
