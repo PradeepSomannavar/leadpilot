@@ -32,7 +32,7 @@ const EXPORT_LIMIT = 10_000;
 const FORMATS: readonly FormatoDeExport[] = ["csv", "vcf"];
 
 /** The plaintext CPF for contacts with an encrypted CPF, one per contact. */
-async function decryptCpfs(
+async function decryptCpfById(
   supabase: Awaited<ReturnType<typeof createClient>>,
   contactsToExport: readonly Contact[],
   target: Map<string, string>,
@@ -115,7 +115,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       );
       if (contacts.length === 0) break;
       collectedContacts.push(...contacts);
-      if (format === "csv") await decryptCpfs(supabase, contacts, cpfById);
+      if (format === "csv") await decryptCpfById(supabase, contacts, cpfById);
       if (collectedContacts.length >= EXPORT_LIMIT) {
         truncated = has_more || collectedContacts.length > EXPORT_LIMIT;
         break;
