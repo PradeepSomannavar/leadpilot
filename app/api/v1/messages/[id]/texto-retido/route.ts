@@ -20,15 +20,15 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-type ResultadoDoClique = "revelado" | "negado" | "indisponivel";
+type ClickResult = "revelado" | "negado" | "indisponivel";
 
-const ACAO_POR_RESULTADO = {
+const ACTION_BY_RESULT = {
   revelado: "message.retained_text_revealed",
   negado: "message.retained_text_denied",
   indisponivel: "message.retained_text_unavailable",
 } as const;
 
-interface LinhaDaMensagem {
+interface MessageRow {
   id: string;
   conversation_id: string;
   direction: string | null;
@@ -63,11 +63,11 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail("internal_error", t("We couldn't check the message."), 500, { requestId });
   }
 
-  const conversationId = (row as LinhaDaMensagem | null)?.conversation_id ?? null;
+  const conversationId = (row as MessageRow | null)?.conversation_id ?? null;
 
-  const auditClick = async (result: ResultadoDoClique) => {
+  const auditClick = async (result: ClickResult) => {
     await audit({
-      action: ACAO_POR_RESULTADO[result],
+      action: ACTION_BY_RESULT[result],
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "message",

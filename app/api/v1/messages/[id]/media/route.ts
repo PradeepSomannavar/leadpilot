@@ -41,7 +41,7 @@ const CONVERSION_CAP_PER_USER = 30;
 const CONVERSION_CAP_PER_ORGANIZATION = 120;
 const CONVERSION_WINDOW_S = 60;
 /** Converter busy for the process: one conversion takes a few seconds. */
-const CONVERTER_BUSY_WAIT_S = 5;
+const CONVERSION_BUSY_WAIT_S = 5;
 
 /** What old Safari can't play and ffmpeg can open. The rest plays already. */
 const CONVERTIBLE_AUDIO = new Set(["audio/ogg", "audio/webm", "audio/opus"]);
@@ -294,7 +294,7 @@ async function convertForPlayback(
     if (err instanceof ConversorOcupado) {
       return fail("conversor_ocupado", t("Many audio files are being prepared right now. Try again in a few seconds."), 503, {
         requestId,
-        headers: { "Retry-After": String(CONVERTER_BUSY_WAIT_S) },
+        headers: { "Retry-After": String(CONVERSION_BUSY_WAIT_S) },
       });
     }
     logger.error("messages.media.conversao_aac_falhou", {

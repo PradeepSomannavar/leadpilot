@@ -23,7 +23,7 @@ interface Ctx {
 const ENDPOINT = "POST /api/v1/messages/[id]/forward";
 
 /** The body: only the destination conversation. The content comes from the source message. */
-const corpoSchema = z.object({ conversation_id: z.string().uuid() });
+const bodySchema = z.object({ conversation_id: z.string().uuid() });
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -41,9 +41,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
-  let body: z.infer<typeof corpoSchema>;
+  let body: z.infer<typeof bodySchema>;
   try {
-    body = corpoSchema.parse(await req.json());
+    body = bodySchema.parse(await req.json());
   } catch {
     return fail("validation_failed", t("Choose a destination conversation."), 422, { requestId });
   }

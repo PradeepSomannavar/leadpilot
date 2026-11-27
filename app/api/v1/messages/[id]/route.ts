@@ -23,8 +23,8 @@ import { enderecoDaUltimaRecebida } from "@/lib/channels/endereco-da-ultima-rece
 export const dynamic = "force-dynamic";
 
 interface Ctx { params: Promise<{ id: string }> }
-const textoSchema = z.object({ text: z.string().trim().min(1).max(4096) });
-const JANELA_EDICAO_MS = 15 * 60 * 1000;
+const textSchema = z.object({ text: z.string().trim().min(1).max(4096) });
+const EDIT_WINDOW_MS = 15 * 60 * 1000;
 
 async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"): Promise<Response> {
   const requestId = randomUUID();
@@ -35,7 +35,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
   if (!z.string().uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
-  const parsed = action === "edit" ? textoSchema.safeParse(await req.json().catch(() => null)) : null;
+  const parsed = action === "edit" ? textSchema.safeParse(await req.json().catch(() => null)) : null;
   if (parsed && !parsed.success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
@@ -55,7 +55,7 @@ async function editMessage(req: NextRequest, ctx: Ctx, action: "edit" | "revoke"
     || (action === "edit" && message.type !== "text")) {
     return fail("forbidden", t("This message can't be changed."), 403, { requestId });
   }
-  if (action === "edit" && Date.now() - new Date(message.sent_at).getTime() > JANELA_EDICAO_MS) {
+  if (action === "edit" && Date.now() - new Date(message.sent_at).getTime() > EDIT_WINDOW_MS) {
     return fail("edit_window_closed", t("The time window to edit this message has ended."), 409, { requestId });
   }
   if (action === "edit" && parsed?.success && parsed.data.text === message.body) {
