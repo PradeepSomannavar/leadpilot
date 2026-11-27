@@ -1,4 +1,4 @@
-/** GET /api/v1/leads/reactivations — the org's LIVE resume proposals. */
+/** GET /api/v1/leads/reactivations — as propostas de retomada VIVAS da org. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

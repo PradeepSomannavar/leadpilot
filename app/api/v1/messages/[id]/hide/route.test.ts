@@ -55,8 +55,8 @@ beforeEach(() => {
   };
 });
 
-describe("hiding an inbound message in the CRM", () => {
-    it("keeps the content and marks the message as hidden", async () => {
+describe("ocultar mensagem recebida no CRM", () => {
+  it("preserva o conteúdo e marca a mensagem como oculta", async () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(200);
     expect(state.calls[0]).toEqual({ table: "messages", update: {
@@ -65,7 +65,7 @@ describe("hiding an inbound message in the CRM", () => {
     expect(state.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "message.hidden_in_crm", resourceId: id }));
   });
 
-    it("restores visibility without losing the original metadata", async () => {
+  it("restaura a visibilidade sem perder os metadados originais", async () => {
     state.message = { ...state.message, metadata: { source: "canal", crm_hidden_at: "ontem", crm_hidden_by: "usuario-1" } };
     const res = await DELETE(new NextRequest(url, { method: "DELETE" }), ctx);
     expect(res.status).toBe(200);
@@ -73,7 +73,7 @@ describe("hiding an inbound message in the CRM", () => {
     expect(state.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "message.restored_in_crm" }));
   });
 
-    it("doesn't allow hiding a sent message", async () => {
+  it("não permite ocultar mensagem enviada", async () => {
     state.message = { ...state.message, direction: "outbound" };
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(403);
