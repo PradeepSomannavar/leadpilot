@@ -92,7 +92,7 @@ const req = () => new NextRequest("http://localhost/x", { headers: { authorizati
 beforeEach(() => vi.clearAllMocks());
 
 describe("case-stale-watcher", () => {
-  it("abre o aviso apontando para o caso, com o kind e a referência certos", async () => {
+  it("opens the notice pointing at the case, with the right kind and reference", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -117,7 +117,7 @@ describe("case-stale-watcher", () => {
     expect(String(cap.avisos[0]!.title)).toContain("A conversation is waiting for a decision");
   });
 
-  it("quem venceu vem da função do banco, com o limite da rodada", async () => {
+  it("what is due comes from the database function, with the run's limit", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin([], false, cap) as never);
 
@@ -129,7 +129,7 @@ describe("case-stale-watcher", () => {
     expect(cap.rpc).toEqual([{ nome: "fn_casos_parados_para_lembrar", args: { p_limite: 200 } }]);
   });
 
-  it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
+  it("does not open a second notice while the first is open", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -148,7 +148,7 @@ describe("case-stale-watcher", () => {
     expect(cap.updates).toHaveLength(0);
   });
 
-  it("a cobrança sobe os DOIS contadores e não mexe no relógio nem no status", async () => {
+  it("the follow-up bumps BOTH counters and touches neither the clock nor the status", async () => {
     const cap = emptyCapture();
     // A case already charged 3 times in an EARLIER wait (followup_attempts=3)
     // and returned to the team: in this wait it hasn't received anything yet.
@@ -167,7 +167,7 @@ describe("case-stale-watcher", () => {
     expect(Object.keys(cap.updates[0]!)).not.toContain("status");
   });
 
-  it("o último aviso diz que é o último", async () => {
+  it("the last notice says it is the last", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -184,7 +184,7 @@ describe("case-stale-watcher", () => {
     expect(cap.updates[0]).toEqual({ followup_attempts: 3, cobrancas_na_espera: 3 });
   });
 
-  it("o último é o do teto da ORGANIZAÇÃO, não o três fixo", async () => {
+  it("the last one is the ORGANIZATION's ceiling, not the fixed three", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -204,14 +204,14 @@ describe("case-stale-watcher", () => {
     expect(String(cap.avisos[1]!.body)).toContain("This is the last automatic warning about it.");
   });
 
-  it("rodada sem ninguém a cobrar não audita", async () => {
+  it("a run with nobody to follow up on does not audit", async () => {
     vi.mocked(createAdminClient).mockReturnValue(admin([], false, emptyCapture()) as never);
     const { POST } = await import("./route");
     await POST(req());
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("sem o segredo, 403 e não lê nada", async () => {
+  it("without the secret, 403 and it reads nothing", async () => {
     vi.mocked(createAdminClient).mockReturnValue(admin([], false, emptyCapture()) as never);
     const { POST } = await import("./route");
     expect((await POST(new NextRequest("http://localhost/x"))).status).toBe(403);

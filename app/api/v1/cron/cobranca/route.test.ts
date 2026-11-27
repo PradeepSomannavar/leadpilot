@@ -20,14 +20,14 @@ beforeEach(() => {
   h.rodada.mockResolvedValue(EMPTY_SUMMARY);
 });
 
-describe("cron da cobrança", () => {
-  it("sem o segredo do cron: 403 (o molde das rotas de cron) e nada roda", async () => {
+describe("billing cron", () => {
+  it("without the cron secret: 403 (the shape of cron routes) and nothing runs", async () => {
     h.autorizado = false;
     expect((await callCron()).status).toBe(403);
     expect(h.rodada).not.toHaveBeenCalled();
   });
 
-  it("chave desligada: sai sem rodar e sem auditar", async () => {
+  it("switch off: leaves without running and without auditing", async () => {
     h.ligada = false;
     const res = await callCron();
     expect((await res.json()).data).toEqual({ pulado: "modulo_desligado" });
@@ -35,14 +35,14 @@ describe("cron da cobrança", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ rodada com efeito: uma linha cobranca.rodada com as contagens", async () => {
+  it("⭐ a run with an effect: one cobranca.rodada row with the counts", async () => {
     h.rodada.mockResolvedValue({ ...EMPTY_SUMMARY, relidas: 3, suspensas: 1 });
     await callCron();
     expect(h.audit).toHaveBeenCalledOnce();
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.rodada", metadata: { ...EMPTY_SUMMARY, relidas: 3, suspensas: 1 } }));
   });
 
-  it("rodada vazia (ou só com leituras que falharam) não audita", async () => {
+  it("an empty run (or one with only failed reads) does not audit", async () => {
     await callCron();
     h.rodada.mockResolvedValue({ ...EMPTY_SUMMARY, falhas: 2 });
     await callCron();

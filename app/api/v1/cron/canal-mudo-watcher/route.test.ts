@@ -89,7 +89,7 @@ const req = () =>
 beforeEach(() => vi.clearAllMocks());
 
 describe("canal-mudo-watcher", () => {
-  it("abre o aviso apontando para o canal, com kind e referência certos", async () => {
+  it("opens the notice pointing at the channel, with the right kind and reference", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin([silentChannel()], [], cap) as never);
 
@@ -110,7 +110,7 @@ describe("canal-mudo-watcher", () => {
     expect(String(cap.avisos[0]!.body)).toMatch(/Connections/);
   });
 
-  it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
+  it("does not open a second notice while the first is open", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin([silentChannel()], [{ id: "aviso-1", ref_id: CHANNEL }], cap) as never,
@@ -122,7 +122,7 @@ describe("canal-mudo-watcher", () => {
     expect(cap.resolucoes).toHaveLength(0);
   });
 
-  it("canal que ganhou número tem o aviso RESOLVIDO, com o motivo no corpo", async () => {
+  it("a channel that got a number has its notice RESOLVED, with the reason in the body", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -142,7 +142,7 @@ describe("canal-mudo-watcher", () => {
     expect(cap.resolucoes[0]!.filtros).toContainEqual(["status", "open"]);
   });
 
-  it("canal que saiu do modo de teste também resolve", async () => {
+  it("a channel that left test mode also resolves", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin([silentChannel({ metadata: { ai_gate: "open" } })], [{ id: "aviso-1", ref_id: CHANNEL }], cap) as never,
@@ -154,7 +154,7 @@ describe("canal-mudo-watcher", () => {
     expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/the channel left test mode/);
   });
 
-  it("aviso de canal que sumiu da varredura (arquivado) também fecha", async () => {
+  it("a notice for a channel that disappeared from the sweep (archived) also closes", async () => {
     // The sweep only reads connections that aren't archived. Without this closing, archiving
     // a channel would leave its notice open forever.
     const cap = emptyCapture();
@@ -169,7 +169,7 @@ describe("canal-mudo-watcher", () => {
     expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/archived/);
   });
 
-  it("canal recém-ligado não vira aviso — e a rodada não audita", async () => {
+  it("a freshly connected channel does not become a notice — and the run does not audit", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin([silentChannel({ last_status_change_at: daysAgo(1) })], [], cap) as never,
@@ -183,7 +183,7 @@ describe("canal-mudo-watcher", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada com efeito audita uma vez, com os números", async () => {
+  it("a run with an effect audits once, with the numbers", async () => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin([silentChannel()], [], cap) as never);
 
@@ -196,7 +196,7 @@ describe("canal-mudo-watcher", () => {
     });
   });
 
-  it("sem o segredo, 403 e não lê nada", async () => {
+  it("without the secret, 403 and it reads nothing", async () => {
     const cap = emptyCapture();
     const client = vi.fn();
     vi.mocked(createAdminClient).mockImplementation(client as never);

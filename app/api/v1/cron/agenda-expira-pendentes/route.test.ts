@@ -70,7 +70,7 @@ function req() {
 beforeEach(() => vi.clearAllMocks());
 
 describe("agenda-expira-pendentes", () => {
-  it("expira o que passou do prazo DAQUELA organização, e mantém o resto", async () => {
+  it("expires what went past THAT organization's deadline, and keeps the rest", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -93,7 +93,7 @@ describe("agenda-expira-pendentes", () => {
     expect(capturado.ids).toEqual(["a", "c"]);
   });
 
-  it("a leitura pede só pendentes, e o UPDATE repete a guarda", async () => {
+  it("the read asks only for pending rows, and the UPDATE repeats the guard", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -114,7 +114,7 @@ describe("agenda-expira-pendentes", () => {
     expect((capturado.patch as Record<string, string>).cancelled_at).toEqual(expect.any(String));
   });
 
-  it("rodada que não expirou nada NÃO audita", async () => {
+  it("a run that expired nothing does NOT audit", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -130,7 +130,7 @@ describe("agenda-expira-pendentes", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada que expirou audita", async () => {
+  it("a run that expired something audits", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
@@ -147,7 +147,7 @@ describe("agenda-expira-pendentes", () => {
     );
   });
 
-  it("sem o segredo, 403 — e não lê nada", async () => {
+  it("without the secret, 403 — and it reads nothing", async () => {
     vi.mocked(createAdminClient).mockReturnValue(admin([], {}) as never);
     const { POST } = await import("./route");
     const res = await POST(new NextRequest("http://localhost/x"));
