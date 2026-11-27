@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const hAtras = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 interface Capturado {
   rpc: Array<{ nome: string; args: unknown }>;
@@ -17,14 +17,14 @@ interface Capturado {
   updates: Array<Record<string, unknown>>;
 }
 
-function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: Capturado) {
+function admin(cases: Array<Record<string, unknown>>, alreadyHasNotice: boolean, cap: Capturado) {
   return {
-    rpc: async (nome: string, args: unknown) => {
-      cap.rpc.push({ nome, args });
-      return { data: casos, error: null };
+    rpc: async (name: string, args: unknown) => {
+      cap.rpc.push({ nome: name, args });
+      return { data: cases, error: null };
     },
-    from(tabela: string) {
-      if (tabela === "agent_cases") {
+    from(table: string) {
+      if (table === "agent_cases") {
         return {
           update: (patch: Record<string, unknown>) => {
             cap.updates.push(patch);
@@ -33,7 +33,7 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
           },
         };
       }
-      if (tabela === "passagens_de_atendimento") {
+      if (table === "passagens_de_atendimento") {
         const c: Record<string, unknown> = {
           select: () => c,
           is: () => c,
@@ -53,12 +53,12 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
             eq: () => c,
             order: () => c,
             limit: () => c,
-            maybeSingle: async () => ({ data: jaTemAviso ? { id: "aviso-1" } : null }),
+            maybeSingle: async () => ({ data: alreadyHasNotice ? { id: "aviso-1" } : null }),
           };
           return c;
         },
-        insert: async (linha: Record<string, unknown>) => {
-          cap.avisos.push(linha);
+        insert: async (row: Record<string, unknown>) => {
+          cap.avisos.push(row);
           return { error: null };
         },
         update: (patch: Record<string, unknown>) => {
@@ -74,14 +74,14 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
   };
 }
 
-const vazio = (): Capturado => ({ rpc: [], avisos: [], updates: [] });
+const emptyCapture = (): Capturado => ({ rpc: [], avisos: [], updates: [] });
 
 /** A row the way `fn_casos_parados_para_lembrar` returns it. */
-const vencido = (over: Record<string, unknown> = {}) => ({
+const staleCase = (over: Record<string, unknown> = {}) => ({
   id: "c1",
   organization_id: ORG,
   title: "x",
-  opened_at: hAtras(50),
+  opened_at: hoursAgo(50),
   followup_attempts: 0,
   cobrancas_na_espera: 0,
   teto: 3,
@@ -93,10 +93,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("case-stale-watcher", () => {
   it("abre o aviso apontando para o caso, com o kind e a referência certos", async () => {
-    const cap = vazio();
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [vencido({ title: "Liberar acesso" })],
+        [staleCase({ title: "Liberar acesso" })],
         false,
         cap,
       ) as never,
@@ -118,7 +118,7 @@ describe("case-stale-watcher", () => {
   });
 
   it("quem venceu vem da função do banco, com o limite da rodada", async () => {
-    const cap = vazio();
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin([], false, cap) as never);
 
     const { POST } = await import("./route");
@@ -130,10 +130,10 @@ describe("case-stale-watcher", () => {
   });
 
   it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
-    const cap = vazio();
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [vencido({ followup_attempts: 1, cobrancas_na_espera: 1 })],
+        [staleCase({ followup_attempts: 1, cobrancas_na_espera: 1 })],
         true, // a notice is already open
         cap,
       ) as never,
@@ -149,11 +149,11 @@ describe("case-stale-watcher", () => {
   });
 
   it("a cobrança sobe os DOIS contadores e não mexe no relógio nem no status", async () => {
-    const cap = vazio();
+    const cap = emptyCapture();
     // A case already charged 3 times in an EARLIER wait (followup_attempts=3)
     // and returned to the team: in this wait it hasn't received anything yet.
     vi.mocked(createAdminClient).mockReturnValue(
-      admin([vencido({ followup_attempts: 3, cobrancas_na_espera: 0 })], false, cap) as never,
+      admin([staleCase({ followup_attempts: 3, cobrancas_na_espera: 0 })], false, cap) as never,
     );
 
     const { POST } = await import("./route");
@@ -168,10 +168,10 @@ describe("case-stale-watcher", () => {
   });
 
   it("o último aviso diz que é o último", async () => {
-    const cap = vazio();
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [vencido({ opened_at: hAtras(80), followup_attempts: 2, cobrancas_na_espera: 2 })],
+        [staleCase({ opened_at: hoursAgo(80), followup_attempts: 2, cobrancas_na_espera: 2 })],
         false,
         cap,
       ) as never,
@@ -185,12 +185,12 @@ describe("case-stale-watcher", () => {
   });
 
   it("o último é o do teto da ORGANIZAÇÃO, não o três fixo", async () => {
-    const cap = vazio();
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
         [
-          vencido({ id: "c1", cobrancas_na_espera: 2, teto: 5 }),
-          vencido({ id: "c2", cobrancas_na_espera: 0, teto: 1 }),
+          staleCase({ id: "c1", cobrancas_na_espera: 2, teto: 5 }),
+          staleCase({ id: "c2", cobrancas_na_espera: 0, teto: 1 }),
         ],
         false,
         cap,
@@ -205,14 +205,14 @@ describe("case-stale-watcher", () => {
   });
 
   it("rodada sem ninguém a cobrar não audita", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(admin([], false, vazio()) as never);
+    vi.mocked(createAdminClient).mockReturnValue(admin([], false, emptyCapture()) as never);
     const { POST } = await import("./route");
     await POST(req());
     expect(audit).not.toHaveBeenCalled();
   });
 
   it("sem o segredo, 403 e não lê nada", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(admin([], false, vazio()) as never);
+    vi.mocked(createAdminClient).mockReturnValue(admin([], false, emptyCapture()) as never);
     const { POST } = await import("./route");
     expect((await POST(new NextRequest("http://localhost/x"))).status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
