@@ -21,14 +21,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /** Imports per call; the oldest ones (by `updated_at`) first. */
-const LOTE = 10;
+const BATCH = 10;
 /** Lock lifetime: well above a slow run, so it never runs twice. */
-const TRAVA_MS = 5 * 60_000;
+const LOCK_MS = 5 * 60_000;
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const now",
-  "const recuperacoes",
+  "const recoveries",
   "const step",
   "expr await step(...)",
   "expr await step(...)",
@@ -41,7 +41,7 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "const rows",
   "let rodadas",
   "let puladas",
-  "let falhas",
+  "let failures",
   "const status",
   "for (l of rows)",
   "return",
@@ -78,7 +78,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // Before the runs (Spec 32): opens the import for each number drop, checks
   // each waiting number live and closes the notices for a customer that already …
-  const recuperacoes = { criadas: 0, promovidas: 0, canceladas: 0, avisosFechados: 0 };
+  const recoveries = { criadas: 0, promovidas: 0, canceladas: 0, avisosFechados: 0 };
   const step = async (name: string, run: () => Promise<void>) => {
     try {
       await run();
@@ -90,12 +90,12 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   };
   await step("open recoveries from the drops", async () => {
-    recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, now)).criadas;
+    recoveries.criadas = (await abrirRecuperacoesDasQuedas(admin, now)).criadas;
   });
   await step("prepare pending recoveries", async () => {
     const r = await prepararRecuperacoesAguardando(admin, now);
-    recuperacoes.promovidas = r.promovidas;
-    recuperacoes.canceladas = r.canceladas;
+    recoveries.promovidas = r.promovidas;
+    recoveries.canceladas = r.canceladas;
   });
   let operating: string[] = [];
   await step("list operating organizations", async () => {
@@ -103,7 +103,7 @@ async function handle(req: NextRequest): Promise<Response> {
   });
   for (const organizationId of operating) {
     await step("fechar avisos de cliente respondido", async () => {
-      recuperacoes.avisosFechados += await fecharAvisosDeClienteRespondido(admin, organizationId);
+      recoveries.avisosFechados += await fecharAvisosDeClienteRespondido(admin, organizationId);
     });
   }
 
@@ -114,7 +114,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .eq("status", "rodando")
     .eq("organizations.status", STATUS_OPERANTE)
     .order("updated_at", { ascending: true })
-    .limit(LOTE);
+    .limit(BATCH);
   if (error) {
     logger.error("[historico-import] leitura falhou", { detail: error.message, requestId });
     return fail("internal_error", error.message, 500, { requestId });
@@ -123,7 +123,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const rows = ((data ?? []) as Row[]).filter((l) => ehOperante(statusDaOrgEmbutida(l.organizations)));
   let rodadas = 0;
   let puladas = 0;
-  let falhas = 0;
+  let failures = 0;
   const status: Record<string, number> = {};
 
   for (const l of rows) {
@@ -137,7 +137,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const { data: locked, error: lockError } = await admin
       .from("importacoes_de_historico")
       .update({
-        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(now.getTime() + TRAVA_MS).toISOString() },
+        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(now.getTime() + LOCK_MS).toISOString() },
         updated_at: now.toISOString(),
       } as never)
       .eq("id", l.id)
@@ -168,7 +168,7 @@ async function handle(req: NextRequest): Promise<Response> {
     } catch (err) {
       // The run stores its own error on the row; what arrives here is what it
       // couldn't even read/write. The lock expires on its own in TRAVA_MS.
-      falhas++;
+      failures++;
       logger.warn("[historico-import] rodada falhou", {
         importacaoId: l.id,
         detail: err instanceof Error ? err.message : "erro",
@@ -177,7 +177,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok({ encontradas: rows.length, rodadas, puladas, falhas, status, recuperacoes }, { requestId });
+  return ok({ encontradas: rows.length, rodadas, puladas, falhas: failures, status, recuperacoes: recoveries }, { requestId });
 }
 
 export const GET = handle;
