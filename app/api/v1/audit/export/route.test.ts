@@ -218,7 +218,7 @@ describe("the audit CSV reads beyond 1,000", () => {
 
   it("⭐ 2,500 records come out whole (previously: 1,000 silently)", async () => {
     const rows = Array.from({ length: 2500 }, (_, k) => makeAuditRow(k + 1));
-    const { consultas, client } = fakeSupabase({ api_audit_log: rows });
+    const { consultas: queries, client } = fakeSupabase({ api_audit_log: rows });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
     const res = await callExport();
@@ -226,7 +226,7 @@ describe("the audit CSV reads beyond 1,000", () => {
 
     expect(res.status).toBe(200);
     expect(csvDataRows(csv), "o arquivo saiu com um décimo do que o cabeçalho promete").toHaveLength(2500);
-    const auditQueries = consultas.filter((c) => c.tabela === "api_audit_log");
+    const auditQueries = queries.filter((c) => c.tabela === "api_audit_log");
     expect(auditQueries[0]!.ordens, "ordem estável: created_at e id").toEqual(["created_at", "id"]);
     expect(auditQueries.flatMap((c) => c.faixas)).toEqual([
       [0, 999],
