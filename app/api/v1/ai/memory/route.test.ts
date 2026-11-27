@@ -168,7 +168,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/ai/memory", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("without auth → passes through authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -178,7 +178,7 @@ describe("GET /api/v1/ai/memory", () => {
     expect(res.status).toBe(401);
   });
 
-  it("com org vazia: document null + versions/entries []", async () => {
+  it("with an empty org: document null + versions/entries []", async () => {
     mockAuthzOk("agent");
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ pointer: null, versions: [], entries: [] }) as never,
@@ -196,7 +196,7 @@ describe("GET /api/v1/ai/memory", () => {
 });
 
 describe("POST /api/v1/ai/memory", () => {
-  it("publica versão incrementada, upsert do pointer e audit", async () => {
+  it("publishes an incremented version, upserts the pointer, and audits", async () => {
     mockAuthzOk("admin");
     const state: PointersState = { upsertCalled: false, upsertPayload: null };
     vi.mocked(createAdminClient).mockReturnValue(
@@ -217,7 +217,7 @@ describe("POST /api/v1/ai/memory", () => {
     );
   });
 
-  it("body inválido (content vazio) → 422 validation_failed", async () => {
+  it("invalid body (empty content) → 422 validation_failed", async () => {
     mockAuthzOk("admin");
     const { POST } = await import("./route");
     const res = await POST(postReq({ content: "" }));
@@ -227,7 +227,7 @@ describe("POST /api/v1/ai/memory", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

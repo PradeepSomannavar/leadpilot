@@ -31,14 +31,14 @@ vi.mock("@/lib/mcp/auth", async () => {
   return { ...actual, validateBearerToken: vi.fn() };
 });
 
-// Precisa vir DEPOIS do vi.mock acima — pega a versão mockada de validateBearerToken.
+// Must come AFTER the vi.mock above — this gets the mocked validateBearerToken.
 const { validateBearerToken } = await import("@/lib/mcp/auth");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const EVENT_TYPE_ID = "44444444-4444-4444-8444-444444444444";
 
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 const FAKE_SESSION_CLIENT = { session: true } as never;
 const FAKE_ADMIN_CLIENT = { admin: true } as never;
 
@@ -52,7 +52,7 @@ function postReq(body: unknown = BODY, headers?: HeadersInit): NextRequest {
   });
 }
 
-function sessaoOk(): void {
+function sessionIsValid(): void {
   const user: AuthUser = {
     id: USER_ID,
     email: "a@example.com",
@@ -76,9 +76,9 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true } as never);
 });
 
-describe("POST /api/v1/agenda/agendamentos — sessão de navegador", () => {
-  it("sessão válida → 201, marca (client de cookie, actor de USUÁRIO)", async () => {
-    sessaoOk();
+describe("POST /api/v1/agenda/agendamentos — browser session", () => {
+  it("valid session → 201, creates the appointment (cookie client, USER actor)", async () => {
+    sessionIsValid();
     const { POST } = await import("./route");
     const res = await POST(postReq());
 
@@ -90,7 +90,7 @@ describe("POST /api/v1/agenda/agendamentos — sessão de navegador", () => {
     });
   });
 
-  it("sem sessão e sem Bearer → 401, repassa a resposta de requireRole", async () => {
+  it("no session and no Bearer → 401, forwards requireRole's response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -103,22 +103,22 @@ describe("POST /api/v1/agenda/agendamentos — sessão de navegador", () => {
   });
 });
 
-describe("POST /api/v1/agenda/agendamentos — Bearer (monitoramento processual)", () => {
-  // `ai_operator` por padrão: é o papel que as tools MCP de escrita na agenda
-  // exigem, e a rota exige o MESMO do token (ver o caso "token agent → 403").
+describe("POST /api/v1/agenda/agendamentos — Bearer (process monitoring)", () => {
+  // `ai_operator` by default: this is the role required by MCP calendar write
+  // tools, and the route requires the SAME role from the token (see "agent token → 403").
   function tokenOk(over: Partial<{ organizationId: string; scopes: string[]; role: string }> = {}) {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: over.organizationId ?? ORG_ID,
       role: (over.role ?? "ai_operator") as never,
-      // Token de servidor SEM o scope `actor:ai_agent` vira `api_token`
-      // (`lib/mcp/auth.ts`, `deriveActor`) — é o que n8n usaria de fato.
+      // A server token WITHOUT the `actor:ai_agent` scope becomes `api_token`
+      // (`lib/mcp/auth.ts`, `deriveActor`) — this is what n8n would actually use.
       actor: { type: "api_token", id: "tok-1", role: (over.role ?? "ai_operator") as never },
       apiTokenId: "tok-1",
       scopes: over.scopes ?? ["mcp:write"],
     });
   }
 
-  it("token ai_operator (o papel das tools MCP da agenda) com mcp:write → 201, org do TOKEN, actor api_token (client admin)", async () => {
+  it("ai_operator token (the role used by calendar MCP tools) with mcp:write → 201, TOKEN organization, api_token actor (admin client)", async () => {
     tokenOk({ organizationId: ORG_ID });
     const { POST } = await import("./route");
     const res = await POST(postReq(BODY, { authorization: "Bearer dsk_abc_def" }));
@@ -132,12 +132,12 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (monitoramento processual)
     });
   });
 
-  it("token `agent` (o papel com que todo token da tela nasce) → 403 nos TRÊS verbos, handler não roda", async () => {
+  it("an `agent` token (the role every screen-created token starts with) → 403 for all THREE verbs; handler does not run", async () => {
     tokenOk({ role: "agent" });
     const { POST, PATCH, DELETE } = await import("./route");
     const auth = { authorization: "Bearer dsk_abc_def" };
     const ID = "55555555-5555-4555-8555-555555555555";
-    const respostas = [
+    const responses = [
       await POST(postReq(BODY, auth)),
       await PATCH(
         new NextRequest("http://localhost/api/v1/agenda/agendamentos", {
@@ -155,13 +155,13 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (monitoramento processual)
       ),
     ];
 
-    expect(respostas.map((r) => r.status)).toEqual([403, 403, 403]);
+    expect(responses.map((r) => r.status)).toEqual([403, 403, 403]);
     expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
     expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
     expect(cancelarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("Bearer inválido/revogado → 401, nenhuma chamada ao handler", async () => {
+  it("invalid/revoked Bearer → 401, no handler call", async () => {
     vi.mocked(validateBearerToken).mockRejectedValue(
       new McpAuthError(-32001, 401, "Token not recognized."),
     );
@@ -172,7 +172,7 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (monitoramento processual)
     expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("Bearer válido SEM scope mcp:write → 403, nenhuma chamada ao handler", async () => {
+  it("valid Bearer WITHOUT mcp:write scope → 403, no handler call", async () => {
     tokenOk({ scopes: ["mcp:read"] });
     const { POST } = await import("./route");
     const res = await POST(postReq(BODY, { authorization: "Bearer dsk_abc_def" }));
@@ -182,13 +182,13 @@ describe("POST /api/v1/agenda/agendamentos — Bearer (monitoramento processual)
   });
 });
 
-describe("POST /api/v1/agenda/agendamentos — alcançável sem cookie (proxy)", () => {
-  it("está em PUBLIC_PATHS — senão o proxy barra o Bearer antes da rota decidir", () => {
+describe("POST /api/v1/agenda/agendamentos — reachable without a cookie (proxy)", () => {
+  it("is in PUBLIC_PATHS — otherwise the proxy blocks Bearer before the route can decide", () => {
     expect(isPublicPath("/api/v1/agenda/agendamentos")).toBe(true);
   });
 });
 
-describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () => {
+describe("POST /api/v1/agenda/agendamentos — Bearer write limit", () => {
   function tokenOk(): void {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: ORG_ID,
@@ -199,7 +199,7 @@ describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () =>
     });
   }
 
-  it("acima do teto do token → 429 com Retry-After, handler não roda", async () => {
+  it("over the token limit → 429 with Retry-After; handler does not run", async () => {
     tokenOk();
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false } as never);
     const mod = await import("./route");
@@ -210,7 +210,7 @@ describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () =>
     expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("acima do teto da organização → 429, handler não roda", async () => {
+  it("over the organization limit → 429; handler does not run", async () => {
     tokenOk();
     vi.mocked(checkRateLimit)
       .mockResolvedValueOnce({ allowed: true } as never)
@@ -222,11 +222,11 @@ describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () =>
     expect(marcarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("organization_id no corpo é ignorado: a org é a da LINHA DO TOKEN", async () => {
+  it("organization_id in the body is ignored: the organization comes from the TOKEN ROW", async () => {
     tokenOk();
     const mod = await import("./route");
     const res = await mod.POST(
-      postReq({ ...BODY, organization_id: OUTRA_ORG }, { authorization: "Bearer dsk_abc_def" }),
+      postReq({ ...BODY, organization_id: OTHER_ORG }, { authorization: "Bearer dsk_abc_def" }),
     );
 
     expect(res.status).toBeLessThan(300);
@@ -235,8 +235,8 @@ describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () =>
     });
   });
 
-  it("pela sessão não há teto — o contador nem é tocado", async () => {
-    sessaoOk();
+  it("session requests have no limit — the counter is not touched", async () => {
+    sessionIsValid();
     const mod = await import("./route");
     const res = await mod.POST(postReq(BODY));
 
@@ -245,7 +245,7 @@ describe("POST /api/v1/agenda/agendamentos — teto de escrita do Bearer", () =>
   });
 });
 
-describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () => {
+describe("PATCH /api/v1/agenda/agendamentos — edit the title (#3776)", () => {
   const ID = "66666666-6666-4666-8666-666666666666";
 
   function patchReq(body: unknown): NextRequest {
@@ -256,8 +256,8 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
     });
   }
 
-  it("só `title` → 200, e o handler recebe o título APARADO", async () => {
-    sessaoOk();
+  it("only `title` → 200, and the handler receives the TRIMMED title", async () => {
+    sessionIsValid();
     vi.mocked(alterarAgendamentoHandler).mockResolvedValue({ id: ID, title: "Follow-up" });
     const { PATCH } = await import("./route");
 
@@ -270,23 +270,23 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
     });
   });
 
-  it("`title: \"\"` → 422 com a recusa do CAMPO, nunca \"informe pelo menos um campo\"", async () => {
-    sessaoOk();
+  it("`title: \"\"` → 422 with the FIELD-specific rejection, never \"provide at least one field\"", async () => {
+    sessionIsValid();
     const { PATCH } = await import("./route");
 
     const res = await PATCH(patchReq({ id: ID, title: "" }));
-    const corpo = (await res.json()) as {
+    const body = (await res.json()) as {
       error?: { message?: string; details?: Record<string, string[]> };
     };
 
     expect(res.status).toBe(422);
     expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
-    expect(corpo.error?.details?.title).toEqual(["The appointment title can't be empty."]);
-    expect(JSON.stringify(corpo)).not.toContain("Informe pelo menos um campo");
+    expect(body.error?.details?.title).toEqual(["The appointment title can't be empty."]);
+    expect(JSON.stringify(body)).not.toContain("Informe pelo menos um campo");
   });
 
-  it("`title` só de espaços é o MESMO vazio — não vira um título de três espaços", async () => {
-    sessaoOk();
+  it("a `title` made only of spaces is ALSO empty — it does not become a three-space title", async () => {
+    sessionIsValid();
     const { PATCH } = await import("./route");
 
     const res = await PATCH(patchReq({ id: ID, title: "   " }));
@@ -295,21 +295,21 @@ describe("PATCH /api/v1/agenda/agendamentos — editar o título (#3776)", () =>
     expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
   });
 
-  it("sem campo nenhum continua recusado — e o handler não roda", async () => {
-    sessaoOk();
+  it("no fields is still rejected — and the handler does not run", async () => {
+    sessionIsValid();
     const { PATCH } = await import("./route");
 
     const res = await PATCH(patchReq({ id: ID }));
-    const corpo = (await res.json()) as { error?: { details?: Record<string, unknown> } };
+    const body = (await res.json()) as { error?: { details?: Record<string, unknown> } };
 
     expect(res.status).toBe(422);
     expect(alterarAgendamentoHandler).not.toHaveBeenCalled();
-    expect(corpo.error?.details).toEqual({});
+    expect(body.error?.details).toEqual({});
   });
 });
 
-describe("GET /api/v1/agenda/agendamentos — continua só-sessão", () => {
-  it("Bearer válido e sem sessão → 401, e o token nem é consultado", async () => {
+describe("GET /api/v1/agenda/agendamentos — remains session-only", () => {
+  it("valid Bearer without a session → 401, and the token is not queried", async () => {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: ORG_ID,
       role: "admin" as never,

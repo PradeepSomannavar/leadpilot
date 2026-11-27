@@ -15,47 +15,47 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-/** O muro medido do Kong 2.8.1: a partir daqui a URL passa de 8.192 B e volta 414. */
+/** The Kong 2.8.1 limit measured: above this point the URL exceeds 8,192 B and returns 414. */
 const MURO_DO_KONG = 187;
 
-type Linha = Record<string, unknown>;
-type Resposta = { data: Linha[] | null; error: { message: string } | null };
+type Row = Record<string, unknown>;
+type QueryResponse = { data: Row[] | null; error: { message: string } | null };
 
-/** Um PostgREST de mentira que filtra de verdade e recusa `.in()` grande como o Kong. */
-function bancoFalso(tabelas: Record<string, Linha[]>, falhaEm?: string) {
+/** A fake PostgREST that really filters and rejects large `.in()` lists like Kong. */
+function fakeDatabase(tables: Record<string, Row[]>, failOnTable?: string) {
   const tamanhosDoIn: Record<string, number[]> = {};
-  const from = (tabela: string) => {
-    let linhas = [...(tabelas[tabela] ?? [])];
-    let recusada = falhaEm === tabela;
-    const consulta = {
-      select: () => consulta,
-      order: () => consulta,
-      limit: () => consulta,
-      eq: (coluna: string, valor: unknown) => {
-        linhas = linhas.filter((l) => l[coluna] === valor);
-        return consulta;
+  const from = (table: string) => {
+    let rows = [...(tables[table] ?? [])];
+    let recusada = failOnTable === table;
+    const query = {
+      select: () => query,
+      order: () => query,
+      limit: () => query,
+      eq: (column: string, value: unknown) => {
+        rows = rows.filter((l) => l[column] === value);
+        return query;
       },
-      in: (coluna: string, valores: readonly unknown[]) => {
-        (tamanhosDoIn[tabela] ??= []).push(valores.length);
-        if (valores.length >= MURO_DO_KONG) recusada = true;
-        linhas = linhas.filter((l) => valores.includes(l[coluna]));
-        return consulta;
+      in: (column: string, values: readonly unknown[]) => {
+        (tamanhosDoIn[table] ??= []).push(values.length);
+        if (values.length >= MURO_DO_KONG) recusada = true;
+        rows = rows.filter((l) => values.includes(l[column]));
+        return query;
       },
-      then: <R>(resolver: (r: Resposta) => R) =>
+      then: <R>(resolver: (r: QueryResponse) => R) =>
         Promise.resolve(
-          recusada ? { data: null, error: { message: "414 Request-URI Too Large" } } : { data: linhas, error: null },
+          recusada ? { data: null, error: { message: "414 Request-URI Too Large" } } : { data: rows, error: null },
         ).then(resolver),
     };
-    return consulta;
+    return query;
   };
   return { from, tamanhosDoIn };
 }
 
-const uuid = (prefixo: number, i: number) =>
-  `${String(prefixo).padStart(8, "0")}-0000-4000-8000-${String(i).padStart(12, "0")}`;
+const uuid = (prefix: number, i: number) =>
+  `${String(prefix).padStart(8, "0")}-0000-4000-8000-${String(i).padStart(12, "0")}`;
 
-function fila(quantos: number, contato: (i: number) => Linha = () => ({})) {
-  const leads = Array.from({ length: quantos }, (_, i) => ({
+function queue(count: number, contactData: (i: number) => Row = () => ({})) {
+  const leads = Array.from({ length: count }, (_, i) => ({
     id: uuid(1, i),
     organization_id: ORG,
     pipeline_id: "funil",
@@ -71,14 +71,14 @@ function fila(quantos: number, contato: (i: number) => Linha = () => ({})) {
   const contacts = leads.map((l, i) => ({
     id: l.contact_id,
     organization_id: ORG,
-    // "Contato 12" é o rótulo técnico que `nomeDoContato` descarta; nome de gente de verdade.
+    // "Contato 12" is the technical label that `nomeDoContato` discards; use a real person's name.
     name: `Pessoa ${i}`,
     display_name: null,
     phone_number: `+55119${String(i).padStart(8, "0")}`,
     is_anonymized: false,
     is_blocked: false,
     is_personal: false,
-    ...contato(i),
+    ...contactData(i),
   }));
   return {
     crm_pipelines: [
@@ -88,15 +88,15 @@ function fila(quantos: number, contato: (i: number) => Linha = () => ({})) {
     crm_leads: leads,
     contacts,
     crm_lead_activities: [
-      { organization_id: ORG, type: "cold_call_result", lead_id: leads[quantos - 1]!.id, performed_at: "2026-11-02T10:00:00Z", payload: { resultado: "nao_atendeu" } },
+      { organization_id: ORG, type: "cold_call_result", lead_id: leads[count - 1]!.id, performed_at: "2026-11-02T10:00:00Z", payload: { resultado: "nao_atendeu" } },
     ],
     conversations: [],
   };
 }
 
-async function lerFila() {
-  const resposta = await GET();
-  return { status: resposta.status, corpo: (await resposta.json()) as { data?: { leads: Linha[] }; error?: { code: string } } };
+async function readQueue() {
+  const response = await GET();
+  return { status: response.status, corpo: (await response.json()) as { data?: { leads: Row[] }; error?: { code: string } } };
 }
 
 beforeEach(() => {
@@ -105,69 +105,69 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({ ok: true, org: { orgId: ORG }, user: { id: "u", idioma: "pt-BR" } } as never);
 });
 
-describe("o módulo desligado", () => {
-  it("responde 404, e o funil nem é lido", async () => {
+describe("the module is disabled", () => {
+  it("returns 404 without reading the pipeline", async () => {
     vi.mocked(moduloLigado).mockResolvedValue(false);
-    const banco = bancoFalso(fila(3));
-    vi.mocked(createClient).mockResolvedValue(banco as never);
-    const { status, corpo } = await lerFila();
+    const database = fakeDatabase(queue(3));
+    vi.mocked(createClient).mockResolvedValue(database as never);
+    const { status, corpo: body } = await readQueue();
     expect(status).toBe(404);
-    expect(corpo.error?.code).toBe("not_found");
+    expect(body.error?.code).toBe("not_found");
     expect(vi.mocked(moduloLigado).mock.calls[0]![1]).toBe("cold_call");
   });
 
-  it("quem não está autorizado recebe a recusa do auth, antes de saber do módulo", async () => {
+  it("an unauthorized user receives the auth rejection before the module is checked", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: NextResponse.json({}, { status: 401 }) } as never);
-    const { status } = await lerFila();
+    const { status } = await readQueue();
     expect(status).toBe(401);
     expect(moduloLigado).not.toHaveBeenCalled();
   });
 });
 
-describe("fila com mais de 200 leads", () => {
-  it("todo lead chega com nome, telefone e histórico, e nenhum `.in()` passa do muro do Kong", async () => {
-    const banco = bancoFalso(fila(250));
-    vi.mocked(createClient).mockResolvedValue(banco as never);
-    const { status, corpo } = await lerFila();
+describe("a queue with more than 200 leads", () => {
+  it("every lead includes a name, phone, and history, and no `.in()` exceeds Kong's limit", async () => {
+    const database = fakeDatabase(queue(250));
+    vi.mocked(createClient).mockResolvedValue(database as never);
+    const { status, corpo: body } = await readQueue();
     expect(status).toBe(200);
-    const leads = corpo.data!.leads;
+    const leads = body.data!.leads;
     expect(leads).toHaveLength(250);
     expect(leads.every((l) => typeof l.contato_nome === "string" && typeof l.telefone === "string")).toBe(true);
     expect(leads[249]!.tentativas).toBe(1);
-    // Controle: a sonda enxergou os lotes, e todos ficaram abaixo do muro.
-    const tamanhos = Object.values(banco.tamanhosDoIn).flat();
-    expect(tamanhos.length).toBeGreaterThan(3);
-    expect(Math.max(...tamanhos)).toBeLessThan(MURO_DO_KONG);
+    // Control: the probe observed the batches, and all remained below the limit.
+    const batchSizes = Object.values(database.tamanhosDoIn).flat();
+    expect(batchSizes.length).toBeGreaterThan(3);
+    expect(Math.max(...batchSizes)).toBeLessThan(MURO_DO_KONG);
   });
 
-  it("erro de uma consulta derruba a fila com 500, em vez de devolver lead sem nome", async () => {
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(fila(5), "contacts") as never);
-    const { status, corpo } = await lerFila();
+  it("a query error fails the queue with 500 instead of returning a lead without a name", async () => {
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(queue(5), "contacts") as never);
+    const { status, corpo: body } = await readQueue();
     expect(status).toBe(500);
-    expect(corpo.error?.code).toBe("internal_error");
+    expect(body.error?.code).toBe("internal_error");
   });
 });
 
-describe("quem não recebe ligação chega marcado", () => {
-  it("bloqueado, pessoal e anonimizado têm motivo; o resto, nenhum", async () => {
-    const estados: Linha[] = [{ is_blocked: true }, { is_personal: true }, { is_anonymized: true }, {}];
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(fila(4, (i) => estados[i]!)) as never);
-    const { corpo } = await lerFila();
-    expect(corpo.data!.leads.map((l) => l.nao_ligar)).toEqual(["bloqueado", "pessoal", "anonimizado", null]);
+describe("contacts who cannot receive calls are marked", () => {
+  it("blocked, personal, and anonymized contacts have a reason; the others do not", async () => {
+    const states: Row[] = [{ is_blocked: true }, { is_personal: true }, { is_anonymized: true }, {}];
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(queue(4, (i) => states[i]!)) as never);
+    const { corpo: body } = await readQueue();
+    expect(body.data!.leads.map((l) => l.nao_ligar)).toEqual(["bloqueado", "pessoal", "anonimizado", null]);
   });
 
-  it("e chega sem telefone, e-mail, endereço nem conversa; o lead comum chega com tudo", async () => {
-    const estados: Linha[] = [{ is_blocked: true }, { is_personal: true }, { is_anonymized: true }, {}];
-    const base = fila(4, (i) => ({
+  it("those contacts arrive without phone, email, address, or conversation; a regular lead arrives with all fields", async () => {
+    const states: Row[] = [{ is_blocked: true }, { is_personal: true }, { is_anonymized: true }, {}];
+    const base = queue(4, (i) => ({
       email: `pessoa${i}@exemplo.com`,
       street: "Rua A",
       number: "10",
       district: "Centro",
       city: "Recife",
       state: "PE",
-      ...estados[i],
+      ...states[i],
     }));
-    const tabelas = {
+    const tables = {
       ...base,
       conversations: base.contacts.map((c, i) => ({
         id: `conversa-${i}`,
@@ -176,18 +176,18 @@ describe("quem não recebe ligação chega marcado", () => {
         last_message_at: "2026-11-02T09:00:00Z",
       })),
     };
-    vi.mocked(createClient).mockResolvedValue(bancoFalso(tabelas) as never);
-    const { corpo } = await lerFila();
-    const leads = corpo.data!.leads;
-    const contato = (l: Linha) => ({ telefone: l.telefone, email: l.email, endereco: l.endereco, conversa_id: l.conversa_id });
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(tables) as never);
+    const { corpo: body } = await readQueue();
+    const leads = body.data!.leads;
+    const contactData = (l: Row) => ({ telefone: l.telefone, email: l.email, endereco: l.endereco, conversa_id: l.conversa_id });
 
     for (const l of leads.slice(0, 3)) {
-      expect(contato(l)).toEqual({ telefone: null, email: null, endereco: null, conversa_id: null });
-      // O nome e o motivo ficam: é o que a tela mostra em "Não ligar · motivo".
+      expect(contactData(l)).toEqual({ telefone: null, email: null, endereco: null, conversa_id: null });
+      // The name and reason remain: this is what the screen shows under "Do not call · reason".
       expect(l.titulo).toBeTruthy();
       expect(l.nao_ligar).not.toBeNull();
     }
-    expect(contato(leads[3]!)).toEqual({
+    expect(contactData(leads[3]!)).toEqual({
       telefone: "+5511900000003",
       email: "pessoa3@exemplo.com",
       endereco: "Rua A, 10 - Centro - Recife - PE",

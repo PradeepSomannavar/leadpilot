@@ -174,7 +174,7 @@ export async function GET(
   return ok({ organization: org, counts, integrations }, { requestId });
 }
 
-// PATCH /api/v1/admin/tenants/[id] — dados cadastrais pelo admin da plataforma
+// PATCH /api/v1/admin/tenants/[id] — registration data updated by the platform admin
 
 export async function PATCH(
   req: NextRequest,

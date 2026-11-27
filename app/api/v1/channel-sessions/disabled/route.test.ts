@@ -14,24 +14,24 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 const org = "11111111-1111-4111-8111-111111111111";
-const autor = "99999999-9999-4999-8999-999999999999";
+const actor = "99999999-9999-4999-8999-999999999999";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const SUMIU = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-/** `n` UUIDs válidos e distintos — a fronteira do teto se mede com ids que o formato aceita. */
-const lote = (n: number) =>
+const DISAPPEARED = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+/** `n` distinct, valid UUIDs — measure the cap boundary with IDs the format accepts. */
+const batch = (n: number) =>
   Array.from({ length: n }, (_, i) => `aaaaaaaa-aaaa-4aaa-8aaa-${i.toString(16).padStart(12, "0")}`);
 
-/** Linhas que a leitura devolve (o `in` do mock já recorta pelos ids pedidos). */
-let linhas: { id: string; metadata: Record<string, unknown> | null; archived_at: string | null }[] = [];
-/** Filtros aplicados na leitura — é assim que a régua de tenant se prova. */
-let filtros: Record<string, unknown> = {};
+/** Rows returned by the read (the mock's `in` filter already narrows to requested IDs). */
+let rows: { id: string; metadata: Record<string, unknown> | null; archived_at: string | null }[] = [];
+/** Filters applied to the read — this is how tenant isolation is proven. */
+let filters: Record<string, unknown> = {};
 let rpc: ReturnType<typeof vi.fn>;
-/** Comportamento do RPC por canal: 1 = mudou, 0 = sumiu/arquivou na corrida. */
-let comportamentoRpc: (canal: string) => { data: unknown; error: unknown };
+/** Per-channel RPC behavior: 1 = changed, 0 = missing/archived during the race. */
+let rpcBehavior: (channel: string) => { data: unknown; error: unknown };
 
-const ligado = (id: string, over: Partial<{ metadata: Record<string, unknown> | null; archived_at: string | null }> = {}) => ({
+const enabled = (id: string, over: Partial<{ metadata: Record<string, unknown> | null; archived_at: string | null }> = {}) => ({
   id,
   metadata: {},
   archived_at: null,
@@ -46,27 +46,27 @@ const req = (body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  linhas = [];
-  filtros = {};
-  comportamentoRpc = () => ({ data: 1, error: null });
+  rows = [];
+  filters = {};
+  rpcBehavior = () => ({ data: 1, error: null });
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: autor },
+    user: { id: actor },
     org: { orgId: org, role: "admin" },
   } as Awaited<ReturnType<typeof requireRole>>);
 
-  rpc = vi.fn(async (_nome: string, args: { p_canal: string }) => comportamentoRpc(args.p_canal));
+  rpc = vi.fn(async (_name: string, args: { p_canal: string }) => rpcBehavior(args.p_canal));
 
   const query = {
     select: () => query,
-    eq: (chave: string, valor: unknown) => {
-      filtros[chave] = valor;
+    eq: (key: string, value: unknown) => {
+      filters[key] = value;
       return query;
     },
-    in: (chave: string, ids: string[]) => {
-      filtros[chave] = ids;
-      return Promise.resolve({ data: linhas.filter((l) => ids.includes(l.id)), error: null });
+    in: (key: string, ids: string[]) => {
+      filters[key] = ids;
+      return Promise.resolve({ data: rows.filter((l) => ids.includes(l.id)), error: null });
     },
   };
   vi.mocked(createAdminClient).mockReturnValue({ from: () => query, rpc } as unknown as ReturnType<
@@ -74,8 +74,8 @@ beforeEach(() => {
   >);
 });
 
-describe("ação em lote de pausa/retomada", () => {
-  it("sem papel admin recebe 403 e não lê nem audita nada", async () => {
+describe("bulk pause/resume action", () => {
+  it("without the admin role, returns 403 and performs no reads or audits", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
     const response = await PATCH(req({ disabled: true, ids: [A] }));
     expect(response.status).toBe(403);
@@ -84,9 +84,9 @@ describe("ação em lote de pausa/retomada", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("suporte somente-leitura é barrado antes do service role e do audit", async () => {
+  it("read-only support is blocked before the service role and audit", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue({
-      id: autor,
+      id: actor,
       is_platform_admin: true,
       support: { organization_id: org, status: "active", access_mode: "support_readonly" },
     } as Awaited<ReturnType<typeof loadAuthUser>>);
@@ -97,34 +97,34 @@ describe("ação em lote de pausa/retomada", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("três canais ligados: uma ação pausa os 3 e audita um evento por canal com o autor", async () => {
-    linhas = [ligado(A), ligado(B), ligado(C)];
+  it("three enabled channels: one action pauses all 3 and audits one event per channel with the actor", async () => {
+    rows = [enabled(A), enabled(B), enabled(C)];
     const response = await PATCH(req({ disabled: true, ids: [A, B, C] }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       data: { disabled: true, pedidos: 3, alterados: 3, jaEstavam: 0, arquivados: 0, falharam: [] },
     });
-    // Escopo: a leitura sai da ORGANIZAÇÃO da sessão, nunca do body.
-    expect(filtros).toMatchObject({ organization_id: org, id: [A, B, C] });
+    // Scope: the read uses the session's ORGANIZATION, never the body.
+    expect(filters).toMatchObject({ organization_id: org, id: [A, B, C] });
     expect(rpc).toHaveBeenCalledTimes(3);
-    for (const canal of [A, B, C]) {
+    for (const channel of [A, B, C]) {
       expect(rpc).toHaveBeenCalledWith("fn_definir_canal_desativado", {
         p_org: org,
-        p_canal: canal,
+        p_canal: channel,
         p_desativado: true,
       });
     }
-    // Um audit POR CANAL, com o autor — e os três eventos da MESMA requisição.
+    // One audit PER CHANNEL, with the actor — and all three events from the SAME request.
     expect(audit).toHaveBeenCalledTimes(3);
-    const chamadas = vi.mocked(audit).mock.calls.map(([evento]) => evento);
-    expect(chamadas.map((e) => e.resourceId).sort()).toEqual([A, B, C].sort());
-    expect(chamadas.every((e) => e.action === "channel.disabled")).toBe(true);
-    expect(chamadas.every((e) => e.actorUserId === autor && e.organizationId === org)).toBe(true);
-    expect(new Set(chamadas.map((e) => e.requestId)).size).toBe(1);
+    const calls = vi.mocked(audit).mock.calls.map(([event]) => event);
+    expect(calls.map((e) => e.resourceId).sort()).toEqual([A, B, C].sort());
+    expect(calls.every((e) => e.action === "channel.disabled")).toBe(true);
+    expect(calls.every((e) => e.actorUserId === actor && e.organizationId === org)).toBe(true);
+    expect(new Set(calls.map((e) => e.requestId)).size).toBe(1);
   });
 
-  it("repetir a mesma ação muda nada e não gera audit novo", async () => {
-    linhas = [ligado(A, { metadata: { disabled: true } }), ligado(B, { metadata: { disabled: true } })];
+  it("repeating the same action changes nothing and creates no new audit", async () => {
+    rows = [enabled(A, { metadata: { disabled: true } }), enabled(B, { metadata: { disabled: true } })];
     const response = await PATCH(req({ disabled: true, ids: [A, B] }));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({
@@ -139,8 +139,8 @@ describe("ação em lote de pausa/retomada", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("canal arquivado fica fora: sem RPC, sem audit e sem erro", async () => {
-    linhas = [ligado(A), ligado(B, { archived_at: "2026-09-01T00:00:00Z" })];
+  it("archived channels are excluded: no RPC, no audit, and no error", async () => {
+    rows = [enabled(A), enabled(B, { archived_at: "2026-09-01T00:00:00Z" })];
     const response = await PATCH(req({ disabled: true, ids: [A, B] }));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({
@@ -161,13 +161,13 @@ describe("ação em lote de pausa/retomada", () => {
     expect(vi.mocked(audit).mock.calls[0]?.[0].resourceId).toBe(A);
   });
 
-  it("falha parcial lista os ids que falharam e não afirma sucesso total", async () => {
-    linhas = [ligado(A), ligado(B), ligado(C)];
-    comportamentoRpc = (canal) =>
-      canal === B
+  it("partial failure lists failed IDs and does not claim total success", async () => {
+    rows = [enabled(A), enabled(B), enabled(C)];
+    rpcBehavior = (channel) =>
+      channel === B
         ? { data: null, error: { message: "rpc estourou" } }
-        : canal === C
-          ? { data: 0, error: null } // arquivado na corrida: 0 linha alterada
+        : channel === C
+          ? { data: 0, error: null } // archived during the race: 0 rows changed
           : { data: 1, error: null };
     const response = await PATCH(req({ disabled: true, ids: [A, B, C] }));
     expect(response.status).toBe(200);
@@ -183,9 +183,9 @@ describe("ação em lote de pausa/retomada", () => {
     expect(vi.mocked(audit).mock.calls[0]?.[0].resourceId).toBe(A);
   });
 
-  it("id que não existe nesta organização entra em falharam, na ordem pedida", async () => {
-    linhas = [ligado(A)];
-    const response = await PATCH(req({ disabled: true, ids: [SUMIU, A] }));
+  it("an ID missing from this organization is included in failures, in the requested order", async () => {
+    rows = [enabled(A)];
+    const response = await PATCH(req({ disabled: true, ids: [DISAPPEARED, A] }));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({
       disabled: true,
@@ -193,13 +193,13 @@ describe("ação em lote de pausa/retomada", () => {
       alterados: 1,
       jaEstavam: 0,
       arquivados: 0,
-      falharam: [SUMIU],
+      falharam: [DISAPPEARED],
     });
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("retomar usa a MESMA RPC com p_desativado false e audita channel.enabled", async () => {
-    linhas = [ligado(A, { metadata: { disabled: true } }), ligado(B, { metadata: { disabled: true } })];
+  it("resuming uses the SAME RPC with p_desativado false and audits channel.enabled", async () => {
+    rows = [enabled(A, { metadata: { disabled: true } }), enabled(B, { metadata: { disabled: true } })];
     const response = await PATCH(req({ disabled: false, ids: [A, B] }));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toMatchObject({ disabled: false, alterados: 2, falharam: [] });
@@ -208,27 +208,27 @@ describe("ação em lote de pausa/retomada", () => {
       p_canal: A,
       p_desativado: false,
     });
-    expect(vi.mocked(audit).mock.calls.every(([evento]) => evento.action === "channel.enabled")).toBe(true);
+    expect(vi.mocked(audit).mock.calls.every(([event]) => event.action === "channel.enabled")).toBe(true);
   });
 
-  it("id repetido no pedido vira uma ação só", async () => {
-    linhas = [ligado(A)];
+  it("a duplicate ID in the request becomes a single action", async () => {
+    rows = [enabled(A)];
     const response = await PATCH(req({ disabled: true, ids: [A, A, A] }));
     expect((await response.json()).data).toMatchObject({ pedidos: 1, alterados: 1 });
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("body inválido é recusado com 422 antes de qualquer leitura", async () => {
+  it("an invalid body is rejected with 422 before any read", async () => {
     for (const body of [
       null,
       { ids: [A] },
       { disabled: "sim", ids: [A] },
       { disabled: true, ids: [] },
       { disabled: true, ids: ["nao-e-uuid"] },
-      // UUIDs VÁLIDOS: com ids malformados o 422 vinha do formato, e tirar o
-      // `.max(MAX_LOTE)` da rota deixava este caso verde.
-      { disabled: true, ids: lote(MAX_LOTE + 1) },
+      // VALID UUIDs: malformed IDs would be rejected by format with 422, and removing
+      // `.max(MAX_LOTE)` from the route would make this case pass incorrectly.
+      { disabled: true, ids: batch(MAX_LOTE + 1) },
       { disabled: true, ids: [A], descarte: true },
     ]) {
       const response = await PATCH(req(body));
@@ -239,11 +239,11 @@ describe("ação em lote de pausa/retomada", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("exatamente MAX_LOTE ids passa pelo teto (51 é que não passa)", async () => {
-    const ids = lote(MAX_LOTE);
+  it("exactly MAX_LOTE IDs pass the cap (51 is rejected)", async () => {
+    const ids = batch(MAX_LOTE);
     const response = await PATCH(req({ disabled: true, ids }));
     expect(response.status).toBe(200);
-    // `linhas` vazio: nenhum existe nesta organização, então os 50 caem em falharam.
+    // `rows` is empty: none exist in this organization, so all 50 are failures.
     expect((await response.json()).data).toMatchObject({ pedidos: MAX_LOTE, alterados: 0, falharam: ids });
   });
 });

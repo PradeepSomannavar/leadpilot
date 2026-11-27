@@ -18,29 +18,29 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** "Perguntar ao acervo" — a superfície do OPERADOR sobre a MESMA busca que a IA faz. */
+/** "Ask the library" — the OPERATOR's surface over the SAME search the AI does. */
 
-const QUANTIDADE_PADRAO = 6;
-const QUANTIDADE_MAXIMA = 10;
+const DEFAULT_COUNT = 6;
+const MAX_COUNT = 10;
 
 /**
- * Cada pergunta gasta um embedding pago na chave do self-hoster. Mesmo padrão
- * da conversa do caso (`ai/cases/[id]/chat`):
+ * Each question spends a paid embedding on the self-hoster's key. Same pattern
+ * as the case's conversation (`ai/cases/[id]/chat`):
  */
-const TETO_POR_USUARIO = 12;
-const TETO_POR_ORGANIZACAO = 60;
-const JANELA_SEGUNDOS = 60;
+const CEILING_PER_USER = 12;
+const CEILING_PER_ORG = 60;
+const WINDOW_SECONDS = 60;
 
-const corpoDaBusca = z.object({
-  // `max` antes de gastar embedding: sem ele, um texto de megabytes vira
-  // tokens pagos numa única chamada.
+const searchBody = z.object({
+  // `max` before spending an embedding: without it, a megabyte-sized text becomes
+  // paid tokens in a single call.
   pergunta: z.string().trim().min(2).max(1000),
   agentId: z.string().uuid().nullish(),
-  // Tolerante de propósito: fora da faixa é aparado, não recusado (ver `numero`).
+  // Tolerant on purpose: out of range is trimmed, not refused (see `numero`).
   quantidade: z.unknown().optional(),
 });
 
-/** Converte o corpo sem confiar em tipo algum — qualquer coisa fora vira o default. */
+/** Converts the body without trusting any type — anything out of range becomes the default. */
 function numero(v: unknown, padrao: number, min: number, max: number): number {
   const n = typeof v === "number" ? v : Number(v);
   if (!Number.isFinite(n)) return padrao;
@@ -50,14 +50,14 @@ function numero(v: unknown, padrao: number, min: number, max: number): number {
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // A rota MUTA: a F2 da #1869 grava a pergunta em `knowledge_searches`.
+  // The route MUTATES: F2 of #1869 writes the question to `knowledge_searches`.
   const support = await requireSupportWrite();
   if (support) return support;
 
-  // Papel mínimo do inbox: um atendente lê conversa e lê acervo.
+  // The inbox's minimum role: an attendant reads conversations and reads the library.
   const authz = await requireRole("agent", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let bruto: unknown;
   try {
@@ -65,64 +65,64 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch {
     return fail("unprocessable", t("Invalid body."), 422, { requestId });
   }
-  const parsed = corpoDaBusca.safeParse(bruto);
+  const parsed = searchBody.safeParse(bruto);
   if (!parsed.success) {
     return fail("unprocessable", t("Invalid body."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
-  const { pergunta } = parsed.data;
+  const { pergunta: question } = parsed.data;
 
   const organizationId = authz.org.orgId;
-  const porUsuario = await checkRateLimit(
+  const perUser = await checkRateLimit(
     `acervo-busca:${authz.user.id}`,
-    TETO_POR_USUARIO,
-    JANELA_SEGUNDOS,
+    CEILING_PER_USER,
+    WINDOW_SECONDS,
   );
-  const porOrganizacao = await checkRateLimit(
+  const perOrg = await checkRateLimit(
     `acervo-busca-org:${organizationId}`,
-    TETO_POR_ORGANIZACAO,
-    JANELA_SEGUNDOS,
+    CEILING_PER_ORG,
+    WINDOW_SECONDS,
   );
-  if (!porUsuario.allowed || !porOrganizacao.allowed) {
+  if (!perUser.allowed || !perOrg.allowed) {
     return fail("rate_limited", t("Too many questions in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
-        "Retry-After": String(JANELA_SEGUNDOS),
-        "X-RateLimit-Limit": String(porUsuario.limit),
-        "X-RateLimit-Remaining": String(Math.max(0, porUsuario.limit - porUsuario.count)),
+        "Retry-After": String(WINDOW_SECONDS),
+        "X-RateLimit-Limit": String(perUser.limit),
+        "X-RateLimit-Remaining": String(Math.max(0, perUser.limit - perUser.count)),
       },
     });
   }
 
   const supabase = await createClient();
   const agentId = parsed.data.agentId ?? null;
-  const quantidade = numero(parsed.data.quantidade, QUANTIDADE_PADRAO, 1, QUANTIDADE_MAXIMA);
+  const count = numero(parsed.data.quantidade, DEFAULT_COUNT, 1, MAX_COUNT);
 
   try {
     let knowledgeSourceIds: string[];
     let limiar = LIMIAR_PADRAO_BUSCA;
 
     if (agentId) {
-      // Escopo do agente: mesmo acervo e MESMO limiar que a IA usaria para responder.
+      // Agent scope: the same library and the SAME threshold the AI would use to answer.
       knowledgeSourceIds = await resolverAcervoDoAgente(supabase, organizationId, agentId);
-      const { data: agente } = await supabase
+      const { data: agent } = await supabase
         .from("ai_agents")
         .select("config")
         .eq("id", agentId)
         .eq("organization_id", organizationId)
         .maybeSingle();
-      const cfg = agente?.config as { rag_similarity_threshold?: unknown } | null;
-      // Mesma faixa que `agent-config.ts` aceita; fora dela o turno usa o padrão.
-      const lido = cfg?.rag_similarity_threshold;
-      if (typeof lido === "number" && lido >= 0 && lido <= 1) {
-        limiar = lido;
+      const cfg = agent?.config as { rag_similarity_threshold?: unknown } | null;
+      // The same range `agent-config.ts` accepts; outside it the turn uses the default.
+      const stored = cfg?.rag_similarity_threshold;
+      if (typeof stored === "number" && stored >= 0 && stored <= 1) {
+        limiar = stored;
       }
     } else {
-      // Acervo da organização inteira — a biblioteca é da org; a escolha por
-      // assistente é do AGENTE, não do operador que está apenas perguntando.
-      const { data: fontes, error } = await supabase
+      // The whole organization's library — the library is the org's; the per-
+      // assistant choice is the AGENT's, not the operator who is only asking.
+      const { data: sources, error } = await supabase
         .from("ai_knowledge_sources")
         .select("id")
         .eq("organization_id", organizationId)
@@ -130,12 +130,12 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (error) {
         return fail("internal_error", t("Could not read the library."), 500, { requestId });
       }
-      knowledgeSourceIds = (fontes ?? []).map((f) => f.id as string);
+      knowledgeSourceIds = (sources ?? []).map((f) => f.id as string);
     }
 
     if (knowledgeSourceIds.length === 0) {
-      // Acervo vazio NÃO é "sem resultado": é acervo errado ou recém-criado.
-      // Dizer "nada encontrado" aqui seria mentir e soaria como defeito.
+      // An empty library is NOT "no results": it's the wrong library, or a brand-new one.
+      // Saying "nothing found" here would lie and would sound like a defect.
       return ok(
         {
           trechos: [],
@@ -147,28 +147,28 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    const resultado = await buscarConhecimento(supabase, {
+    const result = await buscarConhecimento(supabase, {
       organizationId,
       knowledgeSourceIds,
-      pergunta,
-      topK: quantidade,
+      pergunta: question,
+      topK: count,
       limiar,
     });
 
-    const vazio = resultado.trechos.length === 0;
-    const melhor = resultado.melhorSimilaridade;
+    const empty = result.trechos.length === 0;
+    const melhor = result.melhorSimilaridade;
 
-    // Três coisas diferentes chegam como "vazio" e pedem respostas opostas.
-    const motivo = vazio
+    // Three different things arrive as "empty" and call for opposite answers.
+    const motivo = empty
       ? melhor === null
         ? t("The knowledge base doesn't have that information.")
         : t("There's something similar in the library, but still below the threshold — try other words.")
       : null;
 
-    // (função logo abaixo, fora do handler — ela nunca pode derrubar a busca)
-    void registrarBuscaHumana(supabase, {
+    // (function right below, outside the handler — it must never take down the search)
+    void logHumanSearch(supabase, {
       organizationId,
-      hits: resultado.trechos.length,
+      hits: result.trechos.length,
       topScore: melhor,
       threshold: limiar,
       fontes: knowledgeSourceIds,
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     return ok(
       {
-        trechos: resultado.trechos,
+        trechos: result.trechos,
         melhorSimilaridade: melhor,
         motivo,
         acervo: { fontes: knowledgeSourceIds.length, limiar },
@@ -187,7 +187,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   } catch (e) {
     if (e instanceof SemChaveDeEmbeddingError) {
-      // Estado da organização, não acidente: a tela diz o que fazer.
+      // The organization's state, not an accident: the screen says what to do.
       return fail(
         e.code,
         t(
@@ -203,8 +203,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 }
 
-/** Grava a pergunta do OPERADOR em `knowledge_searches` — F2 da #1869. */
-async function registrarBuscaHumana(
+/** Writes the OPERATOR's question to `knowledge_searches` — F2 of #1869. */
+async function logHumanSearch(
   supabase: Awaited<ReturnType<typeof createClient>>,
   p: {
     organizationId: string;
@@ -223,8 +223,8 @@ async function registrarBuscaHumana(
       top_score: p.topScore,
       threshold: p.threshold,
       knowledge_source_ids: p.fontes,
-      // Guarda o ACERVO consultado, não "quem perguntou": com author_kind='human'
-      // a dupla lê "operador perguntou sobre o acervo do assistente X".
+      // Stores the LIBRARY that was queried, not "who asked": with author_kind='human'
+      // the pair reads "operator asked about assistant X's library".
       agent_id: p.agentId,
       author_kind: KNOWLEDGE_SEARCH_AUTHOR_KINDS[0],
       author_user_id: p.userId,

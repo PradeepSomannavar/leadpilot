@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/ai/agents  — list agents da org ativa (manager+).
+ * GET  /api/v1/ai/agents  — list agents for the active organization (manager+).
  * Inclui kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at …
  */
 import { randomUUID } from "node:crypto";
@@ -31,10 +31,10 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 /**
- * O `settings.llm` da organização — o provedor e o modelo que o produto usa
- * quando ninguém escolheu outro.
+ * The organization's `settings.llm` — the provider and model used by the product
+ * when no one has chosen another.
  */
-async function lerLlmDaOrganizacao(
+async function readOrganizationLlm(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
 ): Promise<LlmDaOrganizacao | null> {
@@ -54,10 +54,10 @@ async function lerLlmDaOrganizacao(
     return ((data?.settings as { llm?: LlmDaOrganizacao } | null)?.llm ?? null) as
       | LlmDaOrganizacao
       | null;
-  } catch (erro) {
+  } catch (error) {
     logger.warn("[ai/agents] falha ao ler o provedor da organização", {
       organization_id: organizationId,
-      motivo: erro instanceof Error ? erro.name : typeof erro,
+      motivo: error instanceof Error ? error.name : typeof error,
     });
     return null;
   }
@@ -66,8 +66,8 @@ async function lerLlmDaOrganizacao(
 const AGENT_COLUMNS =
   "id, organization_id, name, description, model, system_prompt, is_active, is_default, kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at, config, guardrails, active_kb_version_id, created_at, updated_at";
 
-/** As mesmas colunas MAIS o join da versão publicada — só para a LISTAGEM. */
-const AGENT_COLUMNS_COM_VERSAO =
+/** The same columns PLUS the published-version join — only for LISTING. */
+const AGENT_COLUMNS_WITH_VERSION =
   AGENT_COLUMNS +
   ", versao_publicada:ai_agent_versions!ai_agents_published_version_id_fkey(provider, model)";
 
@@ -92,7 +92,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   let query = supabase
     .from("ai_agents")
-    .select(AGENT_COLUMNS_COM_VERSAO)
+    .select(AGENT_COLUMNS_WITH_VERSION)
     .eq("organization_id", organizationId);
 
   if (!includeArchived) {
@@ -120,11 +120,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
 
   const authUserId = actor.type === "user" ? actor.id : null;
 
@@ -142,55 +142,55 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // Dois formatos de corpo, UM caminho de escrita (issue #1357).
-  let corpo: unknown = rawBody;
-  let veioDoCorpoLegado = false;
+  // Two body formats, ONE write path (issue #1357).
+  let bodyValue: unknown = rawBody;
+  let isLegacyBody = false;
   if (!wantsMcp) {
-    const parseLegado = agentCreateSchema.safeParse(rawBody);
-    if (!parseLegado.success) {
+    const legacyParsed = agentCreateSchema.safeParse(rawBody);
+    if (!legacyParsed.success) {
       return fail("validation_failed", t("Invalid fields."), 422, {
         requestId,
-        details: parseLegado.error.flatten(),
+        details: legacyParsed.error.flatten(),
       });
     }
-    // ═══ O PAR (PROVEDOR, MODELO) DESTE AGENTE — issue #2377 ═══
-    const par = await resolverParEfetivo({
-      modeloInformado: parseLegado.data.model,
-      llmDaOrganizacao: await lerLlmDaOrganizacao(admin, organizationId),
+    // ═══ THIS AGENT'S PROVIDER/MODEL PAIR — issue #2377 ═══
+    const providerModelPair = await resolverParEfetivo({
+      modeloInformado: legacyParsed.data.model,
+      llmDaOrganizacao: await readOrganizationLlm(admin, organizationId),
       lerModeloDoCatalogo: async (provider) => {
         const escolha = await escolherModeloNoCatalogo(admin, provider);
         return escolha !== null && escolha.escolhido ? escolha.modelId : null;
       },
     });
-    // O log estruturado da resolução: provedor, modelo, propósito e origem da
-    // configuração — nunca chave, prompt, telefone ou conteúdo de conversa.
+    // Structured resolution log: provider, model, purpose, and configuration
+    // source — never a key, prompt, phone number, or conversation content.
     logarResolucaoDeModelo(logger, {
       organization_id: organizationId,
       purpose: "agent_turn",
-      provider: par.provider,
-      model: par.model,
-      origem: par.ok ? par.origem : "sem_par_sustentavel",
-      ...(par.ok ? {} : { motivo: par.motivo }),
+      provider: providerModelPair.provider,
+      model: providerModelPair.model,
+      origem: providerModelPair.ok ? providerModelPair.origem : "sem_par_sustentavel",
+      ...(providerModelPair.ok ? {} : { motivo: providerModelPair.motivo }),
     });
-    if (!par.ok) {
-      // A frase da recusa é LITERAL — chave montada em runtime não entra em
-      // dicionário nenhum e o `t()` com template é reprovado por …
+    if (!providerModelPair.ok) {
+      // The rejection message is LITERAL — a runtime-built key does not belong
+      // in any dictionary, and `t()` with a template is rejected by …
       return fail(
         "validation_failed",
-        `${t("We couldn't set this agent's provider and model.")} ${par.motivo}. Nothing was created.`,
+        `${t("We couldn't set this agent's provider and model.")} ${providerModelPair.motivo}. Nothing was created.`,
         422,
         { requestId },
       );
     }
-    corpo = corpoLegadoComoCorpoDeCriacao({
-      ...parseLegado.data,
-      // O par vai INTEIRO (`provedor/modelo`): a ponte do legado reparte na
-      // primeira barra, então um modelo de outro provedor deixa de cair no …
-      model: `${par.provider}/${par.model}`,
+    bodyValue = corpoLegadoComoCorpoDeCriacao({
+      ...legacyParsed.data,
+      // Keep the pair INTACT (`provider/model`): the legacy bridge splits at
+      // the first slash, so a model from another provider no longer falls into …
+      model: `${providerModelPair.provider}/${providerModelPair.model}`,
     });
-    veioDoCorpoLegado = true;
+    isLegacyBody = true;
   }
-  const parsed = agentMcpCreateSchema.safeParse(corpo);
+  const parsed = agentMcpCreateSchema.safeParse(bodyValue);
   if (!parsed.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
@@ -200,8 +200,9 @@ export async function POST(req: NextRequest): Promise<Response> {
   const input = parsed.data;
 
   // Validate scope before the first write; a rejected form leaves no orphan.
-  const escopo = await validarEscopoDaVersao(admin, organizationId, input.version);
-  if (!escopo.ok) return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+  const scopeResult = await validarEscopoDaVersao(admin, organizationId, input.version);
+  if (!scopeResult.ok)
+    return fail(codigoDoEscopo(scopeResult), mensagemDoEscopo(scopeResult), 422, { requestId });
   const records = mcpAgentDraftRecords({ orgId: organizationId, userId: authUserId ?? "" }, input);
   const { data: agentRow, error: agentError } = await admin
     .from("ai_agents")
@@ -209,8 +210,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select(AGENT_COLUMNS)
     .single();
   if (agentError || !agentRow) {
-    // Nome repetido na organização (#3952): o índice `ai_agents_name_unique` é
-    // `(organization_id, name)` e o `23505` dele era 500.
+    // Duplicate name in the organization (#3952): the `ai_agents_name_unique` index is
+    // `(organization_id, name)`, and its `23505` used to return 500.
     if (ehNomeDeAgenteRepetido(agentError)) {
       return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
     }
@@ -242,17 +243,16 @@ export async function POST(req: NextRequest): Promise<Response> {
       kind: "mcp_agent",
       first_version_id: versionRow.id,
       priority: input.priority,
-      // De onde veio o corpo. Continua sendo uma criação de mcp_agent nos DOIS
-      // casos — o rótulo é para saber quem ainda manda o formato de 2026-04.
-      formato: veioDoCorpoLegado ? "legado" : "version",
+      // Where the body came from. Both cases still create an mcp_agent — this
+      // label shows who still sends the 2026-04 format.
+      formato: isLegacyBody ? "legado" : "version",
     },
   });
 
-  // O contrato de resposta de cada formato se mantém: o corpo legado pedia a
-  // LINHA do agente e continua recebendo-a (agora com `kind = "mcp_agent"`;
-  return ok(veioDoCorpoLegado ? (agentRow as unknown) : { agent: agentRow, version: versionRow }, {
+  // Each format keeps its response contract: the legacy body requested the
+  // agent ROW and still receives it (now with `kind = "mcp_agent"`;
+  return ok(isLegacyBody ? (agentRow as unknown) : { agent: agentRow, version: versionRow }, {
     status: 201,
     requestId,
   });
 }
-

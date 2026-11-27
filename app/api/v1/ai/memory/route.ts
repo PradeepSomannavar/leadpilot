@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — memória geral da org (spec harness, migration
+ * Visible Operation Epic (F1) — general org memory (harness spec, migration
  * 0067):
  */
 import { randomUUID } from "node:crypto";
@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
@@ -32,8 +32,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .select("version_id")
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  // #4171 — o ponteiro é a única fonte de "existe versão ativa". Engolir o erro
-  // devolvia `document:
+  // #4171 — the pointer is the only source of "an active version exists". Swallowing the error
+  // returned `document:
   if (pointerErr) {
     return fail("internal_error", t("Error loading the memory."), 500, { requestId });
   }
@@ -46,13 +46,13 @@ export async function GET(_req: NextRequest): Promise<Response> {
   } | null = null;
 
   if (pointer?.version_id) {
-    const { data: ver, error: verErr } = await admin
+    const { data: version, error: versionErr } = await admin
       .from("org_memory_versions")
       .select("id, version_number, content, created_at")
       .eq("id", pointer.version_id as string)
       .eq("organization_id", org.orgId)
       .maybeSingle();
-    if (verErr) {
+    if (versionErr) {
       return fail(
         "internal_error",
         t("Error loading the active memory version."),
@@ -60,12 +60,12 @@ export async function GET(_req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    if (ver) {
+    if (version) {
       document = {
-        version_id: ver.id as string,
-        version_number: ver.version_number as number,
-        content: ver.content as string,
-        created_at: ver.created_at as string,
+        version_id: version.id as string,
+        version_number: version.version_number as number,
+        content: version.content as string,
+        created_at: version.created_at as string,
       };
     }
   }
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const body = await req.json().catch(() => null);
@@ -124,17 +124,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  const ver = { id: pub.versionId, version_number: pub.versionNumber };
+  const version = { id: pub.versionId, version_number: pub.versionNumber };
 
   await audit({
     action: "ai.org_memory_published",
     actorUserId: authUser.id,
     organizationId: org.orgId,
     resourceType: "org_memory_versions",
-    resourceId: ver.id as string,
+    resourceId: version.id as string,
     requestId,
-    metadata: { version_number: ver.version_number },
+    metadata: { version_number: version.version_number },
   });
 
-  return ok({ version_id: ver.id, version_number: ver.version_number }, { requestId });
+  return ok({ version_id: version.id, version_number: version.version_number }, { requestId });
 }

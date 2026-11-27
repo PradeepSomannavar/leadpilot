@@ -25,7 +25,7 @@ function jsonRpcError(code: number, message: string, status: number, requestId: 
     }),
     {
       status,
-      // #4107: o MESMO id que a rota põe na resposta de sucesso e no log.
+      // #4107: the SAME ID used by this route in the success response and log.
       headers: { "content-type": "application/json", "X-Request-Id": requestId },
     },
   );
@@ -35,8 +35,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   let auth;
   try {
-    // Empresa suspensa entra marcada: o servidor só deixa a privacidade
-    // responder (LGPD nunca é bloqueada — decisão do dono, 30/09).
+    // Suspended organizations are marked: the server allows only privacy
+    // requests through (LGPD is never blocked — owner decision, 30/09).
     auth = await validateBearerToken(req.headers.get("authorization"), { permiteOrgSuspensa: true });
   } catch (err) {
     if (err instanceof McpAuthError) {

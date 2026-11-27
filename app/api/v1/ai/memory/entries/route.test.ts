@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/memory/entries", () => {
-  it("cria entrada com organization_id do requireRole, ignorando organization_id do body", async () => {
+  it("creates the entry with organization_id from requireRole, ignoring organization_id from the body", async () => {
     mockAuthzOk();
     const state: InsertState = { payload: null };
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ id: "entry-1" }, state) as never);
@@ -93,7 +93,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     );
   });
 
-  it("#2369 — grava o prazo do aprendizado (#2369)", async () => {
+  it("#2369 — saves the lesson's deadline (#2369)", async () => {
     mockAuthzOk();
     const state: InsertState = { payload: null };
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ id: "entry-1" }, state) as never);
@@ -110,7 +110,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     );
   });
 
-  it("#2369 — sem o campo, a entrada nasce SEM prazo (o cliente antigo não muda de comportamento)", async () => {
+  it("#2369 — without the field, the entry is born with NO deadline (the old client keeps its behavior)", async () => {
     mockAuthzOk();
     const state: InsertState = { payload: null };
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ id: "entry-1" }, state) as never);
@@ -122,7 +122,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     expect(state.payload).toHaveProperty("valid_until", null);
   });
 
-  it("#2369 — data em formato inválido → 422 (prazo é dia de calendário, não instante)", async () => {
+  it("#2369 — date in an invalid format → 422 (the deadline is a calendar day, not an instant)", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(
@@ -131,7 +131,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
     expect(res.status).toBe(422);
   });
 
-  it("body inválido (title vazio) → 422 validation_failed", async () => {
+  it("invalid body (empty title) → 422 validation_failed", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(postReq({ title: "", body: "Content" }));
@@ -141,7 +141,7 @@ describe("POST /api/v1/ai/memory/entries", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

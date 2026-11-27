@@ -46,7 +46,7 @@ describe("updateModuloDaInstalacao", () => {
     );
   });
 
-  it("desligar os roteiros continua permitido, e não chama a liberação da cobrança", async () => {
+  it("disabling playbooks remains allowed and does not call billing release", async () => {
     expect(await updateModuloDaInstalacao({ modulo: "fluxos_atendimento", ligado: false })).toEqual({ ok: true });
     expect(deps.rpc).not.toHaveBeenCalled();
   });
@@ -56,7 +56,7 @@ describe("updateModuloDaInstalacao", () => {
     expect(deps.upsert).toHaveBeenCalledTimes(1);
   });
 
-  it("⭐ ligar um módulo revalida o MENU DO CRM, não só a tela de admin", async () => {
+  it("⭐ enabling a module revalidates the CRM MENU, not just the admin screen", async () => {
     await updateModuloDaInstalacao({ modulo: "banco_externo", ligado: true });
     const calls = deps.revalidar.mock.calls;
     expect(calls).toEqual(expect.arrayContaining([["/admin/sistema"]]));
@@ -69,7 +69,7 @@ describe("updateModuloDaInstalacao", () => {
   });
 
   it.each(["forbidden_scope", "mfa_required"] as const)(
-    "recusa de escrita (%s) VOLTA como resultado — não lança ao error boundary — e nada é gravado nem liberado",
+    "write rejection (%s) RETURNS as a result — does not throw to the error boundary — and nothing is saved or released",
     async (codigo) => {
       deps.escrita.mockRejectedValue(new EscritaDePlatformAdminNegada(codigo));
       expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({ ok: false, error: codigo });
@@ -81,7 +81,7 @@ describe("updateModuloDaInstalacao", () => {
 });
 
 describe("a chave da cobrança", () => {
-  it("ligar grava a chave e não libera nada (a liberação é só do desligar)", async () => {
+  it("enabling saves the setting and releases nothing (release only happens when disabling)", async () => {
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: true })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ chave: "MODULO_COBRANCA", valor: "ligado" }),
@@ -114,7 +114,7 @@ describe("a chave da cobrança", () => {
     );
   });
 
-  it("a segunda liberação falhando não desfaz o desligamento: a chave já gravou", async () => {
+  it("failure of the second release does not undo disabling: the setting was already saved", async () => {
     deps.rpc
       .mockReset()
       .mockResolvedValueOnce({ data: 3, error: null })
@@ -125,7 +125,7 @@ describe("a chave da cobrança", () => {
     );
   });
 
-  it("⭐ liberação que falha deixa a chave INTACTA: nada gravado, nada auditado, e a linha segue na tela para tentar de novo", async () => {
+  it("⭐ a failed release leaves the setting INTACT: no write, no audit, and the row stays on screen for retry", async () => {
     deps.rpc.mockReset().mockResolvedValue({ data: null, error: { code: "42501", message: "negado" } });
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({
       ok: false,
@@ -135,7 +135,7 @@ describe("a chave da cobrança", () => {
     expect(actions()).toEqual([]);
   });
 
-  it("chave que não grava depois da liberação: write_failed, e o desligamento não é auditado", async () => {
+  it("a setting write failure after release returns write_failed and disabling is not audited", async () => {
     deps.upsert.mockResolvedValue({ error: { code: "57014", message: "timeout" } });
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({
       ok: false,

@@ -14,20 +14,20 @@ const ORG = '22222222-2222-4222-8222-222222222222';
 const ID = '33333333-3333-4333-8333-333333333333';
 const ROUTER = '44444444-4444-4444-8444-444444444444';
 const AGENT = '55555555-5555-4555-8555-555555555555';
-let filtros: Array<[string,string,unknown]>;
-let escreveu: Record<string,unknown> | null;
-let achou = true;
+let filters: Array<[string,string,unknown]>;
+let wrote: Record<string,unknown> | null;
+let found = true;
 
 beforeEach(() => {
-  vi.clearAllMocks(); filtros = []; escreveu = null; achou = true;
+  vi.clearAllMocks(); filters = []; wrote = null; found = true;
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: 'u' }, org: { orgId: ORG } } as never);
-  vi.mocked(createAdminClient).mockReturnValue({ from: (nome: string) => {
+  vi.mocked(createAdminClient).mockReturnValue({ from: (name: string) => {
     const chain = {
       select: () => chain,
-      update: (v: Record<string,unknown>) => { escreveu = v; return chain; },
-      eq: (c: string, v: unknown) => { filtros.push([nome,c,v]); return chain; },
-      maybeSingle: async () => ({ data: achou ? nome === 'jev_router_decisions'
+      update: (v: Record<string,unknown>) => { wrote = v; return chain; },
+      eq: (c: string, v: unknown) => { filters.push([name,c,v]); return chain; },
+      maybeSingle: async () => ({ data: found ? name === 'jev_router_decisions'
         ? { id: ID, router_id: ROUTER, revisao: null, agent_id_esperado: null }
         : { agent_id: AGENT } : null, error: null }),
       then: (resolve: (v: unknown) => unknown) => resolve({ error: null }),
@@ -36,7 +36,7 @@ beforeEach(() => {
   } } as never);
 });
 
-async function pedir(body: Record<string,unknown>) {
+async function request(body: Record<string,unknown>) {
   const req = new NextRequest(`http://localhost/api/v1/ai/routing-results/${ID}`, {
     method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
@@ -44,22 +44,22 @@ async function pedir(body: Record<string,unknown>) {
   return { status: res.status, body: await res.json() };
 }
 
-describe('revisão humana da decisão', () => {
-  it('salva revisão com agente do mesmo roteador e auditoria', async () => {
-    const out = await pedir({ revisao: 'incorreto', agent_id_esperado: AGENT });
+describe('human review of the decision', () => {
+  it('saves the review with an agent from the same router, plus audit', async () => {
+    const out = await request({ revisao: 'incorreto', agent_id_esperado: AGENT });
     expect(out.status).toBe(200);
-    expect(escreveu).toMatchObject({ revisao: 'incorreto', agent_id_esperado: AGENT });
-    expect(filtros).toContainEqual(['jev_router_decisions','organization_id',ORG]);
-    expect(filtros).toContainEqual(['ai_router_members','router_id',ROUTER]);
+    expect(wrote).toMatchObject({ revisao: 'incorreto', agent_id_esperado: AGENT });
+    expect(filters).toContainEqual(['jev_router_decisions','organization_id',ORG]);
+    expect(filters).toContainEqual(['ai_router_members','router_id',ROUTER]);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'ai.router_decision_reviewed', organizationId: ORG }));
   });
 
-  it('não escreve decisão de outra organização nem aceita payload extra', async () => {
-    achou = false;
-    expect((await pedir({ revisao: 'correto' })).status).toBe(404);
-    expect(escreveu).toBeNull();
-    achou = true;
-    expect((await pedir({ revisao: 'correto', organization_id: ORG })).status).toBe(422);
-    expect(escreveu).toBeNull();
+  it('does not write another organization decision or accept an extra payload', async () => {
+    found = false;
+    expect((await request({ revisao: 'correto' })).status).toBe(404);
+    expect(wrote).toBeNull();
+    found = true;
+    expect((await request({ revisao: 'correto', organization_id: ORG })).status).toBe(422);
+    expect(wrote).toBeNull();
   });
 });

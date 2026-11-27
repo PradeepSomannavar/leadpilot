@@ -41,7 +41,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { runId } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -82,15 +82,15 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const typedEvent = eventRow as unknown as EventRow;
   const context = await buildContext(supabase, typedEvent);
 
-  // O índice é tirado ANTES do filtro: é a posição na lista inteira que compõe
-  // o id da entrega, e a da lista filtrada daria outro id para a mesma ação.
-  const acoesDaRegra = (rule.actions ?? []) as RuleAction[];
-  const callWebhookActions = acoesDaRegra
-    .map((action, indice) => ({ action, indice }))
+  // The index is captured BEFORE filtering: it is the position in the full list that forms
+  // the delivery ID; using the filtered list would give the same action a different ID.
+  const ruleActions = (rule.actions ?? []) as RuleAction[];
+  const callWebhookActions = ruleActions
+    .map((action, index) => ({ action, indice: index }))
     .filter(({ action }) => action.type === "call_webhook");
 
-  // `failed === 0` é VERDADEIRO para lista vazia, e sem esta guarda uma regra
-  // que perdeu as ações de webhook (o operador removeu a ação no editor, e o …
+  // `failed === 0` is TRUE for an empty list, and without this guard a rule
+  // that lost its webhook actions (the operator removed the action in the editor, and the …
   if (callWebhookActions.length === 0) {
     return fail(
       "no_actions_to_resend",
@@ -100,9 +100,9 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
-  // Todos os runs do par (regra, evento), não só o clicado: dois Reenviar
-  // seguidos a partir do mesmo run original não podem repetir o Attempt. …
-  const { data: runsDoPar, error: runsErr } = await supabase
+  // All runs for the (rule, event) pair, not just the clicked one: two consecutive resends
+  // from the same original run must not repeat the Attempt. …
+  const { data: relatedRuns, error: runsErr } = await supabase
     .from("automation_rule_runs")
     .select("actions_result")
     .eq("organization_id", activeOrg.orgId)
@@ -114,7 +114,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   // fn_decrypt_oauth (grant só service_role) — client de sessão falharia e o …
   const adminForActions = createAdminClient();
   const results: ActionResultDetail[] = [];
-  for (const { action, indice } of callWebhookActions) {
+  for (const { action, indice: index } of callWebhookActions) {
     const actionCtx: ActionCtx = {
       admin: adminForActions,
       organizationId: activeOrg.orgId,
@@ -123,21 +123,21 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       event: typedEvent,
       context,
       requestId,
-      actionIndex: indice,
-      ruleActions: acoesDaRegra,
+      actionIndex: index,
+      ruleActions: ruleActions,
     };
-    const entrega = idDaEntrega(typedEvent.id, rule.id, indice, acoesDaRegra);
-    const resultado = await executeCallWebhook(actionCtx, action.config ?? {}, {
-      primeiraTentativa: tentativasRegistradas(runsDoPar ?? [], entrega) + 1,
+    const deliveryId = idDaEntrega(typedEvent.id, rule.id, index, ruleActions);
+    const result = await executeCallWebhook(actionCtx, action.config ?? {}, {
+      primeiraTentativa: tentativasRegistradas(relatedRuns ?? [], deliveryId) + 1,
     });
-    results.push({ ...resultado, detail: { ...resultado.detail, resent_from_run_id: runId } });
+    results.push({ ...result, detail: { ...result.detail, resent_from_run_id: runId } });
   }
 
   const failed = results.filter((r) => r.status === "failed").length;
   const status = failed === 0 ? "success" : failed === results.length ? "failed" : "partial";
 
   // RLS: automation_rule_runs é select-only p/ authenticated (escrita é do
-  // service_role, como no engine). Org vem do authz — nunca do body.
+  // service_role, as in the engine). Organization comes from authz — never from the body.
   const admin = createAdminClient();
   const { data: newRun, error: insErr } = await admin
     .from("automation_rule_runs")

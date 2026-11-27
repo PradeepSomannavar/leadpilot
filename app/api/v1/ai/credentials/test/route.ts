@@ -10,7 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** POST /api/v1/ai/credentials/test — A CONECTIVIDADE, ANTES DE SALVAR (#1642). */
+/** POST /api/v1/ai/credentials/test — THE CONNECTIVITY, BEFORE SAVING (#1642). */
 const testSchema = z.object({
   base_url: z.string().trim().min(1).max(500),
   api_key: z.string().trim().min(8).max(2048),
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let rawBody: unknown;
   try {
@@ -40,12 +40,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  const resultado = await validateProviderKey("custom", parsed.data.api_key, parsed.data.base_url);
+  const result = await validateProviderKey("custom", parsed.data.api_key, parsed.data.base_url);
 
   return ok(
-    resultado.ok
-      ? { ok: true, models: resultado.models, error: null }
-      : { ok: false, models: [], error: resultado.error },
+    result.ok
+      ? { ok: true, models: result.models, error: null }
+      : { ok: false, models: [], error: result.error },
     { requestId },
   );
 }

@@ -1,4 +1,4 @@
-/** GET /api/v1/ai/cases — lista os casos humanos da org (spec 15 §7, Wave 5). */
+/** GET /api/v1/ai/cases — lists the organization's human-handled cases (spec 15 §7, Wave 5). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(
@@ -35,20 +35,20 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   try {
-    // A ordem importa: o recorte é resolvido pelo cliente de SESSÃO (RLS
-    // aplicada) ANTES da leitura privilegiada.
-    const visiveisPara = await conversasVisiveisDosCasos(await createClient(), org.orgId);
-    const { chamados, abertos } = await listarChamados(createAdminClient(), org.orgId, {
+    // Order matters: the scope is resolved through the SESSION client (RLS
+    // applied) BEFORE the privileged read.
+    const visibleTo = await conversasVisiveisDosCasos(await createClient(), org.orgId);
+    const { chamados: cases, abertos } = await listarChamados(createAdminClient(), org.orgId, {
       estado: parsed.data.status === "open" ? "abertos" : "fechados",
-      visiveisPara,
+      visiveisPara: visibleTo,
     });
-    return ok({ cases: chamados, open_count: abertos }, { requestId });
-  } catch (erro) {
-    /** O `catch` era NU, e a fila de casos ficava sem causa em lugar nenhum. */
+    return ok({ cases: cases, open_count: abertos }, { requestId });
+  } catch (error) {
+    /** The `catch` used to be EMPTY, leaving the case queue with no recorded cause. */
     logger.error("[ai/cases] falha ao listar os chamados", {
       requestId,
       organizationId: org.orgId,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
     return fail("internal_error", t("Failed to load the cases."), 500, { requestId });
   }

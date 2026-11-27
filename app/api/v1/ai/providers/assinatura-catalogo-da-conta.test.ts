@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 
-const banco = vi.hoisted(() => ({
+const database = vi.hoisted(() => ({
   gravacoes: [] as Array<{ tabela: string; payload: unknown }>,
 }));
 
@@ -14,19 +14,19 @@ vi.mock("@/lib/ai/credenciais/login-codex", () => ({
   lerLoginCodexRenovandoSeProxima: vi.fn(async () => ({ access_token: "at" })),
 }));
 
-function cadeia(tabela: string, dados: unknown, unico: unknown) {
+function chain(table: string, data: unknown, single: unknown) {
   const chain: Record<string, unknown> = {
-    maybeSingle: async () => ({ data: unico, error: null }),
+    maybeSingle: async () => ({ data: single, error: null }),
     upsert: (payload: unknown) => {
-      banco.gravacoes.push({ tabela, payload });
+      database.gravacoes.push({ tabela: table, payload });
       return chain;
     },
     update: (payload: unknown) => {
-      banco.gravacoes.push({ tabela, payload });
+      database.gravacoes.push({ tabela: table, payload });
       return chain;
     },
-    then: (ok: (v: unknown) => unknown, erro: (e: unknown) => unknown) =>
-      Promise.resolve({ data: dados, error: null }).then(ok, erro),
+    then: (ok: (v: unknown) => unknown, error: (e: unknown) => unknown) =>
+      Promise.resolve({ data: data, error: null }).then(ok, error),
   };
   for (const m of ["select", "eq", "in", "is", "not", "order", "limit"]) chain[m] = () => chain;
   return chain;
@@ -34,60 +34,60 @@ function cadeia(tabela: string, dados: unknown, unico: unknown) {
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      if (tabela === "platform_config") {
-        return cadeia(tabela, [{ chave: "MODULO_LOGIN_CODEX", valor: "ligado" }], null);
+    from: (table: string) => {
+      if (table === "platform_config") {
+        return chain(table, [{ chave: "MODULO_LOGIN_CODEX", valor: "ligado" }], null);
       }
-      if (tabela === "modulos_instalados") return cadeia(tabela, [], null);
-      // A credencial da assinatura (o espelho `models_available` é regravado nela).
-      if (tabela === "ai_provider_credentials") return cadeia(tabela, [], null);
-      return cadeia(tabela, [], { settings: {} });
+      if (table === "modulos_instalados") return chain(table, [], null);
+      // The subscription credential (the `models_available` mirror is rewritten into it).
+      if (table === "ai_provider_credentials") return chain(table, [], null);
+      return chain(table, [], { settings: {} });
     },
   }),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => {
-      // O catálogo GLOBAL não tem linha da assinatura — é o estado real.
-      if (tabela === "ai_models") return cadeia(tabela, [], null);
-      if (tabela === "ai_purpose_bindings") {
-        return cadeia(tabela, [], {
+    from: (table: string) => {
+      // The GLOBAL catalog has no subscription row — that's the real state.
+      if (table === "ai_models") return chain(table, [], null);
+      if (table === "ai_purpose_bindings") {
+        return chain(table, [], {
           id: "33333333-3333-4333-8333-333333333333",
           purpose: "stage_classifier",
           provider: "openai-assinatura",
           model_id: "gpt-da-conta",
         });
       }
-      return cadeia(tabela, [], null);
+      return chain(table, [], null);
     },
   }),
 }));
 
 import { PATCH, PUT } from "@/app/api/v1/ai/providers/route";
 
-const AVISO_DE_DESCONHECIDO = /não está no catálogo|não conseguimos verificar|não deu para conferir/i;
+const UNKNOWN_WARNING = /não está no catálogo|não conseguimos verificar|não deu para conferir/i;
 
-function requisicao(metodo: "PUT" | "PATCH", corpo: unknown) {
+function request(method: "PUT" | "PATCH", body: unknown) {
   return new NextRequest("http://localhost/api/v1/ai/providers", {
-    method: metodo,
-    body: JSON.stringify(corpo),
+    method: method,
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
 const put = () =>
-  PUT(requisicao("PUT", { purpose: "stage_classifier", provider: "openai-assinatura", model_id: "gpt-da-conta" }));
+  PUT(request("PUT", { purpose: "stage_classifier", provider: "openai-assinatura", model_id: "gpt-da-conta" }));
 const patch = () =>
-  PATCH(requisicao("PATCH", { provider: "openai-assinatura", default_model: "gpt-da-conta" }));
+  PATCH(request("PATCH", { provider: "openai-assinatura", default_model: "gpt-da-conta" }));
 
-function catalogoDaConta(resposta: () => Promise<Response>) {
-  vi.stubGlobal("fetch", vi.fn(resposta));
+function accountCatalog(response: () => Promise<Response>) {
+  vi.stubGlobal("fetch", vi.fn(response));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  banco.gravacoes = [];
+  database.gravacoes = [];
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "11111111-1111-4111-8111-111111111111", idioma: "pt-BR" },
@@ -99,46 +99,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("o modelo está na lista da conta", () => {
+describe("the model is in the account's list", () => {
   beforeEach(() => {
-    catalogoDaConta(async () =>
+    accountCatalog(async () =>
       Response.json({ models: [{ slug: "gpt-da-conta", visibility: "list" }] }),
     );
   });
 
-  it("PUT grava SEM o aviso de modelo desconhecido", async () => {
+  it("PUT writes WITHOUT the unknown-model warning", async () => {
     const res = await put();
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { avisos: string[] } };
-    expect(corpo.data.avisos.join(" ")).not.toMatch(AVISO_DE_DESCONHECIDO);
+    const body = (await res.json()) as { data: { avisos: string[] } };
+    expect(body.data.avisos.join(" ")).not.toMatch(UNKNOWN_WARNING);
   });
 
-  it("PATCH grava SEM o aviso de modelo desconhecido", async () => {
+  it("PATCH writes WITHOUT the unknown-model warning", async () => {
     const res = await patch();
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { avisos: string[] } };
-    expect(corpo.data.avisos.join(" ")).not.toMatch(AVISO_DE_DESCONHECIDO);
+    const body = (await res.json()) as { data: { avisos: string[] } };
+    expect(body.data.avisos.join(" ")).not.toMatch(UNKNOWN_WARNING);
   });
 });
 
-describe("a consulta da lista da conta falha (403)", () => {
+describe("the account list query fails (403)", () => {
   beforeEach(() => {
-    catalogoDaConta(async () => Response.json({ error: { message: "Missing scopes" } }, { status: 403 }));
+    accountCatalog(async () => Response.json({ error: { message: "Missing scopes" } }, { status: 403 }));
   });
 
-  it("PUT não vira 500: grava, com o aviso de que não deu para verificar", async () => {
+  it("PUT doesn't become a 500: it writes, with the warning that it couldn't verify", async () => {
     const res = await put();
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { avisos: string[] } };
-    expect(corpo.data.avisos.join(" ")).toMatch(AVISO_DE_DESCONHECIDO);
-    expect(banco.gravacoes.map((g) => g.tabela)).toContain("ai_purpose_bindings");
+    const body = (await res.json()) as { data: { avisos: string[] } };
+    expect(body.data.avisos.join(" ")).toMatch(UNKNOWN_WARNING);
+    expect(database.gravacoes.map((g) => g.tabela)).toContain("ai_purpose_bindings");
   });
 
-  it("PATCH não vira 500: grava, com o aviso de que não deu para verificar", async () => {
+  it("PATCH doesn't become a 500: it writes, with the warning that it couldn't verify", async () => {
     const res = await patch();
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { avisos: string[] } };
-    expect(corpo.data.avisos.join(" ")).toMatch(AVISO_DE_DESCONHECIDO);
-    expect(banco.gravacoes.map((g) => g.tabela)).toContain("organizations");
+    const body = (await res.json()) as { data: { avisos: string[] } };
+    expect(body.data.avisos.join(" ")).toMatch(UNKNOWN_WARNING);
+    expect(database.gravacoes.map((g) => g.tabela)).toContain("organizations");
   });
 });

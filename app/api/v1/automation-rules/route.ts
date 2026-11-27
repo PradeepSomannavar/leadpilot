@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/automation-rules — lista as regras de automação da org ativa.
- * POST /api/v1/automation-rules — cria uma regra.
+ * GET /api/v1/automation-rules — lists the active organization's automation rules.
+ * POST /api/v1/automation-rules — creates a rule.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown = {};
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Secrets de call_webhook nunca ficam em claro no jsonb (migration 0041).
+  // call_webhook secrets are never stored in plaintext in jsonb (migration 0041).
   const safeActions = await encryptRuleActionSecrets(createAdminClient(), parsed.data.actions);
   if (safeActions === null) {
     return fail(
@@ -80,15 +80,15 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // A ação não tinha como informar o motivo, então a regra que apontava para a
-  // etapa de perda era SALVA e falhava em toda execução (o #917 recusa mover …
-  const etapasDaRegra = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
-  if ("erro" in etapasDaRegra) return fail("internal_error", etapasDaRegra.erro, 500, { requestId });
-  const semMotivo = acoesDePerdaSemMotivo(parsed.data.actions, etapasDaRegra.etapas);
-  if (semMotivo.length > 0) {
+  // The action had no way to provide the reason, so a rule pointing to a loss
+  // stage was SAVED and failed on every execution (#917 rejects moving …
+  const stagesByRuleAction = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
+  if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });
+  const missingLossReason = acoesDePerdaSemMotivo(parsed.data.actions, stagesByRuleAction.etapas);
+  if (missingLossReason.length > 0) {
     return fail(
       "invalid_request",
-      t(mensagemDaEtapaDePerdaSemMotivo(semMotivo.map((achado) => achado.etapa), authz.user.idioma)),
+      t(mensagemDaEtapaDePerdaSemMotivo(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
       422,
       { requestId, details: { campo: CAMPO_DO_MOTIVO_DA_PERDA } },
     );
@@ -107,14 +107,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("invalid_request", t("The selected source does not belong to this company."), 422, { requestId });
     }
   }
-  const campoDeData = await campoDoGatilhoDeDataEhDoContato(
+  const dateField = await campoDoGatilhoDeDataEhDoContato(
     supabase,
     activeOrg.orgId,
     parsed.data.trigger_event,
     parsed.data.trigger_config,
   );
-  if ("erro" in campoDeData) return fail("internal_error", campoDeData.erro, 500, { requestId });
-  if (campoDeData.doContato) {
+  if ("erro" in dateField) return fail("internal_error", dateField.erro, 500, { requestId });
+  if (dateField.doContato) {
     return fail("invalid_request", t(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO), 422, { requestId });
   }
   const { data: created, error: insErr } = await supabase
@@ -126,8 +126,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       trigger_event: parsed.data.trigger_event,
       conditions: parsed.data.conditions,
       actions: safeActions,
-      // O gatilho de data do funil (#989) precisa que a regra guarde o funil, o
-      // campo e o N assinado — sem isso a varredura não sabe onde olhar.
+      // The pipeline date trigger (#989) needs the rule to store the pipeline,
+      // field, and signed N — without these, the scan does not know where to look.
       trigger_config: parsed.data.trigger_config ?? {},
     })
     .select("*")

@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — transição de status de um aviso do agente.
+ * Visible Operation Epic (F1) — status transition of an agent notice.
  * PATCH { status:
  */
 import { randomUUID } from "node:crypto";
@@ -33,7 +33,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole(PAPEL_MINIMO_DA_CENTRAL, { requestId, resource: "agent_inbox_items" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   let raw: unknown;
@@ -56,13 +56,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .update({ status: parsed.data.status })
     .eq("id", id)
     .eq("organization_id", org.orgId)
-    // O aviso pessoal do colega (0689) não existe para quem não o vê: 404.
+    // The colleague's personal notice (0689) doesn't exist for whoever can't see it: 404.
     .or(avisoVisivelPara(authUser.id))
     .select("id, kind, severity, title, body, ref_kind, ref_id, status, created_at")
     .maybeSingle();
   if (error) {
-    // `23505` — um índice único parcial das migrations 0491/0527/0538 recusou a
-    // virada para `open`:
+    // `23505` — a partial unique index from migrations 0491/0527/0538 refused the
+    // flip to `open`:
     if (error.code === "23505") {
       return fail(
         "state_conflict",

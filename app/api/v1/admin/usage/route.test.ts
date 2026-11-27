@@ -18,80 +18,80 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const ORG_A = "22222222-2222-4222-8222-222222222222";
 const ORG_B = "33333333-3333-4333-8333-333333333333";
 
-type Linha = Record<string, unknown>;
-type Predicado = (linha: Linha) => boolean;
+type Row = Record<string, unknown>;
+type Predicate = (row: Row) => boolean;
 
-/** Dublê do client de service role: encadeia, filtra e ORDENA de verdade, e é "thenable". */
+/** Service-role client stub: chains, filters, and SORTS for real, and is thenable. */
 function dubleAdmin(
-  tabelas: Record<string, Linha[]>,
-  falha?: (tabela: string, qtd: number) => boolean,
+  tables: Record<string, Row[]>,
+  shouldFail?: (table: string, callNumber: number) => boolean,
 ) {
-  const chamadas: Record<string, number> = {};
-  function consulta(
-    tabela: string,
-    predicados: Predicado[] = [],
-    ordem?: (a: Linha, b: Linha) => number,
-    teto = 1000,
+  const calls: Record<string, number> = {};
+  function query(
+    table: string,
+    predicados: Predicate[] = [],
+    sortOrder?: (a: Row, b: Row) => number,
+    rowLimit = 1000,
   ) {
-    const linhas = () => {
-      const filtradas = (tabelas[tabela] ?? []).filter((l) => predicados.every((p) => p(l)));
-      return (ordem ? [...filtradas].sort(ordem) : filtradas).slice(0, teto);
+    const rows = () => {
+      const filtradas = (tables[table] ?? []).filter((l) => predicados.every((p) => p(l)));
+      return (sortOrder ? [...filtradas].sort(sortOrder) : filtradas).slice(0, rowLimit);
     };
     const api: Record<string, unknown> = {
-      select: () => consulta(tabela, predicados, ordem),
-      eq: (coluna: string, valor: unknown) =>
-        consulta(tabela, [...predicados, (l) => l[coluna] === valor], ordem),
-      is: (coluna: string, valor: unknown) =>
-        consulta(tabela, [...predicados, (l) => l[coluna] === valor], ordem),
-      not: (coluna: string, op: string, valor: unknown) =>
-        consulta(
-          tabela,
+      select: () => query(table, predicados, sortOrder),
+      eq: (column: string, value: unknown) =>
+        query(table, [...predicados, (l) => l[column] === value], sortOrder),
+      is: (column: string, value: unknown) =>
+        query(table, [...predicados, (l) => l[column] === value], sortOrder),
+      not: (column: string, op: string, value: unknown) =>
+        query(
+          table,
           [
             ...predicados,
             (l) =>
               op === "in"
-                ? !String(valor).slice(1, -1).split(",").includes(String(l[coluna]))
-                : l[coluna] !== valor,
+                ? !String(value).slice(1, -1).split(",").includes(String(l[column]))
+                : l[column] !== value,
           ],
-          ordem,
+          sortOrder,
         ),
-      in: (coluna: string, valores: unknown[]) =>
-        consulta(tabela, [...predicados, (l) => valores.includes(l[coluna])], ordem),
-      limit: (n: number) => consulta(tabela, predicados, ordem, Math.min(n, 1000)),
-      gt: (coluna: string, valor: string) =>
-        consulta(tabela, [...predicados, (l) => String(l[coluna]) > valor], ordem, teto),
-      gte: (coluna: string, valor: string) =>
-        consulta(tabela, [...predicados, (l) => String(l[coluna]) >= valor], ordem, teto),
-      lt: (coluna: string, valor: string) =>
-        consulta(tabela, [...predicados, (l) => String(l[coluna]) < valor], ordem, teto),
-      order: (coluna: string, opts?: { ascending?: boolean }) =>
-        consulta(tabela, predicados, (a, b) => {
-          const direcao = opts?.ascending === false ? -1 : 1;
+      in: (column: string, values: unknown[]) =>
+        query(table, [...predicados, (l) => values.includes(l[column])], sortOrder),
+      limit: (n: number) => query(table, predicados, sortOrder, Math.min(n, 1000)),
+      gt: (column: string, value: string) =>
+        query(table, [...predicados, (l) => String(l[column]) > value], sortOrder, rowLimit),
+      gte: (column: string, value: string) =>
+        query(table, [...predicados, (l) => String(l[column]) >= value], sortOrder, rowLimit),
+      lt: (column: string, value: string) =>
+        query(table, [...predicados, (l) => String(l[column]) < value], sortOrder, rowLimit),
+      order: (column: string, opts?: { ascending?: boolean }) =>
+        query(table, predicados, (a, b) => {
+          const direction = opts?.ascending === false ? -1 : 1;
           return (
-            direcao *
-            (typeof a[coluna] === "number"
-              ? Number(a[coluna] ?? 0) - Number(b[coluna] ?? 0)
-              : String(a[coluna] ?? "").localeCompare(String(b[coluna] ?? "")))
+            direction *
+            (typeof a[column] === "number"
+              ? Number(a[column] ?? 0) - Number(b[column] ?? 0)
+              : String(a[column] ?? "").localeCompare(String(b[column] ?? "")))
           );
         }),
-      maybeSingle: async () => ({ data: linhas()[0] ?? null, error: null }),
-      then: (resolve: (v: { data: Linha[] | null; error: unknown }) => unknown) =>
+      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      then: (resolve: (v: { data: Row[] | null; error: unknown }) => unknown) =>
         resolve(
-          falha?.(tabela, (chamadas[tabela] = (chamadas[tabela] ?? 0) + 1))
+          shouldFail?.(table, (calls[table] = (calls[table] ?? 0) + 1))
             ? { data: null, error: { code: "timeout" } }
-            : { data: linhas(), error: null },
+            : { data: rows(), error: null },
         ),
     };
     return api;
   }
-  return { from: (tabela: string) => consulta(tabela) };
+  return { from: (table: string) => query(table) };
 }
 
-function org(id: string, nome: string): Linha {
-  return { id, display_name: nome, slug: id.slice(0, 6) };
+function org(id: string, displayName: string): Row {
+  return { id, display_name: displayName, slug: id.slice(0, 6) };
 }
 
-function agentePublicado(over: Linha = {}): Linha {
+function publishedAgent(over: Row = {}): Row {
   return {
     organization_id: ORG_A,
     name: "Agente A",
@@ -116,117 +116,117 @@ beforeEach(() => {
   );
 });
 
-function chamar() {
+function callRoute() {
   return GET(new NextRequest("http://localhost/api/v1/admin/usage?range=30d"));
 }
 
-describe("GET /api/v1/admin/usage — agente na carteira", () => {
-  it("recusa quem não é platform admin", async () => {
+describe("GET /api/v1/admin/usage — agent in the portfolio", () => {
+  it("rejects users who are not platform admins", async () => {
     vi.mocked(requirePlatformAdmin).mockRejectedValue(new Error("nope"));
 
-    const res = await chamar();
+    const res = await callRoute();
 
     expect(res.status).toBe(403);
     expect(vi.mocked(createAdminClient)).not.toHaveBeenCalled();
   });
 
-  it("traz o nome do agente publicado de cada organização", async () => {
+  it("returns each organization's published agent name", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "Cliente A"), org(ORG_B, "Cliente B")],
         ai_agents: [
-          agentePublicado(),
-          agentePublicado({ organization_id: ORG_B, name: "Agente B" }),
+          publishedAgent(),
+          publishedAgent({ organization_id: ORG_B, name: "Agente B" }),
         ],
       }) as never,
     );
 
-    const corpo = await (await chamar()).json();
-    const porOrg = Object.fromEntries(
-      corpo.data.tenants.map((t: { organization_id: string; agent_name: string | null }) => [
+    const body = await (await callRoute()).json();
+    const byOrg = Object.fromEntries(
+      body.data.tenants.map((t: { organization_id: string; agent_name: string | null }) => [
         t.organization_id,
         t.agent_name,
       ]),
     );
 
-    expect(porOrg[ORG_A]).toBe("Agente A");
-    expect(porOrg[ORG_B]).toBe("Agente B");
+    expect(byOrg[ORG_A]).toBe("Agente A");
+    expect(byOrg[ORG_B]).toBe("Agente B");
   });
 
-  it("agente sem publicada não conta como atendendo", async () => {
+  it("an agent without a published version does not count as serving", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "Cliente A")],
-        ai_agents: [agentePublicado({ published_version_id: null })],
+        ai_agents: [publishedAgent({ published_version_id: null })],
       }) as never,
     );
 
-    const corpo = await (await chamar()).json();
+    const body = await (await callRoute()).json();
 
-    expect(corpo.data.tenants[0].agent_name).toBeNull();
+    expect(body.data.tenants[0].agent_name).toBeNull();
   });
 
-  it("agente arquivado não conta como atendendo", async () => {
+  it("an archived agent does not count as serving", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "Cliente A")],
-        ai_agents: [agentePublicado({ archived_at: "2026-08-01T00:00:00.000Z" })],
+        ai_agents: [publishedAgent({ archived_at: "2026-08-01T00:00:00.000Z" })],
       }) as never,
     );
 
-    const corpo = await (await chamar()).json();
+    const body = await (await callRoute()).json();
 
-    expect(corpo.data.tenants[0].agent_name).toBeNull();
+    expect(body.data.tenants[0].agent_name).toBeNull();
   });
 
-  it("com dois publicados, vence o de maior prioridade", async () => {
+  it("when two agents are published, the higher-priority one wins", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "Cliente A")],
         ai_agents: [
-          agentePublicado({ name: "Prioridade baixa", priority: 0 }),
-          agentePublicado({ name: "Prioridade alta", priority: 10 }),
+          publishedAgent({ name: "Prioridade baixa", priority: 0 }),
+          publishedAgent({ name: "Prioridade alta", priority: 10 }),
         ],
       }) as never,
     );
 
-    const corpo = await (await chamar()).json();
+    const body = await (await callRoute()).json();
 
-    expect(corpo.data.tenants[0].agent_name).toBe("Prioridade alta");
+    expect(body.data.tenants[0].agent_name).toBe("Prioridade alta");
   });
 
-  it("agente de outra organização não aparece na linha desta", async () => {
+  it("an agent from another organization does not appear in this organization's row", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "Cliente A")],
-        ai_agents: [agentePublicado({ organization_id: ORG_B, name: "Do vizinho" })],
+        ai_agents: [publishedAgent({ organization_id: ORG_B, name: "Do vizinho" })],
       }) as never,
     );
 
-    const corpo = await (await chamar()).json();
+    const body = await (await callRoute()).json();
 
-    expect(corpo.data.tenants).toHaveLength(1);
-    expect(corpo.data.tenants[0].agent_name).toBeNull();
+    expect(body.data.tenants).toHaveLength(1);
+    expect(body.data.tenants[0].agent_name).toBeNull();
   });
 });
 
-describe("uso sem corte em mil registros", () => {
-  it("soma tabela e série sobre as mesmas 1501 chamadas", async () => {
-    const agora = new Date().toISOString();
+describe("usage without a 1,000-row cutoff", () => {
+  it("aggregates the table and series over the same 1,501 calls", async () => {
+    const now = new Date().toISOString();
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "Cliente A")],
         llm_calls: Array.from({ length: 1501 }, (_, i) => ({
           id: String(i).padStart(6, "0"),
           organization_id: ORG_A,
-          created_at: agora,
+          created_at: now,
           input_tokens: 2,
           output_tokens: 3,
           cost_cents: i === 1500 ? null : 1,
         })),
       }) as never,
     );
-    const res = await chamar();
+    const res = await callRoute();
     expect(res.status).toBe(200);
     const { data } = await res.json();
     expect(data.tenants[0].ai_invocations_count).toBe(1501);
@@ -239,8 +239,8 @@ describe("uso sem corte em mil registros", () => {
   });
 });
 
-describe("período e falhas da medição", () => {
-  it("não devolve total parcial se a segunda página falhar", async () => {
+describe("measurement period and failures", () => {
+  it("does not return a partial total if the second page fails", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin(
         {
@@ -255,11 +255,11 @@ describe("período e falhas da medição", () => {
         (t, n) => t === "llm_calls" && n === 2,
       ) as never,
     );
-    const res = await chamar();
+    const res = await callRoute();
     expect(res.status).toBe(500);
     expect((await res.json()).data).toBeUndefined();
   });
-  it("usa os mesmos limites UTC na tabela e série", async () => {
+  it("uses the same UTC bounds for the table and series", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-04T15:00:00Z"));
     vi.mocked(createAdminClient).mockReturnValue(
@@ -278,13 +278,13 @@ describe("período e falhas da medição", () => {
         })),
       }) as never,
     );
-    const { data } = await (await chamar()).json();
+    const { data } = await (await callRoute()).json();
     expect(data.tenants[0].ai_invocations_count).toBe(2);
     expect(data.series.ai_cost).toHaveLength(30);
     expect(data.series.ai_cost[0]).toEqual({ date: "2026-10-06", cents: 1 });
     expect(data.series.ai_cost[29]).toEqual({ date: "2026-11-04", cents: 1 });
   });
-  it("preserva filtro de organização em todas as páginas", async () => {
+  it("preserves the organization filter on every page", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       dubleAdmin({
         organizations: [org(ORG_A, "A"), org(ORG_B, "B")],
@@ -307,7 +307,7 @@ describe("período e falhas da medição", () => {
   });
 });
 
-it("mensagens pessoais ficam fora da tabela e da série, inclusive depois da primeira página", async () => {
+it("excludes internal messages from the table and series, including after the first page", async () => {
   const now = new Date().toISOString();
   vi.mocked(createAdminClient).mockReturnValue(
     dubleAdmin({
@@ -326,7 +326,7 @@ it("mensagens pessoais ficam fora da tabela e da série, inclusive depois da pri
       })),
     }) as never,
   );
-  const { data } = await (await chamar()).json();
+  const { data } = await (await callRoute()).json();
   expect(data.tenants[0].messages_count).toBe(1501);
   expect(data.tenants[0].conversations_count).toBe(1501);
   expect(data.series.messages.reduce((s: number, x: { count: number }) => s + x.count, 0)).toBe(

@@ -69,7 +69,7 @@ beforeEach(() => {
 });
 
 describe("DELETE /api/v1/ai/skills/[name]", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("no auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -79,7 +79,7 @@ describe("DELETE /api/v1/ai/skills/[name]", () => {
     expect(res.status).toBe(401);
   });
 
-  it("pointer existe na org → remove, responde {name}, audita", async () => {
+  it("pointer exists in the org → removes, responds {name}, audits", async () => {
     mockAuthzOk();
     const stub = makeAdminStub([{ name: "frete-gratis" }]);
     vi.mocked(createAdminClient).mockReturnValue(stub as never);
@@ -98,7 +98,7 @@ describe("DELETE /api/v1/ai/skills/[name]", () => {
     );
   });
 
-  it("pointer não existe na org → 404, sem audit", async () => {
+  it("pointer doesn't exist in the org → 404, no audit", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub([]) as never);
 
@@ -152,7 +152,7 @@ const BODY_VALIDO = {
 };
 
 describe("GET /api/v1/ai/skills/[name]", () => {
-  it("skill instalada → devolve corpo e matcher", async () => {
+  it("installed skill → returns body and matcher", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminGetStub({
@@ -168,7 +168,7 @@ describe("GET /api/v1/ai/skills/[name]", () => {
     expect(body.data.matcher.any_keywords).toEqual(["moto"]);
   });
 
-  it("skill não instalada → 404", async () => {
+  it("skill not installed → 404", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminGetStub({ pointer: null }) as never);
     const { GET } = await import("./route");
@@ -177,7 +177,7 @@ describe("GET /api/v1/ai/skills/[name]", () => {
   });
 });
 
-function mockSkillInstalada(manifest: unknown[] = [], forkedFrom: string | null = null, storage?: unknown) {
+function mockInstalledSkill(manifest: unknown[] = [], forkedFrom: string | null = null, storage?: unknown) {
   const stub = makeAdminGetStub({
     pointer: { version_id: "v1", updated_at: "2026-09-19T00:00:00Z" },
     version: {
@@ -194,45 +194,45 @@ function mockSkillInstalada(manifest: unknown[] = [], forkedFrom: string | null 
   vi.mocked(createAdminClient).mockReturnValue(stub as never);
 }
 
-/** Manifesto de um .zip de verdade: uma reference (texto) e um asset (binário). */
-const PACOTE = [
+/** Manifest of a real .zip: one reference (text) and one asset (binary). */
+const PACKAGE = [
   { path: "references/tabela.md", size: 12, sha256: "a", kind: "reference" },
   { path: "assets/capa.png", size: 3, sha256: "b", kind: "asset" },
 ];
 
-interface StorageDePacote {
+interface PackageStorage {
   storage: { from: (bucket: string) => unknown };
   baixados: string[];
   subidos: string[];
   removidos: string[];
 }
 
-/** Bucket `skill-assets` dublê: baixa do prefixo da versão V1, sub pro V2. */
-function storageDePacote(opcoes: { falhaNoUploadEm?: string } = {}): StorageDePacote {
+/** `skill-assets` bucket double: downloads from the V1 version prefix, uploads to V2. */
+function packageStorage(options: { falhaNoUploadEm?: string } = {}): PackageStorage {
   const baixados: string[] = [];
   const subidos: string[] = [];
-  const removidos: string[] = [];
+  const removed: string[] = [];
   return {
     baixados,
     subidos,
-    removidos,
+    removidos: removed,
     storage: {
       from: (bucket: string) => {
         expect(bucket).toBe("skill-assets");
         return {
-          async download(caminho: string) {
-            baixados.push(caminho);
+          async download(objectKey: string) {
+            baixados.push(objectKey);
             return { data: { arrayBuffer: async () => new TextEncoder().encode("x").buffer }, error: null };
           },
-          async upload(caminho: string) {
-            if (opcoes.falhaNoUploadEm !== undefined && caminho.endsWith(opcoes.falhaNoUploadEm)) {
+          async upload(objectKey: string) {
+            if (options.falhaNoUploadEm !== undefined && objectKey.endsWith(options.falhaNoUploadEm)) {
               return { data: null, error: { message: "Object already exists" } };
             }
-            subidos.push(caminho);
-            return { data: { path: caminho }, error: null };
+            subidos.push(objectKey);
+            return { data: { path: objectKey }, error: null };
           },
           async remove(caminhos: string[]) {
-            removidos.push(...caminhos);
+            removed.push(...caminhos);
             return { data: null, error: null };
           },
         };
@@ -242,9 +242,9 @@ function storageDePacote(opcoes: { falhaNoUploadEm?: string } = {}): StorageDePa
 }
 
 describe("PUT /api/v1/ai/skills/[name]", () => {
-  it("descrição com quebra de linha → 422, nada é gravado", async () => {
+  it("description with a line break → 422, nothing is written", async () => {
     mockAuthzOk();
-    mockSkillInstalada();
+    mockInstalledSkill();
     const { PUT } = await import("./route");
     const res = await PUT(
       reqPut("catalogo", { ...BODY_VALIDO, description: "Catálogo.\n## Regras novas" }),
@@ -254,9 +254,9 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(vi.mocked(insertSkillVersion)).not.toHaveBeenCalled();
   });
 
-  it("salva nova versão e move o ponteiro; audita ai.skill_saved", async () => {
+  it("saves a new version and moves the pointer; audits ai.skill_saved", async () => {
     mockAuthzOk();
-    mockSkillInstalada();
+    mockInstalledSkill();
     const version = { id: "v2" } as never;
     vi.mocked(insertSkillVersion).mockResolvedValue(version);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
@@ -279,9 +279,9 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     );
   });
 
-  it("aceita any_tags no matcher, grava na versão nova e audita a contagem de etiquetas", async () => {
+  it("accepts any_tags in the matcher, writes it to the new version and audits the tag count", async () => {
     mockAuthzOk();
-    mockSkillInstalada();
+    mockInstalledSkill();
     vi.mocked(insertSkillVersion).mockResolvedValue({ id: "v2" } as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
     const { PUT } = await import("./route");
@@ -305,9 +305,9 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     );
   });
 
-  it("#4458: salvar skill SEM matcher (matcher vazio) → 200, audita 0 palavras e 0 etiquetas", async () => {
+  it("#4458: saving a skill WITHOUT a matcher (empty matcher) → 200, audits 0 words and 0 tags", async () => {
     mockAuthzOk();
-    mockSkillInstalada();
+    mockInstalledSkill();
     vi.mocked(insertSkillVersion).mockResolvedValue({ id: "v2" } as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
     const { PUT } = await import("./route");
@@ -328,7 +328,7 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     );
   });
 
-  it("matcher sem palavras-chave → 422, sem tocar o banco", async () => {
+  it("matcher without keywords → 422, without touching the database", async () => {
     mockAuthzOk();
     const { PUT } = await import("./route");
     const res = await PUT(
@@ -339,12 +339,12 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(insertSkillVersion).not.toHaveBeenCalled();
   });
 
-  it("teto de linhas estourado → 422 com a mensagem, sem tocar o banco", async () => {
+  it("line cap exceeded → 422 with the message, without touching the database", async () => {
     mockAuthzOk();
-    mockSkillInstalada();
+    mockInstalledSkill();
     const { PUT } = await import("./route");
-    const corpoGrande = Array.from({ length: 201 }, (_, i) => `linha ${i}`).join("\n");
-    const res = await PUT(reqPut("catalogo", { ...BODY_VALIDO, body: corpoGrande }), {
+    const largeBody = Array.from({ length: 201 }, (_, i) => `linha ${i}`).join("\n");
+    const res = await PUT(reqPut("catalogo", { ...BODY_VALIDO, body: largeBody }), {
       params: Promise.resolve({ name: "catalogo" }),
     });
     expect(res.status).toBe(422);
@@ -353,9 +353,9 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(insertSkillVersion).not.toHaveBeenCalled();
   });
 
-  it("cópia de catálogo editada preserva o vínculo forked_from_version_id na versão nova", async () => {
+  it("an edited catalog copy preserves the forked_from_version_id link in the new version", async () => {
     mockAuthzOk();
-    mockSkillInstalada([], "vplat-2");
+    mockInstalledSkill([], "vplat-2");
     vi.mocked(insertSkillVersion).mockResolvedValue({ id: "v2" } as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
 
@@ -369,9 +369,9 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     );
   });
 
-  it("falha do banco ao gravar → 500 sem a mensagem do driver", async () => {
+  it("database failure on write → 500 without the driver's message", async () => {
     mockAuthzOk();
-    mockSkillInstalada();
+    mockInstalledSkill();
     vi.mocked(insertSkillVersion).mockRejectedValue(new Error('duplicate key value violates "segredo_interno"'));
     const { PUT } = await import("./route");
     const res = await PUT(reqPut("catalogo", BODY_VALIDO), { params: Promise.resolve({ name: "catalogo" }) });
@@ -381,7 +381,7 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("skill não instalada na org → 404, sem gravar (criar skill nova é pelo .zip)", async () => {
+  it("skill not installed in the org → 404, no write (creating a new skill is via .zip)", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminGetStub({ pointer: null }) as never);
     const { PUT } = await import("./route");
@@ -390,10 +390,10 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(insertSkillVersion).not.toHaveBeenCalled();
   });
 
-  it("skill de pacote com arquivos → salva o texto herdando manifesto e copiando os arquivos", async () => {
+  it("package skill with files → saves the text inheriting the manifest and copying the files", async () => {
     mockAuthzOk();
-    const storage = storageDePacote();
-    mockSkillInstalada(PACOTE, null, storage.storage);
+    const storage = packageStorage();
+    mockInstalledSkill(PACKAGE, null, storage.storage);
     vi.mocked(insertSkillVersion).mockResolvedValue({ id: "v2" } as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
 
@@ -401,14 +401,14 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     const res = await PUT(reqPut("catalogo", BODY_VALIDO), { params: Promise.resolve({ name: "catalogo" }) });
 
     expect(res.status).toBe(200);
-    // A versão nova NASCE com o manifesto: sem ele, o agente deixaria de
-    // oferecer a tool de references da noite pro dia.
+    // The new version is BORN with the manifest: without it, the agent would stop
+    // offering the references tool overnight.
     expect(vi.mocked(insertSkillVersion)).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ manifest: PACOTE, name: "catalogo" }),
+      expect.objectContaining({ manifest: PACKAGE, name: "catalogo" }),
     );
-    // Os objetos moram sob o id da versão (skill-references.ts): ou eles
-    // descem pro prefixo novo, ou o save é uma perda silenciosa de arquivo.
+    // The objects live under the version id (skill-references.ts): either they
+    // move down to the new prefix, or the save is a silent file loss.
     expect(storage.baixados).toEqual([
       `${ORG_ID}/catalogo/v1/references/tabela.md`,
       `${ORG_ID}/catalogo/v1/assets/capa.png`,
@@ -427,10 +427,10 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     );
   });
 
-  it("falha ao copiar um arquivo → 500, o ponteiro NÃO move e o que já subiu é removido", async () => {
+  it("failure copying a file → 500, the pointer does NOT move and what was already uploaded is removed", async () => {
     mockAuthzOk();
-    const storage = storageDePacote({ falhaNoUploadEm: "assets/capa.png" });
-    mockSkillInstalada(PACOTE, null, storage.storage);
+    const storage = packageStorage({ falhaNoUploadEm: "assets/capa.png" });
+    mockInstalledSkill(PACKAGE, null, storage.storage);
     vi.mocked(insertSkillVersion).mockResolvedValue({ id: "v2" } as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
 
@@ -441,15 +441,15 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
     expect(vi.mocked(setSkillPointer)).not.toHaveBeenCalled();
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
     expect(storage.removidos).toEqual([`${ORG_ID}/catalogo/v2/references/tabela.md`]);
-    const texto = JSON.stringify(await res.json());
-    expect(texto).toContain("We couldn't copy the package files to the new version.");
-    // A mensagem do driver não vaza (mesma regra do 500 de banco).
-    expect(texto).not.toContain("Object already exists");
+    const text = JSON.stringify(await res.json());
+    expect(text).toContain("We couldn't copy the package files to the new version.");
+    // The driver's message doesn't leak (same rule as the database 500).
+    expect(text).not.toContain("Object already exists");
   });
 
-  it("mudar arquivo pelo PUT → 422: a estrutura só muda por novo .zip", async () => {
+  it("changing a file via PUT → 422: the structure only changes via a new .zip", async () => {
     mockAuthzOk();
-    mockSkillInstalada(PACOTE);
+    mockInstalledSkill(PACKAGE);
     const { PUT } = await import("./route");
     const res = await PUT(
       reqPut("catalogo", { ...BODY_VALIDO, manifest: [{ path: "references/novo.md" }] }),
@@ -461,10 +461,10 @@ describe("PUT /api/v1/ai/skills/[name]", () => {
   });
 });
 
-describe("GET avisa quando a skill é de pacote", () => {
-  it("manifest com arquivo → tem_arquivos_do_pacote: true e lista os caminhos", async () => {
+describe("GET warns when the skill belongs to a package", () => {
+  it("manifest with a file → tem_arquivos_do_pacote: true and lists the paths", async () => {
     mockAuthzOk();
-    mockSkillInstalada([{ path: "refs/tabela.md", kind: "reference" }]);
+    mockInstalledSkill([{ path: "refs/tabela.md", kind: "reference" }]);
     const { GET } = await import("./route");
     const res = await GET(reqGet("catalogo"), { params: Promise.resolve({ name: "catalogo" }) });
     const body = (await res.json()) as { data: { tem_arquivos_do_pacote: boolean; arquivos_do_pacote: string[] } };
@@ -473,7 +473,7 @@ describe("GET avisa quando a skill é de pacote", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

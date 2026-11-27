@@ -12,31 +12,31 @@ import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
 
 export const dynamic = "force-dynamic";
 
-/** AÇÃO EM LOTE da Central de Conexões (issue #2387). */
+/** BULK ACTION in the Connections Center (issue #2387). */
 
-/** Mesmo teto do lote de leads (`AT-06`): instalação típica tem dezenas. */
+/** Same cap as the leads batch (`AT-06`): a typical installation has dozens. */
 export const MAX_LOTE = 50;
 
-const loteSchema = z
+const batchSchema = z
   .object({
     disabled: z.boolean(),
     ids: z.array(z.uuid()).min(1).max(MAX_LOTE),
   })
   .strict();
 
-/** O que a ação em lote fez — a conta que o toast da tela divulga. */
+/** What the bulk action did — the counts shown in the screen toast. */
 export type ResultadoDoLoteDePausa = {
-  /** Estado pedido (`true` = pausar, `false` = retomar). */
+  /** Requested state (`true` = pause, `false` = resume). */
   disabled: boolean;
-  /** Ids recebidos, depois de deduplicar. */
+  /** IDs received, after deduplication. */
   pedidos: number;
-  /** Mudaram agora (uma RPC e um audit por canal). */
+  /** Changed now (one RPC and one audit per channel). */
   alterados: number;
-  /** Já estavam no estado alvo: sem RPC, sem audit. */
+  /** Already in the target state: no RPC, no audit. */
   jaEstavam: number;
-  /** Arquivados: fora da operação, sem erro. */
+  /** Archived: excluded from the operation, not an error. */
   arquivados: number;
-  /** Ids que não saíram — na ordem em que foram pedidos. */
+  /** IDs that did not succeed — in the order requested. */
   falharam: string[];
 };
 
@@ -52,7 +52,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   });
   if (!auth.ok) return auth.response;
 
-  const parsed = loteSchema.safeParse(await req.json().catch(() => null));
+  const parsed = batchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail(
       "validation_failed",
@@ -62,13 +62,13 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Id repetido no pedido não vira duas escritas nem dois audits: uma ação por
-  // canal, e `pedidos` conta o que a tela realmente pediu.
+  // A duplicate ID in the request does not cause duplicate writes or audits: one action per
+  // channel, while `pedidos` counts what the screen actually requested.
   const ids = [...new Set(parsed.data.ids)];
   const { disabled } = parsed.data;
 
   const admin = createAdminClient();
-  const { data: linhas, error } = await admin
+  const { data: rows, error } = await admin
     .from("channel_sessions")
     .select("id, metadata, archived_at")
     .eq("organization_id", auth.org.orgId)
@@ -82,37 +82,37 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     );
   }
 
-  const alterados: string[] = [];
-  const jaEstavam: string[] = [];
-  const falharam = new Set<string>();
-  const encontrados = new Set<string>();
-  let arquivados = 0;
+  const changed: string[] = [];
+  const alreadyInTarget: string[] = [];
+  const failed = new Set<string>();
+  const found = new Set<string>();
+  let archived = 0;
 
-  for (const linha of linhas ?? []) {
-    const id = String(linha.id);
-    encontrados.add(id);
-    if (linha.archived_at !== null) {
-      // Excluído não pausa nem retoma: fora da operação, sem erro e sem audit.
-      arquivados += 1;
+  for (const row of rows ?? []) {
+    const id = String(row.id);
+    found.add(id);
+    if (row.archived_at !== null) {
+      // Deleted channels are not paused or resumed: excluded from the operation, without error or audit.
+      archived += 1;
       continue;
     }
-    if (canalDesativado(linha.metadata) === disabled) {
-      // Já no estado alvo: idempotência declarada, não repetida.
-      jaEstavam.push(id);
+    if (canalDesativado(row.metadata) === disabled) {
+      // Already in the target state: declared idempotency, not repeated.
+      alreadyInTarget.push(id);
       continue;
     }
-    const { data: mudou, error: rpcError } = await admin.rpc("fn_definir_canal_desativado", {
+    const { data: changedCount, error: rpcError } = await admin.rpc("fn_definir_canal_desativado", {
       p_org: auth.org.orgId,
       p_canal: id,
       p_desativado: disabled,
     });
-    // `mudou !== 1` cobre o canal arquivado/apagado na corrida entre a leitura
-    // e a escrita: a RPC filtra `archived_at is null` e devolve 0 linha.
-    if (rpcError || mudou !== 1) {
-      falharam.add(id);
+    // `changedCount !== 1` covers a channel archived/deleted between the read
+    // and write: the RPC filters `archived_at is null` and returns 0 rows.
+    if (rpcError || changedCount !== 1) {
+      failed.add(id);
       continue;
     }
-    alterados.push(id);
+    changed.push(id);
     void audit({
       action: disabled ? "channel.disabled" : "channel.enabled",
       actorUserId: auth.user.id,
@@ -124,19 +124,19 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Id que não voltou na leitura não existe nesta organização (ou nunca
-  // existiu): falha nomeada, nunca sucesso falso.
-  for (const id of ids) if (!encontrados.has(id)) falharam.add(id);
+  // An ID missing from the read does not exist in this organization (or never
+  // existed): return a named failure, never false success.
+  for (const id of ids) if (!found.has(id)) failed.add(id);
 
-  // Um item da Central POR canal que mudou (critério 5 da #2389) — a mesma
-  // conta do audit:
-  const autor = (auth.user.full_name ?? "").trim() || auth.user.email || auth.user.id;
+  // One Connections Center item PER changed channel (criterion 5 of #2389) — the same
+  // count as the audit:
+  const actor = (auth.user.full_name ?? "").trim() || auth.user.email || auth.user.id;
   await Promise.all(
-    alterados.map((canal) =>
+    changed.map((channel) =>
       sincronizarAvisoDePausa(
         admin,
-        { id: canal, organization_id: auth.org.orgId },
-        { autor, idioma: auth.user.idioma },
+        { id: channel, organization_id: auth.org.orgId },
+        { autor: actor, idioma: auth.user.idioma },
       ),
     ),
   );
@@ -145,10 +145,10 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     {
       disabled,
       pedidos: ids.length,
-      alterados: alterados.length,
-      jaEstavam: jaEstavam.length,
-      arquivados,
-      falharam: ids.filter((id) => falharam.has(id)),
+      alterados: changed.length,
+      jaEstavam: alreadyInTarget.length,
+      arquivados: archived,
+      falharam: ids.filter((id) => failed.has(id)),
     } satisfies ResultadoDoLoteDePausa,
     { requestId },
   );

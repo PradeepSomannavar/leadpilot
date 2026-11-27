@@ -1,4 +1,4 @@
-/** GET /api/v1/agenda/horarios-livres — os horários que dá para oferecer. */
+/** GET /api/v1/agenda/horarios-livres — times that can be offered. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -20,7 +20,7 @@ const querySchema = z.object({
   owner_user_id: z.string().uuid().optional(),
   de: z.string().datetime({ offset: true }),
   ate: z.string().datetime({ offset: true }),
-  /** A duração escolhida para este atendimento, em minutos (issue #3709). */
+  /** The duration selected for this appointment, in minutes (issue #3709). */
   duracao_minutos: z.coerce
     .number()
     .int()
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const translate = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -46,44 +46,44 @@ export async function GET(req: NextRequest): Promise<Response> {
     duracao_minutos: url.searchParams.get("duracao_minutos") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Invalid query."), 422, {
+    return fail("validation_failed", translate("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
   }
 
   const de = new Date(parsed.data.de);
-  const ate = new Date(parsed.data.ate);
-  if (ate.getTime() <= de.getTime()) {
-    return fail("validation_failed", t("The end of the period must be after the start."), 422, {
+  const endDate = new Date(parsed.data.ate);
+  if (endDate.getTime() <= de.getTime()) {
+    return fail("validation_failed", translate("The end of the period must be after the start."), 422, {
       requestId,
     });
   }
-  if (ate.getTime() - de.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
-    return fail("validation_failed", t(`The period can't be longer than ${MAXIMO_DE_DIAS} days.`), 422, {
+  if (endDate.getTime() - de.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
+    return fail("validation_failed", translate(`The period can't be longer than ${MAXIMO_DE_DIAS} days.`), 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
 
-  // O miolo mora em `lib/agenda/consulta.ts` porque as ferramentas MCP precisam
-  // do MESMO cálculo sem ter request nem cookie.
-  const consulta = await horariosLivresDaOrg(supabase, activeOrg.orgId, {
+  // The core logic lives in `lib/agenda/consulta.ts` because MCP tools need the
+  // SAME calculation without a request or cookie.
+  const availabilityResult = await horariosLivresDaOrg(supabase, activeOrg.orgId, {
     eventTypeId: parsed.data.event_type_id,
     eventTypeSlug: null,
     ownerUserId: parsed.data.owner_user_id ?? null,
     de,
-    ate,
+    ate: endDate,
     agora: new Date(),
-    // A duração escolhida na tela; ausente = a do serviço. O motor usa o valor
-    // para exigir o tamanho certo livre em cada slot (issue #3709).
+    // The duration selected on screen; absent = the service's duration. The
+    // engine uses it to require enough free time in each slot (issue #3709).
     duracaoMin: parsed.data.duracao_minutos ?? null,
   });
 
-  if (!consulta.ok) {
-    // O consumidor desta rota é a TELA DO OPERADOR, então vai o motivo com o
-    // nome do campo.
+  if (!availabilityResult.ok) {
+    // This route is consumed by the OPERATOR SCREEN, so include the reason
+    // with the field name.
     const status: Record<CodigoDeRecusaDaConsulta, { codigo: string; http: number }> = {
       tipo_desconhecido: { codigo: "not_found", http: 404 },
       tipo_desativado: { codigo: "validation_failed", http: 422 },
@@ -91,33 +91,32 @@ export async function GET(req: NextRequest): Promise<Response> {
       jornada_mal_configurada: { codigo: "validation_failed", http: 422 },
       erro_interno: { codigo: "internal_error", http: 500 },
     };
-    const { codigo, http } = status[consulta.codigo];
-    return fail(codigo, t(consulta.motivoParaOperador), http, { requestId });
+    const { codigo, http } = status[availabilityResult.codigo];
+    return fail(codigo, translate(availabilityResult.motivoParaOperador), http, { requestId });
   }
 
   return ok(
     {
-      slots: consulta.slots.map((s) => ({
+      slots: availabilityResult.slots.map((s) => ({
         inicio: s.inicio.toISOString(),
         fim: s.fim.toISOString(),
       })),
-      fuso_da_regra: consulta.fusoDaRegra,
-      // "Não publiquei meus horários" e "não tenho vaga" chegam como a mesma
-      // lista vazia se a tela não puder distingui-los (DECISÃO 1.1).
-      publicou_horarios: consulta.publicouHorarios,
-      // O fuso não foi escolhido por ninguém: veio do default. A tela precisa
-      // poder pedir que a pessoa confirme, porque a IA oferece horário com ele.
-      fuso_suposto: consulta.fusoSuposto,
-      // Fechado na ação, aberto na informação: o horário fica bloqueado, e a
-      // tela pode dizer desde quando a agenda conectada parou de atualizar.
-      fontes_defasadas: consulta.fontesDefasadas,
-      google_cobertura_parcial: consulta.googleCoberturaParcial,
-      // Diferente de `fontes_defasadas`: lá a conexão já trouxe eventos e parou
-      // de atualizar;
-      agenda_externa_nunca_lida: consulta.agendaExternaNuncaLida,
-      ...(consulta.servico ? { servico: consulta.servico } : {}),
+      fuso_da_regra: availabilityResult.fusoDaRegra,
+      // "I haven't published my hours" and "I have no availability" both look
+      // like the same empty list unless the screen can distinguish them (DECISION 1.1).
+      publicou_horarios: availabilityResult.publicouHorarios,
+      // No one selected this timezone: it came from the default. The screen
+      // needs to ask the person to confirm it, because the AI offers times in it.
+      fuso_suposto: availabilityResult.fusoSuposto,
+      // Fail closed for actions, but expose the information: the time stays
+      // blocked, and the screen can show when the connected calendar stopped updating.
+      fontes_defasadas: availabilityResult.fontesDefasadas,
+      google_cobertura_parcial: availabilityResult.googleCoberturaParcial,
+      // Unlike `fontes_defasadas`: there, the connection previously returned
+      // events and then stopped updating;
+      agenda_externa_nunca_lida: availabilityResult.agendaExternaNuncaLida,
+      ...(availabilityResult.servico ? { servico: availabilityResult.servico } : {}),
     },
     { requestId },
   );
 }
-

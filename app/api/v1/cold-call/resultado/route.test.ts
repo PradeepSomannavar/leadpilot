@@ -24,8 +24,8 @@ vi.mock("@/lib/leads/activity-emitter", () => ({ emitLeadActivity: vi.fn(async (
 const ORG = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
 
-function banco(contato: Record<string, boolean>) {
-  const linhas: Record<string, unknown> = {
+function database(contact: Record<string, boolean>) {
+  const rows: Record<string, unknown> = {
     crm_leads: {
       id: LEAD,
       pipeline_id: "funil",
@@ -33,31 +33,31 @@ function banco(contato: Record<string, boolean>) {
       contact_id: "contato",
       crm_pipelines: { settings: { cold_call: { ativo: true, roteiro: "" }, lost_reasons: [...MOTIVOS_DE_PERDA_DO_COLD_CALL] } },
     },
-    contacts: { is_blocked: false, is_personal: false, is_anonymized: false, ...contato },
+    contacts: { is_blocked: false, is_personal: false, is_anonymized: false, ...contact },
     crm_stages: { id: "etapa-nao-atendeu" },
   };
   return {
-    from: (tabela: string) => {
-      const consulta = {
-        select: () => consulta,
-        eq: () => consulta,
-        maybeSingle: async () => ({ data: linhas[tabela] ?? null, error: null }),
+    from: (table: string) => {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        maybeSingle: async () => ({ data: rows[table] ?? null, error: null }),
       };
-      return consulta;
+      return query;
     },
   };
 }
 
-async function registrar(resultado: string, contato: Record<string, boolean> = {}) {
-  vi.mocked(createClient).mockResolvedValue(banco(contato) as never);
-  const resposta = await POST(
+async function recordOutcome(outcome: string, contact: Record<string, boolean> = {}) {
+  vi.mocked(createClient).mockResolvedValue(database(contact) as never);
+  const response = await POST(
     new NextRequest("http://localhost/api/v1/cold-call/resultado", {
       method: "POST",
-      body: JSON.stringify({ lead_id: LEAD, resultado }),
+      body: JSON.stringify({ lead_id: LEAD, resultado: outcome }),
       headers: { "content-type": "application/json" },
     }),
   );
-  return { status: resposta.status, corpo: (await resposta.json()) as { error?: { code: string } } };
+  return { status: response.status, corpo: (await response.json()) as { error?: { code: string } } };
 }
 
 beforeEach(() => {
@@ -66,15 +66,15 @@ beforeEach(() => {
   vi.mocked(requireRole).mockResolvedValue({ ok: true, org: { orgId: ORG }, user: { id: "u", idioma: "pt-BR" } } as never);
 });
 
-describe("quem não recebe ligação não ganha resultado de ligação", () => {
-  const casos: Array<{ estado: Record<string, boolean>; status: number; code: string }> = [
+describe("a contact who cannot receive calls gets no call outcome", () => {
+  const cases: Array<{ estado: Record<string, boolean>; status: number; code: string }> = [
     { estado: { is_blocked: true }, status: 403, code: "forbidden" },
     { estado: { is_personal: true }, status: 403, code: "forbidden" },
     { estado: { is_anonymized: true }, status: 422, code: "contact_anonymized" },
   ];
-  for (const { estado, status, code } of casos) {
-    it(`${Object.keys(estado)[0]}: ${status} ${code}, e o lead não se move`, async () => {
-      const r = await registrar("nao_atendeu", estado);
+  for (const { estado: state, status, code } of cases) {
+    it(`${Object.keys(state)[0]}: ${status} ${code}, and the lead does not move`, async () => {
+      const r = await recordOutcome("nao_atendeu", state);
       expect(r.status).toBe(status);
       expect(r.corpo.error?.code).toBe(code);
       expect(moveLeadHandler).not.toHaveBeenCalled();
@@ -82,23 +82,23 @@ describe("quem não recebe ligação não ganha resultado de ligação", () => {
     });
   }
 
-  it("tirar da fila passa, mesmo bloqueado", async () => {
-    const r = await registrar("removido", { is_blocked: true });
+  it("removing the lead from the queue succeeds, even when blocked", async () => {
+    const r = await recordOutcome("removido", { is_blocked: true });
     expect(r.status).toBe(200);
     expect(encerraDemanda).toHaveBeenCalledTimes(1);
   });
 
-  it("controle: contato comum registra e move", async () => {
-    const r = await registrar("nao_atendeu");
+  it("control: a regular contact gets an outcome and moves", async () => {
+    const r = await recordOutcome("nao_atendeu");
     expect(r.status).toBe(200);
     expect(moveLeadHandler).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("o módulo desligado", () => {
-  it("responde 404 e não move nada", async () => {
+describe("the module is disabled", () => {
+  it("returns 404 and does not move anything", async () => {
     vi.mocked(moduloLigado).mockResolvedValue(false);
-    const r = await registrar("nao_atendeu");
+    const r = await recordOutcome("nao_atendeu");
     expect(r.status).toBe(404);
     expect(moveLeadHandler).not.toHaveBeenCalled();
   });

@@ -26,7 +26,7 @@ interface Stubs {
   }>;
   versionsError?: unknown;
   rejectNullVersionIds?: boolean;
-  /** Skills por agente (9107): agentes vivos e a versão publicada de cada um. */
+  /** Skills per agent (9107): live agents and each one's published version. */
   agentes?: Array<{ id: string; name: string; published_version_id: string }>;
   versoesDosAgentes?: Array<{ id: string; skill_names: string[] }>;
   agentesError?: unknown;
@@ -36,7 +36,7 @@ function makeAdminStub(cfg: Stubs) {
   return {
     from(table: string) {
       if (table === "ai_agents" || table === "ai_agent_versions") {
-        const resposta =
+        const reply =
           table === "ai_agents"
             ? { data: cfg.agentes ?? [], error: cfg.agentesError ?? null }
             : { data: cfg.versoesDosAgentes ?? [], error: null };
@@ -47,7 +47,7 @@ function makeAdminStub(cfg: Stubs) {
           not: () => q,
           in: () => q,
           then: (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) =>
-            Promise.resolve(resposta).then(onF, onR),
+            Promise.resolve(reply).then(onF, onR),
         };
         return q;
       }
@@ -119,8 +119,8 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET /api/v1/ai/skills — agentes com lista própria (9107)", () => {
-  it("devolve os agentes cuja versão publicada escolheu as próprias skills", async () => {
+describe("GET /api/v1/ai/skills — agents with their own list (9107)", () => {
+  it("returns the agents whose published version chose its own skills", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -128,7 +128,7 @@ describe("GET /api/v1/ai/skills — agentes com lista própria (9107)", () => {
           { id: "a-lia", name: "Lia", published_version_id: "v-lia" },
           { id: "a-nina", name: "Nina", published_version_id: "v-nina" },
         ],
-        // A Nina não vem: versão com `skill_names` null (todas) fica fora da consulta.
+        // Nina doesn't come: a version with `skill_names` null (all) stays out of the query.
         versoesDosAgentes: [{ id: "v-lia", skill_names: ["visita-ao-imovel"] }],
       }) as never,
     );
@@ -141,7 +141,7 @@ describe("GET /api/v1/ai/skills — agentes com lista própria (9107)", () => {
     ]);
   });
 
-  it("erro ao ler os agentes vira 500 — nunca uma lista vazia que diria 'vale para todos'", async () => {
+  it("an error reading the agents becomes 500 — never an empty list that would say 'applies to all'", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ agentesError: { message: "connection terminated" } }) as never,
@@ -153,7 +153,7 @@ describe("GET /api/v1/ai/skills — agentes com lista própria (9107)", () => {
 });
 
 describe("GET /api/v1/ai/skills", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("no auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -163,7 +163,7 @@ describe("GET /api/v1/ai/skills", () => {
     expect(res.status).toBe(401);
   });
 
-  it("separa installed (org) de catalog (plataforma não instalada) e resolve source", async () => {
+  it("separates installed (org) from catalog (platform not installed) and resolves source", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -212,20 +212,20 @@ describe("GET /api/v1/ai/skills", () => {
         description: "Explica frete (fork).",
         version_id: "ver-org-1",
         source: "catalog",
-        // fork da org vem de ver-plat-1, e o ponteiro de plataforma ainda aponta
-        // ver-plat-1 → catálogo NÃO publicou versão nova → sem comparativo.
+        // the org's fork comes from ver-plat-1, and the platform pointer still points to
+        // ver-plat-1 → the catalog did NOT publish a new version → no comparison.
         versao_nova_catalogo: false,
         comparativo: null,
         updated_at: "2026-07-20T00:00:00Z",
       },
     ]);
-    // frete-gratis já instalada pela org → sai do catálogo; só reativacao-d30 sobra.
+    // frete-gratis is already installed by the org → it leaves the catalog; only reativacao-d30 remains.
     expect(body.data.catalog).toEqual([
       { name: "reativacao-d30", description: "Reativação D+30." },
     ]);
   });
 
-  it("catálogo publicou versão nova após a cópia → versao_nova_catalogo true", async () => {
+  it("catalog published a new version after the copy → versao_nova_catalogo true", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -256,16 +256,16 @@ describe("GET /api/v1/ai/skills", () => {
     const res = await GET(getReq());
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { installed: Array<{ versao_nova_catalogo: boolean }> } };
-    // a cópia forka de ver-plat-agen1; o ponteiro de plataforma já aponta
-    // ver-plat-agen2 → o catálogo publicou versão nova depois de instalada.
+    // the copy forks from ver-plat-agen1; the platform pointer already points to
+    // ver-plat-agen2 → the catalog published a new version after installation.
     expect(body.data.installed).toEqual([
       expect.objectContaining({ name: "agendamento", versao_nova_catalogo: true }),
     ]);
   });
 
-  it("versão nova no catálogo → comparativo reporta O QUE mudou na cópia da org", async () => {
+  it("new version in the catalog → the comparison reports WHAT changed in the org's copy", async () => {
     mockAuthzOk();
-    // Cópia da org (body A) diverge do catálogo (body B) em descrição, matcher e corpo.
+    // The org's copy (body A) diverges from the catalog (body B) in description, matcher and body.
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
         orgPointers: [
@@ -312,10 +312,10 @@ describe("GET /api/v1/ai/skills", () => {
         } | null;
       }> };
     };
-    const instalada = body.data.installed[0]!;
-    expect(instalada.versao_nova_catalogo).toBe(true);
-    // O comparativo nomeia cada campo que divergiu, inclusive o diff do corpo.
-    expect(instalada.comparativo).toEqual({
+    const installedSkill = body.data.installed[0]!;
+    expect(installedSkill.versao_nova_catalogo).toBe(true);
+    // The comparison names each field that diverged, including the body diff.
+    expect(installedSkill.comparativo).toEqual({
       descricao_mudou: true,
       matcher_mudou: true,
       any_adicionadas: ["entrega"],
@@ -330,7 +330,7 @@ describe("GET /api/v1/ai/skills", () => {
     });
   });
 
-  it("sem versão nova no catálogo → comparativo null mesmo com cópia editada", async () => {
+  it("no new version in the catalog → comparativo null even with an edited copy", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -356,13 +356,13 @@ describe("GET /api/v1/ai/skills", () => {
     const body = (await res.json()) as {
       data: { installed: Array<{ versao_nova_catalogo: boolean; comparativo: unknown }> };
     };
-    const instalada = body.data.installed[0]!;
-    // A cópia foi editada, mas o catálogo não publicou nada novo → nada a comparar.
-    expect(instalada.versao_nova_catalogo).toBe(false);
-    expect(instalada.comparativo).toBeNull();
+    const installedSkill = body.data.installed[0]!;
+    // The copy was edited, but the catalog published nothing new → nothing to compare.
+    expect(installedSkill.versao_nova_catalogo).toBe(false);
+    expect(installedSkill.comparativo).toBeNull();
   });
 
-  it("skill manual → versao_nova_catalogo false mesmo sem ponteiro de plataforma", async () => {
+  it("manual skill → versao_nova_catalogo false even without a platform pointer", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({
@@ -386,7 +386,7 @@ describe("GET /api/v1/ai/skills", () => {
     ]);
   });
 
-  it("erro ao ler pointers da org → 500 internal_error", async () => {
+  it("error reading the org's pointers → 500 internal_error", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({ orgPointersError: { message: "boom" } }) as never,
@@ -396,7 +396,7 @@ describe("GET /api/v1/ai/skills", () => {
     expect(res.status).toBe(500);
   });
 
-  it("ponteiro legado sem version_id não derruba a listagem inteira", async () => {
+  it("a legacy pointer without version_id doesn't bring down the whole listing", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(
       makeAdminStub({

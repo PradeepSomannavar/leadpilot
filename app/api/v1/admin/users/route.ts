@@ -64,8 +64,8 @@ export async function GET(req: NextRequest) {
   const admin = createAdminClient();
   const cursorPayload = cursor ? decodeCursor(cursor) : null;
 
-  // O join com `auth.users` acontece em memória, não no Postgres: `auth` não é
-  // um dos schemas expostos ao PostgREST (`supabase/config.toml` expõe `public` …
+  // Join with `auth.users` in memory, not in Postgres: `auth` is not one of
+  // the schemas exposed to PostgREST (`supabase/config.toml` exposes `public` …
 
   // Step 1: query user_organizations + organizations
   type UoRow = {
@@ -137,8 +137,8 @@ export async function GET(req: NextRequest) {
   const needed = new Set(userIds);
   const authMap = new Map<string, AuthUser>();
   const PER_PAGE = 1000;
-  // Teto defensivo: as paradas naturais da varredura são a página vazia e o
-  // mapa completo, e este é o terceiro fim (o erro do GoTrue, logo abaixo, é o …
+  // Defensive limit: the natural stopping points are an empty page and a
+  // complete map; this is the third stopping point (the GoTrue error below is …
   const MAX_PAGES = 50;
   let authPage = 1;
   let directoryExhausted = false;
@@ -150,8 +150,8 @@ export async function GET(req: NextRequest) {
     });
 
     if (res.error) {
-      // O GoTrue devolve AuthRetryableFetchError SEM lançar em 504/500/socket
-      // fechado.
+      // GoTrue returns AuthRetryableFetchError WITHOUT throwing on 504/500 or
+      // a closed socket.
       return fail("upstream_unavailable", "Auth unavailable", 503, {
         requestId,
         details: res.error.message,
@@ -170,23 +170,23 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Página vazia = fim do diretório. Não usamos `nextPage`: o auth-js o
-    // deriva do header Link com `.substring(0, 1)` (`GoTrueAdminApi.listUsers`,
+    // An empty page marks the end of the directory. Do not use `nextPage`:
+    // auth-js derives it from the Link header with `.substring(0, 1)` (`GoTrueAdminApi.listUsers`,
     if (res.data.users.length === 0) {
       directoryExhausted = true;
       break;
     }
-    // O teto só é falha se ainda falta id para resolver. Um diretório com
-    // exatamente MAX_PAGES páginas não-vazias cujo último id necessário está na …
+    // The limit is an error only if IDs remain unresolved. A directory with
+    // exactly MAX_PAGES non-empty pages whose last required ID is on the …
     if (authMap.size < needed.size && authPage >= MAX_PAGES) {
-      const pendentes = needed.size - authMap.size;
+      const unresolved = needed.size - authMap.size;
       return fail(
         "upstream_unavailable",
         "The user directory scan hit the page limit without resolving all memberships",
         503,
         {
           requestId,
-          details: `scanned ${MAX_PAGES} pages of ${PER_PAGE}; ${pendentes} of ${needed.size} link(s) unresolved`,
+          details: `scanned ${MAX_PAGES} pages of ${PER_PAGE}; ${unresolved} of ${needed.size} link(s) unresolved`,
         },
       );
     }
@@ -210,8 +210,8 @@ export async function GET(req: NextRequest) {
 
   let joined: JoinedRow[] = (uoRows as unknown as UoRow[]).flatMap((uo) => {
     const u = authMap.get(uo.user_id);
-    // Chegar aqui sem usuário só é possível depois de o diretório inteiro ter
-    // sido varrido com sucesso (erro do GoTrue já abortou lá em cima):
+    // Reaching this point without a user is possible only after the entire
+    // directory was scanned successfully (GoTrue errors already returned above):
     if (!u) return [];
     const org = uo.organizations;
     if (!org) return [];
@@ -250,10 +250,10 @@ export async function GET(req: NextRequest) {
     }
     if (!a.last_sign_in_at) return 1;
     if (!b.last_sign_in_at) return -1;
-    const diff =
+    const timeDifference =
       new Date(b.last_sign_in_at).getTime() -
       new Date(a.last_sign_in_at).getTime();
-    if (diff !== 0) return diff;
+    if (timeDifference !== 0) return timeDifference;
     const uid = a.user_id < b.user_id ? -1 : a.user_id > b.user_id ? 1 : 0;
     if (uid !== 0) return uid;
     return a.organization_id < b.organization_id ? -1 : 1;

@@ -28,10 +28,10 @@ vi.mock("@/lib/ai/agents/escopo", () => ({
 import { POST } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const ORG_VIZINHA = "22222222-2222-4222-8222-222222222222";
+const NEIGHBOR_ORG = "22222222-2222-4222-8222-222222222222";
 
-/** Corpo do formato `version` (Mode B) — o caminho que a tela usa. */
-const CORPO = {
+/** Body for the `version` format (Mode B) — the path used by the UI. */
+const BODY = {
   name: "Recepção",
   version: {
     system_prompt: "Você é a recepção da clínica. Atenda com educação.",
@@ -42,53 +42,53 @@ const CORPO = {
   },
 };
 
-type ErroDoBanco = { code: string; message: string; details?: string; hint?: string | null };
+type DatabaseError = { code: string; message: string; details?: string; hint?: string | null };
 
-function bancoFake(erroForcado?: ErroDoBanco) {
-  const porChave = new Map<string, string>();
-  const insercoes: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
+function fakeDatabase(forcedError?: DatabaseError) {
+  const byKey = new Map<string, string>();
+  const inserts: Array<{ tabela: string; payload: Record<string, unknown> }> = [];
   let seq = 0;
 
-  const from = (tabela: string) => ({
+  const from = (table: string) => ({
     insert: (payload: Record<string, unknown>) => {
-      insercoes.push({ tabela, payload });
-      let resposta: { data: unknown; error: ErroDoBanco | null };
-      if (tabela !== "ai_agents") {
-        resposta = { data: { id: `versao-${++seq}` }, error: erroForcado ?? null };
-      } else if (erroForcado) {
-        resposta = { data: null, error: erroForcado };
+      inserts.push({ tabela: table, payload });
+      let response: { data: unknown; error: DatabaseError | null };
+      if (table !== "ai_agents") {
+        response = { data: { id: `versao-${++seq}` }, error: forcedError ?? null };
+      } else if (forcedError) {
+        response = { data: null, error: forcedError };
       } else {
-        const chave = `${String(payload.organization_id)}|${String(payload.name)}`;
-        const existente = porChave.get(chave);
-        if (existente) {
-          resposta = {
+        const key = `${String(payload.organization_id)}|${String(payload.name)}`;
+        const existing = byKey.get(key);
+        if (existing) {
+          response = {
             data: null,
             error: {
               code: "23505",
               message: 'duplicate key value violates unique constraint "ai_agents_name_unique"',
-              details: `Key (organization_id, name)=(${chave}) already exists.`,
+              details: `Key (organization_id, name)=(${key}) already exists.`,
               hint: null,
             },
           };
         } else {
           const id = `agente-${++seq}`;
-          porChave.set(chave, id);
-          resposta = { data: { id, ...payload }, error: null };
+          byKey.set(key, id);
+          response = { data: { id, ...payload }, error: null };
         }
       }
-      return { select: () => ({ single: async () => resposta }) };
+      return { select: () => ({ single: async () => response }) };
     },
     update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
   });
 
-  return { from, insercoes, porChave };
+  return { from, insercoes: inserts, porChave: byKey };
 }
 
-function pedido(corpo: unknown = CORPO) {
+function request(body: unknown = BODY) {
   return new NextRequest("http://localhost/api/v1/ai/agents", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
@@ -106,71 +106,71 @@ beforeEach(() => {
   });
 });
 
-describe("POST /api/v1/ai/agents — nome repetido na organização", () => {
-  it("nome já usado na MESMA organização: 409 agent_name_taken, não 500", async () => {
-    const banco = bancoFake();
-    deps.admin.mockReturnValue(banco);
+describe("POST /api/v1/ai/agents — duplicate name in organization", () => {
+  it("name already used in the SAME organization: 409 agent_name_taken, not 500", async () => {
+    const database = fakeDatabase();
+    deps.admin.mockReturnValue(database);
 
-    const primeiro = await POST(pedido());
-    expect(primeiro.status, "o primeiro create tem de passar").toBe(201);
+    const first = await POST(request());
+    expect(first.status, "o primeiro create tem de passar").toBe(201);
 
-    const segundo = await POST(pedido());
-    expect(segundo.status, "nome repetido é conflito, não erro de sistema").toBe(409);
+    const second = await POST(request());
+    expect(second.status, "nome repetido é conflito, não erro de sistema").toBe(409);
 
-    const corpo = await segundo.json();
-    expect(corpo).toMatchObject({
+    const responseBody = await second.json();
+    expect(responseBody).toMatchObject({
       error: { code: "agent_name_taken", message: "An agent with this name already exists." },
     });
-    // O envelope é o de `lib/api/wrappers.ts`: nada de chave solta no topo.
-    expect(Object.keys(corpo)).toEqual(["error"]);
-    expect(Object.keys(corpo.error).sort()).toEqual(["code", "message"]);
-    // O 409 não pode ter criado a segunda linha.
-    expect(banco.insercoes.filter((i) => i.tabela === "ai_agents")).toHaveLength(2);
-    expect(banco.porChave.size).toBe(1);
-    // E não audita criação que não houve.
+    // The envelope is the one from `lib/api/wrappers.ts`: no loose top-level keys.
+    expect(Object.keys(responseBody)).toEqual(["error"]);
+    expect(Object.keys(responseBody.error).sort()).toEqual(["code", "message"]);
+    // The 409 must not have created a second row.
+    expect(database.insercoes.filter((insert) => insert.tabela === "ai_agents")).toHaveLength(2);
+    expect(database.porChave.size).toBe(1);
+    // And it must not audit a creation that did not happen.
     expect(deps.audit).toHaveBeenCalledTimes(1);
   });
 
-  it("nome igual em OUTRA organização: cria (o índice é por organização)", async () => {
-    const banco = bancoFake();
-    deps.admin.mockReturnValue(banco);
+  it("same name in ANOTHER organization: creates (the index is per organization)", async () => {
+    const database = fakeDatabase();
+    deps.admin.mockReturnValue(database);
 
-    const meu = await POST(pedido());
-    expect(meu.status).toBe(201);
+    const current = await POST(request());
+    expect(current.status).toBe(201);
 
     deps.authz.mockResolvedValue({
       ok: true,
-      organizationId: ORG_VIZINHA,
+      organizationId: NEIGHBOR_ORG,
       idioma: "pt-BR",
       actor: { type: "user", id: "usuario-2" },
       apiTokenId: null,
     });
-    const vizinho = await POST(pedido());
-    expect(vizinho.status, "409 aqui seria pior que o 500: a outra empresa pode ter o mesmo nome").toBe(
+    const neighbor = await POST(request());
+    expect(neighbor.status, "409 aqui seria pior que o 500: a outra empresa pode ter o mesmo nome").toBe(
       201,
     );
-    expect(banco.porChave.size).toBe(2);
+    expect(database.porChave.size).toBe(2);
   });
 
-  it("23505 de OUTRO índice não vira 'nome repetido': continua 500 internal_error", async () => {
+  it("23505 from ANOTHER index does not become 'duplicate name': still 500 internal_error", async () => {
     deps.admin.mockReturnValue(
-      bancoFake({
+      fakeDatabase({
         code: "23505",
         message: 'duplicate key value violates unique constraint "ai_agents_slug_unique"',
         details: "Key (organization_id, slug)=(org, recepcao) already exists.",
       }),
     );
 
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status, "outra unicidade não é este conflito").toBe(500);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("internal_error");
-    expect(corpo.error.message).not.toBe("An agent with this name already exists.");
+    const responseBody = await res.json();
+    expect(responseBody.error.code).toBe("internal_error");
+    expect(responseBody.error.message).not.toBe("An agent with this name already exists.");
   });
 
-  it("erro que não é duplicidade (23503, FK): continua 500 tratado", async () => {
+  it("non-duplicate error (23503, FK): still returns a handled 500", async () => {
     deps.admin.mockReturnValue(
-      bancoFake({
+      fakeDatabase({
         code: "23503",
         message:
           'insert or update on table "ai_agents" violates foreign key constraint "ai_agents_created_by_fkey"',
@@ -178,12 +178,12 @@ describe("POST /api/v1/ai/agents — nome repetido na organização", () => {
       }),
     );
 
-    const res = await POST(pedido());
+    const res = await POST(request());
     expect(res.status).toBe(500);
     expect((await res.json()).error.code).toBe("internal_error");
   });
 
-  it("a frase sai traduzida quando quem chama está em espanhol", async () => {
+  it("translates the message when the caller uses Spanish", async () => {
     deps.authz.mockResolvedValue({
       ok: true,
       organizationId: ORG,
@@ -191,27 +191,27 @@ describe("POST /api/v1/ai/agents — nome repetido na organização", () => {
       actor: { type: "user", id: "usuario-1" },
       apiTokenId: null,
     });
-    const banco = bancoFake();
-    deps.admin.mockReturnValue(banco);
+    const database = fakeDatabase();
+    deps.admin.mockReturnValue(database);
 
-    await POST(pedido());
-    const segundo = await POST(pedido());
-    expect(segundo.status).toBe(409);
-    expect((await segundo.json()).error).toEqual({
+    await POST(request());
+    const second = await POST(request());
+    expect(second.status).toBe(409);
+    expect((await second.json()).error).toEqual({
       code: "agent_name_taken",
       message: "Ya existe un agente con este nombre.",
     });
   });
 });
 
-describe("a premissa do índice", () => {
-  it("ai_agents_name_unique é (organization_id, name) — por organização, não global", () => {
+describe("the index premise", () => {
+  it("ai_agents_name_unique is (organization_id, name) — per organization, not global", () => {
     const baseline = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
-    const linha = baseline
+    const line = baseline
       .split("\n")
       .find((l) => l.includes('ADD CONSTRAINT "ai_agents_name_unique"'));
-    expect(linha, "o índice mudou de nome ou sumiu do baseline").toBeDefined();
-    expect(linha!.replace(/\s+/g, " ")).toContain(
+    expect(line, "o índice mudou de nome ou sumiu do baseline").toBeDefined();
+    expect(line!.replace(/\s+/g, " ")).toContain(
       'UNIQUE ("organization_id", "name")',
     );
   });

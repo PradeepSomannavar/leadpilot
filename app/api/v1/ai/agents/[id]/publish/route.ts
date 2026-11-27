@@ -15,8 +15,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 const VALID_TOOL_IDS_RUNTIME = new Set<string>(VALID_TOOL_IDS as readonly string[]);
 
-/** Catálogo compilado + ferramenta remota escolhida (item 6) — ver `toolIdAceito`. */
-const toolIdValido = (t: string) => toolIdAceito(t, VALID_TOOL_IDS_RUNTIME);
+/** Compiled catalog + selected remote tool (item 6) — see `toolIdAceito`. */
+const isToolIdValid = (toolId: string) => toolIdAceito(toolId, VALID_TOOL_IDS_RUNTIME);
 
 export const dynamic = "force-dynamic";
 
@@ -42,11 +42,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents_publish", requestId);
-  if (teto) return teto;
+  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents_publish", requestId);
+  if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let raw: unknown;
@@ -66,8 +66,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // Pre-flight: tool_ids do target version são válidos no catálogo MCP atual?
-  // (catálogo evolui — validar à hora do publish, fora da transação SQL.)
+  // Pre-flight: are the target version's tool_ids valid in the current MCP catalog?
+  // (The catalog evolves — validate at publish time, outside the SQL transaction.)
   const { data: targetV } = await admin
     .from("ai_agent_versions")
     .select("id, agent_id, organization_id, tool_ids, status")
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   const tools = (targetV.tool_ids ?? []) as string[];
-  const invalid = tools.filter((t) => !toolIdValido(t));
+  const invalid = tools.filter((toolId) => !isToolIdValid(toolId));
   if (invalid.length > 0) {
     return fail("tool_id_invalid", t("tool_ids contains ids that don't exist in the MCP catalog."), 422, {
       requestId,
@@ -92,8 +92,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     orgId: organizationId,
     agentId: id,
     versionId: parsed.data.version_id,
-    // #2156: com quem/publicação a chave por assunto jurídico muda vira
-    // `ai_agent.legal_handoff_changed` com ator e requestId preenchidos.
+    // #2156: who publishes determines whether the legal-entity key changes and becomes
+    // `ai_agent.legal_handoff_changed`, with actor and requestId populated.
     quemPublicou: { actorUserId: authUserId, actorApiTokenId: authz.apiTokenId ?? null, requestId },
   });
 
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .insert({
       organization_id: organizationId,
       event_type: "ai_agent.published",
-      // NOT NULL sem default — ver `tests/unit/evento-de-publicacao-tem-dono.test.ts`.
+      // NOT NULL with no default — see `tests/unit/evento-de-publicacao-tem-dono.test.ts`.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,

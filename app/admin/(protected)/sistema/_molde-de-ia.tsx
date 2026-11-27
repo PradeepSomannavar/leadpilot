@@ -18,15 +18,15 @@ import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
 import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
 
 /** Select value for "no template" — Radix does not accept an empty item value. */
-const NENHUMA = "nenhuma";
+const NONE_VALUE = "nenhuma";
 /** Marker used in numbered messages; outside JSX because it is not prose. */
 const N = "{n}";
 
 /** The AI configuration NEW COMPANIES start with (migration 9096). */
 export function FormularioDoMoldeDeIa({
-  inicial,
-  empresas,
-  resumoInicial,
+  inicial: initialTemplate,
+  empresas: companies,
+  resumoInicial: initialSummary,
 }: {
   inicial: string | null;
   /** `null` = the list could not be read; keep the selector disabled rather than mislead. */
@@ -34,22 +34,22 @@ export function FormularioDoMoldeDeIa({
   resumoInicial: ResumoDoMolde | null;
 }) {
   const t = useT();
-  const [molde, setMolde] = useState<string | null>(inicial);
-  const [resumo, setResumo] = useState<ResumoDoMolde | null>(resumoInicial);
-  const [erro, setErro] = useState<string | null>(null);
-  const [pendente, startTransition] = useTransition();
+  const [template, setTemplate] = useState<string | null>(initialTemplate);
+  const [summary, setSummary] = useState<ResumoDoMolde | null>(initialSummary);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  function trocar(valor: string) {
-    const proximo = valor === NENHUMA ? null : valor;
-    const anterior = { molde, resumo };
-    setErro(null);
-    setMolde(proximo);
+  function changeTemplate(value: string) {
+    const next = value === NONE_VALUE ? null : value;
+    const previous = { molde: template, resumo: summary };
+    setError(null);
+    setTemplate(next);
     startTransition(async () => {
-      const r = await updateMoldeDeIa({ molde_de_ia_org_id: proximo });
+      const r = await updateMoldeDeIa({ molde_de_ia_org_id: next });
       if (!r.ok) {
-        setMolde(anterior.molde);
-        setResumo(anterior.resumo);
-        setErro(
+        setTemplate(previous.molde);
+        setSummary(previous.resumo);
+        setError(
           t(
             ehRecusaDeEscrita(r.error)
               ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
@@ -60,7 +60,7 @@ export function FormularioDoMoldeDeIa({
         );
         return;
       }
-      setResumo(r.resumo);
+      setSummary(r.resumo);
     });
   }
 
@@ -86,7 +86,7 @@ export function FormularioDoMoldeDeIa({
               )}
             </p>
           </div>
-          <Select value={molde ?? NENHUMA} onValueChange={trocar} disabled={pendente || empresas === null}>
+          <Select value={template ?? NONE_VALUE} onValueChange={changeTemplate} disabled={pending || companies === null}>
             <SelectTrigger
               id="molde-de-ia-empresa"
               className="w-full sm:w-[280px]"
@@ -95,8 +95,8 @@ export function FormularioDoMoldeDeIa({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NENHUMA}>{t("None (each company starts with the product default)")}</SelectItem>
-              {(empresas ?? []).map((e) => (
+              <SelectItem value={NONE_VALUE}>{t("None (each company starts with the product default)")}</SelectItem>
+              {(companies ?? []).map((e) => (
                 <SelectItem key={e.id} value={e.id}>
                   {e.ativa ? e.nome : `${e.nome} (${t("isn't active")})`}
                 </SelectItem>
@@ -105,24 +105,24 @@ export function FormularioDoMoldeDeIa({
           </Select>
         </div>
 
-        {empresas === null && (
+        {companies === null && (
           <p className="text-sm text-destructive" role="alert">
             {t("We couldn't read the company list right now. Reload the page in a moment.")}
           </p>
         )}
 
         <div className="space-y-2 text-sm" data-testid="resumo-do-molde" aria-live="polite">
-          {molde === null ? (
+          {template === null ? (
             <p className="text-muted-foreground">
               {t("Each new company starts with the product's default model and no per-function choice.")}
             </p>
-          ) : pendente ? (
+          ) : pending ? (
             <p className="text-muted-foreground">{t("Saving…")}</p>
-          ) : resumo === null ? (
+          ) : summary === null ? (
             <p className="text-muted-foreground">
               {t("Choice saved, but we couldn't read what this company has configured right now.")}
             </p>
-          ) : resumo.funcoes === 0 && resumo.padrao === null ? (
+          ) : summary.funcoes === 0 && summary.padrao === null ? (
             <p className="text-warning-fg">
               {t(
                 "This company has nothing that can be copied: new companies will start with the product default.",
@@ -131,16 +131,16 @@ export function FormularioDoMoldeDeIa({
           ) : (
             <>
               <p>
-                {resumo.funcoes === 1
+                {summary.funcoes === 1
                   ? t("The next company will start with 1 AI function configured:")
                   : t("The next company will start with {n} AI functions configured:").replace(
                       N,
-                      String(resumo.funcoes),
+                      String(summary.funcoes),
                     )}
               </p>
-              {resumo.modelos.length > 0 && (
+              {summary.modelos.length > 0 && (
                 <ul className="space-y-1" data-testid="modelos-do-molde">
-                  {resumo.modelos.map((m) => (
+                  {summary.modelos.map((m) => (
                     <li key={`${m.provider}|${m.model_id}`} className="flex flex-wrap gap-x-2">
                       <span className="font-mono">{m.model_id}</span>
                       <span className="text-muted-foreground">
@@ -152,11 +152,11 @@ export function FormularioDoMoldeDeIa({
                 </ul>
               )}
               <p data-testid="padrao-do-molde">
-                {resumo.padrao ? (
+                {summary.padrao ? (
                   <>
-                    {t("Default model:")} <span className="font-mono">{resumo.padrao.default_model}</span>{" "}
+                    {t("Default model:")} <span className="font-mono">{summary.padrao.default_model}</span>{" "}
                     <span className="text-muted-foreground">
-                      · {rotuloDoProvedor(resumo.padrao.provider) ?? resumo.padrao.provider}
+                      · {rotuloDoProvedor(summary.padrao.provider) ?? summary.padrao.provider}
                     </span>
                   </>
                 ) : (
@@ -167,25 +167,25 @@ export function FormularioDoMoldeDeIa({
                   </span>
                 )}
               </p>
-              {resumo.deixadas > 0 && (
+              {summary.deixadas > 0 && (
                 <p className="text-muted-foreground" data-testid="deixadas-do-molde">
-                  {(resumo.deixadas === 1
+                  {(summary.deixadas === 1
                     ? t(
                         "1 function of this company is left out: it uses its own address or a provider that only works with the company's own key.",
                       )
                     : t(
                         "{n} functions of this company are left out: they use their own address or a provider that only works with the company's own key.",
                       )
-                  ).replace(N, String(resumo.deixadas))}
+                  ).replace(N, String(summary.deixadas))}
                 </p>
               )}
             </>
           )}
         </div>
 
-        {erro && (
+        {error && (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {error}
           </p>
         )}
       </CardContent>

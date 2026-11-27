@@ -1,4 +1,4 @@
-/** GET /api/v1/agenda/pessoas — quem tem agenda, para a Agenda listar as pessoas. */
+/** GET /api/v1/agenda/pessoas — people with calendars, for the Calendar screen's people list. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -27,32 +27,32 @@ export async function GET(_req: NextRequest): Promise<Response> {
     resource: "agenda",
   });
   if (!authz.ok) return authz.response;
-  const orgId = authz.org.orgId; // fonte confiável (cookie validado)
+  const orgId = authz.org.orgId; // trusted source (validated cookie)
 
   const client = isServiceRoleConfigured() ? createAdminClient() : await createClient();
   const { data: rows, error } = await client
     .from("user_organizations")
     .select("user_id, role")
     .eq("organization_id", orgId)
-    // Revogado não tem agenda para mostrar hoje: a barra de pessoas da agenda
-    // é de quem atende, e ex-membro ali só confunde. (Diferente de
-    // `/api/v1/team`, onde a linha revogada CONTINUA porque é de lá que se
-    // reativa alguém.)
+    // Revoked members have no calendar to show today: the Calendar people bar
+    // lists active staff, and former members there would be confusing. (Unlike
+    // `/api/v1/team`, where the revoked row REMAINS because that is where a
+    // member can be reactivated.)
     .is("revoked_at", null)
     .order("created_at", { ascending: true });
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const membros = (rows ?? []) as Array<{ user_id: string; role: string }>;
+  const memberships = (rows ?? []) as Array<{ user_id: string; role: string }>;
 
   const identidades = await rotulosDosResponsaveisDaAgenda(
-    membros.map((m) => m.user_id),
-    (texto) => traduzir(texto, authz.user.idioma),
+    memberships.map((m) => m.user_id),
+    (sourceText) => traduzir(sourceText, authz.user.idioma),
   );
-  const pessoas: PessoaDaAgenda[] = membros.map((m) => ({
+  const calendarPeople: PessoaDaAgenda[] = memberships.map((m) => ({
     ...m,
     full_name: identidades.get(m.user_id)!.full_name,
     display_label: identidades.get(m.user_id)!.display_label,
   }));
-  return ok(pessoas, { requestId });
+  return ok(calendarPeople, { requestId });
 }

@@ -11,15 +11,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 
-const EXEMPLO_CLARO = `.text-muted-foreground {\n  color: #52645a;\n}\n\n.rounded-md {\n  border-radius: 12px;\n}`;
-const EXEMPLO_ESCURO = `.nav-grupo-crm .rounded-md:hover {\n  background-color: #1f3a2b;\n}\n\n.card {\n  background-color: #10261a;\n}`;
+const LIGHT_EXAMPLE = `.text-muted-foreground {\n  color: #52645a;\n}\n\n.rounded-md {\n  border-radius: 12px;\n}`;
+const DARK_EXAMPLE = `.nav-grupo-crm .rounded-md:hover {\n  background-color: #1f3a2b;\n}\n\n.card {\n  background-color: #10261a;\n}`;
 
 /** Editor for BOTH custom CSS stylesheets (#4463). */
 export function CssPersonalizado({
-  gravado,
-  gravadoEscuro,
-  erroAtual,
-  erroAtualEscuro,
+  gravado: savedCss,
+  gravadoEscuro: savedDarkCss,
+  erroAtual: currentError,
+  erroAtualEscuro: currentDarkError,
 }: {
   gravado: string;
   gravadoEscuro: string;
@@ -28,25 +28,25 @@ export function CssPersonalizado({
 }) {
   const t = useT();
   const router = useRouter();
-  const [css, setCss] = useState(gravado);
-  const [cssEscuro, setCssEscuro] = useState(gravadoEscuro);
+  const [css, setCss] = useState(savedCss);
+  const [darkCss, setDarkCss] = useState(savedDarkCss);
   const [isPending, startTransition] = useTransition();
 
-  function salvar(event: React.FormEvent<HTMLFormElement>) {
+  function saveCss(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const resultado = await updateCustomBrandingCss({ claro: css, escuro: cssEscuro });
-      if (resultado.ok) {
+      const result = await updateCustomBrandingCss({ claro: css, escuro: darkCss });
+      if (result.ok) {
         toast.success(t("Custom CSS saved."));
         router.refresh();
         return;
       }
-      toast.error(t(resultado.error));
+      toast.error(t(result.error));
     });
   }
 
   return (
-    <form onSubmit={salvar} className="max-w-3xl">
+    <form onSubmit={saveCss} className="max-w-3xl">
       <Card className="space-y-4 p-6">
         <div className="space-y-1">
           <h2 className="text-base font-semibold">{t("Custom CSS")}</h2>
@@ -64,18 +64,18 @@ export function CssPersonalizado({
               "These rules apply in both themes. The dark theme ones win when it's active.",
             )}
           </p>
-          {erroAtual ? (
+          {currentError ? (
             <p
               role="alert"
               className="rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error-fg"
             >
-              {t("The saved CSS wasn't applied because it contains an invalid rule.")} {erroAtual}
+              {t("The saved CSS wasn't applied because it contains an invalid rule.")} {currentError}
             </p>
           ) : null}
           <Textarea
             id="custom_css"
             value={css}
-            onChange={(evento) => setCss(evento.target.value)}
+            onChange={(event) => setCss(event.target.value)}
             rows={12}
             maxLength={16_384}
             spellCheck={false}
@@ -96,19 +96,19 @@ export function CssPersonalizado({
           <p className="text-xs text-text-muted">
             {t("These rules apply only when the dark theme is active.")}
           </p>
-          {erroAtualEscuro ? (
+          {currentDarkError ? (
             <p
               role="alert"
               className="rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error-fg"
             >
               {t("The saved CSS wasn't applied because it contains an invalid rule.")}{" "}
-              {erroAtualEscuro}
+              {currentDarkError}
             </p>
           ) : null}
           <Textarea
             id="custom_css_escuro"
-            value={cssEscuro}
-            onChange={(evento) => setCssEscuro(evento.target.value)}
+            value={darkCss}
+            onChange={(event) => setDarkCss(event.target.value)}
             rows={8}
             maxLength={16_384}
             spellCheck={false}
@@ -125,10 +125,10 @@ export function CssPersonalizado({
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">{t("View example")}</summary>
           <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
-            {EXEMPLO_CLARO}
+            {LIGHT_EXAMPLE}
           </pre>
           <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
-            {EXEMPLO_ESCURO}
+            {DARK_EXAMPLE}
           </pre>
         </details>
 

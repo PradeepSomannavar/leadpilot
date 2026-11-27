@@ -105,7 +105,7 @@ describe("definirLimiteDoPesoDaMemoria", () => {
     2_000.5,
     Number.NaN,
     "3000",
-  ])("%s é recusado sem tocar no banco", async (value) => {
+  ])("%s is rejected without touching the database", async (value) => {
     expect(await definirLimiteDoPesoDaMemoria(value as never)).toEqual({ ok: false, erro: "invalido" });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
     expect(mocks.createAdminClient).not.toHaveBeenCalled();

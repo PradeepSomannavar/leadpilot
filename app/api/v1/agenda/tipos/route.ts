@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** TIPOS DE AGENDAMENTO — criar, alterar e desativar pela API. */
+/** APPOINTMENT TYPES — create, update, and deactivate through the API. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -16,8 +16,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** As dez do CHECK da tabela. Fora daqui o Postgres recusa — melhor recusar antes. */
-const CATEGORIAS = [
+/** The ten values allowed by the table CHECK. Postgres rejects anything else, so reject it earlier. */
+const CATEGORIES = [
   "consulta",
   "procedimento",
   "retorno",
@@ -32,10 +32,10 @@ const CATEGORIAS = [
 
 const LOCAIS = ["in_person", "phone", "whatsapp", "video_link", "google_meet"] as const;
 
-/** Os limites são os MESMOS do CHECK do banco, e isso é deliberado. */
-const camposDoTipo = {
+/** These limits MATCH the database CHECK by design. */
+const typeFields = {
   name: z.string().trim().min(2).max(80),
-  category: z.enum(CATEGORIAS),
+  category: z.enum(CATEGORIES),
   duration_minutes: z.number().int().min(5).max(1440),
   location_kind: z.enum(LOCAIS),
   description: z.string().trim().max(500).nullish(),
@@ -47,23 +47,23 @@ const camposDoTipo = {
   minimum_notice_minutes: z.number().int().min(0).max(43_200).optional(),
   booking_window_days: z.number().int().min(1).max(365).optional(),
   /**
-   * O LEMBRETE — os dois campos que o cron `agenda-reminder` lê e que ninguém
-   * conseguia escrever.
+    * THE REMINDER — the two fields read by the `agenda-reminder` cron that
+    * could not previously be written.
    */
   reminder_enabled: z.boolean().optional(),
-  /** O BLOCO DO NEGÓCIO na descrição do evento do Google (#4006, doc 272 = B). */
+  /** The DEAL BLOCK in the Google event description (#4006, doc 272 = B). */
   levar_dados_do_negocio: z.boolean().optional(),
   reminder_channel_session_id: z.string().uuid().nullish(),
   /**
-   * O modelo aprovado que sai quando a janela de 24 h do cliente fechou
-   * (`lib/agenda/lembrete-por-modelo.ts`). Nulo = como antes:
+    * The approved template sent when the customer's 24-hour window has closed
+    * (`lib/agenda/lembrete-por-modelo.ts`). Null = same as before:
    */
   reminder_meta_template_id: z.string().uuid().nullish(),
   /**
-   * ⚠️ ESTA FAIXA É MAIS ESTREITA QUE O CHECK DO BANCO, E ISSO CONTRARIA O
-   * PARÁGRAFO ACIMA DE PROPÓSITO.
+    * ⚠️ THIS RANGE IS NARROWER THAN THE DATABASE CHECK, DELIBERATELY
+    * CONTRADICTING THE PARAGRAPH ABOVE.
    */
-  /** O PREÇO PADRÃO do serviço, em centavos. */
+  /** The service's DEFAULT PRICE, in cents. */
   default_price_cents: z.number().int().min(0).max(100_000_000).nullish(),
   reminder_minutes_before: z
     .number()
@@ -71,7 +71,7 @@ const camposDoTipo = {
     .min(15, { message: "The reminder needs to go out at least 15 minutes before the appointment." })
     .max(10_080, { message: "The reminder can't go out more than 7 days (10080 minutes) in advance." })
     .optional(),
-  /** Os degraus ADICIONAIS — o "e de novo três horas antes" que faltava. */
+  /** The ADDITIONAL steps — including the missing "and again three hours before." */
   reminder_extra_offsets_minutes: z
     .array(
       z
@@ -83,24 +83,24 @@ const camposDoTipo = {
     .max(TETO_DE_LEMBRETES_EXTRAS, {
       message: `At most ${TETO_DE_LEMBRETES_EXTRAS} additional reminders per type.`,
     })
-    // Duplicata não é erro de quem preenche, é ruído: dois degraus iguais
-    // produziriam o mesmo aviso duas vezes se algum dia alguém lesse a lista
-    // sem deduplicar. Some aqui, uma vez, em vez de virar guarda em cada leitor.
+    // A duplicate is noise, not a user error: identical steps would send the
+    // same reminder twice if a reader ever skipped deduplication. Remove it
+    // here once instead of adding guards to every reader.
     .transform((v) => [...new Set(v)].sort((a, b) => b - a))
     .optional(),
 };
 
-const criarSchema = z.object(camposDoTipo);
-// Somente a criação pode nascer como serviço em rascunho. O PATCH legado não
-// ganha uma porta de ativação: a programação é validada pelo núcleo de serviços.
-const criarComRascunhoSchema = criarSchema.extend({ service_draft: z.boolean().optional() });
-// `.partial()` em vez de repetir os doze campos como opcionais: repetir criaria
-// duas listas para manter em sincronia, e a segunda envelhece calada.
-const alterarSchema = criarSchema.partial().extend({
+const createSchema = z.object(typeFields);
+// Only creation can start as a draft service. The legacy PATCH does not gain
+// an activation path: service scheduling is validated by the service core.
+const createDraftSchema = createSchema.extend({ service_draft: z.boolean().optional() });
+// Use `.partial()` instead of repeating the twelve fields as optional: that
+// would create two lists to keep in sync, and the second could silently drift.
+const updateSchema = createSchema.partial().extend({
   id: z.string().uuid(),
   /**
-   * O TEXTO que o cron manda. Vazio/nulo = a frase padrão. Distinto de
-   * `reminder_template_name` (nome do template no provedor oficial).
+    * The TEXT sent by the cron. Empty/null = the default message. Different
+    * from `reminder_template_name` (the template name at the official provider).
    */
   reminder_body: z
     .string()
@@ -108,8 +108,8 @@ const alterarSchema = criarSchema.partial().extend({
     .nullish()
     .transform((v) => (v == null ? v : v.trim() === "" ? null : v.trim())),
   /**
-   * Texto de cada extra. Chave = minutos antes. String em branco some do mapa
-   * (cai na frase de fábrica).
+    * Text for each additional reminder. Key = minutes before. Blank strings
+    * are removed from the map (falling back to the default message).
    */
   reminder_bodies: z
     .record(
@@ -120,39 +120,39 @@ const alterarSchema = criarSchema.partial().extend({
     .transform((v) => {
       if (!v) return v;
       const out: Record<string, string> = {};
-      for (const [k, corpo] of Object.entries(v)) {
-        const t = corpo.trim();
+      for (const [k, body] of Object.entries(v)) {
+        const t = body.trim();
         if (t) out[k] = t;
       }
       return out;
     }),
 });
-const desativarSchema = z.object({ id: z.string().uuid() });
+const deactivateSchema = z.object({ id: z.string().uuid() });
 
-/** O MODELO DO LEMBRETE FORA DA JANELA — conferido antes de gravar. */
-async function recusaDoModeloDoLembrete(
+/** THE OUT-OF-WINDOW REMINDER TEMPLATE — checked before writing. */
+async function reminderTemplateRejection(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
-  campos: { reminder_meta_template_id?: string | null; reminder_channel_session_id?: string | null },
-  t: (texto: string) => string,
+  fieldShape: { reminder_meta_template_id?: string | null; reminder_channel_session_id?: string | null },
+  t: (text: string) => string,
   requestId: string,
 ): Promise<Response | null> {
-  if (!campos.reminder_meta_template_id) return null;
-  const { data: modelo, error } = await admin
+  if (!fieldShape.reminder_meta_template_id) return null;
+  const { data: template, error } = await admin
     .from("meta_templates")
     .select("id, name, language, channel_session_id, parameter_format, components")
     .eq("organization_id", organizationId)
-    .eq("id", campos.reminder_meta_template_id)
+    .eq("id", fieldShape.reminder_meta_template_id)
     .maybeSingle();
   if (error)
     return fail("internal_error", t("We couldn't check the reminder template."), 500, {
       requestId,
     });
-  if (!modelo)
+  if (!template)
     return fail("validation_failed", t("Choose an approved template from this organization."), 422, {
       requestId,
     });
-  if (variaveisQueOLembretePreenche(modelo) === null)
+  if (variaveisQueOLembretePreenche(template) === null)
     return fail(
       "validation_failed",
       t(
@@ -162,8 +162,8 @@ async function recusaDoModeloDoLembrete(
       { requestId },
     );
   if (
-    campos.reminder_channel_session_id &&
-    modelo.channel_session_id !== campos.reminder_channel_session_id
+    fieldShape.reminder_channel_session_id &&
+    template.channel_session_id !== fieldShape.reminder_channel_session_id
   )
     return fail(
       "validation_failed",
@@ -174,10 +174,10 @@ async function recusaDoModeloDoLembrete(
   return null;
 }
 
-/** O slug sai do NOME, e é estável depois de criado. */
-function slugDe(nome: string): string {
+/** The slug is derived from the NAME and remains stable after creation. */
+function slugDe(typeName: string): string {
   return (
-    nome
+    typeName
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
@@ -197,14 +197,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
 
-  // A MESMA coleta que a ferramenta MCP usa. Esta query era inline aqui, e havia
-  // outras três iguais no repo — a tela e a IA respondendo por recortes …
+  // The SAME collector used by the MCP tool. This query used to be inline here,
+  // with three more duplicates in the repo — the screen and AI gave inconsistent subsets …
   const r = await listaTiposDeAtendimento(createAdminClient(), authz.organizationId, {
     incluirInativos: true,
   });
   if (!r.ok) return fail("internal_error", r.motivoParaOperador, 500, { requestId });
-  // O wire desta rota é snake_case e a tela já o consome assim; o coletor fala a
-  // língua do domínio.
+  // This route's wire format is snake_case and the screen already consumes it
+  // that way; the collector uses domain terminology.
   return ok(
     r.tipos.map((t) => ({
       id: t.id,
@@ -222,8 +222,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       buffer_after_minutes: t.bufferDepoisMin,
       minimum_notice_minutes: t.antecedenciaMinimaMin,
       booking_window_days: t.janelaDeAgendamentoDias,
-      // Sem estes dois, quem chama a rota não tem como SABER se o lembrete está
-      // ligado — só como pedir que ligue.
+      // Without these two fields, callers cannot KNOW whether the reminder is
+      // enabled — only request that it be enabled.
       reminder_enabled: t.lembreteLigado,
       levar_dados_do_negocio: t.levarDadosDoNegocio,
       reminder_channel_session_id: t.lembreteCanalId ?? null,
@@ -252,32 +252,32 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
 
-  const teto = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
-  if (teto) return teto;
+  const limit = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
+  if (limit) return limit;
 
-  const lido = criarComRascunhoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    // A mensagem do Zod passa pelo dicionário, e não direto ao corpo da resposta:
-    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "invalid body"), 422, {
+  const readResult = createDraftSchema.safeParse(await req.json().catch(() => ({})));
+  if (!readResult.success) {
+    // The Zod message goes through the dictionary, not directly into the response body:
+    return fail("validation_failed", t(readResult.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
     });
   }
 
   const admin = createAdminClient();
-  if (lido.data.reminder_channel_session_id) {
-    const { data: canal, error: erroCanal } = await admin
+  if (readResult.data.reminder_channel_session_id) {
+    const { data: channel, error: channelError } = await admin
       .from("channel_sessions")
       .select("id, provider, archived_at")
       .eq("organization_id", authz.organizationId)
-      .eq("id", lido.data.reminder_channel_session_id)
+      .eq("id", readResult.data.reminder_channel_session_id)
       .maybeSingle();
-    if (erroCanal)
+    if (channelError)
       return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
-    if (!canal || canal.archived_at || !transportaMensagem(canal.provider)) {
+    if (!channel || channel.archived_at || !transportaMensagem(channel.provider)) {
       return fail(
         "validation_failed",
         t("Choose a non-archived messaging channel from this organization."),
@@ -286,19 +286,19 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
   }
-  const recusaDoModelo = await recusaDoModeloDoLembrete(admin, authz.organizationId, lido.data, t, requestId);
-  if (recusaDoModelo) return recusaDoModelo;
-  const { service_draft, ...fields } = lido.data;
+  const templateRejection = await reminderTemplateRejection(admin, authz.organizationId, readResult.data, t, requestId);
+  if (templateRejection) return templateRejection;
+  const { service_draft, ...fields } = readResult.data;
   const { data, error } = await admin
     .from("calendar_event_types")
-    .insert({ ...fields, ...(service_draft ? { service_enabled: true, is_active: false, default_owner_user_id: null } : {}), organization_id: authz.organizationId, slug: slugDe(lido.data.name) })
+    .insert({ ...fields, ...(service_draft ? { service_enabled: true, is_active: false, default_owner_user_id: null } : {}), organization_id: authz.organizationId, slug: slugDe(readResult.data.name) })
     .select("id, slug")
     .single();
 
   if (error) {
-    // 23505 é o slug repetido — recusa esperada, não erro de sistema.
+    // 23505 means a duplicate slug — an expected rejection, not a system error.
     if (error.code === "23505") {
-      return fail("conflict", `There's already a type named "${lido.data.name}".`, 409, {
+      return fail("conflict", `There's already a type named "${readResult.data.name}".`, 409, {
         requestId,
       });
     }
@@ -313,9 +313,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "calendar_event_types",
     resourceId: data.id,
     metadata: {
-      nome: lido.data.name,
-      categoria: lido.data.category,
-      duracao: lido.data.duration_minutes,
+      nome: readResult.data.name,
+      categoria: readResult.data.category,
+      duracao: readResult.data.duration_minutes,
     },
   });
   return ok(data, { requestId, status: 201 });
@@ -333,40 +333,40 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
 
-  const teto = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
-  if (teto) return teto;
+  const limit = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
+  if (limit) return limit;
 
-  const lido = alterarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    // Idem ao POST: o dicionário na borda, para a recusa do lembrete chegar
-    // legível a quem opera em espanhol.
-    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "invalid body"), 422, {
+  const readResult = updateSchema.safeParse(await req.json().catch(() => ({})));
+  if (!readResult.success) {
+    // As with POST: translate at the boundary so reminder rejections are
+    // readable to Spanish-speaking operators.
+    return fail("validation_failed", t(readResult.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
     });
   }
-  const { id, ...bruto } = lido.data;
-  const campos = Object.fromEntries(Object.entries(bruto).filter(([, v]) => v !== undefined));
-  if (Object.keys(campos).length === 0) {
-    // Recusa em vez de UPDATE vazio: "alterei" sobre nada é a mesma família de
-    // mentira que o "Marcado ✓" sem linha no banco.
+  const { id, ...bruto } = readResult.data;
+  const fieldShape = Object.fromEntries(Object.entries(bruto).filter(([, v]) => v !== undefined));
+  if (Object.keys(fieldShape).length === 0) {
+    // Reject instead of issuing an empty UPDATE: claiming "updated" when
+    // nothing changed is the same kind of lie as "Marked ✓" without a database row.
     return fail("validation_failed", t("No field to change."), 422, { requestId });
   }
 
   const admin = createAdminClient();
-  if (lido.data.reminder_channel_session_id) {
-    const { data: canal, error: erroCanal } = await admin
+  if (readResult.data.reminder_channel_session_id) {
+    const { data: channel, error: channelError } = await admin
       .from("channel_sessions")
       .select("id, provider, archived_at")
       .eq("organization_id", authz.organizationId)
-      .eq("id", lido.data.reminder_channel_session_id)
+      .eq("id", readResult.data.reminder_channel_session_id)
       .maybeSingle();
-    if (erroCanal)
+    if (channelError)
       return fail("internal_error", t("We couldn't check the reminder channel."), 500, {
         requestId,
       });
-    if (!canal || canal.archived_at || !transportaMensagem(canal.provider)) {
+    if (!channel || channel.archived_at || !transportaMensagem(channel.provider)) {
       return fail(
         "validation_failed",
         t("Choose a non-archived messaging channel from this organization."),
@@ -375,11 +375,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       );
     }
   }
-  const recusaDoModelo = await recusaDoModeloDoLembrete(admin, authz.organizationId, lido.data, t, requestId);
-  if (recusaDoModelo) return recusaDoModelo;
+  const templateRejection = await reminderTemplateRejection(admin, authz.organizationId, readResult.data, t, requestId);
+  if (templateRejection) return templateRejection;
   const { data, error } = await admin
     .from("calendar_event_types")
-    .update(campos)
+    .update(fieldShape)
     .eq("id", id)
     .eq("organization_id", authz.organizationId)
     .select("id")
@@ -395,7 +395,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     organizationId: authz.organizationId,
     resourceType: "calendar_event_types",
     resourceId: id,
-    metadata: { campos: Object.keys(campos) },
+    metadata: { campos: Object.keys(fieldShape) },
   });
   return ok(data, { requestId });
 }
@@ -412,19 +412,19 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
 
-  const teto = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
-  if (teto) return teto;
+  const limit = await tetoDeEscritaDoToken(authz, "agenda_tipos", requestId ?? "");
+  if (limit) return limit;
 
-  const lido = desativarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("invalid body"), 422, { requestId });
+  const readResult = deactivateSchema.safeParse(await req.json().catch(() => ({})));
+  if (!readResult.success) return fail("validation_failed", t("invalid body"), 422, { requestId });
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("calendar_event_types")
     .update({ is_active: false })
-    .eq("id", lido.data.id)
+    .eq("id", readResult.data.id)
     .eq("organization_id", authz.organizationId)
     .select("id")
     .maybeSingle();
@@ -438,7 +438,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
     action: "agenda.tipo_desativado",
     organizationId: authz.organizationId,
     resourceType: "calendar_event_types",
-    resourceId: lido.data.id,
+    resourceId: readResult.data.id,
     metadata: {},
   });
   return ok(data, { requestId });

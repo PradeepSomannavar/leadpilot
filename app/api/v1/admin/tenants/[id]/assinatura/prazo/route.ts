@@ -43,9 +43,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!body.success) {
     return fail("validation_failed", "Enter the due date", 400, { requestId, details: body.error.flatten() });
   }
-  const agora = Date.now();
+  const nowMs = Date.now();
   const deadline = new Date(body.data.ate);
-  if (deadline.getTime() <= agora || deadline.getTime() > agora + MAX_EXTENSION_MS) {
+  if (deadline.getTime() <= nowMs || deadline.getTime() > nowMs + MAX_EXTENSION_MS) {
     return fail("validation_failed", "The deadline must be between now and 60 days.", 422, { requestId });
   }
 
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { data: subscriptionRow, error } = await admin
     .from("cobranca_assinaturas")
-    .update({ prazo_extra_ate: deadline.toISOString(), updated_at: new Date(agora).toISOString() })
+    .update({ prazo_extra_ate: deadline.toISOString(), updated_at: new Date(nowMs).toISOString() })
     .eq("organization_id", tenantId)
     .select("organization_id")
     .maybeSingle();

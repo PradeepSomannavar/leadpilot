@@ -25,34 +25,34 @@ interface TenantDetailPageProps {
 
 export default async function TenantDetailPage({ params }: TenantDetailPageProps) {
   const { id } = await params;
-  const [cobranca, iaDoMolde, ctx, agencia] = await Promise.all([
-    lerCobrancaDoTenant(id),
-    lerIaDoMolde(id),
+  const [billingInfo, templateAi, ctx, agencyData] = await Promise.all([
+    readTenantBilling(id),
+    readTemplateAi(id),
     requirePlatformAdmin(),
-    lerAgenciaDoTenant(id),
+    readTenantAgency(id),
   ]);
   return (
     <div className="space-y-6">
-      <TenantOverviewClient id={id} cobrancaLigada={cobranca !== null} />
-      {agencia && (
+      <TenantOverviewClient id={id} cobrancaLigada={billingInfo !== null} />
+      {agencyData && (
         <CardDeAgencia
           organizationId={id}
-          inicial={agencia.config ?? { habilitada: false, limite_clientes: 0 }}
-          utilizadas={agencia.utilizadas}
+          inicial={agencyData.config ?? { habilitada: false, limite_clientes: 0 }}
+          utilizadas={agencyData.utilizadas}
           podeEditar={ctx.platformAdmin.scope === "full"}
         />
       )}
-      {iaDoMolde && <CartaoDaIaDoMolde ia={iaDoMolde} />}
-      {cobranca && <CardDeCobranca orgId={id} {...cobranca} />}
+      {templateAi && <CartaoDaIaDoMolde ia={templateAi} />}
+      {billingInfo && <CardDeCobranca orgId={id} {...billingInfo} />}
     </div>
   );
 }
 
-/** `null` com o módulo `agencias` desligado (doc 321): o card nem é lido. */
-async function lerAgenciaDoTenant(orgId: string) {
+/** `null` when the `agencias` module is disabled (doc 321): the card is not read. */
+async function readTenantAgency(orgId: string) {
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "agencias"))) return null;
-  const [config, clientes] = await Promise.all([
+  const [config, customers] = await Promise.all([
     admin
       .from("agencia_configuracoes")
       .select("habilitada, limite_clientes, clientes_inclusos")
@@ -63,16 +63,16 @@ async function lerAgenciaDoTenant(orgId: string) {
       .select("organization_id", { count: "exact", head: true })
       .eq("agencia_id", orgId),
   ]);
-  if (config.error || clientes.error)
+  if (config.error || customers.error)
     throw new Error("Couldn't load the agency settings.");
-  return { config: config.data, utilizadas: clientes.count ?? 0 };
+  return { config: config.data, utilizadas: customers.count ?? 0 };
 }
 
 /**
- * A empresa nasceu com a IA do molde da instalação (migration 9096)? A fonte é
- * a linha `ai.molde_de_ia_aplicado` que o gatilho gravou na auditoria DELA. …
+ * Was the company created with the installation's template AI (migration 9096)?
+ * The source is the `ai.molde_de_ia_aplicado` row the trigger wrote to ITS audit log. …
  */
-async function lerIaDoMolde(orgId: string): Promise<IaDoMolde | null> {
+async function readTemplateAi(orgId: string): Promise<IaDoMolde | null> {
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -89,25 +89,25 @@ async function lerIaDoMolde(orgId: string): Promise<IaDoMolde | null> {
     funcoes_copiadas?: unknown;
     padrao?: { default_model?: unknown } | null;
   };
-  let nomeDoMolde: string | null = null;
+  let templateName: string | null = null;
   if (typeof meta.molde_org_id === "string") {
-    const { data: moldeOrg } = await admin
+    const { data: templateOrganization } = await admin
       .from("organizations")
       .select("display_name")
       .eq("id", meta.molde_org_id)
       .maybeSingle();
-    nomeDoMolde =
-      (moldeOrg as { display_name?: string | null } | null)?.display_name?.trim() || null;
+    templateName =
+      (templateOrganization as { display_name?: string | null } | null)?.display_name?.trim() || null;
   }
-  const usuario = await loadAuthUser();
+  const user = await loadAuthUser();
   return {
-    nomeDoMolde,
+    nomeDoMolde: templateName,
     funcoes: typeof meta.funcoes_copiadas === "number" ? meta.funcoes_copiadas : 0,
     padrao: typeof meta.padrao?.default_model === "string" ? meta.padrao.default_model : null,
-    // Formatado AQUI, com fuso fixo: no cliente, o HTML servido e a hidratação
-    // divergiriam. Mesmo motivo e mesma escolha de `/admin/sistema`.
+    // Formatted HERE with a fixed timezone: formatting on the client would make
+    // the served HTML and hydration differ. Same reason and choice as `/admin/sistema`.
     quando: new Date(data.created_at as string).toLocaleString(
-      tagDeIdioma(usuario?.idioma ?? normalizarIdioma(null)),
+      tagDeIdioma(user?.idioma ?? normalizarIdioma(null)),
       {
         timeZone: "America/Sao_Paulo",
         dateStyle: "short",
@@ -118,16 +118,16 @@ async function lerIaDoMolde(orgId: string): Promise<IaDoMolde | null> {
 }
 
 /**
- * O card Cobrança (spec da cobrança §9). `null` = a chave está desligada: a
- * página fica como sempre foi. Leitura que falha LANÇA:
+ * The Billing card (billing spec §9). `null` = the key is disabled: the page
+ * remains as it always was. A failed read THROWS:
  */
-async function lerCobrancaDoTenant(orgId: string) {
-  // Id que não é uuid daria 22P02 no PostgREST e esta página LANÇARIA (500);
-  // sem card, o TenantOverviewClient já mostra "não foi possível carregar".
+async function readTenantBilling(orgId: string) {
+  // A non-UUID ID would cause 22P02 in PostgREST and this page would THROW (500);
+  // without the card, TenantOverviewClient already shows "could not load".
   if (!z.string().uuid().safeParse(orgId).success) return null;
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return null;
-  const [planos, assinatura, org, daInstalacao] = await Promise.all([
+  const [plans, subscription, org, installationProvider] = await Promise.all([
     admin.from("cobranca_planos").select("id, nome, arquivado_em").order("nome"),
     admin
       .from("cobranca_assinaturas")
@@ -143,26 +143,27 @@ async function lerCobrancaDoTenant(orgId: string) {
       .maybeSingle(),
     provedorDaInstalacao(),
   ]);
-  if (planos.error || assinatura.error || org.error) {
+  if (plans.error || subscription.error || org.error) {
     throw new Error(
-      `tenant billing: read failed (${planos.error?.code ?? assinatura.error?.code ?? org.error?.code})`,
+      `tenant billing: read failed (${plans.error?.code ?? subscription.error?.code ?? org.error?.code})`,
     );
   }
-  const rotulo = (org.data?.settings as { plan?: unknown } | null)?.plan;
-  // O id do cliente no provedor decide só se o documento é pedido; não vai ao componente de cliente.
-  const { provedor_cliente_id: clienteNoProvedor, ...semIdDoProvedor } = assinatura.data ?? {
+  const label = (org.data?.settings as { plan?: unknown } | null)?.plan;
+  // The provider customer ID only determines whether the document is requested;
+  // it is not passed to the customer component.
+  const { provedor_cliente_id: providerCustomer, ...missingProviderId } = subscription.data ?? {
     provedor_cliente_id: null,
   };
   return {
-    planos: (planos.data ?? []) as PlanoDoCard[],
-    assinatura: (assinatura.data ? semIdDoProvedor : null) as AssinaturaDoCard | null,
+    planos: (plans.data ?? []) as PlanoDoCard[],
+    assinatura: (subscription.data ? missingProviderId : null) as AssinaturaDoCard | null,
     pedeDocumento: exigeDocumento(
-      (assinatura.data?.provedor ?? daInstalacao) as ProvedorDeCobranca | null,
-      clienteNoProvedor !== null,
+      (subscription.data?.provedor ?? installationProvider) as ProvedorDeCobranca | null,
+      providerCustomer !== null,
     ),
     documentoDoCadastro: sugestaoDoCadastro(org.data?.cnpj ?? null),
     suspensaPorCobranca:
       org.data?.status === "suspended" && org.data?.suspended_kind === "cobranca",
-    rotuloAntigo: typeof rotulo === "string" && rotulo !== "" ? rotulo : null,
+    rotuloAntigo: typeof label === "string" && label !== "" ? label : null,
   };
 }

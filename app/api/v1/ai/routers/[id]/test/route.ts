@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/routers/:id/test — classifica uma mensagem de TESTE contra o
+ * POST /api/v1/ai/routers/:id/test — classifies a TEST message against the
  * router (manager+).
  */
 import { randomUUID } from "node:crypto";
@@ -44,16 +44,16 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     requestId,
     resource: "ai_routers",
     role: "manager",
-    // A prévia persiste custo em llm_calls e pode registrar a execução do Jev.
+    // The preview persists cost in llm_calls and can record the Jev execution.
     scope: "config:write",
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers_test", requestId);
-  if (teto) return teto;
+  const cap = await tetoDeEscritaDoToken(authz, "ai_routers_test", requestId);
+  if (cap) return cap;
 
   let rawBody: unknown;
   try {
@@ -109,41 +109,41 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     contactId: null,
     jobId: null,
   });
-  const [modo, estadoDoJev] = await Promise.all([
+  const [mode, jevState] = await Promise.all([
     jev.modo ?? Promise.resolve("comparacao"), jev.estado,
   ]);
-  // A mesma regra do turno (decisão B, doc 89): sem a IA de sempre, o Jev não
-  // decide sozinho nem na prévia — vale a comparação, e a R2.
-  const independente = modo === "sob_demanda" && estadoDoJev === "decidindo" &&
+  // The same turn rule (decision B, doc 89): without the always-on AI, the Jev doesn't
+  // decide on its own even in the preview — the comparison applies, and R2.
+  const independent = mode === "sob_demanda" && jevState === "decidindo" &&
     await temIaDeSempre(pool, llmCfg, organizationId, loaded.classifierProvider);
-  const classificar = () => classifyIntent(
+  const classify = () => classifyIntent(
     pool, llmCfg,
     { tenantId: organizationId, leadId: null, jobId: null, router: loaded, signal: parsed.data.message },
     { log },
   );
-  // Na comparação, as duas consultas seguem em paralelo. Na decisão independente,
-  // a mesma régua do turno real determina se a reserva precisa ser chamada.
-  const comparacao = independente ? null : classificar();
-  const escolhaDoJev = await jev.escolha;
-  const jevConfiavel = vereditoConfiavelDoRoteador(loaded, escolhaDoJev?.veredito ?? null);
-  const iaConsultada = !independente || !jevConfiavel;
-  const verdict = comparacao !== null ? await comparacao : iaConsultada ? await classificar() : null;
-  if (escolhaDoJev !== null) {
+  // In the comparison, both queries run in parallel. In the independent decision,
+  // the same rule as the real turn determines whether the reserve must be called.
+  const comparison = independent ? null : classify();
+  const jevChoice = await jev.escolha;
+  const jevTrusted = vereditoConfiavelDoRoteador(loaded, jevChoice?.veredito ?? null);
+  const aiConsulted = !independent || !jevTrusted;
+  const verdict = comparison !== null ? await comparison : aiConsulted ? await classify() : null;
+  if (jevChoice !== null) {
     await registrarRoteadorDoJev(pool, {
       organizationId,
       contactId: null,
       jobId: null,
-      jev: escolhaDoJev,
+      jev: jevChoice,
       decidiu: false,
       observacao: null,
     });
   }
 
-  // Sem veredito, ou abaixo do mínimo, produção cai no fallback/genérico — e o
-  // painel de teste não pode fingir que casou (review whole-branch item 3).
-  const agenteDo = (v: IntentVerdict | null): string | null =>
+  // Without a verdict, or below the minimum, production falls back to fallback/generic — and the
+  // test panel can't pretend it matched (whole-branch review item 3).
+  const agentFor = (v: IntentVerdict | null): string | null =>
     destinoDoVeredito(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
-  const nomeDoAgente = async (agentId: string | null): Promise<string | null> => {
+  const lookupAgentName = async (agentId: string | null): Promise<string | null> => {
     if (!agentId) return null;
     const { data: agentRow } = await admin
       .from("ai_agents")
@@ -154,39 +154,39 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return agentRow?.name ?? null;
   };
 
-  // A saída ilegível segue "nenhuma" para o agente (a régua do turno), mas não
-  // é resposta da IA:
-  const iaRespondeu = verdict !== null && verdict.falhou !== true;
-  const agentId = agenteDo(verdict);
-  const agentName = await nomeDoAgente(agentId);
-  const agenteDoJev = escolhaDoJev === null ? null : agenteDo(escolhaDoJev.veredito);
+  // The unreadable output stays "none" for the agent (the turn rule), but it isn't
+  // an AI answer:
+  const aiAnswered = verdict !== null && verdict.falhou !== true;
+  const agentId = agentFor(verdict);
+  const agentName = await lookupAgentName(agentId);
+  const jevAgent = jevChoice === null ? null : agentFor(jevChoice.veredito);
 
   return ok(
     {
-      ia_consultada: iaConsultada,
-      modo_roteador: modo,
-      intent_name: iaRespondeu ? verdict.intentName : null,
-      // `?? null`, nunca `?? 0`: sem veredito não houve medição, e zero é uma
-      // AFIRMAÇÃO ("o classificador tem certeza de que não é nada").
-      confidence: iaRespondeu ? verdict.confidence : null,
+      ia_consultada: aiConsulted,
+      modo_roteador: mode,
+      intent_name: aiAnswered ? verdict.intentName : null,
+      // `?? null`, never `?? 0`: without a verdict there was no measurement, and zero is an
+      // ASSERTION ("the classifier is sure it's nothing").
+      confidence: aiAnswered ? verdict.confidence : null,
       min_confidence: loaded.minConfidence,
       agent_id: agentId,
       agent_name: agentName,
-      // `null` com a tarefa do roteador do Jev desligada (ou o Jev inteiro).
+      // `null` when the Jev router task is off (or the whole Jev).
       jev:
-        estadoDoJev === "desligada"
+        jevState === "desligada"
           ? null
           : {
-              estado: estadoDoJev,
-              respondeu: escolhaDoJev !== null,
-              intent_name: escolhaDoJev?.veredito.intentName ?? null,
-              // A probabilidade calibrada da escolha — sobre ela vale o `min_confidence`.
-              confidence: escolhaDoJev?.veredito.confidence ?? null,
-              agent_id: agenteDoJev,
-              agent_name: agenteDoJev === agentId ? agentName : await nomeDoAgente(agenteDoJev),
-              // Em produção vale a escolha dele: decidindo, respondendo, e com a
-              // IA de sempre respondendo também (R2).
-              decide: independente ? jevConfiavel : estadoDoJev === "decidindo" && escolhaDoJev !== null && iaRespondeu,
+              estado: jevState,
+              respondeu: jevChoice !== null,
+              intent_name: jevChoice?.veredito.intentName ?? null,
+              // The calibrated probability of the choice — `min_confidence` applies to it.
+              confidence: jevChoice?.veredito.confidence ?? null,
+              agent_id: jevAgent,
+              agent_name: jevAgent === agentId ? agentName : await lookupAgentName(jevAgent),
+              // In production its choice wins: deciding, answering, and with the
+              // always-on AI answering too (R2).
+              decide: independent ? jevTrusted : jevState === "decidindo" && jevChoice !== null && aiAnswered,
             },
     },
     { requestId },

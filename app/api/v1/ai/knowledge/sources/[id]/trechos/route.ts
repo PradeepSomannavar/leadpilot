@@ -8,8 +8,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de leitura: uma tela não folheia mil trechos, e o corpo não precisa carregá-los. */
-const TETO = 200;
+/** Read cap: a screen doesn't page through a thousand chunks, and the body doesn't need to carry them. */
+const CAP = 200;
 
 export async function GET(
   _req: Request,
@@ -20,53 +20,53 @@ export async function GET(
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
 
-  const { data: fonte, error: fonteErr } = await supabase
+  const { data: source, error: sourceError } = await supabase
     .from("ai_knowledge_sources")
     .select("id, name, active_kb_version_id, chunks_count")
     .eq("id", sourceId)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
-  if (fonteErr) {
-    console.error("[conhecimento-trechos] leitura da fonte falhou:", fonteErr.message);
+  if (sourceError) {
+    console.error("[conhecimento-trechos] leitura da fonte falhou:", sourceError.message);
     return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
-  if (!fonte) {
+  if (!source) {
     return fail("not_found", t("Material not found."), 404, { requestId });
   }
 
-  const versaoAtiva = (fonte as { active_kb_version_id: string | null }).active_kb_version_id;
-  if (!versaoAtiva) {
-    // Não é erro: é o estado de quem ainda não foi preparado. Devolver 404 aqui
-    // faria a tela dizer "não encontrado" para um material que existe.
-    return ok({ nome: (fonte as { name: string }).name, trechos: [], total: 0 }, { requestId });
+  const activeVersion = (source as { active_kb_version_id: string | null }).active_kb_version_id;
+  if (!activeVersion) {
+    // It's not an error: it's the state of one that hasn't been prepared yet. Returning 404 here
+    // would make the screen say "not found" for a material that exists.
+    return ok({ nome: (source as { name: string }).name, trechos: [], total: 0 }, { requestId });
   }
 
-  const { data: trechos, error: trechosErr } = await supabase
+  const { data: chunks, error: chunksError } = await supabase
     .from("ai_chunks")
     .select("id, position, content, token_count, metadata")
     .eq("organization_id", activeOrg.orgId)
     .eq("knowledge_source_id", sourceId)
-    .eq("kb_version_id", versaoAtiva)
+    .eq("kb_version_id", activeVersion)
     .order("position", { ascending: true })
-    .limit(TETO);
+    .limit(CAP);
 
-  if (trechosErr) {
-    console.error("[conhecimento-trechos] leitura dos trechos falhou:", trechosErr.message);
+  if (chunksError) {
+    console.error("[conhecimento-trechos] leitura dos trechos falhou:", chunksError.message);
     return fail("internal_error", "Error reading the excerpts.", 500, { requestId });
   }
 
   return ok(
     {
-      nome: (fonte as { name: string }).name,
-      trechos: trechos ?? [],
-      total: (fonte as { chunks_count: number }).chunks_count ?? (trechos ?? []).length,
-      truncado: (trechos ?? []).length >= TETO,
+      nome: (source as { name: string }).name,
+      trechos: chunks ?? [],
+      total: (source as { chunks_count: number }).chunks_count ?? (chunks ?? []).length,
+      truncado: (chunks ?? []).length >= CAP,
     },
     { requestId },
   );

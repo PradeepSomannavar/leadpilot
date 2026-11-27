@@ -12,8 +12,8 @@ import { audit } from "@/lib/audit";
 import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
 const input = z.object({
   channel_id: z.uuid(),
-  // Só quem CONVERSA: o Jev tem chave cadastrável, mas escolhido como cérebro
-  // do agente todo turno morreria.
+  // Only one that CONVERSES: Jev can have a registered key, but choosing it as the
+  // agent's brain would make every turn fail.
   provider: z.string().min(1).max(80).refine(ehProvedorSuportado),
   model: z.string().min(1).max(200),
   credential_id: z.uuid().nullable(),
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       { requestId },
     );
   const p = parsed.data;
-  // O canal já é conferido contra a organização em `publishFirstVersion`.
+  // The channel is already checked against the organization in `publishFirstVersion`.
   const escopo = await validarEscopoDaVersao(admin, auth.org.orgId, { credential_id: p.credential_id, provider: p.provider });
   if (!escopo.ok) return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
   const result = await publishFirstVersion(

@@ -18,7 +18,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: "leitura",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());

@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** `/api/v1/agenda/agendamentos` — a rota, FINA. */
+/** `/api/v1/agenda/agendamentos` — the route, THIN. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -27,10 +27,10 @@ import {
   marcarAgendamentoHandler,
 } from "./_handler";
 
-/** O que ESTA ROTA devolve — o contrato da lista mais a ORIGEM. */
-type AgendamentoDaResposta = AgendamentoListado & { origem?: "google_sync" };
+/** What THIS ROUTE returns — the list's contract plus the ORIGIN. */
+type AppointmentInResponse = AgendamentoListado & { origem?: "google_sync" };
 
-const listarSchema = z.object({
+const listSchema = z.object({
   collective_only: z.enum(["true", "false"]).transform((value) => value === "true").optional(),
   contact_id: z.string().uuid().optional(),
   lead_id: z.string().uuid().optional(),
@@ -45,14 +45,14 @@ const listarSchema = z.object({
   limite: z.coerce.number().int().min(1).max(500).optional(),
 });
 
-/** O e-mail do convidado — opcional, e a string VAZIA é significativa. */
-const emailDoConvidado = z.preprocess(
+/** The guest's e-mail — optional, and the EMPTY string is meaningful. */
+const guestEmailSchema = z.preprocess(
   (v) => (typeof v === "string" ? v.trim() : v),
   z.union([z.literal(""), z.string().email().max(320)]),
 );
 
-/** O TÍTULO — e o VAZIO é recusa, não "volte ao nome do tipo". */
-const tituloDoCompromisso = z.preprocess(
+/** THE TITLE — and EMPTY is a refusal, not "fall back to the type's name". */
+const appointmentTitleSchema = z.preprocess(
   (v) => (typeof v === "string" ? v.trim() : v),
   z
     .string()
@@ -60,13 +60,13 @@ const tituloDoCompromisso = z.preprocess(
     .max(200, { message: "The appointment title fits up to 200 characters." }),
 );
 
-/** OS CONVIDADOS DA EQUIPE (#4006) — ids de membros desta organização. */
-const convidadosDaEquipe = z
+/** THE TEAM GUESTS (#4006) — ids of members of this organization. */
+const teamGuestsSchema = z
   .array(z.string().uuid())
   .max(MAXIMO_DE_CONVIDADOS_DA_EQUIPE)
   .optional();
 
-const marcarSchema = z.object({
+const bookSchema = z.object({
   event_type_id: z.string().uuid(),
   starts_at: z.string().datetime({ offset: true }),
   owner_user_id: z.string().uuid().optional(),
@@ -76,42 +76,42 @@ const marcarSchema = z.object({
   notes: z.string().max(2000).optional(),
   description: z.string().max(2000).optional(),
   location_details: z.string().max(300).optional(),
-  guest_email: emailDoConvidado.optional(),
-  team_guest_user_ids: convidadosDaEquipe,
-  /** A duração DESTE atendimento, em minutos (issue #3709) — ausente, a do tipo. */
+  guest_email: guestEmailSchema.optional(),
+  team_guest_user_ids: teamGuestsSchema,
+  /** The duration of THIS appointment, in minutes (issue #3709) — absent, the type's. */
   duration_minutes: z.number().int().min(DURACAO_MINIMA_MIN).max(DURACAO_MAXIMA_MIN).optional(),
   participant_name: z.string().trim().min(1).max(120).optional(),
   participants: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional(),
   /**
-   * O LUGAR reservado e quantas pessoas vêm (issue #4029). Ausentes, o serviço
-   * sem lugar continua reservando como antes;
+   * The reserved PLACE and how many people are coming (issue #4029). Absent, a service
+   * without a place keeps booking as before;
    */
   space_id: z.string().uuid().optional(),
   party_size: z.number().int().min(1).max(100000).optional(),
   expected_service_revision: z.number().int().positive().optional(),
 });
 
-const alterarSchema = z
+const changeSchema = z
   .object({
     id: z.string().uuid(),
     revision: z.number().int().positive().optional(),
     outcome_message_id: z.string().uuid().optional(),
     confirmation_next_at: z.string().datetime({ offset: true }).optional(),
-    /** Remarcar: o novo início. O FIM conserva o comprimento do bloco que já existe (#3709). */
+    /** Rescheduling: the new start. The END keeps the length of the block that already exists (#3709). */
     starts_at: z.string().datetime({ offset: true }).optional(),
     /**
-     * `rescheduled` NÃO entra aqui: remarcar se pede mandando `starts_at`, e é
-     * movimento próprio — não uma situação que se escolhe.
+     * `rescheduled` does NOT come in here: rescheduling is requested by sending `starts_at`, and it's
+     * its own movement — not a status you choose.
      */
     status: z.enum(["confirmed", "completed", "no_show"]).optional(),
     notes: z.string().max(2000).optional(),
-    guest_email: emailDoConvidado.optional(),
-    team_guest_user_ids: convidadosDaEquipe,
-    /** O texto que a grade desenha no bloco (#3776). Entra no `.refine` abaixo: */
-    title: tituloDoCompromisso.optional(),
+    guest_email: guestEmailSchema.optional(),
+    team_guest_user_ids: teamGuestsSchema,
+    /** The text the grid draws on the block (#3776). It goes into the `.refine` below: */
+    title: appointmentTitleSchema.optional(),
     /**
-     * A duração que a pessoa escolheu (#4450) — a segunda porta do campo da
-     * #3709. Sem esta linha o PATCH DESCARTAVA o número em silêncio:
+     * The duration the person chose (#4450) — the second door to the
+     * #3709 field. Without this line the PATCH DISCARDED the number silently:
      */
     duration_minutes: z.number().int().min(DURACAO_MINIMA_MIN).max(DURACAO_MAXIMA_MIN).optional(),
   })
@@ -130,28 +130,28 @@ const alterarSchema = z
     },
   );
 
-const cancelarSchema = z.object({
+const cancelSchema = z.object({
   id: z.string().uuid(),
   revision: z.number().int().positive().optional(),
   /**
-   * ⚠️ OBRIGATÓRIO, e não é burocracia: é o que a equipe lê ao ver o horário
-   * vago.
+   * ⚠️ MANDATORY, and it isn't bureaucracy: it's what the team reads when the time
+   * is left open.
    */
   reason: z.string().min(3).max(500),
 });
 
-/** GET — o que a grade desenha. */
+/** GET — what the grid draws. */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // `viewer`: olhar a agenda é o menor privilégio desta feature.
+  // `viewer`: looking at the calendar is this feature's least privilege.
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
-  const parsed = listarSchema.safeParse({
+  const parsed = listSchema.safeParse({
     collective_only: url.searchParams.get("collective_only") ?? undefined,
     contact_id: url.searchParams.get("contact_id") ?? undefined,
     lead_id: url.searchParams.get("lead_id") ?? undefined,
@@ -170,7 +170,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const resultado = await listaAgendamentos(supabase, activeOrg.orgId, {
+  const result = await listaAgendamentos(supabase, activeOrg.orgId, {
     ...(parsed.data.collective_only !== undefined ? { somenteColetivas: parsed.data.collective_only } : {}),
     contactId: parsed.data.contact_id ?? null,
     leadId: parsed.data.lead_id ?? null,
@@ -182,9 +182,9 @@ export async function GET(req: NextRequest): Promise<Response> {
     limite: parsed.data.limite ?? 200,
   });
 
-  if (!resultado.ok) {
-    // ⚠️ QUATRO DAS CINCO RECUSAS SÃO ERRO DE QUEM CHAMA — e o `else` de antes
-    // chamava todas de falha do servidor.
+  if (!result.ok) {
+    // ⚠️ FOUR OF THE FIVE REFUSALS ARE THE CALLER'S ERROR — and the previous `else`
+    // called them all a server failure.
     const recusa = {
       sem_alvo: { status: 422, code: "agenda_listagem_sem_recorte" },
       alvo_nao_e_lead: { status: 422, code: "agenda_listagem_alvo_nao_e_lead" },
@@ -192,54 +192,54 @@ export async function GET(req: NextRequest): Promise<Response> {
       cursor_invalido: { status: 422, code: "agenda_listagem_cursor_invalido" },
       erro_interno: { status: 500, code: "internal_error" },
     } as const;
-    const { status, code } = recusa[resultado.codigo];
-    return fail(code, t(resultado.motivoParaOperador), status, { requestId });
+    const { status, code } = recusa[result.codigo];
+    return fail(code, t(result.motivoParaOperador), status, { requestId });
   }
 
-  // ─── A OCUPAÇÃO DO GOOGLE ENTRA AQUI, e não em `listaAgendamentos` ────────
-  if (parsed.data.collective_only) return ok(resultado.agendamentos, { requestId });
-  // O defeito, medido em produção em 2026-09-01: 114 eventos vindos do Google no
-  // banco, 1 deles na semana desenhada, e a tela mostrando a agenda vazia.
-  const externos: AgendamentoDaResposta[] = [];
+  // ─── GOOGLE'S OCCUPANCY COMES IN HERE, and not in `listaAgendamentos` ────────
+  if (parsed.data.collective_only) return ok(result.agendamentos, { requestId });
+  // The defect, measured in production on 2026-09-01: 114 events coming from Google in
+  // the database, 1 of them in the drawn week, and the screen showing an empty calendar.
+  const external: AppointmentInResponse[] = [];
   if (parsed.data.de && parsed.data.ate) {
-    // Leitura ÚNICA da ocupação da tela (`lib/agenda/ocupacao-externa`): a
-    // semente do servidor faz a MESMA pergunta e recebe a MESMA resposta.
-    const { donos, erro: erroDosDonos } = await donosDaAgenda(activeOrg.orgId);
-    if (erroDosDonos) {
+    // SINGLE read of the screen's occupancy (`lib/agenda/ocupacao-externa`): the
+    // server seed asks the SAME question and gets the SAME answer.
+    const { donos: owners, erro: ownersError } = await donosDaAgenda(activeOrg.orgId);
+    if (ownersError) {
       logger.warn("[agenda.agendamentos] donos da agenda não vieram", {
-        erro: erroDosDonos,
+        erro: ownersError,
         requestId,
       });
     }
 
-    const { blocos, erro } = await lerOcupacaoExterna(
+    const { blocos: blocks, erro: error } = await lerOcupacaoExterna(
       supabase,
       {
         organizationId: activeOrg.orgId,
         de: parsed.data.de,
         ate: parsed.data.ate,
       },
-      donos,
+      owners,
     );
 
-    if (erro) {
+    if (error) {
       logger.warn("[agenda.agendamentos] ocupação do Google não veio", {
-        erro,
+        erro: error,
         requestId,
       });
     }
-    for (const e of blocos) {
-      externos.push({
+    for (const e of blocks) {
+      external.push({
         id: e.id,
-        // Rótulo, NUNCA o título do evento: a tabela tem a coluna `title` e esta
-        // resposta não o lê.
+        // A label, NEVER the event's title: the table has the `title` column and this
+        // response doesn't read it.
         titulo: "Busy",
         donoId: e.donoId,
         iniciaEm: e.iniciaEm,
         terminaEm: e.terminaEm,
         situacao: "confirmed",
-        // Os três abaixo existem para satisfazer o contrato da lista, e são
-        // vazios porque ocupação do Google não tem nenhum deles:
+        // The three below exist to satisfy the list's contract, and are
+        // empty because Google occupancy has none of them:
         fuso: "",
         contatoId: null,
         contatoNome: null,
@@ -248,32 +248,32 @@ export async function GET(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok([...resultado.agendamentos, ...externos], { requestId });
+  return ok([...result.agendamentos, ...external], { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return despachar(req, marcarSchema, marcarAgendamentoHandler, 201, true);
+  return dispatch(req, bookSchema, marcarAgendamentoHandler, 201, true);
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return despachar(req, alterarSchema, alterarAgendamentoHandler, 200);
+  return dispatch(req, changeSchema, alterarAgendamentoHandler, 200);
 }
 
 export async function DELETE(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
-  return despachar(req, cancelarSchema, cancelarAgendamentoHandler, 200);
+  return dispatch(req, cancelSchema, cancelarAgendamentoHandler, 200);
 }
 
-/** O caminho comum dos três verbos: identidade, forma, handler, tradução. */
-async function despachar<T>(
+/** The three verbs' common path: identity, shape, handler, translation. */
+async function dispatch<T>(
   req: NextRequest,
   schema: z.ZodType<T>,
   handler: (
@@ -282,7 +282,7 @@ async function despachar<T>(
     input: T,
   ) => Promise<Record<string, unknown>>,
   status: 200 | 201,
-  aceitaIdempotencyKey = false,
+  acceptsIdempotencyKey = false,
 ): Promise<Response> {
   const requestId = randomUUID();
 
@@ -291,23 +291,23 @@ async function despachar<T>(
     resource: "agenda",
     role: "agent",
     scope: "mcp:write",
-    // O MESMO papel das tools MCP de escrita na agenda (`lib/mcp/tools/
+    // The SAME role as the calendar write MCP tools (`lib/mcp/tools/
     // agendamento.ts`, `requiresRole:
     tokenRole: "ai_operator",
   });
   if (!authz.ok) return authz.response;
-  // `idioma` só vem no ramo de sessão (`resolveAuthDual`); o ramo de token não
-  // tem preferência de idioma de pessoa nenhuma — degrada para o padrão.
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
+  // `idioma` only comes in the session branch (`resolveAuthDual`); the token branch has
+  // no person's language preference — it degrades to the default.
+  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
   const { supabase, organizationId, actor } = authz;
 
-  const idempotencyKey = aceitaIdempotencyKey ? chaveDaRequisicao(req) : null;
+  const idempotencyKey = acceptsIdempotencyKey ? chaveDaRequisicao(req) : null;
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_failed", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
-  const tetoEstourado = await tetoDeEscritaDoToken(authz, "agenda", requestId);
-  if (tetoEstourado) return tetoEstourado;
+  const capExceeded = await tetoDeEscritaDoToken(authz, "agenda", requestId);
+  if (capExceeded) return capExceeded;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -318,11 +318,11 @@ async function despachar<T>(
   }
 
   try {
-    const resultado = await handler(
+    const result = await handler(
       supabase,
       {
-        // A organização vem do COOKIE VALIDADO ou da LINHA DO TOKEN, nunca do
-        // corpo. Pela tool MCP nativa, ela vem do contexto do agente.
+        // The organization comes from the VALIDATED COOKIE or the TOKEN ROW, never from
+        // the body. Through the native MCP tool, it comes from the agent's context.
         organization_id: organizationId,
         actor,
         requestId,
@@ -330,7 +330,7 @@ async function despachar<T>(
       },
       parsed.data,
     );
-    return ok(resultado, { requestId, status });
+    return ok(result, { requestId, status });
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, t(err.message), err.status, {

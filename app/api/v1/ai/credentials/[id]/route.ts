@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/ai/credentials/:id (admin) — rotaciona a chave NO LUGAR
+ * PATCH  /api/v1/ai/credentials/:id (admin) — rotates the key IN PLACE
  * DELETE /api/v1/ai/credentials/:id (admin)
  */
 import { randomUUID } from "node:crypto";
@@ -31,8 +31,8 @@ export const dynamic = "force-dynamic";
 const SAFE_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
-// O mesmo formato do POST: provider NÃO entra — trocar de provedor não é girar a
-// chave, é outra credencial (a tela agrupa por provedor). Ao menos um campo.
+// The same format as POST: provider does NOT enter — switching providers isn't rotating the
+// key, it's another credential (the screen groups by provider). At least one field.
 const patchSchema = z
   .object({
     api_key: z.string().trim().min(8).max(2048).optional(),
@@ -42,51 +42,51 @@ const patchSchema = z
     message: "Enter the new key or the label.",
   });
 
-/** Quantos nomes cabem na frase antes de virar "e mais N". */
-const LIMITE_DE_NOMES = 5;
+/** How many names fit in the sentence before it becomes "and N more". */
+const NAME_LIMIT = 5;
 
-function nomeDaVersao(v: VersaoQueBloqueia): string {
+function versionName(v: VersaoQueBloqueia): string {
   if (!v.agentName) return `versão ${v.versionNumber ?? "no number"}`;
   return v.versionNumber != null ? `${v.agentName} v${v.versionNumber}` : v.agentName;
 }
 
 /**
- * A frase da recusa. Diz ONDE está o uso (agente + versão) e qual é a saída
- * QUE EXISTE — não a que seria boa que existisse.
+ * The refusal sentence. It says WHERE the use is (agent + version) and what the way out
+ * IS — not the one that would be nice to exist.
  */
-function descreverBloqueio(versoes: VersaoQueBloqueia[]): string {
-  const n = versoes.length;
-  const nomes = versoes.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);
-  const restantes = n - nomes.length;
-  const lista = restantes > 0 ? `${nomes.join(", ")} and ${restantes} more` : nomes.join(", ");
-  const sujeito = n === 1 ? "1 agent version" : `${n} agent versions`;
-  const abertura = `This key is in use by ${sujeito} (${lista}).`;
+function describeBlock(versions: VersaoQueBloqueia[]): string {
+  const n = versions.length;
+  const names = versions.slice(0, NAME_LIMIT).map(versionName);
+  const remaining = n - names.length;
+  const list = remaining > 0 ? `${names.join(", ")} and ${remaining} more` : names.join(", ");
+  const subject = n === 1 ? "1 agent version" : `${n} agent versions`;
+  const opening = `This key is in use by ${subject} (${list}).`;
 
-  const congeladas = versoesCongeladas(versoes);
+  const frozen = versoesCongeladas(versions);
 
-  if (congeladas.length === 0) {
-    const acao =
+  if (frozen.length === 0) {
+    const action =
       n === 1 ? "Point that version to another key" : "Point those versions to another key";
-    const dano =
+    const damage =
       n === 1
         ? "deleting the version would destroy the agent and its history"
         : "deleting the versions would destroy the agents and their history";
-    return `${abertura} ${acao} before deleting — ${dano}.`;
+    return `${opening} ${action} before deleting — ${damage}.`;
   }
 
-  const quais = congeladas.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);
-  const mais = congeladas.length - quais.length;
-  const onde = mais > 0 ? `${quais.join(", ")} and ${mais} more` : quais.join(", ");
-  const quantas =
-    congeladas.length === 1
+  const which = frozen.slice(0, NAME_LIMIT).map(versionName);
+  const more = frozen.length - which.length;
+  const where = more > 0 ? `${which.join(", ")} and ${more} more` : which.join(", ");
+  const howMany =
+    frozen.length === 1
       ? n === 1
         ? "It's already out of draft"
         : "1 of them is already out of draft"
-      : `${congeladas.length} of them are already out of draft`;
-  const recorte = congeladas.length < n ? ` (${onde})` : "";
+      : `${frozen.length} of them are already out of draft`;
+  const excerpt = frozen.length < n ? ` (${where})` : "";
 
   return (
-    `${abertura} ${quantas}${recorte}: a version out of draft is frozen — the database refuses even to change its key (immutability trigger), so there's no way to repoint or delete it without losing the history. This credential can't be deleted while that ${(congeladas.length < n ? "history exists. Repointing the draft version doesn't unlock the deletion. " : "history exists. ")}The way out is "Edit credential": the new key (or just the label) goes into the SAME credential, the versions' link stays valid and the next conversation already uses the new key. If the key leaked, revoke it in the provider's dashboard.`
+    `${opening} ${howMany}${excerpt}: a version out of draft is frozen — the database refuses even to change its key (immutability trigger), so there's no way to repoint or delete it without losing the history. This credential can't be deleted while that ${(frozen.length < n ? "history exists. Repointing the draft version doesn't unlock the deletion. " : "history exists. ")}The way out is "Edit credential": the new key (or just the label) goes into the SAME credential, the versions' link stays valid and the next conversation already uses the new key. If the key leaked, revoke it in the provider's dashboard.`
   );
 }
 
@@ -102,7 +102,7 @@ export async function PATCH(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   let rawBody: unknown;
@@ -123,8 +123,8 @@ export async function PATCH(
 
   const admin = createAdminClient();
 
-  // A org vem do cookie/role (`requireRole`), nunca do body — e o filtro no
-  // fetch confirma que o id pertence a ela antes de qualquer escrita.
+  // The org comes from the cookie/role (`requireRole`), never from the body — and the filter in the
+  // fetch confirms the id belongs to it before any write.
   const { data: cred, error: fetchErr } = await admin
     .from("ai_provider_credentials")
     .select("id, organization_id, provider, label, api_key_last4")
@@ -138,8 +138,8 @@ export async function PATCH(
     return fail("not_found", t("Credential not found."), 404, { requestId });
   }
 
-  // O RAMO DO LOGIN POR ASSINATURA (#1672, item 3): esta linha guarda o par
-  // de tokens da conta da empresa, e o lugar de trocá-lo é o painel de …
+  // THE SUBSCRIPTION LOGIN BRANCH (#1672, item 3): this row stores the
+  // company account's token pair, and the place to swap it is the …
   if (cred.provider === PROVEDOR_POR_ASSINATURA && input.api_key !== undefined) {
     return fail(
       "validation_failed",
@@ -151,7 +151,7 @@ export async function PATCH(
     );
   }
 
-  const resultado = await rotacionarCredencial({
+  const result = await rotacionarCredencial({
     admin,
     orgId: activeOrg.orgId,
     userId: authUser.id,
@@ -162,8 +162,8 @@ export async function PATCH(
     requestId,
   });
 
-  if (!resultado.ok) {
-    if (resultado.motivo === "label_em_uso") {
+  if (!result.ok) {
+    if (result.motivo === "label_em_uso") {
       return fail(
         "label_already_used",
         t("A key from this provider with this name already exists. Give it a different name."),
@@ -171,13 +171,13 @@ export async function PATCH(
         { requestId },
       );
     }
-    if (resultado.motivo === "nao_encontrada") {
+    if (result.motivo === "nao_encontrada") {
       return fail("not_found", t("Credential not found."), 404, { requestId });
     }
     return fail("internal_error", "Error updating credential.", 500, { requestId });
   }
 
-  // Como no POST: a resposta sai da view segura, que nunca expõe campo cifrado.
+  // As in POST: the response comes from the safe view, which never exposes an encrypted field.
   const { data: updated } = await admin
     .from("ai_provider_credentials_safe")
     .select(SAFE_COLUMNS)
@@ -199,7 +199,7 @@ export async function DELETE(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
@@ -217,8 +217,8 @@ export async function DELETE(
     return fail("not_found", t("Credential not found."), 404, { requestId });
   }
 
-  // O que a FK `ON DELETE RESTRICT` enxerga: QUALQUER versão que aponte para a
-  // credencial — rascunho, superseded, de agente arquivado.
+  // What the `ON DELETE RESTRICT` FK sees: ANY version that points to the
+  // credential — draft, superseded, from an archived agent.
   const { data: linked, error: linkErr } = await admin
     .from("ai_agent_versions")
     .select(
@@ -231,16 +231,16 @@ export async function DELETE(
     return fail("internal_error", "Error verifying credential usage.", 500, { requestId });
   }
 
-  const bloqueiam = versoesQueBloqueiam((linked ?? []) as unknown as VersaoVinculada[])[id] ?? [];
+  const blocking = versoesQueBloqueiam((linked ?? []) as unknown as VersaoVinculada[])[id] ?? [];
 
-  if (bloqueiam.length > 0) {
-    return fail("credential_in_use", t(descreverBloqueio(bloqueiam)), 409, {
+  if (blocking.length > 0) {
+    return fail("credential_in_use", t(describeBlock(blocking)), 409, {
       requestId,
       details: {
-        count: bloqueiam.length,
-        // Quantas NÃO aceitam mais repontar (publicada/superseded):
-        immutable_count: versoesCongeladas(bloqueiam).length,
-        versions: bloqueiam.map((v) => ({
+        count: blocking.length,
+        // How many no longer accept repointing (published/superseded):
+        immutable_count: versoesCongeladas(blocking).length,
+        versions: blocking.map((v) => ({
           version_id: v.versionId,
           version_number: v.versionNumber,
           status: v.status,
@@ -250,16 +250,16 @@ export async function DELETE(
     });
   }
 
-  const { error: delErr } = await admin
+  const { error: deleteError } = await admin
     .from("ai_provider_credentials")
     .delete()
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId);
 
-  if (delErr) {
-    if (delErr.code === "23503") {
-      // Corrida: uma versão passou a usar a chave entre a checagem e o delete.
-      // Não manda mais "remover versões" — repete o caminho certo.
+  if (deleteError) {
+    if (deleteError.code === "23503") {
+      // Race: a version started using the key between the check and the delete.
+      // It no longer says "remove versions" — it repeats the right path.
       return fail(
         "credential_in_use",
         t(
@@ -282,9 +282,9 @@ export async function DELETE(
     metadata: { provider: cred.provider, label: cred.label, last4: cred.api_key_last4 },
   });
 
-  const jevDesligado =
+  const jevTurnedOff =
     ORIGENS_DO_JEV.some((o) => provedorDaCredencial(o) === cred.provider)
-      ? await desligarOJevSeFicouSemChave({
+      ? await turnOffJevIfLeftWithoutKey({
           admin,
           provedorExcluido: cred.provider,
           orgId: activeOrg.orgId,
@@ -293,14 +293,14 @@ export async function DELETE(
         })
       : false;
 
-  return ok({ id, deleted: true, jev_desligado: jevDesligado }, { requestId });
+  return ok({ id, deleted: true, jev_desligado: jevTurnedOff }, { requestId });
 }
 
 /**
- * A chave do Jev não trava a exclusão (nenhuma versão de agente aponta para
- * ela), mas sem chave apta o Jev não mede nada.
+ * Jev's key doesn't block deletion (no agent version points to
+ * it), but without a capable key Jev measures nothing.
  */
-async function desligarOJevSeFicouSemChave(p: {
+async function turnOffJevIfLeftWithoutKey(p: {
   admin: ReturnType<typeof createAdminClient>;
   provedorExcluido: string;
   orgId: string;
@@ -325,22 +325,22 @@ async function desligarOJevSeFicouSemChave(p: {
   }
   const config = lerConfigDoJev(orgRes.data?.settings);
   if (!config.ligado) return false;
-  // A chave excluída só pesa se é do provedor que a ORIGEM do Jev consome: a
-  // TypeSafe velha de quem responde pela OpenRouter não desliga nada.
+  // The deleted key only weighs if it's from the provider the Jev ORIGIN consumes: the
+  // old TypeSafe of whoever answers for OpenRouter turns nothing off.
   if (provedorDaCredencial(config.origem) !== p.provedorExcluido) return false;
   if (credencialEmUsoPeloJev(credsRes.data ?? [], config.origem) !== null) return false;
 
-  const gravado = await gravarConfigDoJev({
+  const stored = await gravarConfigDoJev({
     admin: p.admin,
     orgId: p.orgId,
     actorUserId: p.actorUserId,
     mudanca: { ligado: false },
   });
-  if (!gravado.ok) {
+  if (!stored.ok) {
     logger.warn("jev: a última chave foi excluída e o interruptor não foi desligado", {
       requestId: p.requestId,
       organizationId: p.orgId,
-      motivo: gravado.motivo,
+      motivo: stored.motivo,
     });
     return false;
   }
@@ -352,7 +352,7 @@ async function desligarOJevSeFicouSemChave(p: {
     resourceType: "organization",
     resourceId: p.orgId,
     requestId: p.requestId,
-    metadata: { modo: gravado.config.modo, motivo: "chave_excluida" },
+    metadata: { modo: stored.config.modo, motivo: "chave_excluida" },
   });
   return true;
 }

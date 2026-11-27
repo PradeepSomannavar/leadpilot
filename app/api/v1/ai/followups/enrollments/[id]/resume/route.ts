@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/resume (manager+) — devolve ao
- * relógio o follow-up que uma pessoa pausou.
+ * POST /api/v1/ai/followups/enrollments/:id/resume (manager+) — returns the
+ * follow-up a person paused to the clock.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -33,13 +33,13 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const resultado = await retomaEnrollment(
+  const result = await retomaEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
   );
-  if (!resultado.ok) return respostaDaFalha(resultado, requestId, t);
+  if (!result.ok) return respostaDaFalha(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.resumed",
@@ -48,8 +48,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     resourceType: "followup_enrollment",
     resourceId: id,
     requestId,
-    metadata: { status: resultado.status_novo, next_eval_at: resultado.next_eval_at },
+    metadata: { status: result.status_novo, next_eval_at: result.next_eval_at },
   });
 
-  return ok({ id, status: resultado.status_novo, next_eval_at: resultado.next_eval_at }, { requestId });
+  return ok({ id, status: result.status_novo, next_eval_at: result.next_eval_at }, { requestId });
 }

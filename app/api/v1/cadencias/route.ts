@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/cadencias — a lista, para montar E para escolher onde inscrever
- * um lead. Por isso o papel mínimo é `agent`, não `manager`:
+ * GET /api/v1/cadencias — lists sequences to display and to choose where to enroll
+ * a lead. The minimum role is therefore `agent`, not `manager`:
  */
 import { randomUUID } from "node:crypto";
 import { codificarPagina, lerPagina } from "@/lib/cadencias/paginacao";
@@ -20,7 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS_DA_LISTA =
+const LIST_COLUMNS =
   "id, name, status, configuracao, versao, created_at, updated_at, created_by, updated_by";
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
   if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = listarCadenciasSchema.safeParse(params);
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   let query = supabase
     .from("email_cadences")
-    .select(COLUNAS_DA_LISTA)
+    .select(LIST_COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .order("updated_at", { ascending: false })
     .order("id", { ascending: false })
@@ -56,26 +56,26 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data, error } = await query;
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const linhas = data ?? [];
-  const temMais = linhas.length > q.limit;
-  const pagina = temMais ? linhas.slice(0, q.limit) : linhas;
-  const ultima = pagina[pagina.length - 1] as { updated_at: string; id: string } | undefined;
+  const rows = data ?? [];
+  const hasMore = rows.length > q.limit;
+  const page = hasMore ? rows.slice(0, q.limit) : rows;
+  const lastRow = page[page.length - 1] as { updated_at: string; id: string } | undefined;
 
-  return ok(pagina, {
+  return ok(page, {
     requestId,
-    meta: { cursor: temMais && ultima ? codificarPagina(ultima.updated_at, ultima.id) : null, has_more: temMais },
+    meta: { cursor: hasMore && lastRow ? codificarPagina(lastRow.updated_at, lastRow.id) : null, has_more: hasMore },
   });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
   if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
   const parsed = criarCadenciaSchema.safeParse(await req.json().catch(() => null));
@@ -85,35 +85,35 @@ export async function POST(req: NextRequest): Promise<Response> {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const entrada = parsed.data;
+  const input = parsed.data;
 
-  // Client ADMIN na escrita: `authenticated` só tem SELECT na 0428 (mesmo
-  // corte de `campaigns`, 0375) — o servidor escreve, com `org.orgId` do …
+  // ADMIN client for writes: `authenticated` only has SELECT in 0428 (same
+  // split as `campaigns`, 0375) — the server writes using `org.orgId` from …
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("email_cadences")
     .insert({
       organization_id: org.orgId,
-      name: entrada.name,
+      name: input.name,
       status: "rascunho",
-      configuracao: { ...configuracaoPadrao(), tagDoSegmento: entrada.tagDoSegmento ?? "" },
+      configuracao: { ...configuracaoPadrao(), tagDoSegmento: input.tagDoSegmento ?? "" },
       passos: [],
       created_by: user.id,
       updated_by: user.id,
     })
-    .select(COLUNAS_DA_LISTA)
+    .select(LIST_COLUMNS)
     .single();
   if (error || !data) {
     return fail("internal_error", error?.message ?? t("We couldn't create the sequence."), 500, { requestId });
   }
 
-  const criada = data as unknown as { id: string };
+  const created = data as unknown as { id: string };
   void audit({
     action: "cadencia.created",
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "email_cadence",
-    resourceId: criada.id,
+    resourceId: created.id,
     requestId,
   });
 

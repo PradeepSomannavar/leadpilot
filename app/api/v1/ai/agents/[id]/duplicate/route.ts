@@ -27,13 +27,13 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
 
-  // Implementação compartilhada com o botão "Duplicar" da lista
-  // (`duplicateAgentAction`), que fazia cópia rasa e devolvia agente em branco.
+  // Shared implementation with the list's "Duplicate" button
+  // (`duplicateAgentAction`), which used to make a shallow copy and return a blank agent.
   const result = await duplicateAgentWithVersion(admin, {
     orgId: activeOrg.orgId,
     agentId: id,
@@ -66,8 +66,8 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "ai_agent",
     resourceId: (result.agent as { id: string }).id,
     requestId,
-    // `source_version_id` responde "cópia de QUAL versão?" — a nova (`result.version`)
-    // não responde isso.
+    // `source_version_id` answers "copy of WHICH version?" — the new one (`result.version`)
+    // does not answer that.
     metadata: {
       source_agent_id: id,
       source_version_id: result.sourceVersionId,

@@ -1,4 +1,4 @@
-/** Instalar é decisão do servidor; usar é decisão explícita de cada empresa. */
+/** Installation is a server decision; usage is an explicit decision by each organization. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -11,8 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 const schema = z.object({ enabled: z.boolean() }).strict();
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;

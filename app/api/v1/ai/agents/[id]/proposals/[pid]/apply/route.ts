@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F3) — POST: aplica uma proposta do flywheel como
- * versão NOVA do agente via publish-por-ponteiro (o clique É o gate humano). …
+ * Visible Operations epic (F3) — POST: applies a flywheel proposal as a
+ * NEW agent version via pointer-based publish (the click IS the human gate). …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -37,7 +37,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
-  // Publicar versão é ato de admin — mesmo rank da rota de publish existente.
+  // Publishing a version is an admin action — the same rank as the existing publish route.
   const authz = await requireRole("admin", { requestId, resource: "flywheel_proposals" });
   if (!authz.ok) return authz.response;
   const { user: authUser, org } = authz;

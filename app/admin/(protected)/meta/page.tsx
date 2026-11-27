@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
  * key that verifies each webhook delivery and the handshake verification token.
  */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
 
   // Server-side only (RLS enabled, no policies, grants revoked for
   // anon/authenticated): the admin client is the only path.
@@ -27,7 +27,7 @@ export default async function Page() {
     .eq("id", 1)
     .maybeSingle();
 
-  const linha = data as
+  const row = data as
     | {
         app_secret_encrypted: string | null;
         verify_token_encrypted: string | null;
@@ -38,15 +38,15 @@ export default async function Page() {
 
   // `.env` is the rollback baseline (`lib/channels/meta/app.ts`). Reporting
   // whether it exists makes precedence visible:
-  const doAmbiente = appDaMetaDoAmbiente();
+  const fromEnv = appDaMetaDoAmbiente();
 
   return (
     <FormularioDaMeta
-      temSegredoSalvo={Boolean(linha?.app_secret_encrypted)}
-      temTokenSalvo={Boolean(linha?.verify_token_encrypted)}
-      tokenGeradoEm={formatar(linha?.verify_token_created_at ?? null, usuario.idioma)}
-      atualizadoEm={formatar(linha?.updated_at ?? null, usuario.idioma)}
-      temNoAmbiente={Boolean(doAmbiente.appSecret && doAmbiente.verifyToken)}
+      temSegredoSalvo={Boolean(row?.app_secret_encrypted)}
+      temTokenSalvo={Boolean(row?.verify_token_encrypted)}
+      tokenGeradoEm={formatInstant(row?.verify_token_created_at ?? null, user.idioma)}
+      atualizadoEm={formatInstant(row?.updated_at ?? null, user.idioma)}
+      temNoAmbiente={Boolean(fromEnv.appSecret && fromEnv.verifyToken)}
       // A failed read must not become "never configured": that message would
       // lead the owner to generate a token over the one already pasted into Meta.
       leituraFalhou={Boolean(error)}
@@ -54,7 +54,7 @@ export default async function Page() {
   );
 }
 
-function formatar(iso: string | null, idioma: Idioma): string | null {
+function formatInstant(iso: string | null, idioma: Idioma): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString(tagDeIdioma(idioma), {
     // Fixed timezone for the same reason as `/admin/google`: this row belongs to the

@@ -6,14 +6,14 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const KS_ID = "66666666-6666-4666-8666-666666666666";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   fonteExiste: true,
   auditorias: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("@/lib/audit", () => ({
   audit: vi.fn(async (entrada: Record<string, unknown>) => {
-    estado.auditorias.push(entrada);
+    state.auditorias.push(entrada);
   }),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
@@ -31,13 +31,13 @@ vi.mock("@/lib/ai/rag/ingest/documento", async (original) => ({
   extrairTextoDoArquivo: vi.fn(async () => "texto"),
 }));
 
-/** Cliente de mentira encadeável: qualquer cadeia termina em `{ id }`, sem erro. */
-function cadeia(dados: unknown): unknown {
-  const resultado = { data: dados, error: null };
+/** Fake chainable client: any chain ends in `{ id }`, with no error. */
+function chain(data: unknown): unknown {
+  const result = { data: data, error: null };
   const proxy: unknown = new Proxy(() => undefined, {
-    get: (_alvo, nome) => {
-      if (nome === "then") return (ok: (v: unknown) => unknown) => Promise.resolve(resultado).then(ok);
-      if (nome === "single" || nome === "maybeSingle") return async () => resultado;
+    get: (_target, name) => {
+      if (name === "then") return (ok: (v: unknown) => unknown) => Promise.resolve(result).then(ok);
+      if (name === "single" || name === "maybeSingle") return async () => result;
       return () => proxy;
     },
   });
@@ -47,71 +47,71 @@ function cadeia(dados: unknown): unknown {
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
     from: () =>
-      cadeia(estado.fonteExiste ? { id: KS_ID, source_type: "faq", agent_id: null } : null),
+      chain(state.fonteExiste ? { id: KS_ID, source_type: "faq", agent_id: null } : null),
   })),
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: () => cadeia({ id: KS_ID }),
+    from: () => chain({ id: KS_ID }),
     rpc: async () => ({ error: null }),
     storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }) }) },
   }),
 }));
 
-import { POST as criar } from "./route";
-import { PATCH as editar, DELETE as arquivar } from "./[id]/route";
-import { POST as reindexar } from "./[id]/reindex/route";
-import { POST as enviarArquivo } from "./upload/route";
+import { POST as create } from "./route";
+import { PATCH as edit, DELETE as archive } from "./[id]/route";
+import { POST as reindex } from "./[id]/reindex/route";
+import { POST as sendFile } from "./upload/route";
 
 const ctxId = { params: Promise.resolve({ id: KS_ID }) };
 
-function json(metodo: string, corpo?: unknown) {
+function json(method: string, body?: unknown) {
   return new NextRequest(`http://localhost/api/v1/ai/knowledge/sources/${KS_ID}`, {
-    method: metodo,
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    method: method,
+    body: body === undefined ? undefined : JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-const TEXTO_SECRETO = "Aceitamos troca em 7 dias com a etiqueta";
+const SECRET_TEXT = "Aceitamos troca em 7 dias com a etiqueta";
 
-function esperaUmRegistro(acao: string) {
-  expect(estado.auditorias).toHaveLength(1);
-  expect(estado.auditorias[0]).toMatchObject({
-    action: acao,
+function expectOneRecord(action: string) {
+  expect(state.auditorias).toHaveLength(1);
+  expect(state.auditorias[0]).toMatchObject({
+    action: action,
     organizationId: ORG_ID,
     actorUserId: USER_ID,
     resourceType: "ai_knowledge_source",
     resourceId: KS_ID,
   });
-  // O texto do material nunca entra no registro (a tabela é append-only).
-  expect(JSON.stringify(estado.auditorias[0])).not.toContain(TEXTO_SECRETO);
+  // The material's text never enters the record (the table is append-only).
+  expect(JSON.stringify(state.auditorias[0])).not.toContain(SECRET_TEXT);
 }
 
 beforeEach(() => {
-  estado.fonteExiste = true;
-  estado.auditorias = [];
+  state.fonteExiste = true;
+  state.auditorias = [];
 });
 
-describe("auditoria das rotas de material do acervo", () => {
-  it("criar: registra ai.knowledge_source_created", async () => {
-    const res = await criar(
+describe("audit of the library's material routes", () => {
+  it("create: records ai.knowledge_source_created", async () => {
+    const res = await create(
       new NextRequest("http://localhost/api/v1/ai/knowledge/sources", {
         method: "POST",
         body: JSON.stringify({
           source_type: "faq",
           name: "FAQ de trocas",
-          items: [{ question: "Troca?", answer: TEXTO_SECRETO }],
+          items: [{ question: "Troca?", answer: SECRET_TEXT }],
         }),
         headers: { "content-type": "application/json" },
       }),
     );
     expect(res.status).toBe(201);
-    esperaUmRegistro("ai.knowledge_source_created");
+    expectOneRecord("ai.knowledge_source_created");
   });
 
-  it("criar com corpo inválido (422): não registra", async () => {
-    const res = await criar(
+  it("create with an invalid body (422): doesn't record", async () => {
+    const res = await create(
       new NextRequest("http://localhost/api/v1/ai/knowledge/sources", {
         method: "POST",
         body: JSON.stringify({ source_type: "faq" }),
@@ -119,49 +119,49 @@ describe("auditoria das rotas de material do acervo", () => {
       }),
     );
     expect(res.status).toBe(422);
-    expect(estado.auditorias).toEqual([]);
+    expect(state.auditorias).toEqual([]);
   });
 
-  it("enviar arquivo: registra ai.knowledge_source_created", async () => {
+  it("send file: records ai.knowledge_source_created", async () => {
     const form = new FormData();
     form.set("name", "Exchange policy");
-    form.set("file", new File([TEXTO_SECRETO], "politica.md", { type: "text/markdown" }));
-    const res = await enviarArquivo(
+    form.set("file", new File([SECRET_TEXT], "politica.md", { type: "text/markdown" }));
+    const res = await sendFile(
       new NextRequest("http://localhost/api/v1/ai/knowledge/sources/upload", { method: "POST", body: form }),
     );
     expect(res.status).toBe(201);
-    esperaUmRegistro("ai.knowledge_source_created");
+    expectOneRecord("ai.knowledge_source_created");
   });
 
-  it("editar: registra ai.knowledge_source_updated", async () => {
-    const res = await editar(json("PATCH", { name: "Nome novo" }), ctxId);
+  it("edit: records ai.knowledge_source_updated", async () => {
+    const res = await edit(json("PATCH", { name: "Nome novo" }), ctxId);
     expect(res.status).toBe(200);
-    esperaUmRegistro("ai.knowledge_source_updated");
+    expectOneRecord("ai.knowledge_source_updated");
   });
 
-  it("editar material que não existe (404): não registra", async () => {
-    estado.fonteExiste = false;
-    const res = await editar(json("PATCH", { name: "Nome novo" }), ctxId);
+  it("edit of material that doesn't exist (404): doesn't record", async () => {
+    state.fonteExiste = false;
+    const res = await edit(json("PATCH", { name: "Nome novo" }), ctxId);
     expect(res.status).toBe(404);
-    expect(estado.auditorias).toEqual([]);
+    expect(state.auditorias).toEqual([]);
   });
 
-  it("arquivar: registra ai.knowledge_source_archived", async () => {
-    const res = await arquivar(json("DELETE"), ctxId);
+  it("archive: records ai.knowledge_source_archived", async () => {
+    const res = await archive(json("DELETE"), ctxId);
     expect(res.status).toBe(200);
-    esperaUmRegistro("ai.knowledge_source_archived");
+    expectOneRecord("ai.knowledge_source_archived");
   });
 
-  it("arquivar material que não existe (404): não registra", async () => {
-    estado.fonteExiste = false;
-    const res = await arquivar(json("DELETE"), ctxId);
+  it("archive of material that doesn't exist (404): doesn't record", async () => {
+    state.fonteExiste = false;
+    const res = await archive(json("DELETE"), ctxId);
     expect(res.status).toBe(404);
-    expect(estado.auditorias).toEqual([]);
+    expect(state.auditorias).toEqual([]);
   });
 
-  it("reindexar: registra ai.knowledge_source_reindexed", async () => {
-    const res = await reindexar(json("POST"), ctxId);
+  it("reindex: records ai.knowledge_source_reindexed", async () => {
+    const res = await reindex(json("POST"), ctxId);
     expect(res.status).toBe(200);
-    esperaUmRegistro("ai.knowledge_source_reindexed");
+    expectOneRecord("ai.knowledge_source_reindexed");
   });
 });

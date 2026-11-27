@@ -32,7 +32,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "ai_skills" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
@@ -68,11 +68,11 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const versionIds = [...new Set([...orgRows, ...platformRows].map((p) => p.version_id))];
   let versions: VersionRow[] = [];
   if (versionIds.length > 0) {
-    const { data: versionRows, error: verErr } = await admin
+    const { data: versionRows, error: versionError } = await admin
       .from("skill_versions")
       .select("id, description, body, matcher, forked_from_version_id")
       .in("id", versionIds);
-    if (verErr) {
+    if (versionError) {
       return fail("internal_error", t("Error loading skills description."), 500, {
         requestId,
       });
@@ -81,41 +81,41 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
   const versionById = new Map(versions.map((v) => [v.id, v]));
 
-  // Versão ATUAL de cada skill no catálogo de plataforma, por name. É o alvo do
-  // aviso de versão nova:
+  // CURRENT version of each skill in the platform catalog, by name. It's the target of the
+  // new-version notice:
   const platformVersionByName = new Map(platformRows.map((p) => [p.name, p.version_id]));
 
   const installed = orgRows.map((p) => {
     const v = versionById.get(p.version_id);
     const forked = v?.forked_from_version_id;
-    const plataforma = platformVersionByName.get(p.name);
-    const versaoNova = temVersaoNovaNoCatalogo(forked, plataforma);
-    // Comparativo (o que mudou) entre a cópia da org e a versão atual do catálogo,
-    // para o operador decidir adotar (issue #1962).
-    const versaoCatalogo = plataforma ? versionById.get(plataforma) : undefined;
-    let comparativo: ReturnType<typeof compararSkill> | null = null;
-    if (versaoNova && v && versaoCatalogo && v.matcher && versaoCatalogo.matcher) {
-      const orgEntrada: ComparativoEntrada = {
+    const platformVersion = platformVersionByName.get(p.name);
+    const newVersion = temVersaoNovaNoCatalogo(forked, platformVersion);
+    // Comparison (what changed) between the org's copy and the catalog's current version,
+    // so the operator can decide to adopt (issue #1962).
+    const catalogVersion = platformVersion ? versionById.get(platformVersion) : undefined;
+    let comparison: ReturnType<typeof compararSkill> | null = null;
+    if (newVersion && v && catalogVersion && v.matcher && catalogVersion.matcher) {
+      const orgEntry: ComparativoEntrada = {
         description: v.description,
         body: v.body ?? "",
         matcher: v.matcher,
       };
-      const catalogoEntrada: ComparativoEntrada = {
-        description: versaoCatalogo.description,
-        body: versaoCatalogo.body ?? "",
-        matcher: versaoCatalogo.matcher,
+      const catalogEntry: ComparativoEntrada = {
+        description: catalogVersion.description,
+        body: catalogVersion.body ?? "",
+        matcher: catalogVersion.matcher,
       };
-      comparativo = compararSkill(orgEntrada, catalogoEntrada);
+      comparison = compararSkill(orgEntry, catalogEntry);
     }
     return {
       name: p.name,
       description: v?.description ?? "",
       version_id: p.version_id,
       source: (forked ? "catalog" : "manual") as "catalog" | "manual",
-      // Só faz sentido pra skill de catálogo: a cópia da org veio de um fork de uma
-      // versão de plataforma;
-      versao_nova_catalogo: versaoNova,
-      comparativo,
+      // It only makes sense for a catalog skill: the org's copy came from a fork of a
+      // platform version;
+      versao_nova_catalogo: newVersion,
+      comparativo: comparison,
       updated_at: p.updated_at,
     };
   });
@@ -125,16 +125,16 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .filter((p) => !installedNames.has(p.name))
     .map((p) => ({ name: p.name, description: versionById.get(p.version_id)?.description ?? "" }));
 
-  // Quem NÃO recebe uma skill instalada agora (skills por agente, 9107): a tela
-  // nomeia esses agentes no aviso de instalação em vez de dizer que vale para todos.
-  let agentes_com_lista_propria: Awaited<ReturnType<typeof agentesComListaPropria>>;
+  // Who does NOT receive an installed skill now (skills per agent, 9107): the screen
+  // names those agents in the installation notice instead of saying it applies to all.
+  let agentsWithOwnList: Awaited<ReturnType<typeof agentesComListaPropria>>;
   try {
-    agentes_com_lista_propria = await agentesComListaPropria(admin, org.orgId);
+    agentsWithOwnList = await agentesComListaPropria(admin, org.orgId);
   } catch {
     return fail("internal_error", t("Error loading the agents with their own skill list."), 500, {
       requestId,
     });
   }
 
-  return ok({ installed, catalog, agentes_com_lista_propria }, { requestId });
+  return ok({ installed, catalog, agentes_com_lista_propria: agentsWithOwnList }, { requestId });
 }

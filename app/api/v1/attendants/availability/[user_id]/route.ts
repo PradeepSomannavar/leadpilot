@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** PATCH /api/v1/attendants/availability/[user_id] — grava disponibilidade. */
+/** PATCH /api/v1/attendants/availability/[user_id] — updates availability. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -29,7 +29,7 @@ export async function PATCH(
 
   const authz = await requireRole("agent", { requestId, resource: "attendant_availability" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const isSelf = targetUserId === authUser.id;
@@ -58,8 +58,8 @@ export async function PATCH(
 
   const supabase = await createClient();
 
-  // Manager alterando outro: alvo tem que ser membro da org (evita linha órfã;
-  // a RLS permite manager inserir qualquer user_id da própria org).
+  // A manager editing another user: the target must be an organization member (prevents an orphan row;
+  // RLS allows a manager to insert any `user_id` in their own organization).
   if (!isSelf) {
     const { data: member, error: memberErr } = await supabase
       .from("user_organizations")
@@ -81,7 +81,7 @@ export async function PATCH(
   if (input.is_available !== undefined) patch.is_available = input.is_available;
   if (input.capacity !== undefined) patch.capacity = input.capacity;
   if (input.schedule !== undefined) patch.schedule = input.schedule;
-  // ⚠️ AQUI ESCREVIA-SE `last_heartbeat_at = now`, e a coluna ficou.
+  // ⚠️ THIS USED TO WRITE `last_heartbeat_at = now`, and the column remained.
 
   const { data: row, error } = await supabase
     .from("attendant_availability")

@@ -34,10 +34,10 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const AGENT = "33333333-3333-4333-8333-333333333333";
 const VERSION = "44444444-4444-4444-8444-444444444444";
 const FLOW = "55555555-5555-4555-8555-555555555555";
-const FUNIL = "66666666-6666-4666-8666-666666666666";
+const PIPELINE = "66666666-6666-4666-8666-666666666666";
 const MATERIAL = "77777777-7777-4777-8777-777777777777";
 
-const followupExistente = {
+const existingFollowup = {
   enabled: true,
   flow_pointer_ids: [FLOW],
   send_window: null,
@@ -45,8 +45,8 @@ const followupExistente = {
 };
 
 function adminStub(
-  atualizacoes: Record<string, unknown>[],
-  followup: Record<string, unknown> = followupExistente,
+  updates: Record<string, unknown>[],
+  followup: Record<string, unknown> = existingFollowup,
 ) {
   return {
     from: () => ({
@@ -69,7 +69,7 @@ function adminStub(
         }),
       }),
       update: (payload: Record<string, unknown>) => {
-        atualizacoes.push(payload);
+        updates.push(payload);
         return {
           eq: () => ({
             eq: () => ({
@@ -84,11 +84,11 @@ function adminStub(
   };
 }
 
-describe("PATCH .../versions/:vid — atualização parcial", () => {
-  const atualizacoes: Record<string, unknown>[] = [];
+describe("PATCH .../versions/:vid — partial update", () => {
+  const updates: Record<string, unknown>[] = [];
 
   beforeEach(() => {
-    atualizacoes.length = 0;
+    updates.length = 0;
     vi.mocked(requireSupportWrite).mockResolvedValue(null);
 
     const user: AuthUser = {
@@ -105,16 +105,16 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
       user,
       org: { orgId: ORG, name: "Org", role: "admin" },
     });
-    vi.mocked(createAdminClient).mockReturnValue(adminStub(atualizacoes) as never);
+    vi.mocked(createAdminClient).mockReturnValue(adminStub(updates) as never);
     vi.mocked(validarEscopoDaVersao).mockResolvedValue({ ok: true } as never);
   });
 
-  it("grava o escopo de funil e de material, e os submete à conferência", async () => {
+  it("writes the pipeline and material scope, and submits them for verification", async () => {
     const { PATCH } = await import("./route");
     const request = new NextRequest("http://localhost/api/v1/ai/agents/x/versions/y", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pipeline_ids: [FUNIL], knowledge_source_ids: [MATERIAL] }),
+      body: JSON.stringify({ pipeline_ids: [PIPELINE], knowledge_source_ids: [MATERIAL] }),
     });
 
     const response = await PATCH(request, {
@@ -123,15 +123,15 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
 
     expect(response.status).toBe(200);
     expect(vi.mocked(validarEscopoDaVersao).mock.calls.at(-1)?.[2]).toMatchObject({
-      pipeline_ids: [FUNIL],
+      pipeline_ids: [PIPELINE],
       knowledge_source_ids: [MATERIAL],
     });
-    expect(atualizacoes).toEqual([
-      { pipeline_ids: [FUNIL], knowledge_source_ids: [MATERIAL] },
+    expect(updates).toEqual([
+      { pipeline_ids: [PIPELINE], knowledge_source_ids: [MATERIAL] },
     ]);
   });
 
-  it("esvazia o escopo quando a lista vem vazia", async () => {
+  it("clears the scope when the list is empty", async () => {
     const { PATCH } = await import("./route");
     const request = new NextRequest("http://localhost/api/v1/ai/agents/x/versions/y", {
       method: "PATCH",
@@ -144,10 +144,10 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(atualizacoes).toEqual([{ knowledge_source_ids: [] }]);
+    expect(updates).toEqual([{ knowledge_source_ids: [] }]);
   });
 
-  it("muda somente a janela e preserva o restante da configuração", async () => {
+  it("changes only the window and preserves the rest of the configuration", async () => {
     const sendWindow = {
       start: "09:00",
       end: "18:00",
@@ -165,7 +165,7 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(atualizacoes).toEqual([
+    expect(updates).toEqual([
       {
         followup: {
           enabled: true,
@@ -177,7 +177,7 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
     ]);
   });
 
-  it("altera callback_enabled isoladamente e preserva followup normal e a janela", async () => {
+  it("changes callback_enabled in isolation and preserves the regular followup and window", async () => {
     const sendWindow = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
     const { PATCH } = await import("./route");
     const request = new NextRequest("http://localhost/api/v1/ai/agents/x/versions/y", {
@@ -186,16 +186,16 @@ describe("PATCH .../versions/:vid — atualização parcial", () => {
       body: JSON.stringify({ followup: { callback_enabled: false } }),
     });
 
-    // Este caso comprova também que o estado existente é o mesmo JSON que o PATCH parcial mescla.
+    // This case also proves that the existing state is the same JSON that the partial PATCH merges.
     vi.mocked(createAdminClient).mockReturnValue(
-      adminStub(atualizacoes, { ...followupExistente, send_window: sendWindow }) as never,
+      adminStub(updates, { ...existingFollowup, send_window: sendWindow }) as never,
     );
     const response = await PATCH(request, {
       params: Promise.resolve({ id: AGENT, vid: VERSION }),
     });
 
     expect(response.status).toBe(200);
-    expect(atualizacoes).toEqual([
+    expect(updates).toEqual([
       {
         followup: {
           enabled: true,

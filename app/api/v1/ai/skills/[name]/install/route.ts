@@ -27,7 +27,7 @@ export async function POST(
 
   const authz = await requireRole("manager", { requestId, resource: "ai_skills" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const { name: rawName } = await ctx.params;
@@ -39,8 +39,8 @@ export async function POST(
 
   const admin = createAdminClient();
 
-  // Confere existência no catálogo ANTES de chamar installPlatformSkill — evita usar o
-  // texto de um Error genérico como sinal de controle (installPlatformSkill lança a …
+  // Checks existence in the catalog BEFORE calling installPlatformSkill — avoids using a
+  // generic Error's text as a control signal (installPlatformSkill throws a …
   const { data: platformSkill } = await admin
     .from("skill_pointers")
     .select("name")

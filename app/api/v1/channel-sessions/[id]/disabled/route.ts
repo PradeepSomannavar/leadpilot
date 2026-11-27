@@ -15,7 +15,7 @@ type Context = { params: Promise<{ id: string }> };
 
 const toggleSchema = z.object({ disabled: z.boolean() }).strict();
 
-/** Lê se o canal está desativado pelo operador. */
+/** Reads whether the operator disabled the channel. */
 export async function GET(_req: NextRequest, { params }: Context): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
@@ -30,7 +30,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   return ok({ disabled: canalDesativado(data.metadata) }, { requestId });
 }
 
-/** Só administradores ligam/desligam um canal. Arquivado não se pausa: se exclui. */
+/** Only admins can enable/disable a channel. Archived channels aren't paused; they're deleted. */
 export async function PATCH(req: NextRequest, { params }: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   if (!z.uuid().safeParse(id).success) return fail("validation_failed", "Invalid channel.", 422, { requestId });
   const parsed = toggleSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Set disabled to true or false.", 422, { requestId });
-  // RPC atômica: troca só a chave `disabled` sem sobrescrever o resto do metadata.
+  // Atomic RPC: changes only the `disabled` key without overwriting the rest of the metadata.
   const { data, error } = await createAdminClient().rpc("fn_definir_canal_desativado", {
     p_org: auth.org.orgId, p_canal: id, p_desativado: parsed.data.disabled,
   });
@@ -52,8 +52,8 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     organizationId: auth.org.orgId, resourceType: "channel_session", resourceId: id, requestId,
     metadata: { disabled: parsed.data.disabled },
   });
-  // O aviso da Central nasce e morre na MESMA rodada do clique (issue #2389):
-  // pausar abre um item com o canal, o autor e o horário;
+  // The inbox notice is created and closed in the SAME click cycle (issue #2389):
+  // pausing opens an item with the channel, author, and timestamp;
   await sincronizarAvisoDePausa(
     createAdminClient(),
     { id, organization_id: auth.org.orgId },

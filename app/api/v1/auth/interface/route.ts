@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { lerInterface } from "@/lib/navigation/interface";
 import { ok } from "@/lib/api/wrappers";
 export const dynamic = "force-dynamic";
-/** Somente contexto próprio. Payload de Realtime invalida, nunca autoriza. */
+/** Own context only. An invalid Realtime payload invalidates; it never authorizes. */
 export async function GET() {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "interface" });
@@ -12,8 +12,8 @@ export async function GET() {
   const response = ok(
     {
       organization_id: authz.org.orgId,
-      // O nome junto do id: é o que o aviso da #2335 mostra na tela — um uuid
-      // cru no aviso é exatamente o defeito que o conserto de `no_active_org` …
+      // The name alongside the ID: this is what the #2335 notice shows on screen — a raw UUID
+      // in the notice is exactly the defect fixed by `no_active_org` …
       organization_name: authz.org.name,
       interface_settings: settings,
       signature: JSON.stringify(settings),

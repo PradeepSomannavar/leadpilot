@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET/PATCH /api/v1/ai/jev — o cartão "Jev — decisões rápidas". */
+/** GET/PATCH /api/v1/ai/jev — the "Jev — quick decisions" card. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -65,52 +65,52 @@ export const dynamic = "force-dynamic";
 
 const [JEV] = PROVEDORES_DE_DECISAO;
 
-const DIAS_DOS_NUMEROS = 7;
-const DIAS_DA_CONCORDANCIA = 30;
-const MENSAGENS_COMPARADAS_MAX = 500;
-/** Quantas conversas o cartão oferece por tarefa em cascata — as mais recentes. */
-const CONVERSAS_PERCEBIDAS_MAX = 5;
-/** O teto de linhas por resposta do PostgREST (`max_rows` em `supabase/config.toml`). */
-const PAGINA = 1000;
-// ponytail: 50 páginas = 50 mil execuções do Jev numa semana; acima disso os
-// números saem das primeiras 50 mil da janela.
-const PAGINAS_MAX = 50;
+const NUMBERS_WINDOW_DAYS = 7;
+const AGREEMENT_WINDOW_DAYS = 30;
+const MAX_COMPARED_MESSAGES = 500;
+/** How many conversations the card offers per cascading task — the most recent ones. */
+const MAX_NOTICED_CONVERSATIONS = 5;
+/** The row cap per PostgREST response (`max_rows` in `supabase/config.toml`). */
+const PAGE = 1000;
+// ponytail: 50 pages = 50 thousand Jev executions in a week; beyond that the
+// numbers come from the first 50 thousand of the window.
+const MAX_PAGES = 50;
 
 /**
- * Os pontos em que o Jev trabalha, no formato da onda 1. O cartão desta versão
- * lê `por_tarefa`;
+ * The points where Jev works, in the wave-1 format. This version's card
+ * reads `por_tarefa`;
  */
-const TAREFAS = TAREFAS_DO_JEV.flatMap((t) =>
+const TASKS = TAREFAS_DO_JEV.flatMap((t) =>
   t.ponto ? [{ id: t.ponto, rotulo: t.rotulo, oQueOJevFaz: t.oQueFaz }] : [],
 );
 
-type Concordancia = {
+type Agreement = {
   dias: number;
   comparadas: number;
   concordaram: number;
   /**
-   * Só o clima: a conta saiu das `MENSAGENS_COMPARADAS_MAX` mais recentes, e
-   * não do período inteiro.
+   * Mood only: the count came from the most recent `MAX_COMPARED_MESSAGES`, and
+   * not from the whole period.
    */
   teto_da_amostra?: number;
-  /** Só a manipulação: em quantas das comparadas SÓ o Jev deu o alerta forte. */
+  /** Manipulation only: in how many of the compared ones ONLY Jev raised the strong alert. */
   so_o_jev_alto?: number;
 };
 
 /**
- * O que o cartão mostra de uma tarefa em cascata: em quantas MENSAGENS o Jev
- * percebeu o pedido que a regra de hoje não reconheceu (a resposta dele passou …
+ * What the card shows for a cascading task: in how many MESSAGES Jev
+ * noticed the request today's rule didn't recognize (its answer went …
  */
-type Percebidos = { dias: number; mensagens: number; conversas: Array<{ href: string; em: string }> };
+type Noticed = { dias: number; mensagens: number; conversas: Array<{ href: string; em: string }> };
 
-function porTarefa(
+function perTask(
   c: ConfigDoJev,
-  observacao: Readonly<Record<string, Concordancia>>,
-  percebidos: Readonly<Record<string, Percebidos>>,
+  observation: Readonly<Record<string, Agreement>>,
+  noticed: Readonly<Record<string, Noticed>>,
   camadas: ReturnType<typeof camadasEfetivas>,
-  temRoteadorQuePergunta: boolean,
-  semAtendente: SemAtendente | null,
-  temFluxoQueClassifica: boolean,
+  routerAsks: boolean,
+  noAgent: SemAtendente | null,
+  flowClassifies: boolean,
 ) {
   return TAREFAS_DO_JEV.map((t) => ({
     id: t.id,
@@ -120,25 +120,25 @@ function porTarefa(
     estado: estadoEfetivoDaTarefa(c, t),
     ao_ligar: estadoAoLigar(c, t),
     novo: tarefaEhNova(c, t),
-    observacao: observacao[t.id] ?? null,
-    percebidos: percebidos[t.id] ?? null,
-    // A camada de segurança que ela acompanha está desligada: o turno não
-    // pergunta, e "observando" sem mais nada prometeria uma comparação que nunca vem.
+    observacao: observation[t.id] ?? null,
+    percebidos: noticed[t.id] ?? null,
+    // The safety layer it follows is off: the turn doesn't
+    // ask, and "observing" with nothing else would promise a comparison that never comes.
     sem_camada: tarefaSemCamada(t, camadas),
-    // Sem roteador ativo que o Jev possa perguntar (nenhum, ou sem intenções, ou
-    // com mais do que cabe), "observando" prometeria uma comparação que nunca vem.
-    sem_roteador: tarefaSemRoteador(t, temRoteadorQuePergunta),
-    // As de pedido, onde o atendimento automático não roda em número nenhum: o
-    // worker nunca as pergunta, e "Só observa" com "percebeu 0" mentiria.
-    sem_atendente: tarefaSemAtendente(t, semAtendente),
-    // A do follow-up sem follow-up publicado com o passo "Classificar (IA)":
-    // ninguém lê a resposta, e "observando" esperaria uma comparação que não vem.
-    sem_fluxo: tarefaSemFluxo(t, temFluxoQueClassifica),
+    // With no active router Jev can ask (none, or without intents, or
+    // with more than fits), "observing" would promise a comparison that never comes.
+    sem_roteador: tarefaSemRoteador(t, routerAsks),
+    // The request ones, where automatic service runs on no number at all: the
+    // worker never asks them, and "Only observes" with "noticed 0" would lie.
+    sem_atendente: tarefaSemAtendente(t, noAgent),
+    // The follow-up one without a published follow-up with the "Classify (AI)" step:
+    // nobody reads the answer, and "observing" would wait for a comparison that doesn't come.
+    sem_fluxo: tarefaSemFluxo(t, flowClassifies),
   }));
 }
 
-interface LinhaDaSemana {
-  /** O ponto de cada tarefa — a falha de uma só se supera com a medida da MESMA. */
+interface WeekRow {
+  /** Each task's point — one task's failure is only overcome with the measure of the SAME one. */
   purpose: string;
   provider: string;
   status: string;
@@ -149,117 +149,117 @@ interface LinhaDaSemana {
   created_at: string;
 }
 
-/** Linhas do Jev (as dele e as da reserva que o cobriu), em ordem de criação. */
-function numerosDaSemana(linhas: readonly LinhaDaSemana[]) {
-  const doJev = linhas.filter((l) => l.provider === PROVEDOR_DO_JEV);
-  const medidas = doJev.filter((l) => l.status === "ok");
-  const latencias = medidas.flatMap((l) => (l.latency_ms === null ? [] : [l.latency_ms]));
-  // Linha sem preço (`null`, versão que o fornecedor devolveu fora da tabela)
-  // fica fora da soma e AVISA que a soma está incompleta;
-  const comPreco = doJev.filter((l) => l.cost_cents !== null);
+/** Jev rows (its own and those of the backup that covered it), in creation order. */
+function weekNumbers(rows: readonly WeekRow[]) {
+  const doJev = rows.filter((l) => l.provider === PROVEDOR_DO_JEV);
+  const measured = doJev.filter((l) => l.status === "ok");
+  const latencias = measured.flatMap((l) => (l.latency_ms === null ? [] : [l.latency_ms]));
+  // A row without a price (`null`, a version the provider returned outside the table)
+  // stays out of the sum and WARNS that the sum is incomplete;
+  const priced = doJev.filter((l) => l.cost_cents !== null);
   const custo =
-    comPreco.length === 0 && doJev.length > 0
+    priced.length === 0 && doJev.length > 0
       ? null
-      : comPreco.reduce((soma, l) => soma + Number(l.cost_cents), 0);
-  const custoIncompleto = comPreco.length < doJev.length;
-  // A mais recente pela DATA, não pela posição: a ordem da leitura existe para
-  // a paginação, e mudar a ordem não pode trocar a falha que o cartão mostra.
-  const maisNova = (atual: LinhaDaSemana | null, l: LinhaDaSemana) =>
-    atual === null || Date.parse(l.created_at) > Date.parse(atual.created_at) ? l : atual;
-  // Só a falha que o Jev ainda não superou NAQUELA tarefa (D3: só alarma o que
-  // pede ação).
-  const ultimaMedida = new Map<string, number>();
-  for (const m of medidas) {
-    ultimaMedida.set(m.purpose, Math.max(ultimaMedida.get(m.purpose) ?? 0, Date.parse(m.created_at)));
+      : priced.reduce((sum, l) => sum + Number(l.cost_cents), 0);
+  const custoIncompleto = priced.length < doJev.length;
+  // The newest by DATE, not by position: the read order exists for
+  // pagination, and changing the order can't swap the failure the card shows.
+  const newest = (current: WeekRow | null, l: WeekRow) =>
+    current === null || Date.parse(l.created_at) > Date.parse(current.created_at) ? l : current;
+  // Only the failure Jev hasn't overcome yet IN THAT task (D3: only alarm what
+  // calls for action).
+  const lastMeasured = new Map<string, number>();
+  for (const m of measured) {
+    lastMeasured.set(m.purpose, Math.max(lastMeasured.get(m.purpose) ?? 0, Date.parse(m.created_at)));
   }
-  const naoSuperada = (f: LinhaDaSemana) => Date.parse(f.created_at) > (ultimaMedida.get(f.purpose) ?? 0);
-  // A cobertura em que nada saiu para a rede (sem chave, disjuntor aberto) não
-  // é falha nova: tomaria o lugar da que abriu o disjuntor, que diz o que fazer.
-  const falha = doJev
-    .filter((l) => l.status === "erro" && naoSuperada(l) && !CODIGOS_SEM_REDE.has(l.error_code ?? ""))
-    .reduce<LinhaDaSemana | null>(maisNova, null);
+  const notOvercome = (f: WeekRow) => Date.parse(f.created_at) > (lastMeasured.get(f.purpose) ?? 0);
+  // The coverage where nothing left for the network (no key, breaker open) isn't
+  // a new failure: it would take the place of the one that opened the breaker, which says what to do.
+  const failure = doJev
+    .filter((l) => l.status === "erro" && notOvercome(l) && !CODIGOS_SEM_REDE.has(l.error_code ?? ""))
+    .reduce<WeekRow | null>(newest, null);
   return {
     numeros: {
-      dias: DIAS_DOS_NUMEROS,
-      decisoes: medidas.length,
+      dias: NUMBERS_WINDOW_DAYS,
+      decisoes: measured.length,
       custo_cents: custo,
       custo_incompleto: custoIncompleto,
       latencia_media_ms:
         latencias.length === 0
           ? null
           : Math.round(latencias.reduce((a, b) => a + b, 0) / latencias.length),
-      // Só a que MEDIU: a reserva que também falhou não assumiu nada. No
-      // clima, a linha é a da IA de sempre (`ok`);
-      reservas: linhas.filter(
+      // Only the one that MEASURED: the backup that also failed assumed nothing. In
+      // mood, the row is the usual AI's (`ok`);
+      reservas: rows.filter(
         (l) => l.origem_da_escolha === "reserva_do_jev" && (l.status === "ok" || l.provider === PROVEDOR_DO_JEV),
       ).length,
     },
-    // A tarefa, e não só o motivo: com três tarefas e um disjuntor por tarefa,
-    // "a pergunta foi recusada" não dizia qual parou.
-    ultima_falha: falha
+    // The task, and not just the reason: with three tasks and one breaker per task,
+    // "the question was refused" didn't say which one stopped.
+    ultima_falha: failure
       ? {
-          motivo: falha.error_code,
-          em: falha.created_at,
-          tarefa: rotuloDaChamadaDoJev(falha.purpose),
+          motivo: failure.error_code,
+          em: failure.created_at,
+          tarefa: rotuloDaChamadaDoJev(failure.purpose),
         }
       : null,
   };
 }
 
 /**
- * O limiar COM O QUAL a nota foi cortada — lido da própria mensagem
- * (`messages.metadata.sentiment_threshold`, que o worker passou a gravar na …
+ * The threshold WITH WHICH the score was cut — read from the message
+ * itself (`messages.metadata.sentiment_threshold`, which the worker started recording at …
  */
-const limiarDa = (linha: { limiar?: unknown }): number =>
-  typeof linha.limiar === "number" && Number.isFinite(linha.limiar) && linha.limiar >= 0 && linha.limiar <= 1
-    ? linha.limiar
+const limiarDa = (row: { limiar?: unknown }): number =>
+  typeof row.limiar === "number" && Number.isFinite(row.limiar) && row.limiar >= 0 && row.limiar <= 1
+    ? row.limiar
     : DEFAULT_SENTIMENT_THRESHOLD;
 
-/** A nota chamaria uma pessoa? O worker decide por `score < limiar`. */
-const abaixo = (n: number, limiar: number) => n < limiar;
+/** Would the score call a person? The worker decides by `score < limiar`. */
+const below = (n: number, limiar: number) => n < limiar;
 
 /**
- * Concordância em observação: as duas notas caíram do MESMO LADO do corte que
- * decide a passagem para humano? É a pergunta que importa antes de deixar o Jev …
+ * Agreement under observation: did the two scores fall on the SAME SIDE of the cut that
+ * decides the handoff to a human? It's the question that matters before letting Jev …
  */
-function concordancia(
-  linhas: ReadonlyArray<{ nota: unknown; nota_do_jev: unknown; limiar?: unknown }>,
-): Concordancia {
-  const pares = linhas.flatMap((l) =>
+function agreement(
+  rows: ReadonlyArray<{ nota: unknown; nota_do_jev: unknown; limiar?: unknown }>,
+): Agreement {
+  const pairs = rows.flatMap((l) =>
     typeof l.nota === "number" && typeof l.nota_do_jev === "number"
       ? [[l.nota, l.nota_do_jev, limiarDa(l)] as const]
       : [],
   );
   return {
-    dias: DIAS_DA_CONCORDANCIA,
-    comparadas: pares.length,
-    concordaram: pares.filter(([ia, jev, limiar]) => abaixo(ia, limiar) === abaixo(jev, limiar)).length,
+    dias: AGREEMENT_WINDOW_DAYS,
+    comparadas: pairs.length,
+    concordaram: pairs.filter(([ia, jev, limiar]) => below(ia, limiar) === below(jev, limiar)).length,
   };
 }
 
 /**
- * "Clientes irritados percebidos": conversas em que a nota DO Jev ficou abaixo
- * do corte da passagem para humano. A nota dele, e não a que decidiu:
+ * "Angry clients noticed": conversations where JEV's score fell below
+ * the handoff cut. His score, not the one that decided:
  */
-function irritadosPercebidos(
-  linhas: ReadonlyArray<{ conversa: unknown; nota_do_jev: unknown; limiar?: unknown }>,
+function angryNoticed(
+  rows: ReadonlyArray<{ conversa: unknown; nota_do_jev: unknown; limiar?: unknown }>,
 ): number {
   return new Set(
-    linhas.flatMap((l) =>
-      typeof l.nota_do_jev === "number" && abaixo(l.nota_do_jev, limiarDa(l)) ? [l.conversa] : [],
+    rows.flatMap((l) =>
+      typeof l.nota_do_jev === "number" && below(l.nota_do_jev, limiarDa(l)) ? [l.conversa] : [],
     ),
   ).size;
 }
 
-function configPublica(c: ConfigDoJev) {
+function publicConfig(c: ConfigDoJev) {
   return { ligado: c.ligado, modo: c.modo, modo_roteador: c.modo_roteador, aceite: c.aceite };
 }
 
 /**
- * O bloco do PROVEDOR que o cartão mostra. Na origem OpenRouter ele troca pelo
- * cadastro da OpenRouter — rótulo, link e prefixo da chave (`PROVEDOR_POR_ID`) …
+ * The PROVIDER block the card shows. On the OpenRouter origin it swaps for the
+ * OpenRouter record — label, link and key prefix (`PROVEDOR_POR_ID`) …
  */
-function provedorPublico(origem: OrigemDoJev) {
+function publicProvider(origem: OrigemDoJev) {
   const p = origem === "openrouter" ? (PROVEDOR_POR_ID.get("openrouter") ?? JEV) : JEV;
   return {
     rotulo: p.rotulo,
@@ -269,8 +269,8 @@ function provedorPublico(origem: OrigemDoJev) {
   };
 }
 
-function diasAtras(dias: number): string {
-  return new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 export async function GET(): Promise<Response> {
@@ -281,241 +281,241 @@ export async function GET(): Promise<Response> {
 
   const db = await createClient();
 
-  const lerSemana = async (): Promise<{ linhas: LinhaDaSemana[]; erro: string | null }> => {
-    const linhas: LinhaDaSemana[] = [];
-    const desde = diasAtras(DIAS_DOS_NUMEROS);
-    for (let pagina = 0; pagina < PAGINAS_MAX; pagina++) {
+  const readWeek = async (): Promise<{ linhas: WeekRow[]; erro: string | null }> => {
+    const rows: WeekRow[] = [];
+    const since = daysAgo(NUMBERS_WINDOW_DAYS);
+    for (let page = 0; page < MAX_PAGES; page++) {
       const { data, error } = await db
         .from("llm_calls")
         .select("purpose, provider, status, origem_da_escolha, error_code, cost_cents, latency_ms, created_at")
         .eq("organization_id", org.orgId)
-        .gte("created_at", desde)
+        .gte("created_at", since)
         .or(`provider.eq.${PROVEDOR_DO_JEV},origem_da_escolha.eq.reserva_do_jev`)
-        // CRESCENTE de propósito: na paginação por posição, a linha que entra
-        // durante a leitura cai no fim, e nenhuma página anterior se desloca.
+        // ASCENDING on purpose: with position-based pagination, the row that comes in
+        // during the read falls at the end, and no earlier page shifts.
         .order("created_at", { ascending: true })
-        .range(pagina * PAGINA, (pagina + 1) * PAGINA - 1);
-      if (error) return { linhas, erro: error.message };
-      linhas.push(...(data ?? []));
-      if ((data ?? []).length < PAGINA) break;
+        .range(page * PAGE, (page + 1) * PAGE - 1);
+      if (error) return { linhas: rows, erro: error.message };
+      rows.push(...(data ?? []));
+      if ((data ?? []).length < PAGE) break;
     }
-    return { linhas, erro: null };
+    return { linhas: rows, erro: null };
   };
 
   /**
-   * A concordância das tarefas que gravam em `jev_observacoes` — todas menos o
-   * clima, que a guarda nas notas das mensagens desde a onda 1.
+   * The agreement of the tasks that write to `jev_observacoes` — all but
+   * mood, which has kept it in the message scores since wave 1.
    */
-  const lerObservacoes = async (): Promise<{ porTarefa: Record<string, Concordancia>; erro: string | null }> => {
-    const desde = diasAtras(DIAS_DA_CONCORDANCIA);
-    const contar = (tarefa: string) =>
+  const readObservations = async (): Promise<{ porTarefa: Record<string, Agreement>; erro: string | null }> => {
+    const since = daysAgo(AGREEMENT_WINDOW_DAYS);
+    const countRows = (task: string) =>
       db
         .from("jev_observacoes")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", org.orgId)
-        .eq("tarefa", tarefa)
-        .gte("created_at", desde);
-    const porTarefa: Record<string, Concordancia> = {};
-    // As em cascata não têm concordância: por construção, a regra de hoje disse
-    // não em toda mensagem em que o Jev foi perguntado (`lerPercebidos`).
+        .eq("tarefa", task)
+        .gte("created_at", since);
+    const perTask: Record<string, Agreement> = {};
+    // The cascading ones have no agreement: by construction, today's rule said
+    // no in every message Jev was asked (`readNoticed`).
     for (const t of TAREFAS_DO_JEV.filter((x) => x.id !== TAREFA_DO_CLIMA.id && x.familia !== "cascata")) {
-      const daManipulacao = t.id === TAREFA_DA_MANIPULACAO.id;
-      const [comparadas, concordaram, soDoJev] = await Promise.all([
-        contar(t.id).not("concordou", "is", null),
-        contar(t.id).eq("concordou", true),
-        // `neq` também deixa de fora o "sem par" (`rotulo_atual` nulo).
-        daManipulacao ? contar(t.id).eq("rotulo_jev", "high").neq("rotulo_atual", "high") : null,
+      const isManipulation = t.id === TAREFA_DA_MANIPULACAO.id;
+      const [comparadas, agreed, soDoJev] = await Promise.all([
+        countRows(t.id).not("concordou", "is", null),
+        countRows(t.id).eq("concordou", true),
+        // `neq` also leaves out the "no pair" (`rotulo_atual` null).
+        isManipulation ? countRows(t.id).eq("rotulo_jev", "high").neq("rotulo_atual", "high") : null,
       ]);
-      const erro = comparadas.error?.message ?? concordaram.error?.message ?? soDoJev?.error?.message;
-      if (erro) return { porTarefa, erro };
-      porTarefa[t.id] = {
-        dias: DIAS_DA_CONCORDANCIA,
+      const error = comparadas.error?.message ?? agreed.error?.message ?? soDoJev?.error?.message;
+      if (error) return { porTarefa: perTask, erro: error };
+      perTask[t.id] = {
+        dias: AGREEMENT_WINDOW_DAYS,
         comparadas: comparadas.count ?? 0,
-        concordaram: concordaram.count ?? 0,
+        concordaram: agreed.count ?? 0,
         ...(soDoJev ? { so_o_jev_alto: soDoJev.count ?? 0 } : {}),
       };
     }
-    return { porTarefa, erro: null };
+    return { porTarefa: perTask, erro: null };
   };
 
   /**
-   * As tarefas em cascata: as mensagens em que o Jev percebeu o pedido (passou
-   * do corte) nos últimos 30 dias, contadas no banco, e as conversas das mais …
+   * The cascading tasks: the messages where Jev noticed the request (passed
+   * the cut) in the last 30 days, counted in the database, and the conversations of the most …
    */
-  const lerPercebidos = async (): Promise<{ porTarefa: Record<string, Percebidos>; erro: string | null }> => {
-    const desde = diasAtras(DIAS_DA_CONCORDANCIA);
-    const doJev = (tarefa: string) =>
+  const readNoticed = async (): Promise<{ porTarefa: Record<string, Noticed>; erro: string | null }> => {
+    const since = daysAgo(AGREEMENT_WINDOW_DAYS);
+    const doJev = (task: string) =>
       db
         .from("jev_observacoes")
         .select("conversation_id, created_at", { count: "exact" })
         .eq("organization_id", org.orgId)
-        .eq("tarefa", tarefa)
+        .eq("tarefa", task)
         .eq("rotulo_jev", "sim")
-        .gte("created_at", desde)
+        .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(50);
-    const porTarefa: Record<string, Percebidos> = {};
+    const perTask: Record<string, Noticed> = {};
     for (const t of TAREFAS_DO_JEV.filter((x) => x.familia === "cascata")) {
       const { data, count, error } = await doJev(t.id);
-      if (error) return { porTarefa, erro: error.message };
-      const conversas: Percebidos["conversas"] = [];
+      if (error) return { porTarefa: perTask, erro: error.message };
+      const conversations: Noticed["conversas"] = [];
       const vistas = new Set<string>();
-      for (const linha of data ?? []) {
-        if (linha.conversation_id === null || vistas.has(linha.conversation_id)) continue;
-        vistas.add(linha.conversation_id);
-        conversas.push({ href: REFERENCIAS_DE_AVISO.conversation.href(linha.conversation_id), em: linha.created_at });
-        if (conversas.length === CONVERSAS_PERCEBIDAS_MAX) break;
+      for (const row of data ?? []) {
+        if (row.conversation_id === null || vistas.has(row.conversation_id)) continue;
+        vistas.add(row.conversation_id);
+        conversations.push({ href: REFERENCIAS_DE_AVISO.conversation.href(row.conversation_id), em: row.created_at });
+        if (conversations.length === MAX_NOTICED_CONVERSATIONS) break;
       }
-      porTarefa[t.id] = { dias: DIAS_DA_CONCORDANCIA, mensagens: count ?? 0, conversas };
+      perTask[t.id] = { dias: AGREEMENT_WINDOW_DAYS, mensagens: count ?? 0, conversas: conversations };
     }
-    return { porTarefa, erro: null };
+    return { porTarefa: perTask, erro: null };
   };
 
   /**
-   * Há quem atenda, sem pausa, em algum número da organização? — o portão que
-   * o worker pergunta antes dos pedidos, sem fixar o número.
+   * Is there anyone answering, without pause, on some number of the organization? — the gate the
+   * worker asks before the requests, without pinning the number.
    */
-  const lerQuemAtende = async (): Promise<boolean | null> => {
+  const readAnyoneAnswering = async (): Promise<boolean | null> => {
     try {
       return await haQuemAtendaAOrganizacao(getRequestPool(), org.orgId);
-    } catch (erro) {
+    } catch (error) {
       logger.warn("[ai/jev] não deu para saber se há quem atenda na organização", {
         organization_id: org.orgId,
-        erro: erro instanceof Error ? erro.name : typeof erro,
+        erro: error instanceof Error ? error.name : typeof error,
       });
       return null;
     }
   };
 
-  const [orgRes, credsRes, semana, comparadasRes, iaDeSempre, percebidasRes, observacoes, percebidos, camadasRes, roteadoresRes, haQuemAtenda, fluxosRes, versoesEmCursoRes, roteadorTemIaDeSempre] = await Promise.all([
+  const [orgRes, credsRes, week, comparadasRes, mainAi, percebidasRes, observations, noticed, camadasRes, routersRes, anyoneAnswering, fluxosRes, versionsInFlightRes, routerHasMainAi] = await Promise.all([
     db.from("organizations").select("settings").eq("id", org.orgId).maybeSingle(),
     db
       .from("ai_provider_credentials")
       .select("id, label, provider, is_active, validated_at, validation_error, created_at")
       .eq("organization_id", org.orgId)
-      // Sem filtro por provedor DE PROPÓSITO: a origem escolhida decide qual
-      // provedor conta como "a chave do Jev", e o cartão também oferece
-      // reaproveitar a credencial OpenRouter da empresa — as duas se leem aqui,
-      // e a separação por provedor é feita em memória (evita uma segunda ida ao
-      // banco só para saber se a OpenRouter já tem chave).
+      // No provider filter ON PURPOSE: the chosen origin decides which
+      // provider counts as "Jev's key", and the card also offers to
+      // reuse the company's OpenRouter credential — both are read here,
+      // and the split by provider happens in memory (it avoids a second trip to
+      // the database just to know whether OpenRouter already has a key).
       .eq("is_active", true),
-    lerSemana(),
-    // ponytail: `messages` não tem índice por (organização, data) — o plano lê
-    // as mensagens da organização e filtra.
+    readWeek(),
+    // ponytail: `messages` has no index by (organization, date) — the plan reads
+    // the organization's messages and filters.
     db
       .from("messages")
-      // `limiar` é o corte que valeu NAQUELA mensagem (o do agente da
-      // conversa, #2216): a concordância corta por ele, com o padrão como
-      // fallback para as mensagens anteriores ao #2219.
+      // `limiar` is the cut that held FOR THAT message (the conversation's
+      // agent's, #2216): the agreement cuts by it, with the default as
+      // fallback for messages before #2219.
       .select(
         `nota:metadata->${CHAVES_DO_CLIMA.nota}, nota_do_jev:metadata->${CHAVES_DO_CLIMA.notaDoJev}, limiar:metadata->${CHAVES_DO_CLIMA.limiar}`,
       )
       .eq("organization_id", org.orgId)
-      .gte("created_at", diasAtras(DIAS_DA_CONCORDANCIA))
+      .gte("created_at", daysAgo(AGREEMENT_WINDOW_DAYS))
       .eq(`metadata->>${CHAVES_DO_CLIMA.motor}`, "llm" satisfies MotorDoClima)
       .not(`metadata->${CHAVES_DO_CLIMA.notaDoJev}`, "is", null)
       .order("created_at", { ascending: false })
-      .limit(MENSAGENS_COMPARADAS_MAX),
-    // A MESMA pergunta que o worker faz antes de medir: sem ela, o cartão diria
-    // "a IA de sempre é a reserva" numa empresa em que ninguém a resolve.
+      .limit(MAX_COMPARED_MESSAGES),
+    // The SAME question the worker asks before measuring: without it, the card would say
+    // "the usual AI is the backup" in a company where nobody resolves it.
     resolverModeloDoPonto("sentiment_classify", org.orgId, DEFAULT_CLASSIFIER_MODEL, {
       naFaltaUsarOPadraoDaOrganizacao: true,
     }),
-    // ponytail: uma página (1000 mensagens medidas pelo Jev na semana); acima
-    // disso a conta sai das mais recentes. O agregado em SQL é o passo seguinte.
+    // ponytail: one page (1000 messages measured by Jev in the week); beyond
+    // that the count comes from the most recent ones. The SQL aggregate is the next step.
     db
       .from("messages")
       .select(
         `conversa:conversation_id, nota_do_jev:metadata->${CHAVES_DO_CLIMA.notaDoJev}, limiar:metadata->${CHAVES_DO_CLIMA.limiar}`,
       )
       .eq("organization_id", org.orgId)
-      .gte("created_at", diasAtras(DIAS_DOS_NUMEROS))
+      .gte("created_at", daysAgo(NUMBERS_WINDOW_DAYS))
       .not(`metadata->${CHAVES_DO_CLIMA.notaDoJev}`, "is", null)
       .order("created_at", { ascending: false })
-      .limit(PAGINA),
-    lerObservacoes(),
-    lerPercebidos(),
+      .limit(PAGE),
+    readObservations(),
+    readNoticed(),
     db.from("org_guardrail_layers").select("layer, enabled").eq("organization_id", org.orgId),
-    // Com a contagem das intenções: o roteador ativo sem nenhuma (o estado logo
-    // depois de criar um) ou com mais do que cabe nunca é perguntado ao Jev.
+    // With the intent count: the active router with none (the state right
+    // after creating one) or with more than fits is never asked of Jev.
     db
       .from("ai_routers")
       .select("id, intencoes:ai_router_members(count)")
       .eq("organization_id", org.orgId)
       .eq("is_active", true),
-    lerQuemAtende(),
-    // Os follow-ups publicados, com o grafo da versão ativa: é nele que se vê o
-    // passo "Classificar (IA)" (`algumFluxoQueClassifica`).
+    readAnyoneAnswering(),
+    // The published follow-ups, with the active version's graph: it's there that the
+    // "Classify (AI)" step shows up (`algumFluxoQueClassifica`).
     db
       .from("followup_flow_pointers")
       .select("versao:followup_flow_versions!followup_flow_pointers_active_version_id_fkey(graph)")
       .eq("organization_id", org.orgId)
       .eq("status", "active"),
-    // E as versões em que alguma inscrição ainda anda: o motor as leva ao passo
-    // mesmo com o follow-up desativado ou republicado sem ele — e cada resposta …
+    // And the versions where some enrollment still runs: the engine takes them to the step
+    // even with the follow-up disabled or republished without it — and each answer …
     db
       .from("followup_flow_versions")
       .select("graph, inscricoes:followup_enrollments!inner(id)")
       .eq("organization_id", org.orgId)
       .not("inscricoes.status", "in", INSCRICAO_ENCERRADA)
       .limit(1, { referencedTable: "inscricoes" }),
-    // A IA de sempre do ROTEADOR é a pergunta do turno (`temIaDeSempre`), não a
-    // do clima:
+    // The ROUTER's usual AI is the turn's question (`temIaDeSempre`), not the
+    // mood's:
     (async () => temIaDeSempre(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))().catch(() => false),
   ]);
 
-  const erro =
+  const error =
     orgRes.error?.message ??
     credsRes.error?.message ??
-    semana.erro ??
+    week.erro ??
     comparadasRes.error?.message ??
     percebidasRes.error?.message ??
-    observacoes.erro ??
-    percebidos.erro ??
+    observations.erro ??
+    noticed.erro ??
     camadasRes.error?.message ??
-    roteadoresRes.error?.message ??
+    routersRes.error?.message ??
     fluxosRes.error?.message ??
-    versoesEmCursoRes.error?.message;
-  if (erro) return fail("query_failed", erro, 500, { requestId });
+    versionsInFlightRes.error?.message;
+  if (error) return fail("query_failed", error, 500, { requestId });
 
   const config = lerConfigDoJev(orgRes.data?.settings);
-  const { numeros, ultima_falha } = numerosDaSemana(semana.linhas);
-  // A ORIGEM é a primeira coisa que se resolve: ela escolhe qual credencial é
-  // "a chave do Jev" e qual bloco de provedor o cartão mostra.
+  const { numeros: numbers, ultima_falha: lastFailure } = weekNumbers(week.linhas);
+  // The ORIGIN is the first thing resolved: it chooses which credential is
+  // "Jev's key" and which provider block the card shows.
   const origem = config.origem;
-  const credenciais = credsRes.data ?? [];
-  const doProvedorDaOrigem = credenciais.filter((c) => c.provider === provedorDaCredencial(origem));
-  const emUso = credencialEmUsoPeloJev(doProvedorDaOrigem, origem);
-  // Sem nenhuma validada, o cartão mostra a mais recente — é ela que tem o
-  // motivo da recusa para explicar.
-  const mostrada =
-    emUso ??
-    [...doProvedorDaOrigem].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ??
+  const credentials = credsRes.data ?? [];
+  const fromOriginProvider = credentials.filter((c) => c.provider === provedorDaCredencial(origem));
+  const inUse = credencialEmUsoPeloJev(fromOriginProvider, origem);
+  // With none validated, the card shows the most recent — it's the one with the
+  // refusal reason to explain.
+  const shown =
+    inUse ??
+    [...fromOriginProvider].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ??
     null;
-  // A credencial OpenRouter da empresa, se houver uma validada: é o que o cartão
-  // oferece REAPROVEITAR em vez de exigir uma chave TypeSafe separada (issue …
+  // The company's OpenRouter credential, if there's a validated one: it's what the card
+  // offers to REUSE instead of requiring a separate TypeSafe key (issue …
   const credencialOpenRouter = credencialEmUsoPeloJev(
-    credenciais.filter((c) => c.provider === provedorDaCredencial("openrouter")),
+    credentials.filter((c) => c.provider === provedorDaCredencial("openrouter")),
     "openrouter",
   );
-  // O dreno descarta o turno do modo externo antes de tudo (spec 14), e o
-  // worker não pergunta os pedidos ali — o mesmo `aiDispatchModeSchema`.
+  // The drain discards the external-mode turn before anything (spec 14), and the
+  // worker doesn't ask the requests there — the same `aiDispatchModeSchema`.
   const externo =
     aiDispatchModeSchema.parse((orgRes.data?.settings as { ai_dispatch_mode?: unknown } | null | undefined)?.ai_dispatch_mode) ===
     "external";
-  const semAtendente: SemAtendente | null = externo ? "externo" : haQuemAtenda === false ? "ninguem_no_ar" : null;
-  const linhasDoClima = comparadasRes.data ?? [];
-  const doClima: Concordancia = {
-    ...concordancia(linhasDoClima),
-    ...(linhasDoClima.length >= MENSAGENS_COMPARADAS_MAX ? { teto_da_amostra: MENSAGENS_COMPARADAS_MAX } : {}),
+  const noAgent: SemAtendente | null = externo ? "externo" : anyoneAnswering === false ? "ninguem_no_ar" : null;
+  const moodRows = comparadasRes.data ?? [];
+  const moodAgreement: Agreement = {
+    ...agreement(moodRows),
+    ...(moodRows.length >= MAX_COMPARED_MESSAGES ? { teto_da_amostra: MAX_COMPARED_MESSAGES } : {}),
   };
 
   return ok(
     {
-      provedor: provedorPublico(origem),
+      provedor: publicProvider(origem),
       /**
-       * DE ONDE O JEV RESPONDE HOJE (`./origem`) e o que a empresa já tem para
-       * reaproveitar. `origem` é o valor gravado;
+       * WHERE JEV ANSWERS FROM TODAY (`./origem`) and what the company already has to
+       * reuse. `origem` is the stored value;
        */
       origem,
       openrouter: {
@@ -523,54 +523,54 @@ export async function GET(): Promise<Response> {
         rotulo: credencialOpenRouter?.label ?? null,
       },
       chave: {
-        existe: mostrada !== null,
-        validada: emUso !== null,
-        credencial_id: mostrada?.id ?? null,
-        rotulo: mostrada?.label ?? null,
-        erro_de_validacao: mostrada?.validation_error ?? null,
+        existe: shown !== null,
+        validada: inUse !== null,
+        credencial_id: shown?.id ?? null,
+        rotulo: shown?.label ?? null,
+        erro_de_validacao: shown?.validation_error ?? null,
       },
-      config: configPublica(config),
-      tarefas: TAREFAS,
-      por_tarefa: porTarefa(
+      config: publicConfig(config),
+      tarefas: TASKS,
+      por_tarefa: perTask(
         config,
-        { ...observacoes.porTarefa, [TAREFA_DO_CLIMA.id]: doClima },
-        percebidos.porTarefa,
+        { ...observations.porTarefa, [TAREFA_DO_CLIMA.id]: moodAgreement },
+        noticed.porTarefa,
         camadasEfetivas(camadasRes.data ?? []),
-        algumRoteadorQuePergunta(roteadoresRes.data ?? []),
-        semAtendente,
+        algumRoteadorQuePergunta(routersRes.data ?? []),
+        noAgent,
         algumFluxoQueClassifica([
           ...(fluxosRes.data ?? []),
-          ...(versoesEmCursoRes.data ?? []).map((versao) => ({ versao })),
+          ...(versionsInFlightRes.data ?? []).map((version) => ({ versao: version })),
         ]),
       ),
-      tem_ia_de_sempre: iaDeSempre !== null,
-      roteador_tem_ia_de_sempre: roteadorTemIaDeSempre,
+      tem_ia_de_sempre: mainAi !== null,
+      roteador_tem_ia_de_sempre: routerHasMainAi,
       numeros: {
-        ...numeros,
-        irritados: irritadosPercebidos(percebidasRes.data ?? []),
-        observacao: doClima,
+        ...numbers,
+        irritados: angryNoticed(percebidasRes.data ?? []),
+        observacao: moodAgreement,
       },
-      ultima_falha,
+      ultima_falha: lastFailure,
       pode_editar: roleAtLeast(org.role, "admin"),
     },
     { requestId },
   );
 }
 
-// `.strict()`: `organization_id` (ou qualquer campo a mais) no corpo é recusado,
-// não ignorado — a organização é a da sessão, e ponto.
-const corpoDoPatch = z
+// `.strict()`: `organization_id` (or any extra field) in the body is refused,
+// not ignored — the organization is the session's, full stop.
+const patchBody = z
   .object({
     ligado: z.boolean().optional(),
-    /** O estado do clima, no nome da onda 1 — a imagem anterior também o entende. */
+    /** The mood state, under the wave-1 name — the previous image understands it too. */
     modo: z.enum(["observacao", "decide"]).optional(),
     modo_roteador: z.enum(["comparacao", "sob_demanda"]).optional(),
     /**
-     * DE ONDE O JEV RESPONDE (`./origem`): `typesafe` (o caminho de sempre) ou
-     * `openrouter` (a mesma chave da conversa).
+     * WHERE JEV ANSWERS FROM (`./origem`): `typesafe` (the usual path) or
+     * `openrouter` (the same key as the conversation).
      */
     origem: z.enum(ORIGENS_DO_JEV).optional(),
-    /** A caixa marcada na tela. Pesa ao ligar pela primeira vez e ao trocar a origem para a OpenRouter. */
+    /** The box checked on screen. It counts when turning on for the first time and when switching the origin to OpenRouter. */
     aceite_lgpd: z.literal(true).optional(),
     tarefa: idDaTarefaSchema.optional(),
     estado: z.enum(ESTADOS_DA_TAREFA).optional(),
@@ -601,41 +601,41 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "ai_jev" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (bodyText: string) => traduzir(bodyText, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = corpoDoPatch.safeParse(await req.json().catch(() => null));
+  const parsed = patchBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail("invalid_body", t("invalid body"), 422, { requestId, details: parsed.error.issues });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
-  // Cliente admin: a RLS de `organizations` só deixa ESCREVER platform admin
-  // (ver o PATCH de `app/api/v1/ai/providers/route.ts`).
+  // Admin client: `organizations` RLS only lets a platform admin WRITE
+  // (see the PATCH in `app/api/v1/ai/providers/route.ts`).
   const admin = createAdminClient();
-  const { data: orgAtual, error: orgErr } = await admin
+  const { data: currentOrg, error: orgErr } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", org.orgId)
     .maybeSingle();
   if (orgErr) return fail("query_failed", orgErr.message, 500, { requestId });
-  const atual = lerConfigDoJev(orgAtual?.settings);
+  const current = lerConfigDoJev(currentOrg?.settings);
 
-  const mudanca: MudancaDaConfig = {};
-  if (corpo.origem !== undefined && corpo.origem !== atual.origem) {
-    // Trocar a origem troca a CREDENCIAL: a TypeSafe direto usa a chave do Jev;
-    // via OpenRouter, a credencial OpenRouter que a empresa já tem.
+  const change: MudancaDaConfig = {};
+  if (body.origem !== undefined && body.origem !== current.origem) {
+    // Switching the origin switches the CREDENTIAL: TypeSafe direct uses Jev's key;
+    // via OpenRouter, the OpenRouter credential the company already has.
     const { data: creds, error: credsErr } = await admin
       .from("ai_provider_credentials")
       .select("provider, is_active, validated_at, created_at")
       .eq("organization_id", org.orgId)
-      .eq("provider", provedorDaCredencial(corpo.origem))
+      .eq("provider", provedorDaCredencial(body.origem))
       .eq("is_active", true);
     if (credsErr) return fail("query_failed", credsErr.message, 500, { requestId });
-    if (credencialEmUsoPeloJev(creds ?? [], corpo.origem) === null) {
+    if (credencialEmUsoPeloJev(creds ?? [], body.origem) === null) {
       return fail(
         "jev_exige_chave_validada",
-        corpo.origem === "openrouter"
+        body.origem === "openrouter"
           ? t(
               "For Jev to answer through OpenRouter, the OpenRouter key must be added and verified in Credentials. It's the same key your conversation AI uses.",
             )
@@ -644,9 +644,9 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    // LGPD: o aceite gravado foi dado a um texto que nomeava só a TypeSafe AI.
-    if (corpo.origem === "openrouter" && atual.aceite !== null) {
-      if (corpo.aceite_lgpd !== true) {
+    // LGPD: the recorded consent was given to a text that named only TypeSafe AI.
+    if (body.origem === "openrouter" && current.aceite !== null) {
+      if (body.aceite_lgpd !== true) {
         return fail(
           "jev_exige_aceite",
           t(
@@ -656,46 +656,46 @@ export async function PATCH(req: NextRequest): Promise<Response> {
           { requestId },
         );
       }
-      mudanca.aceite = { ...atual.aceite, em: new Date().toISOString(), por: user.id };
+      change.aceite = { ...current.aceite, em: new Date().toISOString(), por: user.id };
     }
-    mudanca.origem = corpo.origem;
+    change.origem = body.origem;
   }
-  if (corpo.modo_roteador !== undefined && corpo.modo_roteador !== atual.modo_roteador) {
-    // Decisão B (doc 89): sem a IA de sempre, o Jev não roteia sozinho. O turno
-    // confere de novo a cada mensagem;
-    if (corpo.modo_roteador === "sob_demanda" &&
+  if (body.modo_roteador !== undefined && body.modo_roteador !== current.modo_roteador) {
+    // Decision B (doc 89): without the usual AI, Jev doesn't route on its own. The turn
+    // checks again on every message;
+    if (body.modo_roteador === "sob_demanda" &&
       !(await temIaDeSempre(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))) {
       return fail("jev_sem_ia_de_sempre", t(ROTEADOR_SOB_DEMANDA_SEM_IA), 422, { requestId });
     }
-    mudanca.modo_roteador = corpo.modo_roteador;
+    change.modo_roteador = body.modo_roteador;
   }
-  // `modo` é o clima com o nome antigo: os dois pedidos chegam ao mesmo lugar.
-  const pedido =
-    corpo.tarefa !== undefined && corpo.estado !== undefined
-      ? { tarefa: corpo.tarefa, estado: corpo.estado }
-      : corpo.modo !== undefined
-        ? { tarefa: TAREFA_DO_CLIMA.id, estado: ESTADO_DO_MODO[corpo.modo] }
+  // `modo` is mood under the old name: both requests land in the same place.
+  const request =
+    body.tarefa !== undefined && body.estado !== undefined
+      ? { tarefa: body.tarefa, estado: body.estado }
+      : body.modo !== undefined
+        ? { tarefa: TAREFA_DO_CLIMA.id, estado: ESTADO_DO_MODO[body.modo] }
         : null;
-  // A tarefa que só observa não tem o que decidir: aceitar o pedido gravaria um
-  // estado que o worker não obedece e que o cartão mostraria como "Só observa".
-  const soObserva = pedido ? TAREFAS_DO_JEV.find((x) => x.id === pedido.tarefa)?.soObserva : undefined;
-  if (pedido?.estado === "decidindo" && soObserva !== undefined) {
-    return fail("jev_tarefa_so_observa", t(soObserva), 422, { requestId });
+  // The task that only observes has nothing to decide: accepting the request would store a
+  // state the worker doesn't obey and the card would show as "Only observes".
+  const observeOnly = request ? TAREFAS_DO_JEV.find((x) => x.id === request.tarefa)?.soObserva : undefined;
+  if (request?.estado === "decidindo" && observeOnly !== undefined) {
+    return fail("jev_tarefa_so_observa", t(observeOnly), 422, { requestId });
   }
-  const estadoAnterior = pedido ? estadoGravadoDaTarefa(atual, pedido.tarefa) : undefined;
-  if (pedido && pedido.estado !== estadoAnterior) mudanca.tarefas = { [pedido.tarefa]: pedido.estado };
-  if (corpo.ligado === false && atual.ligado) mudanca.ligado = false;
-  if (corpo.ligado === true && !atual.ligado) {
+  const previousState = request ? estadoGravadoDaTarefa(current, request.tarefa) : undefined;
+  if (request && request.estado !== previousState) change.tarefas = { [request.tarefa]: request.estado };
+  if (body.ligado === false && current.ligado) change.ligado = false;
+  if (body.ligado === true && !current.ligado) {
     const { data: creds, error: credsErr } = await admin
       .from("ai_provider_credentials")
       .select("provider, is_active, validated_at, created_at")
       .eq("organization_id", org.orgId)
-      // A credencial da ORIGEM escolhida: TypeSafe direto, ou a OpenRouter que a
-      // empresa já tem (issue #2947).
-      .eq("provider", provedorDaCredencial(atual.origem))
+      // The chosen ORIGIN's credential: TypeSafe direct, or the OpenRouter one the
+      // company already has (issue #2947).
+      .eq("provider", provedorDaCredencial(current.origem))
       .eq("is_active", true);
     if (credsErr) return fail("query_failed", credsErr.message, 500, { requestId });
-    if (credencialEmUsoPeloJev(creds ?? [], atual.origem) === null) {
+    if (credencialEmUsoPeloJev(creds ?? [], current.origem) === null) {
       return fail(
         "jev_exige_chave_validada",
         t("To turn on Jev, paste its key in Credentials and wait for the key test to pass."),
@@ -703,8 +703,8 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    if (atual.aceite === null) {
-      if (corpo.aceite_lgpd !== true) {
+    if (current.aceite === null) {
+      if (body.aceite_lgpd !== true) {
         return fail(
           "jev_exige_aceite",
           t(
@@ -714,37 +714,37 @@ export async function PATCH(req: NextRequest): Promise<Response> {
           { requestId },
         );
       }
-      // O texto aceito é o de "cada mensagem, sozinha": o alcance fica gravado
-      // para a tarefa que pedir mais nunca valer com ele (`./tarefas`).
-      mudanca.aceite = { em: new Date().toISOString(), por: user.id, alcance: "mensagem" };
+      // The accepted text is "each message, alone": the scope stays recorded
+      // so that a task asking for more never counts with it (`./tarefas`).
+      change.aceite = { em: new Date().toISOString(), por: user.id, alcance: "mensagem" };
     }
-    mudanca.ligado = true;
+    change.ligado = true;
   }
 
-  // Pedir o estado que já vale não é mutação: sem escrita e sem auditoria.
-  if (Object.keys(mudanca).length === 0) {
-    return ok({ config: configPublica(atual), alterado: false }, { requestId });
+  // Asking for the state that already holds isn't a mutation: no write and no audit.
+  if (Object.keys(change).length === 0) {
+    return ok({ config: publicConfig(current), alterado: false }, { requestId });
   }
 
-  const gravado = await gravarConfigDoJev({ admin, orgId: org.orgId, actorUserId: user.id, mudanca });
-  if (!gravado.ok) {
+  const stored = await gravarConfigDoJev({ admin, orgId: org.orgId, actorUserId: user.id, mudanca: change });
+  if (!stored.ok) {
     return fail("save_failed", t("nothing was saved — check the organization's permissions"), 500, {
       requestId,
     });
   }
 
-  // Um PATCH é uma mutação, então uma linha — a ação é a mais forte do que mudou.
+  // A PATCH is a mutation, so one row — the action is the strongest of what changed.
   void audit({
     action:
-      mudanca.ligado === true
+      change.ligado === true
         ? "ai.jev.ligado"
-        : mudanca.ligado === false
+        : change.ligado === false
           ? "ai.jev.desligado"
-          : corpo.modo !== undefined
+          : body.modo !== undefined
             ? "ai.jev.modo_alterado"
-            : mudanca.modo_roteador !== undefined
+            : change.modo_roteador !== undefined
               ? "ai.jev.modo_roteador_alterado"
-              : mudanca.origem !== undefined
+              : change.origem !== undefined
                 ? "ai.jev.origem_alterada"
                 : "ai.jev.tarefa_alterada",
     organizationId: org.orgId,
@@ -753,22 +753,22 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     resourceId: org.orgId,
     requestId,
     metadata: {
-      modo: gravado.config.modo,
-      ...(mudanca.origem !== undefined ? {
-        origem: mudanca.origem,
-        origem_anterior: atual.origem,
+      modo: stored.config.modo,
+      ...(change.origem !== undefined ? {
+        origem: change.origem,
+        origem_anterior: current.origem,
       } : {}),
-      ...(mudanca.modo_roteador !== undefined ? {
-        modo_roteador: mudanca.modo_roteador,
-        modo_roteador_anterior: atual.modo_roteador,
+      ...(change.modo_roteador !== undefined ? {
+        modo_roteador: change.modo_roteador,
+        modo_roteador_anterior: current.modo_roteador,
       } : {}),
-      ...(gravado.config.modo !== atual.modo ? { modo_anterior: atual.modo } : {}),
-      ...(mudanca.tarefas !== undefined && pedido
-        ? { tarefa: pedido.tarefa, estado: pedido.estado, estado_anterior: estadoAnterior ?? null }
+      ...(stored.config.modo !== current.modo ? { modo_anterior: current.modo } : {}),
+      ...(change.tarefas !== undefined && request
+        ? { tarefa: request.tarefa, estado: request.estado, estado_anterior: previousState ?? null }
         : {}),
-      aceite_registrado: mudanca.aceite !== undefined,
+      aceite_registrado: change.aceite !== undefined,
     },
   });
 
-  return ok({ config: configPublica(gravado.config), alterado: true }, { requestId });
+  return ok({ config: publicConfig(stored.config), alterado: true }, { requestId });
 }

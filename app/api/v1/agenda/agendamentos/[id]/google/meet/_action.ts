@@ -32,8 +32,8 @@ export async function meetingAction(
   if (
     !z.uuid().safeParse(id).success ||
     !parsed.success ||
-    // `resend` exige a conversa igual ao `deliver`: a entrega tem destino, e
-    // quem reenvia escolhe para onde.
+    // `resend` requires the conversation just like `deliver`: delivery has a
+    // destination, and the person requesting a resend chooses where it goes.
     (action !== "retry" && !parsed.data.conversation_id)
   )
     return fail(
@@ -63,21 +63,21 @@ export async function meetingAction(
       });
     return ok({ pending: true, changed: Boolean(changed) }, { requestId });
   } catch (error) {
-    // O MOTIVO REAL, derivado do que a função escolheu DIZER.
-    const motivo = motivoDoMeet(error);
-    // ⛔ A MENSAGEM CRUA NUNCA ENTRA NO REGISTRO — ela pode carregar o LINK da
-    // reunião. Mas apagá-la inteira também custou caro:
+    // The REAL REASON, derived from what the function chose to say.
+    const reason = motivoDoMeet(error);
+    // ⛔ NEVER PUT THE RAW MESSAGE IN THE LOG — it may contain the meeting LINK.
+    // But removing it entirely also had a cost:
     logger.error("agenda.meet_action_failed", {
       requestId,
       action,
-      code: motivo.codigo,
+      code: reason.codigo,
       sqlstate:
         error && typeof error === "object" && "code" in error && error.code !== undefined
           ? String(error.code)
           : null,
       mensagem: semSegredos(error instanceof Error ? error.message : null),
     });
-    return fail(motivo.codigo, traduzir(motivo.texto, auth.user.idioma), motivo.status, {
+    return fail(reason.codigo, traduzir(reason.texto, auth.user.idioma), reason.status, {
       requestId,
     });
   }

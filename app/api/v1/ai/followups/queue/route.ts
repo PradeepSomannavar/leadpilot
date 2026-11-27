@@ -1,4 +1,4 @@
-/** GET /api/v1/ai/followups/queue — fila unificada (any member): */
+/** GET /api/v1/ai/followups/queue — unified queue (any member): */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -63,7 +63,7 @@ export interface QueueRow {
   id: string;
   contact: { id: string; name: string };
   flow_name: string | null;
-  /** Agente publicado que armou o fluxo (Task 8.6); null p/ promessas e enrollments sem agente pinado. */
+  /** Published agent that armed the flow (Task 8.6); null for promises and enrollments without a pinned agent. */
   agent_name: string | null;
   node_or_reason: string;
   next_fire_at: string | null;
@@ -71,7 +71,7 @@ export interface QueueRow {
   detail: string | null;
 }
 
-/** Linha de enrollment (com embeds de contato/fluxo/agente) → QueueRow. Pura p/ teste. */
+/** Enrollment row (with contact/flow/agent embeds) → QueueRow. Pure for testing. */
 export function enrollmentToQueueRow(e: {
   id: string;
   contact_id: string;
@@ -99,7 +99,7 @@ export function enrollmentToQueueRow(e: {
   };
 }
 
-/** Chave de ordenação/seek: null (infinito) sempre vem por último. */
+/** Sort/seek key: null (infinite) always comes last. */
 function sortCompare(a: { next_fire_at: string | null; id: string }, b: { next_fire_at: string | null; id: string }): number {
   if (a.next_fire_at === null && b.next_fire_at === null) return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   if (a.next_fire_at === null) return 1;
@@ -114,7 +114,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "followup_queue" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const sp = req.nextUrl.searchParams;
@@ -133,26 +133,26 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (cursorRaw && !cursor) {
     return fail("invalid_request", t("invalid cursor."), 400, { requestId });
   }
-  const limitParam = Number(sp.get("limit") ?? "20");
-  const limit = Number.isFinite(limitParam) ? Math.min(100, Math.max(1, Math.trunc(limitParam))) : 20;
+  const rawLimit = Number(sp.get("limit") ?? "20");
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.trunc(rawLimit))) : 20;
 
   const supabase = await createClient();
 
-  // `q` resolve pra um conjunto de contact_ids ANTES das 2 queries (mesma
-  // filtragem aplicada às duas fontes). Sem match → resultado vazio direto.
+  // `q` resolves to a set of contact_ids BEFORE the 2 queries (same
+  // filtering applied to both sources). No match → empty result straight away.
   let contactIds: string[] | null = null;
   if (q) {
-    // Mesmo escape de %/_ de conversations/_handler.ts (LIKE wildcards literais).
+    // Same %/_ escape as conversations/_handler.ts (literal LIKE wildcards).
     const safeQ = q.replace(/[%_]/g, (m) => `\\${m}`).replace(/[,()]/g, " ");
     const { data: matches, error: cErr } = await supabase
       .from("contacts")
       .select("id")
       .eq("organization_id", activeOrg.orgId)
       .or(`name.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%,phone_number.ilike.%${safeQ}%`)
-      .limit(500); // ponytail: fila é escala MVP; sobe se virar hot path
+      .limit(500); // ponytail: the queue is MVP scale; scale up if it becomes a hot path
     if (cErr) return fail("internal_error", cErr.message, 500, { requestId });
-    // Ficha cujo telefone EXTRA casa o termo também entra: a busca acima olha só o
-    // principal. Mesmo critério de texto, filtrado por organização e pela lápide.
+    // A record whose EXTRA phone matches the term also enters: the search above looks only at the
+    // primary one. Same text criterion, filtered by organization and by the tombstone.
     const { data: extras, error: eErr } = await supabase
       .from("contact_phones")
       .select("contact_id, contacts!inner(id)")
@@ -244,8 +244,8 @@ export async function GET(req: NextRequest): Promise<Response> {
       agent_name: null,
       node_or_reason: payload.reason ?? "—",
       next_fire_at: j.next_run_at,
-      // `enabled=false` significava DUAS coisas — disparou ou alguém desmarcou —
-      // e a fila chamava as duas de "concluída".
+      // `enabled=false` meant TWO things — it fired or someone unmarked it —
+      // and the queue called both "completed".
       status: statusDaPromessaNaFila(j),
       detail: payload.promise ?? null,
     };

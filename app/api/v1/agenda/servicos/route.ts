@@ -28,7 +28,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("refresh"), event_type_id: z.uuid() }),
 ]);
 
-/** Leitura humana usa a sessão. As conexões exibidas são catálogo sem credenciais. */
+/** Human reads use the session. Displayed connections are a credential-free catalog. */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("viewer", { requestId, resource: "agenda" });
@@ -67,8 +67,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   const command = commandSchema.safeParse(await req.json().catch(() => null));
   if (!command.success) return fail("validation_failed", t(command.error.issues[0]?.message ?? "invalid body"), 422, { requestId });
   const db = createAdminClient();
-  // Doc 283 (A): o lugar (mesa, camarote, quadra) é o módulo `reservas_de_lugar`,
-  // desligado de fábrica.
+  // Doc 283 (A): a place (table, booth, court) belongs to the `reservas_de_lugar`
+  // module, which is disabled by default.
   if (command.data.action === "resource" && command.data.input.kind === "space" && !(await moduloLigado(db, "reservas_de_lugar")))
     return fail("not_found", "Not found.", 404, { requestId });
   const ctx = { organization_id: auth.organizationId, actor: auth.actor, requestId };

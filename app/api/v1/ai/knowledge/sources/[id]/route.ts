@@ -39,7 +39,7 @@ async function resolveContext(requestId: string) {
   return { authUser: authz.user, activeOrg: authz.org };
 }
 
-// GET — o material e o conteúdo que dá para editar
+// GET — the material and the content that can be edited
 
 export async function GET(
   _req: NextRequest,
@@ -53,7 +53,7 @@ export async function GET(
   const { activeOrg } = ctx as Exclude<typeof ctx, { error: Response }>;
 
   const supabase = await createClient();
-  const { data: fonte, error } = await supabase
+  const { data: source, error } = await supabase
     .from("ai_knowledge_sources")
     .select(
       "id, agent_id, organization_id, source_type, name, status, last_index_status, " +
@@ -68,18 +68,18 @@ export async function GET(
     console.error("[ai-knowledge-sources] GET falhou:", error.message);
     return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
-  if (!fonte) {
+  if (!source) {
     return fail("not_found", "Material not found.", 404, { requestId });
   }
 
-  const { data: itens } = await supabase
+  const { data: items } = await supabase
     .from("ai_faq_items")
     .select("question, answer, tags, locale, position")
     .eq("organization_id", activeOrg.orgId)
     .eq("knowledge_source_id", sourceId)
     .order("position", { ascending: true });
 
-  return ok({ ...(fonte as unknown as Record<string, unknown>), items: itens ?? [] }, { requestId });
+  return ok({ ...(source as unknown as Record<string, unknown>), items: items ?? [] }, { requestId });
 }
 
 // PATCH
@@ -134,10 +134,10 @@ export async function PATCH(
   }
 
   const ksRow = existing as { id: string; source_type: string; agent_id: string | null };
-  const tipo = canonizarTipoDeFonte(ksRow.source_type);
+  const kind = canonizarTipoDeFonte(ksRow.source_type);
 
-  // `items` SÓ tem efeito em `faq`. A conferência vem antes de QUALQUER escrita.
-  if (input.items !== undefined && tipo !== "faq") {
+  // `items` ONLY has an effect on `faq`. The check comes before ANY write.
+  if (input.items !== undefined && kind !== "faq") {
     return fail(
       "unprocessable_entity",
       "This material isn't filled from pasted text — upload the file or wait for the routine that feeds it.",
@@ -168,16 +168,16 @@ export async function PATCH(
 
   // Replace FAQ items if provided.
   let itemsCount: number | undefined;
-  if (input.items !== undefined && tipo === "faq") {
+  if (input.items !== undefined && kind === "faq") {
     // Delete existing items.
-    const { error: delErr } = await admin
+    const { error: deleteError } = await admin
       .from("ai_faq_items")
       .delete()
       .eq("knowledge_source_id", sourceId)
       .eq("organization_id", activeOrg.orgId);
 
-    if (delErr) {
-      console.error("[ai-knowledge-sources] PATCH delete items failed:", delErr.message);
+    if (deleteError) {
+      console.error("[ai-knowledge-sources] PATCH delete items failed:", deleteError.message);
       return fail("internal_error", "Error removing old items.", 500, { requestId });
     }
 
@@ -221,8 +221,8 @@ export async function PATCH(
     console.warn("[ai-knowledge-sources] emit_event failed (non-blocking):", emitErr.message);
   }
 
-  // A trilha responde "quem mudou o que o agente diz aos clientes". Só ids,
-  // nomes de campo e contagem — o texto do material nunca entra:
+  // The trail answers "who changed what the agent tells clients". Only ids,
+  // field names and counts — the material's text never enters:
   void audit({
     action: "ai.knowledge_source_updated",
     actorUserId: authUser.id,
@@ -277,7 +277,7 @@ export async function DELETE(
   }
 
   const admin = createAdminClient();
-  // `is_active` JUNTO, e não só `status`.
+  // `is_active` TOGETHER, and not just `status`.
   const { error: archiveErr } = await admin
     .from("ai_knowledge_sources")
     .update({ status: "archived", is_active: false })
@@ -289,8 +289,8 @@ export async function DELETE(
     return fail("internal_error", "Error archiving the material.", 500, { requestId });
   }
 
-  // Arquivar tira o material do que o agente responde: "quem arquivou o FAQ de
-  // trocas, e quando" só tem resposta aqui.
+  // Archiving removes the material from what the agent answers: "who archived the FAQ of
+  // exchanges, and when" only has an answer here.
   void audit({
     action: "ai.knowledge_source_archived",
     actorUserId: authUser.id,

@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — POST: cria entrada manual de memória da org
+ * Visible Operation Epic (F1) — POST: creates a manual org memory entry
  * (migration 0067).
  */
 import { randomUUID } from "node:crypto";
@@ -19,8 +19,8 @@ const postSchema = z.object({
   title: z.string().min(1).max(200),
   body: z.string().min(1).max(10_000),
   /**
-   * #2369 — último dia em que o aprendizado vale (YYYY-MM-DD), no fuso da
-   * organização.
+   * #2369 — last day the lesson is valid (YYYY-MM-DD), in the organization's
+   * timezone.
    */
   valid_until: z.string().date().nullable().optional(),
 });
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const body = await req.json().catch(() => null);

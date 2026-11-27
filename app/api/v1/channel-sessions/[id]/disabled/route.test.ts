@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { PATCH } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
 
 interface Item {
   id: string;
@@ -26,52 +26,52 @@ interface Item {
   ref_id?: string | null;
 }
 
-interface Estado {
+interface State {
   metadata: Record<string, unknown>;
   itens: Item[];
   rpc: ReturnType<typeof vi.fn>;
   insercoes: number;
 }
 
-let estado: Estado;
+let state: State;
 
-/** O cliente falso: mesmo contrato do supabase (builder PromiseLike). */
-function clienteFalso() {
-  let proximo = 1;
+/** The fake client: same contract as Supabase (PromiseLike builder). */
+function fakeClient() {
+  let next = 1;
 
-  const deItens = () => {
-    let acao: "select" | "insert" | "update" = "select";
+  const ofItems = () => {
+    let action: "select" | "insert" | "update" = "select";
     let payload: Record<string, unknown> = {};
-    const filtros: Array<[string, unknown]> = [];
+    const filters: Array<[string, unknown]> = [];
     const casando = () =>
-      estado.itens.filter((linha) =>
-        filtros.every(([c, v]) => (linha as unknown as Record<string, unknown>)[c] === v),
+      state.itens.filter((row) =>
+        filters.every(([c, v]) => (row as unknown as Record<string, unknown>)[c] === v),
       );
     const executar = async () => {
-      if (acao === "select") return { data: casando()[0] ?? null, error: null };
-      if (acao === "insert") {
-        estado.insercoes += 1;
-        estado.itens.push({ id: `aviso-${proximo++}`, status: "open", body: null, ...payload } as Item);
+      if (action === "select") return { data: casando()[0] ?? null, error: null };
+      if (action === "insert") {
+        state.insercoes += 1;
+        state.itens.push({ id: `aviso-${next++}`, status: "open", body: null, ...payload } as Item);
         return { data: null, error: null };
       }
       const alvos = casando();
-      for (const linha of alvos) Object.assign(linha, payload);
+      for (const row of alvos) Object.assign(row, payload);
       return { data: alvos[0] ? { id: alvos[0].id } : null, error: null };
     };
     const c: Record<string, unknown> = {
       select: () => c,
       insert: (p: Record<string, unknown>) => {
-        acao = "insert";
+        action = "insert";
         payload = p;
         return c;
       },
       update: (p: Record<string, unknown>) => {
-        acao = "update";
+        action = "update";
         payload = p;
         return c;
       },
       eq: (col: string, val: unknown) => {
-        filtros.push([col, val]);
+        filters.push([col, val]);
         return c;
       },
       limit: () => c,
@@ -82,20 +82,20 @@ function clienteFalso() {
   };
 
   return {
-    rpc: estado.rpc,
-    from(tabela: string) {
-      if (tabela === "agent_inbox_items") return deItens();
+    rpc: state.rpc,
+    from(table: string) {
+      if (table === "agent_inbox_items") return ofItems();
       const c: Record<string, unknown> = {
         select: () => c,
         eq: () => c,
         maybeSingle: async () => ({
           data: {
-            id: CANAL,
+            id: CHANNEL,
             organization_id: ORG,
             display_name: "Loja Centro",
             phone_number: "+5511999990000",
             archived_at: null,
-            metadata: estado.metadata,
+            metadata: state.metadata,
           },
           error: null,
         }),
@@ -106,21 +106,21 @@ function clienteFalso() {
 }
 
 const req = (disabled: boolean) =>
-  new NextRequest("http://localhost/api/v1/channel-sessions/" + CANAL + "/disabled", {
+  new NextRequest("http://localhost/api/v1/channel-sessions/" + CHANNEL + "/disabled", {
     method: "PATCH",
     body: JSON.stringify({ disabled }),
   });
 
-const corpo = () => (estado.itens[0]?.body ?? "").trim();
+const body = () => (state.itens[0]?.body ?? "").trim();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado = {
+  state = {
     metadata: { disabled: false },
     itens: [],
     insercoes: 0,
-    rpc: vi.fn(async (_nome: string, args: { p_desativado: boolean }) => {
-      estado.metadata = { ...estado.metadata, disabled: args.p_desativado };
+    rpc: vi.fn(async (_name: string, args: { p_desativado: boolean }) => {
+      state.metadata = { ...state.metadata, disabled: args.p_desativado };
       return { data: 1, error: null };
     }),
   };
@@ -134,64 +134,64 @@ beforeEach(() => {
     },
     org: { orgId: ORG, role: "admin" },
   } as Awaited<ReturnType<typeof requireRole>>);
-  vi.mocked(createAdminClient).mockImplementation(() => clienteFalso() as never);
+  vi.mocked(createAdminClient).mockImplementation(() => fakeClient() as never);
 });
 
-describe("PATCH …/channel-sessions/[id]/disabled e a Central", () => {
-  it("pausar ABRE o item, com o canal, o autor e o horário", async () => {
-    estado.metadata = { disabled: false };
-    const r = await PATCH(req(true), { params: Promise.resolve({ id: CANAL }) });
+describe("PATCH …/channel-sessions/[id]/disabled and the inbox", () => {
+  it("pausing OPENS the item with the channel, author, and timestamp", async () => {
+    state.metadata = { disabled: false };
+    const r = await PATCH(req(true), { params: Promise.resolve({ id: CHANNEL }) });
 
     expect(r.status).toBe(200);
-    expect(estado.itens).toHaveLength(1);
-    expect(estado.itens[0]).toMatchObject({
+    expect(state.itens).toHaveLength(1);
+    expect(state.itens[0]).toMatchObject({
       organization_id: ORG,
       kind: "canal_pausado",
       severity: "warn",
       status: "open",
       ref_kind: "channel_session",
-      ref_id: CANAL,
+      ref_id: CHANNEL,
     });
-    expect(corpo()).toContain("Loja Centro");
-    expect(corpo()).toContain("Ana Silva");
-    // O horário vem do relógio da chamada; o formato é o da interface.
-    expect(corpo()).toMatch(/\d{2}\/\d{2}\/\d{2}/);
+    expect(body()).toContain("Loja Centro");
+    expect(body()).toContain("Ana Silva");
+    // The timestamp comes from the request clock; the format matches the interface.
+    expect(body()).toMatch(/\d{2}\/\d{2}\/\d{2}/);
   });
 
-  it("re-pausar (item já aberto) NÃO abre um segundo item", async () => {
-    estado.metadata = { disabled: false };
-    await PATCH(req(true), { params: Promise.resolve({ id: CANAL }) });
-    expect(estado.itens).toHaveLength(1);
-    // A rota é idempotente na RPC, mas o laço tem de segurar mesmo assim:
-    // o item continua aberto e a segunda passada o ATUALIZA.
-    estado.metadata = { disabled: true };
-    await PATCH(req(true), { params: Promise.resolve({ id: CANAL }) });
+  it("pausing again (item already open) does NOT open a second item", async () => {
+    state.metadata = { disabled: false };
+    await PATCH(req(true), { params: Promise.resolve({ id: CHANNEL }) });
+    expect(state.itens).toHaveLength(1);
+    // The RPC is idempotent, but the loop must still hold:
+    // the item remains open and the second pass UPDATES it.
+    state.metadata = { disabled: true };
+    await PATCH(req(true), { params: Promise.resolve({ id: CHANNEL }) });
 
-    expect(estado.insercoes).toBe(1);
-    expect(estado.itens).toHaveLength(1);
-    expect(estado.itens[0]!.status).toBe("open");
+    expect(state.insercoes).toBe(1);
+    expect(state.itens).toHaveLength(1);
+    expect(state.itens[0]!.status).toBe("open");
   });
 
-  it("retomar RESOLVE o item sem clique, com motivo `reativado` no corpo", async () => {
-    estado.metadata = { disabled: false };
-    await PATCH(req(true), { params: Promise.resolve({ id: CANAL }) });
-    expect(estado.itens[0]!.status).toBe("open");
+  it("resuming RESOLVES the item without a click, with reason `reactivated` in the body", async () => {
+    state.metadata = { disabled: false };
+    await PATCH(req(true), { params: Promise.resolve({ id: CHANNEL }) });
+    expect(state.itens[0]!.status).toBe("open");
 
-    estado.metadata = { disabled: true };
-    const r = await PATCH(req(false), { params: Promise.resolve({ id: CANAL }) });
+    state.metadata = { disabled: true };
+    const r = await PATCH(req(false), { params: Promise.resolve({ id: CHANNEL }) });
 
     expect(r.status).toBe(200);
-    expect(estado.itens).toHaveLength(1);
-    expect(estado.itens[0]!.status).toBe("resolved");
-    expect(corpo()).toContain("Resolved by the system: o canal foi reativado.");
-    expect(corpo()).toContain("Ana Silva");
+    expect(state.itens).toHaveLength(1);
+    expect(state.itens[0]!.status).toBe("resolved");
+    expect(body()).toContain("Resolved by the system: o canal foi reativado.");
+    expect(body()).toContain("Ana Silva");
   });
 
-  it("retomar sem item aberto não abre nem fecha nada", async () => {
-    estado.metadata = { disabled: true };
-    const r = await PATCH(req(false), { params: Promise.resolve({ id: CANAL }) });
+  it("resuming with no open item neither opens nor closes anything", async () => {
+    state.metadata = { disabled: true };
+    const r = await PATCH(req(false), { params: Promise.resolve({ id: CHANNEL }) });
 
     expect(r.status).toBe(200);
-    expect(estado.itens).toHaveLength(0);
+    expect(state.itens).toHaveLength(0);
   });
 });

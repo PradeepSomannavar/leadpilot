@@ -48,7 +48,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -89,11 +89,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
 
   let rawBody: unknown;
   try {
@@ -130,7 +130,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const patch = parsed.data;
   const admin = createAdminClient();
 
-  // Carrega o agent atual (filtrando org explicitamente — service role bypassa RLS).
+  // Load the current agent (explicitly filtering by organization — service role bypasses RLS).
   const { data: existing, error: loadErr } = await admin
     .from("ai_agents")
     .select(AGENT_COLUMNS)
@@ -145,25 +145,25 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
-  // `system_prompt` e `model` existem nas DUAS tabelas. Quando há versão
-  // publicada, é a versão que o motor lê (`agent-config.ts:123`) — gravar em …
-  const CONTEUDO_DA_VERSAO = ["system_prompt", "model"] as const;
+  // `system_prompt` and `model` exist in BOTH tables. When there is a published
+  // version, it is the version the engine reads (`agent-config.ts:123`) — writing to …
+  const VERSION_CONTENT = ["system_prompt", "model"] as const;
   if (existing.published_version_id != null && existing.channel !== "voice") {
-    const barrados = CONTEUDO_DA_VERSAO.filter((c) => patch[c] !== undefined);
-    if (barrados.length > 0) {
+    const blockedFields = VERSION_CONTENT.filter((field) => patch[field] !== undefined);
+    if (blockedFields.length > 0) {
       return fail(
         "state_conflict",
-        `This agent has a published version, and that's the one support runs. A content change (${barrados.join(", ")}) = a new draft version; publish it. Edit it in the Model tab of the version editor.`,
+        `This agent has a published version, and that's the one support runs. A content change (${blockedFields.join(", ")}) = a new draft version; publish it. Edit it in the Model tab of the version editor.`,
         409,
         {
           requestId,
-          details: { campos: barrados, published_version_id: existing.published_version_id },
+          details: { campos: blockedFields, published_version_id: existing.published_version_id },
         },
       );
     }
   }
 
-  // Build UPDATE payload. Para `config`, faz merge preservando defaults.
+  // Build the UPDATE payload. For `config`, merge while preserving defaults.
   const update: Record<string, unknown> = {};
 
   if (patch.operation_mode !== undefined) update.operation_mode = patch.operation_mode;
@@ -200,16 +200,16 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .single();
 
   if (updErr || !updated) {
-    // O MESMO índice da criação: renomear para um nome que a organização já usa
-    // fura `ai_agents_name_unique` (#3952).
+    // The SAME index as creation: renaming to a name already used by the organization
+    // violates `ai_agents_name_unique` (#3952).
     if (ehNomeDeAgenteRepetido(updErr)) {
       return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
     }
     return fail("internal_error", "Error updating agent.", 500, { requestId });
   }
 
-  // Pausar e alterar o agente que atende clientes, por token ou pela sessão,
-  // deixa rastro com quem fez: o id do TOKEN quando a chamada veio por Bearer.
+  // Pausing or changing the agent serving customers, by token or session,
+  // leaves a trace of who did it: the TOKEN id when the call came via Bearer.
   void audit({
     action: update.paused_at ? "ai_agent.paused" : "ai_agent.updated",
     actorUserId: actor.type === "user" ? actor.id : null,
@@ -224,7 +224,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   return ok(updated, { requestId });
 }
 
-// DELETE — soft delete (is_active=false). 409 se is_default=true.
+// DELETE — soft delete (is_active=false). 409 if is_default=true.
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -245,11 +245,11 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   const admin = createAdminClient();
@@ -276,8 +276,8 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     );
   }
 
-  // mcp_agent: soft archive via archived_at + clear published_version_id (pausa
-  // dispatcher). rag_bot legado mantém comportamento is_active=false.
+  // mcp_agent: soft archive via archived_at + clear published_version_id (pauses
+  // the dispatcher). Legacy rag_bot keeps the is_active=false behavior.
   const isMcp = existing.kind === "mcp_agent";
   const patch: Record<string, unknown> = isMcp
     ? { archived_at: new Date().toISOString(), published_version_id: null, is_active: false }

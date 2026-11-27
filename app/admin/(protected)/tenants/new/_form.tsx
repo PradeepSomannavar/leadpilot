@@ -62,7 +62,7 @@ function maskCnpj(value: string): string {
 
 // Form component
 
-/** Um plano ativo de `cobranca_planos`, como o formulário o oferece. */
+/** An active plan from `cobranca_planos`, as offered by the form. */
 export interface PlanoParaEscolher {
   id: string;
   nome: string;
@@ -72,27 +72,27 @@ export interface PlanoParaEscolher {
   trial_dias: number;
 }
 
-/** Valor do item "Sem cobrança": o Select do Radix não aceita valor vazio. */
-const ISENTA = "isenta";
+/** Value for the "No billing" item: the Radix Select does not accept an empty value. */
+const EXEMPT = "isenta";
 
-/** O preço na moeda do plano (migration 9332), na convenção dela. */
-function formatarPreco(cents: number, moeda: string): string {
-  return formatCents(cents, moeda);
+/** The price in the plan's currency (migration 9332), using that currency's conventions. */
+function formatPrice(cents: number, currency: string): string {
+  return formatCents(cents, currency);
 }
 
 export function NewTenantForm({
-  cobranca,
-  moldeDeIa = null,
-  agenciasLigado = false,
+  cobranca: billing,
+  moldeDeIa: aiTemplate = null,
+  agenciasLigado: agenciesEnabled = false,
 }: {
-  /** Spec da cobrança §9: ligada, o plano de cobrança substitui o rótulo antigo (D-2). */
+  /** Billing spec §9: when enabled, the billing plan replaces the legacy label (D-2). */
   cobranca: { ligada: boolean; planos: readonly PlanoParaEscolher[] };
   /**
-   * O molde de IA da instalação (migration 9096), quando há um: a empresa que
-   * nascer deste formulário recebe a IA dele.
+   * The installation's AI template (migration 9096), if present: an organization
+   * created from this form receives that AI configuration.
    */
   moldeDeIa?: { nome: string } | null;
-  /** Módulo `agencias` (doc 321). Desligado, o bloco some e o pedido não leva `agencia`. */
+  /** `agencias` module (doc 321). When disabled, the section disappears and the request omits `agencia`. */
   agenciasLigado?: boolean;
 }) {
   const t = useT();
@@ -124,7 +124,7 @@ export function NewTenantForm({
     formState: { errors, isSubmitting },
   } = form;
 
-  // Auto-generate slug from display_name until user edits slug manually
+  // Auto-generate the slug from display_name until the user edits it manually.
   const handleDisplayNameChange = (value: string) => {
     setValue("display_name", value);
     if (!slugLocked) {
@@ -149,11 +149,11 @@ export function NewTenantForm({
         slug: values.slug,
         legal_name: values.legal_name || undefined,
         cnpj: values.cnpj || undefined,
-        // Ligada: o plano de cobrança (ausente = isenta) e nunca o rótulo antigo.
-        ...(cobranca.ligada ? { plano_id: values.plano_id } : { plan: values.plan }),
+        // When enabled: use the billing plan (missing = exempt), never the legacy label.
+        ...(billing.ligada ? { plano_id: values.plano_id } : { plan: values.plan }),
         owner_email: values.owner_email,
         owner_interface_settings: ownerInterface,
-        ...(agenciasLigado ? { agencia: values.agencia } : {}),
+        ...(agenciesEnabled ? { agencia: values.agencia } : {}),
       });
 
       toast.success(t("Tenant created successfully!"));
@@ -309,28 +309,28 @@ export function NewTenantForm({
             </div>
 
             {/* plano: com a cobrança ligada, o plano de cobrança substitui o rótulo antigo (D-2) */}
-            {cobranca.ligada ? (
+            {billing.ligada ? (
               <div className="space-y-1.5">
                 <Label htmlFor="plano_id">{t("Billing plan")}</Label>
                 <Select
-                  value={planoIdValue ?? ISENTA}
-                  onValueChange={(v) => setValue("plano_id", v === ISENTA ? undefined : v)}
+                  value={planoIdValue ?? EXEMPT}
+                  onValueChange={(v) => setValue("plano_id", v === EXEMPT ? undefined : v)}
                 >
                   <SelectTrigger id="plano_id" aria-label={t("Billing plan")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ISENTA}>{t("No billing (exempt)")}</SelectItem>
-                    {cobranca.planos.map((p) => (
+                    <SelectItem value={EXEMPT}>{t("No billing (exempt)")}</SelectItem>
+                    {billing.planos.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
-                        {p.nome} · {formatarPreco(p.preco_cents, p.moeda)}{" "}
+                        {p.nome} · {formatPrice(p.preco_cents, p.moeda)}{" "}
                         {p.intervalo === "mes" ? t("per month") : t("per year")} · {p.trial_dias} {t("trial days")}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  {cobranca.planos.length === 0
+                  {billing.planos.length === 0
                     ? t(
                         "No plan created yet: the company starts exempt. Create plans in Billing and assign one in the company's panel.",
                       )
@@ -361,7 +361,7 @@ export function NewTenantForm({
               </div>
             )}
 
-            {agenciasLigado && (
+            {agenciesEnabled && (
             <div className="space-y-3 rounded-lg border p-4">
               <label className="flex items-center gap-2">
                 <input type="checkbox" {...register("agencia.habilitada")} />
@@ -410,11 +410,11 @@ export function NewTenantForm({
               role="admin"
               disabled={isSubmitting}
             />
-            {moldeDeIa && (
+            {aiTemplate && (
               <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground" data-testid="aviso-molde-de-ia">
                 {t(
                   "This company's AI will be copied from {empresa}, the template chosen in Optional features: the model for each function and the default model, with this installation's AI key.",
-                ).replace("{empresa}", moldeDeIa.nome)}
+                ).replace("{empresa}", aiTemplate.nome)}
               </p>
             )}
             {/* Actions */}

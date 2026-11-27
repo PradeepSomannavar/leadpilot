@@ -11,7 +11,7 @@ import { rpcDoServico } from "@/lib/agenda/servicos/escrita";
 import { ApiError } from "@/lib/api/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/** A atualização é uma ação explícita. Viewer continua lendo sem efeitos. */
+/** Refresh is an explicit action. Viewers can still read without side effects. */
 export async function POST(req: NextRequest) {
   const denied = await requireSupportWrite(); if (denied) return denied;
   const requestId = randomUUID();
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!body.success) return fail("validation_failed", t("Invalid query."), 422, { requestId });
   const db = createAdminClient(); const ctx = { organization_id: auth.organizationId, actor: auth.actor, requestId };
   try {
-    // Revalidar ator atual antes de qualquer rede. Não aceitar ator/org do body.
+    // Revalidate the current actor before any network call. Do not accept actor/org from the body.
     await rpcDoServico(db, ctx, "fn_calendar_service_assert_actor", { p_role: "agent" });
     const result = await atualizarFontesDoServico(db, ctx.organization_id, body.data.event_type_id);
     await audit({ action: "agenda.service_refresh", actorUserId: auth.actor.type === "user" ? auth.actor.id : null,

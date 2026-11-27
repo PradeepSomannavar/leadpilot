@@ -27,7 +27,7 @@ import type { ModuloOpcional, MODULOS_OPCIONAIS_POR_FLAG } from "@/lib/instalaca
  * Only modules this screen toggles — never "honorarios" (a table module,
  * ADR-0002):
  */
-type ModuloPorFlag = (typeof MODULOS_OPCIONAIS_POR_FLAG)[number];
+type ModuleByFlag = (typeof MODULOS_OPCIONAIS_POR_FLAG)[number];
 
 /** Marker used in subscription messages; outside JSX because it is not prose. */
 const MOMENTO = "{momento}";
@@ -47,31 +47,31 @@ export interface AssinaturaNaTela {
  * as the sign-up policy form, for the same reason:
  */
 export function FormularioDeComportamento({
-  inicial,
-  assinatura = null,
+  inicial: initial,
+  assinatura: subscription = null,
 }: {
   inicial: ComportamentoDaInstalacao;
   assinatura?: AssinaturaNaTela | null;
 }) {
   const t = useT();
-  const [valores, setValores] = useState<ComportamentoDaInstalacao>(inicial);
-  const [erro, setErro] = useState<string | null>(null);
-  const [pendente, startTransition] = useTransition();
+  const [values, setValues] = useState<ComportamentoDaInstalacao>(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  function trocar<K extends keyof ComportamentoDaInstalacao>(
-    campo: K,
-    valor: ComportamentoDaInstalacao[K],
+  function change<K extends keyof ComportamentoDaInstalacao>(
+    fieldKey: K,
+    value: ComportamentoDaInstalacao[K],
   ) {
-    const anterior = valores;
-    setErro(null);
+    const previous = values;
+    setError(null);
     // Optimistic, with an explicit rollback on error: without rollback, a write
     // failure would leave the screen saying "off" while protection remained enabled — …
-    setValores({ ...valores, [campo]: valor });
+    setValues({ ...values, [fieldKey]: value });
     startTransition(async () => {
-      const r = await updateComportamento({ ...valores, [campo]: valor });
+      const r = await updateComportamento({ ...values, [fieldKey]: value });
       if (!r.ok) {
-        setValores(anterior);
-        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
+        setValues(previous);
+        setError(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Couldn't save. Try again in a moment."));
       }
     });
   }
@@ -99,9 +99,9 @@ export function FormularioDeComportamento({
             </p>
           </div>
           <Select
-            value={valores.orcamento_de_ia}
-            onValueChange={(v) => trocar("orcamento_de_ia", v as ChaveDeOrcamentoDaInstalacao)}
-            disabled={pendente}
+            value={values.orcamento_de_ia}
+            onValueChange={(v) => change("orcamento_de_ia", v as ChaveDeOrcamentoDaInstalacao)}
+            disabled={pending}
           >
             <SelectTrigger id="orcamento-de-ia" className="w-[200px]" aria-label={t("AI spend protection")}>
               <SelectValue />
@@ -124,35 +124,35 @@ export function FormularioDeComportamento({
                 "When on, every webhook delivery must arrive signed with the session secret. Off by default because not every channel server signs: turning it on without the server signing cuts off incoming messages.",
               )}
             </p>
-            {assinatura && (
+            {subscription && (
               <div className="space-y-1 text-sm" data-testid="assinatura-das-entregas">
-                {assinatura.assinadas === null ? (
+                {subscription.assinadas === null ? (
                   <p className="text-muted-foreground">
                     {t("No WhatsApp deliveries in the last week to check the signature.")}
                   </p>
-                ) : assinatura.assinadas ? (
+                ) : subscription.assinadas ? (
                   <p>
                     {t("The latest WhatsApp deliveries arrived signed: yes (last one on {momento}).").replace(
                       MOMENTO,
-                      assinatura.ultimaAssinada ?? "",
+                      subscription.ultimaAssinada ?? "",
                     )}
                   </p>
                 ) : (
                   <>
                     <p>{t("The latest WhatsApp deliveries arrived signed: no.")}</p>
-                    {assinatura.ultimaAssinada && (
+                    {subscription.ultimaAssinada && (
                       <p className="text-muted-foreground">
-                        {t("Last signed: {momento}.").replace(MOMENTO, assinatura.ultimaAssinada)}
+                        {t("Last signed: {momento}.").replace(MOMENTO, subscription.ultimaAssinada)}
                       </p>
                     )}
                   </>
                 )}
-                {assinatura.ultimaSemAssinatura && (
+                {subscription.ultimaSemAssinatura && (
                   <p className="text-muted-foreground">
-                    {t("Last unsigned: {momento}.").replace(MOMENTO, assinatura.ultimaSemAssinatura)}
+                    {t("Last unsigned: {momento}.").replace(MOMENTO, subscription.ultimaSemAssinatura)}
                   </p>
                 )}
-                {assinatura.assinadas === true && !valores.exigir_assinatura_no_webhook && (
+                {subscription.assinadas === true && !values.exigir_assinatura_no_webhook && (
                   <p className="font-medium" role="status">
                     {t("You can turn it on: WhatsApp already signs.")}
                   </p>
@@ -162,9 +162,9 @@ export function FormularioDeComportamento({
           </div>
           <Switch
             id="assinatura-do-webhook"
-            checked={valores.exigir_assinatura_no_webhook}
-            onCheckedChange={(v) => trocar("exigir_assinatura_no_webhook", v)}
-            disabled={pendente}
+            checked={values.exigir_assinatura_no_webhook}
+            onCheckedChange={(v) => change("exigir_assinatura_no_webhook", v)}
+            disabled={pending}
             aria-label={t("Require signature on channel deliveries")}
           />
         </div>
@@ -181,11 +181,11 @@ export function FormularioDeComportamento({
             </p>
           </div>
           <Select
-            value={valores.divulgacao_de_pagamento}
+            value={values.divulgacao_de_pagamento}
             onValueChange={(v) =>
-              trocar("divulgacao_de_pagamento", v as ComportamentoDaInstalacao["divulgacao_de_pagamento"])
+              change("divulgacao_de_pagamento", v as ComportamentoDaInstalacao["divulgacao_de_pagamento"])
             }
-            disabled={pendente}
+            disabled={pending}
           >
             <SelectTrigger
               id="divulgacao-de-pagamento"
@@ -214,16 +214,16 @@ export function FormularioDeComportamento({
           </div>
           <Switch
             id="promessa-semantica"
-            checked={valores.promessa_semantica}
-            onCheckedChange={(v) => trocar("promessa_semantica", v)}
-            disabled={pendente}
+            checked={values.promessa_semantica}
+            onCheckedChange={(v) => change("promessa_semantica", v)}
+            disabled={pending}
             aria-label={t("Promise check before sending")}
           />
         </div>
 
-        {erro && (
+        {error && (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {error}
           </p>
         )}
       </CardContent>
@@ -237,7 +237,7 @@ export function FormularioDeComportamento({
  */
 /** Each module as displayed here. The text says what enabling it OPENS, not just its name. */
 export const MODULOS_NA_TELA: ReadonlyArray<{
-  modulo: ModuloPorFlag;
+  modulo: ModuleByFlag;
   id: string;
   rotulo: string;
   descricao: string;
@@ -415,13 +415,13 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
 ];
 
 /** WHERE THE MODULE APPEARS — the sentence missing from the toggle screen. */
-function OndeAparece({
-  modulo,
-  ligado,
+function WhereItAppears({
+  modulo: moduleKey,
+  ligado: isOn,
   foraDoMenu,
-  painelEm,
+  painelEm: panelAt,
 }: {
-  modulo: ModuloPorFlag;
+  modulo: ModuleByFlag;
   ligado: boolean;
   /** ALREADY TRANSLATED by the caller — see the comment at the call site. */
   foraDoMenu?: string;
@@ -429,21 +429,21 @@ function OndeAparece({
   painelEm?: string;
 }) {
   const t = useT();
-  const portas = ondeOModuloAparece(modulo);
+  const portas = ondeOModuloAparece(moduleKey);
 
   // No menu entry AND no declared text is the only state the screen cannot explain;
   if (portas.length === 0) {
     if (!foraDoMenu) return null;
-    const painel = painelEm ? caminhoDaPorta(painelEm) : null;
+    const panel = panelAt ? caminhoDaPorta(panelAt) : null;
     return (
       <p className="text-sm text-muted-foreground wrap-anywhere">
         {foraDoMenu}
-        {painel ? (
+        {panel ? (
           <>
             {" "}
             <span className="font-medium text-foreground">
-              {t(painel.grupo)} › {painel.hub ? <>{t(painel.hub)} › </> : null}
-              {t(painel.label)}
+              {t(panel.grupo)} › {panel.hub ? <>{t(panel.hub)} › </> : null}
+              {t(panel.label)}
             </span>
             .
           </>
@@ -454,19 +454,19 @@ function OndeAparece({
 
   return (
     <p className="text-sm text-muted-foreground wrap-anywhere">
-      {t(ligado ? "Appears in the menu under:" : "When turned on, appears in the menu under:")}{" "}
+      {t(isOn ? "Appears in the menu under:" : "When turned on, appears in the menu under:")}{" "}
       {portas.map((porta, i) => (
         <span key={porta.href}>
           {i > 0 && ", "}
           <span className="font-medium text-foreground">
             {/*
-              O PASSO DO HUB aparece quando a porta não sobe ao menu lateral — e ele é o conserto
-              do relato "liguei e não aparece no CRM": sem ele o texto dizia "CRM › Empresas" e
-              mandava procurar no menu diário, onde a porta não está.
+              THE HUB STEP appears when the door does not rise to the sidebar — and it is the fix
+              for the report "I turned it on and it does not show up in the CRM": without it the text said "CRM › Companies" and
+              told people to look in the daily menu, where the door is not.
 
-              Cada passo passa por `t()` no SÍTIO, sobre o campo do parâmetro de iteração: é a
-              forma que a catraca do espanhol resolve. Um array de passos com `t(passo)` seria
-              reprovado como "parâmetro livre".
+              Each step goes through `t()` AT THE CALL SITE, over the field of the iteration parameter: it is
+              the shape the Spanish ratchet accepts. An array of steps with `t(step)` would be
+              rejected as a "free parameter".
             */}
             {t(porta.grupo)} › {porta.hub ? <>{t(porta.hub)} › </> : null}
             {t(porta.label)}
@@ -478,9 +478,9 @@ function OndeAparece({
 }
 
 export function FormularioDeModulos({
-  ligados,
-  escondidos,
-  suspensasPorCobranca,
+  ligados: enabled,
+  escondidos: hidden,
+  suspensasPorCobranca: suspendedForBilling,
 }: {
   ligados: readonly ModuloOpcional[];
   /** Modules not yet enableable in this version and currently off: no toggle is shown. */
@@ -489,25 +489,25 @@ export function FormularioDeModulos({
   suspensasPorCobranca: number | null;
 }) {
   const t = useT();
-  const [estado, setEstado] = useState<ReadonlySet<ModuloOpcional>>(new Set(ligados));
-  const [erro, setErro] = useState<string | null>(null);
-  const [pendente, startTransition] = useTransition();
+  const [state, setState] = useState<ReadonlySet<ModuloOpcional>>(new Set(enabled));
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
-  function trocar(modulo: ModuloPorFlag, valor: boolean) {
-    setErro(null);
-    const alternar = (ligar: boolean) =>
-      setEstado((atual) => {
-        const proximo = new Set(atual);
-        if (ligar) proximo.add(modulo);
-        else proximo.delete(modulo);
-        return proximo;
+  function change(moduleKey: ModuleByFlag, value: boolean) {
+    setError(null);
+    const toggle = (turnOn: boolean) =>
+      setState((current) => {
+        const next = new Set(current);
+        if (turnOn) next.add(moduleKey);
+        else next.delete(moduleKey);
+        return next;
       });
-    alternar(valor);
+    toggle(value);
     startTransition(async () => {
-      const r = await updateModuloDaInstalacao({ modulo, ligado: valor });
+      const r = await updateModuloDaInstalacao({ modulo: moduleKey, ligado: value });
       if (!r.ok) {
-        alternar(!valor);
-        setErro(
+        toggle(!value);
+        setError(
           t(
             ehRecusaDeEscrita(r.error)
               ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
@@ -531,19 +531,19 @@ export function FormularioDeModulos({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {MODULOS_NA_TELA.filter((m) => !escondidos.includes(m.modulo)).map((m) => (
+        {MODULOS_NA_TELA.filter((m) => !hidden.includes(m.modulo)).map((m) => (
           <div key={m.modulo} className="flex items-start justify-between gap-4 rounded-lg border p-4">
-            {/* `min-w-0`: sem ele a coluna de texto não encolhe abaixo da palavra
-                mais longa (um caminho de API não quebra) e empurra o interruptor
-                para fora do cartão no celular. */}
+            {/* `min-w-0`: without it the text column does not shrink below the longest
+                word (an API path does not wrap) and pushes the switch
+                out of the card on mobile. */}
             <div className="min-w-0 space-y-1">
               <Label htmlFor={m.id} className="text-base">
                 {t(m.rotulo)}
               </Label>
               <p className="text-sm text-muted-foreground">{t(m.descricao)}</p>
-              <OndeAparece
+              <WhereItAppears
                 modulo={m.modulo}
-                ligado={estado.has(m.modulo)}
+                ligado={state.has(m.modulo)}
                 /*
                  * Translated HERE, not inside `OndeAparece`: the Spanish gate
                  * rejects `t()` on a function parameter (it would be data …)
@@ -551,27 +551,27 @@ export function FormularioDeModulos({
                 foraDoMenu={m.foraDoMenu ? t(m.foraDoMenu) : undefined}
                 painelEm={m.painelEm}
               />
-              {m.modulo === "cobranca" && estado.has("cobranca") && suspensasPorCobranca !== 0 && (
+              {m.modulo === "cobranca" && state.has("cobranca") && suspendedForBilling !== 0 && (
                 <p className="text-sm text-warning-fg">
-                  {suspensasPorCobranca === null
+                  {suspendedForBilling === null
                     ? t("We couldn't count the companies suspended for non-payment. Turning off releases all of them.")
-                    : `${t("Companies suspended for non-payment that will be released when turning off:")} ${suspensasPorCobranca}`}
+                    : `${t("Companies suspended for non-payment that will be released when turning off:")} ${suspendedForBilling}`}
                 </p>
               )}
             </div>
             <Switch
               id={m.id}
-              checked={estado.has(m.modulo)}
-              onCheckedChange={(valor) => trocar(m.modulo, valor)}
-              disabled={pendente}
+              checked={state.has(m.modulo)}
+              onCheckedChange={(value) => change(m.modulo, value)}
+              disabled={pending}
               aria-label={t(m.rotulo)}
             />
           </div>
         ))}
 
-        {erro && (
+        {error && (
           <p className="text-sm text-destructive" role="alert">
-            {erro}
+            {error}
           </p>
         )}
       </CardContent>

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/promises/:id/cancel (manager+) — a pessoa desmarca
- * um RETORNO agendado (a promessa avulsa, `cron_jobs`), não um enrollment do …
+ * POST /api/v1/ai/followups/promises/:id/cancel (manager+) — the person unmarks
+ * a scheduled RETURN (the standalone promise, `cron_jobs`), not an enrollment of …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -31,12 +31,12 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("manager", { requestId, resource: "followup_promises" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
 
-  // Admin client porque a operação compartilhada escreve atividade e lê o
-  // negócio dono do contato;
-  const resultado = await cancelaRetornoNoCrm(
+  // Admin client because the shared operation writes activity and reads the
+  // business that owns the contact;
+  const result = await cancelaRetornoNoCrm(
     {
       admin: createAdminClient(),
       orgId: org.orgId,
@@ -44,13 +44,13 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       requestId,
     },
     id,
-    // Motivo fixo e legível: quem cancela pela fila não escreve texto, e o que
-    // importa para o agente é QUEM desmarcou, não uma justificativa inventada.
+    // Fixed, readable reason: whoever cancels from the queue doesn't write text, and what
+    // matters to the agent is WHO unmarked it, not an invented justification.
     { motivo: "unmarked by a team member" },
   );
 
-  if (!resultado.ok) {
-    if (resultado.codigo === "nao_encontrado") {
+  if (!result.ok) {
+    if (result.codigo === "nao_encontrado") {
       return fail("not_found", t("Follow-up not found."), 404, { requestId });
     }
     return fail("already_terminal", t("This follow-up has already happened or was already canceled."), 409, {
@@ -68,16 +68,16 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     metadata: {
       actor_type: "user",
       via: "fila",
-      contact_id: resultado.retorno.contactId,
-      lead_id: resultado.alvo?.leadId ?? null,
+      contact_id: result.retorno.contactId,
+      lead_id: result.alvo?.leadId ?? null,
     },
   });
 
   return ok(
     {
-      id: resultado.retorno.id,
+      id: result.retorno.id,
       status: "cancelado",
-      cancelled_at: resultado.retorno.canceladoEm,
+      cancelled_at: result.retorno.canceladoEm,
     },
     { requestId },
   );

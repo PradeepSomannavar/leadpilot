@@ -20,39 +20,39 @@ export async function GET(
 
   const user = await loadAuthUser();
   if (!user) return comIdDaRequisicao(new NextResponse(null, { status: 401 }), _req);
-  const ativa = await orgAtivaDaApi(user);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const activeResult = await orgAtivaDaApi(user);
+  if (!activeResult.ok) return activeResult.response;
+  const activeOrg = activeResult.org;
   if (!activeOrg) return comIdDaRequisicao(new NextResponse(null, { status: 403 }), _req);
 
   const supabase = await createClient();
-  const buscar = (colunas: string) =>
+  const querySession = (columns: string) =>
     supabase
       .from("channel_sessions")
-      .select(colunas)
+      .select(columns)
       .eq("organization_id", activeOrg.orgId)
       .eq("id", id)
       .maybeSingle();
-  // Tolerante à coluna ausente: num clone sem a migration 0106 nada está
-  // arquivado, e exigir a coluna aqui apagaria o QR de quem está pareando agora …
+  // Tolerant of a missing column: on a clone without migration 0106, nothing is
+  // archived, and requiring the column here would remove the QR from someone pairing now …
   const { data: sessionRaw } = await queryTolerantToMissingArchived(
-    () => buscar(`waha_session_name, ${ARCHIVED_AT}`),
-    () => buscar("waha_session_name"),
+    () => querySession(`waha_session_name, ${ARCHIVED_AT}`),
+    () => querySession("waha_session_name"),
   );
   const session = sessionRaw as {
     waha_session_name: string | null;
     archived_at?: string | null;
   } | null;
   if (!session) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), _req);
-  // 409, não 404: o canal ESTÁ na organização — foi excluído. O corpo é vazio
-  // porque quem consome isto é um <img>; o cabeçalho é para quem depura.
+  // 409, not 404: the channel EXISTS in the organization — it was deleted. The body is empty
+  // because this is consumed by an <img>; the header is for whoever is debugging.
   if (session.archived_at) {
     return comIdDaRequisicao(new NextResponse(null, {
       status: 409,
       headers: { "x-channel-state": "archived" },
     }), _req);
   }
-  // Canal oficial não pareia por QR: `waha_session_name` é NULL nele por CHECK.
+  // Official channels don't pair by QR: `waha_session_name` is NULL due to a CHECK constraint.
   if (!session.waha_session_name) {
     return comIdDaRequisicao(new NextResponse(null, {
       status: 409,

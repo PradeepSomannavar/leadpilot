@@ -4,8 +4,8 @@ import { subirImagemDoCabecalho } from "@/lib/channels/templates-midia";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 
 /**
- * A imagem do cabeçalho de uma definição do canal INTERMEDIADO — subir do
- * computador, sem colar URL.
+ * The header image of an INTERMEDIATED channel definition — upload from the
+ * computer, without pasting a URL.
  */
 export const dynamic = "force-dynamic";
 

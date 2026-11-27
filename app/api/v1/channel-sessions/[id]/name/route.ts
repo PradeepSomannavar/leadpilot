@@ -15,7 +15,7 @@ const nameSchema = z
   .object({ display_name: z.string().trim().min(1).max(80) })
   .strict();
 
-/** Altera somente o rótulo interno do canal; nenhum nome é enviado ao provedor. */
+/** Changes only the channel's internal label; no name is sent to the provider. */
 export async function PATCH(req: NextRequest, { params }: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;

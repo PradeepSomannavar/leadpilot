@@ -17,12 +17,12 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const USER = "11111111-1111-4111-8111-111111111111";
-const TIPO_DA_ORG = "44444444-4444-4444-8444-444444444444";
-const TIPO_DA_OUTRA = "55555555-5555-4555-8555-555555555555";
+const ORG_TYPE = "44444444-4444-4444-8444-444444444444";
+const OTHER_TYPE = "55555555-5555-4555-8555-555555555555";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   name: string;
@@ -32,68 +32,68 @@ interface Linha {
   [k: string]: unknown;
 }
 
-function linha(over: Partial<Linha> & { id: string; organization_id: string }): Linha {
+function row(over: Partial<Row> & { id: string; organization_id: string }): Row {
   return {
     name: "Consultation",
     slug: `slug-${over.id}`,
-    // Como o banco entrega desde a 0194: desligado, 1440 min guardados.
+    // As returned by the database since 0194: disabled, with 1,440 minutes stored.
     reminder_enabled: false,
     reminder_minutes_before: 1440,
     ...over,
   };
 }
 
-/** Toda escrita que chegou ao banco, com os filtros que a acompanharam. */
-interface Escrita {
+/** Every write that reached the database, along with its filters. */
+interface Write {
   op: "insert" | "update";
   campos: Record<string, unknown>;
   filtros: Record<string, unknown>;
 }
 
 function makeAdmin(
-  linhas: Linha[],
-  canais: Array<Record<string, unknown>> = [],
-  modelos: Array<Record<string, unknown>> = [],
+  typeRows: Row[],
+  channels: Array<Record<string, unknown>> = [],
+  templates: Array<Record<string, unknown>> = [],
 ) {
-  const escritas: Escrita[] = [];
+  const writes: Write[] = [];
 
   function builder() {
-    const filtros: Record<string, unknown> = {};
+    const filters: Record<string, unknown> = {};
     let op: "insert" | "update" | null = null;
-    let campos: Record<string, unknown> = {};
+    let fields: Record<string, unknown> = {};
 
     function resolver(): { data: unknown; error: null } {
       if (op === "insert") {
-        escritas.push({ op, campos, filtros });
-        const nova = linha({
+        writes.push({ op, campos: fields, filtros: filters });
+        const newTarget = row({
           id: "66666666-6666-4666-8666-666666666666",
-          organization_id: String(campos.organization_id),
-          ...(campos as Partial<Linha>),
+          organization_id: String(fields.organization_id),
+          ...(fields as Partial<Row>),
         });
-        linhas.push(nova);
-        return { data: { id: nova.id, slug: nova.slug }, error: null };
+        typeRows.push(newTarget);
+        return { data: { id: newTarget.id, slug: newTarget.slug }, error: null };
       }
-      escritas.push({ op: "update", campos, filtros });
-      const alvo = linhas.filter((l) =>
-        Object.entries(filtros).every(([k, v]) => (l as Record<string, unknown>)[k] === v),
+      writes.push({ op: "update", campos: fields, filtros: filters });
+      const target = typeRows.filter((l) =>
+        Object.entries(filters).every(([k, v]) => (l as Record<string, unknown>)[k] === v),
       );
-      for (const l of alvo) Object.assign(l, campos);
-      return { data: alvo[0] ? { id: alvo[0].id } : null, error: null };
+      for (const l of target) Object.assign(l, fields);
+      return { data: target[0] ? { id: target[0].id } : null, error: null };
     }
 
     const api = {
       insert(v: Record<string, unknown>) {
         op = "insert";
-        campos = v;
+        fields = v;
         return api;
       },
       update(v: Record<string, unknown>) {
         op = "update";
-        campos = v;
+        fields = v;
         return api;
       },
-      eq(coluna: string, valor: unknown) {
-        filtros[coluna] = valor;
+      eq(column: string, value: unknown) {
+        filters[column] = value;
         return api;
       },
       select() {
@@ -106,31 +106,31 @@ function makeAdmin(
   }
 
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela === "channel_sessions") {
-        const filtros: Record<string, unknown> = {};
+    from: (table: string) => {
+      if (table === "channel_sessions") {
+        const filters: Record<string, unknown> = {};
         const c = {
           select: () => c,
-          eq(k: string, v: unknown) { filtros[k] = v; return c; },
-          maybeSingle: async () => ({ data: canais.find((r) => Object.entries(filtros).every(([k,v]) => r[k] === v)) ?? null, error: null }),
+          eq(k: string, v: unknown) { filters[k] = v; return c; },
+          maybeSingle: async () => ({ data: channels.find((r) => Object.entries(filters).every(([k,v]) => r[k] === v)) ?? null, error: null }),
         };
         return c;
       }
-      if (tabela === "meta_templates") {
-        const filtros: Record<string, unknown> = {};
+      if (table === "meta_templates") {
+        const filters: Record<string, unknown> = {};
         const c = {
           select: () => c,
-          eq(k: string, v: unknown) { filtros[k] = v; return c; },
-          maybeSingle: async () => ({ data: modelos.find((r) => Object.entries(filtros).every(([k,v]) => r[k] === v)) ?? null, error: null }),
+          eq(k: string, v: unknown) { filters[k] = v; return c; },
+          maybeSingle: async () => ({ data: templates.find((r) => Object.entries(filters).every(([k,v]) => r[k] === v)) ?? null, error: null }),
         };
         return c;
       }
-      expect(tabela, "a rota mexeu em outra tabela").toBe("calendar_event_types");
+      expect(table, "a rota mexeu em outra tabela").toBe("calendar_event_types");
       return builder();
     },
   } as unknown as ReturnType<typeof createAdminClient>);
 
-  return { escritas };
+  return { escritas: writes };
 }
 
 function authOk(role: "manager" | "admin" = "manager"): void {
@@ -154,7 +154,7 @@ function req(metodo: "POST" | "PATCH", body: unknown) {
   });
 }
 
-async function corpoDeErro(res: Response) {
+async function errorBody(res: Response) {
   return (await res.json()) as { error: { code: string; message: string } };
 }
 
@@ -162,11 +162,11 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("POST /api/v1/agenda/tipos — o lembrete no nascimento do tipo", () => {
-  it("liga o lembrete pedido, e o valor CHEGA ao banco", async () => {
+describe("POST /api/v1/agenda/tipos — reminder settings when creating a type", () => {
+  it("enables the requested reminder, and the value REACHES the database", async () => {
     authOk();
-    const linhas: Linha[] = [];
-    makeAdmin(linhas);
+    const typeRows: Row[] = [];
+    makeAdmin(typeRows);
     const { POST } = await import("./route");
 
     const res = await POST(
@@ -181,16 +181,16 @@ describe("POST /api/v1/agenda/tipos — o lembrete no nascimento do tipo", () =>
     );
 
     expect(res.status).toBe(201);
-    // A LINHA, não o schema: um handler que validasse e descartasse o campo
-    // devolveria 201 igual.
-    expect(linhas[0]?.reminder_enabled).toBe(true);
-    expect(linhas[0]?.reminder_minutes_before).toBe(60);
+    // The ROW, not the schema: a handler that validated and discarded the
+    // field would still return 201.
+    expect(typeRows[0]?.reminder_enabled).toBe(true);
+    expect(typeRows[0]?.reminder_minutes_before).toBe(60);
   });
 
-  it("sem o campo, o INSERT não o menciona — quem decide segue sendo o default do banco", async () => {
+  it("without the field, INSERT omits it — the database default remains authoritative", async () => {
     authOk();
-    const linhas: Linha[] = [];
-    const db = makeAdmin(linhas);
+    const typeRows: Row[] = [];
+    const db = makeAdmin(typeRows);
     const { POST } = await import("./route");
 
     await POST(
@@ -207,78 +207,78 @@ describe("POST /api/v1/agenda/tipos — o lembrete no nascimento do tipo", () =>
   });
 });
 
-describe("PATCH /api/v1/agenda/tipos — ligar e desligar depois", () => {
-  it("liga o lembrete de um tipo que já existia", async () => {
+describe("PATCH /api/v1/agenda/tipos — enable and disable later", () => {
+  it("enables the reminder for an existing type", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
     const res = await PATCH(
-      req("PATCH", { id: TIPO_DA_ORG, reminder_enabled: true, reminder_minutes_before: 120 }),
+      req("PATCH", { id: ORG_TYPE, reminder_enabled: true, reminder_minutes_before: 120 }),
     );
 
     expect(res.status).toBe(200);
-    expect(linhas[0]?.reminder_enabled).toBe(true);
-    expect(linhas[0]?.reminder_minutes_before).toBe(120);
+    expect(typeRows[0]?.reminder_enabled).toBe(true);
+    expect(typeRows[0]?.reminder_minutes_before).toBe(120);
   });
 
-  it("desligar NÃO apaga a antecedência guardada", async () => {
+  it("disabling does NOT erase the stored lead time", async () => {
     authOk();
-    const linhas = [
-      linha({ id: TIPO_DA_ORG, organization_id: ORG, reminder_enabled: true, reminder_minutes_before: 90 }),
+    const typeRows = [
+      row({ id: ORG_TYPE, organization_id: ORG, reminder_enabled: true, reminder_minutes_before: 90 }),
     ];
-    makeAdmin(linhas);
+    makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_enabled: false }));
+    await PATCH(req("PATCH", { id: ORG_TYPE, reminder_enabled: false }));
 
-    expect(linhas[0]?.reminder_enabled).toBe(false);
-    expect(linhas[0]?.reminder_minutes_before).toBe(90);
+    expect(typeRows[0]?.reminder_enabled).toBe(false);
+    expect(typeRows[0]?.reminder_minutes_before).toBe(90);
   });
 
-  it("grava o texto próprio, e string em branco VOLTA ao padrão", async () => {
+  it("saves custom text, and a blank string RESTORES the default", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    const gravou = await PATCH(
-      req("PATCH", { id: TIPO_DA_ORG, reminder_body: "  Oi {{nome}}, te espero {{hora}}.  " }),
+    const wrote = await PATCH(
+      req("PATCH", { id: ORG_TYPE, reminder_body: "  Oi {{nome}}, te espero {{hora}}.  " }),
     );
-    expect(gravou.status).toBe(200);
-    expect(linhas[0]?.reminder_body).toBe("Oi {{nome}}, te espero {{hora}}.");
+    expect(wrote.status).toBe(200);
+    expect(typeRows[0]?.reminder_body).toBe("Oi {{nome}}, te espero {{hora}}.");
 
-    const limpou = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_body: "   " }));
+    const limpou = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_body: "   " }));
     expect(limpou.status).toBe(200);
-    expect(linhas[0]?.reminder_body).toBeNull();
+    expect(typeRows[0]?.reminder_body).toBeNull();
     expect(db.escritas.at(-1)?.campos).toMatchObject({ reminder_body: null });
   });
 
-  it("recusa texto maior que 1000 caracteres sem escrever", async () => {
+  it("rejects text longer than 1,000 characters without writing", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_body: "x".repeat(1001) }));
+    const res = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_body: "x".repeat(1001) }));
 
     expect(res.status).toBe(422);
-    const corpo = await corpoDeErro(res);
-    expect(corpo.error.message).toMatch(/1000/);
+    const responseBody = await errorBody(res);
+    expect(responseBody.error.message).toMatch(/1000/);
     expect(db.escritas).toEqual([]);
   });
 
-  it("grava um texto por extra, e aceita mais de 3 extras", async () => {
+  it("saves text for each additional reminder and accepts more than three", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
     const extras = [180, 120, 60, 30];
     const res = await PATCH(
       req("PATCH", {
-        id: TIPO_DA_ORG,
+        id: ORG_TYPE,
         reminder_enabled: true,
         reminder_minutes_before: 1440,
         reminder_extra_offsets_minutes: extras,
@@ -288,23 +288,23 @@ describe("PATCH /api/v1/agenda/tipos — ligar e desligar depois", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(linhas[0]?.reminder_extra_offsets_minutes).toEqual(extras);
-    expect(linhas[0]?.reminder_bodies).toEqual({ "180": "Falta pouco", "60": "Tô chegando" });
+    expect(typeRows[0]?.reminder_extra_offsets_minutes).toEqual(extras);
+    expect(typeRows[0]?.reminder_bodies).toEqual({ "180": "Falta pouco", "60": "Tô chegando" });
     expect(db.escritas.at(-1)?.campos).toMatchObject({
       reminder_extra_offsets_minutes: extras,
       reminder_bodies: { "180": "Falta pouco", "60": "Tô chegando" },
     });
   });
 
-  it("recusa o 21º extra — teto de segurança, não de produto", async () => {
+  it("rejects the 21st extra — a safety limit, not a product limit", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
     const extras = Array.from({ length: 21 }, (_, i) => 15 + i * 15);
     const res = await PATCH(
-      req("PATCH", { id: TIPO_DA_ORG, reminder_extra_offsets_minutes: extras }),
+      req("PATCH", { id: ORG_TYPE, reminder_extra_offsets_minutes: extras }),
     );
 
     expect(res.status).toBe(422);
@@ -312,101 +312,101 @@ describe("PATCH /api/v1/agenda/tipos — ligar e desligar depois", () => {
   });
 });
 
-describe("a faixa aceita — mais estreita que o CHECK do banco, de propósito", () => {
+describe("accepted range — intentionally narrower than the database CHECK", () => {
   it.each([
     ["0 minutos — nunca dispara", 0],
     ["14 minutos — abaixo de três ciclos do cron", 14],
     ["10 dias — mais que o teto de 7", 14_400],
     ["30 dias — a borda do CHECK do banco", 43_200],
-  ])("recusa %s com 422, em português, e SEM escrita", async (_nome, minutos) => {
+  ])("rejects %s with 422, in Portuguese, and WITHOUT writing", async (_name, minutes) => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_minutes_before: minutos }));
+    const res = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_minutes_before: minutes }));
 
     expect(res.status).toBe(422);
-    const corpo = await corpoDeErro(res);
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message, "a recusa saiu em inglês, do default do Zod").toMatch(/lembrete/i);
+    const responseBody = await errorBody(res);
+    expect(responseBody.error.code).toBe("validation_failed");
+    expect(responseBody.error.message, "a recusa saiu em inglês, do default do Zod").toMatch(/lembrete/i);
     expect(db.escritas, "recusou e escreveu mesmo assim").toEqual([]);
-    expect(linhas[0]?.reminder_minutes_before).toBe(1440);
+    expect(typeRows[0]?.reminder_minutes_before).toBe(1440);
   });
 
   it.each([
     ["o piso", 15],
     ["o teto", 10_080],
-  ])("aceita %s da faixa", async (_nome, minutos) => {
+  ])("accepts %s within the range", async (_name, minutes) => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_minutes_before: minutos }));
+    const res = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_minutes_before: minutes }));
 
     expect(res.status).toBe(200);
-    expect(linhas[0]?.reminder_minutes_before).toBe(minutos);
+    expect(typeRows[0]?.reminder_minutes_before).toBe(minutes);
   });
 
-  it("recusa valor que não é número inteiro", async () => {
+  it("rejects a value that is not an integer", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_minutes_before: "60" }));
+    const res = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_minutes_before: "60" }));
 
     expect(res.status).toBe(422);
     expect(db.escritas).toEqual([]);
   });
 });
 
-describe("isolamento entre organizações", () => {
-  it("a organização A não liga o lembrete de um tipo da B", async () => {
+describe("organization isolation", () => {
+  it("organization A cannot enable a reminder for organization B's type", async () => {
     authOk();
-    const daOutra = linha({ id: TIPO_DA_OUTRA, organization_id: OUTRA_ORG });
-    const linhas = [daOutra];
-    makeAdmin(linhas);
+    const fromOther = row({ id: OTHER_TYPE, organization_id: OTHER_ORG });
+    const typeRows = [fromOther];
+    makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
     const res = await PATCH(
-      req("PATCH", { id: TIPO_DA_OUTRA, reminder_enabled: true, reminder_minutes_before: 30 }),
+      req("PATCH", { id: OTHER_TYPE, reminder_enabled: true, reminder_minutes_before: 30 }),
     );
 
     expect(res.status).toBe(404);
-    expect(daOutra.reminder_enabled, "a organização A ligou o lembrete da B").toBe(false);
-    expect(daOutra.reminder_minutes_before).toBe(1440);
+    expect(fromOther.reminder_enabled, "a organização A ligou o lembrete da B").toBe(false);
+    expect(fromOther.reminder_minutes_before).toBe(1440);
   });
 
-  it("alterar exige manager", async () => {
+  it("updating requires manager access", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden", "sem permissão", 403, {}),
     });
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
 
-    const res = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_enabled: true }));
+    const res = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_enabled: true }));
 
     expect(res.status).toBe(403);
     expect(db.escritas).toEqual([]);
-    // O teste acima recusaria igual se a rota pedisse `viewer` — quem prende o
-    // papel é a asserção sobre o argumento.
+    // The test above would also reject if the route required `viewer` — the
+    // assertion on the argument verifies the required role.
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 });
 
 describe("GET /api/v1/agenda/tipos", () => {
-  it("publica o estado do lembrete — sem ele, a tela só sabe pedir, nunca saber", async () => {
+  it("returns the reminder state — without it, the screen can request changes but cannot read the state", async () => {
     authOk();
     makeAdmin([]);
     vi.mocked(listaTiposDeAtendimento).mockResolvedValue({
       ok: true,
       tipos: [
         {
-          id: TIPO_DA_ORG,
+          id: ORG_TYPE,
           nome: "Consultation",
           slug: "consulta",
           descricao: null,
@@ -436,7 +436,7 @@ describe("GET /api/v1/agenda/tipos", () => {
     const res = await GET(new NextRequest("http://localhost/api/v1/agenda/tipos"));
 
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as {
+    const responseBody = (await res.json()) as {
       data: Array<{
         reminder_enabled: boolean;
         reminder_minutes_before: number;
@@ -445,17 +445,17 @@ describe("GET /api/v1/agenda/tipos", () => {
         levar_dados_do_negocio: boolean;
       }>;
     };
-    expect(corpo.data[0]?.reminder_enabled).toBe(true);
-    expect(corpo.data[0]?.levar_dados_do_negocio).toBe(true);
-    expect(corpo.data[0]?.reminder_minutes_before).toBe(180);
-    expect(corpo.data[0]?.reminder_body).toBe("Oi {{nome}}, te espero {{dia}} às {{hora}}.");
-    expect(corpo.data[0]?.reminder_bodies).toEqual({});
+    expect(responseBody.data[0]?.reminder_enabled).toBe(true);
+    expect(responseBody.data[0]?.levar_dados_do_negocio).toBe(true);
+    expect(responseBody.data[0]?.reminder_minutes_before).toBe(180);
+    expect(responseBody.data[0]?.reminder_body).toBe("Oi {{nome}}, te espero {{dia}} às {{hora}}.");
+    expect(responseBody.data[0]?.reminder_bodies).toEqual({});
   });
 });
 
 
-describe("levar os dados do negócio ao Google — a chave do tipo", () => {
-  it("sem o campo, o INSERT não o menciona", async () => {
+describe("include deal details in Google — the type setting", () => {
+  it("without the field, INSERT omits it", async () => {
     authOk();
     const db = makeAdmin([]);
     const { POST } = await import("./route");
@@ -463,131 +463,131 @@ describe("levar os dados do negócio ao Google — a chave do tipo", () => {
     expect(Object.keys(db.escritas[0]?.campos ?? {})).not.toContain("levar_dados_do_negocio");
   });
 
-  it("PATCH liga e desliga, e o valor CHEGA à linha", async () => {
+  it("PATCH enables and disables it, and the value REACHES the row", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG, levar_dados_do_negocio: false })];
-    makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG, levar_dados_do_negocio: false })];
+    makeAdmin(typeRows);
     const { PATCH } = await import("./route");
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, levar_dados_do_negocio: true }))).status).toBe(200);
-    expect(linhas[0]?.levar_dados_do_negocio).toBe(true);
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, levar_dados_do_negocio: false }))).status).toBe(200);
-    expect(linhas[0]?.levar_dados_do_negocio).toBe(false);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, levar_dados_do_negocio: true }))).status).toBe(200);
+    expect(typeRows[0]?.levar_dados_do_negocio).toBe(true);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, levar_dados_do_negocio: false }))).status).toBe(200);
+    expect(typeRows[0]?.levar_dados_do_negocio).toBe(false);
   });
 
-  it("recusa valor que não é booleano sem escrever", async () => {
+  it("rejects a non-boolean value without writing", async () => {
     authOk();
-    const linhas = [linha({ id: TIPO_DA_ORG, organization_id: ORG, levar_dados_do_negocio: false })];
-    const db = makeAdmin(linhas);
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG, levar_dados_do_negocio: false })];
+    const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, levar_dados_do_negocio: "sim" }))).status).toBe(422);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, levar_dados_do_negocio: "sim" }))).status).toBe(422);
     expect(db.escritas).toHaveLength(0);
-    expect(linhas[0]?.levar_dados_do_negocio).toBe(false);
+    expect(typeRows[0]?.levar_dados_do_negocio).toBe(false);
   });
 });
 
-describe("canal do lembrete na API de tipos", () => {
-  const CANAL = "77777777-7777-4777-8777-777777777777";
-  it("PATCH persiste canal da organização e permite limpar para automático", async () => {
+describe("reminder channel in the type API", () => {
+  const CHANNEL = "77777777-7777-4777-8777-777777777777";
+  it("PATCH saves the organization channel and allows clearing it to automatic", async () => {
     authOk();
-    const rows = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    makeAdmin(rows, [{ id: CANAL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null }]);
+    const rows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    makeAdmin(rows, [{ id: CHANNEL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null }]);
     const { PATCH } = await import("./route");
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_channel_session_id: CANAL }))).status).toBe(200);
-    expect(rows[0]?.reminder_channel_session_id).toBe(CANAL);
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_channel_session_id: null }))).status).toBe(200);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, reminder_channel_session_id: CHANNEL }))).status).toBe(200);
+    expect(rows[0]?.reminder_channel_session_id).toBe(CHANNEL);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, reminder_channel_session_id: null }))).status).toBe(200);
     expect(rows[0]?.reminder_channel_session_id).toBeNull();
   });
   it.each([
-    { organization_id: OUTRA_ORG }, { archived_at: "2026-10-01T00:00:00Z" }, { provider: CHANNEL_PROVIDER_WACALLS },
-  ])("recusa canal %j antes de escrever", async (patch) => {
+    { organization_id: OTHER_ORG }, { archived_at: "2026-10-01T00:00:00Z" }, { provider: CHANNEL_PROVIDER_WACALLS },
+  ])("rejects channel %j before writing", async (patch) => {
     authOk();
-    const { escritas } = makeAdmin([linha({ id: TIPO_DA_ORG, organization_id: ORG })], [
-      { id: CANAL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null, ...patch },
+    const { escritas: writes } = makeAdmin([row({ id: ORG_TYPE, organization_id: ORG })], [
+      { id: CHANNEL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null, ...patch },
     ]);
     const { PATCH } = await import("./route");
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_channel_session_id: CANAL }))).status).toBe(422);
-    expect(escritas).toHaveLength(0);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, reminder_channel_session_id: CHANNEL }))).status).toBe(422);
+    expect(writes).toHaveLength(0);
   });
-  it("POST valida e persiste a configuração no nascimento", async () => {
-    authOk(); const rows: Linha[] = [];
-    makeAdmin(rows, [{ id: CANAL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null }]);
+  it("POST validates and saves the setting on creation", async () => {
+    authOk(); const rows: Row[] = [];
+    makeAdmin(rows, [{ id: CHANNEL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null }]);
     const { POST } = await import("./route");
-    expect((await POST(req("POST", { name: "Design", category: "procedimento", duration_minutes: 30, location_kind: "in_person", reminder_channel_session_id: CANAL }))).status).toBe(201);
-    expect(rows[0]?.reminder_channel_session_id).toBe(CANAL);
+    expect((await POST(req("POST", { name: "Design", category: "procedimento", duration_minutes: 30, location_kind: "in_person", reminder_channel_session_id: CHANNEL }))).status).toBe(201);
+    expect(rows[0]?.reminder_channel_session_id).toBe(CHANNEL);
   });
 });
 
-describe("modelo do lembrete fora da janela na API de tipos", () => {
-  const CANAL = "77777777-7777-4777-8777-777777777777";
-  const OUTRO_CANAL = "88888888-8888-4888-8888-888888888888";
-  const MODELO = "99999999-9999-4999-8999-999999999999";
-  const modelo = (over: Record<string, unknown> = {}) => ({
-    id: MODELO,
+describe("out-of-window reminder template in the type API", () => {
+  const CHANNEL = "77777777-7777-4777-8777-777777777777";
+  const OTHER_CHANNEL = "88888888-8888-4888-8888-888888888888";
+  const TEMPLATE = "99999999-9999-4999-8999-999999999999";
+  const template = (over: Record<string, unknown> = {}) => ({
+    id: TEMPLATE,
     organization_id: ORG,
-    channel_session_id: CANAL,
+    channel_session_id: CHANNEL,
     name: "lembrete_da_consulta",
     language: "pt_BR",
     parameter_format: "POSITIONAL",
     components: [{ type: "BODY", text: "Oi {{1}}, sua consulta: {{2}}." }],
     ...over,
   });
-  const canalDaOrg = { id: CANAL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null };
+  const orgChannel = { id: CHANNEL, organization_id: ORG, provider: DEFAULT_CHANNEL_PROVIDER, archived_at: null };
 
-  it("PATCH persiste o modelo da organização e permite voltar a nenhum", async () => {
+  it("PATCH saves the organization template and allows clearing it", async () => {
     authOk();
-    const rows = [linha({ id: TIPO_DA_ORG, organization_id: ORG })];
-    makeAdmin(rows, [canalDaOrg], [modelo()]);
+    const rows = [row({ id: ORG_TYPE, organization_id: ORG })];
+    makeAdmin(rows, [orgChannel], [template()]);
     const { PATCH } = await import("./route");
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_meta_template_id: MODELO }))).status).toBe(200);
-    expect(rows[0]?.reminder_meta_template_id).toBe(MODELO);
-    // Com o número do mesmo pedido, sendo o dono do modelo: aceita.
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, reminder_meta_template_id: TEMPLATE }))).status).toBe(200);
+    expect(rows[0]?.reminder_meta_template_id).toBe(TEMPLATE);
+    // Accept when using the same number as the request and owning the template.
     expect(
-      (await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_channel_session_id: CANAL, reminder_meta_template_id: MODELO }))).status,
+      (await PATCH(req("PATCH", { id: ORG_TYPE, reminder_channel_session_id: CHANNEL, reminder_meta_template_id: TEMPLATE }))).status,
     ).toBe(200);
-    expect((await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_meta_template_id: null }))).status).toBe(200);
+    expect((await PATCH(req("PATCH", { id: ORG_TYPE, reminder_meta_template_id: null }))).status).toBe(200);
     expect(rows[0]?.reminder_meta_template_id).toBeNull();
   });
 
   it.each([
-    ["de outra organização", { organization_id: OUTRA_ORG }],
+    ["de outra organização", { organization_id: OTHER_ORG }],
     ["com variável nomeada", { parameter_format: "NAMED", components: [{ type: "BODY", text: "Oi {{nome}}" }] }],
     ["com mídia no cabeçalho", { components: [{ type: "HEADER", format: "IMAGE" }, { type: "BODY", text: "Oi {{1}}" }] }],
     ["com mais de quatro variáveis", { components: [{ type: "BODY", text: "{{1}} {{2}} {{3}} {{4}} {{5}}" }] }],
-  ])("recusa modelo %s antes de escrever", async (_caso, over) => {
+  ])("rejects template %s before writing", async (_case, over) => {
     authOk();
-    const { escritas } = makeAdmin([linha({ id: TIPO_DA_ORG, organization_id: ORG })], [canalDaOrg], [modelo(over)]);
+    const { escritas: writes } = makeAdmin([row({ id: ORG_TYPE, organization_id: ORG })], [orgChannel], [template(over)]);
     const { PATCH } = await import("./route");
-    const res = await PATCH(req("PATCH", { id: TIPO_DA_ORG, reminder_meta_template_id: MODELO }));
+    const res = await PATCH(req("PATCH", { id: ORG_TYPE, reminder_meta_template_id: TEMPLATE }));
     expect(res.status).toBe(422);
-    expect((await corpoDeErro(res)).error.code).toBe("validation_failed");
-    expect(escritas).toHaveLength(0);
+    expect((await errorBody(res)).error.code).toBe("validation_failed");
+    expect(writes).toHaveLength(0);
   });
 
-  it("recusa modelo de OUTRO número que o escolhido no mesmo pedido — o lembrete nunca troca de número", async () => {
+  it("rejects a template from a DIFFERENT number than the request — reminders never switch numbers", async () => {
     authOk();
-    const { escritas } = makeAdmin(
-      [linha({ id: TIPO_DA_ORG, organization_id: ORG })],
-      [canalDaOrg],
-      [modelo({ channel_session_id: OUTRO_CANAL })],
+    const { escritas: writes } = makeAdmin(
+      [row({ id: ORG_TYPE, organization_id: ORG })],
+      [orgChannel],
+      [template({ channel_session_id: OTHER_CHANNEL })],
     );
     const { PATCH } = await import("./route");
     const res = await PATCH(
-      req("PATCH", { id: TIPO_DA_ORG, reminder_channel_session_id: CANAL, reminder_meta_template_id: MODELO }),
+      req("PATCH", { id: ORG_TYPE, reminder_channel_session_id: CHANNEL, reminder_meta_template_id: TEMPLATE }),
     );
     expect(res.status).toBe(422);
-    expect((await corpoDeErro(res)).error.message).toMatch(/The chosen template belongs to another number\./);
-    expect(escritas).toHaveLength(0);
+    expect((await errorBody(res)).error.message).toMatch(/The chosen template belongs to another number\./);
+    expect(writes).toHaveLength(0);
   });
 
-  it("POST valida e persiste o modelo no nascimento do tipo", async () => {
+  it("POST validates and saves the template when creating the type", async () => {
     authOk();
-    const rows: Linha[] = [];
-    makeAdmin(rows, [canalDaOrg], [modelo()]);
+    const rows: Row[] = [];
+    makeAdmin(rows, [orgChannel], [template()]);
     const { POST } = await import("./route");
     const res = await POST(
-      req("POST", { name: "Follow-up", category: "retorno", duration_minutes: 15, location_kind: "in_person", reminder_meta_template_id: MODELO }),
+      req("POST", { name: "Follow-up", category: "retorno", duration_minutes: 15, location_kind: "in_person", reminder_meta_template_id: TEMPLATE }),
     );
     expect(res.status).toBe(201);
-    expect(rows[0]?.reminder_meta_template_id).toBe(MODELO);
+    expect(rows[0]?.reminder_meta_template_id).toBe(TEMPLATE);
   });
 });

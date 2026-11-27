@@ -1,6 +1,6 @@
 /**
- * GET/PUT /api/v1/channel-sessions/[id]/groups — os grupos do número e a chave de cada um.
- * Só gerente ou administrador. A organização vem da sessão autenticada, nunca do body.
+ * GET/PUT /api/v1/channel-sessions/[id]/groups — this number's groups and each group's setting.
+ * Managers or admins only. The organization comes from the authenticated session, never the body.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -17,10 +17,10 @@ export const dynamic = "force-dynamic";
 
 const idSchema = z.string().uuid();
 /**
- * UM PUT troca UMA das duas chaves por grupo (#2729): `enabled` (entrar na
- * inbox — mexe no filtro do WhatsApp) ou `ia_responde` (a IA passar a …
+ * One PUT changes ONE of the two settings per group (#2729): `enabled` (include in the
+ * inbox — affects the WhatsApp filter) or `ia_responde` (allow the AI to …
  */
-const corpoSchema = z
+const bodySchema = z
   .object({
     group_chat_id: z.string().regex(/^[\d-]+@g\.us$/),
     subject: z.string().max(200).nullable().optional(),
@@ -38,15 +38,15 @@ const STATUS: Record<GrupoError["code"], number> = {
   sessao_nao_encontrada: 404,
   canal_sem_grupos: 409,
   filtro_nao_confirmado: 502,
-  // #2729 — a chave da IA só existe para grupo já LIGADO: sem linha na fila não
-  // há mensagem nossa na inbox, logo não há nada para a IA responder.
+  // #2729 — the AI setting exists only for a group that is already ON: without a queue row there is no
+  // message of ours in the inbox, so there is nothing for the AI to reply to.
   grupo_desligado: 409,
 };
 
-function falhaDeGrupo(err: unknown, requestId: string): Response {
+function groupFailure(err: unknown, requestId: string): Response {
   if (err instanceof GrupoError) return fail(err.code, err.code, STATUS[err.code], { requestId });
-  // O resto é o transporte: sessão fora de WORKING, provedor fora do ar ou sem
-  // configuração.
+  // The rest is transport: session not WORKING, provider unavailable, or missing
+  // configuration.
   logger.warn("grupos: o transporte do canal não respondeu", {
     requestId,
     causa: err instanceof Error ? err.message : String(err),
@@ -66,13 +66,13 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const id = idSchema.safeParse((await ctx.params).id);
   if (!id.success) return fail("validation_error", "invalid id", 400, { requestId });
   try {
-    const grupos = await listarGruposDoNumero(criarDepsDeGrupos(createAdminClient()), {
+    const groups = await listarGruposDoNumero(criarDepsDeGrupos(createAdminClient()), {
       organizationId: authz.org.orgId,
       channelSessionId: id.data,
     });
-    return ok(grupos, { requestId });
+    return ok(groups, { requestId });
   } catch (err) {
-    return falhaDeGrupo(err, requestId);
+    return groupFailure(err, requestId);
   }
 }
 
@@ -83,18 +83,18 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const authz = await requireRole("manager", { requestId, resource: "channel_session_groups" });
   if (!authz.ok) return authz.response;
   const id = idSchema.safeParse((await ctx.params).id);
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => null));
-  if (!id.success || !corpo.success) return fail("validation_error", "invalid data", 400, { requestId });
+  const body = bodySchema.safeParse(await req.json().catch(() => null));
+  if (!id.success || !body.success) return fail("validation_error", "invalid data", 400, { requestId });
   try {
     const deps = criarDepsDeGrupos(createAdminClient());
-    // #2729 — a chave da IA vem PRIMEIRA porque é a exceção: o body traz UMA
-    // das duas (o schema recusa as duas juntas), e a organização vem SEMPRE da …
-    if (corpo.data.ia_responde !== undefined) {
+    // #2729 — the AI setting is checked FIRST because it is the exception: the body carries ONE
+    // of the two (the schema rejects both together), and the organization always comes from …
+    if (body.data.ia_responde !== undefined) {
       const r = await definirIaDoGrupo(deps, {
         organizationId: authz.org.orgId,
         channelSessionId: id.data,
-        groupChatId: corpo.data.group_chat_id,
-        iaResponde: corpo.data.ia_responde,
+        groupChatId: body.data.group_chat_id,
+        iaResponde: body.data.ia_responde,
         actorUserId: authz.user.id,
         requestId,
       });
@@ -103,14 +103,14 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     const r = await alternarGrupo(deps, {
       organizationId: authz.org.orgId,
       channelSessionId: id.data,
-      groupChatId: corpo.data.group_chat_id,
-      subject: corpo.data.subject ?? null,
-      ligar: corpo.data.enabled as boolean,
+      groupChatId: body.data.group_chat_id,
+      subject: body.data.subject ?? null,
+      ligar: body.data.enabled as boolean,
       actorUserId: authz.user.id,
       requestId,
     });
     return ok(r, { requestId });
   } catch (err) {
-    return falhaDeGrupo(err, requestId);
+    return groupFailure(err, requestId);
   }
 }

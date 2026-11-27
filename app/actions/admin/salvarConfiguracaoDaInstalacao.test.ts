@@ -34,14 +34,14 @@ describe("billing keys can only be written from the Billing screen", () => {
     expect(BILLING_KEYS).toHaveLength(6);
   });
 
-  it.each(BILLING_KEYS)("salvar %s pela ação genérica é recusado sem gravar nem auditar", async (key) => {
+  it.each(BILLING_KEYS)("saving %s through the generic action is rejected without writing or auditing", async (key) => {
     const r = await salvarConfiguracaoDaInstalacao(key, "valor-qualquer-1234");
     expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.gravar).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it.each(BILLING_KEYS)("voltar %s ao padrão pela ação genérica é recusado sem apagar", async (key) => {
+  it.each(BILLING_KEYS)("resetting %s through the generic action is rejected without deleting", async (key) => {
     const r = await voltarConfiguracaoAoPadrao(key);
     expect(r).toEqual({ ok: false, erro: "This setting can't be changed here." });
     expect(deps.voltar).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { POST as resolve } from "../resolver/route";
-/** Retentativa usa exatamente as mesmas guardas; nunca faz HTTP no request humano. */
+/** Retry uses exactly the same guards; never makes an HTTP request in the human request. */
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const denied = await requireSupportWrite();
   if (denied) return denied;

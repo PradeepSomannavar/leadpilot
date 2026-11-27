@@ -34,7 +34,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const parsed = querySchema.safeParse({
@@ -46,30 +46,30 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
       details: parsed.error.flatten(),
     });
   }
-  const janelaEmDias = parsed.data.days;
-  const desde = new Date(Date.now() - janelaEmDias * 86_400_000).toISOString();
+  const windowInDays = parsed.data.days;
+  const since = new Date(Date.now() - windowInDays * 86_400_000).toISOString();
 
   const admin = createAdminClient();
 
-  // O agente existe NESTA organização? Sem esta checagem o service role
-  // responderia sobre agente de outro tenant.
-  const { data: agente, error: erroAgente } = await admin
+  // Does the agent exist in THIS organization? Without this check, service role
+  // would return data about another tenant's agent.
+  const { data: agent, error: agentError } = await admin
     .from("ai_agents")
     .select("id, published_version_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (erroAgente) return fail("internal_error", "Error loading the agent.", 500, { requestId });
-  if (!agente) return fail("not_found", t("Agent not found."), 404, { requestId });
+  if (agentError) return fail("internal_error", "Error loading the agent.", 500, { requestId });
+  if (!agent) return fail("not_found", t("Agent not found."), 404, { requestId });
 
-  // O que está VALENDO: a versão publicada. Sem publicada, o rascunho mais
-  // recente — é o que o humano tem na frente na aba de configuração.
-  const { data: versao } = agente.published_version_id
+  // What is ACTIVE: the published version. If there is none, use the most
+  // recent draft — what the human sees in the configuration tab.
+  const { data: version } = agent.published_version_id
     ? await admin
         .from("ai_agent_versions")
         .select("id, tool_ids, status, created_at")
         .eq("organization_id", activeOrg.orgId)
-        .eq("id", agente.published_version_id)
+        .eq("id", agent.published_version_id)
         .maybeSingle()
     : await admin
         .from("ai_agent_versions")
@@ -80,38 +80,38 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
         .limit(1)
         .maybeSingle();
 
-  const ligadas = ((versao?.tool_ids as string[] | null) ?? []).filter(
+  const enabledTools = ((version?.tool_ids as string[] | null) ?? []).filter(
     (t): t is string => typeof t === "string",
   );
 
-  const { data: linhas, error: erroUso } = await admin.rpc("fn_agent_tool_usage", {
+  const { data: usageRows, error: usageError } = await admin.rpc("fn_agent_tool_usage", {
     p_organization_id: activeOrg.orgId,
     p_agent_id: id,
-    p_since: desde,
+    p_since: since,
   });
-  if (erroUso) {
+  if (usageError) {
     return fail("internal_error", "Error reading capability usage.", 500, { requestId });
   }
 
-  // A leitura POR TERMO (#484, caminho 2): "crm_search_products falhou 12×" não
-  // diz QUAL termo não foi encontrado.
-  const { data: linhasPorTermo, error: erroTermo } = await admin.rpc(
+  // The BY-TERM read (#484, path 2): "crm_search_products failed 12×" does not
+  // say WHICH term was not found.
+  const { data: rowsByTerm, error: termError } = await admin.rpc(
     "fn_agent_tool_usage_por_termo",
     {
       p_organization_id: activeOrg.orgId,
       p_agent_id: id,
-      p_since: desde,
+      p_since: since,
     },
   );
-  if (erroTermo) {
+  if (termError) {
     logger.warn("leitura por termo do uso das capacidades falhou", {
       organization_id: activeOrg.orgId,
       agent_id: id,
-      erro: erroTermo.message,
+      erro: termError.message,
     });
   }
-  const termos_sem_resultado = termosSemResultado(
-    ((linhasPorTermo ?? []) as LinhaDeTermo[]).map((l) => ({
+  const termsWithoutResults = termosSemResultado(
+    ((rowsByTerm ?? []) as LinhaDeTermo[]).map((l) => ({
       tool_name: l.tool_name,
       termo: l.termo,
       total: Number(l.total),
@@ -120,38 +120,38 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     })),
   );
 
-  const capacidades = montarUsoDeCapacidades({
-    ligadas,
+  const capabilities = montarUsoDeCapacidades({
+    ligadas: enabledTools,
     catalogo: TOOL_CATALOG.map((t) => ({
       name: t.name,
       rotulo: t.rotulo,
       o_que_toca: t.oQueToca,
       risco: t.risco,
     })),
-    linhas: ((linhas ?? []) as LinhaDeUso[]).map((l) => ({
+    linhas: ((usageRows ?? []) as LinhaDeUso[]).map((l) => ({
       tool_name: l.tool_name,
       total: Number(l.total),
       falhas: Number(l.falhas),
       em_teste: Number(l.em_teste),
       ultima_vez: l.ultima_vez,
     })),
-    janelaEmDias,
-    // Sem isto, uma configuração feita agora recebe "nunca usada nos últimos 30
-    // dias, considere desligar" — conselho de desligar o que o dono acabou de …
-    configuradaEm: (versao?.created_at as string | undefined) ?? null,
+    janelaEmDias: windowInDays,
+    // Without this, a configuration made just now gets "not used in the last 30
+    // days, consider disabling" — advice to disable what the owner just …
+    configuradaEm: (version?.created_at as string | undefined) ?? null,
   });
 
   return ok(
     {
-      janela_em_dias: janelaEmDias,
-      versao_lida: versao
-        ? { id: versao.id as string, status: versao.status as string }
+      janela_em_dias: windowInDays,
+      versao_lida: version
+        ? { id: version.id as string, status: version.status as string }
         : null,
-      resumo: resumirUso(capacidades),
-      capacidades,
-      // (#484, caminho 2) O que NÃO acharam, por termo, do mais problemático ao
-      // menos. Vazio = ninguém buscou nada que não exista na janela.
-      termos_sem_resultado,
+      resumo: resumirUso(capabilities),
+      capacidades: capabilities,
+      // (#484, path 2) What was NOT found, by term, from most to least problematic.
+      // Empty = nobody searched for anything nonexistent in the window.
+      termos_sem_resultado: termsWithoutResults,
     },
     { requestId },
   );

@@ -102,7 +102,7 @@ describe("preserves existing behavior if settings cannot be read", () => {
     ["HTTP 500", settings({ error: "boom" }, 500)],
     ["corpo sem o campo google", settings({ external: { github: true } })],
     ["corpo que não é JSON", { ok: true, status: 200, json: async () => { throw new SyntaxError("unexpected token"); } } as unknown as Response],
-  ])("%s: comportamento atual, não regressão", async (_label, response) => {
+  ])("%s: current behavior, not a regression", async (_label, response) => {
     stubFetch(response);
 
     const { signInWithGoogle } = await import("./signInWithGoogle");

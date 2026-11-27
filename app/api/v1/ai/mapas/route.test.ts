@@ -17,44 +17,44 @@ import { POST as TESTAR } from "@/app/api/v1/ai/mapas/testar/route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
-const CHAVE = "AIzaSyTESTE_chave-de-mapas-0123456789";
+const API_KEY = "AIzaSyTESTE_chave-de-mapas-0123456789";
 
-/** Banco de mentira: uma linha (ou nenhuma) em `map_provider_credentials`. */
-function bancoFalso(opcoes: { linha?: { api_key_last4: string } | null; cifra?: boolean } = {}) {
-  let linha: Record<string, unknown> | null = opcoes.linha
-    ? { ...opcoes.linha, api_key_encrypted: "\\xcifrada", updated_at: "2026-09-28T00:00:00Z" }
+/** Fake database: one row (or none) in `map_provider_credentials`. */
+function fakeDb(options: { linha?: { api_key_last4: string } | null; cifra?: boolean } = {}) {
+  let row: Record<string, unknown> | null = options.linha
+    ? { ...options.linha, api_key_encrypted: "\\xcifrada", updated_at: "2026-09-28T00:00:00Z" }
     : null;
   const upserts: Record<string, unknown>[] = [];
   const admin = {
     upserts,
-    rpc: vi.fn(async (nome: string, args: Record<string, string>) => {
-      if (nome === "fn_encrypt_oauth") return opcoes.cifra === false ? { data: null, error: { message: "sem GUC" } } : { data: `\\xENC(${(args.plaintext ?? "").length})`, error: null };
-      if (nome === "fn_decrypt_oauth") return { data: CHAVE, error: null };
+    rpc: vi.fn(async (name: string, args: Record<string, string>) => {
+      if (name === "fn_encrypt_oauth") return options.cifra === false ? { data: null, error: { message: "sem GUC" } } : { data: `\\xENC(${(args.plaintext ?? "").length})`, error: null };
+      if (name === "fn_decrypt_oauth") return { data: API_KEY, error: null };
       return { data: null, error: null };
     }),
-    from(tabela: string) {
-      if (tabela === "organizations") {
+    from(table: string) {
+      if (table === "organizations") {
         const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { locale: "es" }, error: null }) };
         return q;
       }
-      let apagar = false;
+      let shouldDelete = false;
       const q = {
         select: () => q,
         eq: () => q,
-        maybeSingle: async () => ({ data: linha, error: null }),
+        maybeSingle: async () => ({ data: row, error: null }),
         upsert: async (v: Record<string, unknown>) => {
           upserts.push(v);
-          linha = { ...v, updated_at: "2026-09-28T01:00:00Z" };
+          row = { ...v, updated_at: "2026-09-28T01:00:00Z" };
           return { error: null };
         },
         delete: () => {
-          apagar = true;
+          shouldDelete = true;
           return q;
         },
         then: (ok: (r: unknown) => unknown) => {
-          const havia = linha ? [{ id: "x" }] : [];
-          if (apagar) linha = null;
-          return ok({ data: havia, error: null });
+          const existed = row ? [{ id: "x" }] : [];
+          if (shouldDelete) row = null;
+          return ok({ data: existed, error: null });
         },
       };
       return q;
@@ -65,7 +65,7 @@ function bancoFalso(opcoes: { linha?: { api_key_last4: string } | null; cifra?: 
 
 const put = (body: unknown) =>
   new Request("http://localhost/api/v1/ai/mapas", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-const testar = (body: unknown) =>
+const testRequest = (body: unknown) =>
   new Request("http://localhost/api/v1/ai/mapas/testar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 beforeEach(() => {
@@ -75,81 +75,81 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("GET — o estado, nunca a chave", () => {
-  it("sem chave e com chave: só configurada e os 4 últimos", async () => {
-    deps.admin.mockReturnValue(bancoFalso());
+describe("GET — the state, never the key", () => {
+  it("without a key and with a key: only configured and the last 4", async () => {
+    deps.admin.mockReturnValue(fakeDb());
     expect((await (await GET()).json()).data).toMatchObject({ configurada: false, ultimos4: null });
 
-    deps.admin.mockReturnValue(bancoFalso({ linha: { api_key_last4: "6789" } }));
-    const corpo = JSON.stringify(await (await GET()).json());
-    expect(JSON.parse(corpo).data).toMatchObject({ configurada: true, ultimos4: "6789" });
-    expect(corpo).not.toContain("cifrada");
+    deps.admin.mockReturnValue(fakeDb({ linha: { api_key_last4: "6789" } }));
+    const body = JSON.stringify(await (await GET()).json());
+    expect(JSON.parse(body).data).toMatchObject({ configurada: true, ultimos4: "6789" });
+    expect(body).not.toContain("cifrada");
   });
 });
 
-describe("PUT — gravar", () => {
-  it("⭐ grava CIFRADA, com os 4 últimos; a chave não aparece no banco, na resposta nem na auditoria", async () => {
-    const admin = bancoFalso();
+describe("PUT — save", () => {
+  it("⭐ saves ENCRYPTED, with the last 4; the key doesn't appear in the database, the response, or the audit", async () => {
+    const admin = fakeDb();
     deps.admin.mockReturnValue(admin);
-    const res = await PUT(put({ api_key: CHAVE }) as never);
+    const res = await PUT(put({ api_key: API_KEY }) as never);
     expect(res.status).toBe(200);
-    const corpo = JSON.stringify(await res.json());
+    const body = JSON.stringify(await res.json());
 
     expect(admin.upserts).toHaveLength(1);
     expect(admin.upserts[0]).toMatchObject({ organization_id: ORG, provider: "google_maps", api_key_last4: "6789", updated_by: EU });
-    expect(JSON.stringify(admin.upserts[0])).not.toContain(CHAVE);
-    expect(corpo).not.toContain(CHAVE);
+    expect(JSON.stringify(admin.upserts[0])).not.toContain(API_KEY);
+    expect(body).not.toContain(API_KEY);
     expect(deps.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "ai.maps_credential_saved", organizationId: ORG }));
-    expect(JSON.stringify(deps.audit.mock.calls)).not.toContain(CHAVE);
+    expect(JSON.stringify(deps.audit.mock.calls)).not.toContain(API_KEY);
   });
 
-  it("recusa o que não parece chave, sem gravar", async () => {
-    const admin = bancoFalso();
+  it("rejects what doesn't look like a key, without saving", async () => {
+    const admin = fakeDb();
     deps.admin.mockReturnValue(admin);
     for (const api_key of ["curta", "tem espaço no meio da chave AIza1234", "x".repeat(201)]) {
       expect((await PUT(put({ api_key }) as never)).status).toBe(422);
     }
-    expect((await PUT(put({ api_key: CHAVE, extra: 1 }) as never)).status).toBe(422);
+    expect((await PUT(put({ api_key: API_KEY, extra: 1 }) as never)).status).toBe(422);
     expect(admin.upserts).toHaveLength(0);
   });
 
-  it("sem cifra, não grava texto claro", async () => {
-    const admin = bancoFalso({ cifra: false });
+  it("without encryption, it doesn't save plaintext", async () => {
+    const admin = fakeDb({ cifra: false });
     deps.admin.mockReturnValue(admin);
-    expect((await PUT(put({ api_key: CHAVE }) as never)).status).toBe(500);
+    expect((await PUT(put({ api_key: API_KEY }) as never)).status).toBe(500);
     expect(admin.upserts).toHaveLength(0);
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("papel e suporte temporário barram antes de qualquer efeito", async () => {
-    const admin = bancoFalso();
+  it("role and temporary support block before any effect", async () => {
+    const admin = fakeDb();
     deps.admin.mockReturnValue(admin);
     deps.role.mockResolvedValueOnce({ ok: false, response: new Response(null, { status: 403 }) });
-    expect((await PUT(put({ api_key: CHAVE }) as never)).status).toBe(403);
+    expect((await PUT(put({ api_key: API_KEY }) as never)).status).toBe(403);
     expect(deps.role).toHaveBeenCalledWith("admin", expect.anything());
 
     deps.support.mockResolvedValueOnce(new Response(null, { status: 423 }));
-    expect((await PUT(put({ api_key: CHAVE }) as never)).status).toBe(423);
+    expect((await PUT(put({ api_key: API_KEY }) as never)).status).toBe(423);
     expect(admin.upserts).toHaveLength(0);
   });
 });
 
-describe("DELETE — remover", () => {
-  it("remove e audita; sem chave, não audita remoção que não houve", async () => {
-    deps.admin.mockReturnValue(bancoFalso({ linha: { api_key_last4: "6789" } }));
+describe("DELETE — remove", () => {
+  it("removes and audits; without a key, it doesn't audit a removal that didn't happen", async () => {
+    deps.admin.mockReturnValue(fakeDb({ linha: { api_key_last4: "6789" } }));
     expect((await (await DELETE()).json()).data).toMatchObject({ configurada: false, removida: true });
     expect(deps.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "ai.maps_credential_removed" }));
 
     deps.audit.mockClear();
-    deps.admin.mockReturnValue(bancoFalso());
+    deps.admin.mockReturnValue(fakeDb());
     expect((await (await DELETE()).json()).data).toMatchObject({ removida: false });
     expect(deps.audit).not.toHaveBeenCalled();
   });
 });
 
-describe("POST /testar — o botão Testar", () => {
-  it("⭐ testa a chave colada ANTES de gravar, e diz o endereço do ponto de teste", async () => {
-    deps.admin.mockReturnValue(bancoFalso());
+describe("POST /testar — the Test button", () => {
+  it("⭐ tests the pasted key BEFORE saving, and says the test point's address", async () => {
+    deps.admin.mockReturnValue(fakeDb());
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -159,31 +159,31 @@ describe("POST /testar — o botão Testar", () => {
         { status: 200 },
       ),
     );
-    const res = await TESTAR(testar({ api_key: CHAVE }) as never);
-    const corpo = await res.json();
-    expect(corpo.data).toEqual({ ok: true, endereco: "São Paulo" });
+    const res = await TESTAR(testRequest({ api_key: API_KEY }) as never);
+    const body = await res.json();
+    expect(body.data).toEqual({ ok: true, endereco: "São Paulo" });
     const url = new URL(String(f.mock.calls[0]![0]));
-    expect(url.searchParams.get("key")).toBe(CHAVE);
+    expect(url.searchParams.get("key")).toBe(API_KEY);
     expect(url.searchParams.get("language")).toBe("en");
-    expect(JSON.stringify(corpo)).not.toContain(CHAVE);
+    expect(JSON.stringify(body)).not.toContain(API_KEY);
   });
 
-  it("sem chave colada, usa a gravada; sem nenhuma, pede uma", async () => {
-    deps.admin.mockReturnValue(bancoFalso());
-    expect((await TESTAR(testar({}) as never)).status).toBe(422);
+  it("without a pasted key, it uses the saved one; with none, it asks for one", async () => {
+    deps.admin.mockReturnValue(fakeDb());
+    expect((await TESTAR(testRequest({}) as never)).status).toBe(422);
 
-    deps.admin.mockReturnValue(bancoFalso({ linha: { api_key_last4: "6789" } }));
+    deps.admin.mockReturnValue(fakeDb({ linha: { api_key_last4: "6789" } }));
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ status: "REQUEST_DENIED", error_message: "This API is not activated on your API project." }), { status: 200 }),
     );
-    const corpo = await (await TESTAR(testar({}) as never)).json();
-    expect(corpo.data).toMatchObject({ ok: false, motivo: "api_desativada" });
+    const body = await (await TESTAR(testRequest({}) as never)).json();
+    expect(body.data).toMatchObject({ ok: false, motivo: "api_desativada" });
   });
 
-  it("só admin testa — o teste gasta a cota da chave da organização", async () => {
-    deps.admin.mockReturnValue(bancoFalso());
+  it("only admin tests — the test spends the organization's key quota", async () => {
+    deps.admin.mockReturnValue(fakeDb());
     deps.role.mockResolvedValueOnce({ ok: false, response: new Response(null, { status: 403 }) });
-    expect((await TESTAR(testar({ api_key: CHAVE }) as never)).status).toBe(403);
+    expect((await TESTAR(testRequest({ api_key: API_KEY }) as never)).status).toBe(403);
     expect(deps.role).toHaveBeenCalledWith("admin", expect.anything());
   });
 });

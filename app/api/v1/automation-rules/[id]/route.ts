@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/automation-rules/[id] — atualiza campos (inclui is_active — switch da UI).
- * DELETE /api/v1/automation-rules/[id] — remove a regra.
+ * PATCH  /api/v1/automation-rules/[id] — updates fields (including is_active — the UI switch).
+ * DELETE /api/v1/automation-rules/[id] — deletes the rule.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -47,7 +47,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown = {};
@@ -88,68 +88,68 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
   }
 
-  // O PATCH parcial (só o gatilho, ou só as ações) monta o laço de #1528 pela
-  // porta do lado: o schema só o vê quando os dois vêm juntos.
-  const gravada = existing as { trigger_event: string; actions: { type: string }[] | null };
+  // A partial PATCH (only the trigger or only the actions) can create the #1528 loop through
+  // the side door: the schema only sees it when both are sent together.
+  const existingRule = existing as { trigger_event: string; actions: { type: string }[] | null };
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.actions !== undefined) &&
     acoesQueFechamLaco(
-      parsed.data.trigger_event ?? gravada.trigger_event,
-      parsed.data.actions ?? gravada.actions ?? [],
+      parsed.data.trigger_event ?? existingRule.trigger_event,
+      parsed.data.actions ?? existingRule.actions ?? [],
     ).length
   ) {
     return fail("invalid_request", t(MENSAGEM_DO_LACO_DE_LEAD), 400, { requestId });
   }
 
-  // Mesma régua do POST, e só quando o PATCH TRAZ ações: regra antiga que
-  // aponta para a etapa de perda sem motivo continua sendo salva quando o que …
+  // Same check as POST, and only when the PATCH INCLUDES actions: a legacy rule pointing
+  // to a loss stage without a reason continues to be saved when what …
   if (parsed.data.actions !== undefined) {
-    const etapasDaRegra = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
-    if ("erro" in etapasDaRegra) return fail("internal_error", etapasDaRegra.erro, 500, { requestId });
-    const semMotivo = acoesDePerdaSemMotivo(parsed.data.actions, etapasDaRegra.etapas);
-    if (semMotivo.length > 0) {
+    const stagesByRuleAction = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
+    if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });
+    const missingLossReason = acoesDePerdaSemMotivo(parsed.data.actions, stagesByRuleAction.etapas);
+    if (missingLossReason.length > 0) {
       return fail(
         "invalid_request",
-        t(mensagemDaEtapaDePerdaSemMotivo(semMotivo.map((achado) => achado.etapa), authz.user.idioma)),
+        t(mensagemDaEtapaDePerdaSemMotivo(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
         422,
         { requestId, details: { campo: CAMPO_DO_MOTIVO_DA_PERDA } },
       );
     }
   }
 
-  // A condição `campo_alterado` (#1749) lê `event.fields`, que só o gatilho de
-  // "negócio alterado" carrega. O schema da criação cobra o par inteiro;
-  const condicoesGravadas = (existing as { conditions?: Conditions | null }).conditions ?? undefined;
+  // The `campo_alterado` condition (#1749) reads `event.fields`, which only the
+  // "deal changed" trigger carries. The creation schema requires the full pair;
+  const savedConditions = (existing as { conditions?: Conditions | null }).conditions ?? undefined;
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.conditions !== undefined) &&
     condicoesQueSoExistemNoNegocioAlterado(
-      parsed.data.trigger_event ?? gravada.trigger_event,
-      parsed.data.conditions ?? condicoesGravadas,
+      parsed.data.trigger_event ?? existingRule.trigger_event,
+      parsed.data.conditions ?? savedConditions,
     ).length
   ) {
     return fail("invalid_request", t(MENSAGEM_DO_CAMPO_ALTERADO_FORA_DO_GATILHO), 400, { requestId });
   }
 
-  // Gatilho por data num campo do contato (#2791) nunca dispara: a regra que
-  // chega assim — pela API, ou antiga sendo regravada ou religada — é recusada. …
+  // A date trigger on a contact field (#2791) never fires: a rule arriving this way —
+  // through the API, or a legacy rule being rewritten or re-enabled — is rejected. …
   if (
     parsed.data.trigger_event !== undefined ||
     parsed.data.trigger_config !== undefined ||
     parsed.data.is_active === true
   ) {
-    const campoDeData = await campoDoGatilhoDeDataEhDoContato(
+    const dateField = await campoDoGatilhoDeDataEhDoContato(
       supabase,
       activeOrg.orgId,
-      parsed.data.trigger_event ?? gravada.trigger_event,
+      parsed.data.trigger_event ?? existingRule.trigger_event,
       parsed.data.trigger_config ?? (existing as { trigger_config: unknown }).trigger_config,
     );
-    if ("erro" in campoDeData) return fail("internal_error", campoDeData.erro, 500, { requestId });
-    if (campoDeData.doContato) {
+    if ("erro" in dateField) return fail("internal_error", dateField.erro, 500, { requestId });
+    if (dateField.doContato) {
       return fail("invalid_request", t(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO), 422, { requestId });
     }
   }
 
-  // Secrets de call_webhook nunca ficam em claro no jsonb (migration 0041);
+  // call_webhook secrets are never stored in plaintext in jsonb (migration 0041);
   const patch: Record<string, unknown> = {
     ...parsed.data,
     updated_at: new Date().toISOString(),
@@ -184,7 +184,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     resourceType: "automation_rule",
     resourceId: id,
     requestId,
-    // actions fora do audit: config de call_webhook carrega secret plaintext no input.
+    // actions are excluded from the audit: call_webhook config contains a plaintext secret in the input.
     metadata: { ...auditableRule, ...(parsed.data.actions !== undefined ? { actions_changed: true } : {}) },
   });
 
@@ -199,7 +199,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -212,8 +212,8 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
   if (!existing) return fail("not_found", t("Rule not found."), 404, { requestId });
 
-  const { error: delErr } = await supabase.from("automation_rules").delete().eq("id", id);
-  if (delErr) return fail("internal_error", delErr.message, 500, { requestId });
+  const { error: deleteError } = await supabase.from("automation_rules").delete().eq("id", id);
+  if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });
 
   void audit({
     action: "automation.rule_deleted",

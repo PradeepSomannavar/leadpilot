@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 
 /** The screen where the installation owner configures the Google OAuth app. */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
-  const cabecalhos = await headers();
-  const origemLocal = origemLocalDosCabecalhos(cabecalhos);
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
+  const requestHeaders = await headers();
+  const localOrigin = origemLocalDosCabecalhos(requestHeaders);
 
   // This table is server-side only (RLS enabled, no policies, grants revoked for
   // anon/authenticated), so the admin client is the only path — as in …
@@ -26,21 +26,21 @@ export default async function Page() {
     .eq("id", 1)
     .maybeSingle();
 
-  const linha = data as
+  const row = data as
     | { client_id: string | null; client_secret_encrypted: string | null; updated_at: string | null }
     | null;
 
   // What `.env` provides, so the screen can say WHERE the effective value
   // comes from.
-  const doAmbiente = configuracaoDoAmbiente();
+  const fromEnv = configuracaoDoAmbiente();
 
   return (
     <FormularioDoGoogle
-      clientIdSalvo={linha?.client_id ?? null}
-      temSegredoSalvo={Boolean(linha?.client_secret_encrypted)}
+      clientIdSalvo={row?.client_id ?? null}
+      temSegredoSalvo={Boolean(row?.client_secret_encrypted)}
       atualizadoEm={
-        linha?.updated_at
-          ? new Date(linha.updated_at).toLocaleString(tagDeIdioma(usuario.idioma), {
+        row?.updated_at
+          ? new Date(row.updated_at).toLocaleString(tagDeIdioma(user.idioma), {
               // Fixed timezone because the column belongs to the INSTALLATION: no
               // organization is resolved on this screen to provide one, and formatting client-side …
               timeZone: "America/Sao_Paulo",
@@ -49,8 +49,8 @@ export default async function Page() {
             })
           : null
       }
-      temNoAmbiente={doAmbiente !== null}
-      enderecoDeRetorno={enderecoDeRetorno(origemLocal ?? undefined)}
+      temNoAmbiente={fromEnv !== null}
+      enderecoDeRetorno={enderecoDeRetorno(localOrigin ?? undefined)}
     />
   );
 }

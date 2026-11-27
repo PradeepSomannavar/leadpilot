@@ -27,7 +27,7 @@ export async function POST(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_skills" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const { name: rawName } = await ctx.params;
@@ -49,14 +49,14 @@ export async function POST(
   }
 
   const admin = createAdminClient();
-  const { data: versao } = await admin
+  const { data: version } = await admin
     .from("skill_versions")
     .select("id")
     .eq("id", parsed.data.version_id)
     .eq("organization_id", org.orgId)
     .eq("name", name)
     .maybeSingle();
-  if (!versao) {
+  if (!version) {
     return fail("not_found", t("Version not found for this skill."), 404, { requestId });
   }
 

@@ -17,8 +17,8 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: async (_db: unknown, modulo: string) => {
-    h.modulosPerguntados.push(modulo);
+  moduloLigado: async (_db: unknown, module: string) => {
+    h.modulosPerguntados.push(module);
     return h.ligado;
   },
 }));
@@ -40,7 +40,7 @@ vi.mock("@/lib/channels/bot/connect", () => ({
 import { GET, POST } from "./route";
 
 const url = "http://localhost/api/v1/channels/bot";
-const conectar = () =>
+const connectRequest = () =>
   POST(new NextRequest(url, { method: "POST", body: JSON.stringify({ token: "123456789:AAH-um-token-bem-comprido" }) }));
 
 beforeEach(() => {
@@ -50,23 +50,23 @@ beforeEach(() => {
   h.conexoes = 0;
 });
 
-describe("/api/v1/channels/bot com o módulo desligado", () => {
-  it("GET e POST respondem 404, sem ler a sessão nem conectar", async () => {
+describe("/api/v1/channels/bot with the module disabled", () => {
+  it("GET and POST return 404 without reading the session or connecting", async () => {
     expect((await GET(new NextRequest(url))).status).toBe(404);
-    expect((await conectar()).status).toBe(404);
+    expect((await connectRequest()).status).toBe(404);
     expect(h.lidas).toBe(0);
     expect(h.conexoes).toBe(0);
     expect(h.modulosPerguntados).toEqual(["canal_bot", "canal_bot"]);
   });
 });
 
-describe("/api/v1/channels/bot com o módulo ligado (controle)", () => {
-  it("GET devolve o estado e POST conecta", async () => {
+describe("/api/v1/channels/bot with the module enabled (control)", () => {
+  it("GET returns the status and POST connects", async () => {
     h.ligado = true;
     const g = await GET(new NextRequest(url));
     expect(g.status).toBe(200);
     expect(((await g.json()) as { data: { connected: boolean } }).data.connected).toBe(false);
-    expect((await conectar()).status).toBe(200);
+    expect((await connectRequest()).status).toBe(200);
     expect(h.conexoes).toBe(1);
   });
 });

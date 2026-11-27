@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — PATCH: arquiva/reativa uma entrada de memória
- * da org (migration 0067).
+ * Visible Operation Epic (F1) — PATCH: archives/reactivates an org memory entry
+ * (migration 0067).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
- * #2369 — a validade também se ajusta por aqui (renovar a programação da
- * semana, tirar o prazo de um aprendizado que virou regra permanente).
+ * #2369 — validity is also adjusted here (renew the week's schedule,
+ * drop the deadline of a lesson that became a permanent rule).
  */
 const patchSchema = z
   .object({
@@ -43,7 +43,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const body = await req.json().catch(() => null);
@@ -55,18 +55,18 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  // Só o que veio no corpo é gravado: `valid_until: undefined` no UPDATE do
-  // PostgREST não apaga a data, mas confiar nisso deixaria a intenção refém de …
-  const alteracoes: { status?: string; valid_until?: string | null; updated_at: string } = {
+  // Only what came in the body is written: `valid_until: undefined` in the PostgREST
+  // UPDATE doesn't erase the date, but trusting that would leave the intent hostage to …
+  const changes: { status?: string; valid_until?: string | null; updated_at: string } = {
     updated_at: new Date().toISOString(),
   };
-  if (parsed.data.status !== undefined) alteracoes.status = parsed.data.status;
-  if (parsed.data.valid_until !== undefined) alteracoes.valid_until = parsed.data.valid_until;
+  if (parsed.data.status !== undefined) changes.status = parsed.data.status;
+  if (parsed.data.valid_until !== undefined) changes.valid_until = parsed.data.valid_until;
 
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("org_memory_entries")
-    .update(alteracoes)
+    .update(changes)
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .select("id, status, valid_until")

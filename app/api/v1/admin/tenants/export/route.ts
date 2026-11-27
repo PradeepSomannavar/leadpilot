@@ -1,5 +1,5 @@
 /**
- * GET /api/v1/admin/tenants/export — o inventário das instalações em CSV
+ * GET /api/v1/admin/tenants/export — the installation inventory as CSV
  * (issue #2777).
  */
 import { randomUUID } from "node:crypto";
@@ -18,10 +18,10 @@ import { csvDosTenants, nomeDoArquivo } from "./_csv";
 
 export const dynamic = "force-dynamic";
 
-/** A página máxima do `querySchema` — é o que a listagem já aceita de teto. */
-const TAMANHO_DA_PAGINA = 100;
-/** Mesmo teto do export de auditoria: cabe na memória do processo que serve o CRM. */
-const TETO_DO_EXPORT = 10_000;
+/** Maximum `querySchema` page size — the same limit accepted by the listing. */
+const PAGE_SIZE = 100;
+/** Same limit as the audit export: fits in the CRM server process memory. */
+const EXPORT_LIMIT = 10_000;
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -33,16 +33,16 @@ export async function GET(req: NextRequest): Promise<Response> {
     return falhaDaEscritaDePlatformAdmin(err, requestId);
   }
 
-  // O idioma de quem exporta: preferência salva no perfil, e o `Accept-Language`
-  // como sinal — a mesma cadeia de `idiomaDoVisitante`, sem o `next/headers` …
-  const preferido = adminCtx.user.user_metadata?.locale;
+  // Exporter's language: preference saved in the profile, with `Accept-Language`
+  // as a hint — the same resolution as `idiomaDoVisitante`, without `next/headers` …
+  const preferredLocale = adminCtx.user.user_metadata?.locale;
   const idioma = normalizarIdioma(
-    typeof preferido === "string" ? preferido : parseAcceptLanguage(req.headers.get("accept-language")),
+    typeof preferredLocale === "string" ? preferredLocale : parseAcceptLanguage(req.headers.get("accept-language")),
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (searchText: string) => traduzir(searchText, idioma);
 
-  // 422 em formato desconhecido, como o export de contatos: silenciar o pedido
-  // errado aqui é como quem integra descobre que a URL mudou.
+  // Return 422 for an unknown format, as the contacts export does. Silently
+  // accepting an invalid request is a poor way for integrators to discover a URL change.
   const formato = (req.nextUrl.searchParams.get("formato") ?? "csv").toLowerCase();
   if (formato !== "csv") {
     return fail("validation_failed", t("Unsupported format: use ?formato=csv."), 422, {
@@ -50,8 +50,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  // Mesma validação da listagem: `q`, `status`, `cursor` e `limit` com os
-  // MESMOS limites.
+  // Same validation as the listing: `q`, `status`, `cursor`, and `limit` use
+  // the SAME limits.
   const parsed = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!parsed.success) {
     return fail("validation_error", "Invalid query params", 400, {
@@ -63,38 +63,38 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { q, status } = parsed.data;
   const admin = createAdminClient();
 
-  const linhas: AdminTenantRow[] = [];
+  const rows: AdminTenantRow[] = [];
   let cursor: string | undefined;
   let truncado = false;
 
   for (;;) {
-    const pagina = await listarTenants(admin, {
+    const pageNumber = await listarTenants(admin, {
       q,
       status,
       cursor,
-      limit: TAMANHO_DA_PAGINA,
+      limit: PAGE_SIZE,
     });
-    if (pagina.error) {
+    if (pageNumber.error) {
       return fail("internal_error", "Query failed", 500, {
         requestId,
-        details: pagina.error.message,
+        details: pageNumber.error.message,
       });
     }
-    if (pagina.page.length === 0) break;
+    if (pageNumber.page.length === 0) break;
 
-    linhas.push(...pagina.page);
-    if (linhas.length >= TETO_DO_EXPORT) {
-      // `> TETO` porque a última página pode passar do teto (a lista tem 10.003
-      // e a página devolve as 103 finais até o corte):
-      truncado = linhas.length > TETO_DO_EXPORT || pagina.has_more;
+    rows.push(...pageNumber.page);
+    if (rows.length >= EXPORT_LIMIT) {
+      // `> LIMIT` because the last page can cross the limit (for a list of
+      // 10,003 items, the page returns the final 103 up to the cutoff):
+      truncado = rows.length > EXPORT_LIMIT || pageNumber.has_more;
       break;
     }
-    if (!pagina.has_more || !pagina.nextCursor) break;
-    cursor = pagina.nextCursor;
+    if (!pageNumber.has_more || !pageNumber.nextCursor) break;
+    cursor = pageNumber.nextCursor;
   }
 
-  const exportadas = linhas.slice(0, TETO_DO_EXPORT);
-  const corpo = csvDosTenants(exportadas);
+  const exportedCount = rows.slice(0, EXPORT_LIMIT);
+  const body = csvDosTenants(exportedCount);
 
   void audit({
     action: "platform.tenants_exported",
@@ -104,14 +104,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     requestId,
     metadata: {
       formato: "csv",
-      total: exportadas.length,
+      total: exportedCount.length,
       truncado,
-      // O FILTRO, nunca o TEXTO do filtro — a mesma régua do export de contatos.
+      // Record the FILTER, never its TEXT — the same rule as the contacts export.
       filtros: { status: status ?? null, has_q: !!q },
     },
   });
 
-  return comIdDaRequisicao(new Response(corpo, {
+  return comIdDaRequisicao(new Response(body, {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

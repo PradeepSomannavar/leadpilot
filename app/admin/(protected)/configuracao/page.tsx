@@ -16,7 +16,7 @@ export const metadata = { title: "Installation configuration" };
 export const dynamic = "force-dynamic";
 
 /** Group order reflects how urgently the installation needs attention, not alphabetical order. */
-const ORDEM: readonly {
+const GROUP_ORDER: readonly {
   grupo: GrupoDaInstalacao;
   titulo: string;
   resumo: string;
@@ -62,25 +62,25 @@ export interface LinhaDaTela {
 }
 
 export default async function Page() {
-  const usuario = await loadAuthUser();
+  const user = await loadAuthUser();
   // Local gate intentionally duplicates the `(protected)` layout:
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(usuario.locale);
+  if (!user?.is_platform_admin) notFound();
+  const idioma = normalizarIdioma(user.locale);
 
   // One database read per key, in parallel. Intentionally uncached — see the
   // header of `lib/instalacao/config.ts`:
-  const daTela = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
+  const forThisScreen = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
-  const linhas: LinhaDaTela[] = await Promise.all(
-    daTela.map(async (definicao) => ({
-      definicao,
-      estado: await estadoParaTela(definicao.chave, definicao.natureza === "segredo"),
+  const rows: LinhaDaTela[] = await Promise.all(
+    forThisScreen.map(async (definition) => ({
+      definicao: definition,
+      estado: await estadoParaTela(definition.chave, definition.natureza === "segredo"),
     })),
   );
 
-  const grupos = ORDEM.map((g) => ({
+  const groups = GROUP_ORDER.map((g) => ({
     ...g,
-    linhas: linhas.filter((l) => l.definicao.grupo === g.grupo),
+    linhas: rows.filter((l) => l.definicao.grupo === g.grupo),
   })).filter((g) => g.linhas.length > 0);
 
   return (
@@ -97,7 +97,7 @@ export default async function Page() {
         </p>
       </div>
 
-      <PainelDeConfiguracao grupos={grupos} idioma={idioma} />
+      <PainelDeConfiguracao grupos={groups} idioma={idioma} />
     </div>
   );
 }

@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/skills/[name]/install", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("without auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -97,7 +97,7 @@ describe("POST /api/v1/ai/skills/[name]/install", () => {
     );
   });
 
-  it("skill não existe no catálogo → 404, sem chamar installPlatformSkill", async () => {
+  it("skill missing from the catalog → 404 without calling installPlatformSkill", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub(false) as never);
 
@@ -110,7 +110,7 @@ describe("POST /api/v1/ai/skills/[name]/install", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

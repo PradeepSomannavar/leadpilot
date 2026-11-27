@@ -17,8 +17,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// `paused_manual` (0145) é cancelável: quem pausou tem o direito de desistir sem
-// ter de retomar antes só para poder encerrar — retomar reagendaria o próximo …
+// `paused_manual` (0145) is cancellable: whoever paused has the right to give up without
+// having to resume first just to be able to finish — resuming would reschedule the next …
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -34,7 +34,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { meetingAction } from "../_action";
 
-/** Reenvio EXPLÍCITO do link, pedido por gente. */
+/** EXPLICIT resend of the link, requested by a person. */
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const denied = await requireSupportWrite();
   if (denied) return denied;

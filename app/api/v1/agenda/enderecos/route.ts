@@ -9,13 +9,13 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
 const busca = z.object({ q: z.string().max(100).optional() });
-const corpo = z.object({
+const body = z.object({
   address: z.string().trim().min(1).max(TETO_DE_ENDERECO),
 });
 
 function ilike(q: string | undefined): string | undefined {
-  const termo = q?.replace(/[%_]/g, "").trim();
-  return termo ? `%${termo}%` : undefined;
+  const term = q?.replace(/[%_]/g, "").trim();
+  return term ? `%${term}%` : undefined;
 }
 
 export async function GET(req: Request) {
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const org = auth.org.orgId;
   const like = ilike(input.data.q);
 
-  const salvosQ = db.from("calendar_locations").select("address").eq("organization_id", org);
+  const savedQuery = db.from("calendar_locations").select("address").eq("organization_id", org);
   const tiposQ = db
     .from("calendar_event_types")
     .select("location_details")
@@ -41,21 +41,21 @@ export async function GET(req: Request) {
     .eq("organization_id", org)
     .not("location_details", "is", null);
 
-  const [salvos, tipos, usados] = await Promise.all([
-    (like ? salvosQ.ilike("address", like) : salvosQ).order("address").limit(50),
+  const [savedAddresses, tipos, usados] = await Promise.all([
+    (like ? savedQuery.ilike("address", like) : savedQuery).order("address").limit(50),
     (like ? tiposQ.ilike("location_details", like) : tiposQ).limit(50),
     (like ? usadosQ.ilike("location_details", like) : usadosQ)
       .order("starts_at", { ascending: false })
       .limit(50),
   ]);
-  if (salvos.error || tipos.error || usados.error) {
+  if (savedAddresses.error || tipos.error || usados.error) {
     return fail("internal_error", "Couldn't load the addresses.", 500, { requestId });
   }
 
   return ok(
     {
       addresses: juntarEnderecos(
-        (salvos.data ?? []).map((l) => l.address),
+        (savedAddresses.data ?? []).map((l) => l.address),
         [
           ...(tipos.data ?? []).map((t) => t.location_details ?? ""),
           ...(usados.data ?? []).map((a) => a.location_details ?? ""),
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
   const requestId = randomUUID();
   const auth = await requireRole("agent", { requestId, resource: "agenda" });
   if (!auth.ok) return auth.response;
-  const parsed = corpo.safeParse(await req.json().catch(() => null));
+  const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Check the address.", 422, { requestId });
 
   const address = normalizarEndereco(parsed.data.address);

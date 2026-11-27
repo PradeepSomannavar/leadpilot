@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followup-flows/import — cria um fluxo a partir de um ARQUIVO
- * exportado (manager+). Corpo:
+ * POST /api/v1/ai/followup-flows/import — creates a flow from an exported
+ * FILE (manager+). Body:
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -28,9 +28,9 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({
+const bodySchema = z.strictObject({
   file: z.unknown(),
-  /** Renomear na hora de importar (o nome do arquivo vale quando ausente). */
+  /** Rename at import time (the file's name applies when absent). */
   name: z.string().trim().min(1).max(MAX_FOLLOWUP_FLOW_NAME).optional(),
 });
 
@@ -41,51 +41,51 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
-  const envio = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
+  const upload = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
     requestId,
     idioma: authz.user.idioma,
     acimaDoTeto: t("File too large for a flow (512 KB maximum)."),
   });
-  if (!envio.ok) return envio.response;
+  if (!upload.ok) return upload.response;
 
-  let texto: string;
+  let text: string;
   try {
-    texto = await envio.corpo.text();
+    text = await upload.corpo.text();
   } catch {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   let raw: unknown;
   try {
-    raw = JSON.parse(texto);
+    raw = JSON.parse(text);
   } catch {
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const corpo = corpoSchema.safeParse(raw, zodNoIdioma(authz.user.idioma));
-  if (!corpo.success) {
+  const body = bodySchema.safeParse(raw, zodNoIdioma(authz.user.idioma));
+  if (!body.success) {
     return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
-      details: { problemas: problemasDoArquivo(corpo.error) },
+      details: { problemas: problemasDoArquivo(body.error) },
     });
   }
 
-  const arquivo = arquivoDeFluxoSchema.safeParse(corpo.data.file, zodNoIdioma(authz.user.idioma));
-  if (!arquivo.success) {
+  const file = arquivoDeFluxoSchema.safeParse(body.data.file, zodNoIdioma(authz.user.idioma));
+  if (!file.success) {
     return fail(
       "invalid_flow_file",
       t("The file is not a valid flow. Check the items below and try again."),
       422,
-      { requestId, details: { problemas: problemasDoArquivo(arquivo.error) } },
+      { requestId, details: { problemas: problemasDoArquivo(file.error) } },
     );
   }
 
-  const surface = arquivo.data.flow.surface ?? "followup";
-  // Roteiro de atendimento é módulo opcional da instalação: desligado, a porta
-  // não existe — a mesma resposta do `POST /followup-flows`.
+  const surface = file.data.flow.surface ?? "followup";
+  // The service script is an optional installation module: when off, the door
+  // doesn't exist — the same response as `POST /followup-flows`.
   if (
     surface === "atendimento" &&
     !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))
@@ -102,9 +102,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  let conta;
+  let account;
   try {
-    conta = await contextoDaConta(supabase, createAdminClient(), activeOrg.orgId);
+    account = await contextoDaConta(supabase, createAdminClient(), activeOrg.orgId);
   } catch (err) {
     return fail(
       "internal_error",
@@ -116,25 +116,25 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const resultado = reconciliarComAConta(arquivo.data, conta);
-  const nome = nomeDoImportado(corpo.data.name ?? arquivo.data.flow.name, conta.flows.values());
+  const result = reconciliarComAConta(file.data, account);
+  const name = nomeDoImportado(body.data.name ?? file.data.flow.name, account.flows.values());
 
-  const { data: criado, error: insErr } = await supabase
+  const { data: created, error: insErr } = await supabase
     .from("followup_flow_pointers")
     .insert({
       organization_id: activeOrg.orgId,
-      name: nome,
+      name: name,
       status: "draft",
-      draft_graph: resultado.graph,
-      trigger_config: resultado.trigger_config,
-      handoff_policy: arquivo.data.flow.handoff_policy,
-      send_when_assigned: arquivo.data.flow.send_when_assigned,
+      draft_graph: result.graph,
+      trigger_config: result.trigger_config,
+      handoff_policy: file.data.flow.handoff_policy,
+      send_when_assigned: file.data.flow.send_when_assigned,
       surface,
     })
     .select("*")
     .single();
 
-  if (insErr || !criado) {
+  if (insErr || !created) {
     if (insErr?.code === "23505") {
       return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
@@ -148,18 +148,18 @@ export async function POST(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     organizationId: activeOrg.orgId,
     resourceType: "followup_flow_pointer",
-    resourceId: criado.id,
+    resourceId: created.id,
     requestId,
-    // Contagens e códigos, nunca o texto das mensagens do fluxo.
+    // Counts and codes, never the flow messages' text.
     metadata: {
-      name: nome,
+      name: name,
       surface,
-      nodes: resultado.graph.nodes.length,
-      edges: resultado.graph.edges.length,
-      trigger_kind: resultado.trigger_config.kind,
-      pendencias: resultado.pendencias.map((p) => p.codigo),
+      nodes: result.graph.nodes.length,
+      edges: result.graph.edges.length,
+      trigger_kind: result.trigger_config.kind,
+      pendencias: result.pendencias.map((p) => p.codigo),
     },
   });
 
-  return ok({ flow: criado, pendencias: resultado.pendencias }, { requestId, status: 201 });
+  return ok({ flow: created, pendencias: result.pendencias }, { requestId, status: 201 });
 }

@@ -11,7 +11,7 @@ import type { MotivoDeDiagnostico } from "@/lib/instalacao/catalogo";
 
 import type { LinhaDaTela } from "./page";
 
-interface Grupo {
+interface Group {
   grupo: string;
   titulo: string;
   resumo: string;
@@ -20,7 +20,7 @@ interface Grupo {
   ponteiro?: { href: string; texto: string };
 }
 
-const MOTIVO_CURTO: Record<MotivoDeDiagnostico, string> = {
+const SHORT_REASON: Record<MotivoDeDiagnostico, string> = {
   de_partida: "Required for the system to start",
   chave_mestra: "It's the key that protects the others",
   gravada_na_montagem: "Recorded when the program was built",
@@ -28,58 +28,58 @@ const MOTIVO_CURTO: Record<MotivoDeDiagnostico, string> = {
   lida_no_boot_de_outro_processo: "Read by another program at startup",
 };
 
-function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idioma }) {
+function DiagnosticField({ linha: row, idioma }: { linha: LinhaDaTela; idioma: Idioma }) {
   const t = (s: string) => traduzir(s, idioma);
-  const [aberto, setAberto] = useState(false);
-  const { definicao, estado } = linha;
+  const [open, setOpen] = useState(false);
+  const { definicao: definition, estado: state } = row;
 
   return (
     <div className="space-y-2 border-t border-border/60 py-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">{t(definicao.rotulo)}</span>
-        <Origem fonte={estado.fonte} idioma={idioma} />
+        <span className="text-sm font-medium">{t(definition.rotulo)}</span>
+        <Origem fonte={state.fonte} idioma={idioma} />
       </div>
-      <p className="text-sm text-text-muted">{t(definicao.explicacao)}</p>
+      <p className="text-sm text-text-muted">{t(definition.explicacao)}</p>
 
-      {estado.configurado && definicao.natureza === "segredo" && (
+      {state.configurado && definition.natureza === "segredo" && (
         <p className="text-xs text-text-muted">
-          {t("Saved, ending in")} ••••{estado.last4 ?? ""}
+          {t("Saved, ending in")} ••••{state.last4 ?? ""}
         </p>
       )}
 
       {/*
-        O porquê fica atrás de um clique, não escondido: quem só confere o estado
-        não precisa ler; quem quer trocar precisa, e a resposta está aqui em vez
-        de num fórum. Campo de texto seria pior que ausência — aceitaria e não
-        faria nada.
+        The why stays behind a click, not hidden: whoever only checks the state
+        does not need to read; whoever wants to change it does, and the answer is here instead
+        of in a forum. A text field would be worse than absence — it would accept input and do
+        nothing.
       */}
       <button
         type="button"
-        onClick={() => setAberto((v) => !v)}
-        aria-expanded={aberto}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         // `py-1.5` is not aesthetic: without it, the touch target is under 24px
         // tall and becomes difficult to tap on a phone.
         className="inline-flex items-center py-1.5 text-xs font-medium text-text-muted underline underline-offset-2 hover:text-foreground"
       >
-        {definicao.motivo ? t(MOTIVO_CURTO[definicao.motivo]) : t("Can't be changed here")}
+        {definition.motivo ? t(SHORT_REASON[definition.motivo]) : t("Can't be changed here")}
         {" · "}
-        {aberto ? t("hide") : t("why?")}
+        {open ? t("hide") : t("why?")}
       </button>
 
-      {aberto && definicao.comoTrocar && (
+      {open && definition.comoTrocar && (
         <p className="rounded-md bg-muted/50 p-3 text-sm text-text-muted">
-          {t(definicao.comoTrocar)}
+          {t(definition.comoTrocar)}
         </p>
       )}
     </div>
   );
 }
 
-export function PainelDeConfiguracao({ grupos, idioma }: { grupos: Grupo[]; idioma: Idioma }) {
+export function PainelDeConfiguracao({ grupos: groups, idioma }: { grupos: Group[]; idioma: Idioma }) {
   const t = (s: string) => traduzir(s, idioma);
   return (
     <div className="space-y-6">
-      {grupos.map((g) => (
+      {groups.map((g) => (
         <Card key={g.grupo} className="p-5">
           <div className="mb-1">
             <h2 className="text-base font-semibold">{t(g.titulo)}</h2>
@@ -97,11 +97,11 @@ export function PainelDeConfiguracao({ grupos, idioma }: { grupos: Grupo[]; idio
             </p>
           ) : null}
           <div className="mt-3">
-            {g.linhas.map((linha) =>
-              linha.definicao.controle === "edita" ? (
-                <CampoEditavel key={linha.definicao.chave} linha={linha} idioma={idioma} />
+            {g.linhas.map((row) =>
+              row.definicao.controle === "edita" ? (
+                <CampoEditavel key={row.definicao.chave} linha={row} idioma={idioma} />
               ) : (
-                <CampoDeDiagnostico key={linha.definicao.chave} linha={linha} idioma={idioma} />
+                <DiagnosticField key={row.definicao.chave} linha={row} idioma={idioma} />
               ),
             )}
           </div>

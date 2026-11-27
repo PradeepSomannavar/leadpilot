@@ -1,4 +1,4 @@
-/** POST /api/v1/agenda/aviso/teste — "enviar teste" do aviso de agendamento. */
+/** POST /api/v1/agenda/aviso/teste — "send a test" appointment notification. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -19,23 +19,23 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const TESTES_POR_HORA = 3;
-const JANELA_SEGUNDOS = 3600;
-const RECURSO = "config_aviso_de_agendamento";
+const TESTS_PER_HOUR = 3;
+const WINDOW_SECONDS = 3600;
+const RESOURCE = "config_aviso_de_agendamento";
 
 export async function POST(_req: NextRequest): Promise<Response> {
-  // PRIMEIRO passo: o teste gasta uma mensagem do número do cliente.
+  // FIRST step: the test consumes a message from the customer's number.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const authz = await requireRole("admin", { requestId, resource: RECURSO });
+  const authz = await requireRole("admin", { requestId, resource: RESOURCE });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
-  const balde = await checkRateLimit(`aviso-agenda-teste:${orgId}`, TESTES_POR_HORA, JANELA_SEGUNDOS);
-  if (!balde.allowed) {
+  const bucket = await checkRateLimit(`aviso-agenda-teste:${orgId}`, TESTS_PER_HOUR, WINDOW_SECONDS);
+  if (!bucket.allowed) {
     return fail(
       "rate_limited",
       t("You've already sent three tests this hour. Wait a bit before the next one."),
@@ -43,21 +43,21 @@ export async function POST(_req: NextRequest): Promise<Response> {
       {
         requestId,
         headers: {
-          "Retry-After": String(JANELA_SEGUNDOS),
-          "X-RateLimit-Limit": String(balde.limit),
-          "X-RateLimit-Remaining": String(Math.max(0, balde.limit - balde.count)),
+          "Retry-After": String(WINDOW_SECONDS),
+          "X-RateLimit-Limit": String(bucket.limit),
+          "X-RateLimit-Remaining": String(Math.max(0, bucket.limit - bucket.count)),
         },
       },
     );
   }
 
-  // A configuração SALVA e em vigor — com "usar o número do aviso de caso"
-  // resolvido do mesmo jeito que o envio real resolve. ⚠️ Service role:
+  // Use the SAVED, active configuration — resolve "use the case-notification
+  // number" the same way as the real send. ⚠️ Service role:
   const admin = createAdminClient();
-  const avisoDb = createSupabaseAvisoDb(admin);
+  const noticeDb = createSupabaseAvisoDb(admin);
   let cfg: Awaited<ReturnType<ReturnType<typeof createSupabaseAvisoDeAgendamentoDb>["carregaConfig"]>>;
   try {
-    cfg = await createSupabaseAvisoDeAgendamentoDb(admin, avisoDb).carregaConfig(orgId);
+    cfg = await createSupabaseAvisoDeAgendamentoDb(admin, noticeDb).carregaConfig(orgId);
   } catch {
     return fail("internal_error", t("We couldn't read the alert settings."), 500, { requestId });
   }
@@ -70,9 +70,9 @@ export async function POST(_req: NextRequest): Promise<Response> {
     );
   }
 
-  const resultado = await enviarTesteDoAvisoDeAgendamento(
+  const result = await enviarTesteDoAvisoDeAgendamento(
     {
-      db: avisoDb,
+      db: noticeDb,
       transporte: await criarTransporteDoAviso(admin),
       pacing: await criarPacingDoCanal(admin),
       clock: () => new Date(),
@@ -83,30 +83,30 @@ export async function POST(_req: NextRequest): Promise<Response> {
       channelSessionId: cfg.channel_session_id,
       telefone: cfg.telefone_destino,
       grupo: cfg.grupo_destino,
-      corpo: (marca) => montarTesteDoAvisoDeAgendamento({ marca: marca.nome, idioma: marca.idioma }),
+      corpo: (branding) => montarTesteDoAvisoDeAgendamento({ marca: branding.nome, idioma: branding.idioma }),
     },
   );
 
-  // Auditado nos dois desfechos, sem o texto e com o número MASCARADO.
+  // Audit both outcomes without the message text and with the number MASKED.
   void audit({
     action: "agenda.aviso_whatsapp_teste",
     organizationId: orgId,
     actorUserId: authz.user.id,
-    resourceType: RECURSO,
+    resourceType: RESOURCE,
     resourceId: orgId,
     metadata: {
       destino_mascarado: mascara(cfg.telefone_destino),
       canal: cfg.channel_session_id,
-      enviado: resultado.enviado,
-      ...(resultado.enviado ? {} : { motivo: resultado.codigo }),
-      ...(resultado.grupo
+      enviado: result.enviado,
+      ...(result.enviado ? {} : { motivo: result.codigo }),
+      ...(result.grupo
         ? {
-            grupo_enviado: resultado.grupo.enviado,
-            ...(resultado.grupo.enviado ? {} : { motivo_do_grupo: resultado.grupo.codigo }),
+            grupo_enviado: result.grupo.enviado,
+            ...(result.grupo.enviado ? {} : { motivo_do_grupo: result.grupo.codigo }),
           }
         : {}),
     },
   });
 
-  return ok(resultado, { requestId });
+  return ok(result, { requestId });
 }
