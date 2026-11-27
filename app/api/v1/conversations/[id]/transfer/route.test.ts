@@ -51,7 +51,7 @@ function fakeClient(state: State, label: "sessao" | "admin") {
     state.tabelas[label].push(table);
     const filters: Array<[string, unknown]> = [];
     const rows = () =>
-      table === "conversas"
+      table === "conversations"
         ? state.conversas
         : table === "user_organizations"
           ? state.membros
