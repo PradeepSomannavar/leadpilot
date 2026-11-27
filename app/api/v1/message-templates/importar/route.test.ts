@@ -145,7 +145,7 @@ function blueprint(entries: Row[], header: Row = {}) {
   };
 }
 
-function pedido(body: unknown): Promise<NextRequest> {
+function request(body: unknown): Promise<NextRequest> {
   return pedidoComTamanho("http://localhost/api/v1/message-templates/importar", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -170,7 +170,7 @@ describe("POST /message-templates/importar", () => {
     const db = fakeDb();
 
     const res = await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Boas-vindas", corpo: "Olá!", atalho: "bv", mostrar_na_barra: true },
           // a forged `ordem` in the file is ignored: the position rules.
@@ -220,7 +220,7 @@ describe("POST /message-templates/importar", () => {
       { organization_id: ORG, owner_user_id: null, title: "Já existe", body: "", shortcut: null },
     ]);
 
-    const res = await POST(await pedido(blueprint([{ titulo: "New", corpo: "x" }])));
+    const res = await POST(await request(blueprint([{ titulo: "New", corpo: "x" }])));
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("state_conflict");
@@ -235,11 +235,11 @@ describe("POST /message-templates/importar", () => {
       { titulo: "Duas", corpo: "b" },
     ]);
 
-    const primeira = await POST(await pedido(file));
-    const segunda = await POST(await pedido(file));
+    const first = await POST(await request(file));
+    const second = await POST(await request(file));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(409);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(409);
     // Two rows in the database, one insert: nothing was duplicated or overwritten.
     expect(db.linhas).toHaveLength(2);
     expect(db.inserts).toHaveLength(1);
@@ -255,7 +255,7 @@ describe("POST /message-templates/importar", () => {
 
     // No `await` between the two: this is the real race. Without the single operation,
     // both pass the check before any write shows up.
-    const [a, b] = await Promise.all([POST(await pedido(file)), POST(await pedido(file))]);
+    const [a, b] = await Promise.all([POST(await request(file)), POST(await request(file))]);
 
     // The MEASUREMENT first: it's the number the defect moves (6 rows instead of 3
     // when both POSTs pass). Three rows, ONE insert.
@@ -279,7 +279,7 @@ describe("POST /message-templates/importar", () => {
     const db = fakeDb();
 
     const res = await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Uma", corpo: "a" },
           { titulo: "Duas", corpo: "b" },
@@ -316,7 +316,7 @@ describe("POST /message-templates/importar", () => {
     const db = fakeDb();
 
     const res = await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Audio 1", corpo: "" },
           { titulo: "Audio 2", corpo: "   " },
@@ -337,7 +337,7 @@ describe("POST /message-templates/importar", () => {
   it("a file from another version states the version, not 'invalid item'", async () => {
     const db = fakeDb();
 
-    const res = await POST(await pedido(blueprint([{ titulo: "x", corpo: "y" }], { versao: 2 })));
+    const res = await POST(await request(blueprint([{ titulo: "x", corpo: "y" }], { versao: 2 })));
 
     expect(res.status).toBe(422);
     const body = await res.json();
@@ -349,7 +349,7 @@ describe("POST /message-templates/importar", () => {
   it("a file that isn't a blueprint and a blueprint of another type are refused", async () => {
     const db = fakeDb();
 
-    const notABlueprint = await POST(await pedido({ itens: [{ titulo: "x" }] }));
+    const notABlueprint = await POST(await request({ itens: [{ titulo: "x" }] }));
     expect(notABlueprint.status).toBe(422);
     const refusal = await notABlueprint.json();
     expect(refusal.error.message).toMatch(/This file isn't a Acme CRM blueprint\./);
@@ -358,7 +358,7 @@ describe("POST /message-templates/importar", () => {
     expect(refusal.error.message).toContain("Acme CRM");
     expect(h.marca).toHaveBeenCalledWith(ORG);
 
-    const otherType = await POST(await pedido(blueprint([{ titulo: "x" }], { tipo: "funis_e_etapas" })));
+    const otherType = await POST(await request(blueprint([{ titulo: "x" }], { tipo: "funis_e_etapas" })));
     expect(otherType.status).toBe(422);
     expect((await otherType.json()).error.message).toMatch(/This blueprint isn't for quick replies\./);
     // Only the format refusal pays for reading the brand.
@@ -370,7 +370,7 @@ describe("POST /message-templates/importar", () => {
   it("an item outside the POST limits is refused without inserting anything", async () => {
     const db = fakeDb();
 
-    const res = await POST(await pedido(blueprint([{ titulo: "t".repeat(81), corpo: "x" }])));
+    const res = await POST(await request(blueprint([{ titulo: "t".repeat(81), corpo: "x" }])));
 
     expect(res.status).toBe(422);
     expect(db.inserts).toHaveLength(0);
@@ -383,7 +383,7 @@ describe("POST /message-templates/importar", () => {
       corpo: "x",
     }));
 
-    const res = await POST(await pedido(blueprint(entries)));
+    const res = await POST(await request(blueprint(entries)));
 
     expect(res.status).toBe(422);
     // The sentence carries the ceiling number: whoever has 201 replies reads the right cause.
@@ -395,7 +395,7 @@ describe("POST /message-templates/importar", () => {
   it("an empty list isn't a blueprint: nothing to apply", async () => {
     const db = fakeDb();
 
-    const res = await POST(await pedido(blueprint([])));
+    const res = await POST(await request(blueprint([])));
 
     expect(res.status).toBe(422);
     expect(db.inserts).toHaveLength(0);
@@ -404,11 +404,11 @@ describe("POST /message-templates/importar", () => {
   it("a body that isn't JSON is 400 and a large file is 413", async () => {
     const db = fakeDb();
 
-    const invalid = await POST(await pedido("isto não é json"));
+    const invalid = await POST(await request("isto não é json"));
     expect(invalid.status).toBe(400);
     expect((await invalid.json()).error.code).toBe("invalid_request");
 
-    const large = await POST(await pedido(" ".repeat(2 * 1024 * 1024 + 1)));
+    const large = await POST(await request(" ".repeat(2 * 1024 * 1024 + 1)));
     expect(large.status).toBe(413);
     expect((await large.json()).error.code).toBe("payload_too_large");
 
@@ -440,7 +440,7 @@ describe("POST /message-templates/importar", () => {
       new Response(JSON.stringify({ error: { code: "forbidden_scope" } }), { status: 403 }),
     );
 
-    const res = await POST(await pedido(blueprint([{ titulo: "x" }])));
+    const res = await POST(await request(blueprint([{ titulo: "x" }])));
 
     expect(res.status).toBe(403);
     expect(h.rpc).not.toHaveBeenCalled();
@@ -450,7 +450,7 @@ describe("POST /message-templates/importar", () => {
     fakeDb();
 
     await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Script interno", corpo: "texto sensível" },
           { titulo: "Audio", corpo: "" },
@@ -466,9 +466,9 @@ describe("POST /message-templates/importar", () => {
         metadata: expect.objectContaining({ total: 1, midias_importadas: 0, sem_texto: 1 }),
       }),
     );
-    const registrado = JSON.stringify(h.audit.mock.calls[0]?.[0]);
-    expect(registrado).not.toContain("Script interno");
-    expect(registrado).not.toContain("texto sensível");
+    const logged = JSON.stringify(h.audit.mock.calls[0]?.[0]);
+    expect(logged).not.toContain("Script interno");
+    expect(logged).not.toContain("texto sensível");
   });
 });
 
