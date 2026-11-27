@@ -107,7 +107,7 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  const prazo = Date.agora() + PRAZO_DA_CHAMADA_MS;
+  const prazo = Date.now() + PRAZO_DA_CHAMADA_MS;
   const { data, error } = await admin
     .from("importacoes_de_historico")
     .select("id, organization_id, channel_session_id, cursor, updated_at, organizations:organization_id!inner(status)")
@@ -128,8 +128,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const l of linhas) {
     // With no time left for a channel call, the run wouldn't advance: it doesn't even lock.
-    if (prazo - Date.agora() < MARGEM_PARA_CHAMADA_MS) break;
-    if (isLocked(l.cursor, Date.agora())) {
+    if (prazo - Date.now() < MARGEM_PARA_CHAMADA_MS) break;
+    if (isLocked(l.cursor, Date.now())) {
       puladas++;
       continue;
     }

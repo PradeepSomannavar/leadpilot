@@ -79,22 +79,22 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
   if (stateError) return fail("internal_error", stateError.message, 500, { requestId });
 
-  const row = state as { next_action: string | null; next_action_seq: number } | null;
-  const current = row?.next_action?.trim() ?? null;
+  const stateRow = state as { next_action: string | null; next_action_seq: number } | null;
+  const current = stateRow?.next_action?.trim() ?? null;
   if (!current) {
     return fail("next_action_absent", t("There's no pending proposal for this deal."), 409, {
       requestId,
     });
   }
 
-  if (row!.next_action_seq !== approved_seq) {
+  if (stateRow!.next_action_seq !== approved_seq) {
         // Stale authorization: the click authorized a DIFFERENT proposal. Comparing
         // identity, not text, catches a rewrite with the same words.
     return fail(
       "next_action_changed",
       t("The proposal changed since you read it. Check the new one before deciding."),
       409,
-      { requestId, details: { current_text: current, current_seq: row!.next_action_seq } },
+      { requestId, details: { current_text: current, current_seq: stateRow!.next_action_seq } },
     );
   }
 

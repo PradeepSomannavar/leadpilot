@@ -32,7 +32,7 @@ function clientWithoutConversation() {
   return { from: vi.fn(() => chain) };
 }
 
-let admin: ReturnType<typeof clientSemConversa>;
+let admin: ReturnType<typeof clientWithoutConversation>;
 let session: ReturnType<typeof clientWithoutConversation>;
 
 function postReq(headers?: HeadersInit): NextRequest {

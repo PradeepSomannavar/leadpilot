@@ -136,7 +136,7 @@ beforeEach(() => {
   fake = createFake();
   vi.mocked(createAdminClient).mockReturnValue(fake.cliente as never);
   vi.mocked(createClient).mockImplementation(() => {
-    throw new Error(SESSAO_NO_TOKEN);
+    throw new Error(SESSION_NO_TOKEN);
   });
   vi.mocked(checkRateLimit).mockReset();
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, count: 1, limit: 30, window_sec: 60 });

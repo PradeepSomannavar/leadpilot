@@ -253,7 +253,7 @@ describe("PUT /connections/:id/recipes", () => {
     expect(seen.eq[1]).toEqual(["id", ID]);
   });
 
-  it("postgres connection with a mysql-only recipe: 422 receita_incompatível_com_o_motor", async () => {
+  it("Postgres connection with a MySQL-only recipe: 422 incompatible_recipe_engine", async () => {
     const { visto: seen, client } = database({ data: { receitas: [], db_type: "postgres" } });
     deps.admin.mockReturnValue(client);
     deps.role.mockResolvedValue({
