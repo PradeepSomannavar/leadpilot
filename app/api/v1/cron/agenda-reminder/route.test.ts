@@ -19,33 +19,33 @@ const MIN = 60_000;
 describe("estaNaHora", () => {
   const now = new Date("2026-08-31T12:00:00Z");
 
-  it("não avisa cedo demais", () => {
+  it("does not notify too early", () => {
     // appointment in 3h, 60 min of lead time: not yet.
     const startsAt = new Date(now.getTime() + 180 * MIN);
     expect(estaNaHora(now, startsAt, 60)).toBe(false);
   });
 
-  it("avisa quando a antecedência é alcançada", () => {
+  it("notifies when the lead time is reached", () => {
     const startsAt = new Date(now.getTime() + 59 * MIN);
     expect(estaNaHora(now, startsAt, 60)).toBe(true);
   });
 
-  it("avisa no instante exato da fronteira", () => {
+  it("notifies at the exact boundary instant", () => {
     const startsAt = new Date(now.getTime() + 60 * MIN);
     expect(estaNaHora(now, startsAt, 60)).toBe(true);
   });
 
-  it("NÃO avisa compromisso que já começou", () => {
+  it("does NOT notify an appointment that already started", () => {
     // Reminding at 15h about a 14h pickup isn't a reminder, it's noise.
     const startsAt = new Date(now.getTime() - 1 * MIN);
     expect(estaNaHora(now, startsAt, 1440)).toBe(false);
   });
 
-  it("NÃO avisa compromisso que começa exatamente agora", () => {
+  it("does NOT notify an appointment that starts exactly now", () => {
     expect(estaNaHora(now, new Date(now.getTime()), 1440)).toBe(false);
   });
 
-  it("antecedência longa não antecipa o que ainda está longe", () => {
+  it("a long lead time does not bring forward what is still far away", () => {
     // 30 days of lead time (the column cap) with the appointment in 31 days.
     const startsAt = new Date(now.getTime() + 31 * 24 * 60 * MIN);
     expect(estaNaHora(now, startsAt, 43_200)).toBe(false);
@@ -55,7 +55,7 @@ describe("estaNaHora", () => {
 describe("montarLembrete", () => {
   const when = new Date("2026-08-31T12:45:00Z"); // 09:45 em São Paulo
 
-  it("diz o quê, quando e onde", () => {
+  it("says what, when and where", () => {
     const text = montarLembrete({
       nomeDoContato: "Rose",
       titulo: "Retirada de manipulado — Poços de Caldas",
@@ -70,7 +70,7 @@ describe("montarLembrete", () => {
     expect(text).toContain("R. Ceará, 300 — Centro");
   });
 
-  it("respeita o fuso da organização", () => {
+  it("respects the organization's timezone", () => {
     const emManaus = montarLembrete({
       nomeDoContato: null,
       titulo: "Retirada",
@@ -82,7 +82,7 @@ describe("montarLembrete", () => {
     expect(emManaus).not.toContain("09:45");
   });
 
-  it("sem nome, cumprimenta sem inventar", () => {
+  it("without a name, greets without inventing one", () => {
     const text = montarLembrete({
       nomeDoContato: null,
       titulo: "Retirada",
@@ -95,7 +95,7 @@ describe("montarLembrete", () => {
     expect(text).not.toContain("undefined");
   });
 
-  it("sem endereço, não promete um", () => {
+  it("without an address, does not promise one", () => {
     const text = montarLembrete({
       nomeDoContato: "Ana",
       titulo: "Retirada",
@@ -106,7 +106,7 @@ describe("montarLembrete", () => {
     expect(text).not.toContain("Address");
   });
 
-  it("molde próprio interpola nome, dia e hora, e deixa chave desconhecida no texto", () => {
+  it("a custom template interpolates name, day and hour, and leaves an unknown key in the text", () => {
     const text = montarLembrete({
       nomeDoContato: "Ian Couto",
       titulo: "Support",
@@ -119,7 +119,7 @@ describe("montarLembrete", () => {
     expect(text).toBe("Oi Ian! Atendimento segunda-feira, 31/08 às 09:45 em Sala 2. {{foo}}");
   });
 
-  it("molde em branco cai na frase padrão", () => {
+  it("a blank template falls back to the default sentence", () => {
     const withTemplate = montarLembrete({
       nomeDoContato: "Ana",
       titulo: "Retirada",
@@ -139,24 +139,24 @@ describe("montarLembrete", () => {
   });
 });
 
-describe("montarLembrete — o link da reunião (Google Meet)", () => {
+describe("montarLembrete — the meeting link (Google Meet)", () => {
   const when = new Date("2026-11-10T17:00:00Z"); // 14:00 em São Paulo
   const MEET = "https://meet.google.com/abc-defg-hij";
   const base = { nomeDoContato: "Maria", titulo: "Sales meeting", quando: when, timezone: "America/Sao_Paulo", local: null };
 
-  it("link pronto vai na frase padrão", () => {
+  it("a ready link goes into the default sentence", () => {
     const text = montarLembrete({ ...base, linkDaReuniao: { estado: "pronto", url: MEET } });
     expect(text).toContain("14:00");
     expect(text).toContain(`Link da reunião: ${MEET}`);
   });
 
-  it("link pendente: não inventa URL e diz que ele chega pela conversa", () => {
+  it("pending link: invents no URL and says it arrives through the conversation", () => {
     const text = montarLembrete({ ...base, linkDaReuniao: { estado: "pendente", url: null } });
     expect(text).not.toContain("https://");
     expect(text).toContain("The meeting link arrives here as soon as it's ready.");
   });
 
-  it("molde com {{link}} usa o link no lugar, sem repetir", () => {
+  it("a template with {{link}} uses the link in place, without repeating it", () => {
     const text = montarLembrete({
       ...base,
       molde: "Oi {{primeiro_nome}}! Nossa reunião é {{quando}}: {{link}}",
@@ -165,7 +165,7 @@ describe("montarLembrete — o link da reunião (Google Meet)", () => {
     expect(text).toBe(`Oi Maria! Nossa reunião é terça-feira, 10/11 às 14:00: ${MEET}`);
   });
 
-  it("molde SEM {{link}} ganha o link no fim — reunião online nunca sai sem como entrar", () => {
+  it("a template WITHOUT {{link}} gets the link at the end — an online meeting never goes out without a way in", () => {
     const text = montarLembrete({
       ...base,
       molde: "Oi {{primeiro_nome}}! Até {{hora}}.",
@@ -174,110 +174,110 @@ describe("montarLembrete — o link da reunião (Google Meet)", () => {
     expect(text).toBe(`Oi Maria! Até 14:00.\nLink da reunião: ${MEET}`);
   });
 
-  it("presencial continua igual: nenhuma linha de link", () => {
+  it("an in-person meeting stays the same: no link line", () => {
     const withLink = montarLembrete({ ...base, linkDaReuniao: { estado: "nao_e_meet", url: null } });
     expect(withLink).toBe(montarLembrete(base));
   });
 });
 
-describe("isolamento entre organizações (estrutural)", () => {
+describe("isolation between organizations (structural)", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("resolve o contato DENTRO da organização do compromisso", () => {
+  it("resolves the contact INSIDE the appointment's organization", () => {
     const contactLookup = source.slice(source.indexOf('.from("contacts")'));
     expect(source).toContain('.from("contacts")');
     expect(contactLookup.slice(0, 400)).toContain('.eq("organization_id", org)');
   });
 
-  it("resolve o canal DENTRO da organização do compromisso", () => {
+  it("resolves the channel INSIDE the appointment's organization", () => {
     const remetente = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
     const channelLookup = remetente.slice(remetente.indexOf('.from("channel_sessions")'));
     expect(remetente).toContain('.from("channel_sessions")');
     expect(channelLookup.slice(0, 400)).toContain('.eq("organization_id", org)');
   });
 
-  it("carimba o compromisso DENTRO da organização dele", () => {
+  it("stamps the appointment INSIDE its organization", () => {
     const carimbo = source.slice(source.indexOf("reminder_sent_at: new Date()"));
     expect(carimbo.slice(0, 400)).toContain('.eq("organization_id", org)');
   });
 
-  it("a organização vem da linha do compromisso, nunca de parâmetro", () => {
+  it("the organization comes from the appointment row, never from a parameter", () => {
     expect(source).toContain("const org = linha.organization_id");
     // control: if anyone swaps it for a query-string read, this fails.
     expect(source).not.toContain("searchParams.get(\"organization_id\")");
   });
 });
 
-describe("degrausPendentes — o lembrete que tem mais de um degrau", () => {
+describe("degrausPendentes — the reminder with more than one step", () => {
   const startsAt = new Date("2026-09-20T14:00:00.000Z");
   const base = { comeca: startsAt, principal: 1440, extras: [180], jaEnviados: null as number[] | null };
 
-  it("dois dias antes não deve nada — nem o degrau mais antecipado venceu", () => {
+  it("two days before it owes nothing — not even the earliest step is due", () => {
     expect(degrausPendentes({ ...base, agora: new Date("2026-09-18T14:00:00.000Z") })).toEqual([]);
   });
 
-  it("um dia antes deve só o degrau de um dia", () => {
+  it("one day before it owes only the one-day step", () => {
     expect(degrausPendentes({ ...base, agora: new Date("2026-09-19T15:00:00.000Z") })).toEqual([1440]);
   });
 
-  it("três horas antes, com o de um dia já enviado, deve o de três horas", () => {
+  it("three hours before, with the one-day already sent, it owes the three-hour one", () => {
     expect(
       degrausPendentes({ ...base, agora: new Date("2026-09-20T11:30:00.000Z"), jaEnviados: [1440] }),
     ).toEqual([180]);
   });
 
-  it("com os dois já enviados não deve nada — é o que impede a mensagem repetida", () => {
+  it("with both already sent it owes nothing — that is what prevents the repeated message", () => {
     expect(
       degrausPendentes({ ...base, agora: new Date("2026-09-20T13:00:00.000Z"), jaEnviados: [1440, 180] }),
     ).toEqual([]);
   });
 
-  it("cron parado: dois degraus vencidos saem JUNTOS, para virarem uma mensagem só", () => {
+  it("stopped cron: two overdue steps go out TOGETHER, becoming a single message", () => {
     // Whoever calls it sends one text and stamps both. If this function returned one
     // per run, the person would get the same notice twice in a row.
     expect(degrausPendentes({ ...base, agora: new Date("2026-09-20T13:00:00.000Z") })).toEqual([1440, 180]);
   });
 
-  it("depois de começar não deve nada — lembrete atrasado não é lembrete", () => {
+  it("after it starts it owes nothing — a late reminder is not a reminder", () => {
     expect(degrausPendentes({ ...base, agora: new Date("2026-09-20T14:00:00.000Z") })).toEqual([]);
   });
 
-  it("sem extras se comporta exatamente como antes", () => {
+  it("without extras it behaves exactly as before", () => {
     const so = { ...base, extras: null };
     expect(degrausPendentes({ ...so, agora: new Date("2026-09-19T15:00:00.000Z") })).toEqual([1440]);
     expect(degrausPendentes({ ...so, agora: new Date("2026-09-19T15:00:00.000Z"), jaEnviados: [1440] })).toEqual([]);
   });
 
-  it("extra igual ao principal não duplica o aviso", () => {
+  it("an extra equal to the main one does not duplicate the notice", () => {
     expect(
       degrausPendentes({ ...base, extras: [1440], agora: new Date("2026-09-19T15:00:00.000Z") }),
     ).toEqual([1440]);
   });
 });
 
-describe("o cron NÃO pode filtrar por reminder_sent_at", () => {
-  it("o filtro antigo não voltou — com ele o segundo degrau nunca sairia", () => {
+describe("the cron canNOT filter by reminder_sent_at", () => {
+  it("the old filter did not come back — with it the second step would never go out", () => {
     const source = readFileSync(join(__dirname, "route.ts"), "utf8").replace(/--[^\n]*|\/\/[^\n]*/g, "");
     expect(source).not.toMatch(/\.is\(\s*["']reminder_sent_at["']/);
     expect(source).toMatch(/reminder_sent_offsets_minutes/);
   });
 
-  it("lê o texto POR degrau — senão extra sai com a frase do principal", () => {
+  it("reads the text PER step — otherwise the extra goes out with the main one's sentence", () => {
     const source = readFileSync(join(__dirname, "route.ts"), "utf8");
     expect(source).toMatch(/reminder_bodies/);
     expect(source).toMatch(/moldeDoDegrau/);
   });
 });
 
-describe("a rota lê a régua da remarcação (#2230)", () => {
+describe("the route reads the rescheduling ruler (#2230)", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("seleciona starts_at_marked_at — sem a coluna na consulta não há por onde saber que a data mudou", () => {
+  it("selects starts_at_marked_at — without the column in the query there is no way to know the date changed", () => {
     const query = source.slice(source.indexOf(".select("), source.indexOf('.eq("status"'));
     expect(query).toContain("starts_at_marked_at");
   });
 
-  it("repassa os dois instantes para degrausPendentes e deixa a função decidir", () => {
+  it("passes both instants to degrausPendentes and lets the function decide", () => {
     expect(source).toContain("remarcadoEm: linha.starts_at_marked_at");
     expect(source).toContain("criadoEm: linha.created_at");
     // The precedence lives in the function, not in the route: `remarcadoEm` knows about
@@ -286,48 +286,48 @@ describe("a rota lê a régua da remarcação (#2230)", () => {
   });
 });
 
-describe("a rota repassa o instante do último carimbo (#2243)", () => {
+describe("the route passes the instant of the last stamp (#2243)", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("seleciona reminder_sent_at — a lista diz QUAIS degraus saíram, mas não QUANDO", () => {
+  it("selects reminder_sent_at — the list says WHICH steps went out, but not WHEN", () => {
     const query = source.slice(source.indexOf(".select("), source.indexOf('.eq("status"'));
     expect(query).toContain("reminder_sent_at");
   });
 
-  it("repassa enviadoEm e deixa a limpeza morar na regra, não na rota", () => {
+  it("passes enviadoEm and leaves the cleanup in the rule, not the route", () => {
     expect(source).toContain("enviadoEm: linha.reminder_sent_at");
     expect(source).toContain("input.enviadoEm");
     expect(source).not.toMatch(/\.is\(\s*["']reminder_sent_at["']/);
   });
 });
 
-describe("degrausPendentes — a véspera não sai no dia em que a reunião foi marcada", () => {
+describe("degrausPendentes — the day-before does not go out on the day the meeting was booked", () => {
   // Tomorrow 14h in São Paulo (17h UTC); 1-day and 1-hour notices.
   const startsAt = new Date("2026-10-06T17:00:00.000Z");
   const base = { comeca: startsAt, principal: 1440, extras: [60], jaEnviados: null as number[] | null, timezone: "America/Sao_Paulo" };
 
-  it("marcou hoje às 9h para amanhã às 14h: a véspera de hoje às 14h não sai", () => {
+  it("booked today at 9h for tomorrow at 14h: today's 14h day-before does not go out", () => {
     const createdAt = new Date("2026-10-05T12:00:00.000Z");
     expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([]);
   });
 
-  it("o aviso de 1 hora continua saindo amanhã", () => {
+  it("the 1-hour notice still goes out tomorrow", () => {
     const createdAt = new Date("2026-10-05T12:00:00.000Z");
     expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-06T16:00:00.000Z") })).toEqual([60]);
   });
 
-  it("marcou ontem para amanhã: a véspera sai normalmente hoje", () => {
+  it("booked yesterday for tomorrow: the day-before goes out normally today", () => {
     const createdAt = new Date("2026-10-04T12:00:00.000Z");
     expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 
-  it("o dia é o do fuso da organização, não o UTC", () => {
+  it("the day is the organization's timezone's, not UTC's", () => {
     // 22h in SP is already the next day in UTC; for SP the eve (day 5, 14h) is the same day.
     const createdAt = new Date("2026-10-05T01:00:00.000Z"); // dia 4, 22h em SP
     expect(degrausPendentes({ ...base, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 
-  it("aviso curto no dia da marcação não é afetado", () => {
+  it("a short notice on the booking day is unaffected", () => {
     // Booked today at 10h for today at 18h: the 17h notice goes out.
     const todayAt18 = new Date("2026-10-05T21:00:00.000Z");
     expect(
@@ -335,14 +335,14 @@ describe("degrausPendentes — a véspera não sai no dia em que a reunião foi 
     ).toEqual([60]);
   });
 
-  it("sem fuso a guarda fica fora do caminho", () => {
+  it("without a timezone the guard stays out of the way", () => {
     const createdAt = new Date("2026-10-05T12:00:00.000Z");
     expect(degrausPendentes({ ...base, timezone: null, criadoEm: createdAt, agora: new Date("2026-10-05T17:00:00.000Z") })).toEqual([1440]);
   });
 });
 
-describe("vesperaNoDiaDaMarcacao — fuso ilegível não derruba a rodada", () => {
-  it("fuso inválido devolve false em vez de lançar (o cron é de todas as organizações)", async () => {
+describe("vesperaNoDiaDaMarcacao — an unreadable timezone does not break the run", () => {
+  it("an invalid timezone returns false instead of throwing (the cron covers every organization)", async () => {
     const { vesperaNoDiaDaMarcacao } = await import("./route");
     const marcadoEm = new Date("2026-10-05T12:00:00Z");
     const startsAt = new Date("2026-10-06T17:00:00Z");
@@ -351,58 +351,58 @@ describe("vesperaNoDiaDaMarcacao — fuso ilegível não derruba a rodada", () =
   });
 });
 
-describe("escolherCanalDoLembrete — fora da janela de 24 h não vira \"enviado\" (#2595)", () => {
+describe("escolherCanalDoLembrete — outside the 24 h window it does not become \"sent\" (#2595)", () => {
   const now = new Date("2026-10-05T12:00:00Z");
   const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * MIN).toISOString();
   const anHourAgo = new Date(now.getTime() - 60 * MIN).toISOString();
   const social = { status: "WORKING", archived_at: null, id: "canal-social", provider: CHANNEL_PROVIDER_SOCIAL, lastInboundAt: threeDaysAgo };
   const freeChannel = { status: "WORKING", archived_at: null, id: "canal-livre", provider: DEFAULT_CHANNEL_PROVIDER, lastInboundAt: null };
 
-  it("(a) canal de hetero-restrição fora da janela: NÃO escolhe — o degrau fica pendente", () => {
+  it("(a) a hetero-restricted channel outside the window: NOT chosen — the step stays pending", () => {
     const escolha = decidirRemetenteDoLembrete([social], null, now);
     expect(escolha.canal).toBeNull();
     expect(escolha.motivo).toBe("canal_fora_da_janela_24h");
   });
 
-  it("(a2) cliente que NUNCA escreveu neste canal também está fora da janela", () => {
+  it("(a2) a customer who NEVER wrote on this channel is also outside the window", () => {
     const escolha = decidirRemetenteDoLembrete([{ ...social, lastInboundAt: null }], null, now);
     expect(escolha.canal).toBeNull();
     expect(escolha.motivo).toBe("canal_fora_da_janela_24h");
   });
 
-  it("(b) o MESMO canal com o cliente dentro da janela: envia normal", () => {
+  it("(b) the SAME channel with the customer inside the window: sends normally", () => {
     const escolha = decidirRemetenteDoLembrete([{ ...social, lastInboundAt: anHourAgo }], null, now);
     expect(escolha.canal?.id).toBe("canal-social");
     expect(escolha.motivo).toBeNull();
   });
 
-  it("(c) canal que pode texto livre (freeformOutsideWindow: true) segue como hoje, sem inbound registrado", () => {
+  it("(c) a channel that may send free text (freeformOutsideWindow: true) goes on as today, with no inbound recorded", () => {
     const escolha = decidirRemetenteDoLembrete([freeChannel], null, now);
     expect(escolha.canal?.id).toBe("canal-livre");
     expect(escolha.motivo).toBeNull();
   });
 
-  it("(d) sem candidato nenhum o motivo é sem_canal — o pulo nunca é silencioso", () => {
+  it("(d) with no candidate at all the reason is sem_canal — the skip is never silent", () => {
     const escolha = decidirRemetenteDoLembrete([], null, now);
     expect(escolha.canal).toBeNull();
     expect(escolha.motivo).toBe("sem_canal");
   });
 
-  it("o SOCIAL fora da janela cede a vez ao PRÓXIMO canal WORKING que possa", () => {
+  it("the SOCIAL one outside the window yields to the NEXT WORKING channel that can", () => {
     const escolha = decidirRemetenteDoLembrete([social, freeChannel], null, now);
     expect(escolha.canal?.id).toBe("canal-livre");
     expect(escolha.motivo).toBeNull();
   });
 
-  it("provider que a matriz não conhece não é barrado por uma regra que não existe", () => {
+  it("a provider the matrix does not know is not blocked by a rule that does not exist", () => {
     expect(canalAceitaTextoLivreAgora(CHANNEL_PROVIDER_WACALLS, null, now)).toBe(true);
   });
 });
 
-describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", () => {
+describe("the route chooses the channel BEFORE the stamp and records the skip (#2595)", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
-  it("a escolha vem ANTES de reminder_sent_at — fora da janela o degrau não é consumido", () => {
+  it("the choice comes BEFORE reminder_sent_at — outside the window the step is not consumed", () => {
     const escolha = source.indexOf("const escolha = await resolverRemetenteDoLembrete");
     const carimbo = source.indexOf("reminder_sent_at: new Date()");
     expect(escolha).toBeGreaterThan(-1);
@@ -410,7 +410,7 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
     expect(escolha).toBeLessThan(carimbo);
   });
 
-  it("o pular do motivo também vem ANTES do carimbo e usa o motivo devolvido pela escolha", () => {
+  it("the reason skip also comes BEFORE the stamp and uses the reason returned by the choice", () => {
     const skipAt = source.indexOf("pular(escolha.motivo)");
     const carimbo = source.indexOf("reminder_sent_at: new Date()");
     expect(skipAt).toBeGreaterThan(-1);
@@ -419,12 +419,12 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
     expect(source.slice(skipAt, skipAt + 60)).toContain("continue");
   });
 
-  it("registra o motivo do pulo no log estruturado do cron — nada some em silêncio", () => {
+  it("records the skip reason in the cron's structured log — nothing vanishes silently", () => {
     expect(source).toContain('logger.warn("[agenda-reminder]');
     expect(source).toContain("motivo: escolha.motivo");
   });
 
-  it("lê conversations.last_inbound_at DENTRO da organização — a janela é conta, não palpite", () => {
+  it("reads conversations.last_inbound_at INSIDE the organization — the window is arithmetic, not a guess", () => {
     const remetente = readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8");
     const busca = remetente.slice(remetente.indexOf('.select("channel_session_id, last_inbound_at")'));
     expect(busca.slice(0, 700)).toContain("last_inbound_at");
@@ -432,7 +432,7 @@ describe("a rota escolhe o canal ANTES do carimbo e registra o pulo (#2595)", ()
     expect(busca.slice(0, 700)).toContain('.eq("contact_id", compromisso.contact_id)');
   });
 
-  it("escolhe pela capability, sem nomear provider nenhum (invariante 1 da doutrina)", () => {
+  it("chooses by capability, naming no provider (doctrine invariant 1)", () => {
     expect(readFileSync(join(__dirname, "../../../../../lib/agenda/remetente-do-lembrete.ts"), "utf8")).toContain("canalAceitaTextoLivreAgora");
     for (const provider of PROVIDERS_DE_MENSAGEM) expect(source).not.toContain(`"${provider}"`);
   });
