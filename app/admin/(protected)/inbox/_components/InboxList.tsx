@@ -42,8 +42,8 @@ function relativeTime(iso: string | null, locale: Locale): string {
   const d = new Date(iso);
   const now = new Date();
   if (d.toDateString() === now.toDateString()) return format(d, "HH:mm");
-  const diff = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
-  if (diff < 7) return formatDistanceToNowStrict(d, { addSuffix: false, locale: locale });
+  const daysAgo = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
+  if (daysAgo < 7) return formatDistanceToNowStrict(d, { addSuffix: false, locale: locale });
   return format(d, "dd/MM");
 }
 

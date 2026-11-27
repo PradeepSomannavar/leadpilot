@@ -34,7 +34,7 @@ export function AdminThreadClient({ conversationId }: Props) {
     const msgs = data?.messages ?? [];
     return [...msgs].reverse() as Message[];
   }, [data?.messages]);
-  const fio = useMemo(() => separarReacoes(messages), [messages]);
+  const thread = useMemo(() => separarReacoes(messages), [messages]);
 
   if (isLoading) {
     return (
@@ -83,15 +83,15 @@ export function AdminThreadClient({ conversationId }: Props) {
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto py-2">
-          {fio.falas.length === 0 ? (
+          {thread.falas.length === 0 ? (
             <p className="p-4 text-center text-xs text-muted-foreground">
               {t("No messages in this conversation.")}
             </p>
           ) : (
             // Intentionally no `viewerUserId`: this is read by the platform
             // super-admin, viewing a conversation from ANOTHER organization.
-            fio.falas.map((msg) => (
-              <MessageBubble key={msg.id} message={msg} reacoes={fio.reacoesPorAlvo.get(msg.id)} />
+            thread.falas.map((msg) => (
+              <MessageBubble key={msg.id} message={msg} reacoes={thread.reacoesPorAlvo.get(msg.id)} />
             ))
           )}
         </div>
