@@ -120,7 +120,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/marca/logo — organization scope never touches platform_branding", () => {
-  it("upload with escopo=organizacao never calls .from(\"platform_branding\")", async () => {
+  it("upload with scope=organization never calls .from(\"platform_branding\")", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue(organizationAdminUser());
     const spy = createAdminSpy();
     vi.mocked(createAdminClient).mockReturnValue(spy.client as never);
@@ -161,7 +161,7 @@ describe("POST /api/v1/marca/logo — organization scope never touches platform_
 });
 
 describe("DELETE /api/v1/marca/logo — organization scope never deletes under the installation prefix", () => {
-  it("DELETE with escopo=organizacao neither calls .from(\"platform_branding\") nor deletes files under platform/", async () => {
+  it("DELETE with scope=organization neither calls .from(\"platform_branding\") nor deletes files under platform/", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue(organizationAdminUser());
     const spy = createAdminSpy();
     vi.mocked(createAdminClient).mockReturnValue(spy.client as never);
