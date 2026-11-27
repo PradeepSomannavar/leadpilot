@@ -35,11 +35,11 @@ the text intended for the PR.
 1. **Repeat the most decisive measurement** yourself. Do not trust the report — your literal job is
    not to take it on faith.
 2. **Look for competing explanations.** When a fact has multiple possible causes, the one that was written
-   tende a ser a que confirma o que a triagem já queria concluir. Liste as concorrentes; se nenhuma
-   foi eliminada por medição, o veredito deve dizer "correlação", não "porque".
+   tends to be the one that confirms what triage already wanted to conclude. List the competing ones; if none
+   was eliminated by measurement, the verdict must say "correlation", not "because".
 3. **Reread only the connecting phrases** in the text intended for the contributor — *because*, *that is*,
-   *é equivalente a*, *portanto*. Código tem catraca; prosa não tem nenhuma, e é para lá que o
-   defeito migra quando a barra do código sobe.
+   *is equivalent to*, *therefore*. Code has a ratchet; prose has none, and that is where the
+   defect migrates when the code's bar goes up.
 4. **Calibrate in both directions.** Do not be paranoid: *does this contradict what the PR set out
    to do, or IS it what the PR set out to do?* And do not be optimistic: *the existence of a check
    does not prove the property holds.*

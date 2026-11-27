@@ -1,38 +1,39 @@
 ---
 name: deskcomm-contribuir
-description: 'Contribution guide for DeskcommCRM developers preparing code and pull requests, especially from forks. ALWAYS use when someone says they want to contribute, fix a bug, implement something, open or update a PR, create a migration, resolve a conflict with main, or asks "how do I test this?", "is my branch behind?", or "why did CI fail?" — and before any commit in a clone that does not belong to the maintainer. Mirrors triage: measures BEFORE the PR what the maintainer measures afterward (branch staleness, migration triple, fork branding in the diff, release fragment, missing tests, visual proof), installs git hooks, and prevents rework and rejected PRs.'
+description: 'Contribution guide for developers preparing code and pull requests, especially from forks. ALWAYS use when someone wants to contribute, fix a bug, implement a feature, open or update a PR, create a migration, resolve a conflict with main, or asks how to test, whether their branch is behind, or why CI failed — and before any commit in a clone that does not belong to the maintainer. Mirrors triage by measuring before the PR what maintainers measure afterward (branch staleness, migration triple, fork branding in the diff, release fragment, missing tests, visual proof), installing git hooks, and preventing rework and rejected PRs.'
 metadata:
   publico: external contributor, agency developer, fork
   espelho-de: triagem/TRIAGEM.md
 ---
 
-# Contribute to DeskcommCRM without rework
+# Contribute without rework
 
-Contributors here rarely fail for lack of ability — they fail because they do not know the criteria.
+Contributors here rarely fail for lack of ability; they fail because they do not know the criteria.
 Those criteria exist, but are spread across three documents (`CLAUDE.md`, `CONTRIBUTING.md`, and
 the triage procedure, over 100 KB) and are applied **after** the PR by maintainers. This guide
-applies the same criteria **beforehand**, on your side, so the PR is ready. Historical rejection
-rate for fork PRs: zero. Rework is the bottleneck, and measurement prevents rework.
+applies the same criteria **beforehand**, on your side, so the PR is ready. The historical rejection
+rate for fork PRs is zero. Rework is the bottleneck, and measurement prevents it.
 
 ## How to work
 
 - **Advise; do not block.** Measure and show the results; only git hooks block, and only for
-  irreversível (push na `main`, migration sem a tripla). Uma pessoa que quer seguir mesmo assim
-  segue — sabendo o que vai acontecer na triagem.
-- **Measure from the source; never copy numbers.** The required-check list, number of specs, and
-  que o CI cobre mudam toda semana; cada afirmação vem com o comando que a produziu.
-- **State what you did not measure.** A PR that says "I did not run e2e because I don't have Docker" is better
-  que um que marca tudo. O mantenedor prova o que ficou faltando; a régua pública é essa.
+  irreversible actions (pushing to `main`, or a migration missing its required triple). A person
+  who still wants to proceed can do so, knowing what triage will find.
+- **Measure from the source; never copy numbers.** The required-check list, spec count, and CI
+  coverage change every week; include the command that produced each claim.
+- **State what you did not measure.** A PR that says "I did not run e2e because I don't have Docker"
+  is better than one that claims every check passed. Maintainers verify what remains; that is the
+  public standard.
 - **Sabotage before saying "tested."** A test that does not fail when the fix is removed does not
-  guarda nada.
+  protect anything.
 
 ## Step 0 — identify the contributor
 
-This step comes **before** bringing in `main` (Step 1), so do not assume the script exists in the clone:
-um fork anterior a 2026-09-10 ainda não o tem, e o guia pode ter vindo da instalação global. O
-comando abaixo procura o script na raiz do clone (vale de qualquer subpasta dele) e, se não achar,
-nas três pastas globais em que o `instalar-guias.sh` põe os guias. Cole como está, de onde você
-estiver:
+This step comes **before** bringing in `main` (Step 1), so do not assume the script exists in the
+clone: forks created before 2026-09-10 may not have it, and this guide may have come from a global
+installation. The command below looks for the script at the clone root (it works from any
+subdirectory) and, if not found, in the three global directories where `instalar-guias.sh` puts
+guides. Paste it as-is from wherever you are:
 
 ```bash
 r="$(git rev-parse --show-toplevel 2>/dev/null)"; s=""
@@ -46,22 +47,22 @@ if [ -n "$s" ]; then bash "$s"; else
 fi
 ```
 
-The result reflects the directory **where you ran the command**, not where the script lives: outside a clone it is
-`contribuidor — fora de um clone git`, e se afina sozinha assim que o terminal estiver dentro do
-clone.
+The result reflects the directory **where you ran the command**, not where the script lives:
+outside a clone it is `contribuidor — fora de um clone git`, and it updates automatically when
+you run it from inside the clone.
 
 The result determines the rest of this guide. There are three outcomes:
 
-- Starts with `mantenedor`: this guide stays quiet — maintainers have their own process (triage,
-  gov-loop) e hooks próprios em `loop/hooks`. Só siga se a pessoa pedir por nome.
-- Starts with `contribuidor`: continue. The script explains **why** (git email in `.mailmap`, `gh` account,
-  `gh`, o `origin` ser fork).
-- Starts with `NOT MEASURED` (and the block exits with an error): the script is in neither the clone nor the global
-  globais — um fork anterior a 2026-09-10 sem a instalação global, ou um terminal fora de clone
-  sem ela. Ninguém foi classificado: não trate a pessoa como mantenedor nem como contribuidor por
-  essa saída. Instale os guias pelo comando de uma linha do README, que a própria saída aponta, e
-  rode este passo de novo — vale de qualquer pasta, inclusive num fork cujo `main` ainda não tem o
-  script.
+- Starts with `mantenedor`: this guide stays quiet—maintainers have their own process (triage,
+  gov-loop) and hooks in `loop/hooks`. Continue only if explicitly asked.
+- Starts with `contribuidor`: continue. The script explains **why** (Git email in `.mailmap`,
+  `gh` account, `gh`, and whether `origin` is a fork).
+- Starts with `NOT MEASURED` (and the block exits with an error): the script is in neither the clone
+  nor the global guide directories. This may be an older fork without a global installation or a
+  terminal outside a clone. No one has been classified; do not treat the user as either a
+  maintainer or contributor based on this result. Install the guides using the one-line command in
+  the README, which the output points to, and rerun this step. It works from any directory,
+  including a fork whose `main` does not yet contain the script.
 
 ## Step 1 — anchor to `origin/main`, never the working copy
 
@@ -74,16 +75,16 @@ comm -12 <(git diff --name-only $B origin/main | sort) <(git diff --name-only $B
 ```
 
 - A **new branch** starts from `origin/main` of **this** repository, with a name such as (`fix/what-it-fixes`),
-  nunca do `main` do fork: o `main` do fork carrega as personalizações da instalação da pessoa
-  (marca, `.env`, config) e um PR aberto dali propõe tudo isso ao produto inteiro — foi medido, sete
-  arquivos com a marca de um cliente mergeando sem conflito (PR #465).
+  never from the fork's `main`: the fork's `main` carries installation-specific customizations
+  (branding, `.env`, config), and a PR from it proposes all of them to the entire product. This has
+  happened before: seven files containing a client's brand merged without conflict (PR #465).
 - **Behind > 0** → merge `main` into your branch: `git merge --ff-only origin/main` if `own=0`,
-  senão `git merge origin/main`. Nunca `reset --hard` nem `push --force`: apaga trabalho. Conflito
-  se resolve lendo os dois lados (ver `references/pre-voo.md`, seção "conflito").
+  otherwise `git merge origin/main`. Never use `reset --hard` or `push --force`; they destroy work.
+  Resolve conflicts by reading both sides (see "conflito" in `references/pre-voo.md`).
 - **Overlap** (files also changed on `main`) is where conflicts arise: merge early, not at
-  hora do PR.
+  PR time.
 - CI tests **the branch**, not the merge result (`strict=false` in `main` protection): a green
-  na branch atrasada não prova nada sobre o merge.
+  check on a stale branch proves nothing about the merge.
 
 ## Step 2 — install the hooks (once per clone)
 
@@ -91,27 +92,27 @@ comm -12 <(git diff --name-only $B origin/main | sort) <(git diff --name-only $B
 bash .agents/skills/deskcomm-contribuir/scripts/armar-hooks.sh
 ```
 
-Only three guards: `pre-commit` rejects a new migration without an appendix in `baseline.sql` and without
-linha `-- manifest: <descrição>` no cabeçalho do `.sql` no mesmo commit, e número (`NNNN`) ou timestamp já usado na **população da
-pergunta** — a main do PRODUTO (o remoto que aponta para `melgarafael/DeskcommCRM`, com qualquer
-nome; num fork, a sua `origin/main` é a main do fork e não vale) mais `refs/heads` e `refs/remotes`.
+Only three guards: `pre-commit` rejects a new migration without an appendix in `baseline.sql`,
+  without a `-- manifest: <descrição>` line in the `.sql` header in the same commit, or with a
+migration number (`NNNN`) or timestamp already used in the **checked population**—the PRODUCT
+main (the remote pointing to `melgarafael/DeskcommCRM`, whatever its name; on a fork,
+`origin/main` is the fork's main and does not count), plus `refs/heads` and `refs/remotes`.
 That population does not include open PRs; the hook message says so and points to
-`pnpm checar:colisao-de-migration`, que mede também eles. O `NNNN` sai da posição do nome canônico
-(`^[0-9]{14}_([0-9]{4})_`), e a regra está em `migration-populacao.sh`, na pasta `scripts/` da raiz do repositório (issue #1273);
-`pre-push` rejects pushes to `main`; both hooks also warn (without blocking) when a
-commit está assinado como `root@…` ou sem e-mail — trabalho assinado assim não aparece no perfil
-do GitHub de quem fez. O mantenedor roda hooks próprios (`loop/hooks`); o script recusa
-sobrescrevê-los.
+`pnpm checar:colisao-de-migration`, which also checks open PRs. `NNNN` comes from the canonical filename position
+(`^[0-9]{14}_([0-9]{4})_`), and the rule is in `migration-populacao.sh`, in the repository root's `scripts/` directory (issue #1273);
+`pre-push` rejects pushes to `main`; both hooks also warn (without blocking) when
+the commit is signed as `root@…` or has no email—the work will not appear on the author's GitHub
+profile. Maintainers use their own hooks (`loop/hooks`); the script refuses to overwrite them.
 
 ## Step 3 — before coding
 
-- Read the doctrine for what you will touch: `deskcomm-doutrina` highlights the three most costly rules
-  custam (multi-tenancy com RLS, tripla de migration, nenhuma feature nomeia provider) e manda abrir
-  o `CLAUDE.md` da `origin/main` — não de um resumo.
+- Read the doctrine for the area you will change: `deskcomm-doutrina` highlights the three most
+  costly rules (multi-tenancy with RLS, the migration triple, and no feature naming a provider) and
+  instructs you to read `CLAUDE.md` from `origin/main`, not a summary.
 - Issue: comment "I'll take this" before coding; a maintainer will assign it. If there is no response within 48 hours, start and
-  diga no PR. Issue com pessoa atribuída não se duplica.
+  mention it in the PR. Do not duplicate an issue assigned to someone.
 - System component (lead, agent, follow-up, screen, worker, metric)? Load `sistema-vivo`
-  — o Living System Checklist é item do Definition of Done.
+  — the Living System Checklist is part of the Definition of Done.
 
 ## Step 4 — preflight before opening the PR
 
@@ -119,13 +120,14 @@ sobrescrevê-los.
 bash .agents/skills/deskcomm-contribuir/scripts/pre-voo.sh
 ```
 
-Ele imprime, medido e com o comando ao lado, o que o mantenedor vai medir: atraso e sobreposição,
-arquivos fora do produto no diff (marca, `.env`, config do fork), segredo no diff, `console.log`
-novo (o lint só avisa), migration nova e a tripla, seção de versão escrita à mão no `CHANGELOG.md`
-(bloqueador — o corte de release é automático), fragmento em `.changes/`, documento de autoridade
-tocado, identidade dos commits. A leitura de cada item e o que fazer: `references/pre-voo.md`.
+It reports, with each measurement and its command, what maintainers will check: branch staleness
+and overlap, non-product files in the diff (branding, `.env`, fork config), secrets in the diff,
+new `console.log` calls (lint only warns), new migrations and their required triple, hand-written
+version sections in `CHANGELOG.md` (a blocker because releases are cut automatically), a `.changes/`
+fragment, authority documents touched, and commit identity. See `references/pre-voo.md` for what
+each item means and what to do.
 
-Depois, os gates que o CI roda sozinho — rode a suíte, não os gates que você lembra:
+Then run the gates that CI runs automatically—the full suite, not just the checks you remember:
 
 ```bash
 rm -f tsconfig*.tsbuildinfo; pnpm typecheck; echo exit=$?
@@ -137,36 +139,39 @@ pnpm test:db; echo exit=$?             # se tocou schema/RLS/RBAC (precisa de Do
 pnpm build; echo exit=$?
 ```
 
-`test:unit` sem caminho: o script alcança o repositório inteiro (testes ao lado do código
-inclusive); `vitest run tests/unit` é um verde menor. Não corte a saída com `tail` — o rodapé é a
-autoridade e os nomes dos arquivos vermelhos são o único dado que permite reconciliar.
+Without a path, `test:unit` covers the entire repository, including tests alongside the code;
+`vitest run tests/unit` is a smaller green check. Do not truncate output with `tail`: the summary
+is authoritative, and failing test filenames are necessary to reconcile results.
 
-## Passo 5 — o teste que falta, e a sabotagem
+## Step 5 — the missing test, and sabotage
 
-Mudou comportamento? Então existe um teste que fica vermelho sem a sua mudança. Se não existe,
-escreva. Depois **commite** e sabote: reverta só a linha do conserto (não o commit), preveja
-quantos casos vão cair (e quais), rode, confira a contagem, restaure. "1 vermelho de N, o previsto"
-vai no corpo do PR. Sabotar antes de commitar já custou trabalho perdido aqui mais de uma vez.
+Did behavior change? Then there must be a test that fails without your change. If there is none,
+write one. Then **commit** and sabotage the fix: revert only the fix line (not the commit), predict
+how many cases will fail and which ones, run the test, check the count, and restore the line. Put
+"1 failure out of N, as predicted" in the PR. Sabotaging before committing has caused lost work
+more than once.
 
-## Passo 6 — prova em tela (se tocou UI ou fluxo de usuário)
+## Step 6 — UI proof (if you changed UI or a user journey)
 
-A doutrina do repo: `curl` não prova experiência; Playwright dirigindo o front, num banco fresco do
-`baseline.sql`, com os envs opcionais **ausentes** (o estado real de uma instalação nova). A receita
-local inteira, na ordem, com o que precisa instalado: `references/receita-e2e-local.md`. Sem
-Docker ou sem tempo: mande o que conseguiu provar (unit + o que testou na mão, passo a passo) e
-diga que a prova de tela ficou com o mantenedor — é o combinado público, não uma falha.
+Repository doctrine: `curl` does not prove user experience. Use Playwright to drive the frontend
+against a fresh database from `baseline.sql`, with optional environment variables **absent** (the
+real state of a new installation). The complete local setup, in order and with prerequisites, is
+in `references/receita-e2e-local.md`. If you lack Docker or time, report what you did verify
+(unit tests and any manual test, step by step) and say UI proof remains for the maintainer. That is
+the public agreement, not a failure.
 
-Spec nova entra em `SPECS_PARTE_N` do `.github/workflows/e2e.yml` (ou em `FORA_DO_CI` com o
-motivo escrito); o teste `tests/unit/e2e-cobertura-completa.test.ts` reprova spec órfã.
+Add new specs to `SPECS_PARTE_N` in `.github/workflows/e2e.yml` (or `FORA_DO_CI` with a written
+reason); `tests/unit/e2e-cobertura-completa.test.ts` rejects orphaned specs.
 
-### Se o caminho passa por um agente de IA, meça o par
+### If the flow goes through an AI agent, measure both sides
 
-Um caso de aceite que atravessa o agente **não se prova com o verde dele sozinho**. Todo caso de
-aceite que atravessa o agente **vem em par** com a medição direta da ferramenta, com o **mesmo texto
-cru**: pela tela, pelo agente; e pela ferramenta, chamada direto, fora do agente. Não é "além de" — é
-"junto de". **O par é a unidade**, e um lado sozinho não diz o que foi medido.
+An acceptance case that goes through the agent **is not proven by its passing result alone**. Every
+such case **must be paired** with a direct measurement of the tool using the **same raw input**:
+through the UI and agent, and by calling the tool directly outside the agent. This is not "in
+addition to"; it is "together with." **The pair is the unit of measurement**; one side alone does
+not establish what was tested.
 
-As duas medições entram no PR, e o caso só conta como prova quando **as duas concordam**.
+Include both measurements in the PR. The case counts as evidence only when **both agree**.
 
 ```
 "quero 2 iphone 15"
@@ -174,17 +179,17 @@ As duas medições entram no PR, e o caso só conta como prova quando **as duas 
    pela ferramenta -> []                          VERMELHO
 ```
 
-Quando os dois discordam, **o que você mediu foi o modelo**, não a ferramenta: o verde real media a
-capacidade do modelo de compensar a ferramenta, e o defeito continua onde estava. Foi assim que o
-defeito #476 passou por uma bateria que o esperava reprovar. A regra inteira, com o caso que a
-produziu: [`docs/doctrine/prova-em-par.md`](../../../docs/doctrine/prova-em-par.md).
+When they disagree, **you measured the model, not the tool**: the passing result measured the
+model's ability to compensate for the tool, and the defect remains. That is how defect #476 passed
+a test suite expected to catch it. The full rule and the case that led to it:
+[`docs/doctrine/prova-em-par.md`](../../../docs/doctrine/prova-em-par.md).
 
-O par **não substitui** a prova pela tela — a tela segue sendo a única que pega prompt que não
-chama a tool e agente que escala em vez de atender.
+The pair does **not replace** UI proof—the UI is still the only way to catch a prompt that does not
+call the tool or an agent that escalates instead of serving the customer.
 
-## Passo 7 — o fragmento de release (não o CHANGELOG)
+## Step 7 — the release fragment (not the CHANGELOG)
 
-Mudou algo que quem opera uma VPS percebe? Escreva `.changes/<kebab>.md`:
+Did something change that a VPS operator will notice? Add `.changes/<kebab>.md`:
 
 ```markdown
 ---
@@ -195,49 +200,47 @@ titulo: O que muda, na voz de quem usa
 Um parágrafo do ponto de vista do operador. Sem título, sem ⚠. Crédito: @seu-usuario.
 ```
 
-`pnpm release:conferir` valida a forma. **Nunca** escreva `## [1.x.y]` no `CHANGELOG.md`: o corte
-de release é automático e uma seção à mão já quase publicou uma versão pelo merge de um PR.
-`exige_acao` só se o operador precisa fazer algo na VPS (variável nova obrigatória, por exemplo) —
-e aí o instalador precisa perguntar por ela.
 
-O texto do fragmento vira a nota pública da versão: a LP publica o `CHANGELOG.md` em
-[deskcomm.com.br/changelog](https://www.deskcomm.com.br/changelog), nos três idiomas. Escreva
-para quem nunca viu o código.
+`pnpm release:conferir` validates the format. **Never** write `## [1.x.y]` in `CHANGELOG.md`:
+release cutting is automatic, and a hand-written section once nearly published a version when a
+PR was merged. Use `exige_acao` only if the operator must do something on the VPS (for example,
+set a new required variable); in that case, the installer must prompt for it.
 
-**Mexeu num guia** (`.agents/skills/deskcomm-*`: nome, o que ele faz, como chamar)? Rode
-`pnpm skills:sync` e avise no PR que a página de guias da LP
-([deskcomm.com.br/guias](https://www.deskcomm.com.br/guias), arquivo `conteudo/guias.ts` do
-repositório `deskcomm-site`) precisa acompanhar — senão ela passa a ensinar um guia que não existe.
+The fragment becomes the public release note: the website publishes `CHANGELOG.md` in three
+languages at [deskcomm.com.br/changelog](https://www.deskcomm.com.br/changelog). Write for people
+who have never seen the code.
 
-As duas páginas saem de um PR do `deskcomm-site`; um `404` nesses dois links quer dizer que ele
-ainda não entrou, não que você errou o caminho.
+**Changed a guide** (`.agents/skills/deskcomm-*`: its name, purpose, or invocation)? Run
+`pnpm skills:sync` and note in the PR that the website's guides page
+([deskcomm.com.br/guias](https://www.deskcomm.com.br/guias), `conteudo/guias.ts` in the
+`deskcomm-site` repository) must be updated; otherwise it will teach a
+guide that no longer exists.
 
-## Passo 8 — o PR
+Both pages are updated through a PR to `deskcomm-site`; a `404` on either link means that PR has
+not landed yet, not that the path is wrong.
 
-- **Título** no imperativo, do ponto de vista de quem usa (`fix(agenda): a consulta remarcada não
-  some do dia`), commits em conventional commits, PT-BR aceito.
-- **Corpo**: o que muda para quem usa; `Closes #N`; o que você mediu (comandos e saídas: o rodapé
-  do `test:unit`, a sabotagem, a prova de tela); e um bloco **"O que NÃO medi"** — é o campo que
-  separa medição de relato.
-- **Identidade**: `git log --format='%an <%ae>' origin/main..HEAD | sort -u` — se aparecer
-  `root@…` ou um e-mail que não é da sua conta, o trabalho não aparece no seu perfil. Conserte antes
-  do push (`git config user.email`, `git commit --amend --reset-author` nos seus commits). É também
-  a identidade que a triagem põe como autor quando porta o seu trabalho do lado de cá.
-- **Edição por mantenedores**: com "Allow edits by maintainers" ligado (confira com
-  `gh pr view <n> --json maintainerCanModify --jq .maintainerCanModify`), a triagem pode empurrar
-  na sua branch um conserto ou o merge da `main`, avisando no PR antes. Antes de empurrar de novo,
-  `git pull --no-rebase` — nunca `--force`.
+## Step 8 — the PR
 
-O que vai parecer erro depois de abrir — e não é — e como acompanhar o CI de verdade:
-`references/depois-do-pr.md`. Os erros mais frequentes de quem contribui, com o número do PR onde
-aconteceram: `references/erros-recorrentes.md`.
+- **Title** in the imperative and from the user's perspective (`fix(agenda): a consulta remarcada não
+  some do dia` is a real example); use conventional commits. Portuguese is also accepted.
+- **Body**: what changes for users; `Closes #N`; what you measured (commands and output, including the `test:unit` summary, sabotage, and UI proof); and a **"What I did NOT measure"** section. This separates measurements from reports.
+- **Identity**: `git log --format='%an <%ae>' origin/main..HEAD | sort -u` — if `root@…` or an email that is not yours appears, the work will not show up on your profile. Fix it before pushing (`git config user.email`, `git commit --amend --reset-author` on your commits). Triage also uses this identity as the author when porting your work.
+- **Maintainer edits**: with "Allow edits by maintainers" enabled (check with
+  `gh pr view <n> --json maintainerCanModify --jq .maintainerCanModify`), triage may push a fix or
+  merge `main` into your branch after notifying you in the PR. Before pushing again, run
+  `git pull --no-rebase`—never `--force`.
 
-## O que você nunca faz
+What may look like an error after opening the PR—but is not—and how to track CI:
+`references/depois-do-pr.md`. Common contributor mistakes, with the PR numbers where they
+occurred: `references/erros-recorrentes.md`.
 
-- `git reset --hard`, `push --force`, `rebase` de commits já publicados, `stash pop` em worktree
-  que não é seu (o stash é compartilhado entre worktrees e importa trabalho alheio).
-- Editar migration já aplicada — corrija com uma nova (forward-fix) e mais um apêndice.
-- Tocar em worktree com árvore suja que não é sua.
-- Trocar constante de marca, título de tela ou `.env` do produto para "a sua instalação" — isso vive
-  no banco e na tela Configurações › Marca; no PR é vazamento.
-- Fechar o próprio PR por achar que "fez ruído". Três pessoas fizeram isso sem ter errado nada.
+## Never do these things
+
+- `git reset --hard`, `push --force`, `rebase` of already-published commits, `stash pop` in a worktree
+  that is not yours (the stash is shared between worktrees and imports somebody else's work).
+- Do not edit an already-applied migration; fix it with a new forward migration and another appendix.
+- Do not touch a worktree with uncommitted changes that is not yours.
+- Do not change the product's brand constants, screen titles, or `.env` for "your installation"—
+  those belong in the database and under Settings › Brand; including them in a PR leaks customizations.
+- Do not close your own PR because you think you "caused a fuss." Three people have done so despite
+  having done nothing wrong.

@@ -106,7 +106,7 @@ There is no `.specs/codebase/CONCERNS.md`. A fragile point **CONFIRMED** in the 
 - **Purpose:** Walk the DAG in the event context; call `getAction().execute` in path order.
 - **Interfaces:** `walkGraph(ctx, graph): ActionResultDetail[]`
 - **Dependencies:** `evaluateConditions`, `getAction`
-- **Reuses:** mesmo `ActionCtx`
+- **Reuses:** the same `ActionCtx`
 
 ### `AutomationFlowCanvas`
 

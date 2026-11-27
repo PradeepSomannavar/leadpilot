@@ -1,8 +1,8 @@
-# Diagnóstico — os sinais que apontam a causa, e como lê-los sem ler as conversas
+# Diagnosis — signals that point to the cause, without reading conversations
 
-Acesso e limites: os mesmos do guia `deskcomm-metricas` (`SUPABASE_DB_URL` de dentro da VPS ou papel
-só-leitura criado pela pessoa; sempre `organization_id`; agregados). `:org`, `:agente`, `:de`,
-`:ate` como parâmetros. Descubra a versão publicada e a data primeiro:
+Access and limits: follow `deskcomm-metricas` (`SUPABASE_DB_URL` from inside the VPS or a read-only
+role created by the user; always filter by `organization_id`; use aggregates). Use `:org`,
+`:agente`, `:de`, and `:ate` as parameters. First find the published version and date:
 
 ```sql
 select a.name, a.published_version_id, v.version_number, v.provider, v.model, v.created_at as publicada_em,
@@ -13,7 +13,7 @@ select a.name, a.published_version_id, v.version_number, v.provider, v.model, v.
  where a.organization_id = :org and a.id = :agente;
 ```
 
-## 1. Vetos por portão — a origem mais comum de "responde estranho"
+## 1. Guardrail vetoes — the most common source of "strange replies"
 
 ```sql
 select t.vetoed_gate, t.vetoed_code, count(*) as vetos, count(distinct t.job_id) as turnos
@@ -23,13 +23,13 @@ select t.vetoed_gate, t.vetoed_code, count(*) as vetos, count(distinct t.job_id)
    and t.created_at >= :de and t.created_at < :ate
  group by 1,2 order by 3 desc;
 ```
-`internal_vocabulary` → o prompt (ou a memória) ensina jargão. `promise`/`semantic_promise` → o
-prompt permite o que a tabela não permite. `case_promise` → promete pessoa sem abrir caso.
-`agenda_stall` → falou de horário sem usar a agenda (quase sempre o "encaminhe ao gerente").
-`disclosure` → cortou a apresentação. Chamadas antigas podem ter `agent_id` nulo — se o filtro
-zerar, tire `c.agent_id` e olhe a organização inteira, declarando.
+`internal_vocabulary` → the prompt (or memory) teaches jargon. `promise`/`semantic_promise` → the
+prompt permits something the table does not. `case_promise` → promises a person without opening a
+case. `agenda_stall` → discusses scheduling without using the calendar (often "encaminhe ao
+gerente"). `disclosure` → removed the introduction. Older calls may have a null `agent_id`; if the
+filter returns no rows, remove `c.agent_id` and inspect the whole organization, stating that scope.
 
-## 2. Passa demais (ou de menos) para pessoa
+## 2. Too many (or too few) handoffs to a person
 
 ```sql
 select count(*) filter (where kind='handoff') as handoffs,
@@ -42,10 +42,10 @@ select status, source, count(*) as casos, percentile_cont(0.5) within group (ord
   from public.agent_cases where organization_id = :org and agent_id = :agente
    and opened_at >= :de and opened_at < :ate group by 1,2;
 ```
-Muitos handoffs com poucos casos: o prompt manda "chamar alguém" cedo demais. Poucos handoffs e
-muitos vetos: o agente insiste onde devia passar.
+Many handoffs but few cases: the prompt says to "call someone" too early. Few handoffs and many
+vetoes: the agent keeps trying when it should hand off.
 
-## 3. A base responde?
+## 3. Does the knowledge base answer?
 
 ```sql
 select count(*) as consultas, count(*) filter (where hits > 0) as com_acerto,
@@ -55,18 +55,20 @@ select count(*) as consultas, count(*) filter (where hits > 0) as com_acerto,
   from public.knowledge_searches
  where organization_id = :org and agent_id = :agente and created_at >= :de and created_at < :ate;
 ```
-Zero consultas com materiais ligados: o prompt não manda consultar (ou manda "já saber"). Quase no
-limiar: ajuste técnico do limiar (não é prompt). Material não cobre: conhecimento, não prompt.
+No queries despite linked materials: the prompt does not tell the agent to consult them (or says it
+should "already know"). Near the threshold: adjust the technical threshold, not the prompt.
+Material does not cover the topic: update the knowledge base, not the prompt.
 
-## 4. O roteador está mandando para o agente certo?
+## 4. Is the router sending the conversation to the right agent?
 
 ```sql
 select intent_name, outcome, count(*) from public.ai_router_decisions
  where organization_id = :org and created_at >= :de and created_at < :ate group by 1,2 order by 3 desc;
 ```
-`no_match`/`classifier_failed` altos: intenções mal descritas ou sem exemplos — é o roteador.
+High `no_match`/`classifier_failed`: intents are poorly described or lack examples; this is a
+router issue.
 
-## 5. Custo e tamanho do turno
+## 5. Turn cost and size
 
 ```sql
 select purpose, count(*) as chamadas, round(avg(input_tokens)) as tokens_in_medio,
@@ -76,10 +78,10 @@ select purpose, count(*) as chamadas, round(avg(input_tokens)) as tokens_in_medi
   from public.llm_calls where organization_id = :org and agent_id = :agente
    and created_at >= :de and created_at < :ate group by 1 order by custo_cents desc nulls last;
 ```
-`tokens_in_medio` alto com cache baixo: o sistema não está estável entre turnos (prompt ou memória
-mudando) — ou o prompt é simplesmente grande. Corte o que o motor já faz.
+High `tokens_in_medio` with low cache use: the system is not stable between turns (the prompt or
+memory is changing), or the prompt is simply too large. Remove what the engine already handles.
 
-## 6. Fora da janela
+## 6. Outside business hours
 
 ```sql
 select extract(hour from (m.sent_at at time zone o.timezone))::int as hora, count(*) as recebidas
@@ -87,15 +89,15 @@ select extract(hour from (m.sent_at at time zone o.timezone))::int as hora, coun
  where m.organization_id = :org and m.direction='inbound' and m.sent_at >= :de and m.sent_at < :ate
  group by 1 order by 1;
 ```
-Compare com `business_hours` da versão: mensagens fora da janela são adiadas — o cliente das 22h
-recebe resposta de manhã, e isso não é prompt.
+Compare against the version's `business_hours`: messages outside the window are delayed. A customer
+who writes at 10 p.m. gets a reply in the morning; that is not a prompt issue.
 
-## 7. Se for indispensável olhar conversas
+## 7. If inspecting conversations is essential
 
-Só com a pessoa ciente, só na instalação, só o trecho, e o mínimo: as N conversas mais recentes
-em que houve veto ou handoff, lendo `direction`, `sent_via`, `sent_at` e o corpo **apenas** das
-mensagens do agente (`sent_via = 'ai'`) — não as do cliente — para ver **como** ele fala, não
-sobre quem. Nunca copie para fora da sessão.
+Only with the user's knowledge, only on the installation, and only the minimum relevant excerpt:
+the N most recent conversations with a veto or handoff. Read `direction`, `sent_via`, `sent_at`,
+and the body **only** of agent messages (`sent_via = 'ai'`), not customer messages, to see **how**
+the agent speaks, not whom it is speaking about. Never copy content outside the session.
 
 ```sql
 select m.conversation_id, m.sent_at, m.body
@@ -107,10 +109,10 @@ select m.conversation_id, m.sent_at, m.body
  order by m.conversation_id, m.sent_at;
 ```
 
-## Antes/depois (a tabela que vai no relatório)
+## Before/after (the table for the report)
 
-| mensagem de teste | versão publicada: texto / ações / portões | versão nova: texto / ações / portões | melhorou? |
+| Test message | Published version: text / actions / guardrails | New version: text / actions / guardrails | Improved? |
 |---|---|---|---|
 
-Depois de publicada, em 7-14 dias: vetos, handoffs, consultas à base com acerto, custo por turno e
-conversão — comparados **pela data da publicação**, com o guia `deskcomm-metricas`.
+After publication, review vetoes, handoffs, successful knowledge-base queries, cost per turn, and
+conversion after 7–14 days—compared **by publication date** using `deskcomm-metricas`.

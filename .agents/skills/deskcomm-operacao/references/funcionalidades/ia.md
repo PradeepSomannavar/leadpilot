@@ -1,155 +1,155 @@
-# Funcionalidades — Agente de IA
+# Features — AI agent
 
-O que há aqui: agentes, follow-ups, fluxos, roteadores, conhecimento e supervisão.
-Extraído do CHANGELOG até a 1.79.0 e conferido contra o menu e o código em 2026-10-10.
-O menu e o código mandam sobre este arquivo; para ver o que mudou depois, use
-`bash scripts/buscar.sh <palavra>` (a pasta é a da skill).
+This file covers agents, follow-ups, workflows, routers, knowledge, and supervision.
+Extracted from the CHANGELOG through 1.79.0 and checked against the menu and code on 2026-10-10.
+The menu and code take precedence over this file; to see subsequent changes, use
+`bash scripts/buscar.sh <palavra>` (from the skill directory).
 
 ### Agente de IA → Agentes
 
-- **Passagem por assunto jurídico por agente** — No cartão "Passar para uma pessoa", um interruptor novo (padrão ligado, só admin muda) desliga a passagem quando o cliente fala de assunto jurídico (Procon, advogado, processo) — para escritório onde esse é o vocabulário normal. O pedido explícito de pessoa e as palavras de passagem seguem valendo. Onde: Agente de IA → Agentes → Passar para uma pessoa. _(desde 1.79.0)_
-- **Teste diz quando o provedor bloqueia** — A prévia do Teste do agente diz quando o provedor bloqueou o conteúdo, separado de saldo, credencial e veto de promessas. Onde: Agente de IA → Agentes → Teste. _(desde 1.79.0)_
-- **Agente pela assinatura fecha o turno** — Com "OpenAI pela assinatura (ChatGPT)", a fita da resposta chega ao fechamento na prévia e no WhatsApp, e as sugestões com ferramenta (propostas, "preencher com a conversa") passam a funcionar. Onde: Agente de IA → Agentes → Teste. _(desde 1.79.0)_
-- **Modelos Gemini** — O seletor de modelos do Google traz o Gemini 3.5 Flash-Lite, com ferramentas e visão (ampliada na 1.78.0: 3.1 Flash-Lite e 3.6, 3.7 e 3.8 Flash). _(desde 1.77.0)_
-- **Bloqueio de afirmação clínica** — Proteção que barra diagnóstico, remédio e garantia de resultado; abre caso se insistir. Onde: Agente de IA → Agentes → Segurança. _(desde 1.74.0)_
-- **Aviso fora do horário** — Dá para configurar um texto de aviso para quem escreve fora do atendimento. Onde: Agente de IA → Agentes → gatilho de horário. _(desde 1.72.0)_
-- **Limiar de sentimento na tela** — O agente ganha cartão de limiar; o medidor passa a medir hostilidade no atendimento. _(desde 1.71.0)_
-- **Promessa olha condições** — A proteção contra promessas considera as condições comerciais consultadas. Onde: Agente de IA → Agentes → Segurança. _(desde 1.70.0)_
-- **Espera de rajada por agente** — Dá para ajustar quanto o agente espera juntar mensagens em partes antes de responder. Onde: Agente de IA → Agentes → Freios. _(desde 1.67.0)_
-- **Trava de novos retornos** — Cada agente pode impedir retornos novos sem desligar os acompanhamentos. _(desde 1.54.0)_
-- **Testar consulta banco externo** — O Teste executa leitura do banco conectado como o atendimento real. Onde: Agente de IA → Agentes → Teste. _(desde 1.49.0)_
-- **Liga e desliga pelo celular** — Atendente pausa e devolve o automático digitando #off e #on no celular. Onde: Agente de IA → Agentes → Comandos. _(desde 1.49.0)_
-- **Catálogo visual de ferramentas** — O modal lista as telas em cards por categoria com filtro e busca. Onde: Agente de IA → Agentes → ferramentas. _(desde 1.48.0)_
-- **Banco externo no agente** — O agente lê o banco conectado para responder com o dado real, só leitura. Onde: Agente de IA → Agentes → capacidades. _(desde 1.43.0)_
-- **Ajuste de travessão no envio** — A empresa liga a troca determinística de travessões antes das verificações. Onde: Agente de IA → Agentes → estilo. _(desde 1.41.0)_
-- **Horário próprio de follow-up** — Cada agente limita follow-ups a dias e horas sem calar as respostas. Onde: Agente de IA → Agentes → follow-up. _(desde 1.40.0)_
-- **Confere e marca junto** — Ferramenta confere e marca na mesma chamada com reserva e aprovação. Onde: Agente de IA → Agentes → capacidade. _(desde 1.31.0)_
-- **Modelo digitável sem catálogo** — Sem catálogo do provedor, o campo aceita o identificador digitado. Onde: Agente de IA → Agentes → Modelo. _(desde 1.29.0)_
-- **IA espera digitando** — Primeira resposta acende digitando e espera conforme o tamanho. (também no número oficial desde 1.70.0). Onde: Agente de IA → Agentes → comportamento. _(desde 1.18.0)_
-- **Assistente sugere antes** — Agente prepara rascunho para revisar, editar e aprovar sem aplicar nada. Onde: Agente de IA → Agentes → teste. _(desde 1.17.0)_
-- **Agente marca na conversa** — Com capacidades ligadas, ele sabe a data, lista tipos e fecha horário. Onde: Agente de IA → Agentes → capacidades. _(desde 1.11.0)_
-- **Três papéis no agente** — Conversador, Operador e Segurança com disparo imposto pelo sistema. Onde: Agente de IA → Agentes → papéis. _(desde 1.2.0)_
-- **Agente com lugar próprio** — Publicado fica entre atendente e gerente com ida e volta na timeline. Onde: Agente de IA → Agentes → lugar. _(desde 1.2.0)_
-- **Capacidades declaradas** — Você escolhe, vê uso e recebe aviso em vez de falha calada. Onde: Agente de IA → Agentes → capacidades. _(desde 1.2.0)_
-- **Escopo de funil no agente** — Você marca os funis em que ele pode escrever e nada além. Onde: Agente de IA → Agentes → escopo. _(desde 1.2.0)_
-- **Clima medido na conversa** — Cada mensagem ganha leitura de irritação para chamar gente. Onde: Agente de IA → Agentes → clima. _(desde 1.0.0)_
-- **IA sob as mesmas regras** — O agente obedece fileira, permissão e auditoria como gente. Onde: Agente de IA → Agentes → regras. _(desde 1.0.0)_
-- **Sete checagens no envio** — Cada saída passa por descadastro, LGPD, ritmo, promessa e aviso. Na 1.79.0 o revisor passa a reconhecer ofertas com palavras acentuadas (matrícula, grátis, demonstração), a considerar o contexto (oferecer transferência não vira promessa) e a manter explícitas as gratuidades aprovadas na base; promessa sem respaldo segue vetada, sem nada a configurar. Onde: Agente de IA → Agentes → Segurança. _(desde 1.0.0)_
+- **Legal-topic handoff per agent** — A new switch on the "Passar para uma pessoa" card (on by default; admin-only) disables handoff when a customer mentions a legal topic (Procon, lawyer, lawsuit)—for law firms where this is normal vocabulary. Explicit requests for a person and handoff keywords still apply. Where: Agente de IA → Agentes → Passar para uma pessoa. _(since 1.79.0)_
+- **Test identifies provider blocks** — The agent Test preview says when the provider blocked the content, separately from balance, credentials, and promise vetoes. Where: Agente de IA → Agentes → Teste. _(since 1.79.0)_
+- **Subscription-based agent completes the turn** — With "OpenAI pela assinatura (ChatGPT)", the response stream completes in the preview and on WhatsApp, and tool-based suggestions (proposals, "preencher com a conversa") work. Where: Agente de IA → Agentes → Teste. _(since 1.79.0)_
+- **Gemini models** — Google's model selector includes Gemini 3.5 Flash-Lite, with tools and vision (expanded in 1.78.0 with 3.1 Flash-Lite and 3.6, 3.7, and 3.8 Flash). _(since 1.77.0)_
+- **Clinical-claim block** — Protection blocks diagnoses, medication, and guaranteed outcomes; opens a case if the agent persists. Where: Agente de IA → Agentes → Segurança. _(since 1.74.0)_
+- **Out-of-hours notice** — Configure a notice for people who write outside service hours. Where: Agente de IA → Agentes → gatilho de horário. _(since 1.72.0)_
+- **Sentiment threshold in the UI** — The agent gains a threshold card; the meter now measures hostility in customer service. _(since 1.71.0)_
+- **Promise checks consider terms** — Promise protection considers the commercial terms consulted. Where: Agente de IA → Agentes → Segurança. _(since 1.70.0)_
+- **Burst wait per agent** — Adjust how long the agent waits to combine message bursts before replying. Where: Agente de IA → Agentes → Freios. _(since 1.67.0)_
+- **Block new follow-ups** — Each agent can prevent new follow-ups without disabling existing ones. _(since 1.54.0)_
+- **Test external-database queries** — Test runs a read against the connected database, as real service does. Where: Agente de IA → Agentes → Teste. _(since 1.49.0)_
+- **Toggle automation from a phone** — An agent can pause and resume automation by typing #off and #on on a phone. Where: Agente de IA → Agentes → Comandos. _(since 1.49.0)_
+- **Visual tool catalog** — The modal lists screens as cards by category, with filtering and search. Where: Agente de IA → Agentes → ferramentas. _(since 1.48.0)_
+- **External database for the agent** — The agent reads the connected database to answer with real data, read-only. Where: Agente de IA → Agentes → capacidades. _(since 1.43.0)_
+- **Dash replacement before sending** — The company enables deterministic dash replacement before checks. Where: Agente de IA → Agentes → estilo. _(since 1.41.0)_
+- **Agent-specific follow-up hours** — Each agent limits follow-ups to certain days and hours without silencing replies. Where: Agente de IA → Agentes → follow-up. _(since 1.40.0)_
+- **Check and schedule together** — The tool checks availability and schedules in the same call, with reservation and approval. Where: Agente de IA → Agentes → capacidade. _(since 1.31.0)_
+- **Enter a model without a catalog** — If the provider has no catalog, the field accepts a manually entered identifier. Where: Agente de IA → Agentes → Modelo. _(since 1.29.0)_
+- **AI shows typing and waits** — The first reply shows typing and waits according to its length. (Also on the official number since 1.70.0). Where: Agente de IA → Agentes → comportamento. _(since 1.18.0)_
+- **Assistant suggests before acting** — The agent prepares a draft to review, edit, and approve without applying anything. Where: Agente de IA → Agentes → teste. _(since 1.17.0)_
+- **Agent schedules in the conversation** — With capabilities enabled, it knows the date, lists types, and books a time. Where: Agente de IA → Agentes → capacidades. _(since 1.11.0)_
+- **Three agent roles** — Conversador, Operador, and Segurança, with execution controlled by the system. Where: Agente de IA → Agentes → papéis. _(since 1.2.0)_
+- **Agent has its own place** — When published, it appears between the human agent and manager, with handoffs recorded in the timeline. Where: Agente de IA → Agentes → lugar. _(since 1.2.0)_
+- **Declared capabilities** — Choose capabilities, see their use, and receive an alert instead of a silent failure. Where: Agente de IA → Agentes → capacidades. _(since 1.2.0)_
+- **Agent pipeline scope** — Select the pipelines it can edit, and no others. Where: Agente de IA → Agentes → escopo. _(since 1.2.0)_
+- **Conversation sentiment analysis** — Each message gets a frustration assessment to help call in a person. Where: Agente de IA → Agentes → clima. _(since 1.0.0)_
+- **AI follows the same rules** — The agent follows queue, permissions, and auditing rules like a person. Where: Agente de IA → Agentes → regras. _(since 1.0.0)_
+- **Seven sending checks** — Each outgoing message passes opt-out, LGPD, pace, promise, and disclosure checks. In 1.79.0, the reviewer began recognizing offers with accented words (matrícula, grátis, demonstração), considering context (offering a transfer is not a promise), and preserving approved free offers from the knowledge base; unsupported promises are still vetoed, with nothing to configure. Where: Agente de IA → Agentes → Segurança. _(since 1.0.0)_
 
 ### Agente de IA → Alertas
 
-- **Pausa de conexão avisa equipe** — Pausar uma conexão abre um aviso na Central com canal, quem pausou e quando; some ao retomar. _(desde 1.77.0)_
-- **Pedido em áudio vira aviso** — PARAR ou pedir humano em áudio abre aviso na Central após a transcrição. _(desde 1.71.0)_
-- **Central ordena por gravidade** — Abertos mostra críticos, atenção e informativos; resolvidos seguem por data. Onde: Agente de IA → Alertas → Abertos. _(desde 1.52.0)_
-- **Aviso de processo desistido** — Falha após cinco tentativas abre crítico na Central, no máximo dois. _(desde 1.27.0)_
-- **Resolver tudo de uma vez** — Abertos ganha Marcar todos resolvidos em lote com auditoria. Onde: Agente de IA → Alertas → Abertos. _(desde 1.18.0)_
-- **Aviso abre o contexto** — Central abre conversa, contato, negócio ou config sem link quebrado. Onde: Agente de IA → Alertas → contexto. _(desde 1.17.0)_
-- **Aviso de presa na fila** — Tarefa detecta enviando parado e abre aviso em vez de calar. _(desde 1.2.0)_
+- **Connection pause notifies the team** — Pausing a connection opens a Central alert with the channel, who paused it, and when; it disappears on resume. _(since 1.77.0)_
+- **Audio request becomes an alert** — PARAR or a request for a person in audio opens a Central alert after transcription. _(since 1.71.0)_
+- **Central sorts by severity** — Abertos shows critical, warning, and informational alerts; resolved alerts are ordered by date. Where: Agente de IA → Alertas → Abertos. _(since 1.52.0)_
+- **Abandoned process alert** — Failure after five attempts opens a critical alert in Central, up to a maximum of two. _(since 1.27.0)_
+- **Resolve all at once** — Abertos gains a bulk Marcar todos resolvidos action with auditing. Where: Agente de IA → Alertas → Abertos. _(since 1.18.0)_
+- **Alert opens its context** — Central opens the conversation, contact, deal, or settings without a broken link. Where: Agente de IA → Alertas → contexto. _(since 1.17.0)_
+- **Stuck-in-queue alert** — A task detects a stalled send and opens an alert instead of staying silent. _(since 1.2.0)_
 
 ### Agente de IA → Aviso no WhatsApp
 
-- **Aviso no WhatsApp da equipe** — Tela escolhe número, apelida, testa e lista entregas com motivo em português. _(desde 1.38.0)_
+- **Team WhatsApp alert** — The screen lets you choose and name a number, test it, and list deliveries with reasons in Portuguese. _(since 1.38.0)_
 
 ### Agente de IA → Casos
 
-- **Trechos do acervo nos casos** — O chat de casos mostra os trechos do acervo ligados à pergunta, ao lado. Onde: Agente de IA → Casos → chat. _(desde 1.70.0)_
-- **Casos e Fila viram contadores** — Casos entra no menu com número vermelho; Inbox ganha o da Fila; Roteadores vai ao hub. Onde: Agente de IA → Casos → contadores. _(desde 1.60.0)_
-- **Caso no sino na hora** — O caso aberto pela IA aparece na Central na hora e sai sozinho ao fechar. Onde: Agente de IA → Casos → sino. _(desde 1.57.0)_
-- **Perguntar à IA sobre o caso** — Dá para perguntar à IA do caso sem mover nada; a conversa fica guardada. Onde: Agente de IA → Casos → chat. _(desde 1.38.0)_
-- **Assunto na lista** — Cada atendimento abre dizendo o assunto para triar a fila. Onde: Agente de IA → Casos → assunto. _(desde 1.23.0)_
-- **Espera cobra passagem** — Atendimento parado um dia abre aviso na Central e no sino, até três. Onde: Agente de IA → Casos → espera. _(desde 1.22.0)_
-- **Parada manda para a fila** — No limite, conversas vão ao humano com aviso e volta manual. Onde: Agente de IA → Casos → fila. _(desde 1.4.0)_
-- **Passagem com resumo** — Trava vira caso com resumo auditado em vez de conversa crua. _(desde 1.0.0)_
+- **Acervo excerpts in cases** — The case chat shows nearby excerpts from the Acervo related to the question. Where: Agente de IA → Casos → chat. _(since 1.70.0)_
+- **Cases and queue become counters** — Casos enters the menu with a red count; Inbox gains a Fila count; Roteadores moves to the hub. Where: Agente de IA → Casos → contadores. _(since 1.60.0)_
+- **Case appears in the bell immediately** — A case opened by AI appears in Central immediately and disappears when closed. Where: Agente de IA → Casos → sino. _(since 1.57.0)_
+- **Ask the AI about a case** — Ask the case's AI without moving anything; the conversation is saved. Where: Agente de IA → Casos → chat. _(since 1.38.0)_
+- **Subject in the list** — Each service case opens with its subject to help triage the queue. Where: Agente de IA → Casos → assunto. _(since 1.23.0)_
+- **Wait triggers handoff** — A service case stalled for one day opens an alert in Central and the bell, up to three. Where: Agente de IA → Casos → espera. _(since 1.22.0)_
+- **Stalled case goes to the queue** — At the limit, conversations go to a human with an alert and manual return. Where: Agente de IA → Casos → fila. _(since 1.4.0)_
+- **Handoff with a summary** — A blocked turn becomes a case with an audited summary instead of a raw conversation. _(since 1.0.0)_
 
 ### Agente de IA → Conhecimento
 
-- **Base preparada pelo Google** — O acervo aceita chave Google para preparar e consultar; trocar refaz a base. _(desde 1.62.0)_
-- **OpenRouter prepara o acervo** — O acervo aceita chave OpenRouter para indexar e consultar quando não há OpenAI. _(desde 1.60.0)_
-- **Base reprepara o que mudou** — Botão Preparar tudo pula o que não mudou; cartão mostra prontos e falhas. _(desde 1.49.0)_
-- **CSV no acervo** — Acervo lê CSV linha a linha; Excel ganha mensagem que ensina exportar. _(desde 1.35.0)_
-- **Quem consulta cada material** — Documento sem leitor aparece marcado como gasto sem efeito. _(desde 1.8.0)_
-- **Ver o que ele aprendeu** — Botão mostra os trechos que o agente procura antes de responder. _(desde 1.8.0)_
-- **Enviar arquivo ao acervo** — PDF, Markdown ou texto até 20 MB ou texto colado direto. Onde: Agente de IA → Conhecimento → enviar. _(desde 1.8.0)_
-- **Acervo da empresa** — Material pertence à org; cada agente marca o que consulta. _(desde 1.8.0)_
-- **Base que responde** — Material vira resposta com análise de clima junto. _(desde 1.0.0)_
+- **Google-prepared knowledge base** — The Acervo accepts a Google key for preparation and queries; changing it rebuilds the index. _(since 1.62.0)_
+- **OpenRouter prepares the Acervo** — The Acervo accepts an OpenRouter key for indexing and queries when OpenAI is unavailable. _(since 1.60.0)_
+- **Reprocess changed materials** — Preparar tudo skips unchanged items; the card shows completed items and failures. _(since 1.49.0)_
+- **CSV in the Acervo** — Acervo reads CSV row by row; Excel files get a message explaining how to export them. _(since 1.35.0)_
+- **See who queries each material** — A document with no reader is marked as wasted effort. _(since 1.8.0)_
+- **See what the agent learned** — A button shows the excerpts the agent searches before replying. _(since 1.8.0)_
+- **Upload a file to the Acervo** — PDF, Markdown, or text up to 20 MB, or paste text directly. Where: Agente de IA → Conhecimento → enviar. _(since 1.8.0)_
+- **Company Acervo** — Materials belong to the organization; each agent selects what it consults. _(since 1.8.0)_
+- **Knowledge base that answers** — Materials become answers, alongside sentiment analysis. _(since 1.0.0)_
 
 ### Agente de IA → Credenciais
-- **ChatGPT por assinatura com login próprio** — A conexão usa o "Sign in with ChatGPT" e a lista de modelos é por empresa, consultada com o token da conta em `/v1/models`. Se a consulta falhar, o seletor mostra o motivo; para recuperar a lista após trocar a conta, reconecte-a. Onde: Agente de IA → Credenciais. _(desde 1.78.0)_
+- **ChatGPT subscription with its own login** — The connection uses "Sign in with ChatGPT"; each company has its own model list, fetched using the account token at `/v1/models`. If the request fails, the selector shows why; after switching accounts, reconnect to refresh the list. Where: Agente de IA → Credenciais. _(since 1.78.0)_
 
-- **Login ChatGPT por assinatura** — Com interruptor da instalação, cada empresa conecta a assinatura no Credenciais. _(desde 1.74.0)_
-- **Provedor personalizado OpenAI** — Credenciais aceita endpoint próprio com teste de conexão antes de salvar. _(desde 1.50.0)_
-- **Requesty como provedora** — Requesty entra na lista com chave, modelos e escolha do mais barato. _(desde 1.49.0)_
-- **DeepSeek no catálogo** — Provedora entra com chave, modelos e escolha do mais barato sozinho. _(desde 1.39.0)_
-- **Chave editável** — Botão Editar troca chave e nome sem recriar; recusa ensina o caminho. Onde: Agente de IA → Credenciais → Editar. _(desde 1.33.0)_
-- **OpenRouter completa** — Uma chave com catálogo que se atualiza sozinho na origem. _(desde 1.2.0)_
-- **Catálogo em dia** — Modelos atuais sem pagar mais por geração passada. Onde: Agente de IA → Credenciais → catálogo. _(desde 1.2.0)_
+- **ChatGPT subscription login** — With the installation switch enabled, each company connects its subscription under Credenciais. _(since 1.74.0)_
+- **Custom OpenAI provider** — Credenciais accepts a custom endpoint and tests the connection before saving. _(since 1.50.0)_
+- **Requesty provider** — Requesty is added with a key, models, and automatic cheapest-model selection. _(since 1.49.0)_
+- **DeepSeek in the catalog** — The provider is added with a key and models, with automatic cheapest-model selection. _(since 1.39.0)_
+- **Editable key** — Editar changes the key and name without recreating the credential; a refusal explains the steps. Where: Agente de IA → Credenciais → Editar. _(since 1.33.0)_
+- **Complete OpenRouter support** — One key provides a catalog that updates automatically at the source. _(since 1.2.0)_
+- **Up-to-date catalog** — Current models without paying more for a previous generation. Where: Agente de IA → Credenciais → catálogo. _(since 1.2.0)_
 
 ### Agente de IA → Execuções
 
-- **Tela de Execuções** — Mostra o feito e, na falha, o que houve e o que fazer. _(desde 1.2.0)_
-- **Falha de IA deixa rastro** — Erro no caminho vira registro em vez de sumir no log. _(desde 1.2.0)_
+- **Execuções screen** — Shows what happened and, on failure, what went wrong and what to do. _(since 1.2.0)_
+- **AI failures leave a trace** — An error becomes a record instead of disappearing into the log. _(since 1.2.0)_
 
 ### Agente de IA → Fluxos de atendimento
 
-- **Roteiro não recomeça sozinho** — Roteiro concluído não recomeça; cada um pode ligar Pode recomeçar se quiser. _(desde 1.61.0)_
-- **Roteiros ligáveis com editor** — Módulo liga Fluxos com gatilhos, perguntas e respostas na ficha do cliente. _(desde 1.47.0)_
+- **Workflow does not restart by itself** — A completed workflow does not restart; each one can enable Pode recomeçar. _(since 1.61.0)_
+- **Enable workflows with an editor** — The module enables Fluxos with triggers, questions, and answers on the customer record. _(since 1.47.0)_
 
 ### Agente de IA → Follow-ups
 
-- **Texto fixo respeita janela e faixa** — O follow-up de texto fixo respeita a janela de disparo do canal e a faixa do agente; fora delas, o envio espera a próxima abertura em vez de sair de madrugada. Onde: Agente de IA → Follow-ups. _(desde 1.79.0)_
-- **Mover card e tag no follow-up** — O editor ganha caixas de mover lead no funil e editar tag do lead. Onde: Agente de IA → Follow-ups → editor. _(desde 1.70.0)_
-- **Silêncio espera para recomeçar** — O fluxo de silêncio pode esperar antes de recomeçar para quem já passou por ele. _(desde 1.70.0)_
-- **Pausa conta do último envio** — A pausa do gatilho de silêncio pode contar a partir do último envio do fluxo. _(desde 1.70.0)_
-- **Silêncio com prazo máximo** — O gatilho aceita um máximo: o fluxo só começa com silêncio recente. _(desde 1.70.0)_
-- **Lembrete interno e gatilhos** — Automação ganha Criar tarefa; follow-up ganha nó interno e gatilhos por tempo. Onde: Agente de IA → Follow-ups → Lembrete interno. _(desde 1.59.0)_
-- **Follow-up usa modelo aprovado** — Passo de mensagem oferece modelos aprovados e usa como plano B fora da janela. _(desde 1.53.0)_
-- **Gatilho Cliente voltou** — Fluxo dispara quando o cliente volta após o tempo parado, com filtro de etiqueta. _(desde 1.43.0)_
-- **Duplicar e renomear fluxo** — Cada fluxo ganha Duplicar e Renomear; a cópia nasce rascunho sem publicar. _(desde 1.43.0)_
-- **Gatilho Lead criado** — Contato entra no fluxo quando o negócio nasce, menos importado de planilha. _(desde 1.43.0)_
-- **Fluxo fixo sem agente** — Fluxo só de texto fixo dispara sem agente publicado nem chave de modelo. _(desde 1.43.0)_
-- **Aviso de follow-up parado** — Central avisa fluxo publicado sem agente ligado e resolve sozinho ao ligar. _(desde 1.36.0)_
-- **Modelos de follow-up de clínica** — Começar de um modelo instala consulta, exame, cirurgia ou falta em rascunho. Onde: Agente de IA → Follow-ups → modelos. _(desde 1.36.0)_
-- **Espera longa no fluxo** — Espera de 24h ou mais tem opção de não encurtar e mostra Aguardando a data. Onde: Agente de IA → Follow-ups → espera. _(desde 1.35.0)_
-- **Organizar e excluir no canvas** — Editor ganha Organizar, Excluir nó e aresta e zoom no tema. Onde: Agente de IA → Follow-ups → editor. _(desde 1.19.0)_
-- **Follow-up nasce sozinho** — Etapa ou caso abre acompanhamento; fechar o caso o encerra. _(desde 1.2.0)_
-- **Ramos nomeados no canvas** — Publicar exige cobertura por ramo com o descoberto nomeado. Onde: Agente de IA → Follow-ups → canvas. _(desde 1.2.0)_
-- **Pausar sem matar** — Pausa, retoma, adia e pula o acompanhamento sem encerrar. _(desde 1.2.0)_
-- **Tempo adaptativo** — A IA escolhe o intervalo e a tela mostra valor e limite. _(desde 1.2.0)_
-- **Dossiê do follow-up** — Mostra o tentado com o que o motor fez, em português sem código. Onde: Agente de IA → Follow-ups → dossiê. _(desde 1.2.0)_
+- **Fixed-text messages respect windows and hours** — Fixed-text follow-ups respect the channel's sending window and the agent's hours; outside them, sending waits until the next opening instead of happening overnight. Where: Agente de IA → Follow-ups. _(since 1.79.0)_
+- **Move a card and edit a tag in follow-ups** — The editor gains controls to move a lead in the pipeline and edit its tag. Where: Agente de IA → Follow-ups → editor. _(since 1.70.0)_
+- **Silence trigger waits before restarting** — The silence workflow can wait before restarting for someone who has already gone through it. _(since 1.70.0)_
+- **Pause counts from the last send** — The silence-trigger pause can be counted from the last workflow message. _(since 1.70.0)_
+- **Silence trigger with a maximum age** — Set a maximum; the workflow starts only for recent silence. _(since 1.70.0)_
+- **Internal reminder and triggers** — Automations gain Criar tarefa; follow-ups gain an internal node and time-based triggers. Where: Agente de IA → Follow-ups → Lembrete interno. _(since 1.59.0)_
+- **Follow-up uses an approved template** — The message step offers approved templates and uses one as a fallback outside the window. _(since 1.53.0)_
+- **Cliente voltou trigger** — The workflow starts when a customer returns after being inactive, with a tag filter. _(since 1.43.0)_
+- **Duplicate and rename a workflow** — Each workflow gains Duplicar and Renomear; the copy starts as a draft and is not published. _(since 1.43.0)_
+- **Lead criado trigger** — A contact enters the workflow when a deal is created, unless imported from a spreadsheet. _(since 1.43.0)_
+- **Fixed-text workflow without an agent** — A fixed-text-only workflow runs without a published agent or model key. _(since 1.43.0)_
+- **Stalled follow-up alert** — Central alerts when a published workflow has no connected agent and resolves automatically when one is connected. _(since 1.36.0)_
+- **Clinic follow-up templates** — Starting from a template creates a draft for a consultation, exam, surgery, or no-show. Where: Agente de IA → Follow-ups → modelos. _(since 1.36.0)_
+- **Long wait in a workflow** — A wait of 24 hours or more can avoid being shortened and shows Aguardando a data. Where: Agente de IA → Follow-ups → espera. _(since 1.35.0)_
+- **Organize and delete on the canvas** — The editor gains Organizar, Excluir nó and edge, and theme-aware zoom. Where: Agente de IA → Follow-ups → editor. _(since 1.19.0)_
+- **Follow-up starts automatically** — A stage or case opens a follow-up; closing the case ends it. _(since 1.2.0)_
+- **Named branches on the canvas** — Publishing requires coverage for every branch, with the uncovered branch named. Where: Agente de IA → Follow-ups → canvas. _(since 1.2.0)_
+- **Pause without ending** — Pause, resume, postpone, or skip a follow-up without ending it. _(since 1.2.0)_
+- **Adaptive timing** — AI chooses the interval, and the screen shows the value and limit. _(since 1.2.0)_
+- **Follow-up dossier** — Shows what was attempted and what the engine did, in Portuguese without code. Where: Agente de IA → Follow-ups → dossiê. _(since 1.2.0)_
 
 ### Agente de IA → Provedores
 
-- **Jev confere afirmações** — O Jev confere dados da resposta (hora, preço, endereço) contra o material consultado. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.76.0)_
-- **Jev percebe risco represado** — Em mensagem adiada pelo teto de envio, o Jev avalia risco à saúde e sugere avisar. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.76.0)_
-- **Jev confere campo gravado** — Antes de gravar campo personalizado, o valor é conferido no que o cliente disse. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.71.0)_
-- **Jev avisa área da saúde** — O cartão do Jev avisa quem é da saúde sobre dado sensível. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.70.0)_
-- **Pino com rua e cidade** — O pino do WhatsApp pode chegar com rua e cidade, com chave do Google em Mapas. Onde: Agente de IA → Provedores → Mapas. _(desde 1.70.0)_
-- **Jev lê resposta do follow-up** — O Jev observa a resposta ao passo Classificar e compara a saída com a da sua IA. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.69.0)_
-- **Jev percebe pedidos de pessoa e PARAR** — O Jev percebe pedido de humano ou de parada onde a regra não viu; avisar é opcional. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.68.0)_
-- **Idioma e modelo da transcrição** — Dá para declarar idioma dos áudios e trocar o modelo usando a chave da empresa. Onde: Agente de IA → Provedores → transcrição. _(desde 1.53.0)_
-- **Jev escolhe qual agente** — O Jev observa qual agente deve atender ao lado do roteador de intenção. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.52.0)_
-- **Jev percebe manipulação** — O Jev confere tentativa de enganar o agente em paralelo com a sua IA. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.52.0)_
-- **Cartão do Jev por tarefa** — Cada tarefa mostra Só observa ou Decide com botão próprio e confirmação. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.52.0)_
-- **Jev onda um no cartão** — Cartão novo liga o Jev que mede irritação; observando até você deixar decidir. Onde: Agente de IA → Provedores → cartão do Jev. _(desde 1.48.0)_
-- **Chave em endereço próprio** — Ponto sem chave da empresa abre aviso crítico com prazo de recusa futura. _(desde 1.38.0)_
-- **Modelo padrão com tela** — Padrão da empresa aparece em Provedores e troca com conferência. Onde: Agente de IA → Provedores → padrão. _(desde 1.20.0)_
-- **Painel de Provedores** — Tela escolhe qual inteligência atende cada uma das 23 partes. _(desde 1.2.0)_
+- **Jev verifies claims** — Jev checks reply details (time, price, address) against the consulted material. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.76.0)_
+- **Jev detects deferred risk** — For a message delayed by the sending cap, Jev assesses health risk and suggests sending an alert. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.76.0)_
+- **Jev verifies a saved field** — Before saving a custom field, its value is checked against what the customer said. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.71.0)_
+- **Jev alerts healthcare staff** — The Jev card alerts healthcare staff about sensitive data. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.70.0)_
+- **WhatsApp pin with street and city** — A WhatsApp pin can include the street and city, using a Google Maps key. Where: Agente de IA → Provedores → Mapas. _(since 1.70.0)_
+- **Jev reads follow-up responses** — Jev monitors the response to the Classificar step and compares it with its own AI's output. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.69.0)_
+- **Jev detects requests for a person and PARAR** — Jev detects a request for a human or to stop when the rule does not; notifications are optional. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.68.0)_
+- **Transcription language and model** — Specify the language of audio and change the model using the company's key. Where: Agente de IA → Provedores → transcrição. _(since 1.53.0)_
+- **Jev selects the agent** — Jev observes which agent should respond alongside the intent router. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.52.0)_
+- **Jev detects manipulation** — Jev checks for attempts to manipulate the agent in parallel with your AI. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.52.0)_
+- **Jev card per task** — Each task shows Só observa or Decide, with its own button and confirmation. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.52.0)_
+- **Jev sentiment card** — A new card enables Jev to measure frustration; it observes until you allow it to decide. Where: Agente de IA → Provedores → cartão do Jev. _(since 1.48.0)_
+- **Key at a custom endpoint** — A point without a company key opens a critical alert, with a future refusal deadline. _(since 1.38.0)_
+- **Default model in the UI** — The company default appears in Provedores and can be changed after confirmation. Where: Agente de IA → Provedores → padrão. _(since 1.20.0)_
+- **Providers dashboard** — The screen chooses which intelligence handles each of the 23 components. _(since 1.2.0)_
 
 ### Agente de IA → Roteadores
 
-- **Jev escolhe agente sozinho** — Dá para deixar o Jev escolher o agente, com a IA de sempre só de reserva. _(desde 1.74.0)_
-- **Roteador leva ao funil** — Cada intenção pode levar o negócio ao funil e etapa do time certo. _(desde 1.73.0)_
-- **Roteador por número** — Um WhatsApp atende vários assuntos com modelo e provedor à escolha. _(desde 1.2.0)_
+- **Jev chooses the agent automatically** — Let Jev choose the agent, with the usual AI as a fallback. _(since 1.74.0)_
+- **Router directs to a pipeline** — Each intent can route a deal to the right team's pipeline and stage. _(since 1.73.0)_
+- **Router by number** — One WhatsApp number handles several subjects, with a selectable model and provider. _(since 1.2.0)_
 
 ### Agente de IA → Skills
 
-- **Aviso de versão nova com diff** — A cópia avisa quando o catálogo publica versão nova, mostra o que mudou e deixa adotar. _(desde 1.64.0)_
-- **Editar skill na tela** — Skill ganha Editar com histórico e Restaurar; pacote com arquivos segue por zip. _(desde 1.44.0)_
+- **New-version notice with diff** — A copy notifies you when the catalog publishes a new version, shows what changed, and lets you adopt it. _(since 1.64.0)_
+- **Edit a skill in the UI** — A skill gains Editar, history, and Restaurar; packages with files still use a ZIP. _(since 1.44.0)_
 
 ### Agente de IA → Uso e orçamento
-- **Ligações do agente de voz em Uso de IA** — Cada ligação grava tokens e duração; o custo em dinheiro ainda não é calculado e não entra no limite de gasto. Onde: Agente de IA → Uso e orçamento. _(desde 1.78.0)_
+- **Voice-agent calls in AI Usage** — Each call records tokens and duration; monetary cost is not yet calculated or included in the spending limit. Where: Agente de IA → Uso e orçamento. _(since 1.78.0)_
 
-- **Gasto com foto e áudio no Uso** — Descrever foto, ler vídeo e transcrever áudio passam a somar no gasto do mês. _(desde 1.77.0)_
-- **Uso conta o período inteiro** — A tela passa a somar todas as chamadas e separa chamadas de turnos, com cartões novos. _(desde 1.77.0)_
-- **Teto que vale em etapas** — Limite nasce desligado e só arma em Só acompanhar, Avisar e Parar. _(desde 1.4.0)_
-- **Teto de gasto mensal** — Organização limita quanto a IA pode gastar antes de calar. _(desde 1.0.0)_
+- **Photo and audio costs in Usage** — Describing photos, reading video, and transcribing audio now count toward monthly spending. _(since 1.77.0)_
+- **Usage covers the full period** — The screen now totals all calls and separates calls from turns, with new cards. _(since 1.77.0)_
+- **Staged spending limit** — The limit starts disabled and activates only in Só acompanhar, Avisar, and Parar modes. _(since 1.4.0)_
+- **Monthly spending cap** — The organization limits AI spending before it is silenced. _(since 1.0.0)_

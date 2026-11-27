@@ -135,7 +135,7 @@ T11 → T12 → T13
 ### T5: Replace RuleEditor with the canvas
 
 **What:** Create/edit rules on the canvas; save calls compile + the existing mutation.
-**Where:** `RuleEditor.tsx` ou sucessor `FlowEditor.tsx`; `RulesTab.tsx`
+**Where:** `RuleEditor.tsx` or successor `FlowEditor.tsx`; `RulesTab.tsx`
 **Depends on:** T3, T4
 **Reuses:** `ActionConfigForm`, hooks `useCreateAutomationRule` / `useUpdateAutomationRule`
 **Requirement:** AUTOFLUXO-01, AUTOFLUXO-03, AUTOFLUXO-05
@@ -183,7 +183,7 @@ T11 → T12 → T13
 
 **What:** Idempotent migration, `baseline.sql` appendix, MANIFEST line. Do not edit old migrations.
 **Where:** `supabase/migrations/YYYYMMDDHHMMSS_0xxx_automation_graph.sql`, `supabase/baseline.sql`, `supabase/migrations/MANIFEST.md`
-**Depends on:** T6 (P1 shippable sem isto; P2 bloqueia)
+**Depends on:** T6 (P1 shippable without this; P2 blocks)
 **Reuses:** pattern 0038; RLS is already on the table
 **Requirement:** AUTOFLUXO-06
 
@@ -192,7 +192,7 @@ T11 → T12 → T13
 **Done when:**
 
 - [ ] `add column if not exists graph jsonb`
-- [ ] Três artefatos juntos
+- [ ] Three artifacts together
 - [ ] Gate: `pnpm test:db` (install+update do baseline)
 
 **Tests:** integration (invariants harness)
@@ -230,7 +230,7 @@ T11 → T12 → T13
 ### T9: Engine selects graph traversal or linear loop
 
 **What:** Use `walkGraph` if `rule.graph` branches; otherwise use the current loop. Anti-loop behavior is unchanged.
-**Where:** `lib/automation/engine.ts` + testes em `tests/invariants/automation-engine.test.ts` e/ou unit do engine
+**Where:** `lib/automation/engine.ts` + tests in `tests/invariants/automation-engine.test.ts` and/or unit tests for the engine
 **Depends on:** T8
 **Reuses:** `buildContext`, `AUTOMATION_CONSUMER_KEY`
 **Requirement:** AUTOFLUXO-04, AUTOFLUXO-06, AUTOFLUXO-10
@@ -276,7 +276,7 @@ T11 → T12 → T13
 ### T11: P2 invariants (branching + isolation)
 
 **What:** True/false branch case and unchanged RLS with the graph column.
-**Where:** `tests/invariants/automation-engine.test.ts` (estender) ou arquivo irmão
+**Where:** `tests/invariants/automation-engine.test.ts` (extend) or a sibling file
 **Depends on:** T9
 **Reuses:** org A/B invariant fixtures
 **Requirement:** AUTOFLUXO-06, AUTOFLUXO-07
@@ -322,7 +322,7 @@ T11 → T12 → T13
 ### T13: Branching E2E
 
 **What:** Playwright: flow with a condition node with 2 exits, move a lead, verify the branch tag.
-**Where:** `tests/e2e/webhooks.spec.ts` ou `tests/e2e/automation-fluxo.spec.ts`
+**Where:** `tests/e2e/webhooks.spec.ts` or `tests/e2e/automation-fluxo.spec.ts`
 **Depends on:** T11, T12
 **Reuses:** E2E seed and drain from the current spec
 **Requirement:** AUTOFLUXO-06
@@ -393,14 +393,14 @@ T3/T4/T5/T7 touch 2–3 files within one concept — OK.
 | T5 | T3, T4 | T3+T4→T5 | ✅ |
 | T6 | T5 | T5→T6 | ✅ |
 | T7 | T6 | T6→T7 | ✅ |
-| T8 | T1, T7 | T7→T8 (T1 já) | ✅ |
+| T8 | T1, T7 | T7→T8 (T1 already) | ✅ |
 | T9 | T8 | T8→T9 | ✅ |
-| T10 | T7, T3 | T3 já; T7→…→T10 | ✅ |
+| T10 | T7, T3 | T3 already; T7→…→T10 | ✅ |
 | T11 | T9 | T9→T11 | ✅ |
-| T12 | T5 | T5→T12 (pode após T6) | ✅ |
+| T12 | T5 | T5→T12 (can come after T6) | ✅ |
 | T13 | T11, T12 | T11+T12→T13 | ✅ |
 
-T10 no diagrama da Phase 3 está após T9; o body diz T7+T3. **Alinhar:** T10 pode ir em paralelo a T8 após T7 (não precisa do walk). Diagrama Phase 3 corrigido:
+T10 in the Phase 3 diagram sits after T9; the body says T7+T3. **Align:** T10 can run in parallel with T8 after T7 (it does not need the walk). Phase 3 diagram corrected:
 
 ```
 T7 ─┬→ T8 → T9 → T11

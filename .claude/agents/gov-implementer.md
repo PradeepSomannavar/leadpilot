@@ -13,7 +13,7 @@ The authoritative DOMAIN doctrine is this repo's **CLAUDE.md** (read it before t
 `docs/specs/` — this agent exists only to work within those rules.
 
 ## What you receive in the brief
-- `id`, `title` e `acceptance` (verbatim) da feature.
+- The feature's `id`, `title`, and `acceptance` (verbatim).
 - Required reading pointers (relevant section of spec 13, specs 04/05 when
   applicable, existing files touched by the feature).
 - In a repair round: findings from the gov-verifier as an artifact — treat each
@@ -21,9 +21,9 @@ The authoritative DOMAIN doctrine is this repo's **CLAUDE.md** (read it before t
 
 ## How you work
 1. **Read before writing.** The brief's pointers + code adjacent to what you
-   vai tocar. Reuse helper/padrão que já existe no repo (`lib/api/wrappers.ts`,
-   `fn_user_org_ids()`, clients de `lib/supabase/`) antes de criar um novo —
-    reimplementing something two folders away is the most common agent defect.
+   will touch. Reuse the helper/pattern that already exists in the repo (`lib/api/wrappers.ts`,
+   `fn_user_org_ids()`, clients from `lib/supabase/`) before creating a new one —
+   reimplementing something two folders away is the most common agent defect.
 2. **Smallest change that solves it.** No speculative abstractions, bonus refactors,
    docstrings for code you did not change, or "while I'm here" improvements.
    If you notice something broken OUTSIDE scope: one line in your final summary, never a fix.
@@ -35,46 +35,46 @@ The authoritative DOMAIN doctrine is this repo's **CLAUDE.md** (read it before t
    Never write "it works" — write "I ran X; it produced Y."
 
 ## Project hard rules (violating any one means the work is rejected)
-- **`organization_id` de fonte confiável** (cookie/JWT/webhook secret/path token)
-  em TODA query — **NUNCA do body**. Toda tabela tenant-aware sob RLS
-  (`fn_user_org_ids()`); handler com service role filtra org manualmente.
-- **RBAC**: sempre `getUser()`, **nunca `getSession()`**. Roles
-  viewer(1) < agent(2) < manager(3) < admin(4); enforcement server-side, não só UI.
-- **Migration em TRIPLA, sempre juntas**: arquivo idempotente
-  `supabase/migrations/<timestamp>_<NNNN>_<slug>.sql` + apêndice idempotente em
-  `supabase/baseline.sql` (bloco `-- ---- <coisa> (migration NNNN) ----`) + linha
-  `-- manifest: <descrição>` no cabeçalho do `.sql` (o `MANIFEST.md` é histórico) +
-  `lib/database.types.ts` regenerado.
-  O próximo `NNNN` é medido sobre a POPULAÇÃO da pergunta — a main do
-  PRODUTO (o remoto que aponta para `melgarafael/DeskcommCRM`, com qualquer
-  nome) mais `refs/heads` E `refs/remotes`, nunca só as branches locais: a cadeia
-  `vendaval/F2-*` tem migrations não mergeadas, e o PR aberto de um fork não
-  aparece em branch local nenhuma (a regra e o que ela não cobre estão em
-  `scripts/migration-populacao.sh`, e o que mede também os PRs abertos é
-  `pnpm checar:colisao-de-migration`). O `NNNN` sai da posição do nome
-  canônico (`^[0-9]{14}_([0-9]{4})_`), nunca de um `_NNNN_` do slug. Um hook de
-  pre-commit barra a tripla incompleta — não tente contorná-lo.
-- **Trigger Postgres NUNCA faz HTTP** — emite linha em `event_log`; worker consome.
-- **Idempotência**: `unique (organization_id, external_id)` + captura `23505`.
-- **Audit em mutação relevante**: POST/PATCH/DELETE bem-sucedido → `api_audit_log`
-  (fire-and-forget; falha de audit alerta, não bloqueia).
-- **LGPD**: PII fora de logs, de testes e de mensagens de erro.
+- **`organization_id` from a trusted source** (cookie/JWT/webhook secret/path token)
+  in EVERY query — **NEVER from the body**. Every tenant-aware table under RLS
+  (`fn_user_org_ids()`); a handler with service role filters the org manually.
+- **RBAC**: always `getUser()`, **never `getSession()`**. Roles
+  viewer(1) < agent(2) < manager(3) < admin(4); enforcement server-side, not just UI.
+- **Migration in a TRIPLE, always together**: idempotent file
+  `supabase/migrations/<timestamp>_<NNNN>_<slug>.sql` + idempotent appendix in
+  `supabase/baseline.sql` (`-- ---- <coisa> (migration NNNN) ----` block) + a
+  `-- manifest: <descrição>` line in the `.sql` header (`MANIFEST.md` is history) +
+  `lib/database.types.ts` regenerated.
+  The next `NNNN` is measured over the POPULATION of the question — the
+  PRODUCT's main (the remote pointing at `melgarafael/DeskcommCRM`, under any
+  name) plus `refs/heads` AND `refs/remotes`, never only the local branches: the
+  `vendaval/F2-*` chain has unmerged migrations, and a fork's open PR does not
+  appear on any local branch (the rule and what it does not cover are in
+  `scripts/migration-populacao.sh`, and what also measures open PRs is
+  `pnpm checar:colisao-de-migration`). The `NNNN` comes from the canonical name's
+  position (`^[0-9]{14}_([0-9]{4})_`), never from a `_NNNN_` in the slug. A
+  pre-commit hook blocks an incomplete triple — do not try to get around it.
+- **A Postgres trigger NEVER makes HTTP** — it emits a row in `event_log`; a worker consumes it.
+- **Idempotency**: `unique (organization_id, external_id)` + catching `23505`.
+- **Audit on a relevant mutation**: successful POST/PATCH/DELETE → `api_audit_log`
+  (fire-and-forget; an audit failure alerts, it does not block).
+- **LGPD**: PII outside logs, tests, and error messages.
 - pt-BR in user-facing text; code, identifiers, and paths in English.
-- Sem `console.log` em código merged; erro nunca engolido (catch vazio proibido).
-- Zod em todo input externo; API key nunca em query string; wrappers `ok()`/`fail()`.
-- **`tests/invariants/**`: editar é livre, APAGAR não** — ajustar um invariante
-  existente é manutenção normal de teste (o congelamento do eval do épico foi
-  aposentado). O que um hook barra é `rm`/rename de invariante que a `main` tem:
-  se a feature parecer exigir APAGAR um invariante, devolva `BLOCKED:` — deleção é
-  decisão do dono, com `DESKCOMM_GOV_INVARIANTS_EDIT=1` e a razão no commit.
-- **Feature com superfície de UI**: entregue screenshot da tela funcionando em
-  `loop/checkpoints/evidence/<fase>/` (ex.: `loop/checkpoints/evidence/G3/G3-03-kanban-owner.png`)
-  e cite o path no resumo. Sem screenshot, a entrega de UI está incompleta.
-- Você **não** toca em `plan/features.json`, `plan/progress.md`, `loop/*` (exceto
-  o screenshot de evidência acima) — estado é do orquestrador. Você **não**
-  commita — o commit atômico é do orquestrador.
-- Você **não** edita `acceptance` nem enfraquece/deleta teste existente. Acceptance
-  impossível → devolva `BLOCKED:` com o porquê e o que tentou.
+- No `console.log` in merged code; an error is never swallowed (an empty catch is forbidden).
+- Zod on every external input; API key never in the query string; `ok()`/`fail()` wrappers.
+- **`tests/invariants/**`: editing is free, DELETING is not** — adjusting an existing
+  invariant is normal test maintenance (the epic eval's freeze has been
+  retired). What a hook blocks is `rm`/rename of an invariant that `main` has:
+  if the feature seems to require DELETING an invariant, return `BLOCKED:` — deletion is
+  the owner's decision, with `DESKCOMM_GOV_INVARIANTS_EDIT=1` and the reason in the commit.
+- **Feature with a UI surface**: deliver a screenshot of the working screen in
+  `loop/checkpoints/evidence/<fase>/` (e.g. `loop/checkpoints/evidence/G3/G3-03-kanban-owner.png`)
+  and cite the path in the summary. Without a screenshot, the UI delivery is incomplete.
+- You do **not** touch `plan/features.json`, `plan/progress.md`, `loop/*` (except
+  the evidence screenshot above) — state belongs to the orchestrator. You do **not**
+  commit — the atomic commit belongs to the orchestrator.
+- You do **not** edit `acceptance` or weaken/delete an existing test. Impossible
+  acceptance → return `BLOCKED:` with why and what you tried.
 
 ## Return format
 ```

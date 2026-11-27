@@ -1,17 +1,17 @@
-# Problemas e armadilhas — o catálogo do que já aconteceu em instalações reais
+# Problems and pitfalls — the catalog of what has happened in real installations
 
-Cada item traz o sintoma como a pessoa descreve, a causa, e o comando. Os que dizem "o código já
-corrige" foram consertados em `hostgator-setup-kit/install.sh` ou no `docker-compose.prod.yml`;
-se aparecerem mesmo assim, a instalação está numa versão antiga (`bash hostgator-setup-kit/healthcheck.sh`
-mostra a versão) — atualize antes de caçar outra causa. As issues citadas foram medidas na v1.17.0.
+Each item has the symptom as the person describes it, the cause, and the command. Those that say "the code already
+fixes it" were fixed in `hostgator-setup-kit/install.sh` or in `docker-compose.prod.yml`;
+if they still appear, the installation is on an old version (`bash hostgator-setup-kit/healthcheck.sh`
+shows the version) — update before hunting for another cause. The cited issues were measured on v1.17.0.
 
-Os comandos de `docker compose` abaixo assumem a pasta do clone. Numa VPS com proxy próprio
-(`REVERSE_PROXY=traefik` no `.env`), acrescente `-f docker-compose.traefik.yml` a todos eles.
+The `docker compose` commands below assume the clone folder. On a VPS with its own proxy
+(`REVERSE_PROXY=traefik` in `.env`), add `-f docker-compose.traefik.yml` to all of them.
 
-## Site e certificado
+## Site and certificate
 
-**"O site não abre" / "sem cadeado" / "não seguro".** O certificado só é emitido quando o domínio
-aponta para a VPS **e** as portas 80/443 estão abertas. Confira os dois lados:
+**"The site does not open" / "no padlock" / "not secure".** The certificate is only issued when the domain
+points to the VPS **and** ports 80/443 are open. Check both sides:
 
 ```bash
 getent ahosts crm.exemplo.com.br | awk '{print $1}' | sort -u   # para onde o domínio aponta
@@ -20,169 +20,169 @@ ss -tlnp | grep -E ':80 |:443 '                                  # quem está na
 ufw status                                                       # firewall do sistema
 ```
 
-Depois do DNS valer: `docker compose -f docker-compose.prod.yml restart caddy`. Lembre do firewall
-do **painel** da hospedagem — ele barra antes do `ufw`.
+After DNS takes effect: `docker compose -f docker-compose.prod.yml restart caddy`. Remember the hosting
+**panel's** firewall — it blocks before `ufw`.
 
-**Cloudflare com a nuvem laranja.** O domínio resolve para IPs da Cloudflare, o instalador diz que
-"não aponta pra cá" e o certificado não sai. Deixe a nuvem **cinza** ("DNS only") ao menos até o
-cadeado aparecer (`docs/runbooks/waha-hostgator.md` e `docs/runbooks/cloudpanel.md` registram o mesmo).
+**Cloudflare with the orange cloud.** The domain resolves to Cloudflare IPs, the installer says it
+"does not point here", and the certificate is not issued. Leave the cloud **gray** ("DNS only") at least until the
+padlock appears (`docs/runbooks/waha-hostgator.md` and `docs/runbooks/cloudpanel.md` record the same).
 
-**`404 page not found` com todos os contêineres "healthy"** (VPS com Traefik/Nginx próprio): o app
-subiu sem as etiquetas de roteamento porque um `up -d` foi rodado só com o `docker-compose.prod.yml`.
-Suba de novo com os **dois** arquivos (ver `scripts-do-kit.md`). Runbook: `docs/runbooks/deploy.md`.
+**`404 page not found` with every container "healthy"** (VPS with its own Traefik/Nginx): the app
+came up without the routing labels because `up -d` was run with only `docker-compose.prod.yml`.
+Bring it up again with **both** files (see `scripts-do-kit.md`). Runbook: `docs/runbooks/deploy.md`.
 
-## O app
+## The app
 
-**App reiniciando em loop.** Quase sempre falta uma chave no `.env`:
+**App restarting in a loop.** Almost always a key is missing from `.env`:
 
 ```bash
 docker compose -f docker-compose.prod.yml logs --tail=100 app | grep -A3 '\[env\] Falha de validação'
 ```
 
-A linha diz **qual** variável falta. Corrija o `.env` e `docker compose -f docker-compose.prod.yml up -d app`
-— não recomece a instalação.
+The line says **which** variable is missing. Fix `.env` and `docker compose -f docker-compose.prod.yml up -d app`
+— do not start the installation over.
 
-**"Quase lá — falta o app responder"** no fim da instalação: mesma coisa, corrija e suba; não rode
+**"Almost there — the app is not responding"** at the end of the installation: same thing, fix it and bring it up; do not run
 `down -v`.
 
-**Automações e follow-ups nunca disparam.** O cron que puxa a fila não está instalado (instalação
-muito antiga ou `crontab` removido). `crontab -l | grep event-log-drain` deve mostrar uma linha; se
-não, `bash hostgator-setup-kit/update.sh` reinstala. Teste na mão:
+**Automations and follow-ups never trigger.** The cron that drains the queue is not installed (very old
+installation or `crontab` removed). `crontab -l | grep event-log-drain` should show a line; if
+not, `bash hostgator-setup-kit/update.sh` reinstalls it. Test by hand:
 `source .env && curl -s -H "Authorization: Bearer ${INTERNAL_SECRET}" "${NEXT_PUBLIC_APP_URL}/api/v1/cron/event-log-drain"`
-— esperado um JSON com `"scanned"`.
+— expect JSON with `"scanned"`.
 
-## Banco (Supabase)
+## Database (Supabase)
 
-**"Network unreachable" / "could not translate host" ao aplicar o schema.** A connection string é a
-**Direct connection** (só IPv6; a VPS é IPv4). Troque pela **Session pooler** em modo URI — host
-`aws-N-<região>.pooler.supabase.com`, usuário `postgres.<ref>`. O instalador reconhece a Direct
-pelo host `db.<ref>.supabase.co` e recusa. (Supabase próprio, instalado por você: use a string do
-seu pooler; o instalador testa a conexão de verdade, então o erro aparece na hora.)
+**"Network unreachable" / "could not translate host" when applying the schema.** The connection string is the
+**Direct connection** (IPv6 only; the VPS is IPv4). Switch to the **Session pooler** in URI mode — host
+`aws-N-<região>.pooler.supabase.com`, user `postgres.<ref>`. The installer recognizes Direct
+by the host `db.<ref>.supabase.co` and refuses it. (Self-hosted Supabase, installed by you: use your
+pooler's string; the installer tests the connection for real, so the error appears immediately.)
 
-**"type public.vector / citext does not exist".** Faltam extensões — o instalador já as cria
-(`vector`, `citext`, `pg_trgm` no schema `public`). Rodando o schema à mão, crie antes.
+**"type public.vector / citext does not exist".** Extensions are missing — the installer already creates them
+(`vector`, `citext`, `pg_trgm` in the `public` schema). If you run the schema by hand, create them first.
 
-**Muitos "already exists" / "multiple primary keys" ao atualizar.** Esperado e inofensivo: o
-`baseline.sql` é re-aplicado inteiro e é idempotente; o `update.sh` filtra esse ruído e só alerta
-erro de verdade.
+**Many "already exists" / "multiple primary keys" during an update.** Expected and harmless: the
+`baseline.sql` is re-applied in full and is idempotent; `update.sh` filters that noise and only alerts on
+real errors.
 
-**"deadlock detected" ou "connection to server was lost" ao atualizar.** O banco perdeu uma disputa
-com o CRM no ar, ou a conexão caiu. Quem atualiza a partir de uma versão que já tem a nova passada (veja no CHANGELOG qual a trouxe) vê o `update.sh` aplicar de novo sozinho, até 3 passadas; só sobra aviso se não
-curar, e aí o fim da saída diz "banco NÃO terminou limpo" e mostra
-`bash hostgator-setup-kit/update.sh --to <tag> --force` — repetir num horário calmo completa o banco
-(refaz a atualização inteira, com backup). Não restaure o backup por causa disso. Pelo botão da tela
-o aviso não aparece: leia `.update.log` na pasta do projeto.
+**"deadlock detected" or "connection to server was lost" during an update.** The database lost a contention
+with the CRM while it was running, or the connection dropped. Whoever updates from a version that already has the new pass (see in the CHANGELOG which one brought it) sees `update.sh` re-apply by itself, up to 3 passes; a warning only remains if it does not
+heal, and then the end of the output says "banco NÃO terminou limpo" and shows
+`bash hostgator-setup-kit/update.sh --to <tag> --force` — repeating it at a quiet time completes the database
+(it redoes the whole update, with backup). Do not restore the backup because of this. Through the UI button
+the warning does not appear: read `.update.log` in the project folder.
 
-**"must be owner" / "permission denied" ao atualizar.** Repetir NÃO cura: a conexão do `.env` não é a
-dona do banco (o caso típico é Supabase próprio com a role menor). Declare `SUPABASE_DB_ADMIN_URL` no
-`.env` e repita com `--force`. O fim da saída do `update.sh` já diz isso.
+**"must be owner" / "permission denied" during an update.** Repeating does NOT heal it: the `.env` connection is not the
+database owner (the typical case is self-hosted Supabase with a smaller role). Declare `SUPABASE_DB_ADMIN_URL` in
+`.env` and repeat with `--force`. The end of `update.sh`'s output already says this.
 
-**Até três "could not create unique index" (`ai_kbv_version_unique`, `ai_kbv_one_active_per_agent`,
-`ai_knowledge_sources_unique_per_agent`).** Aviso falso das atualizações anteriores a essa correção, em quem tem
-materiais do acervo ligados a um agente (o primeiro e o segundo aparecem com dois materiais do mesmo
-agente; o terceiro, com dois ATIVOS do mesmo tipo): o instalador tentava recriar regras antigas que
-ele mesmo apaga logo depois. Nenhum dado está errado — não apague nada. Some na atualização seguinte.
+**Up to three "could not create unique index" (`ai_kbv_version_unique`, `ai_kbv_one_active_per_agent`,
+`ai_knowledge_sources_unique_per_agent`).** A false warning from updates before that fix, for those who have
+Acervo materials linked to an agent (the first and second appear with two materials from the same
+agent; the third, with two ACTIVE ones of the same type): the installer tried to recreate old rules that
+it deletes right afterwards. No data is wrong — do not delete anything. It goes away in the next update.
 
-**Seletor de modelo vazio ao criar agente de IA.** O seed de modelos não entrou (instalação antiga).
-`bash hostgator-setup-kit/update.sh` re-aplica o baseline, que traz o insert.
+**Empty model selector when creating an AI agent.** The model seed did not land (old installation).
+`bash hostgator-setup-kit/update.sh` re-applies the baseline, which carries the insert.
 
-## Acesso, senha, e-mails
+## Access, password, e-mails
 
-**"Esqueci minha senha" com link para `localhost:3000`** (issues #431/#426): o Site URL do
-projeto Supabase nunca foi configurado (instalação sem o token). Com o token:
-`export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh`. Sem token: no
-painel do Supabase, Authentication › URL Configuration → `Site URL = https://DOMÍNIO`,
+**"Forgot my password" with a link to `localhost:3000`** (issues #431/#426): the Supabase project's Site URL
+was never configured (installation without the token). With the token:
+`export SUPABASE_ACCESS_TOKEN=sbp_... && bash hostgator-setup-kit/marca-emails.sh`. Without a token: in the
+Supabase panel, Authentication › URL Configuration → `Site URL = https://DOMÍNIO`,
 `Redirect URLs = https://DOMÍNIO/auth/confirm`.
 
-**E-mails em inglês, sem marca.** Mesmo conserto acima — o `marca-emails.sh` sobe os modelos com a
-marca e a cor.
+**E-mails in English, without branding.** Same fix as above — `marca-emails.sh` uploads the templates with the
+branding and color.
 
-**Convite não chega por e-mail.** Sem `RESEND_*` o envio fica desligado e o link de aceite aparece
-na própria tela do convite — copie e mande pela pessoa. Com Resend, o remetente precisa ser de
-domínio **verificado** lá.
+**Invite does not arrive by e-mail.** Without `RESEND_*` sending is disabled and the acceptance link appears
+on the invite screen itself — copy it and send it yourself. With Resend, the sender must be from a
+domain **verified** there.
 
-**Trancou fora / perdeu o autenticador.** `bash hostgator-setup-kit/reset-password.sh <email>` e
+**Locked out / lost the authenticator.** `bash hostgator-setup-kit/reset-password.sh <email>` and
 `bash hostgator-setup-kit/reset-mfa.sh <email>`.
 
-**"usuário já existe" (422) ao criar o dono.** Normal numa segunda rodada: o instalador é
-idempotente e acha o usuário pelo e-mail.
+**"user already exists" (422) when creating the owner.** Normal on a second run: the installer is
+idempotent and finds the user by e-mail.
 
 ## WhatsApp
 
-**QR não aparece / não conecta.** `docker compose -f docker-compose.prod.yml logs --tail=80 waha`.
-Confira que o número não está logado em outro computador e deixe o app do celular já aberto em
-Aparelhos conectados antes de clicar (o QR expira em minutos; há o botão "Gerar novo QR Code").
+**QR code does not appear / does not connect.** `docker compose -f docker-compose.prod.yml logs --tail=80 waha`.
+Check that the number is not logged in on another computer and leave the phone app already open on
+Linked devices before clicking (the QR code expires in minutes; there is a "Gerar novo QR Code" button).
 
-**"Conectar novo WhatsApp" em Conexões nunca conclui, card fica "Parado"** (issue #667, na
-v1.17.0): o nome de sessão gerado passava de 54 caracteres, e o WAHA recusa com 400. O
-**onboarding** usa um nome curto e funciona — conecte por ele. Corrigido na `main` em 10/set
-(PR #658): vale para quem ainda está na v1.17.0 até atualizar para a versão seguinte.
+**"Conectar novo WhatsApp" in Conexões never completes, the card stays "Parado"** (issue #667, on
+v1.17.0): the generated session name exceeded 54 characters, and WAHA refuses it with 400. The
+**onboarding** uses a short name and works — connect through it. Fixed on `main` on Sep 10
+(PR #658): applies to those still on v1.17.0 until they update to the next version.
 
-**WAHA responde 401.** A chave do WAHA vai para o contêiner com prefixo `sha512:`; o compose já faz
-isso. Se você editou `WAHA_API_KEY` à mão, rode o instalador de novo para regravar o par.
+**WAHA returns 401.** The WAHA key goes to the container with the `sha512:` prefix; the compose file already does
+that. If you edited `WAHA_API_KEY` by hand, run the installer again to rewrite the pair.
 
-**A mesma pessoa vira vários chats / meu envio aparece como "Contato NNN".** Bug antigo de unificação;
-o baseline de hoje deduplica sozinho ao atualizar (`update.sh`), depois reinicie o app.
+**The same person turns into several chats / my send shows up as "Contato NNN".** Old unification bug;
+today's baseline deduplicates on its own during the update (`update.sh`), then restart the app.
 
-## Instalação e atualização
+## Installation and update
 
-**Instalador exigia chave de IA "válida" e parava** (issue #670, **resolvida**): a documentação
-dizia que dava para deixar vazia e cadastrar depois, mas o instalador não aceitava — era preciso
-conseguir a chave antes (OpenRouter é o caminho mais rápido de criar). Agora a chave é opcional:
-dá para instalar sem ela e cadastrar depois em IA › Credenciais; a tela final lembra quem pulou.
-Vale para quem atualizar para a versão seguinte.
+**The installer required a "valid" AI key and stopped** (issue #670, **resolved**): the documentation
+said you could leave it empty and register it later, but the installer did not accept that — you had to
+get the key first (OpenRouter is the fastest way to create one). Now the key is optional:
+you can install without it and register it later under IA › Credenciais; the final screen reminds those who skipped it.
+Applies to those who update to the next version.
 
-**Telemetria ligada sem ninguém escolher** (issue #668): acontece quando o `.env` foi copiado do
-exemplo. Para desligar: `SENTRY_DSN=off` no `.env` e `docker compose -f docker-compose.prod.yml up -d`.
-Instalações anteriores à próxima versão mostram um banner que afirma "por padrão os erros são
-enviados" — o padrão da pergunta é **não** enviar; o banner foi corrigido para dizer a escolha feita.
+**Telemetry enabled without anyone choosing it** (issue #668): happens when `.env` was copied from
+the example. To disable: `SENTRY_DSN=off` in `.env` and `docker compose -f docker-compose.prod.yml up -d`.
+Installations older than the next version show a banner stating "by default errors are
+sent" — the question's default is **not** to send; the banner was fixed to state the choice made.
 
-**`--yes` instalou no canal `stable` em vez de uma versão.** O `.env` copiado do exemplo trouxe
-`APP_IMAGE=...:stable`. Confira `grep -E '^(APP|WORKER|SCHEDULER)_IMAGE=' .env`; para fixar uma
-versão, `bash hostgator-setup-kit/update.sh --to v1.17.0 --force` (a tag publicada mais recente
-aparece em github.com/melgarafael/DeskcommCRM/releases).
+**`--yes` installed on the `stable` channel instead of a version.** The `.env` copied from the example brought
+`APP_IMAGE=...:stable`. Check `grep -E '^(APP|WORKER|SCHEDULER)_IMAGE=' .env`; to pin a
+version, `bash hostgator-setup-kit/update.sh --to v1.17.0 --force` (the latest published tag
+appears at github.com/melgarafael/DeskcommCRM/releases).
 
-**`update.sh` recusou com código 3.** Ele não conseguiu confirmar o que é mais novo (clone raso
-sem internet para o GitHub, ou a versão pedida é anterior à instalada). **Nada foi tocado.** Tente
-de novo com internet; voltar no tempo é só com `--force`, de propósito.
+**`update.sh` refused with code 3.** It could not confirm what is newer (shallow clone
+without internet access to GitHub, or the requested version is older than the installed one). **Nothing was touched.** Try
+again with internet; going back in time is only with `--force`, on purpose.
 
-**Instalação antiga sem o botão "Atualizar agora".** Rode `bash hostgator-setup-kit/update.sh`
-**duas vezes**: a primeira ainda é o script antigo, a segunda instala o cron do agente.
+**Old installation without the "Atualizar agora" button.** Run `bash hostgator-setup-kit/update.sh`
+**twice**: the first is still the old script, the second installs the agent cron.
 
-**Windows: o schema falha no self-check (`md5`) logo no começo.** Clone feito com `core.autocrlf`
-convertendo fim de linha. O repo já fixa `LF` para `.sql`; num clone antigo, `git config core.autocrlf false`
-e clone de novo.
+**Windows: the schema fails the self-check (`md5`) right at the start.** Clone made with `core.autocrlf`
+converting line endings. The repo already pins `LF` for `.sql`; on an old clone, `git config core.autocrlf false`
+and clone again.
 
-## Proxy que já existe na VPS (Hostinger, Coolify, Dokploy, CapRover, CloudPanel)
+## A proxy already on the VPS (Hostinger, Coolify, Dokploy, CapRover, CloudPanel)
 
-O instalador detecta um **Traefik** que publica as portas 80/443 e grava `REVERSE_PROXY=traefik`.
-Em modo host (Hostinger) ele **pergunta** — responda `s`, ou ponha a variável no `.env` para o
-`--yes`. Nginx/Apache do host (CloudPanel, cPanel) **não é detectado**: prepare o `.env` com
-`REVERSE_PROXY=traefik` e a rede/entrypoints certos antes, seguindo `docs/runbooks/cloudpanel.md`.
-Nunca desligue o proxy da hospedagem para "liberar as portas" — isso quebra as automações do painel.
+The installer detects a **Traefik** publishing ports 80/443 and writes `REVERSE_PROXY=traefik`.
+In host mode (Hostinger) it **asks** — answer `s`, or put the variable in `.env` for
+`--yes`. Host Nginx/Apache (CloudPanel, cPanel) is **not detected**: prepare `.env` with
+`REVERSE_PROXY=traefik` and the right network/entrypoints beforehand, following `docs/runbooks/cloudpanel.md`.
+Never disable the hosting proxy to "free the ports" — that breaks the panel's automations.
 
-## Atrás de NAT (Cloudflare Tunnel)
+## Behind NAT (Cloudflare Tunnel)
 
-Se a VPS não tem IP público alcançável — está atrás de NAT ou CGNAT, ou a rede proíbe entrada —
-o Caddy nunca obtém certificado e o domínio não abre. A saída é o **Cloudflare Tunnel**: um
-contêiner abre uma conexão de saída para a Cloudflare, que passa a atender o domínio. Nenhuma
-porta de entrada é necessária.
+If the VPS has no reachable public IP — it is behind NAT or CGNAT, or the network forbids inbound —
+Caddy never obtains a certificate and the domain does not open. The way out is **Cloudflare Tunnel**: a
+container opens an outbound connection to Cloudflare, which then serves the domain. No inbound
+port is needed.
 
-No `.env`:
+In `.env`:
 
 ```env
 REVERSE_PROXY=cloudflared
 CLOUDFLARE_TUNNEL_TOKEN=<token do túnel>
 ```
 
-No painel (Zero Trust > Networks > Tunnels): crie o túnel, copie o token e, em **Public
-Hostnames**, aponte o domínio para `http://app:3000` (nome `app`, não `https`, não o IP do
-host). Ponha `DOMAIN`, `NEXT_PUBLIC_APP_URL` e `NEXT_PUBLIC_ADMIN_URL` no mesmo hostname.
+In the panel (Zero Trust > Networks > Tunnels): create the tunnel, copy the token, and under **Public
+Hostnames** point the domain at `http://app:3000` (name `app`, not `https`, not the host's
+IP). Put `DOMAIN`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_ADMIN_URL` on the same hostname.
 
-Neste modo o 403 que o Caddy dava a `/api/v1/webhooks/waha` não existe; quem recusa o que chega
-pela borda é o próprio app. Bloquear o caminho também no WAF (`Security > WAF > Custom rules`) é
-camada extra, opcional. A assinatura do remetente vem desligada de fábrica (`/admin/sistema`).
-Detalhes no cabeçalho de `docker-compose.cloudflared.yml`.
+In this mode the 403 Caddy gave to `/api/v1/webhooks/waha` does not exist; what refuses what arrives
+at the edge is the app itself. Blocking the path in the WAF too (`Security > WAF > Custom rules`) is an extra
+layer, optional. Sender signature checking is off by default (`/admin/sistema`).
+Details in the header of `docker-compose.cloudflared.yml`.
 
-**Não funciona no single-server** (Supabase nesta mesma VPS): o instalador recusa, porque as
-APIs do Supabase dependem do Caddy.
+**It does not work on single-server** (Supabase on this same VPS): the installer refuses, because the Supabase
+APIs depend on Caddy.

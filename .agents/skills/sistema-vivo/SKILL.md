@@ -1,25 +1,25 @@
 ---
 name: sistema-vivo
-description: 'Doutrina de arquitetura do Sistema Vivo — o método para construir software em que nada morre por falta de resposta, resolução ou visibilidade. USE SEMPRE ao implementar, projetar ou refatorar QUALQUER peça de um sistema que atende pessoas (lead, agente, atendente, follow-up, conversa, pipeline, handoff, demanda, caso, métrica, painel, log, tela, worker, rota, tabela). Aplica os 7 invariantes — nada é ilha, continuidade IA↔humano nas duas direções, log universal e visível, nenhuma demanda sem próximo passo, informação com propósito, configuração com superfície, todo laço se fecha — mais a regra do tempo (observação em realtime, ação no tempo do humano). Aciona em toda task que adiciona ou muda comportamento, dado, rota, componente, worker ou métrica. Fonte: docs/doctrine/sistema-vivo.md (lei) e docs/doctrine/sistema-vivo/ (manual).'
+description: 'Living System architecture doctrine — the method for building software where nothing dies from lack of response, resolution, or visibility. ALWAYS use when implementing, designing, or refactoring ANY part of a system that serves people (lead, agent, attendant, follow-up, conversation, pipeline, handoff, request, case, metric, dashboard, log, screen, worker, route, table). Applies the 7 invariants — nothing is an island, AI↔human continuity in both directions, universal and visible logging, no request without a next step, information with purpose, configuration with a surface, every loop closes — plus the time rule (observe in real time, act at the human pace). Triggers on any task that adds or changes behavior, data, a route, a component, a worker, or a metric. Source: docs/doctrine/sistema-vivo.md (law) and docs/doctrine/sistema-vivo/ (manual).'
 ---
 
-# Sistema Vivo — gate de arquitetura
+# Living System — architecture gate
 
-Esta skill é o **gate operacional**. A lei está em `docs/doctrine/sistema-vivo.md`; o racional completo, no manual `docs/doctrine/sistema-vivo/`.
+This skill is the **operational gate**. The law is in `docs/doctrine/sistema-vivo.md`; the full rationale is in the manual `docs/doctrine/sistema-vivo/`.
 
-> **Portabilidade:** as seções 1 a 6 são universais — valem em qualquer sistema que adote a doutrina. A seção 7 (*Binding*) é o que muda de repositório para repositório. Ao levar esta skill para outro sistema, **reescreva só a seção 7**.
-
----
-
-## 1. O princípio em uma frase
-
-O sistema é responsável pela **linha do tempo inteira de cada demanda** — alguém interessado ou alguém com um problema — até a resolução ou o encerramento declarado pela própria pessoa.
-
-Nada morre por falta de resposta, de resolução, ou porque ninguém viu. Toda peça é um polvo: recebe e distribui.
+> **Portability:** sections 1 to 6 are universal — they apply to any system that adopts the doctrine. Section 7 (*Binding*) is what changes from repository to repository. When taking this skill to another system, **rewrite only section 7**.
 
 ---
 
-## 2. O checklist — responda ANTES de declarar pronto
+## 1. The principle in one sentence
+
+The system is responsible for the **entire timeline of each request** — someone interested or someone with a problem — through to resolution or the closure declared by the person themselves.
+
+Nothing dies from lack of response, from lack of resolution, or because nobody saw it. Every part is an octopus: it receives and distributes.
+
+---
+
+## 2. The checklist — answer it BEFORE declaring done
 
 ```
 Living System Checklist — <nome da peça>
@@ -36,118 +36,118 @@ Living System Checklist — <nome da peça>
 [ ] 10. Atualizei o mapa?         → peça nova entra com ≥2 arestas
 ```
 
-**Como se responde mal, e é o padrão:** respondendo o que a peça *poderia* fazer. A resposta válida **nomeia o artefato concreto** — o consumidor real, a tela real, o log real. *"Vai aparecer no painel"* não é resposta; *"aparece na timeline do lead, renderizada por `<componente>`"* é.
+**What a bad answer looks like, and it is the default:** answering what the part *could* do. A valid answer **names the concrete artifact** — the real consumer, the real screen, the real log. *"It will show on the dashboard"* is not an answer; *"it appears in the lead timeline, rendered by `<componente>`"* is.
 
-**"Nenhum" é aceitável** nas perguntas 6 e 9, **com justificativa escrita**. Peça de leitura pura não tem anti-morte. Dívida declarada não é defeito; dívida presumida é.
+**"None" is acceptable** on questions 6 and 9, **with a written justification**. A read-only part has no anti-death. Declared debt is not a defect; presumed debt is.
 
 ---
 
-## 3. Os 7 invariantes
+## 3. The 7 invariants
 
-| # | Invariante | Violação típica |
+| # | Invariant | Typical violation |
 |---|---|---|
-| 1 | **Nada é ilha** — ≥1 aresta de entrada e ≥1 de saída | CRUD disfarçado de feature |
-| 2 | **Continuidade nas duas direções** — IA→humano entrega contexto pronto; humano→IA deixa input estruturado | Handoff que entrega conversa crua: transferiu custo, não contexto |
-| 3 | **Log universal e visível** — emite atividade E aparece na tela | Log só no banco: ninguém lê, não muda decisão |
-| 4 | **Nenhuma demanda sem próximo passo** — follow-up é o anti-morte | Silêncio tratado como neutro. Não é: é a perda mais comum e a mais invisível |
-| 5 | **Informação com propósito** — todo dado responde "e daí?" | Painel de vaidade: números que sobem e não mudam nada |
-| 6 | **Configuração tem superfície** — ver + mudar + falha visível | Mecanismo invisível que funciona; quando falha, falha sem culpado |
-| 7 | **Todo laço se fecha** — decisão automática tem retorno que altera decisão futura | Esteira: 1–6 satisfeitos e o sistema não aprende nada |
+| 1 | **Nothing is an island** — ≥1 inbound edge and ≥1 outbound edge | CRUD disguised as a feature |
+| 2 | **Continuity in both directions** — AI→human delivers ready context; human→AI leaves structured input | Handoff that delivers a raw conversation: it transferred cost, not context |
+| 3 | **Universal and visible logging** — emits activity AND appears on the screen | Log only in the database: nobody reads it, it changes no decision |
+| 4 | **No request without a next step** — follow-up is the anti-death | Silence treated as neutral. It is not: it is the most common and most invisible loss |
+| 5 | **Information with purpose** — every data point answers "so what?" | Vanity dashboard: numbers that rise and change nothing |
+| 6 | **Configuration has a surface** — see + change + visible failure | Invisible mechanism that works; when it fails, it fails with no culprit |
+| 7 | **Every loop closes** — an automatic decision has a return that changes future decisions | Conveyor belt: 1–6 satisfied and the system learns nothing |
 
-**O 7 é o mais fácil de perder.** O 1 garante *caminho*; o 7 garante *ciclo*. A pergunta que expõe: **quando o sistema erra, o que muda nele?** Se a resposta é "fica no log", o log é estoque morto.
-
----
-
-## 4. A regra do tempo
-
-> **Observação em tempo real. Ação no tempo apropriado ao humano do outro lado.**
-
-- **Observar** em realtime é direito do humano: painel, inbox, fila, falha, conversa ao vivo. Informação atrasada faz o anti-morte (invariante 4) chegar atrasado junto.
-- **Agir** em realtime costuma ser errado. Quanto mais irreversível o efeito, maior o intervalo entre decidir e consumar. **Enviar mensagem a uma pessoa é irreversível** e nunca é operação comum.
-- **Interruptibilidade:** o sistema nunca deve ser mais rápido do que o humano consegue interromper.
-
-Nunca escreva "tudo em realtime" numa spec. Diga *quem observa* e *o que age*.
+**Number 7 is the easiest to lose.** Number 1 guarantees a *path*; number 7 guarantees a *cycle*. The question that exposes it: **when the system errs, what changes in it?** If the answer is "it stays in the log", the log is dead stock.
 
 ---
 
-## 5. Receitas
+## 4. The time rule
 
-### Implementar uma peça nova
+> **Observation in real time. Action at the pace appropriate to the human on the other side.**
 
-1. **Localize antes de criar** — descubra de quem recebe e quem deve alimentar. Metade das ilhas nasce de desconhecimento do que já existe.
-2. **Escreva as duas arestas primeiro** — antes da lógica interna. Se não consegue nomear as duas, a peça ainda não tem lugar no sistema.
-3. **Log no mesmo commit da mutação** — log adicionado depois nunca é adicionado.
-4. **Leve até a tela** — peça que funciona e não aparece falha sem culpado.
-5. **Dê a porta** — registre o destino na navegação.
-6. **Nomeie o laço** — o que muda quando ela acerta? e quando erra?
-7. **Atualize o mapa** — arquitetura sem mapa é ilha de informação.
+- **Observing** in real time is the human's right: dashboard, inbox, queue, failure, live conversation. Delayed information makes the anti-death (invariant 4) arrive late too.
+- **Acting** in real time is usually wrong. The more irreversible the effect, the longer the interval between deciding and consummating. **Sending a message to a person is irreversible** and is never an ordinary operation.
+- **Interruptibility:** the system must never be faster than the human can interrupt.
 
-### Desilhar uma peça existente
-
-1. **Meça antes de opinar** — quem chama, quem lê. Por ferramenta, não por memória.
-2. **Ache o consumidor natural** — quase sempre já existe alguém que deveria ler aquilo.
-3. **Uma aresta real vale mais que duas decorativas.**
-4. **Sem consumidor, o caminho é remover.** Peça sem consumidor é dívida com aparência de recurso.
+Never write "all in real time" in a spec. Say *who observes* and *what acts*.
 
 ---
 
-## 6. Red flags — pare e reconecte
+## 5. Recipes
 
-| Sinal | Invariante ferido |
+### Implementing a new part
+
+1. **Locate before creating** — find out who it receives from and whom it should feed. Half of all islands are born from not knowing what already exists.
+2. **Write the two edges first** — before the internal logic. If you cannot name both, the part has no place in the system yet.
+3. **Log in the same commit as the mutation** — a log added later is never added.
+4. **Carry it to the screen** — a part that works and does not appear fails with no culprit.
+5. **Provide the door** — register the destination in navigation.
+6. **Name the loop** — what changes when it is right? and when it errs?
+7. **Update the map** — architecture without a map is an information island.
+
+### De-islanding an existing part
+
+1. **Measure before opining** — who calls it, who reads it. By tool, not by memory.
+2. **Find the natural consumer** — almost always someone already exists who should read it.
+3. **One real edge is worth more than two decorative ones.**
+4. **With no consumer, the path is removal.** A part with no consumer is debt that looks like a feature.
+
+---
+
+## 6. Red flags — stop and reconnect
+
+| Signal | Invariant violated |
 |---|---|
-| "É só um CRUD de X" | 1 — X vivo tem métrica, log, destino de handoff, timeline |
-| Mutação sem atividade emitida | 3 |
-| Dado na tela que não muda decisão | 5 — ruído compete com o que importava |
-| Demanda aberta sem próximo passo | 4 — algo vai morrer sem ninguém ver |
-| Peça nova fora do diagrama | 3, aplicado à documentação |
-| Handoff entrega conversa crua | 2 |
-| Configuração só alterável no banco | 6 |
-| Decisão automática sem sinal de retorno | 7 |
-| "Vamos medir depois" | Nunca. A instrumentação some entre a intenção e o merge |
-| Métrica de eficiência sem contra-métrica de dano | 5 — o sistema vai se otimizar contra si mesmo |
+| "It's just CRUD for X" | 1 — a living X has metrics, logs, a handoff destination, a timeline |
+| Mutation without an emitted activity | 3 |
+| Data on the screen that changes no decision | 5 — noise competes with what mattered |
+| Open request without a next step | 4 — something will die with nobody seeing it |
+| New part outside the diagram | 3, applied to documentation |
+| Handoff delivers a raw conversation | 2 |
+| Configuration changeable only in the database | 6 |
+| Automatic decision with no return signal | 7 |
+| "We'll measure later" | Never. Instrumentation disappears between the intent and the merge |
+| Efficiency metric without a damage counter-metric | 5 — the system will optimize against itself |
 
 ---
 
 ## 7. Binding — DeskcommCRM
 
-> Reescreva **apenas esta seção** ao levar a skill para outro sistema.
+> Rewrite **only this section** when taking the skill to another system.
 
-| Pergunta do checklist | Neste repo |
+| Checklist question | In this repo |
 |---|---|
-| Que registro eu emito? | `event_log` (side effects) · `audit()` de `lib/audit/` → `api_audit_log` · `crm_lead_activities` (timeline do lead) |
-| Onde apareço na tela? | Timeline no inbox · Radar de Risco (`/app/radar`) · painéis em `app/app/` |
-| Por qual porta se chega? | `lib/navigation/registry.ts` — ou allowlist **com justificativa escrita** em `tests/unit/navegacao-completude.test.ts` |
-| Qual meu anti-morte? | Motor de follow-up (`lib/followup/`, `lib/agent-engine/cron/`) + Radar de Risco |
-| Qual a continuidade IA↔humano? | `buildHandoffSummary()` em `lib/agent-engine/agent/human-handoff.ts` |
-| Atualizei o mapa? | `docs/architecture/*.json` (fonte da verdade). **Sem re-render:** o archify 2.11.0 recusa o formato `architecture` — ver `docs/architecture/README.md` |
+| What record do I emit? | `event_log` (side effects) · `audit()` from `lib/audit/` → `api_audit_log` · `crm_lead_activities` (lead timeline) |
+| Where do I appear on the screen? | Timeline in the inbox · Radar de Risco (`/app/radar`) · dashboards in `app/app/` |
+| Through which door is it reached? | `lib/navigation/registry.ts` — or an allowlist **with a written justification** in `tests/unit/navegacao-completude.test.ts` |
+| What is my anti-death? | Follow-up engine (`lib/followup/`, `lib/agent-engine/cron/`) + Radar de Risco |
+| What is the AI↔human continuity? | `buildHandoffSummary()` in `lib/agent-engine/agent/human-handoff.ts` |
+| Did I update the map? | `docs/architecture/*.json` (source of truth). **No re-render:** archify 2.11.0 refuses the `architecture` format — see `docs/architecture/README.md` |
 
-**Orientação antes de implementar:** rode `graphify query "<pergunta>"` sobre `graphify-out/` para descobrir de quem a peça recebe e quem ela deve alimentar — evita criar ilha por desconhecimento do que já existe.
+**Guidance before implementing:** run `graphify query "<pergunta>"` over `graphify-out/` to discover who the part receives from and whom it should feed — it avoids creating an island out of ignorance of what already exists.
 
-**Gates mecânicos ligados:** completude de navegação (`tests/unit/navegacao-completude.test.ts`) · forma da cadeia de envio (`tests/unit/before-send-chain-shape.test.ts`) · isolamento entre organizações (`tests/invariants/`).
+**Mechanical gates wired in:** navigation completeness (`tests/unit/navegacao-completude.test.ts`) · send-chain shape (`tests/unit/before-send-chain-shape.test.ts`) · isolation between organizations (`tests/invariants/`).
 
-**Não substitui outras doutrinas — rode junto:**
+**It does not replace other doctrines — run them together:**
 
-- Schema, RLS, migrations, DIRC → `CLAUDE.md` e skill `tomik-db-doctrine`
-- Canais externos → `docs/doctrine/restricao-de-canal.md`
-- Fala × operação → `docs/doctrine/separacao-fala-e-operacao.md`
+- Schema, RLS, migrations, DIRC → `CLAUDE.md` and the `tomik-db-doctrine` skill
+- External channels → `docs/doctrine/restricao-de-canal.md`
+- Speech × operation → `docs/doctrine/separacao-fala-e-operacao.md`
 
-Esta skill trata de **conectividade e vida**; as outras tratam de correção em eixos específicos.
+This skill covers **connectivity and life**; the others cover correctness on specific axes.
 
-**Definition of Done:** o item "Living System Checklist" do `CLAUDE.md` é este mesmo checklist. A task não fecha sem ele.
+**Definition of Done:** the "Living System Checklist" item in `CLAUDE.md` is this same checklist. The task does not close without it.
 
 ---
 
-## Quando ler o manual
+## When to read the manual
 
-A skill basta para a maioria das implementações. Vá ao manual (`docs/doctrine/sistema-vivo/`) quando:
+The skill is enough for most implementations. Go to the manual (`docs/doctrine/sistema-vivo/`) when:
 
-| Situação | Capítulo |
+| Situation | Chapter |
 |---|---|
-| Precisa do racional para convencer alguém (ou a si mesmo) | `01-fundamentos.md` |
-| Está criando ou revisando um invariante | `02-lei-dos-invariantes.md` |
-| Vai definir métrica, painel ou meta | `03-medida-do-proposito.md` |
-| Mexe em handoff, escalada, permissão ou autoridade da IA | `04-fronteira-de-autoridade.md` |
-| Mexe em lead, caso, conversa ou modelagem de demanda | `05-unidade-de-demanda.md` |
-| Decide sobre realtime, throttle, delay ou agendamento | `06-tempo-do-sistema.md` |
-| Trata de adoção, contribuição, telemetria ou patrocínio | `07-o-projeto-como-sistema.md` |
-| Vai ligar um gate ou adotar a doutrina num sistema novo | `08-aplicacao.md` |
+| You need the rationale to convince someone (or yourself) | `01-fundamentos.md` |
+| You are creating or reviewing an invariant | `02-lei-dos-invariantes.md` |
+| You are going to define a metric, dashboard, or goal | `03-medida-do-proposito.md` |
+| You are touching handoff, escalation, permission, or AI authority | `04-fronteira-de-autoridade.md` |
+| You are touching lead, case, conversation, or request modeling | `05-unidade-de-demanda.md` |
+| You are deciding about real time, throttle, delay, or scheduling | `06-tempo-do-sistema.md` |
+| You are dealing with adoption, contribution, telemetry, or sponsorship | `07-o-projeto-como-sistema.md` |
+| You are going to wire a gate or adopt the doctrine in a new system | `08-aplicacao.md` |

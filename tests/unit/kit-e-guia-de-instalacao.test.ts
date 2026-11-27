@@ -22,7 +22,7 @@ const INSTALL = ler("hostgator-setup-kit/install.sh");
 /** As frases que, faltando, custam uma instalação inteira. */
 const FRASES_QUE_SALVAM = [
   "Session pooler", // a connection string certa (a Direct é só IPv6)
-  "registro A", // o DNS que o cadeado exige
+  /registro A|\bA record\b/i, // the DNS prerequisite, in either migration language
   "SUPABASE_ACCESS_TOKEN", // o caminho que configura os links dos e-mails
   "OpenRouter", // os três provedores, não só a Anthropic
   "SENTRY_DSN=off",
@@ -42,13 +42,19 @@ describe("roteiro do kit × guia de instalação", () => {
   });
 
   it.each(FRASES_QUE_SALVAM)("a frase %j está no roteiro E no guia", (frase) => {
-    expect(ROTEIRO, `roteiro do kit sem: ${frase}`).toContain(frase);
-    expect(GUIA_INTEIRO, `guia sem: ${frase}`).toContain(frase);
+    for (const [nome, texto] of [["roteiro", ROTEIRO], ["guia", GUIA_INTEIRO]] as const) {
+      if (typeof frase === "string") {
+        expect(texto, `${nome} sem: ${frase}`).toContain(frase);
+      } else {
+        expect(texto.replaceAll("**", ""), `${nome} sem: ${frase}`).toMatch(frase);
+      }
+    }
   });
 
   it("os dois dizem que a verificação em duas etapas é opcional", () => {
-    expect(ROTEIRO).toMatch(/duas etapas é opcional/i);
-    expect(GUIA).toMatch(/duas etapas é opcional/i);
+    const opcional = /duas etapas é opcional|two-factor verification is optional/i;
+    expect(ROTEIRO).toMatch(opcional);
+    expect(GUIA).toMatch(opcional);
   });
 
   it.each(FRASES_VENCIDAS)("a afirmação vencida %j não sobreviveu em lugar nenhum", (frase) => {

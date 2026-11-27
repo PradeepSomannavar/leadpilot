@@ -130,7 +130,7 @@ disappear. The screen will now show a warning with a path to management. The tec
 
 ---
 
-## Consequências
+## Consequences
 
 - **Installers:** see which entry points the extension will use before accepting it.
 - **Creators:** get a vocabulary that allows packages to be meaningfully different.

@@ -48,22 +48,22 @@ Six reminders to follow even before opening the file:
 4. **Never merge or close a PR.** That is the maintainer's decision, reported in batches.
 
     One exception only: when the maintainer delegates it in this same instruction. Delegation applies
-   para o que ela nomeia — delegar o merge não delega fechar PR, e delegar o fechamento não delega o
-   merge. A parte delegada da fronteira do passe 12 se suspende para esta rodada, e não para as
-   seguintes.
+    to what it names — delegating the merge does not delegate closing a PR, and delegating the closing
+    does not delegate the merge. The delegated part of pass 12's boundary is suspended for this round,
+    and not for the following ones.
 
     For a partially merged PR, without delegated authority to close it, report the disposition of the
-   sobrou: se tem destino, o PR
-   fica aberto com ele escrito no próprio PR; se foi descartado, o PR fecha dizendo o que entrou,
-   com o link, e por que o resto não (decisão do dono em 16/09/2026, passe 12-ter). E empurrar
-   para a branch do PR do contribuidor **é** permitido quando ele permite edição por mantenedores —
-   commit novo ou merge da `main`, nunca `--force` nem rebase, avisando no PR antes (passe 8).
+    remainder: if it has a destination, the PR
+    stays open with it written in the PR itself; if it was discarded, the PR closes saying what went in,
+    with the link, and why the rest did not (owner's decision on 16/09/2026, pass 12-ter). And pushing
+    to the contributor's PR branch **is** allowed when they allow edits by maintainers —
+    a new commit or a merge of `main`, never `--force` or a rebase, announcing it in the PR first (pass 8).
 5. **A merge to `main` is not delivery — triage ends only when a release is published** (pass 12). The
-   self-hoster puxa imagem por número de versão; PR que para na `main` não chega a VPS nenhuma.
-   Na prática: PR que muda comportamento precisa de um fragmento em `.changes/` (e você o escreve
-   quando falta, creditando o autor), seção `## [X.Y.Z]` escrita à mão no `CHANGELOG.md` é
-   bloqueador, e depois do merge o corte sai por `Actions → release → Run workflow`. O número
-   ninguém digita: ele é calculado do que os fragmentos declararam.
+   self-hoster pulls the image by version number; a PR that stops at `main` reaches no VPS at all.
+   In practice: a PR that changes behavior needs a fragment in `.changes/` (and you write it
+   when it is missing, crediting the author); a `## [X.Y.Z]` section written by hand in `CHANGELOG.md` is
+   a blocker; and after the merge the cut is made through `Actions → release → Run workflow`. Nobody types
+   the number: it is calculated from what the fragments declared.
 6. **Record the destination: core, extension, both, or infrastructure/documentation** (pass 2-bis).
    The core remains complete without extensions. This classification guides architecture; it does
    not require contributors to use a nonexistent SDK or authorize removing already-distributed features.
