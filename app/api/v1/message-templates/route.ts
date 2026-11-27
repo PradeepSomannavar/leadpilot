@@ -61,7 +61,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const { title, body, shortcut, shared, mostrar_na_barra, grupo_id } = parsed.data;
+  const {
+    title,
+    body,
+    shortcut,
+    shared,
+    mostrar_na_barra: showInBar,
+    grupo_id: groupId,
+  } = parsed.data;
   // Shared requires manager+. requireRole already resolved the effective role from
   // the database into org.role — reuse instead of a 2nd call/RPC.
   if (shared && !roleAtLeast(org.role, "manager")) {
@@ -79,7 +86,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // The GROUP (#3245) must belong to the active organization. `null` is always valid —
   // it means "no group". The database's composite FK is the second barrier;
   try {
-    if (!(await grupoDaOrganizacao(supabase, org.orgId, grupo_id))) {
+    if (!(await grupoDaOrganizacao(supabase, org.orgId, groupId))) {
       return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
         details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
@@ -106,7 +113,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (firstError) throw new Error("Error creating template.");
     const lowest = (first as { ordem: number } | null)?.ordem ?? null;
     // `posicaoEntre(null, x)` is never `null`: only a tie between TWO neighbors is.
-    const ordem = posicaoEntre(null, lowest)!;
+    const position = posicaoEntre(null, lowest)!;
 
     const { data, error } = await supabase
       .from("message_templates")
@@ -118,14 +125,14 @@ export async function POST(req: NextRequest): Promise<Response> {
         shortcut: shortcut ?? null,
         // The group (#3245): absent on the screen = `null` = flat list, which is the
         // state of every reply before 0808.
-        grupo_id: grupo_id ?? null,
+        grupo_id: groupId ?? null,
         // "Show in the Inbox bar" (#3282): only goes when the screen chose it.
-        ...(mostrar_na_barra === undefined ? {} : { mostrar_na_barra }),
+        ...(showInBar === undefined ? {} : { mostrar_na_barra: showInBar }),
         // `midias` is born empty: the new media (the #2526 image or the
         // resource's audio, #2833) is written by the upload route, which generates the path …
         midias: [],
         created_by_user_id: user.id,
-        ordem,
+        ordem: position,
       })
       .select(COLS)
       .single();

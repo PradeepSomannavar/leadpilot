@@ -99,12 +99,12 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
 
   // The SAME timezone the engine uses (`fusoDaJanela`): channel override →
   // organization timezone → default.
-  const respostaStartHour =
+  const replyStartHour =
     knobs?.resposta_start_hour ?? knobs?.window_start_hour ?? PACING_DEFAULTS.respostaStartHour;
-  const respostaEndHour =
+  const replyEndHour =
     knobs?.resposta_end_hour ?? knobs?.window_end_hour ?? PACING_DEFAULTS.respostaEndHour;
-  const disparoStartHour = knobs?.window_start_hour ?? PACING_DEFAULTS.windowStartHour;
-  const disparoEndHour = knobs?.window_end_hour ?? PACING_DEFAULTS.windowEndHour;
+  const sendStartHour = knobs?.window_start_hour ?? PACING_DEFAULTS.windowStartHour;
+  const sendEndHour = knobs?.window_end_hour ?? PACING_DEFAULTS.windowEndHour;
   const timezone = fusoDaJanela(knobs?.timezone, (orgRow as { timezone?: string | null } | null)?.timezone);
   const allowSunday = knobs?.allow_sunday ?? PACING_DEFAULTS.allowSunday;
 
@@ -112,10 +112,10 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   // `window*` when `resposta=false` and `resposta*` when `true`, so both …
   const effectiveSettings = {
     ...PACING_DEFAULTS,
-    windowStartHour: disparoStartHour,
-    windowEndHour: disparoEndHour,
-    respostaStartHour,
-    respostaEndHour,
+    windowStartHour: sendStartHour,
+    windowEndHour: sendEndHour,
+    respostaStartHour: replyStartHour,
+    respostaEndHour: replyEndHour,
     allowSunday,
     timezone,
   };
@@ -138,8 +138,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   // explains — the type of the most recent veto, not always the …
   const alertType = currentTraces[0] !== undefined ? getTraceType(currentTraces[0]) : "resposta";
   const context = {
-    window_start_hour: alertType === "disparo" ? disparoStartHour : respostaStartHour,
-    window_end_hour: alertType === "disparo" ? disparoEndHour : respostaEndHour,
+    window_start_hour: alertType === "disparo" ? sendStartHour : replyStartHour,
+    window_end_hour: alertType === "disparo" ? sendEndHour : replyEndHour,
     allow_sunday: allowSunday,
     timezone,
   };
