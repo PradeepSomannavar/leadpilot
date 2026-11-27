@@ -12,37 +12,37 @@ import { POST } from "./route";
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
-const CONTATO_A = "aaaaaaaa-5555-4000-8000-000000000009";
-const LEAD_ABERTO = "aaaaaaaa-7777-4000-8000-000000000001";
-/** O negócio JÁ encerrado do controle: não pode ser tocado nem ganhar dono. */
-const LEAD_PERDIDO = "aaaaaaaa-7777-4000-8000-000000000002";
-/** O colega dono do card no controle do assumir (decisão B do #3216). */
-const COLEGA = "aaaaaaaa-3333-4000-8000-000000000004";
+const CONTACT_A = "aaaaaaaa-5555-4000-8000-000000000009";
+const OPEN_LEAD = "aaaaaaaa-7777-4000-8000-000000000001";
+/** The ALREADY closed deal in the control case must not be changed or assigned. */
+const LOST_LEAD = "aaaaaaaa-7777-4000-8000-000000000002";
+/** The colleague who owns the card in the claim control case (decision B of #3216). */
+const COLLEAGUE = "aaaaaaaa-3333-4000-8000-000000000004";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function linhaDe(linhas: Linha[], id: string): Linha {
-  const achada = linhas.find((l) => l.id === id);
-  if (!achada) throw new Error(`dublê sem a linha ${id}`);
-  return achada;
+function findRow(rows: Row[], id: string): Row {
+  const found = rows.find((l) => l.id === id);
+  if (!found) throw new Error(`dublê sem a linha ${id}`);
+  return found;
 }
 
 
-interface Estado {
-  leads: Linha[];
-  rpcs: Array<{ nome: string; params: Linha }>;
-  escritasDeLead: Linha[];
-  /** Tabelas tocadas pelo cliente de SESSÃO. */
+interface State {
+  leads: Row[];
+  rpcs: Array<{ nome: string; params: Row }>;
+  escritasDeLead: Row[];
+  /** Tables accessed by the SESSION client. */
   tabelasDaSessao: string[];
-  /** O UPDATE do lead volta com o 42501 do WITH CHECK (a forma da recusa da RLS). */
+  /** The lead UPDATE returns 42501 from WITH CHECK, how RLS rejects it. */
   rlsRecusa: boolean;
 }
 
-function lead(id: string, status: string, owner: string | null): Linha {
+function lead(id: string, status: string, owner: string | null): Row {
   return {
     id,
     organization_id: ORG_A,
-    contact_id: CONTATO_A,
+    contact_id: CONTACT_A,
     status,
     owner_user_id: owner,
     owner_agent_id: null,
@@ -51,31 +51,31 @@ function lead(id: string, status: string, owner: string | null): Linha {
   };
 }
 
-function clienteFalso(estado: Estado) {
-  function builder(tabela: string) {
-    estado.tabelasDaSessao.push(tabela);
-    const filtros: Array<[string, unknown]> = [];
-    let patch: Linha | null = null;
-    const linhas = () => (tabela === "crm_leads" ? estado.leads : []);
-    const casa = (l: Linha) => filtros.every(([c, v]) => l[c] === v);
+function fakeClient(state: State) {
+  function builder(table: string) {
+    state.tabelasDaSessao.push(table);
+    const filters: Array<[string, unknown]> = [];
+    let patch: Row | null = null;
+    const rows = () => (table === "crm_leads" ? state.leads : []);
+    const matches = (l: Row) => filters.every(([c, v]) => l[c] === v);
     const q = {
       select: () => q,
-      update: (v: Linha) => {
+      update: (v: Row) => {
         patch = v;
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       is: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       limit: () => q,
       maybeSingle: async () => {
         if (patch) {
-          if (tabela === "crm_leads" && estado.rlsRecusa) {
+          if (table === "crm_leads" && state.rlsRecusa) {
             return {
               data: null,
               error: {
@@ -84,30 +84,30 @@ function clienteFalso(estado: Estado) {
               },
             };
           }
-          const alvos = linhas().filter(casa);
-          if (alvos.length > 0) estado.escritasDeLead.push({ ...patch });
-          for (const l of alvos) Object.assign(l, patch);
+          const targets = rows().filter(matches);
+          if (targets.length > 0) state.escritasDeLead.push({ ...patch });
+          for (const l of targets) Object.assign(l, patch);
           patch = null;
-          return { data: alvos[0] ?? null, error: null };
+          return { data: targets[0] ?? null, error: null };
         }
-        return { data: linhas().find(casa) ?? null, error: null };
+        return { data: rows().find(matches) ?? null, error: null };
       },
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) =>
-        Promise.resolve({ data: linhas().filter(casa), error: null }).then(comOk, comErro),
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows().filter(matches), error: null }).then(onSuccess, onError),
     };
     return q;
   }
   return {
     from: builder,
-    rpc: async (nome: string, params: Linha) => {
-      estado.rpcs.push({ nome, params });
-      if (nome === "fn_conversation_assign") {
+    rpc: async (name: string, params: Row) => {
+      state.rpcs.push({ nome: name, params });
+      if (name === "fn_conversation_assign") {
         return {
           data: [
             {
               id: CONV_A,
               organization_id: ORG_A,
-              contact_id: CONTATO_A,
+              contact_id: CONTACT_A,
               status: "open",
               assigned_to_user_id: params.p_to_user_id,
             },
@@ -134,18 +134,18 @@ vi.mock("@/lib/inbox/atividade-de-comando", () => ({
   registrarTrocaDeComando: vi.fn(async () => {}),
 }));
 
-let estado: Estado;
+let state: State;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado = {
-    leads: [lead(LEAD_ABERTO, "open", null)],
+  state = {
+    leads: [lead(OPEN_LEAD, "open", null)],
     rpcs: [],
     escritasDeLead: [],
     tabelasDaSessao: [],
     rlsRecusa: false,
   };
-  vi.mocked(createClient).mockResolvedValue(clienteFalso(estado) as unknown as SupabaseClient);
+  vi.mocked(createClient).mockResolvedValue(fakeClient(state) as unknown as SupabaseClient);
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
@@ -161,40 +161,40 @@ function req(): NextRequest {
 
 const params = { params: Promise.resolve({ id: CONV_A }) };
 
-describe("POST /api/v1/conversations/[id]/claim — o negócio aberto é do banco (#4019)", () => {
-  it("assumir pede o claim de sempre e a rota não toca no funil", async () => {
-    // Um card de colega no funil: se a rota ainda sincronizasse, ele seria lido.
-    estado.leads = [lead(LEAD_ABERTO, "open", COLEGA), lead(LEAD_PERDIDO, "lost", null)];
+describe("POST /api/v1/conversations/[id]/claim — the database handles the open deal (#4019)", () => {
+  it("requests the usual claim without touching the pipeline", async () => {
+    // A colleague's card is in the pipeline; the route would read it if it still synced.
+    state.leads = [lead(OPEN_LEAD, "open", COLLEAGUE), lead(LOST_LEAD, "lost", null)];
 
     const res = await POST(req(), params);
 
     expect(res.status).toBe(200);
-    expect(estado.rpcs.find((r) => r.nome === "fn_conversation_assign")?.params).toMatchObject({
+    expect(state.rpcs.find((r) => r.nome === "fn_conversation_assign")?.params).toMatchObject({
       p_organization_id: ORG_A,
       p_conversation_id: CONV_A,
       p_to_user_id: USER,
       p_reason: "claim",
       p_enforce_expected: true,
     });
-    // O 8º argumento não vai: no `claim` o banco já só preenche card sem dono.
-    expect(estado.rpcs.find((r) => r.nome === "fn_conversation_assign")?.params).not.toHaveProperty(
+    // Omit the 8th argument: for `claim`, the database already fills only unowned cards.
+    expect(state.rpcs.find((r) => r.nome === "fn_conversation_assign")?.params).not.toHaveProperty(
       "p_negocio_so_sem_dono",
     );
-    expect(estado.tabelasDaSessao).not.toContain("crm_leads");
-    expect(estado.escritasDeLead).toHaveLength(0);
-    expect(linhaDe(estado.leads, LEAD_ABERTO).owner_user_id).toBe(COLEGA);
+    expect(state.tabelasDaSessao).not.toContain("crm_leads");
+    expect(state.escritasDeLead).toHaveLength(0);
+    expect(findRow(state.leads, OPEN_LEAD).owner_user_id).toBe(COLLEAGUE);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "conversation.claimed" }));
     expect(vi.mocked(audit).mock.calls[0]?.[0].metadata ?? {}).not.toHaveProperty("negocio_aberto");
   });
 
-  it("a rota de assumir não inventa evento de automação novo", async () => {
+  it("does not create a new automation event", async () => {
     await POST(req(), params);
 
-    const eventos = estado.rpcs
+    const events = state.rpcs
       .filter((r) => r.nome === "emit_event")
       .map((r) => r.params.p_event_type);
-    expect(eventos).toEqual(["conversation.claimed"]);
-    expect(eventos).not.toContain("conversation.assigned");
+    expect(events).toEqual(["conversation.claimed"]);
+    expect(events).not.toContain("conversation.assigned");
     expect(registrarTrocaDeComando).toHaveBeenCalledTimes(1);
   });
 });

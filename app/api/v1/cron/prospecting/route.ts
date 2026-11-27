@@ -11,7 +11,7 @@ import { logger } from "@/lib/logger";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = ["try"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
@@ -19,18 +19,18 @@ async function handle(req: NextRequest) {
   const requestId = randomUUID();
   if (!autorizaCron(req))
     return fail("forbidden", "Invalid execution credential.", 403, { requestId });
-  // O PISO OCIOSO (#3731). Sem campanha de prospecção na instalação — o caso
-  // comum de quem nunca ligou o recurso —, a rodada saía do banco com a mesma …
+  // THE IDLE FLOOR (#3731). With no prospecting campaign in the installation — the
+  // usual case of whoever never turned the feature on —, the run left the database with the same …
   if (await recursoOcioso("prospeccao")) return ok({ pulado: "recurso_ocioso" }, { requestId });
   try {
     return ok(await tickProspecting(getRequestPool(), createAdminClient()), { requestId });
   } catch (err) {
-    // O `catch` era SEM PARÂMETRO: o objeto do erro não ficava de fora do log,
-    // ele era DESCARTADO — não existia em variável nenhuma.
+    // The `catch` had NO PARAMETER: the error object wasn't left out of the log,
+    // it was DISCARDED — it didn't exist in any variable.
     const detalhe = err instanceof Error ? err.message : String(err);
     logger.error("[prospecting.cron] tickProspecting lançou", { error: detalhe, requestId });
-    // O detalhe vai na resposta, como o routing-worker faz: quem chama o cron à
-    // mão para investigar merece ler a causa, não uma frase genérica.
+    // The detail goes in the response, the way routing-worker does it: whoever calls the cron
+    // by hand to investigate deserves to read the cause, not a generic phrase.
     return fail("internal_error", detalhe, 500, { requestId });
   }
 }

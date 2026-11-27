@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/message-templates/:id/midias/:indice — devolve OS BYTES de uma
- * imagem do template (#2526).
+ * GET /api/v1/message-templates/:id/midias/:indice — returns THE BYTES of a
+ * template image (#2526).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -27,48 +27,48 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
-  const { id, indice } = await params;
+  const { id, indice: index } = await params;
 
-  const posicao = Number(indice);
-  if (!Number.isInteger(posicao) || posicao < 0) {
+  const position = Number(index);
+  if (!Number.isInteger(position) || position < 0) {
     return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
-  const { data: linha, error: erroLeitura } = await supabase
+  const { data: row, error: readError } = await supabase
     .from("message_templates")
     .select("midias")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) {
+  if (readError) {
     return fail("internal_error", "Error reading the image.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Image not found."), 404, { requestId });
+  if (!row) return fail("not_found", t("Image not found."), 404, { requestId });
 
-  const midias = ((linha as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[];
-  const midia = midias[posicao] as MidiaDeTemplate | undefined;
-  if (!midia || !midiaPertenceAoTemplate(midia.storage_path, org.orgId, id)) {
+  const mediaList = ((row as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[];
+  const media = mediaList[position] as MidiaDeTemplate | undefined;
+  if (!media || !midiaPertenceAoTemplate(media.storage_path, org.orgId, id)) {
     return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
-  const { data: objeto, error: erroBaixa } = await createAdminClient()
+  const { data: object, error: downloadError } = await createAdminClient()
     .storage.from(BUCKET_DAS_MIDIAS)
-    .download(midia.storage_path);
-  if (erroBaixa || !objeto) {
+    .download(media.storage_path);
+  if (downloadError || !object) {
     return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
-  const corpo = await objeto.arrayBuffer();
-  return comIdDaRequisicao(new Response(corpo, {
+  const body = await object.arrayBuffer();
+  return comIdDaRequisicao(new Response(body, {
     status: 200,
     headers: {
-      "Content-Type": mimeDaMidia(midia.storage_path),
-      "Content-Length": String(corpo.byteLength),
-      // `no-store`: a URL é a POSIÇÃO na lista, e a posição muda de imagem
-      // quando o operador troca ou remove uma.
+      "Content-Type": mimeDaMidia(media.storage_path),
+      "Content-Length": String(body.byteLength),
+      // `no-store`: the URL is the POSITION in the list, and the position changes from image
+      // to image when the operator swaps or removes one.
       "Cache-Control": "private, no-store",
     },
   }), requestId);

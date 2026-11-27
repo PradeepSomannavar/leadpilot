@@ -1,4 +1,4 @@
-/** GET /api/v1/conversations/counts — contagens por visão do inbox (G4-02). */
+/** GET /api/v1/conversations/counts — counts per inbox view (G4-02). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -17,31 +17,31 @@ import { idsDeContatosPessoais } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
-/** Um par pronto para virar predicado: coluna e valor. */
-export type FiltroDeContagem = readonly [coluna: string, valor: string | boolean];
+/** A pair ready to become a predicate: column and value. */
+export type FiltroDeContagem = readonly [column: string, value: string | boolean];
 
-/** Os filtros AUXILIARES que a lista aplicou e que a contagem tem de aplicar junto. */
+/** The AUXILIARY filters the list applied and that the count must apply too. */
 export function filtrosAuxiliaresDaContagem(
   sp: URLSearchParams,
 ): FiltroDeContagem[] {
-  const filtros: FiltroDeContagem[] = [];
-  const canal = sp.get("channel_session_id");
-  if (canal) filtros.push(["channel_session_id", canal]);
-  // O atendente escolhido pelo gerente. Só id de usuário (uuid) entra:
-  const fila = sp.get("sector_id");
-  if (fila && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fila)) {
-    filtros.push(["sector_id", fila]);
+  const filters: FiltroDeContagem[] = [];
+  const channel = sp.get("channel_session_id");
+  if (channel) filters.push(["channel_session_id", channel]);
+  // The assignee chosen by the manager. Only a user id (uuid) is accepted:
+  const sector = sp.get("sector_id");
+  if (sector && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sector)) {
+    filters.push(["sector_id", sector]);
   }
-  const atendente = sp.get("assigned_to");
-  if (atendente && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(atendente)) {
-    filtros.push(["assigned_to_user_id", atendente]);
+  const assignee = sp.get("assigned_to");
+  if (assignee && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assignee)) {
+    filters.push(["assigned_to_user_id", assignee]);
   }
-  // O MARCADOR não entra nesta lista, e não é esquecimento: ele não é
-  // IGUALDADE numa coluna, é um `or=` sobre DUAS caixas — `conversations.tags` …
-  return filtros;
+  // The MARKER does not belong in this list, and not by oversight: it is not
+  // EQUALITY on a column, it is an `or=` over TWO boxes — `conversations.tags` …
+  return filters;
 }
 
-/** Verdadeiro quando a contagem deve pedir só as não lidas. */
+/** True when the count should request only unread conversations. */
 export function contagemSoNaoLidas(sp: URLSearchParams): boolean {
   return sp.get("unread") === "true";
 }
@@ -59,9 +59,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const authUser = await loadAuthUser();
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const activeOrganization = await orgAtivaDaApi(authUser, requestId);
+  if (!activeOrganization.ok) return activeOrganization.response;
+  const activeOrg = activeOrganization.org;
   if (!activeOrg) {
     return fail(
       "no_active_org",
@@ -75,66 +75,66 @@ export async function GET(req: NextRequest): Promise<Response> {
   const sp = req.nextUrl.searchParams;
   const auxiliares = filtrosAuxiliaresDaContagem(sp);
   const soNaoLidas = contagemSoNaoLidas(sp);
-  // ⚠️ O badge conta o MESMO que a lista mostra, então o marcador é lido com
-  // `getAll` e o `modo` viaja junto (#1274).
-  const marcadores = sp.getAll("tag");
-  const modo = modoDeEtiqueta(sp.get("modo")) ?? "e";
+  // ⚠️ The badge counts the SAME thing the list shows, so the marker is read
+  // with `getAll` and `modo` travels along (#1274).
+  const markers = sp.getAll("tag");
+  const mode = modoDeEtiqueta(sp.get("modo")) ?? "e";
 
-  // ⚠️ TODA contagem nasce daqui, e daqui já sai com `organization_id` E com os
-  // filtros auxiliares. Herdar tira a opção de esquecer:
-  const pessoais = await idsDeContatosPessoais(supabase, org);
-  // Canal desativado nunca entra na inbox: o mesmo corte da lista, para badge
-  // e aba nunca divergirem.
-  const idsDesativados = await idsDosCanaisDesativados(supabase, org);
-  const countExact = (filtrosDaAba: readonly FiltroDeContagem[] = auxiliares) => {
+  // ⚠️ EVERY count is born here, and leaves here already with `organization_id`
+  // AND the auxiliary filters. Inheriting removes the option to forget:
+  const personalIds = await idsDeContatosPessoais(supabase, org);
+  // A disabled channel never enters the inbox: the same cut as the list, so badge
+  // and tab never diverge.
+  const disabledIds = await idsDosCanaisDesativados(supabase, org);
+  const countExact = (tabFilters: readonly FiltroDeContagem[] = auxiliares) => {
     let q = supabase
       .from("conversations")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", org);
-    if (idsDesativados.length > 0) q = q.not("channel_session_id", "in", `(${idsDesativados.join(",")})`);
-    for (const [coluna, valor] of filtrosDaAba) q = q.eq(coluna, valor);
-    // O marcador entra pela régua da LISTA — a mesma função, não uma segunda.
-    q = aplicarMarcadores(q, marcadores, modo);
-    if (pessoais.length > 0) q = q.not("contact_id", "in", `(${pessoais.join(",")})`);
+    if (disabledIds.length > 0) q = q.not("channel_session_id", "in", `(${disabledIds.join(",")})`);
+    for (const [coluna, value] of tabFilters) q = q.eq(coluna, value);
+    // The marker enters through the LIST rule — the same function, not a second one.
+    q = aplicarMarcadores(q, markers, mode);
+    if (personalIds.length > 0) q = q.not("contact_id", "in", `(${personalIds.join(",")})`);
     if (soNaoLidas) q = q.gt("unread_count_for_assignee", 0);
     return q;
   };
 
-  // Espelha tabToFilter (InboxLayout): unassigned = fila aberta sem dono;
-  // mine = atribuídas a mim e ainda ABERTAS; all = tudo que o usuário VÊ.
+  // Mirrors tabToFilter (InboxLayout): unassigned = open queue with no owner;
+  // mine = assigned to me and still OPEN; all = everything the user SEES.
   const automaticoDaOrg = await orgTemAutomatico(supabase, org);
-  // O conjunto de comandos que a aba Fila pede sai daqui UMA vez e serve às duas
-  // pontas:
-  const comandosFila = comandosDaFila(automaticoDaOrg);
+  // The set of commands the Queue tab requests leaves here ONCE and serves both
+  // ends:
+  const queueCommands = comandosDaFila(automaticoDaOrg);
 
-  // O badge de "Minhas" precisa contar o MESMO que a aba lista (#2848):
-  let idsParticipadas: string[] = [];
+  // The "Mine" badge must count the SAME thing the tab lists (#2848):
+  let participatedIds: string[] = [];
   try {
-    const participadasDoUsuario = await supabase
+    const userParticipations = await supabase
       .from("conversation_participants")
       .select("conversation_id")
       .eq("organization_id", org)
       .eq("user_id", user.id)
       .is("left_at", null);
-    idsParticipadas = (participadasDoUsuario.data ?? []).map((r) => r.conversation_id);
+    participatedIds = (userParticipations.data ?? []).map((r) => r.conversation_id);
   } catch {
-    idsParticipadas = [];
+    participatedIds = [];
   }
 
-  const [fila, automatico, mine, all, closed, archived] = await Promise.all([
-    // A FILA DEIXOU DE SER "sem dono + status de espera".
+  const [queue, autoTab, mine, all, closed, archived] = await Promise.all([
+    // THE QUEUE IS NO LONGER "no owner + waiting status".
     comPreFiltroDoComando(
-      countExact().in("comando_da_conversa", comandosFila),
-      comandosFila,
+      countExact().in("comando_da_conversa", queueCommands),
+      queueCommands,
     ),
-    // A aba "Automático". Antes ela pedia `status='ai_handling'`, escrito por UM
-    // caminho só em produção — por isso vivia quase vazia.
+    // The "Automatic" tab. It used to request `status='ai_handling'`, written by ONE
+    // path only in production — which is why it stayed nearly empty.
     comPreFiltroDoComando(countExact().eq("comando_da_conversa", "automatico"), "automatico"),
-    // Minhas IGNORA o atendente escolhido pelo gerente: a lista da aba pede
-    // `assigned_to=me`, que vence a escolha.
-    (idsParticipadas.length > 0
+    // Mine IGNORES the assignee chosen by the manager: the tab list requests
+    // `assigned_to=me`, which wins over the choice.
+    (participatedIds.length > 0
       ? countExact(auxiliares.filter(([coluna]) => coluna !== "assigned_to_user_id")).or(
-          `assigned_to_user_id.eq.${user.id},id.in.(${idsParticipadas.join(",")})`,
+          `assigned_to_user_id.eq.${user.id},id.in.(${participatedIds.join(",")})`,
         )
       : countExact(auxiliares.filter(([coluna]) => coluna !== "assigned_to_user_id")).eq(
           "assigned_to_user_id",
@@ -142,52 +142,52 @@ export async function GET(req: NextRequest): Promise<Response> {
         ))
       .not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`),
     countExact(),
-    // A aba "Fechadas" existia SEM número nenhum. Num inbox antigo, é o número
-    // que diz o tamanho do arquivo — e a sua ausência fazia a aba parecer um …
+    // The "Closed" tab existed with NO number at all. In an old inbox, the number
+    // is what tells the archive size — and its absence made the tab look like a …
     countExact().eq("status", "closed"),
-    // A aba "Arquivadas" (#923): a pasta do histórico, separada de "Fechadas"
-    // para que arquivar seja reversível e auditável sem se confundir com o …
+    // The "Archived" tab (#923): the history folder, kept apart from "Closed" so
+    // that archiving stays reversible and auditable without being confused with …
     countExact().eq("status", "archived"),
   ]);
 
-  // O seletor do Inbox mostra cada fila com quantas conversas ela ESPERA — o
-  // mesmo predicado da aba Fila (quem espera gente), recortado por setor.
+  // The Inbox selector shows each queue with how many conversations it WAITS for —
+  // the same predicate as the Queue tab (those waiting for a person), cut by sector.
   const semOFiltroDaTela = auxiliares.filter(([coluna]) => coluna !== "sector_id");
-  const { data: filasDaOrg } = await supabase
+  const { data: orgQueues } = await supabase
     .from("attendant_sectors")
     .select("id")
     .eq("organization_id", org);
-  const idsDasFilas = ((filasDaOrg ?? []) as Array<{ id: string }>).map((f) => f.id);
+  const queueIds = ((orgQueues ?? []) as Array<{ id: string }>).map((f) => f.id);
   const contagensPorFila = await Promise.all(
-    idsDasFilas.map(async (idDaFila) => {
+    queueIds.map(async (idDaFila) => {
       const r = await countExact([...semOFiltroDaTela, ["sector_id", idDaFila] as const]).in(
         "comando_da_conversa",
         comandosDaFila(automaticoDaOrg),
       );
-      // Falha de UMA fila não derruba a tela: a contagem dela sai zero, que é
-      // menos ruim que o inbox inteiro sem número.
+      // ONE queue failing does not take the screen down: its count comes out zero,
+      // which is less bad than the whole inbox without numbers.
       return [idDaFila, r.count ?? 0] as const;
     }),
   );
 
-  const firstErr =
-    fila.error ?? automatico.error ?? mine.error ?? all.error ?? closed.error ?? archived.error;
-  if (firstErr) {
-    return fail("internal_error", firstErr.message, 500, { requestId });
+  const firstError =
+    queue.error ?? autoTab.error ?? mine.error ?? all.error ?? closed.error ?? archived.error;
+  if (firstError) {
+    return fail("internal_error", firstError.message, 500, { requestId });
   }
 
   return ok(
     {
-      fila: fila.count ?? 0,
-      automatico: automatico.count ?? 0,
-      // `unassigned` continua respondendo, com o MESMO valor de `fila`. É rota
-      // `/api/v1/` versionada:
-      unassigned: fila.count ?? 0,
+      fila: queue.count ?? 0,
+      automatico: autoTab.count ?? 0,
+      // `unassigned` keeps answering, with the SAME value as `fila`. It is a
+      // versioned `/api/v1/` route:
+      unassigned: queue.count ?? 0,
       mine: mine.count ?? 0,
       all: all.count ?? 0,
       closed: closed.count ?? 0,
       archived: archived.count ?? 0,
-      /** Quantas conversas ESPERAM gente em cada fila (#3876), por id de setor. */
+      /** How many conversations WAIT for a person in each queue (#3876), per sector id. */
       por_fila: Object.fromEntries(contagensPorFila) as Record<string, number>,
     },
     { requestId },

@@ -15,10 +15,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const OWNER = "33333333-3333-4333-8333-333333333333";
-const JANELA = "?from=2026-09-01T00:00:00.000Z&to=2026-10-01T00:00:00.000Z";
-const URL = `http://localhost/api/v1/metrics/channels${JANELA}`;
+const WINDOW = "?from=2026-09-01T00:00:00.000Z&to=2026-10-01T00:00:00.000Z";
+const URL = `http://localhost/api/v1/metrics/channels${WINDOW}`;
 
-function usuario(): AuthUser {
+function user(): AuthUser {
   return {
     id: USER_ID,
     email: "a@example.com",
@@ -30,20 +30,20 @@ function usuario(): AuthUser {
   } as AuthUser;
 }
 
-type Resposta = { data: unknown; error: { message: string } | null };
+type RpcResult = { data: unknown; error: { message: string } | null };
 
-function fakeSupabase(rpc: Resposta) {
-  const chamadas: Array<{ nome: string; args: Record<string, unknown> }> = [];
+function fakeSupabase(rpc: RpcResult) {
+  const calls: Array<{ nome: string; args: Record<string, unknown> }> = [];
   const client = {
-    rpc(nome: string, args: Record<string, unknown>) {
-      chamadas.push({ nome, args });
+    rpc(name: string, args: Record<string, unknown>) {
+      calls.push({ nome: name, args });
       return Promise.resolve(rpc);
     },
   };
-  return { chamadas, client };
+  return { chamadas: calls, client };
 }
 
-function canal(parcial: Record<string, unknown>): Record<string, unknown> {
+function channel(parcial: Record<string, unknown>): Record<string, unknown> {
   return {
     channel_session_id: "aaaaaaaa-0000-4000-8000-000000000001",
     channel_name: "11 99999-0001",
@@ -56,15 +56,15 @@ function canal(parcial: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-async function chamar(url = URL): Promise<Response> {
+async function call(url = URL): Promise<Response> {
   const { GET } = await import("./route");
   return GET(new NextRequest(url));
 }
 
-function permitido(): void {
+function allowed(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: usuario(),
+    user: user(),
     org: { orgId: ORG_ID, name: "Org", role: "manager" },
   } as never);
 }
@@ -74,13 +74,13 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/metrics/channels", () => {
-  it("devolve uma linha por canal, com a janela e o recorte da própria RLS", async () => {
-    permitido();
-    const { chamadas, client } = fakeSupabase({
+  it("returns one row per channel, with the window and the split from RLS itself", async () => {
+    allowed();
+    const { chamadas: calls, client } = fakeSupabase({
       data: {
         channels: [
-          canal({ channel_session_id: "aaaa", conversations_handled: 2, sem_resposta: 1 }),
-          canal({
+          channel({ channel_session_id: "aaaa", conversations_handled: 2, sem_resposta: 1 }),
+          channel({
             channel_session_id: "bbbb",
             channel_name: "22 99999-0002",
             conversations_handled: 1,
@@ -91,21 +91,21 @@ describe("GET /api/v1/metrics/channels", () => {
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(`${URL}&owner_user_id=${OWNER}`);
+    const res = await call(`${URL}&owner_user_id=${OWNER}`);
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
 
-    // Critério 1: as 3 conversas estão nas DUAS linhas — nada engolido.
-    const channels = corpo.channels as Array<{ conversations_handled: number }>;
+    // Criterion 1: the 3 conversations are in BOTH rows — nothing swallowed.
+    const channels = body.channels as Array<{ conversations_handled: number }>;
     expect(channels).toHaveLength(2);
     expect(channels.map((c) => c.conversations_handled)).toEqual([2, 1]);
-    expect((corpo.window as { from: string }).from).toBe("2026-09-01T00:00:00.000Z");
-    expect(corpo.owner_user_id).toBe(OWNER);
+    expect((body.window as { from: string }).from).toBe("2026-09-01T00:00:00.000Z");
+    expect(body.owner_user_id).toBe(OWNER);
 
-    // A org vem do COOKIE validado (requireRole), nunca da query.
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]?.nome).toBe("fn_channel_metrics");
-    expect(chamadas[0]?.args).toMatchObject({
+    // The org comes from the validated COOKIE (requireRole), never from the query.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.nome).toBe("fn_channel_metrics");
+    expect(calls[0]?.args).toMatchObject({
       p_org: ORG_ID,
       p_from: "2026-09-01T00:00:00.000Z",
       p_to: "2026-10-01T00:00:00.000Z",
@@ -113,51 +113,51 @@ describe("GET /api/v1/metrics/channels", () => {
     });
   });
 
-  it("sem `from`/`to` a janela é de 30 dias, semiaberta", async () => {
-    permitido();
-    const { chamadas, client } = fakeSupabase({ data: { channels: [] }, error: null });
+  it("without `from`/`to` the window is 30 days, half-open", async () => {
+    allowed();
+    const { chamadas: calls, client } = fakeSupabase({ data: { channels: [] }, error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar("http://localhost/api/v1/metrics/channels");
+    const res = await call("http://localhost/api/v1/metrics/channels");
     expect(res.status).toBe(200);
-    const args = chamadas[0]?.args as { p_from: string; p_to: string; p_owner: unknown };
-    const dias = (Date.parse(args.p_to) - Date.parse(args.p_from)) / 86_400_000;
-    expect(dias).toBe(30);
+    const args = calls[0]?.args as { p_from: string; p_to: string; p_owner: unknown };
+    const days = (Date.parse(args.p_to) - Date.parse(args.p_from)) / 86_400_000;
+    expect(days).toBe(30);
     expect(args.p_owner).toBeUndefined();
   });
 
-  it("janela acima do teto de 90 dias é recusada COM o motivo (critério 9)", async () => {
-    permitido();
+  it("a window above the 90-day ceiling is refused WITH the reason (criterion 9)", async () => {
+    allowed();
     const { client } = fakeSupabase({ data: { channels: [] }, error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(
+    const res = await call(
       "http://localhost/api/v1/metrics/channels?from=2026-01-01T00:00:00.000Z&to=2026-10-01T00:00:00.000Z",
     );
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("the channel report covers at most 90 days.");
-    // Recusou, não cortou: a RPC nem foi chamada.
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toContain("the channel report covers at most 90 days.");
+    // It refused, it didn't cut: the RPC wasn't even called.
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("`from` depois de `to` é 422, e a leitura não acontece", async () => {
-    permitido();
+  it("`from` after `to` is 422, and the read doesn't happen", async () => {
+    allowed();
     vi.mocked(createClient).mockResolvedValue({ rpc: vi.fn() } as never);
 
-    const res = await chamar(
+    const res = await call(
       "http://localhost/api/v1/metrics/channels?from=2026-10-01T00:00:00.000Z&to=2026-09-01T00:00:00.000Z",
     );
     expect(res.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("média não medida chega como null — null ≠ 0 (critério 5)", async () => {
-    permitido();
+  it("unmeasured average arrives as null — null ≠ 0 (criterion 5)", async () => {
+    allowed();
     const { client } = fakeSupabase({
       data: {
         channels: [
-          canal({
+          channel({
             channel_session_id: "vazando",
             conversations_handled: 3,
             sem_resposta: 3,
@@ -169,68 +169,68 @@ describe("GET /api/v1/metrics/channels", () => {
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const [linha] = ((await res.json()) as { data: { channels: Array<Record<string, unknown>> } })
+    const [row] = ((await res.json()) as { data: { channels: Array<Record<string, unknown>> } })
       .data.channels;
-    expect(linha?.avg_first_response_seconds).toBeNull();
-    expect(linha?.sem_resposta).toBe(3);
+    expect(row?.avg_first_response_seconds).toBeNull();
+    expect(row?.sem_resposta).toBe(3);
   });
 
-  it("canal arquivado chega marcado (a conversa existiu)", async () => {
-    permitido();
+  it("an archived channel arrives flagged (the conversation existed)", async () => {
+    allowed();
     const { client } = fakeSupabase({
-      data: { channels: [canal({ channel_session_id: "morto", is_archived: true })] },
+      data: { channels: [channel({ channel_session_id: "morto", is_archived: true })] },
       error: null,
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
-    const [linha] = ((await res.json()) as { data: { channels: Array<Record<string, unknown>> } })
+    const res = await call();
+    const [row] = ((await res.json()) as { data: { channels: Array<Record<string, unknown>> } })
       .data.channels;
-    expect(linha?.is_archived).toBe(true);
+    expect(row?.is_archived).toBe(true);
   });
 
-  it("sem dado nenhum devolve `[]`, não uma fila de zeros", async () => {
-    permitido();
+  it("no data at all returns `[]`, not a queue of zeros", async () => {
+    allowed();
     const { client } = fakeSupabase({ data: { channels: [] }, error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { channels: unknown[] } };
-    expect(corpo.data.channels).toEqual([]);
+    const body = (await res.json()) as { data: { channels: unknown[] } };
+    expect(body.data.channels).toEqual([]);
   });
 
-  it("falha na RPC vira 500 com a razão, nunca dado pela metade", async () => {
-    permitido();
+  it("an RPC failure becomes 500 with the reason, never half the data", async () => {
+    allowed();
     const { client } = fakeSupabase({ data: null, error: { message: "RPC indisponível" } });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(500);
   });
 
-  it("leitura recusada para quem não é agent (critério 7)", async () => {
+  it("read refused for a non-agent (criterion 7)", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Papel insuficiente.", 403, {}),
     } as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("read-only: o handler não emite NENHUM evento de audit (critério 8)", async () => {
-    const fonte = readFileSync(
+  it("read-only: the handler emits NO audit event (criterion 8)", async () => {
+    const source = readFileSync(
       join(process.cwd(), "app", "api", "v1", "metrics", "channels", "route.ts"),
       "utf8",
     );
-    // Sem `import ... lib/audit`, sem `audit(` e sem admin client: a doutrina
-    // cobre POST/PATCH/DELETE, e este caminho não escreve nada.
-    expect(fonte).not.toContain("@/lib/audit");
-    expect(fonte).not.toMatch(/\baudit\s*\(/);
-    expect(fonte).not.toContain("supabase/admin");
+    // No `import ... lib/audit`, no `audit(` and no admin client: the doctrine
+    // covers POST/PATCH/DELETE, and this path writes nothing.
+    expect(source).not.toContain("@/lib/audit");
+    expect(source).not.toMatch(/\baudit\s*\(/);
+    expect(source).not.toContain("supabase/admin");
   });
 });

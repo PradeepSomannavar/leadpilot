@@ -1,4 +1,4 @@
-/** POST /api/v1/contacts/bulk — a camada de lote da tela de Contatos (#2484, fatia F3). */
+/** POST /api/v1/contacts/bulk — the bulk action layer for the Contacts screen (#2484, slice F3). */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
@@ -11,124 +11,124 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { bulkContactActionSchema, validateRequest } from "@/lib/schemas";
 import type { BulkContactActionInput } from "@/lib/schemas";
 
-import { GET as lerUmContato, PATCH as atualizarUmContato } from "../[id]/route";
-import { PATCH as definirCarteira } from "../[id]/carteira/route";
+import { GET as getContact, PATCH as patchContact } from "../[id]/route";
+import { PATCH as setPortfolio } from "../[id]/carteira/route";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Quantos contatos uma chamada aceita. A issue #2484 pede "teto por chamada
- * (ex.: 100)"; 100 é o tamanho máximo de página da lista de contatos.
+ * How many contacts one call accepts. Issue #2484 asks for a "per-call cap
+ * (e.g. 100)"; 100 is the maximum contact list page size.
  */
 export const TETO_DO_LOTE = 100;
 
-/** Uma linha do relatório: o que aconteceu com UM contato. */
-interface ResultadoDoItem {
+/** One report row: what happened to ONE contact. */
+interface ItemResult {
   id: string;
   feito: boolean;
-  /** Código da recusa (`not_found`, `contact_not_found`, …) — só quando recusado. */
+  /** Rejection code (`not_found`, `contact_not_found`, …) — only on rejection. */
   codigo?: string;
-  /** O porquê, na língua de quem chamou. */
+  /** The reason, in the caller's language. */
   motivo?: string;
-  /** `X-Request-Id` da subchamada: correlação com a auditoria do item. */
+  /** The subrequest's `X-Request-Id`, for correlation with the item's audit entry. */
   request_id?: string;
 }
 
-/** Traduz a resposta do handler por item em uma linha do relatório. */
-async function classificar(res: Response, id: string): Promise<ResultadoDoItem> {
+/** Converts an item handler response into a report row. */
+async function classifyResponse(res: Response, id: string): Promise<ItemResult> {
   const requestId = res.headers.get("X-Request-Id") ?? undefined;
   if (res.ok) return { id, feito: true, request_id: requestId };
-  let codigo = "internal_error";
-  let motivo = "Couldn't complete the action on this contact.";
+  let code = "internal_error";
+  let reason = "Couldn't complete the action on this contact.";
   try {
-    const corpo = (await res.json()) as { error?: { code?: string; message?: string } };
-    if (corpo.error?.code) codigo = corpo.error.code;
-    if (corpo.error?.message) motivo = corpo.error.message;
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    if (body.error?.code) code = body.error.code;
+    if (body.error?.message) reason = body.error.message;
   } catch {
-    // Resposta sem corpo JSON: o código e a mensagem padrão já bastam.
+    // A response without a JSON body can use the default code and message.
   }
-  return { id, feito: false, codigo, motivo, request_id: requestId };
+  return { id, feito: false, codigo: code, motivo: reason, request_id: requestId };
 }
 
-/** Monta o request sintético para a subchamada. */
-function requestDoItem(
+/** Builds the synthetic request for the subcall. */
+function itemRequest(
   id: string,
-  metodo: "GET" | "POST" | "PATCH",
-  caminho: string,
-  corpo?: Record<string, unknown>,
+  method: "GET" | "POST" | "PATCH",
+  path: string,
+  body?: Record<string, unknown>,
 ): NextRequest {
-  return new NextRequest(`http://localhost/api/v1/contacts/${id}${caminho}`, {
-    method: metodo,
-    ...(corpo !== undefined
-      ? { headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) }
+  return new NextRequest(`http://localhost/api/v1/contacts/${id}${path}`, {
+    method,
+    ...(body !== undefined
+      ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
       : {}),
   });
 }
 
-const ctxDoItem = (id: string) => ({ params: Promise.resolve({ id }) });
+const itemContext = (id: string) => ({ params: Promise.resolve({ id }) });
 
 /**
- * Lê o contato pelo MESMO GET da rota individual, para o merge de `tags` e de
- * `custom_fields` que as duas ações de escrita exigem.
+ * Reads the contact through the SAME individual GET route, to merge `tags` and
+ * `custom_fields` as required by the two write actions.
  */
-async function lerContatoDoItem(
+async function readItemContact(
   id: string,
 ): Promise<{ ok: true; tags: string[]; custom_fields: Record<string, unknown> } | { ok: false; res: Response }> {
-  const res = await lerUmContato(requestDoItem(id, "GET", ""), ctxDoItem(id));
+  const res = await getContact(itemRequest(id, "GET", ""), itemContext(id));
   if (!res.ok) return { ok: false, res };
-  const corpo = (await res.json().catch(() => ({}))) as {
+  const body = (await res.json().catch(() => ({}))) as {
     data?: { tags?: string[] | null; custom_fields?: Record<string, unknown> | null };
   };
   return {
     ok: true,
-    tags: corpo.data?.tags ?? [],
-    custom_fields: corpo.data?.custom_fields ?? {},
+    tags: body.data?.tags ?? [],
+    custom_fields: body.data?.custom_fields ?? {},
   };
 }
 
-/** Roda a ação escolhida no handler do CONTATO individual. */
-async function executarNoItem(
+/** Runs the chosen action through the individual CONTACT handler. */
+async function runItemAction(
   input: BulkContactActionInput,
   id: string,
 ): Promise<Response> {
   switch (input.action) {
     case "tag": {
-      const lido = await lerContatoDoItem(id);
-      if (!lido.ok) return lido.res;
-      const marcador = normalizarTag(input.tag);
-      const novos =
+      const existing = await readItemContact(id);
+      if (!existing.ok) return existing.res;
+      const tag = normalizarTag(input.tag);
+      const updated =
         input.op === "add"
-          ? normalizarTags([...lido.tags, marcador])
-          : normalizarTags(lido.tags.filter((t) => t !== marcador));
-      // O MESMO PATCH da edição da ficha: ele audita `contact.updated` por
-      // contato, emite `contact.tag_added` quando a etiqueta é nova, e a …
-      return atualizarUmContato(requestDoItem(id, "PATCH", "", { tags: novos }), ctxDoItem(id));
+          ? normalizarTags([...existing.tags, tag])
+          : normalizarTags(existing.tags.filter((t) => t !== tag));
+      // The SAME PATCH used to edit the record: it audits `contact.updated` per
+      // contact, emits `contact.tag_added` for new tags, and …
+      return patchContact(itemRequest(id, "PATCH", "", { tags: updated }), itemContext(id));
     }
     case "custom-field": {
-      const lido = await lerContatoDoItem(id);
-      if (!lido.ok) return lido.res;
-      // MERGE da UMA chave pedida. O PATCH substitui `custom_fields` por
-      // inteiro (é assim que a tela apaga campo), então mandar só a chave nova …
-      const novos =
+      const existing = await readItemContact(id);
+      if (!existing.ok) return existing.res;
+      // MERGE the ONE requested key. PATCH replaces all of `custom_fields`
+      // (this is how the UI deletes fields), so sending only the new key …
+      const updated =
         input.valor === null
           ? Object.fromEntries(
-              Object.entries(lido.custom_fields).filter(([chave]) => chave !== input.chave),
+              Object.entries(existing.custom_fields).filter(([key]) => key !== input.chave),
             )
-          : { ...lido.custom_fields, [input.chave]: input.valor };
-      return atualizarUmContato(
-        requestDoItem(id, "PATCH", "", { custom_fields: novos }),
-        ctxDoItem(id),
+          : { ...existing.custom_fields, [input.chave]: input.valor };
+      return patchContact(
+        itemRequest(id, "PATCH", "", { custom_fields: updated }),
+        itemContext(id),
       );
     }
     case "carteira":
-      // A porta única de `contacts.carteira_user_id`: ela revalida o ator e a
-      // função `fn_definir_carteira_do_cliente` valida o dono DEPOIS — gravar a …
-      return definirCarteira(
-        requestDoItem(id, "PATCH", "/carteira", {
+      // The only entry point for `contacts.carteira_user_id`: it revalidates the
+      // actor, and `fn_definir_carteira_do_cliente` validates the owner AFTERWARD — writing the …
+      return setPortfolio(
+        itemRequest(id, "PATCH", "/carteira", {
           dono_user_id: input.dono_user_id,
           ...(input.origem ? { origem: input.origem } : {}),
         }),
-        ctxDoItem(id),
+        itemContext(id),
       );
   }
 }
@@ -139,11 +139,11 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // O portão da CHAMADA. Os handlers por item revalidam role e org — este
-  // cheque existe para o `viewer` não receber N itens recusados no lugar de um …
+  // The guard for the whole CALL. Item handlers recheck role and org; this
+  // check prevents a `viewer` from getting N item rejections instead of one …
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let input: BulkContactActionInput;
   try {
@@ -167,17 +167,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Um item por vez, na ordem pedida: a auditoria de cada contato carrega o
-  // request_id da própria subchamada, e a ordem do relatório é a ordem dos ids. …
-  const resultados: ResultadoDoItem[] = [];
+  // One item at a time, in the requested order: each contact's audit entry
+  // carries its subrequest's request_id, and report order matches ID order. …
+  const results: ItemResult[] = [];
   for (const id of input.ids) {
     try {
-      const res = await executarNoItem(input, id);
-      resultados.push(await classificar(res, id));
+      const res = await runItemAction(input, id);
+      results.push(await classifyResponse(res, id));
     } catch (err) {
-      // Defesa em último nível: um handler que ESTOURO em vez de responder
-      // recusa o item, nunca a chamada. O lote continua para os outros ids.
-      resultados.push({
+      // Last line of defense: a handler that THROWS instead of responding
+      // rejects the item, never the call. The batch continues with the other IDs.
+      results.push({
         id,
         feito: false,
         codigo: "internal_error",
@@ -186,16 +186,16 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
   }
 
-  const feitos = resultados.filter((r) => r.feito).length;
+  const completed = results.filter((r) => r.feito).length;
 
   return ok(
     {
       acao: input.action,
       teto: TETO_DO_LOTE,
-      total: resultados.length,
-      feitos,
-      recusados: resultados.length - feitos,
-      resultados,
+      total: results.length,
+      feitos: completed,
+      recusados: results.length - completed,
+      resultados: results,
     },
     { requestId },
   );

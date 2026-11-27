@@ -17,11 +17,11 @@ export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({ enabled: z.boolean() });
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -30,20 +30,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   let input;
   try {
     input = await validateRequest(bodySchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   const supabase = await createClient();
@@ -88,18 +88,18 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
 
-  // O org vem da sessão (requireRole), nunca do corpo; a função confere que a
-  // conversa é dele antes de apagar.
-  let trechosRemovidos: number | undefined;
+  // The org comes from the session (requireRole), never the body; the function
+  // checks the conversation belongs to it before deleting.
+  let removedCount: number | undefined;
   if (!input.enabled) {
-    const { data: removidos, error: trechosErro } = await createAdminClient().rpc(
+    const { data: removed, error: chunksError } = await createAdminClient().rpc(
       "fn_conversa_remove_trechos_do_rag",
       { p_org: activeOrg.orgId, p_conversation: id },
     );
-    if (trechosErro) {
-      return fail("internal_error", trechosErro.message, 500, { requestId });
+    if (chunksError) {
+      return fail("internal_error", chunksError.message, 500, { requestId });
     }
-    trechosRemovidos = (removidos as number | null) ?? 0;
+    removedCount = (removed as number | null) ?? 0;
   }
 
   await audit({
@@ -112,13 +112,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       conversation_id: id,
       enabled: input.enabled,
       prev,
-      ...(trechosRemovidos === undefined ? {} : { trechos_removidos: trechosRemovidos }),
+      ...(removedCount === undefined ? {} : { trechos_removidos: removedCount }),
     },
     requestId,
   });
 
   return ok(
-    trechosRemovidos === undefined ? data : { ...data, trechos_removidos: trechosRemovidos },
+    removedCount === undefined ? data : { ...data, trechos_removidos: removedCount },
     { requestId },
   );
 }

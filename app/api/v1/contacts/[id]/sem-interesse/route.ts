@@ -13,49 +13,49 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** "NÃO TEM INTERESSE" pela ficha do contato (decisão D3). */
+/** "NOT INTERESTED" from the contact record (decision D3). */
 export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
-  // A guarda de efeito fica DENTRO de cada handler: o gate `suporte-cobertura-de-efeitos`
-  // lê o corpo de POST/DELETE e não enxerga através de função compartilhada.
+  // The effect guard stays INSIDE each handler: the `suporte-cobertura-de-efeitos` gate
+  // reads the POST/DELETE body and cannot see through a shared function.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
-  const r = await registrarSemInteresse(createAdminClient(), {
-    // A organização vem da sessão, nunca do corpo (CLAUDE.md, anti-pattern 10).
+  const result = await registrarSemInteresse(createAdminClient(), {
+    // The organization comes from the session, never from the body (CLAUDE.md, anti-pattern 10).
     organizationId: authz.org.orgId,
     contactId: id,
     origem: "ficha",
     actor: { type: "user", id: authz.user.id },
     requestId,
   });
-  if (r.gravado) {
+  if (result.gravado) {
     return ok(
-      { gravado: true, negocios_fechados: r.negociosFechados, followups_encerrados: r.followupsEncerrados },
+      { gravado: true, negocios_fechados: result.negociosFechados, followups_encerrados: result.followupsEncerrados },
       { requestId },
     );
   }
-  if (r.motivo === "nao_encontrado") return fail("not_found", t("Contact not found."), 404, { requestId });
-  if (r.motivo === "anonimizado") {
-    // A mesma recusa do PATCH da ficha para contato anonimizado.
+  if (result.motivo === "nao_encontrado") return fail("not_found", t("Contact not found."), 404, { requestId });
+  if (result.motivo === "anonimizado") {
+    // The same refusal as the record's PATCH for an anonymized contact.
     return fail("lgpd_anonymization_irreversible", t("Anonymized contact — editing blocked (LGPD)."), 403, {
       requestId,
     });
   }
-  if (r.motivo === "ja_recusado") {
-    // Idempotente: a recusa já existe, e é ela que vale. O que ela alcança é encerrado
-    // de novo (o fechamento da primeira vez pode ter falhado).
+  if (result.motivo === "ja_recusado") {
+    // Idempotent: the refusal already exists, and it remains authoritative. Its downstream
+    // effects are closed again (the first closure may have failed).
     return ok(
-      { gravado: false, negocios_fechados: r.negociosFechados, followups_encerrados: r.followupsEncerrados },
+      { gravado: false, negocios_fechados: result.negociosFechados, followups_encerrados: result.followupsEncerrados },
       { requestId },
     );
   }
@@ -71,22 +71,22 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
-  const r = await desfazerSemInteresse(createAdminClient(), {
+  const result = await desfazerSemInteresse(createAdminClient(), {
     organizationId: authz.org.orgId,
     contactId: id,
     actor: { type: "user", id: authz.user.id },
     requestId,
   });
-  if (r.desfeito || r.motivo === "sem_recusa") {
-    return ok({ desfeito: r.desfeito }, { requestId });
+  if (result.desfeito || result.motivo === "sem_recusa") {
+    return ok({ desfeito: result.desfeito }, { requestId });
   }
-  if (r.motivo === "nao_encontrado") return fail("not_found", t("Contact not found."), 404, { requestId });
+  if (result.motivo === "nao_encontrado") return fail("not_found", t("Contact not found."), 404, { requestId });
   return fail("internal_error", t("Could not undo the refusal."), 500, { requestId });
 }

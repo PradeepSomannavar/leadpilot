@@ -23,11 +23,11 @@ vi.mock("@/lib/mcp/auth", async () => {
   return { ...actual, validateBearerToken: vi.fn() };
 });
 
-// Precisa vir DEPOIS do vi.mock acima — pega a versão mockada de validateBearerToken.
+// Must come AFTER the vi.mock above to pick up the mocked validateBearerToken.
 const { validateBearerToken } = await import("@/lib/mcp/auth");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
 const FAKE_SESSION_CLIENT = { session: true } as never;
@@ -37,7 +37,7 @@ function req(url = "http://localhost/api/v1/contacts", headers?: HeadersInit) {
   return new NextRequest(url, { headers });
 }
 
-function sessaoOk(): void {
+function mockValidSession(): void {
   const user: AuthUser = {
     id: USER_ID,
     email: "a@example.com",
@@ -60,9 +60,9 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue(FAKE_ADMIN_CLIENT);
 });
 
-describe("GET /api/v1/contacts — sessão de navegador", () => {
-  it("sessão válida → 200, lista contatos da org ativa (client de cookie)", async () => {
-    sessaoOk();
+describe("GET /api/v1/contacts — browser session", () => {
+  it("returns 200 and lists contacts from the active org for a valid session (cookie client)", async () => {
+    mockValidSession();
     const { GET } = await import("./route");
     const res = await GET(req());
 
@@ -74,7 +74,7 @@ describe("GET /api/v1/contacts — sessão de navegador", () => {
     });
   });
 
-  it("sem sessão e sem Bearer → 401, repassa a resposta de requireRole", async () => {
+  it("forwards the 401 from requireRole without a session or Bearer token", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -87,8 +87,8 @@ describe("GET /api/v1/contacts — sessão de navegador", () => {
   });
 });
 
-describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
-  function tokenOk(over: Partial<{ organizationId: string; scopes: string[]; role: string }> = {}) {
+describe("GET /api/v1/contacts — Bearer (external integrations)", () => {
+  function mockValidToken(over: Partial<{ organizationId: string; scopes: string[]; role: string }> = {}) {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: over.organizationId ?? ORG_ID,
       role: (over.role ?? "agent") as never,
@@ -98,8 +98,8 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
     });
   }
 
-  it("Bearer válido com scope mcp:read → 200, org resolvida do TOKEN (client admin)", async () => {
-    tokenOk({ organizationId: ORG_ID });
+  it("returns 200 for a valid Bearer with mcp:read and resolves the org from the TOKEN (admin client)", async () => {
+    mockValidToken({ organizationId: ORG_ID });
     const { GET } = await import("./route");
     const res = await GET(req("http://localhost/api/v1/contacts", { authorization: "Bearer dsk_abc_def" }));
 
@@ -112,7 +112,7 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
     });
   });
 
-  it("Bearer inválido/revogado → 401, nenhuma chamada ao handler", async () => {
+  it("returns 401 for an invalid or revoked Bearer without calling the handler", async () => {
     vi.mocked(validateBearerToken).mockRejectedValue(
       new McpAuthError(-32001, 401, "Token not recognized."),
     );
@@ -125,8 +125,8 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
     expect(listContactsHandler).not.toHaveBeenCalled();
   });
 
-  it("Bearer sem o header Authorization → cai no modo sessão (não trata string vazia como token)", async () => {
-    sessaoOk();
+  it("uses session mode without the Authorization header rather than treating an empty string as a token", async () => {
+    mockValidSession();
     const { GET } = await import("./route");
     const res = await GET(req());
 
@@ -135,8 +135,8 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
     expect(requireRole).toHaveBeenCalled();
   });
 
-  it("Bearer válido SEM scope mcp:read → 403, nenhuma chamada ao handler", async () => {
-    tokenOk({ scopes: [] });
+  it("returns 403 for a valid Bearer without mcp:read and does not call the handler", async () => {
+    mockValidToken({ scopes: [] });
     const { GET } = await import("./route");
     const res = await GET(req("http://localhost/api/v1/contacts", { authorization: "Bearer dsk_abc_def" }));
 
@@ -144,11 +144,11 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
     expect(listContactsHandler).not.toHaveBeenCalled();
   });
 
-  it("token de UMA organização nunca lê contatos de OUTRA — organization_id vem do token, não do cliente", async () => {
-    tokenOk({ organizationId: ORG_ID });
+  it("a token cannot read another organization's contacts: organization_id comes from the token, not the client", async () => {
+    mockValidToken({ organizationId: ORG_ID });
     const { GET } = await import("./route");
     const res = await GET(
-      req(`http://localhost/api/v1/contacts?organization_id=${OUTRA_ORG}`, {
+      req(`http://localhost/api/v1/contacts?organization_id=${OTHER_ORG}`, {
         authorization: "Bearer dsk_abc_def",
       }),
     );
@@ -159,15 +159,15 @@ describe("GET /api/v1/contacts — Bearer (integrações externas)", () => {
     });
   });
 
-  it("extractBearer não confunde header ausente com token vazio", () => {
+  it("extractBearer distinguishes a missing header from an empty token", () => {
     expect(extractBearer(null)).toBeNull();
     expect(extractBearer("")).toBeNull();
     expect(extractBearer("Bearer ")).toBeNull();
   });
 });
 
-describe("GET /api/v1/contacts — alcançável sem cookie (proxy)", () => {
-  it("está em PUBLIC_PATHS — senão o proxy barra o Bearer antes da rota decidir", () => {
+describe("GET /api/v1/contacts — reachable without a cookie (proxy)", () => {
+  it("is in PUBLIC_PATHS so the proxy doesn't reject the Bearer before the route decides", () => {
     expect(
       isPublicPath("/api/v1/contacts"),
       "sem esta entrada, todo Bearer válido recebe 401 do proxy.ts antes de chegar " +
@@ -176,7 +176,7 @@ describe("GET /api/v1/contacts — alcançável sem cookie (proxy)", () => {
     ).toBe(true);
   });
 
-  it("NÃO libera sub-rotas que ainda não suportam Bearer", () => {
+  it("does not allow subroutes that don't yet support Bearer", () => {
     expect(isPublicPath("/api/v1/contacts/algum-id")).toBe(false);
     expect(isPublicPath("/api/v1/contacts/import")).toBe(false);
   });

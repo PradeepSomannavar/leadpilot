@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/contacts/:id/roteiros/:enrollmentId/negocio (manager+) — a
- * ESCOLHA do negócio desta execução do roteiro (#3363).
+ * POST /api/v1/contacts/:id/roteiros/:enrollmentId/negocio (manager+) —
+ * SELECT the deal for this script run (#3363).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -18,15 +18,15 @@ export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** O mesmo tipo/chave do vínculo em `lib/followup/negocio-do-roteiro.ts`. */
-const EVENTO_DO_VINCULO = "roteiro_negocio";
-const CHAVE_DO_VINCULO = "roteiro_negocio";
+/** Same link type and key as in `lib/followup/negocio-do-roteiro.ts`. */
+const LINK_EVENT_TYPE = "roteiro_negocio";
+const LINK_KEY = "roteiro_negocio";
 
 type RouteCtx = { params: Promise<{ id: string; enrollmentId: string }> };
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
-  // Acompanhamento administrativo em modo leitura não escolhe o negócio: a
-  // guarda de efeito vem antes de tudo, como nas demais rotas mutantes.
+  // Read-only administrative support cannot select the deal: the write guard
+  // comes first, as in the other mutating routes.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -38,26 +38,26 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   if (!(await moduloLigado(createAdminClient(), "fluxos_atendimento"))) {
     return fail("not_found", t("Resource not found."), 404, { requestId });
   }
 
-  let corpo: { lead_id?: unknown };
+  let body: { lead_id?: unknown };
   try {
-    corpo = (await req.json()) as { lead_id?: unknown };
+    body = (await req.json()) as { lead_id?: unknown };
   } catch {
     return fail("invalid_request", "Invalid JSON.", 400, { requestId });
   }
-  const leadId = corpo.lead_id;
+  const leadId = body.lead_id;
   if (typeof leadId !== "string" || !UUID_RX.test(leadId)) {
     return fail("invalid_request", t("Choose the deal."), 400, { requestId });
   }
 
   const supabase = await createClient();
 
-  // 1. A execução precisa ser DESTE contato, desta organização e estar viva.
+  // 1. The run must be active and belong to THIS contact and organization.
   const { data: enrollment, error: enrollmentErr } = await supabase
     .from("followup_enrollments")
     .select("id, status, contact_id")
@@ -68,11 +68,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (enrollmentErr) return fail("internal_error", enrollmentErr.message, 500, { requestId });
   if (!enrollment) return fail("not_found", t("Script not found."), 404, { requestId });
   if (enrollment.status !== "coletando") {
-    // Execução encerrada não escolhe nada: a próxima resolve de novo.
+    // A finished run selects nothing: the next one resolves the deal again.
     return fail("not_live", t("This script has already finished."), 409, { requestId });
   }
 
-  // 2. O card escolhido precisa ser um negócio ABERTO do mesmo contato.
+  // 2. The selected card must be an OPEN deal for the same contact.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, status, contact_id")
@@ -84,52 +84,52 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("invalid_lead", t("Invalid deal for this contact."), 422, { requestId });
   }
 
-  // 3. PRIMEIRO VENCE: se já há vínculo, ele é o que vale — a rota devolve o
-  // existente em vez de trocar o destino no meio da execução.
-  const { data: existente, error: vinculoErr } = await supabase
+  // 3. FIRST WINS: if a link already exists, the route returns it instead of
+  // switching the target halfway through the run.
+  const { data: existing, error: linkError } = await supabase
     .from("followup_enrollment_events")
     .select("payload")
     .eq("organization_id", authz.org.orgId)
     .eq("enrollment_id", enrollmentId)
-    .eq("event_type", EVENTO_DO_VINCULO)
+    .eq("event_type", LINK_EVENT_TYPE)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
-  if (vinculoErr) return fail("internal_error", vinculoErr.message, 500, { requestId });
-  const jaFixado = (existente?.payload as { lead_id?: unknown } | null | undefined)?.lead_id;
-  if (typeof jaFixado === "string" && jaFixado !== "") {
-    return ok({ lead_id: jaFixado }, { requestId });
+  if (linkError) return fail("internal_error", linkError.message, 500, { requestId });
+  const linkedLeadId = (existing?.payload as { lead_id?: unknown } | null | undefined)?.lead_id;
+  if (typeof linkedLeadId === "string" && linkedLeadId !== "") {
+    return ok({ lead_id: linkedLeadId }, { requestId });
   }
 
   const { error: insertErr } = await supabase.from("followup_enrollment_events").insert({
     organization_id: authz.org.orgId,
     enrollment_id: enrollmentId,
     node_id: null,
-    event_type: EVENTO_DO_VINCULO,
+    event_type: LINK_EVENT_TYPE,
     payload: { lead_id: leadId },
-    idempotency_key: CHAVE_DO_VINCULO,
+    idempotency_key: LINK_KEY,
   });
   if (insertErr) {
-    // Corrida com outra pessoa clicando junto: o índice único de idempotência
-    // recusa o segundo e o vínculo gravado é o primeiro.
+    // If someone else clicks at the same time, the unique idempotency index
+    // rejects the second insert and keeps the first link.
     if (insertErr.code !== "23505") {
       return fail("internal_error", insertErr.message, 500, { requestId });
     }
-    const { data: gravado } = await supabase
+    const { data: saved } = await supabase
       .from("followup_enrollment_events")
       .select("payload")
       .eq("organization_id", authz.org.orgId)
       .eq("enrollment_id", enrollmentId)
-      .eq("event_type", EVENTO_DO_VINCULO)
+      .eq("event_type", LINK_EVENT_TYPE)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    const efetivo = (gravado?.payload as { lead_id?: unknown } | null | undefined)?.lead_id;
-    return ok({ lead_id: typeof efetivo === "string" ? efetivo : leadId }, { requestId });
+    const savedLeadId = (saved?.payload as { lead_id?: unknown } | null | undefined)?.lead_id;
+    return ok({ lead_id: typeof savedLeadId === "string" ? savedLeadId : leadId }, { requestId });
   }
 
-  // A escolha é um ato de uma PESSOA: a trilha do roteiro não tem coluna de
-  // autor, e a autoria de quem escolheu fica no log de auditoria — o mesmo lugar …
+  // A PERSON makes this selection: the script trail has no author column,
+  // so the audit log records who chose it — the same place …
   void audit({
     action: "followup_enrollment.negocio_escolhido",
     actorUserId: authz.user.id,

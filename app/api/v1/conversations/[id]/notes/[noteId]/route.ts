@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * DELETE /api/v1/conversations/[id]/notes/[noteId] — apaga uma nota interna.
- * Autor da nota OU manager+ pode apagar; qualquer outro agent recebe 403.
+ * DELETE /api/v1/conversations/[id]/notes/[noteId] — deletes an internal note.
+ * The note's author OR manager+ can delete it; any other agent gets 403.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -26,13 +26,13 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversation_notes" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id, noteId } = await params;
 
   const supabase = await createClient();
-  // Filtra também por conversation_id do path: a nota tem que pertencer À
-  // conversa da URL (não só à org), senão o `[id]` seria decorativo e uma nota …
+  // Also filter by the path's conversation_id: the note must belong to the URL
+  // conversation (not just the organization), otherwise `[id]` would be decorative and a note …
   const { data: note } = await supabase
     .from("conversation_notes")
     .select("created_by_user_id")

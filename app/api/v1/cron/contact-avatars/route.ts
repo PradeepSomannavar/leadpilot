@@ -1,4 +1,4 @@
-/** contact-avatars — baixa e mantém atualizada a foto de perfil dos contatos. */
+/** contact-avatars — downloads and keeps each contact's profile picture up to date. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -18,11 +18,11 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Contatos por invocação. Baixar imagem é I/O: cap baixo evita segurar o cron. */
+/** Contacts per invocation. Downloading an image is I/O: a low cap keeps the cron from being held up. */
 const SCAN_LIMIT = 25;
-/** Revisita a foto a cada 7 dias — gente troca de foto, mas não toda hora. */
+/** Revisits the picture every 7 days — people change their photo, but not all the time. */
 const REFRESH_AFTER_DAYS = 7;
-/** Foto de perfil do WhatsApp é pequena; acima disto é resposta errada. */
+/** A WhatsApp profile picture is small; above this it's a wrong response. */
 const MAX_BYTES = 2 * 1024 * 1024;
 
 interface ContactRow {
@@ -34,8 +34,8 @@ interface ContactRow {
   avatar_storage_path: string | null;
 }
 
-/** Identidade do contato → o chatId que o adapter espera. */
-function chatIdDoContato(c: ContactRow): string | null {
+/** Contact identity → the chatId the adapter expects. */
+function chatIdOfContact(c: ContactRow): string | null {
   if (c.wa_lid) return `${c.wa_lid}@lid`;
   if (c.wa_identity?.startsWith("lid:")) return `${c.wa_identity.slice(4)}@lid`;
   if (c.wa_identity?.startsWith("phone:")) {
@@ -45,10 +45,10 @@ function chatIdDoContato(c: ContactRow): string | null {
   return null;
 }
 
-type SessaoComEstado = ChannelSessionRef & { status: string | null; archived_at: string | null };
+type SessionWithState = ChannelSessionRef & { status: string | null; archived_at: string | null };
 
-/** Esta conexão sabe buscar foto? Pergunta pela capacidade, sem nomear canal. */
-function sabeBuscarFoto(s: ChannelSessionRef): boolean {
+/** Does this connection know how to fetch a picture? Asks about the capability, without naming a channel. */
+function canFetchPicture(s: ChannelSessionRef): boolean {
   return (
     Boolean(resolveSessionRef(s)) &&
     Boolean(getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider).fetchProfilePictureUrl)
@@ -66,7 +66,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const cutoff = new Date(Date.now() - REFRESH_AFTER_DAYS * 86_400_000).toISOString();
 
   // Nunca buscados (null) OU buscados há mais de REFRESH_AFTER_DAYS.
-  const { data: contatos, error: queryError } = await admin
+  const { data: contacts, error: queryError } = await admin
     .from("contacts")
     .select("id, organization_id, wa_identity, wa_lid, phone_number, avatar_storage_path")
     .not("wa_identity", "is", null)
@@ -80,20 +80,20 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", queryError.message, 500, { requestId });
   }
 
-  const rows = (contatos ?? []) as ContactRow[];
-  // ponytail: cache por rodada; 25 contatos no máximo
-  // Guarda também o "nenhuma sessão serve" (null), para não repetir a consulta.
-  const sessaoDaEmpresa = new Map<string, SessaoComEstado | null>();
-  let atualizados = 0;
-  let semFoto = 0;
-  let falhas = 0;
+  const rows = (contacts ?? []) as ContactRow[];
+  // ponytail: per-run cache; 25 contacts at most
+  // It also stores "no session works" (null), so the query isn't repeated.
+  const organizationSession = new Map<string, SessionWithState | null>();
+  let updated = 0;
+  let withoutPicture = 0;
+  let failures = 0;
 
   for (const c of rows) {
-    const chatId = chatIdDoContato(c);
-    // Carimba mesmo sem conseguir resolver o chatId: sem isso o contato voltaria
-    // em TODA rodada do cron, para sempre, batendo no canal à toa.
-    const carimbar = async (path: string | null): Promise<boolean> => {
-      const { data: afetadas } = await admin
+    const chatId = chatIdOfContact(c);
+    // Stamp even when the chatId can't be resolved: without it the contact would come back
+    // on EVERY cron run, forever, hitting the channel for nothing.
+    const stamp = async (path: string | null): Promise<boolean> => {
+      const { data: affected } = await admin
         .from("contacts")
         .update({
           ...(path !== null ? { avatar_storage_path: path } : {}),
@@ -103,17 +103,17 @@ async function handle(req: NextRequest): Promise<Response> {
         .eq("organization_id", c.organization_id)
         .eq("is_anonymized", false)
         .select("id");
-      return (afetadas ?? []).length > 0;
+      return (affected ?? []).length > 0;
     };
 
     if (!chatId) {
-      await carimbar(null);
-      semFoto++;
+      await stamp(null);
+      withoutPicture++;
       continue;
     }
 
     try {
-      const { data: conversa } = await admin
+      const { data: conversation } = await admin
         .from("conversations")
         .select(
           `channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`,
@@ -124,11 +124,11 @@ async function handle(req: NextRequest): Promise<Response> {
         .limit(1)
         .maybeSingle();
 
-      let sessaoDaConversa: SessaoComEstado | null | undefined;
-      if (conversa === null) {
-        // Contato SEM conversa nenhuma: não há conversa para indicar a conexão.
-        if (!sessaoDaEmpresa.has(c.organization_id)) {
-          const { data: sessoes } = await admin
+      let conversationSession: SessionWithState | null | undefined;
+      if (conversation === null) {
+        // Contact with NO conversation at all: there's no conversation to point at the connection.
+        if (!organizationSession.has(c.organization_id)) {
+          const { data: sessions } = await admin
             .from("channel_sessions")
             .select(`${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at`)
             .eq("organization_id", c.organization_id)
@@ -136,76 +136,76 @@ async function handle(req: NextRequest): Promise<Response> {
             .is("archived_at", null)
             .in("provider", [...PROVIDERS_DE_MENSAGEM])
             .order("created_at", { ascending: true });
-          sessaoDaEmpresa.set(
+          organizationSession.set(
             c.organization_id,
-            ((sessoes ?? []) as unknown as SessaoComEstado[]).find(sabeBuscarFoto) ?? null,
+            ((sessions ?? []) as unknown as SessionWithState[]).find(canFetchPicture) ?? null,
           );
         }
-        sessaoDaConversa = sessaoDaEmpresa.get(c.organization_id);
+        conversationSession = organizationSession.get(c.organization_id);
       } else {
-        sessaoDaConversa = (conversa as { channel_sessions?: unknown }).channel_sessions as
-          | SessaoComEstado
+        conversationSession = (conversation as { channel_sessions?: unknown }).channel_sessions as
+          | SessionWithState
           | null
           | undefined;
       }
 
       const s =
-        sessaoDaConversa && !sessaoDaConversa.archived_at && sessaoDaConversa.status === "WORKING"
-          ? (sessaoDaConversa as ChannelSessionRef)
+        conversationSession && !conversationSession.archived_at && conversationSession.status === "WORKING"
+          ? (conversationSession as ChannelSessionRef)
           : null;
       const sessionRef = s ? resolveSessionRef(s) : null;
       const adapter = s ? getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider) : null;
       if (!s || !sessionRef || !adapter?.fetchProfilePictureUrl) {
-        // Sem sessão válida, sem `sessionRef` ou adapter sem `fetchProfilePictureUrl`
-        // → "sem canal". Quem TEM conversa não cai para outra conexão;
-        await carimbar(null);
-        semFoto++;
+        // No valid session, no `sessionRef`, or an adapter without `fetchProfilePictureUrl`
+        // → "no channel". Whoever HAS a conversation doesn't fall back to another connection;
+        await stamp(null);
+        withoutPicture++;
         continue;
       }
 
-      // Pelo adapter, nunca falando com o canal direto: a doutrina
-      // `restricao-de-canal` proíbe nomear provider fora de lib/channels/, e o …
+      // Through the adapter, never talking to the channel directly: the doctrine
+      // `restricao-de-canal` forbids naming a provider outside lib/channels/, and the …
       const profilePictureURL = await adapter.fetchProfilePictureUrl({
         organizationId: c.organization_id,
         sessionRef,
         recipient: chatId,
       });
       if (!profilePictureURL) {
-        // Contato sem foto ou com privacidade fechada: estado normal, não erro.
-        await carimbar(null);
-        semFoto++;
+        // Contact without a picture or with privacy closed: a normal state, not an error.
+        await stamp(null);
+        withoutPicture++;
         continue;
       }
 
       const img = await fetch(profilePictureURL);
       if (!img.ok) {
-        await carimbar(null);
-        falhas++;
+        await stamp(null);
+        failures++;
         continue;
       }
-      const buf = Buffer.from(await img.arrayBuffer());
-      if (buf.byteLength === 0 || buf.byteLength > MAX_BYTES) {
-        await carimbar(null);
-        falhas++;
+      const buffer = Buffer.from(await img.arrayBuffer());
+      if (buffer.byteLength === 0 || buffer.byteLength > MAX_BYTES) {
+        await stamp(null);
+        failures++;
         continue;
       }
 
-      // Caminho estável por contato: `upsert` sobrescreve a foto antiga em vez
-      // de acumular um arquivo órfão por refresh (7 dias × N contatos viraria …
+      // Stable path per contact: `upsert` overwrites the old picture instead of
+      // accumulating an orphan file per refresh (7 days × N contacts would become …
       const path = `${c.organization_id}/avatars/${c.id}.jpg`;
       const { error: upErr } = await admin.storage
         .from("whatsapp-media")
-        .upload(path, buf, { contentType: "image/jpeg", upsert: true });
+        .upload(path, buffer, { contentType: "image/jpeg", upsert: true });
       if (upErr) {
-        await carimbar(null);
-        falhas++;
+        await stamp(null);
+        failures++;
         continue;
       }
 
-      const gravou = await carimbar(path);
-      if (!gravou) {
-        // O contato foi anonimizado enquanto baixávamos a foto dele. O arquivo
-        // já subiu, então bloquear a gravação não basta:
+      const saved = await stamp(path);
+      if (!saved) {
+        // The contact was anonymized while we were downloading their picture. The file
+        // was already uploaded, so blocking the write isn't enough:
         await admin.from("storage_redaction_queue").upsert(
           {
             organization_id: c.organization_id,
@@ -223,13 +223,13 @@ async function handle(req: NextRequest): Promise<Response> {
           organization_id: c.organization_id,
           requestId,
         });
-        semFoto++;
+        withoutPicture++;
         continue;
       }
-      atualizados++;
+      updated++;
     } catch (err) {
-      await carimbar(null);
-      falhas++;
+      await stamp(null);
+      failures++;
       logger.warn("[contact-avatars] contato falhou", {
         contact_id: c.id,
         detail: err instanceof Error ? err.message : String(err),
@@ -239,7 +239,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   return ok(
-    { scanned: rows.length, updated: atualizados, no_picture: semFoto, failed: falhas },
+    { scanned: rows.length, updated: updated, no_picture: withoutPicture, failed: failures },
     { requestId },
   );
 }

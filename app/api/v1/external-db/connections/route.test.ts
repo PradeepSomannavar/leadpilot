@@ -26,11 +26,11 @@ import { POST } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-const selecionadas: string[] = [];
+const selected: string[] = [];
 
 beforeEach(() => {
   vi.clearAllMocks();
-  selecionadas.length = 0;
+  selected.length = 0;
   deps.modulo.mockResolvedValue(true);
   deps.support.mockResolvedValue(null);
   deps.rate.mockResolvedValue({ allowed: true });
@@ -43,15 +43,15 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/external-db/connections", () => {
-  it("conexão NOVA nasce com as fontes em modo list (o assistente não vê nada até o administrador marcar)", async () => {
+  it("a NEW connection starts with sources in list mode (the assistant sees nothing until the administrator marks them)", async () => {
     let inserido: Record<string, unknown> | undefined;
     deps.admin.mockReturnValue({
       from: () => ({
         insert: (payload: Record<string, unknown>) => {
           inserido = payload;
           return {
-            select: (colunas: string) => {
-              selecionadas.push(colunas);
+            select: (columns: string) => {
+              selected.push(columns);
               return { single: async () => ({ data: { id: "c-1", ...payload }, error: null }) };
             },
           };
@@ -75,16 +75,16 @@ describe("POST /api/v1/external-db/connections", () => {
 
     expect(res.status).toBe(201);
     expect(inserido?.source_mode).toBe("list");
-    const evento = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
-    expect(evento.metadata.source_mode).toBe("list");
+    const event = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(event.metadata.source_mode).toBe("list");
   });
 
-  it("a escrita volta da TABELA BASE: o select do insert não pede a coluna calculada sources_count", async () => {
+  it("the write comes back from the BASE TABLE: the insert's select doesn't ask for the computed sources_count column", async () => {
     deps.admin.mockReturnValue({
       from: () => ({
         insert: (payload: Record<string, unknown>) => ({
-          select: (colunas: string) => {
-            selecionadas.push(colunas);
+          select: (columns: string) => {
+            selected.push(columns);
             return { single: async () => ({ data: { id: "c-1", ...payload }, error: null }) };
           },
         }),
@@ -106,14 +106,14 @@ describe("POST /api/v1/external-db/connections", () => {
     );
 
     expect(res.status).toBe(201);
-    // Sem isto, pedir sources_count na tabela base quebrava com 42703 e a rota devolvia 500.
-    expect(selecionadas.join(",")).not.toContain("sources_count");
-    expect(selecionadas.join(",")).toContain("id");
-    expect(selecionadas.join(",")).toContain("source_mode");
-    expect(selecionadas.join(",")).toContain("db_type");
+    // Without this, asking for sources_count on the base table broke with 42703 and the route returned 500.
+    expect(selected.join(",")).not.toContain("sources_count");
+    expect(selected.join(",")).toContain("id");
+    expect(selected.join(",")).toContain("source_mode");
+    expect(selected.join(",")).toContain("db_type");
   });
 
-  it("o corpo NÃO escolhe o modo: um source_mode mandado pelo cliente é recusado pelo contrato estrito", async () => {
+  it("the body does NOT choose the mode: a source_mode sent by the client is refused by the strict contract", async () => {
     deps.admin.mockReturnValue({ from: () => ({}) });
     const res = await POST(
       new NextRequest("http://localhost/api/v1/external-db/connections", {
@@ -132,7 +132,7 @@ describe("POST /api/v1/external-db/connections", () => {
     expect(res.status).toBe(422);
   });
 
-  it("criar sem db_type grava postgres no insert e no audit", async () => {
+  it("creating without db_type writes postgres in the insert and in the audit", async () => {
     let inserido: Record<string, unknown> | undefined;
     deps.admin.mockReturnValue({
       from: () => ({
@@ -159,11 +159,11 @@ describe("POST /api/v1/external-db/connections", () => {
 
     expect(res.status).toBe(201);
     expect(inserido?.db_type).toBe("postgres");
-    const evento = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
-    expect(evento.metadata.db_type).toBe("postgres");
+    const event = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(event.metadata.db_type).toBe("postgres");
   });
 
-  it("criar com db_type mysql e sem port grava mysql e port 3306 no insert e responde 201; o audit leva mysql", async () => {
+  it("creating with db_type mysql and no port writes mysql and port 3306 in the insert and answers 201; the audit carries mysql", async () => {
     let inserido: Record<string, unknown> | undefined;
     deps.admin.mockReturnValue({
       from: () => ({
@@ -190,7 +190,7 @@ describe("POST /api/v1/external-db/connections", () => {
     expect(res.status).toBe(201);
     expect(inserido?.db_type).toBe("mysql");
     expect(inserido?.port).toBe(3306);
-    const evento = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
-    expect(evento.metadata.db_type).toBe("mysql");
+    const event = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(event.metadata.db_type).toBe("mysql");
   });
 });

@@ -1,4 +1,4 @@
-/** GET /api/v1/contacts/compare?ids=<uuid>,<uuid> — duas fichas lado a lado (Spec 31, PR A). */
+/** GET /api/v1/contacts/compare?ids=<uuid>,<uuid> — two contact records side by side (Spec 31, PR A). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -13,20 +13,20 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS_DA_FICHA =
+const PROFILE_COLUMNS =
   "id, name, display_name, address_book_name, email, phone_number, source, source_metadata, custom_fields, created_at, last_activity_at, is_merged_into, is_anonymized";
 
-/** Exatamente duas fichas, e duas diferentes. UUID sem caixa: a comparação ignora maiúsculas. */
-const idsDaComparacao = z
+/** Exactly two different records. UUIDs are case-insensitive: comparison ignores capitalization. */
+const comparisonIds = z
   .array(z.string().uuid())
   .length(2)
-  // O `refine` roda mesmo quando o `length(2)` já falhou (problema não fatal no Zod):
-  // com um id só, `ids[1]` é `undefined` — por isso o `?.`.
+  // `refine` runs even when `length(2)` has already failed (a non-fatal Zod issue):
+  // with only one ID, `ids[1]` is `undefined` — hence `?.`.
   .refine((ids) => ids[0]?.toLowerCase() !== ids[1]?.toLowerCase(), {
     message: "The two profiles must be different.",
   });
 
-interface LinhaDaFicha {
+interface ProfileRow {
   id: string;
   name: string | null;
   display_name: string | null;
@@ -42,7 +42,7 @@ interface LinhaDaFicha {
   is_anonymized: boolean;
 }
 
-interface Prospeccao {
+interface Prospecting {
   categorias: string[];
   enderecos: string[];
   sites: string[];
@@ -52,51 +52,51 @@ interface Prospeccao {
   maps: string[];
 }
 
-/** Texto não vazio, aparado — ou `null`. O JSON da prospecção não é confiável por forma. */
-function textoDe(valor: unknown): string | null {
-  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
+/** Non-empty, trimmed text — or `null`. The prospecting JSON is not trusted to have a specific shape. */
+function textFrom(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function listaDe(valor: unknown): string[] {
-  if (!Array.isArray(valor)) return [];
-  return valor.map(textoDe).filter((v): v is string => v !== null);
+function listFrom(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(textFrom).filter((v): v is string => v !== null);
 }
 
 /**
- * Junta os dados que a prospecção achou para a ficha, sem repetir. Uma ficha pode ter
- * mais de um candidato (campanhas diferentes): o que cada um acha entra na mesma lista.
+ * Combines prospecting data found for the record without duplicates. A record may have
+ * multiple candidates (different campaigns): each candidate's findings go into the same list.
  */
-function prospeccaoDe(candidatos: Array<{ contact_id: string; data: unknown }>, contatoId: string): Prospeccao {
-  const categorias = new Set<string>();
-  const enderecos = new Set<string>();
-  const sites = new Set<string>();
-  const redes = new Set<string>();
+function prospectingFrom(candidates: Array<{ contact_id: string; data: unknown }>, contactId: string): Prospecting {
+  const categories = new Set<string>();
+  const addresses = new Set<string>();
+  const websites = new Set<string>();
+  const socialNetworks = new Set<string>();
   const emails = new Set<string>();
-  const telefones = new Set<string>();
+  const phones = new Set<string>();
   const maps = new Set<string>();
-  for (const candidato of candidatos) {
-    if (candidato.contact_id !== contatoId) continue;
-    const dado = (candidato.data ?? {}) as Record<string, unknown>;
-    const categoria = textoDe(dado.category);
-    if (categoria) categorias.add(categoria);
-    const endereco = textoDe(dado.address);
-    if (endereco) enderecos.add(endereco);
-    const site = textoDe(dado.website);
-    if (site) sites.add(site);
-    for (const rede of listaDe(dado.socials)) redes.add(rede);
-    for (const email of listaDe(dado.emails)) emails.add(email);
-    const telefone = textoDe(dado.phone);
-    if (telefone) telefones.add(telefone);
-    const mapa = textoDe(dado.maps_url);
-    if (mapa) maps.add(mapa);
+  for (const candidate of candidates) {
+    if (candidate.contact_id !== contactId) continue;
+    const data = (candidate.data ?? {}) as Record<string, unknown>;
+    const category = textFrom(data.category);
+    if (category) categories.add(category);
+    const address = textFrom(data.address);
+    if (address) addresses.add(address);
+    const website = textFrom(data.website);
+    if (website) websites.add(website);
+    for (const social of listFrom(data.socials)) socialNetworks.add(social);
+    for (const email of listFrom(data.emails)) emails.add(email);
+    const phone = textFrom(data.phone);
+    if (phone) phones.add(phone);
+    const map = textFrom(data.maps_url);
+    if (map) maps.add(map);
   }
   return {
-    categorias: [...categorias],
-    enderecos: [...enderecos],
-    sites: [...sites],
-    redes: [...redes],
+    categorias: [...categories],
+    enderecos: [...addresses],
+    sites: [...websites],
+    redes: [...socialNetworks],
     emails: [...emails],
-    telefones: [...telefones],
+    telefones: [...phones],
     maps: [...maps],
   };
 }
@@ -108,100 +108,100 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
-  const ativa = await orgAtivaDaApi(user, requestId);
-  if (!ativa.ok) return ativa.response;
-  const org = ativa.org;
+  const activeOrg = await orgAtivaDaApi(user, requestId);
+  if (!activeOrg.ok) return activeOrg.response;
+  const org = activeOrg.org;
   if (!org) {
     return fail("forbidden_tenant", "Active organization not resolved.", 403, { requestId });
   }
 
-  const pedidos = (new URL(req.url).searchParams.get("ids") ?? "")
+  const requestedIds = (new URL(req.url).searchParams.get("ids") ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const validos = idsDaComparacao.safeParse(pedidos);
-  if (!validos.success) {
+  const parsedIds = comparisonIds.safeParse(requestedIds);
+  if (!parsedIds.success) {
     return fail("validation_error", "Compare exactly two different profiles: ?ids=<id>,<id>.", 422, {
       requestId,
     });
   }
-  const ids = validos.data.map((id) => id.toLowerCase());
+  const ids = parsedIds.data.map((id) => id.toLowerCase());
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contacts")
-    .select(COLUNAS_DA_FICHA)
+    .select(PROFILE_COLUMNS)
     .eq("organization_id", org.orgId)
     .in("id", ids);
   if (error) {
     return fail("internal_error", "Couldn't read the profiles.", 500, { requestId });
   }
 
-  // Lápide e anonimizada não se comparam: a primeira já virou outra ficha, a segunda
-  // não tem mais dado. Contam como não encontradas.
-  const lidas = ((data ?? []) as unknown as LinhaDaFicha[]).filter(
+  // Merged and anonymized records cannot be compared: the first has become another record, the second
+  // no longer has data. Both count as not found.
+  const readable = ((data ?? []) as unknown as ProfileRow[]).filter(
     (c) => c.is_merged_into === null && !c.is_anonymized,
   );
-  const porId = new Map(lidas.map((c) => [c.id, c] as const));
-  const fichas = ids.map((id) => porId.get(id)).filter((c): c is LinhaDaFicha => c !== undefined);
-  if (fichas.length < 2) {
+  const byId = new Map(readable.map((c) => [c.id, c] as const));
+  const profiles = ids.map((id) => byId.get(id)).filter((c): c is ProfileRow => c !== undefined);
+  if (profiles.length < 2) {
     return fail("not_found", "One of the profiles isn't available for comparison.", 404, { requestId });
   }
 
-  // Conversas e negócios: contagem exata, filtrada pela organização da sessão.
-  const contagens = new Map<string, { conversas: number; negocios: number }>();
-  for (const ficha of fichas) {
-    const [conversas, negocios] = await Promise.all([
+  // Conversations and deals: exact counts, filtered by the session's organization.
+  const counts = new Map<string, { conversas: number; negocios: number }>();
+  for (const profile of profiles) {
+    const [conversations, deals] = await Promise.all([
       supabase
         .from("conversations")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", org.orgId)
-        .eq("contact_id", ficha.id),
+        .eq("contact_id", profile.id),
       supabase
         .from("crm_leads")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", org.orgId)
-        .eq("contact_id", ficha.id),
+        .eq("contact_id", profile.id),
     ]);
-    if (conversas.error || negocios.error) {
+    if (conversations.error || deals.error) {
       return fail("internal_error", "Couldn't count conversations and deals.", 500, { requestId });
     }
-    contagens.set(ficha.id, { conversas: conversas.count ?? 0, negocios: negocios.count ?? 0 });
+    counts.set(profile.id, { conversas: conversations.count ?? 0, negocios: deals.count ?? 0 });
   }
 
-  // Prospecção: o administrador, mas só para os ids que a SESSÃO acabou de ler, e só da
-  // organização da sessão. Sem grant novo em `prospecting_candidates` (C17).
-  const idsLidos = fichas.map((f) => f.id);
-  const { data: candidatos, error: erroDaProspeccao } = await createAdminClient()
+  // Prospecting: use the admin client only for IDs just read by the SESSION, and only in
+  // the session's organization. No new grant on `prospecting_candidates` (C17).
+  const readIds = profiles.map((profile) => profile.id);
+  const { data: candidates, error: prospectingError } = await createAdminClient()
     .from("prospecting_candidates")
     .select("contact_id, data")
     .eq("organization_id", org.orgId)
-    .in("contact_id", idsLidos);
-  if (erroDaProspeccao) {
+    .in("contact_id", readIds);
+  if (prospectingError) {
     return fail("internal_error", "Couldn't read the prospecting data.", 500, { requestId });
   }
-  const achadosDaProspeccao = (candidatos ?? []) as Array<{ contact_id: string; data: unknown }>;
+  const prospectingFindings = (candidates ?? []) as Array<{ contact_id: string; data: unknown }>;
 
   return ok(
     {
-      contatos: fichas.map((ficha) => {
-        const contagem = contagens.get(ficha.id) ?? { conversas: 0, negocios: 0 };
+      contatos: profiles.map((profile) => {
+        const count = counts.get(profile.id) ?? { conversas: 0, negocios: 0 };
         return {
-          id: ficha.id,
-          nome: nomeDoContatoParaComparar(ficha),
-          name: ficha.name,
-          display_name: ficha.display_name,
-          address_book_name: ficha.address_book_name,
-          phone_number: ficha.phone_number,
-          email: ficha.email,
-          source: ficha.source,
-          maps_url: textoDe(ficha.source_metadata?.["maps_url"]),
-          created_at: ficha.created_at,
-          last_activity_at: ficha.last_activity_at,
-          conversas: contagem.conversas,
-          negocios: contagem.negocios,
-          links: linksParaExibir(ficha.custom_fields),
-          prospeccao: prospeccaoDe(achadosDaProspeccao, ficha.id),
+          id: profile.id,
+          nome: nomeDoContatoParaComparar(profile),
+          name: profile.name,
+          display_name: profile.display_name,
+          address_book_name: profile.address_book_name,
+          phone_number: profile.phone_number,
+          email: profile.email,
+          source: profile.source,
+          maps_url: textFrom(profile.source_metadata?.["maps_url"]),
+          created_at: profile.created_at,
+          last_activity_at: profile.last_activity_at,
+          conversas: count.conversas,
+          negocios: count.negocios,
+          links: linksParaExibir(profile.custom_fields),
+          prospeccao: prospectingFrom(prospectingFindings, profile.id),
         };
       }),
     },

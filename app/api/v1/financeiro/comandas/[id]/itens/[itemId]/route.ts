@@ -1,4 +1,4 @@
-/** Remover um item da comanda. */
+/** Remove an item from the tab. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -17,8 +17,8 @@ type Ctx = { params: Promise<{ id: string; itemId: string }> };
 
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe.
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -30,16 +30,16 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id, itemId } = await ctx.params;
   const supabase = await createClient();
 
-  const { data: comanda } = await supabase
+  const { data: tab } = await supabase
     .from("sales")
     .select("id, status, number")
     .eq("id", id)
     .maybeSingle();
-  if (!comanda) return fail("not_found", "Tab not found.", 404, { requestId });
-  if (comanda.status !== "open") {
+  if (!tab) return fail("not_found", "Tab not found.", 404, { requestId });
+  if (tab.status !== "open") {
     return fail(
       "conflict",
-      comanda.status === "finalized"
+      tab.status === "finalized"
         ? "Tab already closed. To undo it, use the reversal."
         : "A canceled tab can't be changed.",
       409,
@@ -47,8 +47,8 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   }
 
-  // `sale_id` no filtro além do `id`: sem ele, um itemId de OUTRA comanda da
-  // mesma organização seria apagado por esta rota, e a RLS não veria problema …
+  // `sale_id` in the filter besides `id`: without it, an itemId from ANOTHER tab of
+  // the same organization would be deleted by this route, and RLS wouldn't see a problem …
   const { data, error } = await supabase
     .from("sale_items")
     .delete()
@@ -65,7 +65,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "sale",
     resourceId: id,
     requestId,
-    metadata: { number: comanda.number, item_id: itemId },
+    metadata: { number: tab.number, item_id: itemId },
   });
 
   return ok({ id: itemId, removed: true }, { requestId });

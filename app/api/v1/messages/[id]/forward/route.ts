@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/messages/[id]/forward — encaminha uma mensagem para outra
- * conversa da organização (#2835).
+ * POST /api/v1/messages/[id]/forward — forwards a message to another
+ * conversation of the organization (#2835).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -22,41 +22,41 @@ interface Ctx {
 
 const ENDPOINT = "POST /api/v1/messages/[id]/forward";
 
-/** O corpo: só a conversa de destino. O conteúdo vem da mensagem de origem. */
-const corpoSchema = z.object({ conversation_id: z.string().uuid() });
+/** The body: only the destination conversation. The content comes from the source message. */
+const bodySchema = z.object({ conversation_id: z.string().uuid() });
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  // Escrita é agent+ — a MESMA régua de `POST /api/v1/messages` (quem pode
-  // enviar pode encaminhar; encaminhar é enviar).
+  // Writing is agent+ — the SAME rule as `POST /api/v1/messages` (who can
+  // send can forward; forwarding is sending).
   const authz = await requireRole("agent", { requestId, resource: "messages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
 
-  let corpo: z.infer<typeof corpoSchema>;
+  let body: z.infer<typeof bodySchema>;
   try {
-    corpo = corpoSchema.parse(await req.json());
+    body = bodySchema.parse(await req.json());
   } catch {
     return fail("validation_failed", t("Choose a destination conversation."), 422, { requestId });
   }
 
-  // O `apiClient` carimba Idempotency-Key em todo POST — mas sorteia uma chave
-  // NOVA quando nenhuma vem (`lib/api/client.ts`:
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  // `apiClient` stamps an Idempotency-Key on every POST — but draws a NEW
+  // key when none comes (`lib/api/client.ts`:
+  const key = chaveDaRequisicao(req);
+  if (key !== null && !z.string().uuid().safeParse(key).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
   const supabase = await createClient();
-  const encaminhar = () =>
+  const forwardMessage = () =>
     encaminharMensagem(
       supabase,
       {
@@ -65,25 +65,25 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         requestId,
         idioma: authz.user.idioma,
       },
-      // A rota é de SESSÃO (navegador): é o que permite a regra "a conversa
-      // fica com quem atendeu" valer no encaminhamento, como no envio.
-      { messageId: id, conversationIdDestino: corpo.conversation_id, via: "session" },
+      // The route is SESSION-based (browser): that's what lets the rule "the conversation
+      // stays with whoever answered" hold when forwarding, as when sending.
+      { messageId: id, conversationIdDestino: body.conversation_id, via: "session" },
     );
   try {
-    const desfecho: DesfechoIdempotente<Message> =
-      chave === null
-        ? { tipo: "executou", resposta: await encaminhar(), status: 201 }
+    const outcome: DesfechoIdempotente<Message> =
+      key === null
+        ? { tipo: "executou", resposta: await forwardMessage(), status: 201 }
         : await comIdempotencia({
             db: supabase,
             organizationId: authz.org.orgId,
             endpoint: ENDPOINT,
-            chave,
-            // A mensagem de origem vem do path: ela faz parte da identidade.
-            corpo: { message_id: id, conversation_id: corpo.conversation_id },
-            executar: async () => ({ resposta: await encaminhar(), status: 201 }),
+            chave: key,
+            // The source message comes from the path: it's part of the identity.
+            corpo: { message_id: id, conversation_id: body.conversation_id },
+            executar: async () => ({ resposta: await forwardMessage(), status: 201 }),
           });
 
-    if (desfecho.tipo === "conflito") {
+    if (outcome.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
         t("This idempotency key has already been used with different content."),
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         { requestId },
       );
     }
-    if (desfecho.tipo === "em_curso") {
+    if (outcome.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
         t("The same request is still in progress. Try again in a moment."),
@@ -99,12 +99,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         { requestId },
       );
     }
-    return ok(desfecho.resposta, { status: 201, requestId });
+    return ok(outcome.resposta, { status: 201, requestId });
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
         requestId,
-        // A recusa da janela de 24h leva `use: "template"` em `details`.
+        // The 24h window refusal carries `use: "template"` in `details`.
         ...(err.details !== undefined ? { details: err.details as Record<string, unknown> } : {}),
       });
     }

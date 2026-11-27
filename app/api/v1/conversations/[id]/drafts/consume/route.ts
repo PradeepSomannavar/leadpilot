@@ -14,13 +14,13 @@ import { consumirRascunho } from "@/lib/inbox/rascunho-sugerido";
 
 export const dynamic = "force-dynamic";
 
-type Ctx = { params: Promise<{ id: string }> };
+type RouteContext = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/v1/conversations/[id]/drafts/consume — "usei o texto sugerido"
+ * POST /api/v1/conversations/[id]/drafts/consume — "I used the suggested text"
  * (issue #1611).
  */
-export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -32,11 +32,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  // Está em PUBLIC_PATHS: o Bearer chega ao handler, e o teto de escrita do
-  // token é o único que conta as chamadas dele (sem o teto daqui não há …
-  const teto = await tetoDeEscritaDoToken(authz, "drafts.consume", requestId);
-  if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
+  // This is in PUBLIC_PATHS: the Bearer reaches the handler, and the token's
+  // write limit is the only one counting its calls (without this limit, there is no …
+  const writeLimit = await tetoDeEscritaDoToken(authz, "drafts.consume", requestId);
+  if (writeLimit) return writeLimit;
+  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
@@ -46,25 +46,25 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   let input;
   try {
     input = await validateRequest(z.object({ draft_id: z.string().uuid() }), req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   const userId = authz.actor.type === "user" ? authz.actor.id : null;
-  const consumido = await consumirRascunho(authz.supabase, {
+  const consumed = await consumirRascunho(authz.supabase, {
     organizationId: authz.organizationId,
     conversationId: id,
     draftId: input.draft_id,
     userId,
   });
 
-  if (consumido) {
+  if (consumed) {
     await audit({
       action: "conversation.draft_used",
       actorUserId: userId,
@@ -77,5 +77,5 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  return ok({ consumido }, { requestId });
+  return ok({ consumido: consumed }, { requestId });
 }

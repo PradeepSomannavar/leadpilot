@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-/** Core handlers para /api/v1/conversations. */
+/** Core handlers for /api/v1/conversations. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -18,30 +18,30 @@ import { ORDEM_DA_ESPERA, ehAFila, comPreFiltroDoComando } from "@/lib/inbox/com
 import { aplicarMarcadores } from "@/lib/inbox/marcador-da-conversa";
 import { exigirControleDaConversa } from "@/lib/inbox/controle-da-conversa";
 
-// O escape da gramática do `or=` mora na régua única (`lib/inbox/termo-de-busca`);
-// continua exportado daqui porque é daqui que os testes o leem desde a #3918.
+// The `or=` grammar escape lives in the single rule (`lib/inbox/termo-de-busca`);
+// it stays exported from here because that is where the tests read it since #3918.
 export { termoSeguroParaOr };
 
 type SB = SupabaseClient;
 
-/** Quantos contatos a busca do Inbox casa antes de cortar. */
-const TETO_DE_CONTATOS_NA_BUSCA = 120;
+/** How many contacts the Inbox search matches before it cuts. */
+const CONTACT_SEARCH_CAP = 120;
 
-/** O orçamento de bytes que a lista de ids pode ocupar na URL. */
+/** The byte budget the id list may occupy in the URL. */
 const ORCAMENTO_DE_IDS_NA_URL = 5_000;
 
-/** Corta a lista de ids no que cabe no orçamento da URL. */
-function idsQueCabemNaURL(ids: string[]): string[] {
-  const cabem: string[] = [];
+/** Cuts the id list to what fits the URL budget. */
+function idsThatFitInUrl(ids: string[]): string[] {
+  const fitting: string[] = [];
   let bytes = 0;
   for (const id of ids) {
-    // +1 pela vírgula que separa; o último sobra do lado seguro.
-    const custo = id.length + 1;
-    if (bytes + custo > ORCAMENTO_DE_IDS_NA_URL) break;
-    cabem.push(id);
-    bytes += custo;
+    // +1 for the separating comma; the last one stays on the safe side.
+    const cost = id.length + 1;
+    if (bytes + cost > ORCAMENTO_DE_IDS_NA_URL) break;
+    fitting.push(id);
+    bytes += cost;
   }
-  return cabem;
+  return fitting;
 }
 
 const SELECT_COLS = `
@@ -58,19 +58,19 @@ const SELECT_COLS = `
   channel_sessions:channel_session_id (phone_number, display_name, provider, social_platform:metadata->>social_platform)
 `;
 
-/** Os ids dos contatos marcados como pessoais na organização (spec 21, etapa 7). */
+/** The ids of contacts marked personal in the organization (spec 21, stage 7). */
 export async function idsDeContatosPessoais(
   supabase: SB,
   organizationId: string,
 ): Promise<string[]> {
   const { data } = await supabase
     .from("contacts")
-    // Service role bypassa RLS: o filtro de organização é manual e obrigatório.
+    // Service role bypasses RLS: the organization filter is manual and mandatory.
     .select("id")
     .eq("organization_id", organizationId)
     .eq("is_personal", true)
     .limit(500);
-  return idsQueCabemNaURL((data ?? []).map((c) => (c as { id: string }).id));
+  return idsThatFitInUrl((data ?? []).map((contact) => (contact as { id: string }).id));
 }
 
 interface CursorPayload {
@@ -78,18 +78,18 @@ interface CursorPayload {
   id: string;
 }
 
-function encodeCursor(p: CursorPayload): string {
-  return Buffer.from(JSON.stringify(p), "utf8").toString("base64url");
+function encodeCursor(payload: CursorPayload): string {
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 }
 function decodeCursor(raw: string): CursorPayload | null {
   try {
-    const json = Buffer.from(raw, "base64url").toString("utf8");
-    const parsed = JSON.parse(json) as CursorPayload & { last_message_at?: string | null };
-    if (typeof parsed.id !== "string") return null;
-    // `last_message_at` é o nome legado do campo de ordenação (cursores em voo
-    // durante deploy); `sort` é o genérico atual (default OU fila).
-    const sort = parsed.sort ?? parsed.last_message_at ?? null;
-    return { sort, id: parsed.id };
+    const rawJson = Buffer.from(raw, "base64url").toString("utf8");
+    const payload = JSON.parse(rawJson) as CursorPayload & { last_message_at?: string | null };
+    if (typeof payload.id !== "string") return null;
+    // `last_message_at` is the legacy name of the sort field (cursors in flight
+    // during a deploy); `sort` is the current generic one (default OR queue).
+    const sort = payload.sort ?? payload.last_message_at ?? null;
+    return { sort, id: payload.id };
   } catch {
     return null;
   }
@@ -127,66 +127,66 @@ export async function listConversationsHandler(
   ctx: HandlerCtx,
   q: ListConversationsQuery,
 ): Promise<ListConversationsResult> {
-  // Fila: ordena por TEMPO DE ESPERA — quem espera há mais tempo primeiro.
+  // Queue: sorts by WAITING TIME — whoever has waited longest comes first.
   const isQueue = ehAFila(q);
-  // A régua da Fila não se escreve aqui: vem de `ORDEM_DA_ESPERA`, a mesma que
-  // numera a posição da linha na tela e o número que o cliente ouve.
+  // The Queue rule is not written here: it comes from `ORDEM_DA_ESPERA`, the same one
+  // that numbers the row position on screen and the number the customer hears.
   const sortCol = isQueue ? ORDEM_DA_ESPERA.coluna : "last_message_at";
-  const ordem = isQueue ? ORDEM_DA_ESPERA.opcoes : ({ ascending: false, nullsFirst: false } as const);
-  const asc = isQueue;
+  const order = isQueue ? ORDEM_DA_ESPERA.opcoes : ({ ascending: false, nullsFirst: false } as const);
+  const ascending = isQueue;
 
   let query = supabase
     .from("conversations")
     .select(SELECT_COLS)
     .eq("organization_id", ctx.organization_id)
-    .order(sortCol, ordem)
-    .order("id", { ascending: asc })
+    .order(sortCol, order)
+    .order("id", { ascending: ascending })
     .limit(q.limit + 1);
 
-  // Contato pessoal some da lista (spec 21, etapa 7 — critério 1): conversa cujo
-  // contato é pessoal não aparece em nenhuma visão.
-  const pessoais = await idsDeContatosPessoais(supabase, ctx.organization_id);
-  if (pessoais.length > 0) {
-    query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
+  // A personal contact vanishes from the list (spec 21, stage 7 — criterion 1): a conversation
+  // whose contact is personal does not appear in any view.
+  const personalIds = await idsDeContatosPessoais(supabase, ctx.organization_id);
+  if (personalIds.length > 0) {
+    query = query.not("contact_id", "in", `(${personalIds.join(",")})`);
   }
 
-  // `.in` e não `.eq`: o filtro agora chega como LISTA (um valor vira lista de um,
-  // e o SQL resultante é equivalente).
+  // `.in` and not `.eq`: the filter now arrives as a LIST (one value becomes a list of one,
+  // and the resulting SQL is equivalent).
   if (q.status && q.status.length > 0) query = query.in("status", q.status);
-  // O filtro de QUEM MANDA (migration 0203). Vai no banco, e não em memória, para
-  // o cursor de paginação continuar valendo:
+  // The WHO IS IN CHARGE filter (migration 0203). It goes in the database, not in memory, so
+  // the pagination cursor keeps working:
   if (q.comando && q.comando.length > 0) {
-    // O PRÉ-FILTRO (#4325): quando o comando pedido é subconjunto de
-    // {aguardando, automatico}, as duas condições que a função já exige …
+    // The PRE-FILTER (#4325): when the requested command is a subset of
+    // {aguardando, automatico}, the two conditions the function already requires …
     query = comPreFiltroDoComando(query.in("comando_da_conversa", q.comando), q.comando);
   }
-  // Depois do `status` de propósito: pedir um status terminal E `exclude_finished`
-  // é contradição, e a resposta certa para uma contradição é lista vazia — não …
+  // After `status` on purpose: asking for a terminal status AND `exclude_finished`
+  // is a contradiction, and the right answer to a contradiction is an empty list — not …
   if (q.exclude_finished) {
     query = query.not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`);
   }
   if (q.closed_since) query = query.gte("service_closed_at", q.closed_since);
   if (q.channel_session_id) query = query.eq("channel_session_id", q.channel_session_id);
-  // A FILA (#3876). Igualdade numa coluna que existe desde a 9062 — sem `or=`,
-  // sem junção: a lista que o seletor de fila do Inbox mostra é esta.
+  // THE QUEUE (#3876). Equality on a column that exists since 9062 — no `or=`,
+  // no join: this is the list the Inbox queue selector shows.
   if (q.sector_id) query = query.eq("sector_id", q.sector_id);
-  // Canal desativado nunca entra na inbox (quarentena): exclui as conversas
-  // dele aqui e nos badges, mantendo o acesso direto por id para auditoria e …
-  const idsDesativados = await idsDosCanaisDesativados(supabase, ctx.organization_id);
-  if (idsDesativados.length > 0) {
-    query = query.not("channel_session_id", "in", `(${idsDesativados.join(",")})`);
+  // A disabled channel never enters the inbox (quarantine): its conversations are excluded
+  // here and in the badges, keeping direct access by id for auditing and …
+  const disabledIds = await idsDosCanaisDesativados(supabase, ctx.organization_id);
+  if (disabledIds.length > 0) {
+    query = query.not("channel_session_id", "in", `(${disabledIds.join(",")})`);
   }
-  // `crm_list_conversations` filtrava o contato DEPOIS do handler devolver a
-  // página:
+  // `crm_list_conversations` filtered the contact AFTER the handler returned the
+  // page:
   if (q.contact_id) query = query.eq("contact_id", q.contact_id);
-  // A aba "Grupos" (Task 10). `undefined` (ausente) = sem filtro, a lista
-  // mostra tudo, como hoje — checagem explícita contra `undefined`, e não …
+  // The "Groups" tab (Task 10). `undefined` (absent) = no filter, the list
+  // shows everything, as today — an explicit check against `undefined`, not …
   if (q.is_group !== undefined) query = query.eq("is_group", q.is_group === "true");
-  // ⚠️ O MARCADOR FILTRADO É O DA CONVERSA **OU** O DO CONTATO.
+  // ⚠️ THE FILTERED MARKER IS THE CONVERSATION'S **OR** THE CONTACT'S.
   if (q.tag) query = aplicarMarcadores(query, q.tag, q.modo);
 
-  // No BANCO, e não em memória: filtrar depois de paginar devolveria páginas curtas —
-  // e, quando a página inteira estivesse lida, uma lista vazia que a tela apresentava …
+  // In the DATABASE, not in memory: filtering after paginating would return short pages —
+  // and, when the whole page was read, an empty list that the screen showed as …
   if (q.unread) query = query.gt("unread_count_for_assignee", 0);
 
   if (q.assigned_to === "me") {
@@ -199,25 +199,25 @@ export async function listConversationsHandler(
         '"assigned_to=me" requires a human actor.',
       );
     }
-    // "Minhas" é também o que eu PARTICIPO: o convite é da conversa e a aba Minhas
-    // é onde a convidada tem de achar — medido com navegador na mão no CR de 24/10 …
-    let idsParticipadas: string[] = [];
+    // "Mine" is also what I PARTICIPATE in: the invitation belongs to the conversation and the Mine tab
+    // is where the invitee must find it — measured by hand in a browser in the 10/24 CR …
+    let participatedIds: string[] = [];
     try {
-      const participadas = await supabase
+      const participations = await supabase
         .from("conversation_participants")
         .select("conversation_id")
         .eq("organization_id", ctx.organization_id)
         .eq("user_id", ctx.actor.id)
         .is("left_at", null);
-      idsParticipadas = (participadas.data ?? []).map((r) => r.conversation_id);
+      participatedIds = (participations.data ?? []).map((r) => r.conversation_id);
     } catch {
-      idsParticipadas = [];
+      participatedIds = [];
     }
-    if (idsParticipadas.length > 0) {
-      // ⚠️ participações ativas são convites manuais (poucas por pessoa) — daí
-      // entrarem juntas no `in()`.
+    if (participatedIds.length > 0) {
+      // ⚠️ active participations are manual invitations (few per person) — which is why
+      // they go together in the `in()`.
       query = query.or(
-        `assigned_to_user_id.eq.${ctx.actor.id},id.in.(${idsParticipadas.join(",")})`,
+        `assigned_to_user_id.eq.${ctx.actor.id},id.in.(${participatedIds.join(",")})`,
       );
     } else {
       query = query.eq("assigned_to_user_id", ctx.actor.id);
@@ -229,64 +229,64 @@ export async function listConversationsHandler(
   }
 
   if (q.search) {
-    // Dois escapes diferentes, para dois parsers diferentes, e eles NÃO se
-    // substituem:
-    const s = termoSeguroParaOr(normalizarTermoDeBusca(q.search));
+    // Two different escapes, for two different parsers, and they do NOT
+    // replace each other:
+    const term = termoSeguroParaOr(normalizarTermoDeBusca(q.search));
 
-    // Aqui havia só o `ilike` em `last_message_preview`. Para um atendente,
-    // achar a conversa pelo NOME do cliente é o caso mais comum — bem mais que …
-    const somenteDigitos = s.replace(/\D/g, "");
-    // 4 dígitos é o piso: "12" casaria metade da base e devolveria a lista
-    // inteira embaralhada — pior que não achar, porque PARECE que funcionou.
-    const pareceTelefone = somenteDigitos.length >= 4;
+    // Here there used to be only the `ilike` on `last_message_preview`. For an agent,
+    // finding the conversation by the customer's NAME is the most common case — far more than …
+    const digitsOnly = term.replace(/\D/g, "");
+    // 4 digits is the floor: "12" would match half the base and return the whole
+    // list shuffled — worse than not finding it, because it LOOKS like it worked.
+    const looksLikePhone = digitsOnly.length >= 4;
 
-    const camposDoContato = [
-      // Aqui havia `display_name.ilike.*s*`, `name.ilike.*s*` e
-      // `address_book_name.ilike.*s*`, e os três tinham o mesmo
-      `busca_sem_acento.like.*${termoSemAcento(s)}*`,
-      // O telefone tem OUTRO caminho: dígitos não têm acento, e o número é
-      // comparado só por dígitos (o `somenteDigitos` descarta o resto).
-      ...(pareceTelefone ? [`phone_number.ilike.*${somenteDigitos}*`] : []),
+    const contactFields = [
+      // Here there used to be `display_name.ilike.*s*`, `name.ilike.*s*` and
+      // `address_book_name.ilike.*s*`, and all three had the same
+      `busca_sem_acento.like.*${termoSemAcento(term)}*`,
+      // The phone has ANOTHER path: digits have no accent, and the number is
+      // compared by digits only (the `somenteDigitos` drops the rest).
+      ...(looksLikePhone ? [`phone_number.ilike.*${digitsOnly}*`] : []),
     ].join(",");
 
-    const { data: contatos } = await supabase
+    const { data: matchedContacts } = await supabase
       .from("contacts")
       .select("id")
-      // Service role bypassa RLS: o filtro de organização é manual e obrigatório.
+      // Service role bypasses RLS: the organization filter is manual and mandatory.
       .eq("organization_id", ctx.organization_id)
-      // Anonimizar é direito do titular. Voltar a encontrá-lo pelo nome antigo
-      // criaria um vazamento onde não havia.
+      // Anonymizing is the data subject's right. Finding them again by the old name
+      // would create a leak where there was none.
       .eq("is_anonymized", false)
-      // Pessoal não é achado pela busca (spec 21, etapa 7 — critério 2): nem por
-      // nome, nem por telefone. A prévia segue pelo `.not` da query principal.
+      // Personal is not found by search (spec 21, stage 7 — criterion 2): neither by
+      // name nor by phone. The preview still comes from the main query's `.not`.
       .eq("is_personal", false)
-      .or(camposDoContato)
-      // Teto obrigatório: a lista de ids viaja na URL do PostgREST, e uma busca
-      // por "a" sem limite estoura a requisição.
+      .or(contactFields)
+      // Mandatory ceiling: the id list travels in the PostgREST URL, and a search
+      // for "a" with no limit blows up the request.
       //
-      // ⚠️ 200 ERA ACIMA DO MURO, e o comentário acima descrevia o perigo certo
-      // com o número errado. Medido com o `postgrest-js` real e as `SELECT_COLS`
-      // deste arquivo:
+      // ⚠️ 200 WAS ABOVE THE WALL, and the comment above described the right danger
+      // with the wrong number. Measured with the real `postgrest-js` and this file's
+      // `SELECT_COLS`:
       //
       //     ids=  1 →   892 B      ids=186 →  8.098 B
       //     ids=100 → 4.753 B      ids=200 →  8.653 B   ← acima de 8.192
       //
-      // Kong 2.8.1 — o gateway que a Supabase põe na frente do PostgREST, e o
-      // mesmo que o stack local deste repo sobe — devolve `414 URI too long` a
-      // partir de ~187 ids. E o `error` desta consulta vira `500 internal_error`
-      // no handler, então o Inbox PARA: buscar "ana" ou "silva" numa base de
-      // milhares de contatos devolvia a tela quebrada, não uma lista pobre.
+      // Kong 2.8.1 — the gateway Supabase puts in front of PostgREST, and the
+      // same one this repo's local stack runs — returns `414 URI too long` from
+      // ~187 ids on. And this query's `error` becomes `500 internal_error`
+      // in the handler, so the Inbox STOPS: searching "ana" or "silva" in a base of
+      // thousands of contacts returned the broken screen, not a poor list.
       //
-      // O teto agora é de BYTES, não de linhas, porque é byte que estoura. O
-      // número de ids que cabe é consequência, e continua certo se as colunas
-      // ou o formato do id mudarem.
-      .limit(TETO_DE_CONTATOS_NA_BUSCA);
+      // The ceiling is now in BYTES, not rows, because it is bytes that overflow. The
+      // number of ids that fit is a consequence, and stays right if the columns
+      // or the id format change.
+      .limit(CONTACT_SEARCH_CAP);
 
-    // Ficha cujo TELEFONE EXTRA casa o número também entra na lista: a busca acima
-    // só olha o principal.
-    let idsDoExtra: string[] = [];
-    if (pareceTelefone) {
-      const { data: extras } = await supabase
+    // A contact whose EXTRA PHONE matches the number also enters the list: the search above
+    // only looks at the primary one.
+    let extraIds: string[] = [];
+    if (looksLikePhone) {
+      const { data: extraRows } = await supabase
         .from("contact_phones")
         .select("contact_id, contacts!inner(id)")
         .eq("organization_id", ctx.organization_id)
@@ -294,28 +294,28 @@ export async function listConversationsHandler(
         .eq("contacts.is_anonymized", false)
         .eq("contacts.is_personal", false)
         .is("contacts.is_merged_into", null)
-        .ilike("phone_number", `*${somenteDigitos}*`)
-        .limit(TETO_DE_CONTATOS_NA_BUSCA);
-      idsDoExtra = ((extras ?? []) as { contact_id: string }[]).map((r) => r.contact_id);
+        .ilike("phone_number", `*${digitsOnly}*`)
+        .limit(CONTACT_SEARCH_CAP);
+      extraIds = ((extraRows ?? []) as { contact_id: string }[]).map((r) => r.contact_id);
     }
 
-    const ids = idsQueCabemNaURL([
-      ...new Set([...(contatos ?? []).map((c) => (c as { id: string }).id), ...idsDoExtra]),
+    const ids = idsThatFitInUrl([
+      ...new Set([...(matchedContacts ?? []).map((c) => (c as { id: string }).id), ...extraIds]),
     ]);
     if (ids.length > 0) {
       query = query.or(
-        `last_message_preview.ilike.*${s}*,contact_id.in.(${ids.join(",")})`,
+        `last_message_preview.ilike.*${term}*,contact_id.in.(${ids.join(",")})`,
       );
     } else {
-      // Sem ids casados, um `contact_id.in.()` vazio é SQL inválido no
-      // PostgREST — a busca por conteúdo segue sozinha, como antes.
-      query = query.ilike("last_message_preview", `%${s}%`);
+      // With no matched ids, an empty `contact_id.in.()` is invalid SQL in
+      // PostgREST — the content search goes on alone, as before.
+      query = query.ilike("last_message_preview", `%${term}%`);
     }
   }
 
   if (q.cursor) {
-    const c = decodeCursor(q.cursor);
-    if (!c) {
+    const decoded = decodeCursor(q.cursor);
+    if (!decoded) {
       throw new ApiError(
         400,
         "invalid_cursor",
@@ -324,15 +324,15 @@ export async function listConversationsHandler(
         traduzir("Invalid cursor.", ctx.idioma ?? "en"),
       );
     }
-    const op = asc ? "gt" : "lt";
-    if (c.sort) {
+    const op = ascending ? "gt" : "lt";
+    if (decoded.sort) {
       query = query.or(
-        `${sortCol}.${op}.${c.sort},and(${sortCol}.eq.${c.sort},id.${op}.${c.id})`,
+        `${sortCol}.${op}.${decoded.sort},and(${sortCol}.eq.${decoded.sort},id.${op}.${decoded.id})`,
       );
     } else {
-      // Página já na região de sort NULL (nulls last): pagina só por id.
+      // Page already in the sort NULL region (nulls last): paginate by id only.
       query = query.is(sortCol, null);
-      query = asc ? query.gt("id", c.id) : query.lt("id", c.id);
+      query = ascending ? query.gt("id", decoded.id) : query.lt("id", decoded.id);
     }
   }
 
@@ -379,10 +379,10 @@ export async function getConversationHandler(
       traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
-  // Pessoal some até por link direto (spec 21, D10 — critério 1):
-  const pessoal = (data as unknown as { contacts?: { is_personal?: boolean } | null }).contacts
+  // Personal vanishes even through a direct link (spec 21, D10 — criterion 1):
+  const personal = (data as unknown as { contacts?: { is_personal?: boolean } | null }).contacts
     ?.is_personal;
-  if (pessoal === true) {
+  if (personal === true) {
     throw new ApiError(
       404,
       "not_found",
@@ -408,23 +408,23 @@ export async function patchConversationHandler(
     : null;
   if (observed) await exigirControleDaConversa(supabase, ctx, observed);
 
-  /** O ATALHO `status='claimed'` PASSA PELA RPC, e não escreve o dono aqui. */
-  const assumirPelaRpc =
+  /** The `status='claimed'` SHORTCUT GOES THROUGH THE RPC, and does not write the owner here. */
+  const claimViaRpc =
     input.status === "claimed" && ctx.actor.type === "user" ? ctx.actor.id : null;
 
-  if (assumirPelaRpc !== null) {
-    const { error: erroRpc } = await supabase.rpc("fn_conversation_assign", {
+  if (claimViaRpc !== null) {
+    const { error: rpcError } = await supabase.rpc("fn_conversation_assign", {
       p_organization_id: ctx.organization_id,
       p_conversation_id: conversationId,
-      p_to_user_id: assumirPelaRpc,
+      p_to_user_id: claimViaRpc,
       p_reason: "claim",
       p_expected_assignee: null,
-      // Sem lock otimista: este atalho nunca teve um, e passar a exigi-lo faria
-      // um cliente da API que hoje funciona começar a receber 409.
+      // No optimistic lock: this shortcut never had one, and starting to require it would make
+      // an API client that works today start receiving 409.
       p_enforce_expected: false,
     });
-    if (erroRpc) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, erroRpc.message);
+    if (rpcError) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, rpcError.message);
     }
   }
 
@@ -433,11 +433,11 @@ export async function patchConversationHandler(
       p_org: ctx.organization_id, p_conversation: conversationId, p_status: input.status,
       p_expected: input.expected_revision ?? observed?.service_revision,
     });
-    // PT409: revisão obsoleta (migration 0514). 40001: contato trocou no meio, ou banco anterior à 0514.
-    const conflito = statusError?.code === "PT409" || statusError?.code === "40001";
-    if (statusError) throw new ApiError(conflito ? 409 : statusError.code === "P0002" ? 404 : 500,
-      conflito ? "conflict" : statusError.code === "P0002" ? "not_found" : "internal_error", undefined, ctx.requestId,
-      conflito ? traduzir("The conversation changed. Refresh and try again.", ctx.idioma ?? "en") : statusError.message);
+    // PT409: stale revision (migration 0514). 40001: the contact changed mid-way, or a database older than 0514.
+    const conflict = statusError?.code === "PT409" || statusError?.code === "40001";
+    if (statusError) throw new ApiError(conflict ? 409 : statusError.code === "P0002" ? 404 : 500,
+      conflict ? "conflict" : statusError.code === "P0002" ? "not_found" : "internal_error", undefined, ctx.requestId,
+      conflict ? traduzir("The conversation changed. Refresh and try again.", ctx.idioma ?? "en") : statusError.message);
   }
   if (input.tags !== undefined) {
     update.tags = input.tags;
@@ -464,7 +464,7 @@ export async function patchConversationHandler(
     );
   }
 
-  const conv = data as unknown as Conversation;
+  const updatedConversation = data as unknown as Conversation;
 
   const a = actorAuditPayload(ctx.actor);
 
@@ -480,9 +480,9 @@ export async function patchConversationHandler(
     await audit({
       action,
       actorUserId: a.actorUserId,
-      organizationId: conv.organization_id,
+      organizationId: updatedConversation.organization_id,
       resourceType: "conversation",
-      resourceId: conv.id,
+      resourceId: updatedConversation.id,
       requestId: ctx.requestId,
       metadata: { ...a.metadataActor, status: input.status },
     });
@@ -491,15 +491,15 @@ export async function patchConversationHandler(
     await audit({
       action: "conversation.tags_changed",
       actorUserId: a.actorUserId,
-      organizationId: conv.organization_id,
+      organizationId: updatedConversation.organization_id,
       resourceType: "conversation",
-      resourceId: conv.id,
+      resourceId: updatedConversation.id,
       requestId: ctx.requestId,
       metadata: { ...a.metadataActor, tags: input.tags },
     });
   }
 
-  return conv;
+  return updatedConversation;
 }
 
 // mark read

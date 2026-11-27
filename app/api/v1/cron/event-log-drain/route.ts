@@ -20,10 +20,10 @@ async function handle(req: NextRequest): Promise<Response> {
 
   ensureHandlersRegistered();
   try {
-    // 200 também quando outra passada está drenando (`pulado: "outro_dreno"`):
-    // os dois crons tratam não-2xx como falha. Ver `trava-do-dreno.ts`.
-    const resumo = await drenarSozinho(createAdminClient());
-    return ok(resumo, { requestId });
+    // 200 also when another pass is draining (`pulado: "outro_dreno"`):
+    // both crons treat non-2xx as a failure. See `trava-do-dreno.ts`.
+    const summary = await drenarSozinho(createAdminClient());
+    return ok(summary, { requestId });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[event-log-drain.cron] threw", { error: detail, requestId });

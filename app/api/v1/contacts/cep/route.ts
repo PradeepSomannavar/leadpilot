@@ -15,7 +15,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma ?? "pt-BR");
+  const t = (text: string) => traduzir(text, authz.user.idioma ?? "pt-BR");
 
   const cep = normalizarCep(req.nextUrl.searchParams.get("cep"));
   if (!cep) {
@@ -26,12 +26,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   try {
-    const resultado = await createBrasilApiClient().lookupCep(cep);
-    if (!resultado.ok) {
-      if (resultado.code === "not_found") {
+    const result = await createBrasilApiClient().lookupCep(cep);
+    if (!result.ok) {
+      if (result.code === "not_found") {
         return fail("cep_nao_encontrado", t("Postal code not found."), 404, { requestId });
       }
-      if (resultado.code === "invalid_cep") {
+      if (result.code === "invalid_cep") {
         return fail("validation_failed", t("Postal code must have 8 digits."), 422, { requestId });
       }
       return fail(
@@ -42,14 +42,14 @@ export async function GET(req: NextRequest): Promise<Response> {
       );
     }
 
-    const endereco: CepConsultado = {
+    const address: CepConsultado = {
       cep: formatarCep(cep),
-      street: resultado.data.street ?? null,
-      district: resultado.data.neighborhood ?? null,
-      city: resultado.data.city ?? null,
-      state: resultado.data.state ?? null,
+      street: result.data.street ?? null,
+      district: result.data.neighborhood ?? null,
+      city: result.data.city ?? null,
+      state: result.data.state ?? null,
     };
-    return ok(endereco, { requestId });
+    return ok(address, { requestId });
   } catch {
     return fail(
       "upstream_unavailable",

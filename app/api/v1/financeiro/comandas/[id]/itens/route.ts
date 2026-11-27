@@ -1,4 +1,4 @@
-/** Os itens da comanda. */
+/** The tab's items. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -19,8 +19,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe.
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -29,9 +29,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = itemSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "invalid body", 422, {
+  const parsed = itemSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -40,33 +40,33 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supabase = await createClient();
   const org = authz.org.orgId;
 
-  const { data: comanda } = await supabase
+  const { data: tab } = await supabase
     .from("sales")
     .select("id, status, number, attendant_user_id, calendar_appointments(owner_user_id)")
     .eq("id", id)
     .maybeSingle();
-  if (!comanda) return fail("not_found", "Tab not found.", 404, { requestId });
-  if (comanda.status !== "open") {
+  if (!tab) return fail("not_found", "Tab not found.", 404, { requestId });
+  if (tab.status !== "open") {
     return fail("conflict", "Only an open tab accepts items.", 409, { requestId });
   }
 
-  // Sem atendente no corpo, vale o dono do agendamento da comanda e, sem ele, o
-  // da comanda (quem a abriu).
-  const agendamento = Array.isArray(comanda.calendar_appointments)
-    ? comanda.calendar_appointments[0]
-    : comanda.calendar_appointments;
-  const atendente =
-    lido.data.attendant_user_id ?? agendamento?.owner_user_id ?? comanda.attendant_user_id ?? null;
+  // Without an attendant in the body, the tab's appointment owner applies and, without that,
+  // the tab's (whoever opened it).
+  const appointment = Array.isArray(tab.calendar_appointments)
+    ? tab.calendar_appointments[0]
+    : tab.calendar_appointments;
+  const attendant =
+    parsed.data.attendant_user_id ?? appointment?.owner_user_id ?? tab.attendant_user_id ?? null;
 
   const percent = await percentualDoItem(supabase, org, {
-    attendantUserId: atendente,
-    eventTypeId: lido.data.event_type_id ?? null,
+    attendantUserId: attendant,
+    eventTypeId: parsed.data.event_type_id ?? null,
   });
 
   const total = totalDoItem({
-    quantidade: lido.data.quantity,
-    precoUnitarioCents: lido.data.unit_price_cents,
-    descontoCents: lido.data.discount_cents,
+    quantidade: parsed.data.quantity,
+    precoUnitarioCents: parsed.data.unit_price_cents,
+    descontoCents: parsed.data.discount_cents,
   });
 
   const { data, error } = await supabase
@@ -74,12 +74,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .insert({
       organization_id: org,
       sale_id: id,
-      event_type_id: lido.data.event_type_id ?? null,
-      description: lido.data.description,
-      attendant_user_id: atendente,
-      quantity: lido.data.quantity,
-      unit_price_cents: lido.data.unit_price_cents,
-      discount_cents: lido.data.discount_cents,
+      event_type_id: parsed.data.event_type_id ?? null,
+      description: parsed.data.description,
+      attendant_user_id: attendant,
+      quantity: parsed.data.quantity,
+      unit_price_cents: parsed.data.unit_price_cents,
+      discount_cents: parsed.data.discount_cents,
       total_cents: total,
       commission_percent: percent,
     })
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "sale",
     resourceId: id,
     requestId,
-    metadata: { number: comanda.number, item_id: data.id, total_cents: total, commission_percent: percent },
+    metadata: { number: tab.number, item_id: data.id, total_cents: total, commission_percent: percent },
   });
 
   return ok(data, { requestId });

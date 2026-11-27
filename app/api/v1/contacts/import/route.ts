@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/contacts/import — importa contatos de planilha CSV. */
+/** POST /api/v1/contacts/import — imports contacts from a CSV spreadsheet. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 
 const SOURCE_IMPORT_CSV = "import_csv";
 
-interface LinhaErro {
+interface RowError {
   linha: number;
   motivo: string;
 }
@@ -37,7 +37,7 @@ interface ImportSummary {
   total_linhas: number;
   imported: number;
   skipped_duplicates: number;
-  errors: LinhaErro[];
+  errors: RowError[];
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -46,30 +46,30 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only), igual ao POST unitário.
+  // Spec 13 §4: writes require agent+ (viewer is read-only), just like single-contact POST.
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const orgId = authz.org.orgId;
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (message: string) => traduzir(message, user.idioma);
 
-  // O documento do titular, na régua do PAÍS da organização (issue #1033): o
-  // cabeçalho aceito, a normalização do valor e a validação saem daqui.
-  const perfil = await perfilDaOrganizacao(supabase, orgId);
-  const doc = perfil.documento;
-  const schemaDoPais = contactCreateSchemaDoPais(perfil);
+  // The data subject's document follows the organization's COUNTRY rules (issue #1033).
+  // These determine the allowed header, normalization, and validation.
+  const profile = await perfilDaOrganizacao(supabase, orgId);
+  const doc = profile.documento;
+  const countrySchema = contactCreateSchemaDoPais(profile);
 
-  // 64 KB de folga para o envelope multipart; o file.size abaixo é o check do CSV.
-  const corpo = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
+  // Allow 64 KB for the multipart envelope; file.size below checks the CSV itself.
+  const cappedBody = await lerCorpoComTeto(req, CSV_MAX_BYTES + 64 * 1024, {
     requestId,
     idioma: user.idioma,
     acimaDoTeto: t("File larger than ") + `${Math.floor(CSV_MAX_BYTES / 1024 / 1024)}MB.`,
   });
-  if (!corpo.ok) return corpo.response;
+  if (!cappedBody.ok) return cappedBody.response;
 
   let file: File;
   try {
-    const form = await corpo.corpo.formData();
+    const form = await cappedBody.corpo.formData();
     const f = form.get("file");
     if (!(f instanceof File)) throw new Error("no file");
     file = f;
@@ -82,12 +82,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const nome = file.name ?? "";
-  const tipoOk =
-    nome.toLowerCase().endsWith(".csv") ||
+  const filename = file.name ?? "";
+  const validType =
+    filename.toLowerCase().endsWith(".csv") ||
     file.type === "text/csv" ||
     file.type === "application/vnd.ms-excel";
-  if (!tipoOk) {
+  if (!validType) {
     return fail(
       "validation_failed",
       t("Unsupported format — send a .csv file. In Excel, use 'Save As' → 'CSV UTF-8'."),
@@ -104,26 +104,26 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // ─── Parse + validação de linhas (puro; nada tocou no banco ainda) ───────
-  // Os BYTES, não `file.text()` — ver `decodificarCsv` (#483).
-  const decodificado = decodificarCsv(await file.arrayBuffer());
-  if ("erro" in decodificado) {
-    return fail("validation_failed", t(decodificado.erro), 422, { requestId });
+  // ─── Parse + validate rows (pure; no database writes yet) ───────
+  // Read the BYTES, not `file.text()` — see `decodificarCsv` (#483).
+  const decoded = decodificarCsv(await file.arrayBuffer());
+  if ("erro" in decoded) {
+    return fail("validation_failed", t(decoded.erro), 422, { requestId });
   }
-  const text = decodificado.texto;
+  const text = decoded.texto;
   const rows = parseCsv(text);
   if (rows.length < 2) {
     return fail("validation_failed", t("CSV is empty or has no data rows."), 422, { requestId });
   }
   const header = rows[0]!;
-  const mapeado = mapHeader(header, t, doc);
-  if (mapeado.motivo !== null) {
-    return fail("validation_failed", `${t("Invalid header:")} ${mapeado.motivo}.`, 422, {
+  const mappedHeader = mapHeader(header, t, doc);
+  if (mappedHeader.motivo !== null) {
+    return fail("validation_failed", `${t("Invalid header:")} ${mappedHeader.motivo}.`, 422, {
       details: { header: header.join(", ") },
       requestId,
     });
   }
-  const indices = mapeado.indices;
+  const columnIndexes = mappedHeader.indices;
 
   const dataRows = rows.slice(1);
   if (dataRows.length > CSV_MAX_DATA_ROWS) {
@@ -135,51 +135,51 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const candidatos: Array<{ linha: number; contato: Record<string, unknown> }> = [];
-  const errors: LinhaErro[] = [];
+  const candidates: Array<{ linha: number; contato: Record<string, unknown> }> = [];
+  const errors: RowError[] = [];
 
   for (let i = 0; i < dataRows.length; i++) {
-    const linha = i + 2; // 1-based contando o cabeçalho — bate com o editor de planilhas.
-    const { contato, motivo } = mapLinha(dataRows[i]!, indices, t, doc, perfil.telefoneExemplo);
-    if (motivo !== null) {
-      errors.push({ linha, motivo });
+    const rowNumber = i + 2; // 1-based, counting the header to match spreadsheet editors.
+    const { contato: contact, motivo: reason } = mapLinha(dataRows[i]!, columnIndexes, t, doc, profile.telefoneExemplo);
+    if (reason !== null) {
+      errors.push({ linha: rowNumber, motivo: reason });
       continue;
     }
-    if (contato.cpf && !doc.valida(contato.cpf)) {
-      // O texto sai do PERFIL: no Brasil continua "CPF inválido: …" (a mesma
-      // chave do dicionário), e país sem checksum público diz na mensagem que a …
-      errors.push({ linha, motivo: t(doc.mensagemInvalido + ": ") + `"${contato.cpf}"` });
+    if (contact.cpf && !doc.valida(contact.cpf)) {
+      // The PROFILE supplies the message. Brazil still uses "Invalid CPF: …" (the same
+      // dictionary key), and a country with no public checksum says in the message that …
+      errors.push({ linha: rowNumber, motivo: t(doc.mensagemInvalido + ": ") + `"${contact.cpf}"` });
       continue;
     }
-    const parsed = schemaDoPais.safeParse({ ...contato, source: SOURCE_IMPORT_CSV });
+    const parsed = countrySchema.safeParse({ ...contact, source: SOURCE_IMPORT_CSV });
     if (!parsed.success) {
-      const primeiro = parsed.error.issues[0];
-      errors.push({ linha, motivo: primeiro?.message ?? t("invalid data") });
+      const firstIssue = parsed.error.issues[0];
+      errors.push({ linha: rowNumber, motivo: firstIssue?.message ?? t("invalid data") });
       continue;
     }
-    candidatos.push({ linha, contato: parsed.data as Record<string, unknown> });
+    candidates.push({ linha: rowNumber, contato: parsed.data as Record<string, unknown> });
   }
 
-  if (candidatos.length === 0) {
-    const resumo: ImportSummary = {
+  if (candidates.length === 0) {
+    const summary: ImportSummary = {
       total_linhas: dataRows.length,
       imported: 0,
       skipped_duplicates: 0,
       errors,
     };
-    return ok(resumo, { requestId });
+    return ok(summary, { requestId });
   }
 
-  // Os índices únicos são parciais (excluem mesclados), então a
-  // busca espelha o WHERE do índice — filtrar pelo que o índice não cobre …
-  const phones = candidatos
+  // The unique indexes are partial (they exclude merged records), so lookups
+  // mirror the index WHERE clause — filtering by what the index doesn't cover …
+  const phones = candidates
     .map((c) => c.contato.phone_number as string | undefined)
     .filter((p): p is string => typeof p === "string");
-  const emails = candidatos
+  const emails = candidates
     .map((c) => c.contato.email as string | undefined)
     .filter((e): e is string => typeof e === "string");
 
-  const existentes = new Set<string>();
+  const existingIdentifiers = new Set<string>();
   if (phones.length > 0) {
     const lookup = [...new Set(phones.flatMap((p) => phoneLookupVariants(p)))];
     const { data } = await supabase
@@ -191,14 +191,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       .in("phone_number", lookup);
     for (const r of data ?? []) {
       for (const v of phoneLookupVariants((r as { phone_number: string }).phone_number)) {
-        existentes.add(`tel:${v}`);
+        existingIdentifiers.add(`tel:${v}`);
       }
     }
-    // Número que é EXTRA de uma ficha viva já é contato da org: conta como
-    // duplicado aqui, em vez de chegar ao insert e cair no 23505 do banco.
-    const donosDosExtras = await contatosDonosDosExtras(supabase, orgId, lookup);
-    for (const numero of donosDosExtras.keys()) {
-      for (const v of phoneLookupVariants(numero)) existentes.add(`tel:${v}`);
+    // An ADDITIONAL number on an active record already belongs to a contact in the org.
+    // Count it as a duplicate here rather than trying the insert and getting 23505.
+    const additionalPhoneOwners = await contatosDonosDosExtras(supabase, orgId, lookup);
+    for (const phoneNumber of additionalPhoneOwners.keys()) {
+      for (const v of phoneLookupVariants(phoneNumber)) existingIdentifiers.add(`tel:${v}`);
     }
   }
   if (emails.length > 0) {
@@ -208,21 +208,21 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("organization_id", orgId)
       .is("is_merged_into", null)
       .in("email_normalized", emails.map((e) => e.toLowerCase()));
-    for (const r of data ?? []) existentes.add(`email:${(r as { email_normalized: string }).email_normalized}`);
+    for (const r of data ?? []) existingIdentifiers.add(`email:${(r as { email_normalized: string }).email_normalized}`);
   }
 
-  // ─── Insert linha a linha com desfecho individual ─────────────────────────
+  // ─── Insert one row at a time and record each outcome ─────────────────────────
   let imported = 0;
   let skippedDuplicates = 0;
 
-  for (const { linha, contato } of candidatos) {
-    const phone = contato.phone_number as string | undefined;
-    const email = contato.email as string | undefined;
-    // Só contatos existentes ou gravados com sucesso reservam identificadores.
-    // Cada repetição chega aqui para ter desfecho;
+  for (const { linha: rowNumber, contato: contact } of candidates) {
+    const phone = contact.phone_number as string | undefined;
+    const email = contact.email as string | undefined;
+    // Only existing contacts or successful writes reserve identifiers.
+    // Each repeated row reaches this point to get an outcome;
     if (
-      (phone && phoneLookupVariants(phone).some((v) => existentes.has(`tel:${v}`))) ||
-      (email && existentes.has(`email:${email.toLowerCase()}`))
+      (phone && phoneLookupVariants(phone).some((v) => existingIdentifiers.has(`tel:${v}`))) ||
+      (email && existingIdentifiers.has(`email:${email.toLowerCase()}`))
     ) {
       skippedDuplicates += 1;
       continue;
@@ -231,64 +231,64 @@ export async function POST(req: NextRequest): Promise<Response> {
     const insertRow: Record<string, unknown> = {
       organization_id: orgId,
       created_by_user_id: user.id,
-      name: contato.name ?? null,
-      display_name: contato.display_name ?? null,
-      email: contato.email ?? null,
-      phone_number: contato.phone_number ?? null,
-      birthdate: contato.birthdate ?? null,
-      tags: contato.tags ?? [],
+      name: contact.name ?? null,
+      display_name: contact.display_name ?? null,
+      email: contact.email ?? null,
+      phone_number: contact.phone_number ?? null,
+      birthdate: contact.birthdate ?? null,
+      tags: contact.tags ?? [],
       source: SOURCE_IMPORT_CSV,
       source_metadata: {},
       consent: {},
     };
-    if (contato.cpf) {
-      // LGPD: hash (dedupe) e versão cifrada nascem JUNTOS — o CHECK
-      // `contacts_cpf_consistency` recusa a linha se só um dos dois existir …
-      Object.assign(insertRow, await camposCpfParaGravar(supabase, contato.cpf as string));
+    if (contact.cpf) {
+      // LGPD: create the hash (dedupe) and encrypted value TOGETHER. The
+      // `contacts_cpf_consistency` CHECK rejects the row if only one exists …
+      Object.assign(insertRow, await camposCpfParaGravar(supabase, contact.cpf as string));
     }
 
-    const { data: criado, error: insErr } = await supabase
+    const { data: created, error: insErr } = await supabase
       .from("contacts")
       .insert(insertRow)
       .select("id, display_name, phone_number")
       .single();
 
     if (insErr) {
-      // Conflito de corrida com os índices únicos = duplicado, não erro.
+      // A unique-index conflict from a concurrent write means duplicate, not error.
       if (insErr.code === "23505") {
         skippedDuplicates += 1;
         continue;
       }
-      errors.push({ linha, motivo: insErr.message });
+      errors.push({ linha: rowNumber, motivo: insErr.message });
       continue;
     }
 
     imported += 1;
-    if (phone) existentes.add(`tel:${phone}`);
-    if (email) existentes.add(`email:${email.toLowerCase()}`);
+    if (phone) existingIdentifiers.add(`tel:${phone}`);
+    if (email) existingIdentifiers.add(`email:${email.toLowerCase()}`);
 
-    // A criação unitária abre a conversa do contato novo; esta porta não abre, e
-    // isso é REGRA, não esquecimento.
+    // Single-contact creation opens a conversation for the new contact. This route
+    // does not, by DESIGN rather than omission.
     await abrirConversaDoContatoNovo(supabase, {
       porta: "importacao_csv",
       organizationId: orgId,
-      contactId: (criado as { id: string }).id,
+      contactId: (created as { id: string }).id,
       phoneNumber: phone ?? null,
       requestId,
     });
 
-    // Mesmo evento do create unitário — quem consome `contact.created`
-    // (workers, métricas) trata importado e manual igual.
+    // Emit the same event as single-contact creation. `contact.created` consumers
+    // (workers, metrics) treat imported and manually created contacts alike.
     await supabase
       .rpc("emit_event", {
         p_event_type: "contact.created",
         p_entity_kind: "contact",
-        p_entity_id: (criado as { id: string }).id,
+        p_entity_id: (created as { id: string }).id,
         p_payload: {
           source: SOURCE_IMPORT_CSV,
-          has_email: !!contato.email,
-          has_phone: !!contato.phone_number,
-          has_cpf: !!contato.cpf,
+          has_email: !!contact.email,
+          has_phone: !!contact.phone_number,
+          has_cpf: !!contact.cpf,
         },
         p_metadata: { request_id: requestId, actor_type: "user" },
         p_organization_id: orgId,
@@ -314,11 +314,11 @@ export async function POST(req: NextRequest): Promise<Response> {
     },
   });
 
-  const resumo: ImportSummary = {
+  const summary: ImportSummary = {
     total_linhas: dataRows.length,
     imported,
     skipped_duplicates: skippedDuplicates,
     errors,
   };
-  return ok(resumo, { requestId });
+  return ok(summary, { requestId });
 }

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST   /api/v1/conversations/[id]/snooze — define lembrete ("avise se o lead não responder em X h").
- * DELETE /api/v1/conversations/[id]/snooze — cancela o lembrete ativo.
+ * POST   /api/v1/conversations/[id]/snooze — sets a reminder ("notify me if the lead doesn't reply in X h").
+ * DELETE /api/v1/conversations/[id]/snooze — cancels the active reminder.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -15,18 +15,18 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteParams {
+interface RouteParameters {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function POST(req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -66,14 +66,14 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok({ snooze_until: snoozeUntil }, { requestId });
 }
 
-export async function DELETE(_req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function DELETE(_req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 

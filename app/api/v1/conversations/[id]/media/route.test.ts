@@ -17,26 +17,26 @@ vi.mock("@/lib/mcp/auth", async () => {
   return { ...actual, validateBearerToken: vi.fn() };
 });
 
-// Depois do vi.mock acima: pega a versão mockada.
+// After the vi.mock above: get the mocked version.
 const { validateBearerToken } = await import("@/lib/mcp/auth");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CONV_ID = "33333333-3333-4333-8333-333333333333";
-const CAMINHO = `/api/v1/conversations/${CONV_ID}/media`;
+const PATH = `/api/v1/conversations/${CONV_ID}/media`;
 
-/** Client falso: conversa inexistente → a rota responde 404 se passar do teto. */
-function clientSemConversa() {
+/** Fake client: the conversation is missing, so the route returns 404 if it passes the limit. */
+function clientWithoutConversation() {
   const maybeSingle = vi.fn(async () => ({ data: null, error: null }));
   const chain = { select: () => chain, eq: () => chain, maybeSingle };
   return { from: vi.fn(() => chain) };
 }
 
-let admin: ReturnType<typeof clientSemConversa>;
-let sessao: ReturnType<typeof clientSemConversa>;
+let admin: ReturnType<typeof clientWithoutConversation>;
+let session: ReturnType<typeof clientWithoutConversation>;
 
 function postReq(headers?: HeadersInit): NextRequest {
-  return new NextRequest(`http://localhost${CAMINHO}`, { method: "POST", headers });
+  return new NextRequest(`http://localhost${PATH}`, { method: "POST", headers });
 }
 const ctx = { params: Promise.resolve({ id: CONV_ID }) };
 
@@ -52,19 +52,19 @@ function tokenOk(): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  admin = clientSemConversa();
-  sessao = clientSemConversa();
+  admin = clientWithoutConversation();
+  session = clientWithoutConversation();
   vi.mocked(createAdminClient).mockReturnValue(admin as never);
-  vi.mocked(createClient).mockResolvedValue(sessao as never);
+  vi.mocked(createClient).mockResolvedValue(session as never);
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true } as never);
 });
 
-describe("POST /api/v1/conversations/[id]/media — teto de escrita do Bearer", () => {
-  it("está em PUBLIC_PATHS: o Bearer chega ao handler, e o teto daqui é o único", () => {
-    expect(isPublicPath(CAMINHO)).toBe(true);
+describe("POST /api/v1/conversations/[id]/media — Bearer write limit", () => {
+  it("is in PUBLIC_PATHS: Bearer reaches the handler and this is the only limit", () => {
+    expect(isPublicPath(PATH)).toBe(true);
   });
 
-  it("acima do teto do token → 429 com Retry-After, a conversa nem é consultada", async () => {
+  it("returns 429 with Retry-After above the token limit without querying the conversation", async () => {
     tokenOk();
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false } as never);
     const { POST } = await import("./route");
@@ -76,7 +76,7 @@ describe("POST /api/v1/conversations/[id]/media — teto de escrita do Bearer", 
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("conversation_media:tok:tok-1");
   });
 
-  it("acima do teto da organização → 429, a conversa nem é consultada", async () => {
+  it("returns 429 above the organization limit without querying the conversation", async () => {
     tokenOk();
     vi.mocked(checkRateLimit)
       .mockResolvedValueOnce({ allowed: true } as never)
@@ -89,7 +89,7 @@ describe("POST /api/v1/conversations/[id]/media — teto de escrita do Bearer", 
     expect(vi.mocked(checkRateLimit).mock.calls[1]?.[0]).toBe(`conversation_media:org:${ORG_ID}`);
   });
 
-  it("dentro do teto → segue para o handler", async () => {
+  it("continues to the handler within the limit", async () => {
     tokenOk();
     const { POST } = await import("./route");
     const res = await POST(postReq({ authorization: "Bearer dsk_abc_def" }), ctx);
@@ -98,7 +98,7 @@ describe("POST /api/v1/conversations/[id]/media — teto de escrita do Bearer", 
     expect(admin.from).toHaveBeenCalledWith("conversations");
   });
 
-  it("pela sessão do navegador não há teto: o contador nem é tocado", async () => {
+  it("does not touch the counter for a browser session", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: USER_ID, idioma: "pt-BR" },
@@ -109,6 +109,6 @@ describe("POST /api/v1/conversations/[id]/media — teto de escrita do Bearer", 
 
     expect(res.status).toBe(404);
     expect(checkRateLimit).not.toHaveBeenCalled();
-    expect(sessao.from).toHaveBeenCalledWith("conversations");
+    expect(session.from).toHaveBeenCalledWith("conversations");
   });
 });

@@ -20,13 +20,13 @@ import {
 
 import { POST } from "./route";
 
-const { SESSAO_NO_TOKEN } = vi.hoisted(() => ({
+const { SESSAO_NO_TOKEN: SESSION_NO_TOKEN } = vi.hoisted(() => ({
   SESSAO_NO_TOKEN: "cliente de sessão usado no ramo do token",
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(() => {
-    throw new Error(SESSAO_NO_TOKEN);
+    throw new Error(SESSION_NO_TOKEN);
   }),
 }));
 vi.mock("@/lib/auth/server", async () => {
@@ -34,7 +34,7 @@ vi.mock("@/lib/auth/server", async () => {
   return {
     ...actual,
     loadAuthUser: () => {
-      throw new Error(SESSAO_NO_TOKEN);
+      throw new Error(SESSION_NO_TOKEN);
     },
   };
 });
@@ -56,20 +56,20 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CONV_A = "c1c1c1c1-1111-4111-8111-c1c1c1c1c1c1";
 const CONV_B = "c2c2c2c2-2222-4222-8222-c2c2c2c2c2c2";
 
-/** Nenhuma: `conversations` tem `organization_id` (baseline.sql). */
-const TABELAS_SEM_ORGANIZACAO: readonly string[] = [];
+/** None: `conversations` has `organization_id` (baseline.sql). */
+const TABLES_WITHOUT_ORGANIZATION: readonly string[] = [];
 
-// O valor do cabeçalho é montado em runtime: o literal com o prefixo e o valor
-// juntos não precisa existir no arquivo para provar o CAMINHO.
-const COMO_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
-const COMO_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
+// The header is assembled at runtime: the prefix and value do not need to
+// appear together as a literal in the file to prove the PATH.
+const AS_ORG_A = { authorization: ["Bearer", "dsk_teste_a"].join(" ") };
+const AS_ORG_B = { authorization: ["Bearer", "dsk_teste_b"].join(" ") };
 
-type Falso = ReturnType<typeof criarClienteAdminFalso>;
+type Fake = ReturnType<typeof criarClienteAdminFalso>;
 
-let falso: Falso;
+let fake: Fake;
 
-/** Uma conversa de A e uma de B, na mesma tabela. */
-function montarFalso(): Falso {
+/** One conversation for A and one for B in the same table. */
+function createFake(): Fake {
   return criarClienteAdminFalso({
     orgDona: ORG_A,
     linhas: {
@@ -78,56 +78,56 @@ function montarFalso(): Falso {
         { id: CONV_B, organization_id: ORG_B },
       ],
     },
-    tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO,
+    tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION,
   });
 }
 
-function tokenDe(
+function setToken(
   organizationId: string,
   tokenId: string,
-  opcoes: { role?: Role; scopes?: string[] } = {},
+  options: { role?: Role; scopes?: string[] } = {},
 ): void {
-  const role = opcoes.role ?? "agent";
+  const role = options.role ?? "agent";
   vi.mocked(validateBearerToken).mockResolvedValue({
     organizationId,
     role,
     actor: { type: "api_token", id: tokenId, role },
     apiTokenId: tokenId,
-    scopes: opcoes.scopes ?? ["mcp:write"],
+    scopes: options.scopes ?? ["mcp:write"],
   });
 }
 
-/** Um PNG mínimo: a rota só confere o tipo declarado e o tamanho, não a assinatura dos bytes. */
-function arquivoPng(): File {
+/** A minimal PNG: the route checks the declared type and size, not the byte signature. */
+function pngFile(): File {
   return new File([new Uint8Array([137, 80, 78, 71])], "a.png", { type: "image/png" });
 }
 
-function chamar(conversa: string, cabecalhos: Record<string, string> = {}): Promise<Response> {
+function callRoute(conversation: string, headers: Record<string, string> = {}): Promise<Response> {
   const form = new FormData();
-  form.set("file", arquivoPng());
-  const req = new NextRequest(`http://localhost/api/v1/conversations/${conversa}/notes/media`, {
+  form.set("file", pngFile());
+  const req = new NextRequest(`http://localhost/api/v1/conversations/${conversation}/notes/media`, {
     method: "POST",
-    headers: cabecalhos,
+    headers,
     body: form,
   });
-  return POST(req, { params: Promise.resolve({ id: conversa }) });
+  return POST(req, { params: Promise.resolve({ id: conversation }) });
 }
 
-type Corpo = {
+type ResponseBody = {
   data?: { storage_path?: string; media_mime?: string; media_size_bytes?: number; kind?: string };
   error?: { code?: string };
 };
 
-async function jsonDe(res: Response): Promise<Corpo> {
-  return (await res.json()) as Corpo;
+async function readJson(response: Response): Promise<ResponseBody> {
+  return (await response.json()) as ResponseBody;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  falso = montarFalso();
-  vi.mocked(createAdminClient).mockReturnValue(falso.cliente as never);
+  fake = createFake();
+  vi.mocked(createAdminClient).mockReturnValue(fake.cliente as never);
   vi.mocked(createClient).mockImplementation(() => {
-    throw new Error(SESSAO_NO_TOKEN);
+    throw new Error(SESSION_NO_TOKEN);
   });
   vi.mocked(checkRateLimit).mockReset();
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true, count: 1, limit: 30, window_sec: 60 });
@@ -136,119 +136,119 @@ beforeEach(() => {
   vi.mocked(validateBearerToken).mockReset();
 });
 
-describe("POST /api/v1/conversations/[id]/notes/media — token de integração", () => {
-  it("token de A alcança o recurso de A: lê a conversa de A com o filtro da organização e sobe o arquivo em internal-media sob a organização de A", async () => {
-    tokenDe(ORG_A, TOKEN_A);
-    const res = await chamar(CONV_A, COMO_A);
+describe("POST /api/v1/conversations/[id]/notes/media — integration token", () => {
+  it("an A token reads A's conversation with the organization filter and uploads to internal-media under A", async () => {
+    setToken(ORG_A, TOKEN_A);
+    const res = await callRoute(CONV_A, AS_ORG_A);
 
     expect(res.status, await res.clone().text()).toBe(200);
-    const corpo = await jsonDe(res);
-    expect(corpo.data).toMatchObject({ media_mime: "image/png", media_size_bytes: 4, kind: "image" });
-    expect(corpo.data?.storage_path).toMatch(new RegExp(`^${ORG_A}/${CONV_A}/note-[0-9a-f-]{36}\\.png$`));
-    // O token não é recusado pelo guarda de acompanhamento de suporte: ele roda e devolve null.
+    const body = await readJson(res);
+    expect(body.data).toMatchObject({ media_mime: "image/png", media_size_bytes: 4, kind: "image" });
+    expect(body.data?.storage_path).toMatch(new RegExp(`^${ORG_A}/${CONV_A}/note-[0-9a-f-]{36}\\.png$`));
+    // The token is not rejected by the support-write guard: it runs and returns null.
     expect(requireSupportWrite).toHaveBeenCalledTimes(1);
 
-    // Um único upload, no bucket das notas (e não no do canal do cliente), debaixo da organização de A.
-    expect(falso.uploads).toHaveLength(1);
-    expect(falso.uploads[0]).toMatchObject({ bucket: "internal-media", operacao: "upload" });
-    expect(falso.uploads[0]?.caminho.startsWith(`${ORG_A}/`)).toBe(true);
-    expect(falso.uploads[0]?.caminho).toBe(corpo.data?.storage_path);
-    expect(arquivosForaDaOrganizacao(falso.uploads, ORG_A)).toEqual([]);
+    // One upload to the notes bucket (not the customer's channel bucket), under organization A.
+    expect(fake.uploads).toHaveLength(1);
+    expect(fake.uploads[0]).toMatchObject({ bucket: "internal-media", operacao: "upload" });
+    expect(fake.uploads[0]?.caminho.startsWith(`${ORG_A}/`)).toBe(true);
+    expect(fake.uploads[0]?.caminho).toBe(body.data?.storage_path);
+    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_A)).toEqual([]);
 
-    // Uma única consulta: a conversa, filtrada pelo id do path E pela organização do token.
-    expect(falso.cadeias).toHaveLength(1);
-    expect(falso.cadeias[0]).toMatchObject({ tabela: "conversations", operacao: "select" });
-    expect(falso.cadeias[0]?.filtros).toContainEqual(["id", CONV_A]);
-    expect(falso.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
+    // One query: the conversation, filtered by the path ID AND the token's organization.
+    expect(fake.cadeias).toHaveLength(1);
+    expect(fake.cadeias[0]).toMatchObject({ tabela: "conversations", operacao: "select" });
+    expect(fake.cadeias[0]?.filtros).toContainEqual(["id", CONV_A]);
+    expect(fake.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
     expect(
-      cadeiasForaDaOrganizacao(falso.cadeias, ORG_A, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(fake.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(falso.rpcs, ORG_A)).toEqual([]);
-    // Nenhuma linha de tabela é gravada: o anexo só vai para o bucket.
-    expect(cadeiasDeEscrita(falso.cadeias)).toEqual([]);
+    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_A)).toEqual([]);
+    // No table rows are written: the attachment is uploaded to the bucket only.
+    expect(cadeiasDeEscrita(fake.cadeias)).toEqual([]);
     expect(requireRole).not.toHaveBeenCalled();
   });
 
-  it("token de B não alcança o recurso de A: 404 not_found, nada sobe e nenhuma escrita acontece", async () => {
-    tokenDe(ORG_B, TOKEN_B);
-    const res = await chamar(CONV_A, COMO_B);
+  it("a B token cannot access A's resource: 404 not_found, no upload, and no writes", async () => {
+    setToken(ORG_B, TOKEN_B);
+    const res = await callRoute(CONV_A, AS_ORG_B);
 
     expect(res.status, await res.clone().text()).toBe(404);
-    expect((await jsonDe(res)).error?.code).toBe("not_found");
+    expect((await readJson(res)).error?.code).toBe("not_found");
 
-    // A rota para na consulta da conversa: ela roda com o filtro de B e não casa a linha de A.
-    expect(falso.cadeias).toHaveLength(1);
-    expect(falso.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_B]);
-    expect(cadeiasDeEscrita(falso.cadeias)).toEqual([]);
+    // The route stops at the conversation query: it uses B's filter and does not match A's row.
+    expect(fake.cadeias).toHaveLength(1);
+    expect(fake.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_B]);
+    expect(cadeiasDeEscrita(fake.cadeias)).toEqual([]);
     expect(
-      cadeiasForaDaOrganizacao(falso.cadeias, ORG_B, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(fake.cadeias, ORG_B, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    expect(rpcsForaDaOrganizacao(falso.rpcs, ORG_B)).toEqual([]);
-    expect(falso.uploads).toEqual([]);
+    expect(rpcsForaDaOrganizacao(fake.rpcs, ORG_B)).toEqual([]);
+    expect(fake.uploads).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("controle: o mesmo token de B alcança a conversa de B, e o arquivo sobe sob a organização de B", async () => {
-    tokenDe(ORG_B, TOKEN_B);
-    const res = await chamar(CONV_B, COMO_B);
+  it("control: the same B token accesses B's conversation and uploads under organization B", async () => {
+    setToken(ORG_B, TOKEN_B);
+    const res = await callRoute(CONV_B, AS_ORG_B);
 
     expect(res.status, await res.clone().text()).toBe(200);
-    const corpo = await jsonDe(res);
-    expect(corpo.data?.storage_path?.startsWith(`${ORG_B}/${CONV_B}/note-`)).toBe(true);
-    expect(falso.uploads).toHaveLength(1);
-    expect(falso.uploads[0]).toMatchObject({ bucket: "internal-media" });
-    expect(arquivosForaDaOrganizacao(falso.uploads, ORG_B)).toEqual([]);
-    expect(falso.uploads[0]?.caminho.includes(ORG_A)).toBe(false);
+    const body = await readJson(res);
+    expect(body.data?.storage_path?.startsWith(`${ORG_B}/${CONV_B}/note-`)).toBe(true);
+    expect(fake.uploads).toHaveLength(1);
+    expect(fake.uploads[0]).toMatchObject({ bucket: "internal-media" });
+    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_B)).toEqual([]);
+    expect(fake.uploads[0]?.caminho.includes(ORG_A)).toBe(false);
   });
 
-  it("token sem mcp:write é recusado com 403, sem consulta nem upload", async () => {
-    tokenDe(ORG_A, TOKEN_A, { scopes: ["mcp:read"] });
-    const res = await chamar(CONV_A, COMO_A);
+  it("rejects a token without mcp:write with 403 without querying or uploading", async () => {
+    setToken(ORG_A, TOKEN_A, { scopes: ["mcp:read"] });
+    const res = await callRoute(CONV_A, AS_ORG_A);
 
     expect(res.status).toBe(403);
-    expect((await jsonDe(res)).error?.code).toBe("forbidden_role");
-    expect(falso.cadeias).toEqual([]);
-    expect(falso.uploads).toEqual([]);
+    expect((await readJson(res)).error?.code).toBe("forbidden_role");
+    expect(fake.cadeias).toEqual([]);
+    expect(fake.uploads).toEqual([]);
   });
 
-  it("token viewer é recusado com 403, sem consulta nem upload", async () => {
-    tokenDe(ORG_A, TOKEN_A, { role: "viewer" });
-    const res = await chamar(CONV_A, COMO_A);
+  it("rejects a viewer token with 403 without querying or uploading", async () => {
+    setToken(ORG_A, TOKEN_A, { role: "viewer" });
+    const res = await callRoute(CONV_A, AS_ORG_A);
 
     expect(res.status).toBe(403);
-    expect((await jsonDe(res)).error?.code).toBe("forbidden_role");
-    expect(falso.cadeias).toEqual([]);
-    expect(falso.uploads).toEqual([]);
+    expect((await readJson(res)).error?.code).toBe("forbidden_role");
+    expect(fake.cadeias).toEqual([]);
+    expect(fake.uploads).toEqual([]);
   });
 
-  it("acima do teto do token → 429 com Retry-After, sem consulta nem upload", async () => {
-    tokenDe(ORG_A, TOKEN_A);
+  it("returns 429 with Retry-After above the token limit without querying or uploading", async () => {
+    setToken(ORG_A, TOKEN_A);
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false, count: 31, limit: 30, window_sec: 60 });
-    const res = await chamar(CONV_A, COMO_A);
+    const res = await callRoute(CONV_A, AS_ORG_A);
 
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBeTruthy();
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe(`conversation_notes:tok:${TOKEN_A}`);
-    expect(falso.cadeias).toEqual([]);
-    expect(falso.uploads).toEqual([]);
+    expect(fake.cadeias).toEqual([]);
+    expect(fake.uploads).toEqual([]);
   });
 });
 
-describe("POST /api/v1/conversations/[id]/notes/media — sessão de navegador", () => {
-  it("sessão continua com o mesmo portão: requireRole agent, a conversa lida pelo cliente da sessão e sem teto", async () => {
-    const sessao = criarClienteAdminFalso({
+describe("POST /api/v1/conversations/[id]/notes/media — browser session", () => {
+  it("keeps the same gate: requireRole agent, session client reads the conversation, and no token limit", async () => {
+    const session = criarClienteAdminFalso({
       orgDona: ORG_A,
       linhas: { conversations: [{ id: CONV_A, organization_id: ORG_A }] },
-      tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO,
+      tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION,
     });
-    vi.mocked(createClient).mockResolvedValue(sessao.cliente as never);
+    vi.mocked(createClient).mockResolvedValue(session.cliente as never);
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: USER_ID, idioma: "pt-BR" },
       org: { orgId: ORG_A, name: "Org", role: "agent" },
     } as never);
 
-    const res = await chamar(CONV_A);
+    const res = await callRoute(CONV_A);
 
     expect(res.status, await res.clone().text()).toBe(200);
 
@@ -258,16 +258,16 @@ describe("POST /api/v1/conversations/[id]/notes/media — sessão de navegador",
     expect(validateBearerToken).not.toHaveBeenCalled();
     expect(checkRateLimit).not.toHaveBeenCalled();
 
-    // A conversa foi lida pelo cliente da SESSÃO, com o filtro da organização.
-    expect(sessao.cadeias).toHaveLength(1);
-    expect(sessao.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
+    // The conversation was read by the SESSION client with the organization filter.
+    expect(session.cadeias).toHaveLength(1);
+    expect(session.cadeias[0]?.filtros).toContainEqual(["organization_id", ORG_A]);
     expect(
-      cadeiasForaDaOrganizacao(sessao.cadeias, ORG_A, { tabelasSemOrganizacao: TABELAS_SEM_ORGANIZACAO }),
+      cadeiasForaDaOrganizacao(session.cadeias, ORG_A, { tabelasSemOrganizacao: TABLES_WITHOUT_ORGANIZATION }),
     ).toEqual([]);
-    // O arquivo sobe pelo cliente admin, sob a organização da sessão; o admin não consultou tabela.
-    expect(falso.cadeias).toEqual([]);
-    expect(falso.uploads).toHaveLength(1);
-    expect(falso.uploads[0]).toMatchObject({ bucket: "internal-media", operacao: "upload" });
-    expect(arquivosForaDaOrganizacao(falso.uploads, ORG_A)).toEqual([]);
+    // Upload uses the admin client under the session's organization; admin did not query any tables.
+    expect(fake.cadeias).toEqual([]);
+    expect(fake.uploads).toHaveLength(1);
+    expect(fake.uploads[0]).toMatchObject({ bucket: "internal-media", operacao: "upload" });
+    expect(arquivosForaDaOrganizacao(fake.uploads, ORG_A)).toEqual([]);
   });
 });

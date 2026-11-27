@@ -16,8 +16,8 @@ import { assumirConversaComEfeitos } from "@/lib/inbox/assumir-conversa";
 
 export const dynamic = "force-dynamic";
 
-/** #3479 — A CONVERSA QUE "INICIAR CONVERSA" ABRE NASCE DE QUEM CLICOU. */
-async function assumirConversaSeLivre(p: {
+/** #3479 — THE CONVERSATION "START CONVERSATION" OPENS IS BORN FROM WHOEVER CLICKED. */
+async function claimConversationIfFree(p: {
   supabase: SupabaseClient;
   organizationId: string;
   conversationId: string;
@@ -33,13 +33,13 @@ async function assumirConversaSeLivre(p: {
       requestId: p.requestId,
     });
     if (error) throw error;
-    // Zero linhas = a conversa já tinha dono. É o caminho normal de quem abre
-    // uma conversa que já é de outra pessoa: nada a fazer, nada a dizer.
+    // Zero rows = the conversation already had an owner. That is the normal path
+    // for someone opening a conversation that already belongs to someone else: nothing to do, nothing to say.
     return conversation !== null;
-  } catch (err) {
+  } catch (error) {
     console.error(
       "[conversations.open-with-contact] não foi possível assumir a conversa livre",
-      err instanceof Error ? err.message : err,
+      error instanceof Error ? error.message : error,
     );
     return false;
   }
@@ -51,8 +51,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // Sessão de navegador OU token de servidor: é o passo que antecede o envio,
-  // e quem envia por token precisa poder resolver a conversa pelo telefone.
+  // Browser session OR server token: this is the step before sending, and
+  // whoever sends by token needs to resolve the conversation by phone.
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "conversations",
@@ -60,32 +60,32 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  // Rota que aceita Bearer (PUBLIC_PATHS): sem estrangulamento a montante, o
-  // que não for contado aqui não é contado em lugar nenhum — mesmo teto das …
-  const teto = await tetoDeEscritaDoToken(authz, "conversations.open", requestId);
-  if (teto) return teto;
-  // O ramo do token não carrega idioma de usuário: cai no padrão do produto.
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
+  // Route that accepts Bearer (PUBLIC_PATHS): without upstream throttling, what
+  // is not counted here is not counted anywhere — same ceiling as the …
+  const writeLimit = await tetoDeEscritaDoToken(authz, "conversations.open", requestId);
+  if (writeLimit) return writeLimit;
+  // The token branch carries no user language: fall back to the product default.
+  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
 
   let input;
   try {
     input = await validateRequest(openConversationWithContactSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   try {
     const admin = createAdminClient();
     const result = await openSharedContactConversation(admin, authz.organizationId, input);
-    // #3479: a conversa que o clique abriu nasce de quem clicou.
+    // #3479: the conversation the click opened is born from whoever clicked.
     if (authz.via === "session" && authz.actor.type === "user") {
-      await assumirConversaSeLivre({
+      await claimConversationIfFree({
         supabase: authz.supabase,
         organizationId: authz.organizationId,
         conversationId: result.conversation_id,
@@ -95,17 +95,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     }
     return ok(result, { requestId });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "open_failed";
-    if (msg === "contact_not_found") {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "open_failed";
+    if (message === "contact_not_found") {
       return fail("not_found", t("Contact not found."), 404, { requestId });
     }
-    if (msg === "session_not_found") {
+    if (message === "session_not_found") {
       return fail("not_found", t("Channel session not found."), 404, { requestId });
     }
-    // #3483: o canal que a tela escolheu existe, mas não serve para abrir —
-    // desligado pelo operador ou fora do ar.
-    if (msg === "session_unavailable") {
+    // #3483: the channel the screen chose exists but cannot be used to open —
+    // turned off by the operator or down.
+    if (message === "session_unavailable") {
       return fail(
         "state_conflict",
         t("This channel is turned off or down. Reactivate the connection or choose another channel."),
@@ -113,12 +113,12 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    if (msg === "invalid_phone") {
+    if (message === "invalid_phone") {
       return fail("validation_error", t("Invalid phone number."), 422, { requestId });
     }
-    if (msg === "contact_personal") {
+    if (message === "contact_personal") {
       return fail("forbidden", t("Contact marked as personal."), 403, { requestId });
     }
-    return fail("internal_error", msg, 500, { requestId });
+    return fail("internal_error", message, 500, { requestId });
   }
 }

@@ -1,4 +1,4 @@
-/** channel-pause-scheduler — a janela de manutenção pausa sozinha e RETOMA sozinha. */
+/** channel-pause-scheduler — the maintenance window pauses itself and RESUMES itself. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -23,21 +23,21 @@ import { idsDeOrgsParadas } from "@/lib/organizacao/operante";
 
 export const dynamic = "force-dynamic";
 
-/** Só as situações vivas por batida: uma instalação real tem poucas janelas por dia. */
-const LIMITE_AGENDAS = 200;
+/** Only live states per tick: a real installation has few windows per day. */
+const SCHEDULE_LIMIT = 200;
 /**
- * Teto de canais alcançados por batida no escopo "toda a organização". Passar
- * disso é declarado, não esquecido:
+  * Cap on channels reached per tick in the "entire organization" scope. Exceeding
+  * this is declared, not forgotten:
  */
-const LIMITE_CANAIS = 1000;
+const CHANNEL_LIMIT = 1000;
 
 export type ResumoDaRodada = {
   avaliadas: number;
   pausadas: number;
   retomadas: number;
-  /** Canais que seguem pausados porque outra janela aberta herdou a pausa. */
+    /** Channels that remain paused because another open window inherited the pause. */
   transferidas: number;
-  /** Janelas que passaram a `running` (a pausa foi aplicada por inteiro). */
+    /** Windows that moved to `running` (the pause was fully applied). */
   iniciadas: number;
   encerradas: number;
   expiradas: number;
@@ -45,7 +45,7 @@ export type ResumoDaRodada = {
   falhas: number;
 };
 
-type AgendaDaTabela = AgendaDePausa & {
+type ScheduleRow = AgendaDePausa & {
   id: string;
   organization_id: string;
   channel_session_id: string | null;
@@ -53,193 +53,193 @@ type AgendaDaTabela = AgendaDePausa & {
   created_by: string | null;
 };
 
-type CanalAlvo = { id: string; metadata: unknown };
+type TargetChannel = { id: string; metadata: unknown };
 
-/** Quem a Central nomeia como autor da pausa/retomada programada. */
-const AUTOR_DA_JANELA = "the scheduled maintenance window";
+/** The author Central names for a scheduled pause/resume. */
+const WINDOW_AUTHOR = "the scheduled maintenance window";
 
-async function canaisDaAgenda(db: SupabaseClient, agenda: AgendaDaTabela): Promise<CanalAlvo[]> {
-  let consulta = db
+async function channelsOfSchedule(db: SupabaseClient, schedule: ScheduleRow): Promise<TargetChannel[]> {
+  let query = db
     .from("channel_sessions")
     .select("id, metadata")
-    .eq("organization_id", agenda.organization_id)
+    .eq("organization_id", schedule.organization_id)
     .is("archived_at", null);
-  if (agenda.channel_session_id) consulta = consulta.eq("id", agenda.channel_session_id);
-  const { data, error } = await consulta.limit(LIMITE_CANAIS);
+  if (schedule.channel_session_id) query = query.eq("id", schedule.channel_session_id);
+  const { data, error } = await query.limit(CHANNEL_LIMIT);
   if (error) throw new Error(`reading the connections: ${error.message}`);
-  return (data ?? []) as CanalAlvo[];
+  return (data ?? []) as TargetChannel[];
 }
 
 /**
- * Claim: só escreve quem ainda enxerga o status esperado. `false` = outra
- * batida chegou primeiro (não é erro, é corrida perdida com honestidade). …
+  * Claim: only writes if the expected status is still visible. `false` means another
+  * tick arrived first (not an error, an honestly lost race). …
  */
-async function marcar(
+async function claim(
   db: SupabaseClient,
-  agenda: AgendaDaTabela,
-  patch: Record<string, unknown>,
-  statusEsperado: string,
-  agora: Date,
+  schedule: ScheduleRow,
+  changes: Record<string, unknown>,
+  expectedStatus: string,
+  now: Date,
 ): Promise<boolean> {
   const { data, error } = await db
     .from("channel_schedules")
-    .update({ ...patch, updated_at: agora.toISOString() })
-    .eq("id", agenda.id)
-    .eq("status", statusEsperado)
+    .update({ ...changes, updated_at: now.toISOString() })
+    .eq("id", schedule.id)
+    .eq("status", expectedStatus)
     .select("id");
-  if (error) throw new Error(`writing the calendar ${agenda.id}: ${error.message}`);
+  if (error) throw new Error(`writing the calendar ${schedule.id}: ${error.message}`);
   return ((data ?? []) as Array<{ id: string }>).length > 0;
 }
 
-/** Uma linha da trilha: uma por canal que ESTA janela pausou ou retomou. */
-type Rastro = Parameters<typeof audit>[0];
+/** One audit-trail row: one per channel this window paused or resumed. */
+type AuditTrace = Parameters<typeof audit>[0];
 
-async function pausarAgenda(
+async function pauseSchedule(
   db: SupabaseClient,
-  agenda: AgendaDaTabela,
-  agora: Date,
+  schedule: ScheduleRow,
+  now: Date,
   requestId: string,
 ): Promise<{ pausadas: number; falhas: number; ids: string[] }> {
-  const canais = await canaisDaAgenda(db, agenda);
-  const ids: string[] = [];
-  const trilha: Rastro[] = [];
-  let pausadas = 0;
-  let falhas = 0;
+  const channels = await channelsOfSchedule(db, schedule);
+  const affectedIds: string[] = [];
+  const trace: AuditTrace[] = [];
+  let paused = 0;
+  let failures = 0;
 
-  for (const canal of canais) {
-    // Só quem está LIGADO: quem já está pausado (à mão ou por outra janela)
-    // não muda de dono — é por isso que a agenda não toma posse de uma pausa …
-    if (!canalElegivelParaPausa(canal.metadata)) continue;
+  for (const channel of channels) {
+        // Only channels that are ACTIVE: one already paused (manually or by another window)
+        // doesn't change ownership — that's why the schedule doesn't take over a manual pause …
+    if (!canalElegivelParaPausa(channel.metadata)) continue;
     const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
-      p_org: agenda.organization_id,
-      p_canal: canal.id,
+      p_org: schedule.organization_id,
+      p_canal: channel.id,
       p_desativado: true,
       p_origem: "schedule",
-      p_agenda: agenda.id,
+      p_agenda: schedule.id,
     });
     if (error || data !== 1) {
-      falhas++;
+      failures++;
       logger.error("[channel-pause-scheduler] pausa recusada", {
         detail: error?.message ?? "canal não existe ou foi arquivado na corrida",
-        canal: canal.id,
+        canal: channel.id,
         requestId,
       });
       continue;
     }
-    pausadas++;
-    ids.push(canal.id);
-    // Best-effort e nunca lança: a pausa já foi gravada pela RPC.
+    paused++;
+    affectedIds.push(channel.id);
+        // Best effort and never throws: the pause has already been recorded by the RPC.
     await sincronizarAvisoDePausa(
       db,
-      { id: canal.id, organization_id: agenda.organization_id },
-      { autor: AUTOR_DA_JANELA, agora },
+      { id: channel.id, organization_id: schedule.organization_id },
+      { autor: WINDOW_AUTHOR, agora: now },
     );
-    // Quem/ quando/ por qual janela: o autor da agenda (quem clicou em Agendar)
-    // vem junto em `agendado_por`, e a ação é a MESMA da pausa manual.
-    trilha.push({
+        // Who / when / which window: the schedule's author (who clicked Schedule)
+        // is included in `agendado_por`, and the action is the SAME as a manual pause.
+    trace.push({
       action: "channel.disabled",
-      organizationId: agenda.organization_id,
+      organizationId: schedule.organization_id,
       resourceType: "channel_session",
-      resourceId: canal.id,
+      resourceId: channel.id,
       metadata: {
         disabled: true,
         origem: "schedule",
-        agenda_id: agenda.id,
-        agendado_por: agenda.created_by,
+        agenda_id: schedule.id,
+        agendado_por: schedule.created_by,
       },
       bypassedRls: true,
       requestId,
     });
   }
 
-  // Batida que não pausou nada não ocupa linha na trilha — cerca
+    // A tick that paused nothing doesn't occupy an audit-trail row — guarded by
   // `cron-audita-so-quando-ha-efeito`:
-  if (trilha.length > 0) {
-    for (const rastro of trilha) void audit(rastro);
+  if (trace.length > 0) {
+    for (const traceEntry of trace) void audit(traceEntry);
   }
 
-  return { pausadas, falhas, ids };
+  return { pausadas: paused, falhas: failures, ids: affectedIds };
 }
 
-async function retomarAgenda(
+async function resumeSchedule(
   db: SupabaseClient,
-  agenda: AgendaDaTabela,
-  vivas: readonly AgendaDaTabela[],
-  agora: Date,
+  schedule: ScheduleRow,
+  live: readonly ScheduleRow[],
+  now: Date,
   requestId: string,
 ): Promise<{ retomadas: number; transferidas: number; falhas: number }> {
-  const canais = await canaisDaAgenda(db, agenda);
-  const trilha: Rastro[] = [];
-  let retomadas = 0;
-  let transferidas = 0;
-  let falhas = 0;
+  const channels = await channelsOfSchedule(db, schedule);
+  const trace: AuditTrace[] = [];
+  let resumed = 0;
+  let transferred = 0;
+  let failures = 0;
 
-  for (const canal of canais) {
-    // A régua: pausado ESTA janela, e ainda pausado. Manual fica.
-    if (!canalElegivelParaRetomada(canal.metadata, agenda.id)) continue;
-    // Outra janela aberta cobre o canal: ele segue pausado e a posse passa a
-    // ela — é o fim DELA que retoma. Mesma escrita, só muda a agenda de origem.
-    const herdeira = janelaQueHerdaAPausa(agenda, canal.id, vivas, agora);
+  for (const channel of channels) {
+        // The rule: paused by THIS window, and still paused. Manual pauses stay.
+    if (!canalElegivelParaRetomada(channel.metadata, schedule.id)) continue;
+        // Another open window covers the channel: it stays paused and ownership passes to
+        // that window — its end is what resumes it. Same write, only the schedule source changes.
+    const heir = janelaQueHerdaAPausa(schedule, channel.id, live, now);
     const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
-      p_org: agenda.organization_id,
-      p_canal: canal.id,
-      p_desativado: herdeira !== undefined,
+      p_org: schedule.organization_id,
+      p_canal: channel.id,
+      p_desativado: heir !== undefined,
       p_origem: "schedule",
-      p_agenda: herdeira?.id ?? agenda.id,
+      p_agenda: heir?.id ?? schedule.id,
     });
     if (error || data !== 1) {
-      falhas++;
+      failures++;
       logger.error("[channel-pause-scheduler] retomada recusada", {
         detail: error?.message ?? "canal não existe ou foi arquivado na corrida",
-        canal: canal.id,
+        canal: channel.id,
         requestId,
       });
       continue;
     }
-    if (herdeira) {
-      transferidas++;
+    if (heir) {
+      transferred++;
       continue;
     }
-    retomadas++;
+    resumed++;
     await sincronizarAvisoDePausa(
       db,
-      { id: canal.id, organization_id: agenda.organization_id },
-      { autor: AUTOR_DA_JANELA, agora },
+      { id: channel.id, organization_id: schedule.organization_id },
+      { autor: WINDOW_AUTHOR, agora: now },
     );
-    trilha.push({
+    trace.push({
       action: "channel.enabled",
-      organizationId: agenda.organization_id,
+      organizationId: schedule.organization_id,
       resourceType: "channel_session",
-      resourceId: canal.id,
+      resourceId: channel.id,
       metadata: {
         disabled: false,
         origem: "schedule",
-        agenda_id: agenda.id,
-        agendado_por: agenda.created_by,
+        agenda_id: schedule.id,
+        agendado_por: schedule.created_by,
       },
       bypassedRls: true,
       requestId,
     });
   }
 
-  // Mesma régua da pausa: só o que deu efeito deixa rastro.
-  if (trilha.length > 0) {
-    for (const rastro of trilha) void audit(rastro);
+    // Same rule as pausing: only an effective change leaves a trace.
+  if (trace.length > 0) {
+    for (const traceEntry of trace) void audit(traceEntry);
   }
 
-  return { retomadas, transferidas, falhas };
+  return { retomadas: resumed, transferidas: transferred, falhas: failures };
 }
 
 /**
- * Uma batida inteira. `agora` é INJETADO: o cron passa `new Date()`, o teste
- * passa instantes fixos — a fronteira do fim de janela é provada sem dormir. …
+  * One full tick. `agora` is INJECTED: the cron passes `new Date()`, the test
+  * passes fixed instants — the window-end boundary is proven without sleeping. …
  */
 export async function aplicarAgendas(
   db: SupabaseClient,
-  agora: Date,
+  now: Date,
   requestId: string = randomUUID(),
 ): Promise<ResumoDaRodada> {
-  const resumo: ResumoDaRodada = {
+  const summary: ResumoDaRodada = {
     avaliadas: 0,
     pausadas: 0,
     retomadas: 0,
@@ -251,7 +251,7 @@ export async function aplicarAgendas(
     falhas: 0,
   };
 
-  const paradas = new Set(await idsDeOrgsParadas(db));
+  const suspended = new Set(await idsDeOrgsParadas(db));
 
   const { data, error } = await db
     .from("channel_schedules")
@@ -259,88 +259,88 @@ export async function aplicarAgendas(
       "id, organization_id, channel_session_id, starts_at, ends_at, status, paused_channel_ids, created_by",
     )
     .in("status", ["scheduled", "running"])
-    // Já começou (ou já está rodando): o que ainda espera o início não é lido.
-    .lte("starts_at", agora.toISOString())
-    .limit(LIMITE_AGENDAS);
+        // Already started (or running): windows still waiting to start are not read.
+    .lte("starts_at", now.toISOString())
+    .limit(SCHEDULE_LIMIT);
   if (error) throw new Error(`reading the calendar: ${error.message}`);
 
-  const vivas = (data ?? []) as AgendaDaTabela[];
-  for (const agenda of vivas) {
-    // Suspensa não gasta nem fala: a janela dela é ignorada nesta batida.
-    if (paradas.has(agenda.organization_id)) {
-      resumo.semMudanca++;
+  const live = (data ?? []) as ScheduleRow[];
+  for (const schedule of live) {
+        // Suspended orgs don't spend or speak: their window is ignored on this tick.
+    if (suspended.has(schedule.organization_id)) {
+      summary.semMudanca++;
       continue;
     }
 
-    resumo.avaliadas++;
-    const acao = acaoDaAgenda(agenda, agora);
+    summary.avaliadas++;
+    const action = acaoDaAgenda(schedule, now);
 
-    if (acao === "aguardando" || acao === "nada") {
-      resumo.semMudanca++;
+    if (action === "aguardando" || action === "nada") {
+      summary.semMudanca++;
       continue;
     }
 
-    if (acao === "pausar") {
-      const { pausadas, falhas, ids } = await pausarAgenda(db, agenda, agora, requestId);
-      resumo.pausadas += pausadas;
-      resumo.falhas += falhas;
-      // Falhou em algum canal: a linha NÃO vira `running`, a batida seguinte
-      // tenta o resto (o que já foi pausado não é pausado de novo — elegibilidade).
-      if (falhas > 0) continue;
-      const reivindicou = await marcar(db, agenda, { status: "running", paused_channel_ids: ids }, "scheduled", agora);
-      if (reivindicou) resumo.iniciadas++;
-      else resumo.semMudanca++;
+    if (action === "pausar") {
+      const { pausadas: paused, falhas: failures, ids: affectedIds } = await pauseSchedule(db, schedule, now, requestId);
+      summary.pausadas += paused;
+      summary.falhas += failures;
+            // Failed on a channel: the row does NOT move to `running`; the next tick
+            // retries the rest (channels already paused aren't paused again — eligibility).
+      if (failures > 0) continue;
+      const claimed = await claim(db, schedule, { status: "running", paused_channel_ids: affectedIds }, "scheduled", now);
+      if (claimed) summary.iniciadas++;
+      else summary.semMudanca++;
       continue;
     }
 
-    if (acao === "expirada") {
-      // Janela perdida: não pausa para o passado. Só encerra — e antes, recolhe
-      // o que tenha ficado pausado numa falha parcial da própria agenda.
-      const { retomadas, transferidas, falhas } = await retomarAgenda(db, agenda, vivas, agora, requestId);
-      resumo.retomadas += retomadas;
-      resumo.transferidas += transferidas;
-      resumo.falhas += falhas;
-      if (falhas > 0) continue;
-      const reivindicou = await marcar(db, agenda, { status: "done", paused_channel_ids: [] }, "scheduled", agora);
-      if (reivindicou) resumo.expiradas++;
-      else resumo.semMudanca++;
+    if (action === "expirada") {
+            // Missed window: don't pause for the past. Just close it — and first, recover
+            // anything left paused by a partial failure in this schedule.
+      const { retomadas: resumed, transferidas: transferred, falhas: failures } = await resumeSchedule(db, schedule, live, now, requestId);
+      summary.retomadas += resumed;
+      summary.transferidas += transferred;
+      summary.falhas += failures;
+      if (failures > 0) continue;
+      const claimed = await claim(db, schedule, { status: "done", paused_channel_ids: [] }, "scheduled", now);
+      if (claimed) summary.expiradas++;
+      else summary.semMudanca++;
       continue;
     }
 
-    // acao === "retomar": fim da janela.
-    const { retomadas, transferidas, falhas } = await retomarAgenda(db, agenda, vivas, agora, requestId);
-    resumo.retomadas += retomadas;
-    resumo.transferidas += transferidas;
-    resumo.falhas += falhas;
-    // Sobrou falha: continua `running` e a batida seguinte retoma o resto.
-    if (falhas > 0) continue;
-    const reivindicou = await marcar(db, agenda, { status: "done", paused_channel_ids: [] }, "running", agora);
-    if (reivindicou) resumo.encerradas++;
-    else resumo.semMudanca++;
+        // acao === "retomar": window end.
+    const { retomadas: resumed, transferidas: transferred, falhas: failures } = await resumeSchedule(db, schedule, live, now, requestId);
+    summary.retomadas += resumed;
+    summary.transferidas += transferred;
+    summary.falhas += failures;
+        // A failure remains: keep `running` and the next tick resumes the rest.
+    if (failures > 0) continue;
+    const claimed = await claim(db, schedule, { status: "done", paused_channel_ids: [] }, "running", now);
+    if (claimed) summary.encerradas++;
+    else summary.semMudanca++;
   }
 
-  return resumo;
+  return summary;
 }
 
-/** A batida COM o aviso da Central (critério 6 da #2388). */
+/** The tick WITH the Central notice (criterion 6 of #2388). */
 export async function aplicarAgendasEavisar(
   db: SupabaseClient,
-  agora: Date,
+  now: Date,
   requestId: string = randomUUID(),
 ): Promise<ResumoDaRodada> {
   try {
-    const resumo = await aplicarAgendas(db, agora, requestId);
+    const summary = await aplicarAgendas(db, now, requestId);
     await sincronizarAvisoDoAgendador(
       db,
-      resumo.falhas > 0
+      summary.falhas > 0
         ? {
             estado: "falhou",
-            motivo: `${resumo.falhas} write(s) refused in this tick`,
+            motivo: `${summary.falhas} write(s) refused in this tick`,
           }
         : { estado: "saudavel" },
       logger,
     );
-    return resumo;
+    return summary;
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
     await sincronizarAvisoDoAgendador(db, { estado: "falhou", motivo: detail }, logger);
@@ -348,7 +348,7 @@ export async function aplicarAgendasEavisar(
   }
 }
 
-/** Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo. */
+/** Steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = ["const db", "try"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
@@ -359,23 +359,23 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // #3694 (crédito: @webtecnica): sem janela viva (nada `scheduled`/`running`
-  // que já tenha começado), a batida saía vazia 120 de 120 vezes.
+    // #3694 (credit: @webtecnica): with no live window (nothing `scheduled`/`running`
+    // that has started), the tick returned empty 120 out of 120 times.
   if (await recursoOcioso("pausa_de_canal")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const db = createAdminClient();
 
   try {
-    const resumo = await aplicarAgendasEavisar(db, new Date(), requestId);
-    if (resumo.falhas > 0) {
-      // Falha de cron é erro à vista, não silêncio: sai no log com o número.
+    const summary = await aplicarAgendasEavisar(db, new Date(), requestId);
+    if (summary.falhas > 0) {
+            // A cron failure is a visible error, not silence: log it with the number.
       logger.error("[channel-pause-scheduler] batida com falhas de escrita", {
-        detail: `${resumo.falhas} escrita(s) recusada(s); tenta de novo na próxima batida`,
-        ...resumo,
+        detail: `${summary.falhas} escrita(s) recusada(s); tenta de novo na próxima batida`,
+        ...summary,
         requestId,
       });
     }
-    return ok(resumo, { requestId });
+    return ok(summary, { requestId });
   } catch (e) {
     const detail = e instanceof Error ? e.message : String(e);
     logger.error("[channel-pause-scheduler] batida falhou", { detail, requestId });

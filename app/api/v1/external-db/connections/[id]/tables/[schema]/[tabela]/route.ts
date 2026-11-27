@@ -22,17 +22,17 @@ type Ctx = { params: Promise<{ id: string; schema: string; tabela: string }> };
 
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
-  const { id, schema, tabela } = await ctx.params;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
+  const { id, schema, tabela: table } = await ctx.params;
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  const limite = await checkRateLimit(`external-db:read:${activeOrg.orgId}`, 120, 60);
-  if (!limite.allowed) {
+  const limit = await checkRateLimit(`external-db:read:${activeOrg.orgId}`, 120, 60);
+  if (!limit.allowed) {
     return fail("rate_limited", t("Too many queries in a short time. Try again in a moment."), 429, {
       requestId,
     });
@@ -54,33 +54,33 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const query = parsed.data;
 
-  const acesso = await abrirAcesso(createAdminClient(), activeOrg.orgId, id);
-  if (!acesso.ok) return respostaDeAcesso(acesso.motivo, { requestId, idioma: authUser.idioma });
+  const access = await abrirAcesso(createAdminClient(), activeOrg.orgId, id);
+  if (!access.ok) return respostaDeAcesso(access.motivo, { requestId, idioma: authUser.idioma });
 
-  const permitidas = await acesso.dialeto.colunasDaTabela(schema, tabela);
-  if (!permitidas) {
+  const allowed = await access.dialeto.colunasDaTabela(schema, table);
+  if (!allowed) {
     return fail("not_found", t("Table or view not found."), 404, { requestId });
   }
 
-  const colunas = (query.colunas ?? "")
+  const columns = (query.colunas ?? "")
     .split(",")
     .map((c) => c.trim())
     .filter(Boolean);
   const desc = query.order_desc === "true" || query.order_desc === "1";
-  const pedido: PedidoDeLeitura = {
+  const readRequest: PedidoDeLeitura = {
     schema,
-    tabela,
-    colunas,
+    tabela: table,
+    colunas: columns,
     filtros: [],
     ...(query.order_by ? { ordem: { coluna: query.order_by, desc } } : {}),
-    // O teto efetivo é o configurado na conexão, não o absoluto.
-    limite: Math.min(query.limit, acesso.conexao.maxRows),
+    // The effective ceiling is the one configured on the connection, not the absolute one.
+    limite: Math.min(query.limit, access.conexao.maxRows),
     offset: query.offset,
   };
 
   try {
-    const resultado = await acesso.dialeto.lerTabela(pedido, permitidas, {
-      limiteMax: acesso.conexao.maxRows,
+    const result = await access.dialeto.lerTabela(readRequest, allowed, {
+      limiteMax: access.conexao.maxRows,
     });
 
     await audit({
@@ -92,14 +92,14 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
       requestId,
       metadata: {
         schema,
-        tabela,
-        limite: resultado.limite,
-        offset: resultado.offset,
+        tabela: table,
+        limite: result.limite,
+        offset: result.offset,
         ...(query.order_by ? { order_by: query.order_by } : {}),
       },
     });
 
-    return ok(resultado, { requestId });
+    return ok(result, { requestId });
   } catch (err) {
     if (err instanceof FonteNaoLiberadaError) {
       return fail("not_found", t("Table or view not found."), 404, { requestId });

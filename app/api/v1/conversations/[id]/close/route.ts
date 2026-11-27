@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/conversations/[id]/close — fecha a conversa. */
+/** POST /api/v1/conversations/[id]/close — closes the conversation. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -21,17 +21,17 @@ import { pedirSatisfacaoAoEncerrar } from "@/lib/atendimento/satisfacao";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 /**
- * O desfecho da devolução, como a tela precisa lê-lo. `null` = ninguém pediu
- * devolução (conversa sem contato travado, ou cliente antigo da API):
+ * The return outcome, as the UI needs to read it. `null` = no return was
+ * requested (conversation without a locked contact, or an older API client):
  */
 export type DesfechoDaDevolucao = { ok: true } | { ok: false; motivo: string };
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -47,10 +47,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // Spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const user = authz.user;
 
   const { data: visible, error: readError } = await supabase.from("conversations")
@@ -63,88 +63,88 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       organization_id: authz.org.orgId, actor: { type: "user", id: user.id }, requestId,
       idioma: user.idioma,
     }, visible);
-  } catch (erro) {
-    if (erro instanceof ApiError) return fail(erro.code, erro.message, erro.status, { requestId });
-    throw erro;
+  } catch (errorResult) {
+    if (errorResult instanceof ApiError) return fail(errorResult.code, errorResult.message, errorResult.status, { requestId });
+    throw errorResult;
   }
 
-  // (1) A CONFERÊNCIA DA REVISÃO, ANTES DE QUALQUER ESCRITA. Revisão obsoleta
-  // não pode deixar o contato destravado nem a conversa encerrada pela metade …
-  const revisaoEsperada = parsed.data.expected_revision ?? visible.service_revision;
-  if (revisaoEsperada !== visible.service_revision) {
+  // (1) CHECK THE REVISION BEFORE ANY WRITE. A stale revision must not leave
+  // the contact unlocked or the conversation half-closed …
+  const expectedRevision = parsed.data.expected_revision ?? visible.service_revision;
+  if (expectedRevision !== visible.service_revision) {
     return fail("conflict", t("The conversation changed. Refresh and try again."), 409, { requestId });
   }
 
-  // (2) A ESCOLHA VEM ANTES DO FECHAMENTO — a ordem é o conserto do CR (#3323).
-  const dono = visible.assigned_to_user_id ?? null;
-  const devolucao: DesfechoDaDevolucao | null = parsed.data.devolver_ao_automatico !== true
+  // (2) MAKE THE CHOICE BEFORE CLOSING — this order fixes the CR (#3323).
+  const assignee = visible.assigned_to_user_id ?? null;
+  const returnOutcome: DesfechoDaDevolucao | null = parsed.data.devolver_ao_automatico !== true
     ? null
-    : dono !== null && dono !== user.id && !roleAtLeast(authz.org.role, "manager")
+    : assignee !== null && assignee !== user.id && !roleAtLeast(authz.org.role, "manager")
       ? { ok: false, motivo: "conversa_de_outro_atendente" }
-      : await devolverAntesDeFechar({
+      : await returnBeforeClosing({
           supabase,
           conversationId: id,
           organizationId: visible.organization_id,
           actor: { type: "user", id: user.id, role: authz.org.role },
           requestId,
-          expectedAssignee: dono,
+          expectedAssignee: assignee,
         });
 
-  // (3) E FECHA, com a MESMA revisão que o cliente mandou (ou a que foi lida
-  // quando ele não mandou nenhuma).
+  // (3) CLOSE using the SAME revision sent by the client (or the one read when
+  // the client did not send one).
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("fn_service_status", {
     p_org: visible.organization_id, p_conversation: id, p_status: "closed",
-    p_expected: revisaoEsperada,
+    p_expected: expectedRevision,
   });
-  // PT409: revisão obsoleta (migration 0514). 40001: contato trocou no meio, ou banco anterior à 0514.
-  const conflito = error?.code === "PT409" || error?.code === "40001";
-  if (error) return fail(conflito ? "conflict" : "internal_error",
-    conflito ? t("The conversation changed. Refresh and try again.") : error.message,
-    conflito ? 409 : 500, { requestId });
-  const convFechada = data as unknown as Conversation;
+  // PT409: stale revision (migration 0514). 40001: contact changed in the meantime, or the database predates 0514.
+  const isConflict = error?.code === "PT409" || error?.code === "40001";
+  if (error) return fail(isConflict ? "conflict" : "internal_error",
+    isConflict ? t("The conversation changed. Refresh and try again.") : error.message,
+    isConflict ? 409 : 500, { requestId });
+  const closedConversation = data as unknown as Conversation;
 
   await audit({
     action: "conversation.closed",
     actorUserId: user.id,
-    organizationId: convFechada.organization_id,
+    organizationId: closedConversation.organization_id,
     resourceType: "conversation",
-    resourceId: convFechada.id,
+    resourceId: closedConversation.id,
     requestId,
   });
 
-  // O encerramento ACIMA é o gesto pedido e já aconteceu; a pesquisa vem depois e
-  // não pode desfazê-lo nem mudar a resposta desta rota (o corpo sai idêntico ao …
-  const pesquisa = await pedirSatisfacaoAoEncerrar(admin, {
-    organizationId: convFechada.organization_id,
-    conversationId: convFechada.id,
-    contactId: convFechada.contact_id ?? null,
-    channelSessionId: convFechada.channel_session_id ?? null,
+  // The close ABOVE is the requested action and has already happened. The survey
+  // comes afterward and must not undo it or change this route's response (the body remains identical to …
+  const survey = await pedirSatisfacaoAoEncerrar(admin, {
+    organizationId: closedConversation.organization_id,
+    conversationId: closedConversation.id,
+    contactId: closedConversation.contact_id ?? null,
+    channelSessionId: closedConversation.channel_session_id ?? null,
   });
-  if (pesquisa.pedida) {
+  if (survey.pedida) {
     logger.info("[conversations.close] pesquisa de satisfação enviada", {
-      conversation_id: convFechada.id,
-      organization_id: convFechada.organization_id,
-      pedido_id: pesquisa.pedidoId,
+      conversation_id: closedConversation.id,
+      organization_id: closedConversation.organization_id,
+      pedido_id: survey.pedidoId,
       requestId,
     });
-  } else if (pesquisa.motivo === "falha_ao_enviar" || pesquisa.motivo === "erro") {
+  } else if (survey.motivo === "falha_ao_enviar" || survey.motivo === "erro") {
     logger.warn("[conversations.close] pesquisa de satisfação não saiu", {
-      conversation_id: convFechada.id,
-      organization_id: convFechada.organization_id,
-      motivo: pesquisa.motivo,
+      conversation_id: closedConversation.id,
+      organization_id: closedConversation.organization_id,
+      motivo: survey.motivo,
       requestId,
     });
   }
 
-  return ok(devolucao === null ? convFechada : { ...convFechada, devolucao }, { requestId });
+  return ok(returnOutcome === null ? closedConversation : { ...closedConversation, devolucao: returnOutcome }, { requestId });
 }
 
 /**
- * A devolução propriamente dita, pela função compartilhada — e a tradução do
- * desfecho para o corpo da resposta.
+ * Performs the return through the shared function and maps its outcome to the
+ * response body.
  */
-async function devolverAntesDeFechar(deps: {
+async function returnBeforeClosing(deps: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   conversationId: string;
   organizationId: string;
@@ -152,7 +152,7 @@ async function devolverAntesDeFechar(deps: {
   requestId: string;
   expectedAssignee: string | null;
 }): Promise<DesfechoDaDevolucao> {
-  const resultado: RetomadaResultado = await devolverAtendimentoAoAgente(
+  const result: RetomadaResultado = await devolverAtendimentoAoAgente(
     {
       supabase: deps.supabase,
       organizationId: deps.organizationId,
@@ -162,17 +162,16 @@ async function devolverAntesDeFechar(deps: {
     { conversationId: deps.conversationId, expectedAssignee: deps.expectedAssignee },
   );
 
-  if (resultado.ok) return { ok: true };
+  if (result.ok) return { ok: true };
 
-  if (resultado.erro !== "contato_sempre_humano") {
+  if (result.erro !== "contato_sempre_humano") {
     logger.error("[conversations.close] devolução ao automático falhou antes de fechar", {
       conversation_id: deps.conversationId,
       organization_id: deps.organizationId,
-      erro: resultado.erro,
-      detalhe: resultado.detalhe,
+      erro: result.erro,
+      detalhe: result.detalhe,
       requestId: deps.requestId,
     });
   }
-  return { ok: false, motivo: resultado.erro };
+  return { ok: false, motivo: result.erro };
 }
-

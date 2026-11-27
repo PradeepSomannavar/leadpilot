@@ -1,4 +1,4 @@
-/** GET /api/v1/metrics/serie — a evolução dos ganhos no tempo (issue #3024, fatia 1). */
+/** GET /api/v1/metrics/serie — the evolution of wins over time (issue #3024, slice 1). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -19,26 +19,26 @@ export const dynamic = "force-dynamic";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 /**
- * Teto da leitura: até 5 páginas de 1000, acima disso a resposta diz `truncado`.
- * PAGINADO, não `.limit(5000)`:
+ * Read ceiling: up to 5 pages of 1000, above that the response says `truncado`.
+ * PAGINATED, not `.limit(5000)`:
  */
-const TAMANHO_DA_PAGINA = 1000;
-const PAGINAS_MAXIMAS = 5;
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 5;
 
 const querySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
-  // Granularidade fora da lista é RECUSADA (422) — nunca tratada como "dia".
+  // Granularity outside the list is REFUSED (422) — never treated as "day".
   granularidade: z.enum(["dia", "semana", "mes"]).optional(),
 });
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // Piso agent (vê as próprias); a RLS é quem garante o escopo de cada linha.
+  // Agent floor (sees their own); RLS guarantees each row's scope.
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -64,54 +64,54 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
   const de = from.toISOString();
-  const ate = to.toISOString();
-  const granularidade: Granularidade = parsed.data.granularidade ?? "dia";
+  const until = to.toISOString();
+  const granularity: Granularidade = parsed.data.granularidade ?? "dia";
 
   const supabase = await createClient();
 
-  // Falha ABERTA no fuso, como `fusoDaOrganizacao`: leitura que falha ou valor
-  // que o `Intl` recusa caem no padrão do produto — um dia de diferença na …
-  const { data: organizacao } = await supabase
+  // FAILS OPEN on the timezone, like `fusoDaOrganizacao`: a read that fails or a value
+  // `Intl` refuses falls back to the product default — a day of difference in the …
+  const { data: organization } = await supabase
     .from("organizations")
     .select("timezone")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  const fuso = fusoUtilizavel((organizacao as { timezone?: string | null } | null)?.timezone);
+  const timezone = fusoUtilizavel((organization as { timezone?: string | null } | null)?.timezone);
 
-  // Ordem DESCENDENTE: se o teto cortar, sobra o período mais RECENTE.
-  const ganhos: FechamentoDeGanho[] = [];
-  let totalNaJanela: number | null = null;
-  let acabou = false;
-  for (let pagina = 0; pagina < PAGINAS_MAXIMAS && !acabou; pagina++) {
-    const inicio = ganhos.length;
+  // DESCENDING order: if the ceiling cuts, the most RECENT period is left.
+  const wins: FechamentoDeGanho[] = [];
+  let windowTotal: number | null = null;
+  let finished = false;
+  for (let page = 0; page < MAX_PAGES && !finished; page++) {
+    const start = wins.length;
     const { data, error, count } = await supabase
       .from("crm_leads")
-      .select("closed_at", pagina === 0 ? { count: "exact" } : undefined)
+      .select("closed_at", page === 0 ? { count: "exact" } : undefined)
       .eq("organization_id", activeOrg.orgId)
       .eq("status", "won")
       .gte("closed_at", de)
-      .lt("closed_at", ate)
+      .lt("closed_at", until)
       .order("closed_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(inicio, inicio + TAMANHO_DA_PAGINA - 1);
+      .range(start, start + PAGE_SIZE - 1);
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    if (pagina === 0) totalNaJanela = count;
-    const lote = (data ?? []) as FechamentoDeGanho[];
-    ganhos.push(...lote);
-    acabou = lote.length === 0 || (totalNaJanela !== null && ganhos.length >= totalNaJanela);
+    if (page === 0) windowTotal = count;
+    const batch = (data ?? []) as FechamentoDeGanho[];
+    wins.push(...batch);
+    finished = batch.length === 0 || (windowTotal !== null && wins.length >= windowTotal);
   }
 
-  const baldes = agregarGanhos(ganhos, { from: de, to: ate }, granularidade, fuso);
+  const buckets = agregarGanhos(wins, { from: de, to: until }, granularity, timezone);
 
   return ok(
     {
-      window: { from: de, to: ate },
-      granularidade,
-      baldes,
-      // O total é a SOMA dos baldes: o título do card e a tabela de baldes
-      // mostram os dois, então eles não podem divergir.
-      total: totalDeGanhos(baldes),
-      truncado: !acabou,
+      window: { from: de, to: until },
+      granularidade: granularity,
+      baldes: buckets,
+      // The total is the SUM of the buckets: the card title and the bucket table
+      // show both, so they can't diverge.
+      total: totalDeGanhos(buckets),
+      truncado: !finished,
     },
     { requestId },
   );

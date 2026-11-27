@@ -22,7 +22,7 @@ interface DueConversation {
   status: string;
 }
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const nowIso",
@@ -43,7 +43,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Uma conversa com soneca vencida é o único trabalho desta rodada.
+  // THE IDLE FLOOR (#3731): a conversation with an expired snooze is the only work of this run.
   if (await recursoOcioso("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
@@ -65,8 +65,8 @@ async function handle(req: NextRequest): Promise<Response> {
   let reopened = 0;
 
   for (const c of conversations) {
-    // Comparar como Date, não string: dois timestamptz ISO com formatos sutilmente
-    // diferentes (Z vs +00:00, frações de precisão distinta) quebrariam a ordem …
+    // Compare as Date, not string: two ISO timestamptz with subtly
+    // different formats (Z vs +00:00, distinct precision fractions) would break the order …
     const leadReplied = !!(
       c.last_inbound_at &&
       c.snoozed_at &&
@@ -76,8 +76,8 @@ async function handle(req: NextRequest): Promise<Response> {
     const willReopen = !leadReplied && c.status !== "closed" && c.status !== "archived";
     const fields = willReopen ? { ...clear, status: "open", last_message_at: nowIso } : clear;
 
-    // O clear É o claim atômico: `.not("snooze_until","is",null)` garante que só
-    // quem ainda vê o snooze não-nulo processa a row.
+    // The clear is the atomic claim: `.not("snooze_until","is",null)` guarantees that only
+    // whoever still sees the non-null snooze processes the row.
     const { data: claimed } = await admin
       .from("conversations")
       .update(fields)
@@ -85,7 +85,7 @@ async function handle(req: NextRequest): Promise<Response> {
       .not("snooze_until", "is", null)
       .select("id")
       .maybeSingle();
-    if (!claimed) continue; // outro tick já processou esta conversa
+    if (!claimed) continue; // another tick already processed this conversation
 
     if (willReopen) {
       await admin.from("agent_inbox_items").insert({
@@ -100,8 +100,8 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Ver comentário em followup-flow-worker: varredura que não reabriu nada não
-  // é mutação, e não tem por que ocupar linha na auditoria.
+  // See the comment in followup-flow-worker: a sweep that reopened nothing isn't
+  // a mutation, and there's no reason to take a line in the audit.
   if (reopened > 0) {
     void audit({
       action: "conversation.snooze_watcher_run",

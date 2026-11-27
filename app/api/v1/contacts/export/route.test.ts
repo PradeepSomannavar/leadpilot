@@ -17,11 +17,11 @@ vi.mock("../_handler", () => ({ listContactsHandler: vi.fn() }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const URL_BASE = "http://localhost/api/v1/contacts/export";
-const TAMANHO_DA_PAGINA = 100;
-const TETO_DO_EXPORT = 10_000;
+const BASE_URL = "http://localhost/api/v1/contacts/export";
+const PAGE_SIZE = 100;
+const EXPORT_LIMIT = 10_000;
 
-function usuario(): AuthUser {
+function user(): AuthUser {
   return {
     id: USER_ID,
     email: "gerente@exemplo.com",
@@ -33,7 +33,7 @@ function usuario(): AuthUser {
   } as AuthUser;
 }
 
-function contato(i: number, parcial: Partial<Contact> = {}): Contact {
+function contact(i: number, overrides: Partial<Contact> = {}): Contact {
   const n = String(i).padStart(6, "0");
   return {
     id: `00000000-0000-4000-8000-${n}`,
@@ -55,21 +55,21 @@ function contato(i: number, parcial: Partial<Contact> = {}): Contact {
     consent: {},
     tags: [],
     source: "manual",
-    ...parcial,
+    ...overrides,
   } as Contact;
 }
 
-function devolvePaginas(contatos: Contact[]): void {
+function mockPages(contacts: Contact[]): void {
   vi.mocked(listContactsHandler).mockImplementation(async (_sb, _ctx, raw) => {
     const cursor = (raw as { cursor?: string }).cursor;
-    const inicio = cursor ? Number(cursor) : 0;
-    const limite = Number((raw as { limit?: number }).limit) || TAMANHO_DA_PAGINA;
-    const fatia = contatos.slice(inicio, inicio + limite);
-    const proximo = inicio + fatia.length;
-    const has_more = proximo < contatos.length;
+    const start = cursor ? Number(cursor) : 0;
+    const limit = Number((raw as { limit?: number }).limit) || PAGE_SIZE;
+    const slice = contacts.slice(start, start + limit);
+    const next = start + slice.length;
+    const has_more = next < contacts.length;
     return {
-      contacts: fatia,
-      cursor: has_more ? String(proximo) : null,
+      contacts: slice,
+      cursor: has_more ? String(next) : null,
       has_more,
     };
   });
@@ -77,13 +77,13 @@ function devolvePaginas(contatos: Contact[]): void {
 
 const RPC = vi.fn();
 
-async function chamar(query = ""): Promise<Response> {
+async function callRoute(query = ""): Promise<Response> {
   const { GET } = await import("./route");
-  return GET(new NextRequest(`${URL_BASE}${query}`));
+  return GET(new NextRequest(`${BASE_URL}${query}`));
 }
 
-/** Linhas de DADOS do CSV (fora o cabeçalho e o BOM). */
-function dadosDoCsv(csv: string): string[] {
+/** DATA rows of the CSV (outside the header and the BOM). */
+function csvRows(csv: string): string[] {
   return csv.replace(/^\uFEFF/, "").trimEnd().split("\n").slice(1);
 }
 
@@ -91,38 +91,38 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: usuario(),
+    user: user(),
     org: { orgId: ORG_ID, name: "Org", role: "manager" },
   } as never);
   RPC.mockResolvedValue({ data: null, error: null });
   vi.mocked(createClient).mockResolvedValue({ rpc: RPC } as never);
 });
 
-describe("o CSV de contatos", () => {
-  it("leva o nascimento da ficha até o CSV que a importação lê", async () => {
-    devolvePaginas([
-      contato(1, { birthdate: "1990-05-23" }),
-      contato(2, { birthdate: null }),
+describe("contact CSV export", () => {
+  it("carries the record's birthdate into the CSV that import reads", async () => {
+    mockPages([
+      contact(1, { birthdate: "1990-05-23" }),
+      contact(2, { birthdate: null }),
     ]);
 
-    const res = await chamar();
-    const linhas = parseCsv(await res.text());
-    const { indices } = mapHeader(linhas[0]!);
+    const res = await callRoute();
+    const rows = parseCsv(await res.text());
+    const { indices } = mapHeader(rows[0]!);
 
     expect(res.status).toBe(200);
-    expect(mapLinha(linhas[1]!, indices)).toMatchObject({
+    expect(mapLinha(rows[1]!, indices)).toMatchObject({
       contato: { birthdate: "1990-05-23" },
       motivo: null,
     });
-    const semNascimento = mapLinha(linhas[2]!, indices);
-    expect(semNascimento.motivo).toBeNull();
-    expect(semNascimento.contato.birthdate).toBeUndefined();
+    const withoutBirthdate = mapLinha(rows[2]!, indices);
+    expect(withoutBirthdate.motivo).toBeNull();
+    expect(withoutBirthdate.contato.birthdate).toBeUndefined();
   });
 
-  it("⭐ sai com o envelope do export que já existe: Content-Type próprio + attachment datado", async () => {
-    devolvePaginas([contato(1), contato(2)]);
+  it("⭐ keeps the export envelope: its own Content-Type and dated attachment", async () => {
+    mockPages([contact(1), contact(2)]);
 
-    const res = await chamar();
+    const res = await callRoute();
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
@@ -135,45 +135,45 @@ describe("o CSV de contatos", () => {
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
 
-    const linhas = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "").split("\n");
-    expect(linhas[0]).toBe("name,display_name,email,phone_number,cpf,birthdate,tags");
-    expect(linhas).toHaveLength(4); // cabeçalho + 2 dados + quebra final
-    expect(linhas[1]).toContain("Contato 000001");
+    const rows = new TextDecoder().decode(bytes).replace(/^\uFEFF/, "").split("\n");
+    expect(rows[0]).toBe("name,display_name,email,phone_number,cpf,birthdate,tags");
+    expect(rows).toHaveLength(4); // Header + 2 data rows + trailing newline
+    expect(rows[1]).toContain("Contato 000001");
   });
 
-  it("⭐ pagina em blocos de 100 até o fim — a lista inteira, não a primeira página", async () => {
-    devolvePaginas(Array.from({ length: 250 }, (_, k) => contato(k + 1)));
+  it("⭐ reads all pages in batches of 100, not just the first page", async () => {
+    mockPages(Array.from({ length: 250 }, (_, k) => contact(k + 1)));
 
-    const csv = await (await chamar()).text();
+    const csv = await (await callRoute()).text();
 
-    expect(dadosDoCsv(csv)).toHaveLength(250);
+    expect(csvRows(csv)).toHaveLength(250);
     expect(listContactsHandler).toHaveBeenCalledTimes(3);
-    const chamadas = vi.mocked(listContactsHandler).mock.calls;
-    expect(chamadas.map(([, , raw]) => (raw as { limit: number }).limit)).toEqual([100, 100, 100]);
-    // O cursor da página anterior é o ponto de partida da próxima.
-    expect((chamadas[1]![2] as { cursor?: string }).cursor).toBe("100");
-    expect((chamadas[2]![2] as { cursor?: string }).cursor).toBe("200");
-    // Sem cursor na primeira chamada — é a página que a tela abre.
-    expect((chamadas[0]![2] as { cursor?: string }).cursor).toBeUndefined();
+    const calls = vi.mocked(listContactsHandler).mock.calls;
+    expect(calls.map(([, , raw]) => (raw as { limit: number }).limit)).toEqual([100, 100, 100]);
+    // The previous page's cursor is the starting point for the next page.
+    expect((calls[1]![2] as { cursor?: string }).cursor).toBe("100");
+    expect((calls[2]![2] as { cursor?: string }).cursor).toBe("200");
+    // No cursor on the first call — this is the page the UI opens.
+    expect((calls[0]![2] as { cursor?: string }).cursor).toBeUndefined();
   });
 
-  it("para no teto de 10.000 e avisa que o arquivo foi cortado", async () => {
-    devolvePaginas(Array.from({ length: 15_000 }, (_, k) => contato(k + 1)));
+  it("stops at the 10,000 limit and reports that the file was truncated", async () => {
+    mockPages(Array.from({ length: 15_000 }, (_, k) => contact(k + 1)));
 
-    const res = await chamar();
+    const res = await callRoute();
     const csv = await res.text();
 
-    expect(dadosDoCsv(csv)).toHaveLength(TETO_DO_EXPORT);
+    expect(csvRows(csv)).toHaveLength(EXPORT_LIMIT);
     expect(res.headers.get("X-Export-Truncado")).toBe("true");
     expect(listContactsHandler).toHaveBeenCalledTimes(100);
-    const auditChamado = vi.mocked(audit).mock.calls[0]![0];
-    expect(auditChamado.metadata).toMatchObject({ total: TETO_DO_EXPORT, truncado: true });
+    const auditCall = vi.mocked(audit).mock.calls[0]![0];
+    expect(auditCall.metadata).toMatchObject({ total: EXPORT_LIMIT, truncado: true });
   });
 
-  it("os filtros da tela viajam inteiros para o mesmo handler da lista", async () => {
-    devolvePaginas([contato(1)]);
+  it("passes all UI filters to the same list handler", async () => {
+    mockPages([contact(1)]);
 
-    await chamar(
+    await callRoute(
       "?formato=csv&search=maria%20silva&tag=vip&tag=or%C3%A7amento&modo=ou&source=whatsapp&pessoais=true&order_by=display_name&order_dir=asc",
     );
 
@@ -190,75 +190,75 @@ describe("o CSV de contatos", () => {
       pessoais: true,
       order_by: "display_name",
       order_dir: "asc",
-      limit: TAMANHO_DA_PAGINA,
+      limit: PAGE_SIZE,
     });
   });
 
-  it("decifra o CPF de quem tem cifra — e só dele", async () => {
-    devolvePaginas([
-      contato(1, { cpf_available: true }),
-      contato(2),
-      contato(3, { cpf_available: true }),
+  it("decrypts CPF only for contacts with an encrypted CPF", async () => {
+    mockPages([
+      contact(1, { cpf_available: true }),
+      contact(2),
+      contact(3, { cpf_available: true }),
     ]);
-    RPC.mockImplementation(async (_funcao: string, { p_contact_id }: { p_contact_id: string }) => ({
+    RPC.mockImplementation(async (_functionName: string, { p_contact_id }: { p_contact_id: string }) => ({
       data: p_contact_id.endsWith("000001") ? "52998224725" : "39053344705",
       error: null,
     }));
 
-    const csv = await (await chamar()).text();
+    const csv = await (await callRoute()).text();
 
     expect(RPC).toHaveBeenCalledTimes(2);
-    const decifrados = RPC.mock.calls.map(([, params]) => (params as { p_contact_id: string }).p_contact_id);
-    expect(decifrados).not.toContain("00000000-0000-4000-8000-000002");
-    expect(decifrados).toContain("00000000-0000-4000-8000-000001");
+    const decryptedIds = RPC.mock.calls.map(([, params]) => (params as { p_contact_id: string }).p_contact_id);
+    expect(decryptedIds).not.toContain("00000000-0000-4000-8000-000002");
+    expect(decryptedIds).toContain("00000000-0000-4000-8000-000001");
     expect(csv).toContain("52998224725");
     expect(csv).toContain("39053344705");
   });
 
-  it("o vCard NÃO decifra CPF — cartão não tem documento", async () => {
-    devolvePaginas([contato(1, { cpf_available: true })]);
+  it("does NOT decrypt CPF for vCards, which have no document field", async () => {
+    mockPages([contact(1, { cpf_available: true })]);
 
-    await chamar("?formato=vcf");
+    await callRoute("?formato=vcf");
 
     expect(RPC).not.toHaveBeenCalled();
   });
 });
 
-describe("o vCard", () => {
-  it("⭐ sai como text/vcard com nome .vcf e um cartão por contato", async () => {
-    devolvePaginas([
-      contato(1, { name: "Maria Silva", phone_number: "+5511999998888" }),
-      contato(2, { name: "João Comércio", phone_number: "+5521988887777" }),
+describe("vCard export", () => {
+  it("⭐ returns text/vcard with a .vcf filename and one card per contact", async () => {
+    mockPages([
+      contact(1, { name: "Maria Silva", phone_number: "+5511999998888" }),
+      contact(2, { name: "João Comércio", phone_number: "+5521988887777" }),
     ]);
 
-    const res = await chamar("?formato=vcf");
-    const corpo = await res.text();
+    const res = await callRoute("?formato=vcf");
+    const body = await res.text();
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("text/vcard; charset=utf-8");
     expect(res.headers.get("Content-Disposition")).toBe(
       `attachment; filename="contatos-${new Date().toISOString().slice(0, 10)}.vcf"`,
     );
-    expect(corpo.match(/BEGIN:VCARD/g)).toHaveLength(2);
-    expect(corpo).toContain("FN:Maria Silva");
-    expect(corpo).toContain("TEL;TYPE=CELL,VOICE:+5511999998888");
+    expect(body.match(/BEGIN:VCARD/g)).toHaveLength(2);
+    expect(body).toContain("FN:Maria Silva");
+    expect(body).toContain("TEL;TYPE=CELL,VOICE:+5511999998888");
     expect(res.headers.get("X-Export-Truncado")).toBeNull();
   });
 });
 
-describe("bordas", () => {
-  it("formato desconhecido é 422 com a frase que ensina o certo", async () => {
-    const res = await chamar("?formato=xlsx");
+describe("edge cases", () => {
+  it("returns 422 for an unknown format and explains the supported formats", async () => {
+    const res = await callRoute("?formato=xlsx");
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toContain("?formato=csv");
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.message).toContain("?formato=csv");
     expect(listContactsHandler).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("papel abaixo de manager não lê uma linha sequer", async () => {
+  it("does not read any rows for a role below manager", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(
@@ -267,33 +267,33 @@ describe("bordas", () => {
       ),
     } as never);
 
-    const res = await chamar();
+    const res = await callRoute();
 
     expect(res.status).toBe(403);
     expect(listContactsHandler).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("o papel vem da membership: nenhuma opção além de requestId e resource", async () => {
-    devolvePaginas([contato(1)]);
+  it("takes the role from membership: no options beyond requestId and resource", async () => {
+    mockPages([contact(1)]);
 
-    await chamar();
+    await callRoute();
 
-    const [papel, opcoes] = vi.mocked(requireRole).mock.calls[0]!;
-    expect(papel).toBe("manager");
-    expect(Object.keys(opcoes ?? {}).sort()).toEqual(["requestId", "resource"]);
+    const [role, options] = vi.mocked(requireRole).mock.calls[0]!;
+    expect(role).toBe("manager");
+    expect(Object.keys(options ?? {}).sort()).toEqual(["requestId", "resource"]);
   });
 });
 
-describe("a trilha de auditoria", () => {
-  it("⭐ registra quem, quando e QUANTOS — nunca o texto da busca", async () => {
-    devolvePaginas(Array.from({ length: 3 }, (_, k) => contato(k + 1)));
+describe("audit trail", () => {
+  it("⭐ records who, when, and HOW MANY, never the search text", async () => {
+    mockPages(Array.from({ length: 3 }, (_, k) => contact(k + 1)));
 
-    await chamar("?search=maria%20silva&tag=vip&source=whatsapp");
+    await callRoute("?search=maria%20silva&tag=vip&source=whatsapp");
 
     expect(audit).toHaveBeenCalledTimes(1);
-    const entrada = vi.mocked(audit).mock.calls[0]![0];
-    expect(entrada).toMatchObject({
+    const entry = vi.mocked(audit).mock.calls[0]![0];
+    expect(entry).toMatchObject({
       action: "contacts.exported",
       actorUserId: USER_ID,
       organizationId: ORG_ID,
@@ -305,18 +305,18 @@ describe("a trilha de auditoria", () => {
         filtros: { busca: true, etiquetas: 1, origem: "whatsapp", pessoais: false },
       },
     });
-    // O termo buscado é dado de quem foi buscado: sai do audit como FILTRO,
-    // nunca como texto (mesma régua do export de conversa em PDF).
-    expect(JSON.stringify(entrada.metadata)).not.toContain("maria");
+    // A search term is data about the person searched for: the audit records
+    // the FILTER, never the text (same rule as the conversation PDF export).
+    expect(JSON.stringify(entry.metadata)).not.toContain("maria");
   });
 
-  it("sem filtro nenhum também audita — exportar a base toda é exportar", async () => {
-    devolvePaginas([contato(1)]);
+  it("also audits unfiltered exports: exporting the whole database is still an export", async () => {
+    mockPages([contact(1)]);
 
-    await chamar();
+    await callRoute();
 
-    const entrada = vi.mocked(audit).mock.calls[0]![0];
-    expect(entrada.metadata).toMatchObject({
+    const entry = vi.mocked(audit).mock.calls[0]![0];
+    expect(entry.metadata).toMatchObject({
       total: 1,
       filtros: { busca: false, etiquetas: 0, origem: null, pessoais: false },
     });

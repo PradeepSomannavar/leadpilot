@@ -1,6 +1,6 @@
 /**
- * POST /api/v1/leads/[id]/field-proposals/[pid] — o HUMANO decide sobre o que a
- * IA leu num documento (issue #3316): `accept` grava no card, `dismiss` recusa.
+ * POST /api/v1/leads/[id]/field-proposals/[pid] — the HUMAN decides what the
+ * AI read from a document (issue #3316): `accept` writes to the card, `dismiss` rejects.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -32,38 +32,38 @@ interface RouteCtx {
 const Body = z.object({
   decision: z.enum(["accept", "dismiss"]),
   /**
-   * Por que recusou. É o laço de retorno — sem ele, o sinal de "a IA leu errado"
-   * vira só um número, e o número não muda o prompt de ninguém.
+   * Why it was rejected. This is the feedback loop — without it, the signal "the AI read it wrong"
+   * becomes just a number, and that number doesn't change anyone's prompt.
    */
   motivo: z.string().max(300).optional(),
   /**
-   * O valor CORRIGIDO pela pessoa, quando ela corrige em vez de aceitar como
-   * está.
+   * The value CORRECTED by the person, when they correct instead of accepting it as
+   * is.
    */
   valor: z.string().max(2000).optional(),
 });
 
-/** O valor que vai ser gravado, já na forma do TIPO do funil. */
-function valorConfirmado(
+/** The value to write, already converted to the pipeline field TYPE. */
+function confirmedValue(
   def: CustomFieldDef,
-  proposto: unknown,
-  correcao: string | undefined,
+  proposed: unknown,
+  correction: string | undefined,
 ): { ok: true; valor: unknown } | { ok: false; recusa: RecusaDePadrao } {
-  const entrada = correcao ?? (
-    typeof proposto === "number"
-      ? proposto
-      : Array.isArray(proposto) ? proposto.join(", ") : String(proposto ?? "")
+  const entrada = correction ?? (
+    typeof proposed === "number"
+      ? proposed
+      : Array.isArray(proposed) ? proposed.join(", ") : String(proposed ?? "")
   );
-  const veredito = confereCampoLido(def, entrada);
-  if (veredito.ok) return veredito;
+  const verdict = confereCampoLido(def, entrada);
+  if (verdict.ok) return verdict;
   return {
     ok: false,
     recusa: {
       campo: def.key,
       rotulo: def.label ?? def.key,
-      // `RecusaDePadrao` só aceita o par do `padrao`; recusas de forma/lista
-      // sobem como "fora_do_padrao" — a frase que `mensagemDaRecusa` já devolve …
-      motivo: veredito.motivo === "padrao_invalido" ? "padrao_invalido" : "fora_do_padrao",
+      // `RecusaDePadrao` only accepts the `padrao` pair; format/list rejections
+      // are raised as `fora_do_padrao` — the phrase `mensagemDaRecusa` already returns …
+      motivo: verdict.motivo === "padrao_invalido" ? "padrao_invalido" : "fora_do_padrao",
       ...(def.mensagem_padrao ? { mensagemPadrao: def.mensagem_padrao } : {}),
     },
   };
@@ -76,11 +76,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: leadId, pid } = await ctx.params;
 
-  // `agent`: paridade com o PATCH do próprio negócio. Confirmar um dado do card
-  // é editar o dossiê, e editar dossiê é trabalho de quem atende.
+  // `agent`: same access as PATCHing the deal itself. Confirming a card value
+  // edits the dossier, and dossier edits belong to the attendant.
   const guard = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => traduzir(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
@@ -88,14 +88,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!parsed.success) {
     return fail("invalid_body", t("decision is required (accept | dismiss)."), 400, { requestId });
   }
-  const { decision, motivo, valor: correcao } = parsed.data;
+  const { decision, motivo, valor: correction } = parsed.data;
 
   const supabase = await createClient();
-  // O relógio do SERVIDOR, uma vez: o prazo da proposta e a decisão são
-  // comparados com o mesmo instante dentro deste handler.
-  const agora = new Date();
+  // Read the SERVER clock once: proposal expiry and the decision are
+  // compared against the same instant inside this handler.
+  const now = new Date();
 
-  interface PropostaLida {
+  interface ReadProposal {
     id: string;
     lead_id: string;
     campo: string;
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     attachment_id: string | null;
   }
 
-  const { data: proposta, error: erroLeitura } = await supabase
+  const { data: proposal, error: readError } = await supabase
     .from("lead_field_proposals")
     .select("id, lead_id, campo, valor_proposto, status, expires_at, attachment_id")
     .eq("id", pid)
@@ -113,23 +113,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
 
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
-  if (!proposta) return fail("not_found", t("Suggestion not found."), 404, { requestId });
-  const p = proposta as PropostaLida;
+  if (readError) return fail("internal_error", readError.message, 500, { requestId });
+  if (!proposal) return fail("not_found", t("Suggestion not found."), 404, { requestId });
+  const p = proposal as ReadProposal;
 
-  // `expires_at` VALE NA DECISÃO (defeito medido no #3415: nada cobrava a
-  // coluna, então proposta vencida continuava decidível — e confirmar uma …
-  if (p.status === "pending" && propostaVencida(p, agora)) {
-    const { data: encerrada } = await supabase
+  // `expires_at` MATTERS AT DECISION TIME (bug measured in #3415: nothing checked
+  // the column, so an expired proposal could still be decided — and confirming one …
+  if (p.status === "pending" && propostaVencida(p, now)) {
+    const { data: closed } = await supabase
       .from("lead_field_proposals")
-      .update({ status: "expired", decided_at: agora.toISOString() })
+      .update({ status: "expired", decided_at: now.toISOString() })
       .eq("id", p.id)
       .eq("status", "pending")
       .select("id")
       .maybeSingle();
-    // Se `encerrada` é null, alguém decidiu no mesmo instante: a resposta abaixo
-    // continua valendo neste tique (o prazo já tinha passado), e o registro …
-    void encerrada;
+    // If `encerrada` is null, someone decided at the same instant: the response below
+    // still applies at this tick (the deadline had already passed), and the record …
+    void closed;
     await audit({
       action: "lead.field_rejected",
       actorUserId: userId,
@@ -153,9 +153,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   }
 
-  // ── RECUSA ────────────────────────────────────────────────────────────────
+  // ── DISMISS ──────────────────────────────────────────────────────────────
   if (decision === "dismiss") {
-    const { data: decidida, error } = await supabase
+    const { data: decided, error } = await supabase
       .from("lead_field_proposals")
       .update({
         status: "dismissed",
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .select("id")
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    if (!decidida) {
+    if (!decided) {
       return fail("proposal_not_pending", t("This suggestion has already been decided."), 409, { requestId });
     }
     await audit({
@@ -178,8 +178,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       resourceType: "crm_lead",
       resourceId: leadId,
       requestId,
-      // ⚠️ SÓ METADADO. O `valor_recusado` que existia aqui era o defeito
-      // medido no #3415:
+      // ⚠️ METADATA ONLY. `valor_recusado` that used to exist here was the bug
+      // measured in #3415:
       metadata: {
         proposal_id: p.id,
         campo: p.campo,
@@ -191,7 +191,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return ok({ decision: "dismissed", campo: p.campo }, { requestId });
   }
 
-  // ANTES de decidir a proposta: o valor tem de caber no funil DE HOJE.
+  // BEFORE deciding the proposal: the value must fit today's pipeline.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, pipeline_id")
@@ -212,8 +212,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   );
   const def = defs.find((d) => d.key === p.campo);
   if (!def) {
-    // O funil MUDOU depois da proposta: o campo saiu do card (ou virou campo do
-    // contato).
+    // The pipeline CHANGED after the proposal: the field left the card (or became a
+    // contact field).
     return fail(
       "campo_fora_do_funil",
       t("This field is no longer declared in the deal's pipeline — discard the suggestion."),
@@ -222,21 +222,21 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   }
 
-  const conferido = valorConfirmado(def, p.valor_proposto, correcao);
-  if (!conferido.ok) {
-    const recusas: RecusaDePadrao[] = [conferido.recusa];
+  const checked = confirmedValue(def, p.valor_proposto, correction);
+  if (!checked.ok) {
+    const refusals: RecusaDePadrao[] = [checked.recusa];
     const codigo =
-      conferido.recusa.motivo === "padrao_invalido"
+      checked.recusa.motivo === "padrao_invalido"
         ? "custom_field_pattern_invalid"
         : "custom_field_pattern_mismatch";
-    return fail(codigo, mensagemDaRecusa(conferido.recusa), 422, {
-      details: { recusas: recusas.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
+    return fail(codigo, mensagemDaRecusa(checked.recusa), 422, {
+      details: { recusas: refusals.map((r) => ({ campo: r.campo, motivo: r.motivo })) },
       requestId,
     });
   }
 
-  // A TRAVA: só uma decisão vence, e o banco é quem decide quem.
-  const { data: decidida, error: erroDecisao } = await supabase
+  // THE LOCK: only one decision wins, and the database decides which one.
+  const { data: decided, error: decisionError } = await supabase
     .from("lead_field_proposals")
     .update({
       status: "accepted",
@@ -248,17 +248,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .select("id")
     .maybeSingle();
 
-  if (erroDecisao) return fail("internal_error", erroDecisao.message, 500, { requestId });
-  if (!decidida) {
-    const { data: existe } = await supabase
+  if (decisionError) return fail("internal_error", decisionError.message, 500, { requestId });
+  if (!decided) {
+    const { data: exists } = await supabase
       .from("lead_field_proposals")
       .select("status")
       .eq("id", p.id)
       .eq("lead_id", leadId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (existe) {
-      const st = (existe as { status: string }).status;
+    if (exists) {
+      const st = (exists as { status: string }).status;
       return fail(
         "proposal_not_pending",
         st === "expired"
@@ -271,14 +271,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("not_found", t("Suggestion not found."), 404, { requestId });
   }
 
-  // A GRAVAÇÃO: pela porta que já existe, com o `padrao` (#2730) e a mesclagem
-  // que ela faz.
+  // THE WRITE: through the existing path, with `padrao` (#2730) and the merge
+  // it performs.
   try {
     await updateLeadHandler(
       supabase,
       { organization_id: orgId, actor: { type: "user", id: userId }, requestId, idioma: guard.user.idioma },
       leadId,
-      { custom_fields: { [p.campo]: conferido.valor } },
+      { custom_fields: { [p.campo]: checked.valor } },
     );
   } catch (err) {
     await supabase
@@ -299,16 +299,16 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceType: "crm_lead",
     resourceId: leadId,
     requestId,
-    // ⚠️ SÓ METADADO — o `valor_gravado` que existia aqui era o defeito do
+    // ⚠️ METADATA ONLY — `valor_gravado` that used to exist here was the bug in
     // #3415.
     metadata: {
       proposal_id: p.id,
       campo: p.campo,
       origem: "documento",
       attachment_id: p.attachment_id,
-      corrigido_pela_pessoa: correcao !== undefined,
+      corrigido_pela_pessoa: correction !== undefined,
     },
   });
 
-  return ok({ decision: "accepted", campo: p.campo, valor: conferido.valor }, { requestId });
+  return ok({ decision: "accepted", campo: p.campo, valor: checked.valor }, { requestId });
 }

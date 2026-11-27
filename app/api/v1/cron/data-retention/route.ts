@@ -49,14 +49,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /**
- * Linhas por transação. Pequeno o bastante para o lock não ser sentido por quem
- * está usando o sistema, grande o bastante para drenar um backlog de anos em …
+ * Rows per transaction. Small enough that users don't feel the lock,
+ * large enough to drain a years-old backlog in …
  */
 export const TAMANHO_DO_LOTE = 1000;
 
 /**
- * Teto de lotes POR TABELA e por invocação. Sem ele, a primeira rodada numa
- * instalação antiga tentaria apagar tudo de uma vez e seguraria a conexão do …
+ * Maximum batches PER TABLE per invocation. Without this, the first run on an old
+ * installation would try to delete everything at once and hold the connection …
  */
 export const MAX_LOTES = 20;
 
@@ -65,85 +65,85 @@ export interface ResultadoDaRetencao {
   auditoria_apagada: number;
   lotes_fila: number;
   lotes_auditoria: number;
-  /** O último lote veio cheio e o teto foi atingido: sobrou trabalho para amanhã. */
+  /** The last batch was full and the cap was reached: work remains for tomorrow. */
   fila_tem_resto: boolean;
   auditoria_tem_resto: boolean;
-  /** Os nonces de OAuth do Google já queimados (migration 0190). */
+  /** Google OAuth nonces that have already been consumed (migration 0190). */
   nonces_apagados: number;
-  /** O espelho da agenda conectada — cache com prazo (migration 0187). */
+  /** Connected calendar mirror — expiring cache (migration 0187). */
   espelho_apagado: number;
   lotes_espelho: number;
   espelho_tem_resto: boolean;
-  /** A conversa da equipe com a IA sobre um caso (migration 0281). */
+  /** The team's conversation with AI about a case (migration 0281). */
   conversa_do_caso_apagada: number;
   lotes_conversa_do_caso: number;
   conversa_do_caso_tem_resto: boolean;
-  /** O registro da passagem do atendimento para uma pessoa (migration 0291). */
+  /** Record of a customer-service handoff to a person (migration 0291). */
   passagens_apagadas: number;
   lotes_passagens: number;
   passagens_tem_resto: boolean;
-  /** O registro de entrega do aviso de caso no WhatsApp da equipe (0292). */
+  /** Delivery record for a case alert in the team's WhatsApp (0292). */
   avisos_de_caso_apagados: number;
   lotes_avisos_de_caso: number;
   avisos_de_caso_tem_resto: boolean;
-  /** O registro de entrega do aviso de agendamento no WhatsApp do dono (0753). */
+  /** Delivery record for an appointment alert in the owner's WhatsApp (0753). */
   avisos_de_agendamento_apagados: number;
   lotes_avisos_de_agendamento: number;
   avisos_de_agendamento_tem_resto: boolean;
-  /** O candidato de prospecção nativa vencido (migration 0408, issue #1313). */
+  /** Expired native prospecting candidate (migration 0408, issue #1313). */
   prospeccao_apagada: number;
   lotes_prospeccao: number;
   prospeccao_tem_resto: boolean;
-  /** A observação do Jev vencida — rótulos, sem texto de cliente (migration 0421). */
+  /** Expired Jev observation — labels only, no customer text (migration 0421). */
   observacoes_do_jev_apagadas: number;
   lotes_observacoes_do_jev: number;
   observacoes_do_jev_tem_resto: boolean;
-  /** O rascunho sugerido por integração já vencido (migration 0419, issue #1686). */
+  /** Expired integration-suggested draft (migration 0419, issue #1686). */
   rascunhos_apagados: number;
   lotes_rascunhos: number;
   rascunhos_tem_resto: boolean;
   retencao_rascunho_dias: number;
-  /** O candidato ao golden set vencido — rótulo, sem texto de cliente (0428). */
+  /** Expired golden-set candidate — label only, no customer text (0428). */
   candidatos_do_golden_apagados: number;
   lotes_candidatos_do_golden: number;
   candidatos_do_golden_tem_resto: boolean;
   /**
-   * A MÍDIA de mensagem vencida enfileirada para remoção (migration 0557,
-   * issue #1534) — `vencidas + orfas` do `fn_enfileirar_midia_vencida`, a mesma …
+   * Expired message MEDIA queued for removal (migration 0557,
+   * issue #1534) — `expired + orphaned` from `fn_enfileirar_midia_vencida`, the same …
    */
   midia_enfileirada: number;
-  /** A linha `deleted` da FILA DE MÍDIA expurgada nesta rodada (0435/#1765). */
+  /** The `deleted` row from the MEDIA QUEUE purged this run (0435/#1765). */
   midia_expurgada: number;
   lotes_midia: number;
   midia_tem_resto: boolean;
   /**
-   * O piso de 30 dias da mídia, em número de relatório. Diferente das irmãs, o
-   * prazo da mídia é POR ORGANIZAÇÃO (`organizations.media_retention_days`) e …
+   * The media's 30-day floor, reported as a number. Unlike its counterparts,
+   * media retention is PER ORGANIZATION (`organizations.media_retention_days`) and …
    */
   retencao_midia_dias: number;
-  /** A telemetria da IA vencida — llm_calls, metrics, skill_activations, ai_router_decisions (0587). */
+  /** Expired AI telemetry — llm_calls, metrics, skill_activations, ai_router_decisions (0587). */
   telemetria_de_ia_apagada: number;
   lotes_telemetria_de_ia: number;
   telemetria_de_ia_tem_resto: boolean;
   retencao_telemetria_de_ia_dias: number;
-  /** O ritmo de envio vencido — pacing_ledger, menos a última linha de cada número (0587). */
+  /** Expired send pacing — pacing_ledger, except the latest row for each number (0587). */
   ritmo_de_envio_apagado: number;
   lotes_ritmo_de_envio: number;
   ritmo_de_envio_tem_resto: boolean;
   retencao_ritmo_de_envio_dias: number;
-  /** As cópias enviadas vencidas — outbound_copies, menos a janela do anti-repetição (0587). */
+  /** Expired sent copies — outbound_copies, excluding the anti-repeat window (0587). */
   copias_enviadas_apagadas: number;
   lotes_copias_enviadas: number;
   copias_enviadas_tem_resto: boolean;
   retencao_copias_enviadas_dias: number;
-  /** Os checkpoints superados — nunca o último da fronteira nem o de job vivo (0587). */
+  /** Superseded checkpoints — never the latest at the boundary or one for a live job (0587). */
   checkpoints_apagados: number;
   lotes_checkpoints: number;
   checkpoints_tem_resto: boolean;
   retencao_checkpoints_dias: number;
   /**
-   * O traço do turno vencido (migration 9021, issue #3201) — uma linha por
-   * execução do agente, e a poda de MAIOR volume da rodada depois da telemetria.
+   * Expired turn trace (migration 9021, issue #3201) — one row per
+   * agent execution, and the highest-volume purge of the run after telemetry.
    */
   tracos_apagados: number;
   lotes_tracos: number;
@@ -158,13 +158,13 @@ export interface ResultadoDaRetencao {
   retencao_prospeccao_dias: number;
   retencao_observacoes_do_jev_dias: number;
   retencao_candidatos_do_golden_dias: number;
-  /** Avisos de configuração — nunca ausentes em silêncio quando existem. */
+  /** Configuration warnings — never silently absent when there are any. */
   avisos: string[];
-  /** Os drenos que FALHARAM nesta rodada, um por linha (`"fn_x: motivo"`). */
+  /** Drains that FAILED this run, one per line (`"fn_x: reason"`). */
   falhas: string[];
 }
 
-/** Só a superfície que este cron usa — o teste injeta uma implementação. */
+/** Only the surface this cron uses — the test injects an implementation. */
 export interface PodaDb {
   rpc(
     nome:
@@ -186,27 +186,27 @@ export interface PodaDb {
       | "fn_expurgar_traco_do_turno_vencido",
     args: { p_retencao_dias: number; p_limite: number },
   ): Promise<{ data: number | null; error: { message: string } | null }>;
-  /** A DÉCIMA segunda poda (migration 0557, issue #1534): a retenção de mídia. */
+  /** The TWELFTH purge (migration 0557, issue #1534): media retention. */
   enfileirarMidia(
-    lote: number,
+    batch: number,
   ): Promise<{ data: RetornoDaFilaDeMidia | null; error: { message: string } | null }>;
   /**
-   * A DÉCIMA poda é a única que não é `security definer`: a tabela 0419 nunca
-   * teve função de expurgo, então o corte (`expires_at` mais velho que o prazo) …
+   * The TENTH purge is the only one that isn't `security definer`: table 0419 never
+   * had a purge function, so deletion (`expires_at` older than the cutoff) …
    */
   apagarRascunhos(
-    vencidosAntesDe: string,
-    lote: number,
+    expiredBefore: string,
+    batch: number,
   ): Promise<{ data: number | null; error: { message: string } | null }>;
 }
 
-/** Um dreno interrompido NO MEIO carrega o parcial (sugestão 1 do #2645). */
-class DrenoInterrompido<T> extends Error {
+/** A drain interrupted MIDWAY carries its partial result (suggestion 1 from #2645). */
+class DrainInterrupted<T> extends Error {
   constructor(
-    mensagem: string,
-    readonly parcial: T,
+    message: string,
+    readonly partial: T,
   ) {
-    super(mensagem);
+    super(message);
     this.name = "DrenoInterrompido";
   }
 }
@@ -232,121 +232,121 @@ async function drenar(
     | "fn_expurgar_traco_do_turno_vencido",
   dias: number,
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
-  let apagadas = 0;
-  let lotes = 0;
+  let deleted = 0;
+  let batches = 0;
   for (let i = 0; i < MAX_LOTES; i += 1) {
     const { data, error } = await db.rpc(nome, {
       p_retencao_dias: dias,
       p_limite: TAMANHO_DO_LOTE,
     });
     if (error) {
-      throw new DrenoInterrompido(`${nome}: ${error.message}`, { apagadas, lotes, temResto: false });
+      throw new DrainInterrupted(`${nome}: ${error.message}`, { apagadas: deleted, lotes: batches, temResto: false });
     }
     const n = data ?? 0;
-    lotes += 1;
-    apagadas += n;
-    // Lote incompleto = a ponta velha acabou. Encerra sem gastar mais uma ida
-    // ao banco só para ouvir zero.
-    if (n < TAMANHO_DO_LOTE) return { apagadas, lotes, temResto: false };
+    batches += 1;
+    deleted += n;
+    // Incomplete batch = we've reached the oldest edge. Stop without spending another
+    // database round-trip just to get zero.
+    if (n < TAMANHO_DO_LOTE) return { apagadas: deleted, lotes: batches, temResto: false };
   }
-  return { apagadas, lotes, temResto: true };
+  return { apagadas: deleted, lotes: batches, temResto: true };
 }
 
-/** A décima poda (issue #1686): o rascunho sugerido por integração já vencido. */
-async function drenarRascunhos(
+/** The tenth purge (issue #1686): an integration-suggested draft that has expired. */
+async function drainDrafts(
   db: PodaDb,
   dias: number,
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
-  const corte = new Date(Date.now() - dias * 86_400_000).toISOString();
-  let apagadas = 0;
-  let lotes = 0;
+  const cutoff = new Date(Date.now() - dias * 86_400_000).toISOString();
+  let deleted = 0;
+  let batches = 0;
   for (let i = 0; i < MAX_LOTES; i += 1) {
-    const { data, error } = await db.apagarRascunhos(corte, TAMANHO_DO_LOTE);
+    const { data, error } = await db.apagarRascunhos(cutoff, TAMANHO_DO_LOTE);
     if (error) {
-      throw new DrenoInterrompido(`conversation_drafts: ${error.message}`, {
-        apagadas,
-        lotes,
+      throw new DrainInterrupted(`conversation_drafts: ${error.message}`, {
+        apagadas: deleted,
+        lotes: batches,
         temResto: false,
       });
     }
     const n = data ?? 0;
-    lotes += 1;
-    apagadas += n;
-    if (n < TAMANHO_DO_LOTE) return { apagadas, lotes, temResto: false };
+    batches += 1;
+    deleted += n;
+    if (n < TAMANHO_DO_LOTE) return { apagadas: deleted, lotes: batches, temResto: false };
   }
-  return { apagadas, lotes, temResto: true };
+  return { apagadas: deleted, lotes: batches, temResto: true };
 }
 
-/** O retorno JSONB do `fn_enfileirar_midia_vencida` (0432/0557). */
+/** The JSONB return value of `fn_enfileirar_midia_vencida` (0432/0557). */
 export interface RetornoDaFilaDeMidia {
   vencidas?: number;
   orfas?: number;
   expurgadas?: number;
 }
 
-/** A décima segunda poda (migration 0557, issue #1534): a retenção de mídia. */
-async function drenarMidia(
+/** The twelfth purge (migration 0557, issue #1534): media retention. */
+async function drainMedia(
   db: PodaDb,
 ): Promise<{ enfileirada: number; expurgada: number; lotes: number; temResto: boolean }> {
-  let enfileirada = 0;
+  let queued = 0;
   let expurgada = 0;
-  let lotes = 0;
+  let batches = 0;
   for (let i = 0; i < MAX_LOTES; i += 1) {
     const { data, error } = await db.enfileirarMidia(TAMANHO_DO_LOTE);
     if (error) {
-      throw new DrenoInterrompido(`fn_enfileirar_midia_vencida: ${error.message}`, {
-        enfileirada,
+      throw new DrainInterrupted(`fn_enfileirar_midia_vencida: ${error.message}`, {
+        enfileirada: queued,
         expurgada,
-        lotes,
+        lotes: batches,
         temResto: false,
       });
     }
     const r = (typeof data === "object" && data !== null ? data : {}) as RetornoDaFilaDeMidia;
-    const vencidas = r.vencidas ?? 0;
+    const expired = r.vencidas ?? 0;
     const orfas = r.orfas ?? 0;
     expurgada += r.expurgadas ?? 0;
-    enfileirada += vencidas + orfas;
-    lotes += 1;
-    // Par em qualquer uma das duas categorias, como no cron `media-retention`:
-    // `vencidas` esgotou mas `orfas` ainda tem o teto = ainda há o que drenar.
-    if (vencidas < TAMANHO_DO_LOTE && orfas < TAMANHO_DO_LOTE) {
-      return { enfileirada, expurgada, lotes, temResto: false };
+    queued += expired + orfas;
+    batches += 1;
+    // Consider both categories, as in the `media-retention` cron:
+    // `expired` is drained but `orphaned` is still at the cap = more work remains.
+    if (expired < TAMANHO_DO_LOTE && orfas < TAMANHO_DO_LOTE) {
+      return { enfileirada: queued, expurgada, lotes: batches, temResto: false };
     }
   }
-  return { enfileirada, expurgada, lotes, temResto: true };
+  return { enfileirada: queued, expurgada, lotes: batches, temResto: true };
 }
 
-/** Cada dreno falha SOZINHO (issue #2508). */
+/** Each drain fails INDEPENDENTLY (issue #2508). */
 async function executarDreno<T>(
   falhas: string[],
   nome: string,
-  tarefa: () => Promise<T>,
-  emFalha: T,
+  task: () => Promise<T>,
+  onFailure: T,
 ): Promise<T> {
   try {
-    return await tarefa();
+    return await task();
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message : String(err);
-    // O nome sai UMA vez: as três tarefas já prefixam a própria mensagem
-    // (`fn_x: motivo`), e o prefixo daqui a duplicava (`fn_x: fn_x: motivo`).
-    const nomeado = detalhe.startsWith(nome) ? detalhe : `${nome}: ${detalhe}`;
-    // Mesmo teto do caminho antigo de falha total (300 caracteres): falha de
-    // banco cabe num aviso, e mensagem de provider pode vir enorme.
-    falhas.push(nomeado.slice(0, 300));
-    // O parcial dos lotes que JÁ passaram volta ao relatório (sugestão 1 do
+    const detail = err instanceof Error ? err.message : String(err);
+    // The name is added ONCE: each of the three tasks already prefixes its own message
+    // (`fn_x: reason`), and the prefix here duplicated it (`fn_x: fn_x: reason`).
+    const named = detail.startsWith(nome) ? detail : `${nome}: ${detail}`;
+    // Same cap as the old total-failure path (300 characters): a database failure
+    // fits in a warning, and a provider message can be huge.
+    falhas.push(named.slice(0, 300));
+    // Partial results from batches that ALREADY succeeded go into the report (suggestion 1 from
     // #2645):
-    if (err instanceof DrenoInterrompido) return err.parcial as T;
-    return emFalha;
+    if (err instanceof DrainInterrupted) return err.partial as T;
+    return onFailure;
   }
 }
 
 /**
- * Separado do handler HTTP para o teste exercitar a REGRA (o laço de lotes, o
- * teto, o corte no lote incompleto) sem montar request/auth — mesmo desenho de …
+ * Kept separate from the HTTP handler so tests can exercise the RULE (batch loop,
+ * cap, stop on incomplete batch) without building a request/auth — same design as …
  */
 export async function podarHistorico(
   db: PodaDb,
-  ambiente: {
+  environment: {
     JOB_QUEUE_RETENTION_DAYS?: string;
     AUDIT_LOG_RETENTION_DAYS?: string;
     CALENDAR_MIRROR_RETENTION_DAYS?: string;
@@ -363,272 +363,272 @@ export async function podarHistorico(
     LEAD_CHECKPOINT_RETENTION_DAYS?: string;
   },
 ): Promise<ResultadoDaRetencao> {
-  const fila = interpretarRetencao(ambiente.JOB_QUEUE_RETENTION_DAYS, {
+  const queue = interpretarRetencao(environment.JOB_QUEUE_RETENTION_DAYS, {
     chave: "JOB_QUEUE_RETENTION_DAYS",
     padrao: RETENCAO_FILA_DIAS_PADRAO,
     piso: RETENCAO_FILA_DIAS_PISO,
   });
-  const auditoria = interpretarRetencao(ambiente.AUDIT_LOG_RETENTION_DAYS, {
+  const auditoria = interpretarRetencao(environment.AUDIT_LOG_RETENTION_DAYS, {
     chave: "AUDIT_LOG_RETENTION_DAYS",
     padrao: RETENCAO_AUDITORIA_DIAS_PADRAO,
     piso: RETENCAO_AUDITORIA_DIAS_PISO,
   });
 
-  const espelho = interpretarRetencao(ambiente.CALENDAR_MIRROR_RETENTION_DAYS, {
+  const espelho = interpretarRetencao(environment.CALENDAR_MIRROR_RETENTION_DAYS, {
     chave: "CALENDAR_MIRROR_RETENTION_DAYS",
     padrao: RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
     piso: RETENCAO_ESPELHO_AGENDA_DIAS_PISO,
   });
 
-  const conversaDoCaso = interpretarRetencao(ambiente.CASE_CHAT_RETENTION_DAYS, {
+  const caseConversation = interpretarRetencao(environment.CASE_CHAT_RETENTION_DAYS, {
     chave: "CASE_CHAT_RETENTION_DAYS",
     padrao: RETENCAO_CONVERSA_DO_CASO_DIAS_PADRAO,
     piso: RETENCAO_CONVERSA_DO_CASO_DIAS_PISO,
   });
 
-  const passagem = interpretarRetencao(ambiente.PASSAGEM_RETENTION_DAYS, {
+  const handoff = interpretarRetencao(environment.PASSAGEM_RETENTION_DAYS, {
     chave: "PASSAGEM_RETENTION_DAYS",
     padrao: RETENCAO_PASSAGEM_DIAS_PADRAO,
     piso: RETENCAO_PASSAGEM_DIAS_PISO,
   });
 
-  const avisoDeCaso = interpretarRetencao(ambiente.CASE_ALERT_RETENTION_DAYS, {
+  const caseAlert = interpretarRetencao(environment.CASE_ALERT_RETENTION_DAYS, {
     chave: "CASE_ALERT_RETENTION_DAYS",
     padrao: RETENCAO_AVISO_DE_CASO_DIAS_PADRAO,
     piso: RETENCAO_AVISO_DE_CASO_DIAS_PISO,
   });
 
-  const prospeccao = interpretarRetencao(ambiente.PROSPECCAO_RETENTION_DAYS, {
+  const prospecting = interpretarRetencao(environment.PROSPECCAO_RETENTION_DAYS, {
     chave: "PROSPECCAO_RETENTION_DAYS",
     padrao: RETENCAO_PROSPECCAO_DIAS_PADRAO,
     piso: RETENCAO_PROSPECCAO_DIAS_PISO,
   });
 
-  const observacoesDoJev = interpretarRetencao(ambiente.JEV_OBSERVACOES_RETENTION_DAYS, {
+  const jevObservations = interpretarRetencao(environment.JEV_OBSERVACOES_RETENTION_DAYS, {
     chave: "JEV_OBSERVACOES_RETENTION_DAYS",
     padrao: RETENCAO_OBSERVACOES_DO_JEV_DIAS_PADRAO,
     piso: RETENCAO_OBSERVACOES_DO_JEV_DIAS_PISO,
   });
 
-  const rascunho = interpretarRetencao(ambiente.DRAFT_RETENTION_DAYS, {
+  const draft = interpretarRetencao(environment.DRAFT_RETENTION_DAYS, {
     chave: "DRAFT_RETENTION_DAYS",
     padrao: RETENCAO_RASCUNHO_DIAS_PADRAO,
     piso: RETENCAO_RASCUNHO_DIAS_PISO,
   });
 
-  const candidatosDoGolden = interpretarRetencao(ambiente.GOLDEN_CANDIDATES_RETENTION_DAYS, {
+  const goldenCandidates = interpretarRetencao(environment.GOLDEN_CANDIDATES_RETENTION_DAYS, {
     chave: "GOLDEN_CANDIDATES_RETENTION_DAYS",
     padrao: RETENCAO_CANDIDATOS_GOLDEN_DIAS_PADRAO,
     piso: RETENCAO_CANDIDATOS_GOLDEN_DIAS_PISO,
   });
 
-  const telemetriaDeIa = interpretarRetencao(ambiente.AI_TELEMETRY_RETENTION_DAYS, {
+  const telemetriaDeIa = interpretarRetencao(environment.AI_TELEMETRY_RETENTION_DAYS, {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
     padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,
     piso: RETENCAO_TELEMETRIA_DE_IA_DIAS_PISO,
   });
 
-  const ritmoDeEnvio = interpretarRetencao(ambiente.PACING_LEDGER_RETENTION_DAYS, {
+  const sendPacing = interpretarRetencao(environment.PACING_LEDGER_RETENTION_DAYS, {
     chave: "PACING_LEDGER_RETENTION_DAYS",
     padrao: RETENCAO_RITMO_DE_ENVIO_DIAS_PADRAO,
     piso: RETENCAO_RITMO_DE_ENVIO_DIAS_PISO,
   });
 
-  const copiasEnviadas = interpretarRetencao(ambiente.OUTBOUND_COPIES_RETENTION_DAYS, {
+  const sentCopies = interpretarRetencao(environment.OUTBOUND_COPIES_RETENTION_DAYS, {
     chave: "OUTBOUND_COPIES_RETENTION_DAYS",
     padrao: RETENCAO_COPIAS_ENVIADAS_DIAS_PADRAO,
     piso: RETENCAO_COPIAS_ENVIADAS_DIAS_PISO,
   });
 
-  const checkpoints = interpretarRetencao(ambiente.LEAD_CHECKPOINT_RETENTION_DAYS, {
+  const checkpoints = interpretarRetencao(environment.LEAD_CHECKPOINT_RETENTION_DAYS, {
     chave: "LEAD_CHECKPOINT_RETENTION_DAYS",
     padrao: RETENCAO_CHECKPOINTS_DIAS_PADRAO,
     piso: RETENCAO_CHECKPOINTS_DIAS_PISO,
   });
 
-  // As falhas desta rodada, uma por dreno (ver `executarDreno`): a rodada
-  // segue e cada uma é reportada pelo NOME.
+  // Failures from this run, one per drain (see `executarDreno`): the run
+  // continues, and each is reported by NAME.
   const falhas: string[] = [];
-  const zerado = { apagadas: 0, lotes: 0, temResto: false };
+  const zeroed = { apagadas: 0, lotes: 0, temResto: false };
 
-  const jobs = await executarDreno(falhas, "fn_podar_fila_de_jobs", () => drenar(db, "fn_podar_fila_de_jobs", fila.dias), zerado);
-  const linhas = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditoria.dias), zerado);
-  const eventos = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", espelho.dias), zerado);
-  // Quarta poda: os nonces de OAuth já queimados. O `state` vale dez minutos,
-  // então um dia é folga de duas ordens de grandeza — e sem esta linha a tabela …
-  const nonces = await executarDreno(falhas, "fn_expurgar_nonces_de_oauth", () => drenar(db, "fn_expurgar_nonces_de_oauth", 1), zerado);
-  // Quinta poda: a conversa da equipe com a IA sobre um caso (migration 0281).
-  // O piso de 90 dias mora no CORPO da função;
-  const conversas = await executarDreno(falhas, "fn_expurgar_conversa_do_caso_vencida", () => drenar(db, "fn_expurgar_conversa_do_caso_vencida", conversaDoCaso.dias), zerado);
-  // Sexta poda: o registro da passagem do atendimento para uma pessoa (0291).
-  const passagens = await executarDreno(falhas, "fn_expurgar_passagens_vencidas", () => drenar(db, "fn_expurgar_passagens_vencidas", passagem.dias), zerado);
-  // Sétima poda: o registro de entrega do aviso de caso no WhatsApp da equipe
-  // (0292). O piso de 30 dias mora no CORPO da função, como nas anteriores.
-  const avisosDeCaso = await executarDreno(falhas, "fn_expurgar_avisos_de_caso_vencidos", () => drenar(db, "fn_expurgar_avisos_de_caso_vencidos", avisoDeCaso.dias), zerado);
-  // A do aviso de agendamento (0753) é a mesma pergunta de semanas sobre o
-  // mesmo canal, e por isso segue o MESMO knob e o mesmo piso do aviso de caso …
-  const avisosDeAgendamento = await executarDreno(falhas, "fn_expurgar_avisos_de_agendamento_vencidos", () => drenar(db, "fn_expurgar_avisos_de_agendamento_vencidos", avisoDeCaso.dias), zerado);
-  // Oitava poda: o candidato de prospecção nativa vencido (migration 0408,
+  const jobs = await executarDreno(falhas, "fn_podar_fila_de_jobs", () => drenar(db, "fn_podar_fila_de_jobs", queue.dias), zeroed);
+  const rows = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditoria.dias), zeroed);
+  const events = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", espelho.dias), zeroed);
+  // Fourth purge: already-consumed OAuth nonces. `state` lasts ten minutes,
+  // so one day is a generous margin — without this line, the table …
+  const nonces = await executarDreno(falhas, "fn_expurgar_nonces_de_oauth", () => drenar(db, "fn_expurgar_nonces_de_oauth", 1), zeroed);
+  // Fifth purge: the team's AI conversation about a case (migration 0281).
+  // The 90-day floor lives in the function BODY;
+  const conversations = await executarDreno(falhas, "fn_expurgar_conversa_do_caso_vencida", () => drenar(db, "fn_expurgar_conversa_do_caso_vencida", caseConversation.dias), zeroed);
+  // Sixth purge: the record of handing customer service to a person (0291).
+  const handoffs = await executarDreno(falhas, "fn_expurgar_passagens_vencidas", () => drenar(db, "fn_expurgar_passagens_vencidas", handoff.dias), zeroed);
+  // Seventh purge: the delivery record for a case alert in the team's WhatsApp
+  // (0292). The 30-day floor lives in the function BODY, as above.
+  const caseAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_caso_vencidos", () => drenar(db, "fn_expurgar_avisos_de_caso_vencidos", caseAlert.dias), zeroed);
+  // The appointment alert (0753) raises the same weeks-long question about the
+  // same channel, so it uses the SAME knob and floor as the case alert …
+  const appointmentAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_agendamento_vencidos", () => drenar(db, "fn_expurgar_avisos_de_agendamento_vencidos", caseAlert.dias), zeroed);
+  // Eighth purge: the expired native prospecting candidate (migration 0408,
   // issue #1313).
-  const prospeccaoDrenada = await executarDreno(falhas, "fn_expurgar_prospeccao_vencida", () => drenar(db, "fn_expurgar_prospeccao_vencida", prospeccao.dias), zerado);
-  // Nona poda: as observações do Jev (0421). Padrão 90 / piso 30, a janela da
-  // concordância que o cartão mostra — o piso mora no CORPO da função.
-  const observacoesDrenadas = await executarDreno(falhas, "fn_expurgar_observacoes_do_jev", () => drenar(db, "fn_expurgar_observacoes_do_jev", observacoesDoJev.dias), zerado);
-  // Décima poda: o rascunho sugerido por integração já VENCIDO (migration 0419,
+  const prospectingDrained = await executarDreno(falhas, "fn_expurgar_prospeccao_vencida", () => drenar(db, "fn_expurgar_prospeccao_vencida", prospecting.dias), zeroed);
+  // Ninth purge: Jev observations (0421). Default 90 / floor 30, the agreement window
+  // shown on the card — the floor lives in the function BODY.
+  const observationsDrained = await executarDreno(falhas, "fn_expurgar_observacoes_do_jev", () => drenar(db, "fn_expurgar_observacoes_do_jev", jevObservations.dias), zeroed);
+  // Tenth purge: the integration-suggested draft that has EXPIRED (migration 0419,
   // issue #1686).
-  const rascunhosDrenados = await executarDreno(falhas, "conversation_drafts", () => drenarRascunhos(db, rascunho.dias), zerado);
-  // Décima primeira poda: o candidato ao golden set (0428, issue #1695).
-  const candidatosDrenados = await executarDreno(falhas, "fn_expurgar_candidatos_do_golden", () => drenar(db, "fn_expurgar_candidatos_do_golden", candidatosDoGolden.dias), zerado);
-  // Décima segunda poda (migration 0557, issue #1534): a retenção de MÍDIA que a
-  // tela prometia e que nada aplicava.
-  const midiaDrenada = await executarDreno(falhas, "fn_enfileirar_midia_vencida", () => drenarMidia(db), { enfileirada: 0, expurgada: 0, lotes: 0, temResto: false });
-  // Da décima terceira à décima sexta: as tabelas append-only da IA (0587).
-  const telemetriaDrenada = await executarDreno(falhas, "fn_expurgar_telemetria_de_ia_vencida", () => drenar(db, "fn_expurgar_telemetria_de_ia_vencida", telemetriaDeIa.dias), zerado);
-  // O traço do turno (migration 9021, issue #3201): a tabela que a 0721 passou a
-  // alimentar uma vez por execução do agente e que não aparecia em poda nenhuma. …
-  const tracosDrenados = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zerado);
-  const ritmoDrenado = await executarDreno(falhas, "fn_expurgar_ritmo_de_envio_vencido", () => drenar(db, "fn_expurgar_ritmo_de_envio_vencido", ritmoDeEnvio.dias), zerado);
-  const copiasDrenadas = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", copiasEnviadas.dias), zerado);
-  const checkpointsDrenados = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zerado);
+  const draftsDrained = await executarDreno(falhas, "conversation_drafts", () => drainDrafts(db, draft.dias), zeroed);
+  // Eleventh purge: the golden-set candidate (0428, issue #1695).
+  const candidatesDrained = await executarDreno(falhas, "fn_expurgar_candidatos_do_golden", () => drenar(db, "fn_expurgar_candidatos_do_golden", goldenCandidates.dias), zeroed);
+  // Twelfth purge (migration 0557, issue #1534): MEDIA retention, which the
+  // UI promised but nothing actually enforced.
+  const mediaDrained = await executarDreno(falhas, "fn_enfileirar_midia_vencida", () => drainMedia(db), { enfileirada: 0, expurgada: 0, lotes: 0, temResto: false });
+  // Thirteenth through sixteenth purges: the append-only AI tables (0587).
+  const telemetryDrained = await executarDreno(falhas, "fn_expurgar_telemetria_de_ia_vencida", () => drenar(db, "fn_expurgar_telemetria_de_ia_vencida", telemetriaDeIa.dias), zeroed);
+  // Turn trace (migration 9021, issue #3201): the table migration 0721 began
+  // populating once per agent execution, but no purge handled it. …
+  const tracosDrenados = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zeroed);
+  const pacingDrained = await executarDreno(falhas, "fn_expurgar_ritmo_de_envio_vencido", () => drenar(db, "fn_expurgar_ritmo_de_envio_vencido", sendPacing.dias), zeroed);
+  const copiasDrenadas = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", sentCopies.dias), zeroed);
+  const checkpointsDrenados = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zeroed);
 
   return {
     jobs_apagados: jobs.apagadas,
-    auditoria_apagada: linhas.apagadas,
-    espelho_apagado: eventos.apagadas,
+    auditoria_apagada: rows.apagadas,
+    espelho_apagado: events.apagadas,
     nonces_apagados: nonces.apagadas,
-    conversa_do_caso_apagada: conversas.apagadas,
-    passagens_apagadas: passagens.apagadas,
-    avisos_de_caso_apagados: avisosDeCaso.apagadas,
-    avisos_de_agendamento_apagados: avisosDeAgendamento.apagadas,
-    prospeccao_apagada: prospeccaoDrenada.apagadas,
-    observacoes_do_jev_apagadas: observacoesDrenadas.apagadas,
-    candidatos_do_golden_apagados: candidatosDrenados.apagadas,
+    conversa_do_caso_apagada: conversations.apagadas,
+    passagens_apagadas: handoffs.apagadas,
+    avisos_de_caso_apagados: caseAlerts.apagadas,
+    avisos_de_agendamento_apagados: appointmentAlerts.apagadas,
+    prospeccao_apagada: prospectingDrained.apagadas,
+    observacoes_do_jev_apagadas: observationsDrained.apagadas,
+    candidatos_do_golden_apagados: candidatesDrained.apagadas,
     lotes_fila: jobs.lotes,
-    lotes_auditoria: linhas.lotes,
-    lotes_espelho: eventos.lotes,
-    lotes_conversa_do_caso: conversas.lotes,
-    lotes_passagens: passagens.lotes,
-    lotes_avisos_de_caso: avisosDeCaso.lotes,
-    lotes_avisos_de_agendamento: avisosDeAgendamento.lotes,
-    lotes_prospeccao: prospeccaoDrenada.lotes,
-    lotes_observacoes_do_jev: observacoesDrenadas.lotes,
-    lotes_candidatos_do_golden: candidatosDrenados.lotes,
+    lotes_auditoria: rows.lotes,
+    lotes_espelho: events.lotes,
+    lotes_conversa_do_caso: conversations.lotes,
+    lotes_passagens: handoffs.lotes,
+    lotes_avisos_de_caso: caseAlerts.lotes,
+    lotes_avisos_de_agendamento: appointmentAlerts.lotes,
+    lotes_prospeccao: prospectingDrained.lotes,
+    lotes_observacoes_do_jev: observationsDrained.lotes,
+    lotes_candidatos_do_golden: candidatesDrained.lotes,
     fila_tem_resto: jobs.temResto,
-    auditoria_tem_resto: linhas.temResto,
-    espelho_tem_resto: eventos.temResto,
-    conversa_do_caso_tem_resto: conversas.temResto,
-    passagens_tem_resto: passagens.temResto,
-    avisos_de_caso_tem_resto: avisosDeCaso.temResto,
-    avisos_de_agendamento_tem_resto: avisosDeAgendamento.temResto,
-    prospeccao_tem_resto: prospeccaoDrenada.temResto,
-    observacoes_do_jev_tem_resto: observacoesDrenadas.temResto,
-    rascunhos_apagados: rascunhosDrenados.apagadas,
-    lotes_rascunhos: rascunhosDrenados.lotes,
-    rascunhos_tem_resto: rascunhosDrenados.temResto,
-    candidatos_do_golden_tem_resto: candidatosDrenados.temResto,
-    midia_enfileirada: midiaDrenada.enfileirada,
-    midia_expurgada: midiaDrenada.expurgada,
-    lotes_midia: midiaDrenada.lotes,
-    midia_tem_resto: midiaDrenada.temResto,
-    telemetria_de_ia_apagada: telemetriaDrenada.apagadas,
-    lotes_telemetria_de_ia: telemetriaDrenada.lotes,
-    telemetria_de_ia_tem_resto: telemetriaDrenada.temResto,
+    auditoria_tem_resto: rows.temResto,
+    espelho_tem_resto: events.temResto,
+    conversa_do_caso_tem_resto: conversations.temResto,
+    passagens_tem_resto: handoffs.temResto,
+    avisos_de_caso_tem_resto: caseAlerts.temResto,
+    avisos_de_agendamento_tem_resto: appointmentAlerts.temResto,
+    prospeccao_tem_resto: prospectingDrained.temResto,
+    observacoes_do_jev_tem_resto: observationsDrained.temResto,
+    rascunhos_apagados: draftsDrained.apagadas,
+    lotes_rascunhos: draftsDrained.lotes,
+    rascunhos_tem_resto: draftsDrained.temResto,
+    candidatos_do_golden_tem_resto: candidatesDrained.temResto,
+    midia_enfileirada: mediaDrained.enfileirada,
+    midia_expurgada: mediaDrained.expurgada,
+    lotes_midia: mediaDrained.lotes,
+    midia_tem_resto: mediaDrained.temResto,
+    telemetria_de_ia_apagada: telemetryDrained.apagadas,
+    lotes_telemetria_de_ia: telemetryDrained.lotes,
+    telemetria_de_ia_tem_resto: telemetryDrained.temResto,
     retencao_telemetria_de_ia_dias: telemetriaDeIa.dias,
     tracos_apagados: tracosDrenados.apagadas,
     lotes_tracos: tracosDrenados.lotes,
     tracos_tem_resto: tracosDrenados.temResto,
     retencao_traco_dias: telemetriaDeIa.dias,
-    ritmo_de_envio_apagado: ritmoDrenado.apagadas,
-    lotes_ritmo_de_envio: ritmoDrenado.lotes,
-    ritmo_de_envio_tem_resto: ritmoDrenado.temResto,
-    retencao_ritmo_de_envio_dias: ritmoDeEnvio.dias,
+    ritmo_de_envio_apagado: pacingDrained.apagadas,
+    lotes_ritmo_de_envio: pacingDrained.lotes,
+    ritmo_de_envio_tem_resto: pacingDrained.temResto,
+    retencao_ritmo_de_envio_dias: sendPacing.dias,
     copias_enviadas_apagadas: copiasDrenadas.apagadas,
     lotes_copias_enviadas: copiasDrenadas.lotes,
     copias_enviadas_tem_resto: copiasDrenadas.temResto,
-    retencao_copias_enviadas_dias: copiasEnviadas.dias,
+    retencao_copias_enviadas_dias: sentCopies.dias,
     checkpoints_apagados: checkpointsDrenados.apagadas,
     lotes_checkpoints: checkpointsDrenados.lotes,
     checkpoints_tem_resto: checkpointsDrenados.temResto,
     retencao_checkpoints_dias: checkpoints.dias,
-    retencao_fila_dias: fila.dias,
+    retencao_fila_dias: queue.dias,
     retencao_auditoria_dias: auditoria.dias,
     retencao_espelho_dias: espelho.dias,
-    retencao_conversa_do_caso_dias: conversaDoCaso.dias,
-    retencao_passagem_dias: passagem.dias,
-    retencao_aviso_de_caso_dias: avisoDeCaso.dias,
-    retencao_prospeccao_dias: prospeccao.dias,
-    retencao_observacoes_do_jev_dias: observacoesDoJev.dias,
-    retencao_rascunho_dias: rascunho.dias,
-    retencao_candidatos_do_golden_dias: candidatosDoGolden.dias,
+    retencao_conversa_do_caso_dias: caseConversation.dias,
+    retencao_passagem_dias: handoff.dias,
+    retencao_aviso_de_caso_dias: caseAlert.dias,
+    retencao_prospeccao_dias: prospecting.dias,
+    retencao_observacoes_do_jev_dias: jevObservations.dias,
+    retencao_rascunho_dias: draft.dias,
+    retencao_candidatos_do_golden_dias: goldenCandidates.dias,
     retencao_midia_dias: RETENCAO_MIDIA_DIAS_PISO,
     avisos: [
-      fila.aviso,
+      queue.aviso,
       auditoria.aviso,
       espelho.aviso,
-      conversaDoCaso.aviso,
-      passagem.aviso,
-      avisoDeCaso.aviso,
-      prospeccao.aviso,
-      observacoesDoJev.aviso,
-      rascunho.aviso,
-      candidatosDoGolden.aviso,
+      caseConversation.aviso,
+      handoff.aviso,
+      caseAlert.aviso,
+      prospecting.aviso,
+      jevObservations.aviso,
+      draft.aviso,
+      goldenCandidates.aviso,
       telemetriaDeIa.aviso,
-      ritmoDeEnvio.aviso,
-      copiasEnviadas.aviso,
+      sendPacing.aviso,
+      sentCopies.aviso,
       checkpoints.aviso,
     ].filter((a): a is string => a !== null),
-    falhas,
+    falhas: falhas,
   };
 }
 
 /**
- * A rodada mexeu em alguma coisa? É o que decide se ela ocupa uma linha de
- * auditoria.
+ * Did this run change anything? That determines whether it gets an
+ * audit row.
  */
-export function houveEfeito(resultado: ResultadoDaRetencao): boolean {
+export function houveEfeito(result: ResultadoDaRetencao): boolean {
   return (
-    resultado.jobs_apagados > 0 ||
-    resultado.auditoria_apagada > 0 ||
-    // A terceira conta: sem ela, uma rodada que só podou o espelho apagaria
-    // linhas e não deixaria registro — e o CLAUDE.md manda auditar QUANDO HÁ …
-    resultado.espelho_apagado > 0 ||
-    // A quarta, pela MESMA razão, e ela quase entrou sem: acrescentei a poda de
-    // nonces ao laço e ao retorno e esqueci desta linha.
-    resultado.nonces_apagados > 0 ||
-    // A quinta, pela MESMA razão das duas acima: uma rodada que só apagou
-    // conversa de caso vencida apagaria linhas e não deixaria registro — e o …
-    resultado.conversa_do_caso_apagada > 0 ||
-    // A sexta, pela MESMA razão: uma rodada que só apagou passagem vencida
-    // apagaria linhas e não deixaria registro — e o CLAUDE.md manda auditar …
-    resultado.passagens_apagadas > 0 ||
-    // A sétima, pela mesma razão: uma rodada que só apagou registro de entrega
-    // apagaria linhas e não deixaria registro — e o CLAUDE.md …
-    resultado.avisos_de_caso_apagados > 0 ||
-    // A do aviso de agendamento, pela mesma razão.
-    resultado.avisos_de_agendamento_apagados > 0 ||
-    // A oitava, pela MESMA razão das sete anteriores: uma rodada que só podou
-    // candidato de prospecção vencido apagaria linhas e não deixaria registro. …
-    resultado.prospeccao_apagada > 0 ||
-    // A nona, pela mesma razão: poda que apagou sem deixar trilha é
-    // encolhimento silencioso.
-    resultado.observacoes_do_jev_apagadas > 0 ||
-    // A décima, pela mesma razão das nove anteriores: uma rodada que só apagou
-    // rascunho vencido apagaria linhas e não deixaria registro.
-    resultado.rascunhos_apagados > 0 ||
-    // A décima primeira, pela mesma razão das dez: uma rodada que só apagou
-    // candidato ao golden set vencido apagaria linha sem deixar registro …
-    resultado.candidatos_do_golden_apagados > 0 ||
-    // A décima segunda, pela mesma razão das onze anteriores: a retenção de
-    // mídia (#1534) põe arquivo na fila e anula coluna de mensagem — drenar sem …
-    resultado.midia_enfileirada > 0 ||
-    resultado.midia_expurgada > 0 ||
-    // As quatro da 0587, pela mesma razão: o predicado esquecido é mudo.
-    resultado.telemetria_de_ia_apagada > 0 ||
-    resultado.ritmo_de_envio_apagado > 0 ||
-    resultado.copias_enviadas_apagadas > 0 ||
-    resultado.checkpoints_apagados > 0 ||
-    // A do traço do turno (9021), pela mesma razão das anteriores:
-    resultado.tracos_apagados > 0
+    result.jobs_apagados > 0 ||
+    result.auditoria_apagada > 0 ||
+    // Third count: without it, a run that only purged the mirror would delete
+    // rows without leaving a record — and CLAUDE.md says to audit WHEN THERE IS …
+    result.espelho_apagado > 0 ||
+    // Fourth, for the SAME reason, and it was nearly missed: I added the nonce purge
+    // to the loop and result and forgot this line.
+    result.nonces_apagados > 0 ||
+    // Fifth, for the SAME reason as the two above: a run that only deleted
+    // expired case conversations would leave no record — and …
+    result.conversa_do_caso_apagada > 0 ||
+    // Sixth, for the SAME reason: a run that only deleted expired handoff records
+    // would leave no record — and CLAUDE.md says to audit …
+    result.passagens_apagadas > 0 ||
+    // Seventh, for the same reason: a run that only deleted delivery records
+    // would leave no record — and CLAUDE.md …
+    result.avisos_de_caso_apagados > 0 ||
+    // Appointment alerts, for the same reason.
+    result.avisos_de_agendamento_apagados > 0 ||
+    // Eighth, for the SAME reason as the seven above: a run that only purged
+    // expired prospecting candidates would leave no record. …
+    result.prospeccao_apagada > 0 ||
+    // Ninth, for the same reason: a purge without a trace is
+    // silent shrinkage.
+    result.observacoes_do_jev_apagadas > 0 ||
+    // Tenth, for the SAME reason as the nine above: a run that only deleted
+    // expired drafts would leave no record.
+    result.rascunhos_apagados > 0 ||
+    // Eleventh, for the same reason as the ten above: a run that only deleted
+    // expired golden-set candidates would leave rows without a record …
+    result.candidatos_do_golden_apagados > 0 ||
+    // Twelfth, for the same reason as the eleven above: media retention
+    // (#1534) queues the file and nulls the message column — draining without …
+    result.midia_enfileirada > 0 ||
+    result.midia_expurgada > 0 ||
+    // The four from 0587, for the same reason: a forgotten predicate is silent.
+    result.telemetria_de_ia_apagada > 0 ||
+    result.ritmo_de_envio_apagado > 0 ||
+    result.copias_enviadas_apagadas > 0 ||
+    result.checkpoints_apagados > 0 ||
+    // Turn trace (9021), for the same reason as the others:
+    result.tracos_apagados > 0
   );
 }
 
@@ -640,36 +640,36 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   let admin: ReturnType<typeof createAdminClient>;
-  let resultado: ResultadoDaRetencao;
+  let result: ResultadoDaRetencao;
   try {
     admin = createAdminClient();
-    // As duas funções são novas e não estão em `lib/database.types.ts` (gerado a
-    // partir de um projeto Supabase vivo) — mesmo tratamento que …
+    // Both functions are new and absent from `lib/database.types.ts` (generated from
+    // a live Supabase project) — same handling as …
     const db: PodaDb = {
       async rpc(nome, args) {
         const { data, error } = await admin.rpc(nome as never, args as never);
         return { data: typeof data === "number" ? data : null, error };
       },
-      // A décima poda: DELETE do admin client, sem função de expurgo no banco.
-      async apagarRascunhos(vencidosAntesDe, lote) {
+      // Tenth purge: DELETE via admin client; the database has no purge function.
+      async apagarRascunhos(expiredBefore, batch) {
         const { data, error } = await admin
           .from("conversation_drafts")
           .delete()
-          .lt("expires_at", vencidosAntesDe)
+          .lt("expires_at", expiredBefore)
           .select("id")
           .order("id")
-          .limit(lote);
+          .limit(batch);
         return { data: Array.isArray(data) ? data.length : null, error };
       },
-      // A décima segunda poda (migration 0557, #1534): a retenção de mídia.
-      async enfileirarMidia(lote) {
+      // Twelfth purge (migration 0557, #1534): media retention.
+      async enfileirarMidia(batch) {
         const { data, error } = await admin.rpc("fn_enfileirar_midia_vencida" as never, {
-          p_limite: lote,
+          p_limite: batch,
         } as never);
         return { data: (data ?? null) as RetornoDaFilaDeMidia | null, error };
       },
     };
-    resultado = await podarHistorico(db, {
+    result = await podarHistorico(db, {
       JOB_QUEUE_RETENTION_DAYS: env.JOB_QUEUE_RETENTION_DAYS,
       AUDIT_LOG_RETENTION_DAYS: env.AUDIT_LOG_RETENTION_DAYS,
       CASE_CHAT_RETENTION_DAYS: env.CASE_CHAT_RETENTION_DAYS,
@@ -687,8 +687,8 @@ async function handle(req: NextRequest): Promise<Response> {
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[data-retention] poda falhou", { error: detail, requestId });
-    // A falha ENTRA na trilha. Este catch só alcança falha de CRIAÇÃO do client
-    // (as podas isolam seus drenos desde o #2508):
+    // The failure IS RECORDED. This catch only reaches client CREATION failures
+    // (each purge isolates its drains since #2508):
     void audit({
       action: "retention.sweep_run",
       organizationId: null,
@@ -699,8 +699,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to prune history.", 500, { requestId });
   }
 
-  // Mora AQUI, e não numa rota de cron própria, por uma razão de packaging:
-  let varredura: ResultadoDaVarredura = {
+  // Lives HERE rather than in its own cron route for a packaging reason:
+  let scan: ResultadoDaVarredura = {
     examinados: 0,
     comResiduo: 0,
     completados: [],
@@ -708,73 +708,73 @@ async function handle(req: NextRequest): Promise<Response> {
     falhas: [],
   };
   try {
-    varredura = await varrerRedacoesIncompletas(admin as unknown as ClienteDaCascata);
+    scan = await varrerRedacoesIncompletas(admin as unknown as ClienteDaCascata);
   } catch (err) {
-    varredura.falhas.push(err instanceof Error ? err.message : String(err));
+    scan.falhas.push(err instanceof Error ? err.message : String(err));
   }
 
-  for (const aviso of resultado.avisos) {
-    logger.warn("[data-retention] configuração de retenção ajustada", { aviso, requestId });
+  for (const alert of result.avisos) {
+    logger.warn("[data-retention] configuração de retenção ajustada", { aviso: alert, requestId });
   }
 
-  // Ver o cabeçalho: rodada que não apagou nada não é mutação. E rodada que
-  // apagou SEMPRE deixa rastro — é isto que impede o expurgo do audit de ser …
-  const houveFalhaParcial = resultado.falhas.length > 0;
-  if (houveEfeito(resultado) || houveFalhaParcial) {
+  // See the header: a run that deleted nothing isn't a mutation. A run that
+  // deleted something ALWAYS leaves a trace — this is what keeps audit purge from …
+  const hadPartialFailure = result.falhas.length > 0;
+  if (houveEfeito(result) || hadPartialFailure) {
     void audit({
       action: "retention.sweep_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { ...(houveFalhaParcial ? { falhou: true } : {}), ...resultado },
+      metadata: { ...(hadPartialFailure ? { falhou: true } : {}), ...result },
       requestId,
     });
   }
 
-  for (const falha of resultado.falhas) {
-    logger.error("[data-retention] poda parcial falhou", { falha, requestId });
+  for (const failure of result.falhas) {
+    logger.error("[data-retention] poda parcial falhou", { falha: failure, requestId });
   }
 
-  for (const falha of varredura.falhas) {
-    logger.error("[data-retention] retomada de anonimização falhou", { falha, requestId });
+  for (const failure of scan.falhas) {
+    logger.error("[data-retention] retomada de anonimização falhou", { falha: failure, requestId });
   }
 
-  // Uma linha POR CONTATO, na org dele: é a auditoria que responde ao titular, e
-  // uma linha global `retention.sweep_run` não responde a ninguém em particular. …
-  for (const feito of varredura.completados) {
-    if (feito.resultado.tabelas.length > 0) {
+  // One row PER CONTACT, in that contact's organization: this audit answers the data subject, and
+  // a global `retention.sweep_run` row doesn't answer any one person. …
+  for (const completed of scan.completados) {
+    if (completed.resultado.tabelas.length > 0) {
       void audit({
         action: "lgpd.anonymize_catchup",
-        organizationId: feito.organizationId,
+        organizationId: completed.organizationId,
         bypassedRls: true,
         resourceType: "contact",
-        resourceId: feito.contactId,
+        resourceId: completed.contactId,
         requestId,
         metadata: {
-          contact_id: feito.contactId,
+          contact_id: completed.contactId,
           origem: "cron.data-retention",
-          redacted_tables: feito.resultado.tabelas,
-          redacted_lead_ids: feito.resultado.leadsRedigidas,
-          redacted_activities: feito.resultado.atividadesRedigidas,
+          redacted_tables: completed.resultado.tabelas,
+          redacted_lead_ids: completed.resultado.leadsRedigidas,
+          redacted_activities: completed.resultado.atividadesRedigidas,
         },
       });
     }
   }
 
-  const corpo = {
-    ...resultado,
-    anonimizacoes_examinadas: varredura.examinados,
-    anonimizacoes_completadas: varredura.completados.length,
-    anonimizacoes_tem_resto: varredura.temResto,
+  const body = {
+    ...result,
+    anonimizacoes_examinadas: scan.examinados,
+    anonimizacoes_completadas: scan.completados.length,
+    anonimizacoes_tem_resto: scan.temResto,
   };
-  // Poda parcial é 500: a rodada NÃO está completa, e o operador precisa poder
-  // distinguir isso de um dia em que nada havia a fazer.
-  if (houveFalhaParcial) {
+  // A partial purge returns 500: the run is NOT complete, and the operator must be able to
+  // distinguish that from a day when there was nothing to do.
+  if (hadPartialFailure) {
     return fail("internal_error", "Failed to prune history.", 500, {
       requestId,
-      details: corpo,
+      details: body,
     });
   }
-  return ok(corpo, { requestId });
+  return ok(body, { requestId });
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

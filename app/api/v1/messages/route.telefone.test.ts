@@ -20,49 +20,49 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMessageHandler } from "./_handler";
 import { POST } from "./route";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
-const SESSAO = "22222222-2222-4222-8222-222222222222";
-const CHAVE = "aaaaaaa1-1111-4111-8111-111111111111";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
+const SESSION = "22222222-2222-4222-8222-222222222222";
+const KEY = "aaaaaaa1-1111-4111-8111-111111111111";
 
-const TELEFONE = "+553284793302";
-const CONTATO_DE_FORA = "0bbbbbbb-2222-4222-8222-222222222222";
-const CONTATO_DA_CASA = "aaaaaaaa-1111-4111-8111-111111111111";
+const PHONE = "+553284793302";
+const OUTSIDE_CONTACT = "0bbbbbbb-2222-4222-8222-222222222222";
+const IN_HOUSE_CONTACT = "aaaaaaaa-1111-4111-8111-111111111111";
 
-/** O que o handler recebeu no lugar da conversa: o dublê devolve este id. */
-const conversaDe = (contato: unknown) => `conversa-de-${String(contato)}`;
+/** What the handler received instead of a conversation: the double returns this id. */
+const conversationFor = (contact: unknown) => `conversa-de-${String(contact)}`;
 
 const mockedAuth = vi.mocked(resolveAuthDual);
 const mockedAdmin = vi.mocked(createAdminClient);
-const mockedTeto = vi.mocked(checkRateLimit);
+const mockedCap = vi.mocked(checkRateLimit);
 const mockedSend = vi.mocked(sendMessageHandler);
 
-function bancoDaIdempotencia() {
-  const tabelas: { idempotency_keys: Linha[] } = { idempotency_keys: [] };
+function idempotencyDatabase() {
+  const tables: { idempotency_keys: Row[] } = { idempotency_keys: [] };
 
-  const from = (nome: string) => {
-    const linhas = (tabelas as Record<string, Linha[]>)[nome] ?? [];
+  const from = (name: string) => {
+    const rows = (tables as Record<string, Row[]>)[name] ?? [];
     const eq: Array<[string, unknown]> = [];
     const isNull: Array<[string, unknown]> = [];
     let gt: [string, unknown] | null = null;
-    let patch: Linha | null = null;
-    let inserindo: Linha | null = null;
+    let patch: Row | null = null;
+    let inserting: Row | null = null;
 
-    const casa = (l: Linha) =>
+    const matches = (l: Row) =>
       eq.every(([c, v]) => l[c] === v) &&
       isNull.every(([c, v]) => l[c] === v) &&
       (gt ? String(l[gt[0]]) > String(gt[1]) : true);
-    const aplicar = () => {
+    const apply = () => {
       if (patch) {
-        for (const l of linhas.filter(casa)) Object.assign(l, patch);
+        for (const l of rows.filter(matches)) Object.assign(l, patch);
         patch = null;
       }
-      if (inserindo) {
-        linhas.push(inserindo);
-        inserindo = null;
+      if (inserting) {
+        rows.push(inserting);
+        inserting = null;
       }
     };
 
@@ -71,57 +71,57 @@ function bancoDaIdempotencia() {
     b.eq = (c: string, v: unknown) => (eq.push([c, v]), b);
     b.is = (c: string, v: unknown) => (isNull.push([c, v]), b);
     b.gt = (c: string, v: unknown) => ((gt = [c, v]), b);
-    b.insert = (l: Linha) => ((inserindo = l), b);
-    b.update = (p: Linha) => ((patch = p), b);
+    b.insert = (l: Row) => ((inserting = l), b);
+    b.update = (p: Row) => ((patch = p), b);
     b.maybeSingle = async () => {
-      aplicar();
-      return { data: linhas.find(casa) ?? null, error: null };
+      apply();
+      return { data: rows.find(matches) ?? null, error: null };
     };
     b.single = async () => {
-      aplicar();
-      const l = linhas.find(casa);
+      apply();
+      const l = rows.find(matches);
       return { data: l ?? null, error: l ? null : { message: "no rows" } };
     };
-    b.then = (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
-      aplicar();
-      return Promise.resolve({ data: null, error: null }).then(comOk, comErro);
+    b.then = (onOk: (v: unknown) => unknown, onError: (e: unknown) => unknown) => {
+      apply();
+      return Promise.resolve({ data: null, error: null }).then(onOk, onError);
     };
     return b;
   };
 
-  return { tabelas, supabase: { from } };
+  return { tabelas: tables, supabase: { from } };
 }
 
-// ─── Banco do RESOLVEDOR (o admin, que a rota usa só na porta por telefone) ──
-type Filtro = { tabela: string; coluna: string; valor: unknown };
+// ─── Resolver database (the admin, which the route uses only at the phone boundary) ──
+type Filter = { tabela: string; coluna: string; valor: unknown };
 
-function bancoDoResolvedor(linhas: {
-  contacts?: Linha[];
-  contact_phones?: Linha[];
-  channel_sessions?: Linha[];
+function resolverDatabase(rows: {
+  contacts?: Row[];
+  contact_phones?: Row[];
+  channel_sessions?: Row[];
 } = {}) {
-  const tabelas: Record<string, Linha[]> = {
-    contacts: linhas.contacts ?? [
-      // A de FORA primeiro: ver o comentário de `TELEFONE`.
+  const tables: Record<string, Row[]> = {
+    contacts: rows.contacts ?? [
+      // The OUTSIDE one first: see the `TELEFONE` comment.
       {
-        id: CONTATO_DE_FORA,
-        organization_id: OUTRA_ORG,
-        phone_number: TELEFONE,
+        id: OUTSIDE_CONTACT,
+        organization_id: OTHER_ORG,
+        phone_number: PHONE,
         is_merged_into: null,
         is_personal: false,
       },
       {
-        id: CONTATO_DA_CASA,
+        id: IN_HOUSE_CONTACT,
         organization_id: ORG,
-        phone_number: TELEFONE,
+        phone_number: PHONE,
         is_merged_into: null,
         is_personal: false,
       },
     ],
-    contact_phones: linhas.contact_phones ?? [],
-    channel_sessions: linhas.channel_sessions ?? [
+    contact_phones: rows.contact_phones ?? [],
+    channel_sessions: rows.channel_sessions ?? [
       {
-        id: SESSAO,
+        id: SESSION,
         organization_id: ORG,
         provider: PROVIDERS_DE_TELEFONE[0],
         status: "WORKING",
@@ -133,53 +133,53 @@ function bancoDoResolvedor(linhas: {
     organizations: [],
   };
 
-  const filtros: Filtro[] = [];
-  const rpcs: Array<{ nome: string; args: Record<string, unknown> }> = [];
+  const filters: Filter[] = [];
+  const rpcCalls: Array<{ nome: string; args: Record<string, unknown> }> = [];
 
-  const from = (tabela: string) => {
-    let atual = [...(tabelas[tabela] ?? [])];
-    let teto: number | null = null;
+  const from = (table: string) => {
+    let current = [...(tables[table] ?? [])];
+    let ceiling: number | null = null;
     const b: Record<string, unknown> = {};
-    const corte = () => (teto === null ? atual : atual.slice(0, teto));
+    const limit = () => (ceiling === null ? current : current.slice(0, ceiling));
     b.select = () => b;
-    b.eq = (coluna: string, valor: unknown) => {
-      filtros.push({ tabela, coluna, valor });
-      atual = atual.filter((l) => l[coluna] === valor);
+    b.eq = (column: string, value: unknown) => {
+      filters.push({ tabela: table, coluna: column, valor: value });
+      current = current.filter((l) => l[column] === value);
       return b;
     };
-    b.in = (coluna: string, valores: unknown[]) => {
-      filtros.push({ tabela, coluna, valor: valores });
-      atual = atual.filter((l) => valores.includes(l[coluna]));
+    b.in = (column: string, values: unknown[]) => {
+      filters.push({ tabela: table, coluna: column, valor: values });
+      current = current.filter((l) => values.includes(l[column]));
       return b;
     };
-    b.is = (coluna: string, valor: unknown) => {
-      filtros.push({ tabela, coluna, valor });
-      atual = atual.filter((l) => (l[coluna] ?? null) === valor);
+    b.is = (column: string, value: unknown) => {
+      filters.push({ tabela: table, coluna: column, valor: value });
+      current = current.filter((l) => (l[column] ?? null) === value);
       return b;
     };
-    b.order = (coluna: string) => {
-      atual = [...atual].sort((a, z) =>
-        String(a[coluna] ?? "").localeCompare(String(z[coluna] ?? "")),
+    b.order = (column: string) => {
+      current = [...current].sort((a, z) =>
+        String(a[column] ?? "").localeCompare(String(z[column] ?? "")),
       );
       return b;
     };
     b.limit = (n: number) => {
-      teto = n;
+      ceiling = n;
       return b;
     };
-    b.maybeSingle = async () => ({ data: corte()[0] ?? null, error: null });
-    b.then = (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) =>
-      Promise.resolve({ data: corte(), error: null }).then(comOk, comErro);
+    b.maybeSingle = async () => ({ data: limit()[0] ?? null, error: null });
+    b.then = (onOk: (v: unknown) => unknown, onError: (e: unknown) => unknown) =>
+      Promise.resolve({ data: limit(), error: null }).then(onOk, onError);
     return b;
   };
 
-  const rpc = async (nome: string, args: Record<string, unknown> = {}) => {
-    rpcs.push({ nome, args });
+  const rpc = async (name: string, args: Record<string, unknown> = {}) => {
+    rpcCalls.push({ nome: name, args });
     return {
       data: {
         organization_id: args.p_org,
         contact_id: args.p_contact,
-        conversation_id: conversaDe(args.p_contact),
+        conversation_id: conversationFor(args.p_contact),
         service_revision: 1,
         demanda_id: null,
         demanda_revision: null,
@@ -190,104 +190,104 @@ function bancoDoResolvedor(linhas: {
     };
   };
 
-  return { db: { from, rpc }, filtros, rpcs };
+  return { db: { from, rpc }, filtros: filters, rpcs: rpcCalls };
 }
 
-let idempotencia = bancoDaIdempotencia();
-let resolvedor = bancoDoResolvedor();
+let idempotency = idempotencyDatabase();
+let resolver = resolverDatabase();
 
-function autenticado() {
-  idempotencia = bancoDaIdempotencia();
-  resolvedor = bancoDoResolvedor();
-  mockedAdmin.mockImplementation(() => resolvedor.db as never);
+function authenticated() {
+  idempotency = idempotencyDatabase();
+  resolver = resolverDatabase();
+  mockedAdmin.mockImplementation(() => resolver.db as never);
   mockedAuth.mockResolvedValue({
     ok: true,
     organizationId: ORG,
     actor: { type: "api_token", id: "tok-1" },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    supabase: idempotencia.supabase as any,
+    supabase: idempotency.supabase as any,
     via: "token",
     scopes: ["mcp:read", "mcp:write"],
     apiTokenId: "tok-1",
   });
 }
 
-function pedido(
-  corpo: Record<string, unknown>,
-  opcoes: { chave?: string } = {},
+function request(
+  body: Record<string, unknown>,
+  options: { chave?: string } = {},
 ): NextRequest {
   return new NextRequest("http://localhost/api/v1/messages", {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(opcoes.chave ? { "Idempotency-Key": opcoes.chave } : {}),
+      ...(options.chave ? { "Idempotency-Key": options.chave } : {}),
     },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-/** O corpo que o conector do DeskVoice manda, já traduzido para a porta nova. */
-const POR_TELEFONE = { phone_number: TELEFONE, type: "text", body: "Ligação perdida de +55 32 98479-3302" };
-const POR_CONVERSA = { conversation_id: CONVERSA, type: "text", body: "Hi!" };
+/** The body the DeskVoice connector sends, already translated for the new route. */
+const BY_PHONE = { phone_number: PHONE, type: "text", body: "Ligação perdida de +55 32 98479-3302" };
+const BY_CONVERSATION = { conversation_id: CONVERSATION, type: "text", body: "Hi!" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockedTeto.mockResolvedValue({ allowed: true } as never);
-  mockedSend.mockResolvedValue({ id: "m1", status: "sent", conversation_id: CONVERSA } as never);
+  mockedCap.mockResolvedValue({ allowed: true } as never);
+  mockedSend.mockResolvedValue({ id: "m1", status: "sent", conversation_id: CONVERSATION } as never);
 });
 
-describe("POST /api/v1/messages — só `conversation_id`: o contrato antigo, byte a byte", () => {
-  it("envia para a conversa do corpo e NÃO passa pelo resolvedor de telefone", async () => {
-    autenticado();
+describe("POST /api/v1/messages — only `conversation_id`: the old contract, byte for byte", () => {
+    it("sends to the body's conversation and does NOT use the phone resolver", async () => {
+    authenticated();
 
-    const res = await POST(pedido(POR_CONVERSA));
+    const res = await POST(request(BY_CONVERSATION));
 
     expect(res.status).toBe(201);
     expect(mockedSend).toHaveBeenCalledTimes(1);
     expect(mockedSend.mock.calls[0]![2]).toEqual({
-      conversation_id: CONVERSA,
+      conversation_id: CONVERSATION,
       type: "text",
       body: "Hi!",
     });
-    // Nenhuma conversa foi aberta, nenhum contato foi consultado: o caminho
-    // antigo não ganhou efeito colateral.
-    expect(resolvedor.rpcs).toHaveLength(0);
-    expect(resolvedor.filtros.filter((f) => f.tabela === "contacts")).toHaveLength(0);
+    // No conversation was opened, no contact was queried: the
+    // old path gained no side effect.
+    expect(resolver.rpcs).toHaveLength(0);
+    expect(resolver.filtros.filter((f) => f.tabela === "contacts")).toHaveLength(0);
   });
 });
 
-describe("POST /api/v1/messages — só `phone_number`: a porta nova (#4513)", () => {
-  it("resolve contato + conversa pelo helper único e entrega a conversa ao handler", async () => {
-    autenticado();
+describe("POST /api/v1/messages — only `phone_number`: the new route (#4513)", () => {
+    it("resolves contact + conversation through the single helper and passes the conversation to the handler", async () => {
+    authenticated();
 
-    const res = await POST(pedido(POR_TELEFONE));
+    const res = await POST(request(BY_PHONE));
 
     expect(res.status).toBe(201);
     expect(mockedSend).toHaveBeenCalledTimes(1);
-    // A conversa entregue ao handler é a da ficha DESTA organização, aberta
-    // pelo `fn_service_begin` — não uma conversa inventada pela rota.
+    // The conversation passed to the handler is from THIS organization's record, opened
+    // by `fn_service_begin` — not a conversation invented by the route.
     expect(mockedSend.mock.calls[0]![2]).toEqual({
-      conversation_id: conversaDe(CONTATO_DA_CASA),
+      conversation_id: conversationFor(IN_HOUSE_CONTACT),
       type: "text",
-      body: POR_TELEFONE.body,
+      body: BY_PHONE.body,
     });
-    // Uma abertura, não duas: o helper é o ponto único, e ele roda uma vez.
-    expect(resolvedor.rpcs.filter((r) => r.nome === "fn_service_begin")).toHaveLength(1);
-    expect(resolvedor.rpcs[0]!.args.p_contact).toBe(CONTATO_DA_CASA);
-    // `phone_number` é da PORTA: o handler não o vê.
+    // One opening, not two: the helper is the single point, and it runs once.
+    expect(resolver.rpcs.filter((r) => r.nome === "fn_service_begin")).toHaveLength(1);
+    expect(resolver.rpcs[0]!.args.p_contact).toBe(IN_HOUSE_CONTACT);
+    // `phone_number` belongs to the ROUTE boundary: the handler doesn't see it.
     expect(mockedSend.mock.calls[0]![2]).not.toHaveProperty("phone_number");
   });
 
-  it("é a MESMA busca da organização: o telefone existe nas duas e a de fora não é alcançada", async () => {
-    autenticado();
+    it("the SAME organization lookup: the phone exists in both, and the outside one isn't reached", async () => {
+    authenticated();
 
-    const res = await POST(pedido(POR_TELEFONE));
+    const res = await POST(request(BY_PHONE));
 
     expect(res.status).toBe(201);
-    expect(resolvedor.rpcs[0]!.args.p_contact).toBe(CONTATO_DA_CASA);
-    expect(resolvedor.rpcs[0]!.args.p_contact).not.toBe(CONTATO_DE_FORA);
-    // E o escopo é um filtro de verdade na consulta, não sorte de ordenação.
-    expect(resolvedor.filtros).toContainEqual({
+    expect(resolver.rpcs[0]!.args.p_contact).toBe(IN_HOUSE_CONTACT);
+    expect(resolver.rpcs[0]!.args.p_contact).not.toBe(OUTSIDE_CONTACT);
+    // And scope is a real query filter, not a lucky sort order.
+    expect(resolver.filtros).toContainEqual({
       tabela: "contacts",
       coluna: "organization_id",
       valor: ORG,
@@ -295,86 +295,86 @@ describe("POST /api/v1/messages — só `phone_number`: a porta nova (#4513)", (
   });
 });
 
-describe("POST /api/v1/messages — os dois identificadores juntos são AMBIGUIDADE", () => {
-  it("recusa com 422 `ambiguous_target` sem enviar, sem abrir conversa e sem recibo", async () => {
-    autenticado();
+describe("POST /api/v1/messages — both identifiers together are AMBIGUOUS", () => {
+    it("refuses with 422 `ambiguous_target` without sending, opening a conversation or writing a receipt", async () => {
+    authenticated();
 
-    const res = await POST(pedido({ ...POR_TELEFONE, conversation_id: CONVERSA }, { chave: CHAVE }));
+    const res = await POST(request({ ...BY_PHONE, conversation_id: CONVERSATION }, { chave: KEY }));
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string } };
-    expect(corpo.error.code).toBe("ambiguous_target");
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("ambiguous_target");
     expect(mockedSend).not.toHaveBeenCalled();
-    expect(resolvedor.rpcs).toHaveLength(0);
-    expect(idempotencia.tabelas.idempotency_keys).toHaveLength(0);
+    expect(resolver.rpcs).toHaveLength(0);
+    expect(idempotency.tabelas.idempotency_keys).toHaveLength(0);
   });
 });
 
-describe("POST /api/v1/messages — nenhum dos dois", () => {
-  it("recusa com 422 `validation_error` nomeado, e não 500", async () => {
-    autenticado();
+describe("POST /api/v1/messages — neither identifier", () => {
+    it("refuses with named 422 `validation_error`, not 500", async () => {
+    authenticated();
 
-    const res = await POST(pedido({ type: "text", body: "Hi!" }));
+    const res = await POST(request({ type: "text", body: "Hi!" }));
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { code: string; details?: unknown } };
-    expect(corpo.error.code).toBe("validation_error");
-    expect(corpo.error.details).toBeDefined();
+    const body = (await res.json()) as { error: { code: string; details?: unknown } };
+    expect(body.error.code).toBe("validation_error");
+    expect(body.error.details).toBeDefined();
     expect(mockedSend).not.toHaveBeenCalled();
-    expect(resolvedor.rpcs).toHaveLength(0);
+    expect(resolver.rpcs).toHaveLength(0);
   });
 
-  it("telefone vazio não vale como identificador", async () => {
-    autenticado();
+    it("an empty phone isn't a valid identifier", async () => {
+    authenticated();
 
-    const res = await POST(pedido({ phone_number: "   ", body: "Hi!" }));
+    const res = await POST(request({ phone_number: "   ", body: "Hi!" }));
 
     expect(res.status).toBe(422);
     expect(mockedSend).not.toHaveBeenCalled();
-    expect(resolvedor.rpcs).toHaveLength(0);
+    expect(resolver.rpcs).toHaveLength(0);
   });
 });
 
-describe("POST /api/v1/messages — Idempotency-Key na porta por telefone (#1613 preservado)", () => {
-  it("mesma chave e mesmo corpo: UM envio, UMA conversa aberta, a MESMA resposta", async () => {
-    autenticado();
+describe("POST /api/v1/messages — Idempotency-Key at the phone boundary (#1613 preserved)", () => {
+    it("same key and same body: ONE send, ONE conversation opened, the SAME response", async () => {
+    authenticated();
 
-    const primeira = await POST(pedido(POR_TELEFONE, { chave: CHAVE }));
-    const segunda = await POST(pedido(POR_TELEFONE, { chave: CHAVE }));
+    const firstResponse = await POST(request(BY_PHONE, { chave: KEY }));
+    const secondResponse = await POST(request(BY_PHONE, { chave: KEY }));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(201);
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(201);
     expect(mockedSend).toHaveBeenCalledTimes(1);
-    // A chave cobre o PAR abrir-conversa + enviar: um replay não pode abrir
-    // uma segunda conversa nem criar um segundo contato.
-    expect(resolvedor.rpcs.filter((r) => r.nome === "fn_service_begin")).toHaveLength(1);
-    expect(await segunda.json()).toEqual(await primeira.json());
+    // The key covers the open-conversation + send PAIR: replay must not open
+    // a second conversation or create a second contact.
+    expect(resolver.rpcs.filter((r) => r.nome === "fn_service_begin")).toHaveLength(1);
+    expect(await secondResponse.json()).toEqual(await firstResponse.json());
   });
 
-  it("mesma chave e corpo DIFERENTE: 409 idempotency_conflict e nada é reenviado", async () => {
-    autenticado();
+    it("same key and DIFFERENT body: 409 idempotency_conflict and no resend", async () => {
+    authenticated();
 
-    await POST(pedido(POR_TELEFONE, { chave: CHAVE }));
-    const segunda = await POST(
-      pedido({ ...POR_TELEFONE, body: "Outro aviso, mesmo callId." }, { chave: CHAVE }),
+    await POST(request(BY_PHONE, { chave: KEY }));
+    const secondResponse = await POST(
+      request({ ...BY_PHONE, body: "Outro aviso, mesmo callId." }, { chave: KEY }),
     );
 
-    expect(segunda.status).toBe(409);
-    const corpo = (await segunda.json()) as { error: { code: string } };
-    expect(corpo.error.code).toBe("idempotency_conflict");
+    expect(secondResponse.status).toBe(409);
+    const body = (await secondResponse.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("idempotency_conflict");
     expect(mockedSend).toHaveBeenCalledTimes(1);
-    expect(resolvedor.rpcs.filter((r) => r.nome === "fn_service_begin")).toHaveLength(1);
+    expect(resolver.rpcs.filter((r) => r.nome === "fn_service_begin")).toHaveLength(1);
   });
 
-  it("o hash sai do corpo que CHEGOU: a mesma chave por telefone e por conversa é conflito", async () => {
-    autenticado();
+    it("the hash comes from the body that ARRIVED: the same key by phone and conversation conflicts", async () => {
+    authenticated();
 
-    await POST(pedido(POR_TELEFONE, { chave: CHAVE }));
-    const segunda = await POST(
-      pedido({ conversation_id: CONVERSA, type: "text", body: POR_TELEFONE.body }, { chave: CHAVE }),
+    await POST(request(BY_PHONE, { chave: KEY }));
+    const secondResponse = await POST(
+      request({ conversation_id: CONVERSATION, type: "text", body: BY_PHONE.body }, { chave: KEY }),
     );
 
-    expect(segunda.status).toBe(409);
+    expect(secondResponse.status).toBe(409);
     expect(mockedSend).toHaveBeenCalledTimes(1);
   });
 });

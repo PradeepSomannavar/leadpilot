@@ -22,17 +22,17 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  const limite = await checkRateLimit(`external-db:test:${activeOrg.orgId}`, 10, 60);
-  if (!limite.allowed) {
+  const limit = await checkRateLimit(`external-db:test:${activeOrg.orgId}`, 10, 60);
+  if (!limit.allowed) {
     return fail("rate_limited", t("Too many tests in a row. Try again in a moment."), 429, {
       requestId,
     });
@@ -42,19 +42,19 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
   const leitura = await carregarConexao(admin, activeOrg.orgId, id);
   if (!leitura.ok) return respostaDeAcesso(leitura.motivo, { requestId, idioma: authUser.idioma });
 
-  const alvo = await validarHostDeBanco(leitura.conexao.host);
-  if (!alvo.ok) return respostaDeAcesso("host_bloqueado", { requestId, idioma: authUser.idioma });
+  const target = await validarHostDeBanco(leitura.conexao.host);
+  if (!target.ok) return respostaDeAcesso("host_bloqueado", { requestId, idioma: authUser.idioma });
 
-  const resultado = await testarConexao(leitura.conexao);
-  const agora = new Date().toISOString();
+  const result = await testarConexao(leitura.conexao);
+  const now = new Date().toISOString();
 
   await admin
     .from("external_db_connections")
     .update({
-      last_tested_at: agora,
-      last_test_ok: resultado.ok,
-      last_test_error: resultado.ok ? null : resultado.erro,
-      last_test_aviso: resultado.ok ? (resultado.aviso ?? null) : null,
+      last_tested_at: now,
+      last_test_ok: result.ok,
+      last_test_error: result.ok ? null : result.erro,
+      last_test_aviso: result.ok ? (result.aviso ?? null) : null,
     })
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id);
@@ -66,11 +66,11 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
     resourceType: "external_db_connection",
     resourceId: id,
     requestId,
-    metadata: { ok: resultado.ok },
+    metadata: { ok: result.ok },
   });
 
   return ok(
-    resultado.ok ? { ok: true, testado_em: agora, ...(resultado.aviso ? { aviso: resultado.aviso } : {}) } : { ok: false, erro: resultado.erro, testado_em: agora },
+    result.ok ? { ok: true, testado_em: now, ...(result.aviso ? { aviso: result.aviso } : {}) } : { ok: false, erro: result.erro, testado_em: now },
     { requestId },
   );
 }

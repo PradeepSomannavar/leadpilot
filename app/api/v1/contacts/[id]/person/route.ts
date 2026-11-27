@@ -24,11 +24,11 @@ const bodySchema = z.object({
   person_id: z.string().uuid().nullable(),
 });
 
-/** GET /api/v1/contacts/:id/person — a pessoa ligada ao contato, com as empresas dela (#3198). */
+/** GET /api/v1/contacts/:id/person — the person linked to the contact, with their companies (#3198). */
 export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const authz = await requireRole("viewer", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const { id } = await params;
@@ -42,11 +42,11 @@ export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> 
   }
 }
 
-/** PATCH /api/v1/contacts/:id/person — associa contact a people (same org). */
+/** PATCH /api/v1/contacts/:id/person — links contact to person (same org). */
 export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloB2bDesligado(requestId);
+  if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("agent", { requestId, resource: "contacts" });

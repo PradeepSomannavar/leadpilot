@@ -1,4 +1,4 @@
-/** O LEMBRETE DO COMPROMISSO — o consumidor que faltava. */
+/** THE APPOINTMENT REMINDER — the missing consumer. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -39,21 +39,21 @@ import {
   statusDaOrgEmbutida,
 } from "@/lib/organizacao/operante";
 
-// As réguas moraram aqui até o lembrete do dono nascer; quem as importava
-// desta rota continua importando (ver `lib/agenda/degraus-do-lembrete.ts`).
+// The rules lived here until the owner's reminder was added; callers importing them
+// from this route still import them (see `lib/agenda/degraus-do-lembrete.ts`).
 export { estaNaHora, vencidoNaMarcacao };
 
 export const dynamic = "force-dynamic";
 
-/** Teto de compromissos examinados por rodada — a varredura roda a cada 5 min. */
-const LIMITE_DA_VARREDURA = 200;
+/** Cap on appointments examined per run — the scan runs every 5 minutes. */
+const SCAN_LIMIT = 200;
 
-/** Maior antecedência aceita pela coluna (43200 min = 30 dias). */
-const MAIOR_ANTECEDENCIA_MS = 43_200 * 60_000;
+/** Maximum lead time accepted by the column (43200 min = 30 days). */
+const MAXIMUM_LEAD_TIME_MS = 43_200 * 60_000;
 
-interface TipoDoCompromisso {
+interface AppointmentType {
   reminder_channel_session_id?: string | null;
-  /** Modelo aprovado para quando a janela de 24 h do cliente fechou (`lib/agenda/lembrete-por-modelo.ts`). */
+    /** Approved template for when the customer's 24-hour window has closed (`lib/agenda/lembrete-por-modelo.ts`). */
   reminder_meta_template_id?: string | null;
   name: string;
   reminder_enabled: boolean;
@@ -65,51 +65,51 @@ interface TipoDoCompromisso {
   location_details: string | null;
 }
 
-interface CompromissoAVencer {
+interface AppointmentDue {
   conversation_id?: string | null;
   id: string;
   organization_id: string;
   contact_id: string;
   title: string;
   starts_at: string;
-  /** Quando a reunião foi MARCADA — a régua do degrau vencido na marcação (#2223). */
+    /** When the meeting was SCHEDULED — rule for the reminder step overdue at scheduling (#2223). */
   created_at: string | null;
   /**
-   * Quando o `starts_at` ATUAL foi gravado — `null` = a linha nunca foi
-   * remarcada (#2230).
+      * When the CURRENT `starts_at` was written — `null` means this row has never been
+      * rescheduled (#2230).
    */
   starts_at_marked_at: string | null;
   location_details: string | null;
-  /** Onde acontece — `google_meet` é o que tem link a esperar (`lib/agenda/degraus-do-lembrete.ts`). */
+    /** Where it happens — `google_meet` is the kind that has a link to wait for (`lib/agenda/degraus-do-lembrete.ts`). */
   location_kind?: string | null;
   meeting_state?: string | null;
   meeting_url?: string | null;
   reminder_sent_offsets_minutes: number[] | null;
-  /** `reminder_sent_at` — instante do ÚLTIMO carimbo de envio (#2243): */
+    /** `reminder_sent_at` — time of the LAST send stamp (#2243): */
   reminder_sent_at: string | null;
-  calendar_event_types: TipoDoCompromisso | TipoDoCompromisso[] | null;
-  /** Status da org embutido — quem decide é `ehOperante`, não uma lista de ids. */
+  calendar_event_types: AppointmentType | AppointmentType[] | null;
+    /** Embedded organization status — `ehOperante` decides, not an id list. */
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
-/** O join do PostgREST devolve objeto ou array conforme a cardinalidade inferida. */
-function tipoDe(linha: CompromissoAVencer): TipoDoCompromisso | null {
+/** PostgREST joins return an object or array depending on inferred cardinality. */
+function getType(linha: AppointmentDue): AppointmentType | null {
   const t = linha.calendar_event_types;
   if (!t) return null;
   return Array.isArray(t) ? (t[0] ?? null) : t;
 }
 
-/** O texto do lembrete. */
-export function aplicarMoldeDoLembrete(molde: string, pecas: Record<string, string>): string {
-  return molde.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (literal, raw: string) => {
-    const v = pecas[raw.toLowerCase()];
+/** The reminder text. */
+export function aplicarMoldeDoLembrete(messageTemplate: string, parts: Record<string, string>): string {
+  return messageTemplate.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (literal, raw: string) => {
+    const v = parts[raw.toLowerCase()];
     return v === undefined ? literal : v;
   });
 }
 
 /**
- * As peças do lembrete — as mesmas para o texto livre e para o modelo aprovado
- * (`lib/agenda/lembrete-por-modelo.ts`), para as duas saídas dizerem o mesmo dia …
+  * Reminder placeholders — shared by free text and the approved template
+  * (`lib/agenda/lembrete-por-modelo.ts`), so both outputs give the same day …
  */
 export function pecasDoLembrete(input: {
   nomeDoContato: string | null;
@@ -119,45 +119,45 @@ export function pecasDoLembrete(input: {
   local: string | null;
   idioma?: Idioma;
   tipoNome?: string | null;
-  /** O link da reunião, só quando PRONTO (`linkDaReuniao`). */
+    /** Meeting link, only when READY (`linkDaReuniao`). */
   link?: string | null;
 }): Record<string, string> {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
-  const t = (texto: string) => traduzir(texto, idioma);
-  const etiqueta = tagDeIdioma(idioma);
+  const t = (text: string) => traduzir(text, idioma);
+  const label = tagDeIdioma(idioma);
 
-  const dia = new Intl.DateTimeFormat(etiqueta, {
+  const day = new Intl.DateTimeFormat(label, {
     timeZone: input.timezone,
     weekday: "long",
     day: "2-digit",
     month: "2-digit",
   }).format(input.quando);
-  const hora = new Intl.DateTimeFormat(etiqueta, {
+  const time = new Intl.DateTimeFormat(label, {
     timeZone: input.timezone,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   }).format(input.quando);
 
-  const nome = input.nomeDoContato?.trim() ?? "";
+  const name = input.nomeDoContato?.trim() ?? "";
   return {
-    nome,
-    primeiro_nome: nome.split(/\s+/)[0] ?? "",
+    nome: name,
+    primeiro_nome: name.split(/\s+/)[0] ?? "",
     titulo: input.titulo,
     tipo: (input.tipoNome ?? input.titulo).trim() || input.titulo,
-    dia,
-    hora,
+    dia: day,
+    hora: time,
     endereco: input.local?.trim() ?? "",
-    quando: `${dia} ${t("at")} ${hora}`,
+    quando: `${day} ${t("at")} ${time}`,
     link: input.link?.trim() ?? "",
   };
 }
 
-/** As peças para o modelo aprovado: o `{{1}}` nunca sai vazio (a plataforma recusa parâmetro vazio). */
-function pecasParaOModelo(input: Parameters<typeof pecasDoLembrete>[0]): Record<string, string> {
-  const pecas = pecasDoLembrete(input);
-  if (!pecas.primeiro_nome) pecas.primeiro_nome = traduzir("cliente", input.idioma ?? IDIOMA_PADRAO);
-  return pecas;
+/** Placeholders for the approved template: `{{1}}` is never empty (the platform rejects empty parameters). */
+function partsForTemplate(input: Parameters<typeof pecasDoLembrete>[0]): Record<string, string> {
+  const parts = pecasDoLembrete(input);
+  if (!parts.primeiro_nome) parts.primeiro_nome = traduzir("cliente", input.idioma ?? IDIOMA_PADRAO);
+  return parts;
 }
 
 export function montarLembrete(input: {
@@ -166,67 +166,67 @@ export function montarLembrete(input: {
   quando: Date;
   timezone: string;
   local: string | null;
-  /** O idioma da ORGANIZAÇÃO (`organizations.locale`), e não um literal. */
+    /** Organization's locale (`organizations.locale`), not a literal. */
   idioma?: Idioma;
-  /** Texto próprio do tipo. Vazio/nulo = a frase padrão. */
+    /** Custom text for this appointment type. Empty/null = default sentence. */
   molde?: string | null;
-  /** Nome do tipo de atendimento, para `{{tipo}}`. Cai no título se faltar. */
+    /** Customer-service type name for `{{tipo}}`. Falls back to title if missing. */
   tipoNome?: string | null;
   /**
-   * O estado do link da reunião (`linkDaReuniao`). Com link pronto ele SEMPRE
-   * vai na mensagem — inclusive com texto próprio que não usou `{{link}}` …
+      * Meeting-link state (`linkDaReuniao`). When the link is ready, it ALWAYS
+      * goes in the message — even with custom text that doesn't use `{{link}}` …
    */
   linkDaReuniao?: LinkDaReuniao | null;
 }): string {
   const idioma = input.idioma ?? IDIOMA_PADRAO;
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (text: string) => traduzir(text, idioma);
   const link = input.linkDaReuniao ?? null;
-  const pecas = pecasDoLembrete({ ...input, link: link?.url ?? null });
-  const { nome = "", dia = "", hora = "" } = pecas;
-  const linhaDoLink = link?.url
+  const parts = pecasDoLembrete({ ...input, link: link?.url ?? null });
+  const { nome: name = "", dia: day = "", hora: time = "" } = parts;
+  const linkLine = link?.url
     ? `${t("Meeting link:")} ${link.url}`
     : link?.estado === "pendente"
       ? t("The meeting link arrives here as soon as it's ready.")
       : "";
 
-  const molde = input.molde?.trim();
-  if (molde) {
-    const texto = aplicarMoldeDoLembrete(molde, pecas);
-    const usouOLink = /\{\{\s*link\s*\}\}/i.test(molde);
-    return linhaDoLink && !(usouOLink && link?.url) ? `${texto}\n${linhaDoLink}` : texto;
+  const messageTemplate = input.molde?.trim();
+  if (messageTemplate) {
+    const text = aplicarMoldeDoLembrete(messageTemplate, parts);
+    const usedTheLink = /\{\{\s*link\s*\}\}/i.test(messageTemplate);
+    return linkLine && !(usedTheLink && link?.url) ? `${text}\n${linkLine}` : text;
   }
 
-  // Cada `t()` cobre só a parte FIXA da frase: nome, título, data e endereço
-  // são dado do tenant e nunca passam por tradução. …
-  const saudacao = nome ? `${t("Hi,")} ${nome}!` : t("Hi!");
-  const onde = pecas.endereco ? ` ${t("Address")}: ${pecas.endereco}.` : "";
+    // Each `t()` covers only the FIXED part of the sentence: name, title, date, and address
+    // are tenant data and are never translated. …
+  const greeting = name ? `${t("Hi,")} ${name}!` : t("Hi!");
+  const location = parts.endereco ? ` ${t("Address")}: ${parts.endereco}.` : "";
   const frase =
-    `${saudacao} ${t("Just a reminder about your appointment:")} ` +
-    `${input.titulo}, ${dia} ${t("at")} ${hora}.${onde}`;
-  return linhaDoLink ? `${frase}\n${linhaDoLink}` : frase;
+    `${greeting} ${t("Just a reminder about your appointment:")} ` +
+    `${input.titulo}, ${day} ${t("at")} ${time}.${location}`;
+  return linkLine ? `${frase}\n${linkLine}` : frase;
 }
 
 
 
-/** Véspera que cairia no MESMO DIA da marcação, no fuso da organização. */
+/** An eve-of appointment that falls on the SAME LOCAL DAY it was scheduled, in the organization's timezone. */
 export function vesperaNoDiaDaMarcacao(
-  comeca: Date,
+  starts: Date,
   degrauMin: number,
   marcadoEm: Date | null | undefined,
   timezone: string | null | undefined,
 ): boolean {
   if (!marcadoEm || !timezone || degrauMin < 1440) return false;
-  // `organizations.timezone` é texto livre (Zod só limita o tamanho):
-  let dia: Intl.DateTimeFormat;
+  // `organizations.timezone` is free text (Zod only limits its length):
+  let day: Intl.DateTimeFormat;
   try {
-    dia = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
+    day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
   } catch {
     return false;
   }
-  return dia.format(new Date(comeca.getTime() - degrauMin * 60_000)) === dia.format(marcadoEm);
+  return day.format(new Date(starts.getTime() - degrauMin * 60_000)) === day.format(marcadoEm);
 }
 
-/** Quais degraus de lembrete estão vencidos e ainda não saíram. */
+/** Which reminder steps are overdue and haven't been enviados yet. */
 export function degrausPendentes(input: {
   agora: Date;
   comeca: Date;
@@ -234,39 +234,39 @@ export function degrausPendentes(input: {
   extras: number[] | null;
   jaEnviados: number[] | null;
   /**
-   * `created_at` da linha — QUANDO A REUNIÃO ORIGINALMENTE FOI MARCADA
+      * The row's `created_at` — WHEN THE MEETING WAS ORIGINALLY SCHEDULED
    * (issue #2223).
    */
   criadoEm?: Date | null;
   /**
-   * `starts_at_marked_at` da linha — QUANDO ESTA DATA FOI MARCADA na última
-   * remarcação (issue #2230).
+      * The row's `starts_at_marked_at` — WHEN THIS DATE WAS SCHEDULED at the latest
+      * reschedule (issue #2230).
    */
   remarcadoEm?: Date | null;
   /**
-   * `reminder_sent_at` da linha — o instante do ÚLTIMO CARIMBO DE ENVIO
+      * The row's `reminder_sent_at` — timestamp of the LAST SEND STAMP
    * (issue #2243).
    */
   enviadoEm?: Date | null;
-  /** Fuso da organização — a régua de "mesmo dia" de `vesperaNoDiaDaMarcacao`. */
+    /** Organization timezone — the "same day" rule used by `vesperaNoDiaDaMarcacao`. */
   timezone?: string | null;
 }): number[] {
   const enviados = new Set(input.jaEnviados ?? []);
-  // Um degrau carimbado só volta a ser candidato quando o horário NOVO dele
-  // ficou DEPOIS do último carimbo:
+    // A stamped step becomes eligible again only when its NEW target time is
+    // AFTER the last stamp:
   if (input.enviadoEm && input.remarcadoEm) {
     for (const degrau of [...enviados]) {
-      const alvo = input.comeca.getTime() - degrau * 60_000;
-      if (alvo - input.enviadoEm.getTime() >= (degrau * 60_000) / 2) {
+      const target = input.comeca.getTime() - degrau * 60_000;
+      if (target - input.enviadoEm.getTime() >= (degrau * 60_000) / 2) {
         enviados.delete(degrau);
       }
     }
   }
-  const todos = new Set([input.principal, ...(input.extras ?? [])]);
-  // A régua de `vencidoNaMarcacao` é UM instante: o da última marcação DESTA
-  // data. `remarcadoEm` vem antes de propósito — é ele que sabe do movimento.
+  const all = new Set([input.principal, ...(input.extras ?? [])]);
+    // `vencidoNaMarcacao` uses ONE instant: when THIS date was last scheduled.
+    // `remarcadoEm` takes precedence intentionally — it knows about the change.
   const marcadoEm = input.remarcadoEm ?? input.criadoEm ?? null;
-  return [...todos]
+  return [...all]
     .filter(
       (degrau) =>
         !enviados.has(degrau) &&
@@ -277,7 +277,7 @@ export function degrausPendentes(input: {
     .sort((a, b) => b - a);
 }
 
-/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
@@ -306,7 +306,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Sem compromisso futuro não há lembrete de agenda a decidir.
+    // IDLE FLOOR (#3731): without a future appointment, there is no calendar reminder to decide.
   if (await recursoOcioso("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
@@ -318,7 +318,7 @@ async function handle(req: NextRequest): Promise<Response> {
       requestId,
     });
 
-  // `!inner` no tipo: só interessa compromisso cujo TIPO pede lembrete.
+    // `!inner` on the type: only appointments whose TYPE requests a reminder matter.
   const { data, error } = await admin
     .from("calendar_appointments")
     .select(
@@ -342,18 +342,18 @@ async function handle(req: NextRequest): Promise<Response> {
     // próximas rodadas. Os próximos — os únicos com degrau curto vencendo —
     // estão sempre no começo da lista.
     .gt("starts_at", agora.toISOString())
-    .lte("starts_at", new Date(agora.getTime() + MAIOR_ANTECEDENCIA_MS).toISOString())
+    .lte("starts_at", new Date(agora.getTime() + MAXIMUM_LEAD_TIME_MS).toISOString())
     .order("starts_at", { ascending: true })
-    .limit(LIMITE_DA_VARREDURA);
+    .limit(SCAN_LIMIT);
 
   if (error) {
     logger.error("[agenda-reminder] consulta falhou", { error: error.message, requestId });
     return fail("internal_error", "Failed to fetch appointments.", 500, { requestId });
   }
 
-  // Organização parada (suspensa, redigida, arquivada) não recebe lembrete:
+    // A stopped organization (suspended, redacted, archived) does not receive a reminder:
 
-  const linhas = (data ?? []) as unknown as CompromissoAVencer[];
+  const linhas = (data ?? []) as unknown as AppointmentDue[];
   let enviados = 0;
   let enviadosPorModelo = 0;
   let pulados = 0;
@@ -363,8 +363,8 @@ async function handle(req: NextRequest): Promise<Response> {
     motivos[motivo] = (motivos[motivo] ?? 0) + 1;
   };
 
-  // Uma consulta por organização na rodada, não por compromisso: o fuso entra
-  // em `degrausPendentes`, antes de qualquer outra leitura da linha.
+    // One query per organization per run, not per appointment: timezone is passed
+    // to `degrausPendentes` before any other row lookup.
   const organizacoes = new Map<string, { timezone: string | null; locale: string | null } | null>();
   const organizacaoDe = async (id: string) => {
     if (!organizacoes.has(id)) {
@@ -379,161 +379,161 @@ async function handle(req: NextRequest): Promise<Response> {
   };
 
   for (const linha of linhas) {
-    const tipo = tipoDe(linha);
-    if (!tipo) {
+    const appointmentType = getType(linha);
+    if (!appointmentType) {
       pular("sem_tipo");
       continue;
     }
-    const pendentes = degrausPendentes({
-      agora,
+    const pending = degrausPendentes({
+      agora: agora,
       comeca: new Date(linha.starts_at),
-      principal: tipo.reminder_minutes_before,
-      extras: tipo.reminder_extra_offsets_minutes,
+      principal: appointmentType.reminder_minutes_before,
+      extras: appointmentType.reminder_extra_offsets_minutes,
       jaEnviados: linha.reminder_sent_offsets_minutes,
       criadoEm: linha.created_at ? new Date(linha.created_at) : null,
-      // A régua da remarcação (#2230): nulo = nunca remarcada, e aí vale
-      // `created_at` — a rota não decide nada, só repassa os dois instantes.
+            // Rescheduling rule (#2230): null means never rescheduled, so use
+            // `created_at` — this route makes no decision, it just passes both timestamps.
       remarcadoEm: linha.starts_at_marked_at ? new Date(linha.starts_at_marked_at) : null,
-      // O instante do último carimbo (#2243): sem ele a limpeza dos degraus
-      // da data antiga fica de fora e a remarcação para mais longe não rearma.
+            // Last send-stamp time (#2243): without it, clearing steps from the
+            // old date is pulados and rescheduling further out doesn't rearm reminders.
       enviadoEm: linha.reminder_sent_at ? new Date(linha.reminder_sent_at) : null,
       timezone: (await organizacaoDe(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
     });
-    if (pendentes.length === 0) {
+    if (pending.length === 0) {
       pular("ainda_nao");
       continue;
     }
 
-    // O LINK DO MEET AINDA A CAMINHO: o degrau espera, SEM carimbar — a rodada
-    // seguinte o encontra pendente de novo.
+        // MEET LINK STILL IN PROGRESS: hold the reminder step WITHOUT stamping it — the next run
+        // finds it pending again.
     const link = linkDaReuniao(linha);
     if (esperaPeloLink(link, new Date(linha.starts_at), agora)) {
       pular("link_da_reuniao_pendente");
       continue;
     }
 
-    // ⚠️ organization_id SEMPRE da linha do compromisso — ver o cabeçalho.
+        // `organization_id` ALWAYS comes from the appointment row — see header.
     const org = linha.organization_id;
 
-    // Antes do contato e da conversa: org parada não abre conversa nem carimba
-    // o compromisso (a que para DEPOIS do carimbo, na corrida com a porta de …
+        // Before looking up the contact or conversation: a stopped org must not open a conversation or stamp
+        // the appointment (the later check handles the race after stamping, at the gate …
     if (!ehOperante(statusDaOrgEmbutida(linha.organizations))) {
       pular("org_nao_operante");
       continue;
     }
 
-    const { data: contato } = await admin
+    const { data: contact } = await admin
       .from("contacts")
       .select("id, name, display_name, phone_number, is_blocked")
       .eq("id", linha.contact_id)
       .eq("organization_id", org)
       .maybeSingle();
 
-    if (!contato) {
+    if (!contact) {
       pular("contato_fora_da_org");
       continue;
     }
-    if (contato.is_blocked) {
+    if (contact.is_blocked) {
       pular("contato_bloqueado");
       continue;
     }
-    if (!contato.phone_number) {
+    if (!contact.phone_number) {
       pular("sem_telefone");
       continue;
     }
 
-    // Configuração explícita do tipo → conversa da reserva → único canal elegível.
-    // Um vínculo indisponível não autoriza atravessar para outro número.
+        // Explicit type configuration → appointment conversation → only eligible channel.
+        // An unavailable link does not authorize switching to another number.
     const escolha = await resolverRemetenteDoLembrete(
       admin,
       linha,
-      tipo.reminder_channel_session_id ?? null,
+      appointmentType.reminder_channel_session_id ?? null,
       agora,
-      contato.phone_number,
+      contact.phone_number,
     );
-    // Fora da janela de 24 h, com UM número certo e um modelo aprovado dele no
-    // tipo, o lembrete sai pelo modelo (`lib/agenda/lembrete-por-modelo.ts`). …
-    const numeroForaDaJanela = escolha.canal ? undefined : escolha.foraDaJanela;
-    const modelo: ModeloDoLembrete | null =
-      numeroForaDaJanela && tipo.reminder_meta_template_id
-        ? await lerModeloDoLembrete(admin, org, tipo.reminder_meta_template_id, numeroForaDaJanela.id)
+        // Outside the 24-hour window, with ONE correct number and its approved template on the
+        // type, send the reminder using that template (`lib/agenda/lembrete-por-modelo.ts`). …
+    const numberOutsideWindow = escolha.canal ? undefined : escolha.foraDaJanela;
+    const templateDefinition: ModeloDoLembrete | null =
+      numberOutsideWindow && appointmentType.reminder_meta_template_id
+        ? await lerModeloDoLembrete(admin, org, appointmentType.reminder_meta_template_id, numberOutsideWindow.id)
         : null;
 
-    const organizacao = await organizacaoDe(org);
-    const dadosDoLembrete = {
-      nomeDoContato: nomeDoContato(contato),
+    const organization = await organizacaoDe(org);
+    const reminderData = {
+      nomeDoContato: nomeDoContato(contact),
       titulo: linha.title,
       quando: new Date(linha.starts_at),
-      timezone: organizacao?.timezone ?? "America/Sao_Paulo",
-      local: linha.location_details ?? tipo.location_details ?? null,
-      idioma: normalizarIdioma(organizacao?.locale),
-      tipoNome: tipo.name,
+      timezone: organization?.timezone ?? "America/Sao_Paulo",
+      local: linha.location_details ?? appointmentType.location_details ?? null,
+      idioma: normalizarIdioma(organization?.locale),
+      tipoNome: appointmentType.name,
     };
 
-    // Os valores do modelo ANTES do aviso e do carimbo: um modelo que não fecha
-    // (pede o endereço e a reserva não tem) não consome o degrau, e a equipe …
-    const porModelo = modelo ? valoresDoModeloDoLembrete(modelo, pecasParaOModelo(dadosDoLembrete)) : null;
+        // Resolve template values BEFORE the alert and stamp: a template that can't be completed
+        // (requires an address that the appointment doesn't have) doesn't consume the step, and the team …
+    const byTemplate = templateDefinition ? valoresDoModeloDoLembrete(templateDefinition, partsForTemplate(reminderData)) : null;
 
-    await atualizarAvisoDeRemetente(admin, org, linha.id, escolha.canal || porModelo ? null : escolha.motivo);
-    if (!escolha.canal && !porModelo) {
+    await atualizarAvisoDeRemetente(admin, org, linha.id, escolha.canal || byTemplate ? null : escolha.motivo);
+    if (!escolha.canal && !byTemplate) {
       logger.warn("[agenda-reminder] lembrete sem remetente seguro", {
         appointmentId: linha.id,
         organizationId: org,
         motivo: escolha.motivo,
-        ...(modelo ? { modelo: modelo.name } : {}),
+        ...(templateDefinition ? { modelo: templateDefinition.name } : {}),
         requestId,
       });
-      // Modelo configurado que não serve (de outro número, não aprovado,
-      // apagado) ou que não fecha:
-      if (modelo) {
+            // Configured template that isn't usable (belongs to another number, not approved,
+            // deleted) or can't be completed:
+      if (templateDefinition) {
         pular("modelo_do_lembrete_sem_valores");
         continue;
       }
-      if (tipo.reminder_meta_template_id && escolha.motivo === "canal_fora_da_janela_24h") {
+      if (appointmentType.reminder_meta_template_id && escolha.motivo === "canal_fora_da_janela_24h") {
         pular("modelo_do_lembrete_indisponivel");
         continue;
       }
       pular(escolha.motivo);
       continue;
     }
-    const canal: CanalDoLembrete | undefined = escolha.canal ?? numeroForaDaJanela;
-    if (!canal) continue; // inalcançável: com modelo há `numeroForaDaJanela`
+    const channel: CanalDoLembrete | undefined = escolha.canal ?? numberOutsideWindow;
+    if (!channel) continue; // unreachable: when a template is used, `numeroForaDaJanela` exists
 
-    const foraDaJanela = await adiarAteAJanelaAbrir(admin, org, canal.id);
-    if (foraDaJanela) {
+    const outsideWindow = await adiarAteAJanelaAbrir(admin, org, channel.id);
+    if (outsideWindow) {
       pular("fora_da_janela");
       continue;
     }
 
-    let molde = moldeDoDegrau(tipo, Math.min(...pendentes));
-    if (!molde && tipo.reminder_template_name) {
-      const { data: modeloDeTexto } = await admin
+    let messageTemplate = moldeDoDegrau(appointmentType, Math.min(...pending));
+    if (!messageTemplate && appointmentType.reminder_template_name) {
+      const { data: textTemplate } = await admin
         .from("message_templates")
         .select("body")
         .eq("organization_id", org)
-        .or(`shortcut.eq.${tipo.reminder_template_name},title.eq.${tipo.reminder_template_name}`)
+        .or(`shortcut.eq.${appointmentType.reminder_template_name},title.eq.${appointmentType.reminder_template_name}`)
         .limit(1)
         .maybeSingle();
-      if (modeloDeTexto?.body) molde = modeloDeTexto.body;
+      if (textTemplate?.body) messageTemplate = textTemplate.body;
     }
 
-    const corpo = montarLembrete({ ...dadosDoLembrete, molde, linkDaReuniao: link });
+    const body = montarLembrete({ ...reminderData, molde: messageTemplate, linkDaReuniao: link });
 
-    // Carimba TODOS os degraus vencidos, não só o que motivou este texto:
-    const { error: erroCarimbo } = await admin
+        // Stamp ALL overdue steps, not only the one that produced this message:
+    const { error: stampError } = await admin
       .from("calendar_appointments")
       .update({
         reminder_sent_at: new Date().toISOString(),
         reminder_sent_offsets_minutes: [
-          ...new Set([...(linha.reminder_sent_offsets_minutes ?? []), ...pendentes]),
+          ...new Set([...(linha.reminder_sent_offsets_minutes ?? []), ...pending]),
         ],
       })
       .eq("id", linha.id)
       .eq("organization_id", org);
-    if (erroCarimbo) {
+    if (stampError) {
       logger.error("[agenda-reminder] carimbo falhou", {
         appointmentId: linha.id,
-        error: erroCarimbo.message,
+        error: stampError.message,
         requestId,
       });
       pular("carimbo_falhou");
@@ -541,10 +541,10 @@ async function handle(req: NextRequest): Promise<Response> {
     }
 
     try {
-      await espacarEnvio(canal.id);
-      const conversaId = await ensureConversation(admin, org, contato.id, canal.id);
-      // `webhook_source` é o ator que esta base dá a envio nascido de worker —
-      // o mesmo que `lib/followup/enviar-texto-fixo.ts` usa.
+      await espacarEnvio(channel.id);
+      const conversationId = await ensureConversation(admin, org, contact.id, channel.id);
+            // `webhook_source` is the actor this codebase assigns to worker-originated sends —
+            // same as `lib/followup/enviar-texto-fixo.ts`.
       await sendMessageHandler(
         admin,
         {
@@ -552,50 +552,50 @@ async function handle(req: NextRequest): Promise<Response> {
           actor: { type: "webhook_source", id: linha.id },
           requestId: `agenda-reminder:${linha.id}`,
         },
-        (modelo && porModelo
+        (templateDefinition && byTemplate
           ? {
-              conversation_id: conversaId,
+              conversation_id: conversationId,
               type: "template",
-              template_name: modelo.name,
-              template_language: modelo.language,
-              template_values: porModelo.valores,
-              body: porModelo.texto,
+              template_name: templateDefinition.name,
+              template_language: templateDefinition.language,
+              template_values: byTemplate.valores,
+              body: byTemplate.texto,
             }
-          : { conversation_id: conversaId, type: "text", body: corpo }) as Parameters<
+          : { conversation_id: conversationId, type: "text", body: body }) as Parameters<
           typeof sendMessageHandler
         >[2],
       );
       enviados += 1;
-      if (modelo) enviadosPorModelo += 1;
+      if (templateDefinition) enviadosPorModelo += 1;
     } catch (err) {
-      // A org parou entre a leitura da rodada e o envio: não é erro, é a
-      // suspensão (a porta de saída lança OrgNaoOperanteError).
+            // The org stopped between the run's read and send: this isn't an error, it's
+            // suspension (the outbound gate throws `OrgNaoOperanteError`).
       if (err instanceof OrgNaoOperanteError) {
         pular("org_nao_operante");
         continue;
       }
-      const mensagem = err instanceof Error ? err.message : String(err);
+      const message = err instanceof Error ? err.message : String(err);
       logger.error("[agenda-reminder] envio falhou", {
         appointmentId: linha.id,
-        error: mensagem,
+        error: message,
         requestId,
       });
       pular("erro_no_envio");
     }
   }
 
-  // Rodada que não avisou ninguém NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
+    // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
+    // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (enviados > 0) {
     await audit({
       action: "agenda.lembrete_enviado",
       resourceType: "calendar_appointment",
       requestId,
-      metadata: { enviados, por_modelo: enviadosPorModelo, pulados, motivos },
+      metadata: { enviados: enviados, por_modelo: enviadosPorModelo, pulados: pulados, motivos: motivos },
     });
   }
 
-  return ok({ examinados: linhas.length, enviados, pulados, motivos }, { requestId });
+  return ok({ examinados: linhas.length, enviados: enviados, pulados: pulados, motivos: motivos }, { requestId });
 }
 
 export const GET = handle;

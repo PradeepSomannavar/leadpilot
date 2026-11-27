@@ -18,7 +18,7 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-const LOTE_MAXIMO = 5_000;
+const MAX_BATCH = 5_000;
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -27,86 +27,86 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O lote é ajustável pela URL para o PRIMEIRO dia, que é o caso incomum:
+  // The batch is adjustable through the URL for the FIRST day, which is the unusual case:
   const url = new URL(req.url);
-  const pedido = Number.parseInt(url.searchParams.get("lote") ?? "", 10);
-  const lote =
-    Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, LOTE_MAXIMO) : LOTE_PADRAO;
+  const requested = Number.parseInt(url.searchParams.get("lote") ?? "", 10);
+  const batch =
+    Number.isFinite(requested) && requested > 0 ? Math.min(requested, MAX_BATCH) : LOTE_PADRAO;
 
   const admin = createAdminClient();
 
-  // O ARQUIVO FORENSE primeiro, e ele tem tratamento PRÓPRIO (issue #1769).
-  let arquivo: ResultadoDaPoda;
-  let falhaDoArquivo: string | null = null;
+  // The FORENSIC FILE first, and it has its OWN handling (issue #1769).
+  let fileResult: ResultadoDaPoda;
+  let fileFailure: string | null = null;
   try {
-    arquivo = await podarArquivoDeWebhooks(admin, {
+    fileResult = await podarArquivoDeWebhooks(admin, {
       diasComCorpo: env.WEBHOOK_LOG_BODY_RETENTION_DAYS,
       diasParaApagar: env.WEBHOOK_LOG_ROW_RETENTION_DAYS,
-      lote,
+      lote: batch,
     });
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message : String(err);
-    // O que o passo 1 (o esvaziamento) conseguiu antes do DELETE recusado.
-    arquivo =
+    const detail = err instanceof Error ? err.message : String(err);
+    // What step 1 (the emptying) managed before the refused DELETE.
+    fileResult =
       err instanceof ErroAoApagarLinhasVelhas
         ? err.parcial
         : { esvaziadas: 0, apagadas: 0, temMais: false };
-    falhaDoArquivo = detalhe;
-    // A LINHA DE TRILHA é chamada AQUI, dentro do `catch`, e não de uma
-    // função fora — e isso não é estilo.
-    registraFalhaDePoda("arquivo de webhooks", err, requestId);
-    void audit(linhaDeFalhaDePoda("webhook_events_log", detalhe, requestId));
-    avisaSentry(err, requestId, "webhook_events_log");
+    fileFailure = detail;
+    // The TRAIL LINE is called HERE, inside the `catch`, and not from an
+    // outside function — and that isn't style.
+    logPurgeFailure("arquivo de webhooks", err, requestId);
+    void audit(failedPurgeAuditLine("webhook_events_log", detail, requestId));
+    notifySentry(err, requestId, "webhook_events_log");
   }
 
-  // O HISTÓRICO de captação (`webhook_lead_captures`) roda no MESMO tique, e
-  // não num cron novo:
-  let captacao: Awaited<ReturnType<typeof podarHistoricoDeCaptacao>>;
+  // The CAPTURE HISTORY (`webhook_lead_captures`) runs on the SAME tick, and
+  // not in a new cron:
+  let capture: Awaited<ReturnType<typeof podarHistoricoDeCaptacao>>;
   try {
-    captacao = await podarHistoricoDeCaptacao(admin, {
-      // A STRING crua, e não um número já coagido: quem interpreta é
-      // `lib/retencao/politica.ts`, que sabe resolver lixo para o lado seguro E …
+    capture = await podarHistoricoDeCaptacao(admin, {
+      // The RAW STRING, and not an already-coerced number: whoever interprets it is
+      // `lib/retencao/politica.ts`, which knows how to resolve garbage to the safe side AND …
       diasBrutos: env.LEAD_CAPTURE_RETENTION_DAYS,
-      lote,
+      lote: batch,
     });
   } catch (err) {
-    const detalhe = err instanceof Error ? err.message : String(err);
-    // A LINHA DE TRILHA dentro do `catch`, pelo mesmo motivo da poda de cima —
-    // o guarda de classe reconhece a condição andando para cima a partir da …
-    void audit(linhaDeFalhaDePoda("webhook_lead_captures", detalhe, requestId));
-    registraFalhaDePoda("captação", err, requestId);
-    avisaSentry(err, requestId, "webhook_lead_captures");
-    // 500, como `data-retention` e `media-retention` respondem quando uma
-    // poda falha:
+    const detail = err instanceof Error ? err.message : String(err);
+    // The TRAIL LINE inside the `catch`, for the same reason as the purge above —
+    // the class guard recognizes the condition by walking up from the …
+    void audit(failedPurgeAuditLine("webhook_lead_captures", detail, requestId));
+    logPurgeFailure("captação", err, requestId);
+    notifySentry(err, requestId, "webhook_lead_captures");
+    // 500, as `data-retention` and `media-retention` respond when a
+    // purge fails:
     return fail("internal_error", "webhook_lead_captures_retention_failed", 500, {
       requestId,
       details: {
-        erro: detalhe.slice(0, 300),
-        arquivo_forense: arquivo,
-        // Quando as DUAS podas falham na mesma rodada, isto é o que separa
-        // uma da outra na tela do operador:
-        arquivo_forense_falhou: falhaDoArquivo,
+        erro: detail.slice(0, 300),
+        arquivo_forense: fileResult,
+        // When the TWO purges fail in the same run, this is what separates
+        // one from the other on the operator's screen:
+        arquivo_forense_falhou: fileFailure,
       },
     });
   }
 
-  // A captação passou e o arquivo forense não. A rodada responde 500 pelo
-  // MESMO motivo de quando a captação falha — a poda que segura o espaço é a …
-  if (falhaDoArquivo) {
+  // The capture passed and the forensic file did not. The run answers 500 for
+  // the SAME reason as when the capture fails — the purge that holds the space is the …
+  if (fileFailure) {
     return fail("internal_error", "webhook_events_log_retention_failed", 500, {
       requestId,
-      details: { erro: falhaDoArquivo.slice(0, 300), arquivo_forense: arquivo, captacao },
+      details: { erro: fileFailure.slice(0, 300), arquivo_forense: fileResult, captacao: capture },
     });
   }
 
-  return ok({ ...arquivo, captacao }, { requestId });
+  return ok({ ...fileResult, captacao: capture }, { requestId });
 }
 
 /**
- * A LINHA DE TRILHA de uma poda que falhou, no formato de `reportAuditFailure`
- * (`lib/audit/index.ts`) e o mesmo das podas irmãs do `data-retention`.
+ * The TRAIL LINE of a purge that failed, in the format of `reportAuditFailure`
+ * (`lib/audit/index.ts`) and the same as the sister purges of `data-retention`.
  */
-function linhaDeFalhaDePoda(poda: string, detalhe: string, requestId: string) {
+function failedPurgeAuditLine(poda: string, detail: string, requestId: string) {
   return {
     action: "retention.sweep_run" as const,
     organizationId: null,
@@ -115,32 +115,32 @@ function linhaDeFalhaDePoda(poda: string, detalhe: string, requestId: string) {
       origem: "webhook-log-retention",
       poda,
       falhou: true,
-      erro: detalhe.slice(0, 300),
+      erro: detail.slice(0, 300),
     },
     requestId,
   };
 }
 
 /**
- * O LOG estruturado de uma poda que falhou — o primeiro dos três canais e o
- * que existe sempre, porque é o único que não depende de serviço nenhum.
+  * The structured LOG of a purge that failed — the first of the three channels and the
+  * one that always exists, because it's the only one that depends on no service at all.
  */
-function registraFalhaDePoda(rotulo: string, err: unknown, requestId: string): void {
-  logger.error(`[webhook-log-retention] a poda de ${rotulo} falhou`, {
+function logPurgeFailure(label: string, err: unknown, requestId: string): void {
+  logger.error(`[webhook-log-retention] a poda de ${label} falhou`, {
     error: err instanceof Error ? err.message : String(err),
     request_id: requestId,
   });
 }
 
 /**
- * O SENTRY — o terceiro canal, e o único que sobrevive a um contêiner cujo
- * stdout ninguém lê.
+  * SENTRY — the third channel, and the only one that survives a container whose
+  * stdout nobody reads.
  */
-function avisaSentry(err: unknown, requestId: string, poda: string): void {
-  const detalhe = err instanceof Error ? err.message : String(err);
+function notifySentry(err: unknown, requestId: string, poda: string): void {
+  const detail = err instanceof Error ? err.message : String(err);
   void import("@sentry/nextjs")
     .then((Sentry) => {
-      Sentry.captureException(err instanceof Error ? err : new Error(detalhe), {
+      Sentry.captureException(err instanceof Error ? err : new Error(detail), {
         level: "error",
         tags: { subsystem: "retencao", poda },
         extra: { request_id: requestId },

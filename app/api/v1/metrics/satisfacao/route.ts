@@ -9,8 +9,8 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * GET /api/v1/metrics/satisfacao — a MÉDIA e a CONTAGEM da pesquisa de
- * satisfação (#4023), por período.
+ * GET /api/v1/metrics/satisfacao — the AVERAGE and the COUNT of the satisfaction
+ * survey (#4023), per period.
  */
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   const url = new URL(req.url);
   const parsed = querySchema.safeParse({
@@ -38,16 +38,16 @@ export async function GET(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   try {
     const fechados = await fecharPedidosVencidos(admin, authz.org.orgId);
-    const resumo = await resumoDaSatisfacao(admin, {
+    const summary = await resumoDaSatisfacao(admin, {
       organizationId: authz.org.orgId,
       de: parsed.data.de ?? null,
       ate: parsed.data.ate ?? null,
     });
-    return ok({ ...resumo, fechados_agora: fechados }, { requestId });
-  } catch (erro) {
+    return ok({ ...summary, fechados_agora: fechados }, { requestId });
+  } catch (error) {
     return fail(
       "internal_error",
-      erro instanceof Error ? erro.message : t("We couldn't calculate satisfaction."),
+      error instanceof Error ? error.message : t("We couldn't calculate satisfaction."),
       500,
       { requestId },
     );

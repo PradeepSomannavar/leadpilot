@@ -16,9 +16,9 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function ficha(id: string, parcial: Linha = {}): Linha {
+function record(id: string, overrides: Row = {}): Row {
   return {
     id,
     organization_id: ORG_ID,
@@ -34,43 +34,43 @@ function ficha(id: string, parcial: Linha = {}): Linha {
     last_activity_at: null,
     is_merged_into: null,
     is_anonymized: false,
-    ...parcial,
+    ...overrides,
   };
 }
 
-function fakeSupabase(dados: Record<string, Linha[]>, contagens: Record<string, number> = {}) {
-  const consultas: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
+function fakeSupabase(rowsByTable: Record<string, Row[]>, counts: Record<string, number> = {}) {
+  const queries: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
   const client = {
-    from(tabela: string) {
-      const registro = { tabela, filtros: [] as Array<[string, unknown]> };
-      consultas.push(registro);
-      const predicados: Array<(l: Linha) => boolean> = [];
+    from(table: string) {
+      const entry = { tabela: table, filtros: [] as Array<[string, unknown]> };
+      queries.push(entry);
+      const predicates: Array<(l: Row) => boolean> = [];
       const builder: Record<string, unknown> = {};
       let head = false;
-      builder.select = (_c: string, opcoes?: { head?: boolean }) => {
-        head = opcoes?.head === true;
+      builder.select = (_c: string, options?: { head?: boolean }) => {
+        head = options?.head === true;
         return builder;
       };
-      builder.eq = (coluna: string, valor: unknown) => {
-        registro.filtros.push([coluna, valor]);
-        predicados.push((l) => l[coluna] === valor);
+      builder.eq = (column: string, value: unknown) => {
+        entry.filtros.push([column, value]);
+        predicates.push((l) => l[column] === value);
         return builder;
       };
-      builder.in = (coluna: string, valores: unknown[]) => {
-        registro.filtros.push([coluna, valores]);
-        predicados.push((l) => valores.includes(l[coluna]));
+      builder.in = (column: string, values: unknown[]) => {
+        entry.filtros.push([column, values]);
+        predicates.push((l) => values.includes(l[column]));
         return builder;
       };
-      const resolver = () => {
-        const linhas = (dados[tabela] ?? []).filter((l) => predicados.every((p) => p(l)));
-        if (head) return Promise.resolve({ data: null, error: null, count: contagens[tabela] ?? 0 });
-        return Promise.resolve({ data: linhas, error: null, count: null });
+      const resolve = () => {
+        const rows = (rowsByTable[table] ?? []).filter((l) => predicates.every((p) => p(l)));
+        if (head) return Promise.resolve({ data: null, error: null, count: counts[table] ?? 0 });
+        return Promise.resolve({ data: rows, error: null, count: null });
       };
-      builder.then = (cb: (v: unknown) => unknown) => resolver().then(cb);
+      builder.then = (cb: (v: unknown) => unknown) => resolve().then(cb);
       return builder;
     },
   };
-  return { consultas, client };
+  return { consultas: queries, client };
 }
 
 beforeEach(() => {
@@ -86,97 +86,97 @@ beforeEach(() => {
   vi.mocked(orgAtivaDaApi).mockResolvedValue({ ok: true, org: { orgId: ORG_ID, name: "Org" } } as never);
 });
 
-function pedido(ids: string | null): NextRequest {
+function request(ids: string | null): NextRequest {
   const qs = ids === null ? "" : `?ids=${encodeURIComponent(ids)}`;
   return new NextRequest(`http://localhost/api/v1/contacts/compare${qs}`);
 }
 
-async function chamar(ids: string | null): Promise<Response> {
+async function callRoute(ids: string | null): Promise<Response> {
   const { GET } = await import("./route");
-  return GET(pedido(ids));
+  return GET(request(ids));
 }
 
-describe("GET /contacts/compare: a forma do pedido", () => {
-  it("um id só → 422, e nem consulta o banco", async () => {
-    const { client } = fakeSupabase({ contacts: [ficha(A)] });
+describe("GET /contacts/compare: request shape", () => {
+  it("returns 422 for a single ID without querying the database", async () => {
+    const { client } = fakeSupabase({ contacts: [record(A)] });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(A);
+    const res = await callRoute(A);
 
     expect(res.status).toBe(422);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("o mesmo id duas vezes → 422", async () => {
-    const res = await chamar(`${A},${A}`);
+  it("returns 422 for the same ID twice", async () => {
+    const res = await callRoute(`${A},${A}`);
     expect(res.status).toBe(422);
   });
 });
 
-describe("GET /contacts/compare: o que a sessão enxerga", () => {
-  it("a sessão só enxerga uma das duas → 404", async () => {
-    // A RLS deixa a sessão ver só A; B pode ser de outra organização ou não existir.
-    const { client } = fakeSupabase({ contacts: [ficha(A)] });
+describe("GET /contacts/compare: session visibility", () => {
+  it("returns 404 when only one record is visible to the session", async () => {
+    // RLS lets the session see only A; B may belong to another organization or not exist.
+    const { client } = fakeSupabase({ contacts: [record(A)] });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(`${A},${B}`);
+    const res = await callRoute(`${A},${B}`);
 
     expect(res.status).toBe(404);
   });
 
-  it("ficha mesclada conta como não encontrada → 404", async () => {
-    // Sabotagem: não filtrar `is_merged_into` deixa a lápide aparecer na comparação.
+  it("treats a merged record as not found and returns 404", async () => {
+    // Mutation check: omitting the `is_merged_into` filter exposes the tombstone in the comparison.
     const { client } = fakeSupabase({
-      contacts: [ficha(A), ficha(B, { is_merged_into: A })],
+      contacts: [record(A), record(B, { is_merged_into: A })],
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(`${A},${B}`);
+    const res = await callRoute(`${A},${B}`);
 
     expect(res.status).toBe(404);
   });
 });
 
-describe("GET /contacts/compare: o escopo da leitura da prospecção", () => {
-  it("consulta a prospecção pela organização da SESSÃO e só pelos ids que a sessão leu", async () => {
-    // Sabotagem: ler a prospecção pelos ids do pedido (sem a leitura da sessão) ou sem
-    // `eq("organization_id")` deixa este caso vermelho.
-    const { client } = fakeSupabase({ contacts: [ficha(A), ficha(B)] }, { conversations: 0 });
+describe("GET /contacts/compare: prospecting read scope", () => {
+  it("queries prospecting by the SESSION organization and only the IDs the session read", async () => {
+    // Mutation check: querying prospecting by request IDs (without the session read) or without
+    // `eq("organization_id")` makes this test fail.
+    const { client } = fakeSupabase({ contacts: [record(A), record(B)] }, { conversations: 0 });
     vi.mocked(createClient).mockResolvedValue(client as never);
-    const prospeccao = fakeSupabase({
+    const prospecting = fakeSupabase({
       prospecting_candidates: [
         { contact_id: A, organization_id: ORG_ID, data: { category: "Odontologia", website: "https://a.example.com" } },
         { contact_id: "ffffffff-ffff-4fff-8fff-ffffffffffff", organization_id: ORG_ID, data: { category: "Other" } },
       ],
     });
-    vi.mocked(createAdminClient).mockReturnValue(prospeccao.client as never);
+    vi.mocked(createAdminClient).mockReturnValue(prospecting.client as never);
 
-    const res = await chamar(`${A},${B}`);
+    const res = await callRoute(`${A},${B}`);
     const json = (await res.json()) as { data: { contatos: Array<{ id: string; prospeccao: { categorias: string[]; sites: string[] } }> } };
 
     expect(res.status).toBe(200);
-    const consultaProspeccao = prospeccao.consultas.find((c) => c.tabela === "prospecting_candidates");
-    expect(consultaProspeccao?.filtros).toContainEqual(["organization_id", ORG_ID]);
-    const idsPedidos = consultaProspeccao?.filtros.find(([coluna]) => coluna === "contact_id")?.[1] as string[];
-    expect(idsPedidos.slice().sort()).toEqual([A, B].sort());
-    // O candidato de outra ficha não vaza para a resposta.
-    const contatoA = json.data.contatos.find((c) => c.id === A)!;
-    expect(contatoA.prospeccao.categorias).toEqual(["Odontologia"]);
-    expect(contatoA.prospeccao.sites).toEqual(["https://a.example.com"]);
+    const prospectingQuery = prospecting.consultas.find((c) => c.tabela === "prospecting_candidates");
+    expect(prospectingQuery?.filtros).toContainEqual(["organization_id", ORG_ID]);
+    const requestedIds = prospectingQuery?.filtros.find(([column]) => column === "contact_id")?.[1] as string[];
+    expect(requestedIds.slice().sort()).toEqual([A, B].sort());
+    // The candidate from another record must not leak into the response.
+    const contactA = json.data.contatos.find((c) => c.id === A)!;
+    expect(contactA.prospeccao.categorias).toEqual(["Odontologia"]);
+    expect(contactA.prospeccao.sites).toEqual(["https://a.example.com"]);
   });
 
-  it("a resposta não devolve custom_fields inteiro nem source_metadata inteiro", async () => {
-    const { client } = fakeSupabase({ contacts: [ficha(A), ficha(B)] });
+  it("does not return all of custom_fields or source_metadata", async () => {
+    const { client } = fakeSupabase({ contacts: [record(A), record(B)] });
     vi.mocked(createClient).mockResolvedValue(client as never);
     vi.mocked(createAdminClient).mockReturnValue(fakeSupabase({}).client as never);
 
-    const json = (await (await chamar(`${A},${B}`)).json()) as { data: { contatos: Array<Record<string, unknown>> } };
+    const json = (await (await callRoute(`${A},${B}`)).json()) as { data: { contatos: Array<Record<string, unknown>> } };
 
-    const contato = json.data.contatos[0]!;
-    expect(contato).not.toHaveProperty("custom_fields");
-    expect(contato).not.toHaveProperty("source_metadata");
-    expect(contato.maps_url).toBe("https://maps.example.com/x");
-    // Só o link exibível passa, e o campo que não é link fica de fora.
-    expect(contato.links).toEqual([{ tipo: "site", href: "https://empresa.example.com/" }]);
+    const contact = json.data.contatos[0]!;
+    expect(contact).not.toHaveProperty("custom_fields");
+    expect(contact).not.toHaveProperty("source_metadata");
+    expect(contact.maps_url).toBe("https://maps.example.com/x");
+    // Only the displayable link passes through; the non-link field is left out.
+    expect(contact.links).toEqual([{ tipo: "site", href: "https://empresa.example.com/" }]);
   });
 });

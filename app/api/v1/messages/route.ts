@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/messages — envia mensagem outbound (handler em ./_handler.ts). */
+/** POST /api/v1/messages — sends an outbound message (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -35,35 +35,35 @@ import { sendMessageHandler } from "./_handler";
 export const dynamic = "force-dynamic";
 
 /**
- * Tag do endpoint no recibo de idempotência (#1613, item A). Muda de rota muda
- * de recibo — e o método entra na tag porque a MESMA rota com GET não guarda …
+ * Idempotency receipt endpoint tag (#1613, item A). Changing the route changes the
+ * receipt — and the method is in the tag because the SAME route with GET doesn't store …
  */
 const ENDPOINT = "POST /api/v1/messages";
-/** Escopo que o token precisa para enviar `on_behalf_of_user_id` (#1613, item C). */
-const SCOPE_EM_NOME_DE = "messages:on_behalf";
-/** Papel mínimo de quem é apontado "em nome de": atendente ou acima. */
-const PAPEL_MINIMO_EM_NOME_DE = "agent";
+/** Scope a token needs to send `on_behalf_of_user_id` (#1613, item C). */
+const ON_BEHALF_SCOPE = "messages:on_behalf";
+/** Minimum role of the person named "on behalf of": attendant or above. */
+const MINIMUM_ON_BEHALF_ROLE = "agent";
 
 /**
- * O conector do DeskVoice manda `{ "to": "+55…", "text": "…", "callId": "…" }`;
- * esta rota pedia `conversation_id` e as duas pontas nunca se encontravam.
+ * The DeskVoice connector sends `{ "to": "+55…", "text": "…", "callId": "…" }`;
+ * this route required `conversation_id` and the two ends never met.
  */
-async function conversaDoTelefone(p: {
+async function conversationForPhone(p: {
   organizationId: string;
   telefone: string;
   requestId: string;
-  t: (texto: string) => string;
+  t: (text: string) => string;
 }): Promise<string> {
   try {
-    const aberta = await openSharedContactConversation(createAdminClient(), p.organizationId, {
+    const opened = await openSharedContactConversation(createAdminClient(), p.organizationId, {
       phone_number: p.telefone.trim(),
     });
-    return aberta.conversation_id;
+    return opened.conversation_id;
   } catch (err) {
-    // As recusas são as MESMAS da rota irmã `open-with-contact`, com os mesmos
-    // números: o helper é um só, então a tradução de erro também é.
-    const motivo = err instanceof Error ? err.message : "open_failed";
-    if (motivo === "invalid_phone") {
+    // Refusals are the SAME as the sibling `open-with-contact` route, with the same
+    // numbers: there's only one helper, so error translation is shared too.
+    const reason = err instanceof Error ? err.message : "open_failed";
+    if (reason === "invalid_phone") {
       throw new ApiError(
         422,
         "validation_error",
@@ -72,7 +72,7 @@ async function conversaDoTelefone(p: {
         p.t("Invalid phone number."),
       );
     }
-    if (motivo === "session_not_found") {
+    if (reason === "session_not_found") {
       throw new ApiError(
         404,
         "not_found",
@@ -81,7 +81,7 @@ async function conversaDoTelefone(p: {
         p.t("Channel session not found."),
       );
     }
-    if (motivo === "session_unavailable") {
+    if (reason === "session_unavailable") {
       throw new ApiError(
         409,
         "state_conflict",
@@ -90,7 +90,7 @@ async function conversaDoTelefone(p: {
         p.t("This channel is turned off or down. Reactivate the connection or choose another channel."),
       );
     }
-    if (motivo === "contact_personal") {
+    if (reason === "contact_personal") {
       throw new ApiError(403, "forbidden", undefined, p.requestId, p.t("Contact marked as personal."));
     }
     throw new ApiError(
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "messages",
@@ -119,11 +119,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { supabase, organizationId, actor, idioma } = authz;
 
-  // O corpo aceita UM DOS DOIS identificadores (#4513): `conversation_id`, como
-  // sempre, ou `phone_number` — o que o conector do DeskVoice manda.
-  let entrada: SendMessagePorTelefoneInput;
+  // The body accepts ONE OF TWO identifiers (#4513): `conversation_id`, as
+  // always, or `phone_number` — what the DeskVoice connector sends.
+  let parsedInput: SendMessagePorTelefoneInput;
   try {
-    entrada = await validateRequest(sendMessagePorTelefoneSchema, req);
+    parsedInput = await validateRequest(sendMessagePorTelefoneSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -134,13 +134,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const t = (texto: string) => traduzir(texto, idioma ?? "en");
+  const t = (text: string) => traduzir(text, idioma ?? "en");
 
   /**
-   * "O `conversation_id` vence" seria uma escolha, e uma escolha aqui é uma
-   * adivinhação:
+   * Choosing "`conversation_id` wins" would be a choice, and a choice here is
+   * a guess:
    */
-  if (entrada.conversation_id && entrada.phone_number?.trim()) {
+  if (parsedInput.conversation_id && parsedInput.phone_number?.trim()) {
     return fail(
       "ambiguous_target",
       t("Provide conversation_id or phone_number — both together don't say which conversation to send to."),
@@ -149,22 +149,22 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Idempotency-Key, quando vem, tem de ser UUID — mesma régua de
-  // `message-templates` e do contrato (spec 01 §7.3).
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  // Idempotency-Key, when present, must be a UUID — same rule as
+  // `message-templates` and the contract (spec 01 §7.3).
+  const key = chaveDaRequisicao(req);
+  if (key !== null && !z.string().uuid().safeParse(key).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
   /**
-   * O token é da organização, não de uma pessoa. Quando a mensagem foi
-   * DECIDIDA por alguém no outro sistema, a conversa tem de guardar quem …
+   * The token belongs to the organization, not a person. When someone in the other system
+   * DECIDED on the message, the conversation must store who …
    */
   let onBehalf: HandlerCtx["onBehalfOf"];
-  if (entrada.on_behalf_of_user_id) {
-    // A sessão do navegador não tem escopos — e não precisa: quem digita no
-    // CRM já É a pessoa, e "em nome de" só existe para quem envia por token.
-    if (authz.via !== "token" || !(authz.scopes ?? []).includes(SCOPE_EM_NOME_DE)) {
+  if (parsedInput.on_behalf_of_user_id) {
+    // The browser session has no scopes — and doesn't need them: whoever types in the
+    // CRM already IS the person, and "on behalf of" only exists for token sends.
+    if (authz.via !== "token" || !(authz.scopes ?? []).includes(ON_BEHALF_SCOPE)) {
       return fail(
         "forbidden",
         t("Sending on behalf of another user requires the messages:on_behalf scope."),
@@ -173,15 +173,15 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    // Membro ATIVO desta organização com papel de atendente ou acima.
-    const { data: membro, error: erroDeMembro } = await supabase
+    // An ACTIVE member of this organization with attendant role or higher.
+    const { data: member, error: memberError } = await supabase
       .from("user_organizations")
       .select("user_id, role, revoked_at")
       .eq("organization_id", organizationId)
-      .eq("user_id", entrada.on_behalf_of_user_id)
+      .eq("user_id", parsedInput.on_behalf_of_user_id)
       .is("revoked_at", null)
       .maybeSingle();
-    if (erroDeMembro) {
+    if (memberError) {
       return fail(
         "internal_error",
         t("Could not read the member specified in on_behalf_of_user_id."),
@@ -189,8 +189,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    const papel = (membro as { role?: string } | null)?.role;
-    if (!papel || !roleAtLeast(papel, PAPEL_MINIMO_EM_NOME_DE)) {
+    const role = (member as { role?: string } | null)?.role;
+    if (!role || !roleAtLeast(role, MINIMUM_ON_BEHALF_ROLE)) {
       return fail(
         "forbidden",
         t("on_behalf_of_user_id must point to an active agent of this organization."),
@@ -199,18 +199,18 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    // Os dois NOMES são lidos aqui, no servidor, para irem gravados na linha
-    // junto da autoria:
+    // Both NAMES are read here on the server, so they can be stored on the row
+    // with the authorship:
     const tokenId =
       actor.type === "api_token"
         ? actor.id
         : actor.type === "ai_agent"
           ? (actor.api_token_id ?? actor.id)
           : null;
-    const [usuario, linhaDoToken] = await Promise.all([
-      supabase.auth.admin.getUserById(entrada.on_behalf_of_user_id).catch(() => null),
-      // O builder do PostgREST é thenable, mas o TIPO dele não declara
-      // `.catch` — o envolvimento tem de ser por fora. E é enfeite:
+    const [user, tokenRow] = await Promise.all([
+      supabase.auth.admin.getUserById(parsedInput.on_behalf_of_user_id).catch(() => null),
+      // The PostgREST builder is thenable, but its TYPE doesn't declare
+      // `.catch` — wrapping has to happen outside. And it's decoration:
       Promise.resolve(
         supabase
           .from("api_tokens")
@@ -224,29 +224,29 @@ export async function POST(req: NextRequest): Promise<Response> {
       ),
     ]);
     onBehalf = {
-      userId: entrada.on_behalf_of_user_id,
-      userName: (usuario?.data.user?.user_metadata?.full_name as string | undefined) ?? null,
-      tokenName: (linhaDoToken?.data as { name?: string } | null)?.name ?? null,
+      userId: parsedInput.on_behalf_of_user_id,
+      userName: (user?.data.user?.user_metadata?.full_name as string | undefined) ?? null,
+      tokenName: (tokenRow?.data as { name?: string } | null)?.name ?? null,
     };
   }
 
-  /** O efeito — o envio de verdade, e a ÚNICA coisa que a idempotência protege. */
-  const enviar = async (): Promise<Message> => {
-    // Por token, esta rota é a mesma porta de escrita do MCP — e leva o mesmo
-    // teto por token e agregado por organização (`lib/mcp/rate-limit.ts`, #1491). …
+  /** The effect — the actual send, and the ONLY thing idempotency protects. */
+  const send = async (): Promise<Message> => {
+    // By token, this route is the same write path as MCP — and has the same
+    // per-token and organization-aggregate ceiling (`lib/mcp/rate-limit.ts`, #1491). …
     if (authz.via === "token") {
       const tokenId = actor.type === "ai_agent" ? (actor.api_token_id ?? actor.id) : actor.id;
-      const teto = await checkRateLimit(`messages:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
-      if (!teto.allowed) {
+      const ceiling = await checkRateLimit(`messages:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
+      if (!ceiling.allowed) {
         throw new ApiError(429, "rate_limited", { retry_after_seconds: JANELA_SEGUNDOS }, requestId, "Too many requests.");
       }
 
-      const tetoOrg = await checkRateLimit(
+      const orgCeiling = await checkRateLimit(
         `messages:org:${organizationId}`,
         TETO_POR_ORGANIZACAO,
         JANELA_SEGUNDOS,
       );
-      if (!tetoOrg.allowed) {
+      if (!orgCeiling.allowed) {
         throw new ApiError(
           429,
           "rate_limited",
@@ -257,29 +257,29 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
     }
 
-    // Fica DENTRO do efeito, e depois do teto de chamadas, de propósito:
-    // - dentro do efeito:
-    const conversaId =
-      entrada.conversation_id ??
-      (await conversaDoTelefone({
+    // Deliberately INSIDE the effect, and after the call ceiling:
+    // - inside the effect:
+    const conversationId =
+      parsedInput.conversation_id ??
+      (await conversationForPhone({
         organizationId,
-        telefone: entrada.phone_number ?? "",
+        telefone: parsedInput.phone_number ?? "",
         requestId,
         t,
       }));
 
-    // O handler recebe o corpo de SEMPRE — `conversation_id` obrigatório, sem
-    // `phone_number`. A resolução mora na porta;
-    const { phone_number: _telefone, ...camposDoCorpo } = entrada;
-    const input: SendMessageInput = { ...camposDoCorpo, conversation_id: conversaId };
+    // The handler receives the usual body — required `conversation_id`, without
+    // `phone_number`. Resolution belongs at the route boundary;
+    const { phone_number: _phone, ...bodyFields } = parsedInput;
+    const normalizedInput: SendMessageInput = { ...bodyFields, conversation_id: conversationId };
 
-    // Freio anti-ban do número (espaçamento + teto diário), só para token:
-    // ver o cabeçalho de `lib/messaging/ritmo-do-envio-por-token.ts`.
-    const ritmo = authz.via === "token" ? await depsDoRitmo(createAdminClient()) : null;
-    const segurado: EnvioSegurado = ritmo
-      ? await segurarEnvioPorToken(ritmo, {
+    // Number anti-ban brake (spacing + daily ceiling), token only:
+    // see the header of `lib/messaging/ritmo-do-envio-por-token.ts`.
+    const pacing = authz.via === "token" ? await depsDoRitmo(createAdminClient()) : null;
+    const securedSend: EnvioSegurado = pacing
+      ? await segurarEnvioPorToken(pacing, {
           organizationId,
-          conversationId: input.conversation_id,
+          conversationId: normalizedInput.conversation_id,
           requestId,
         })
       : null;
@@ -291,14 +291,14 @@ export async function POST(req: NextRequest): Promise<Response> {
         actor,
         requestId,
         idioma,
-        // Só chega aqui com o escopo e o membership já validados acima; o
-        // handler recusa se `on_behalf_of_user_id` vier sem este ctx (#1613).
+        // Only gets here after scope and membership were validated above; the
+        // handler refuses if `on_behalf_of_user_id` arrives without this ctx (#1613).
         ...(onBehalf ? { onBehalfOf: onBehalf } : {}),
       },
-      input,
+      normalizedInput,
     );
-    // Uma resposta humana pelo inbox assume uma conversa livre — SÓ quando a
-    // empresa ligou "a conversa fica com quem atendeu" (settings.routing …
+    // A human inbox reply assumes a free conversation — ONLY when the
+    // company enabled "the conversation stays with whoever answered" (settings.routing …
     await assumirConversaAposEnvio({
       supabase,
       organizationId,
@@ -308,28 +308,28 @@ export async function POST(req: NextRequest): Promise<Response> {
       conversationId: message.conversation_id,
       status: message.status,
     });
-    if (ritmo) await registrarEnvioPorToken(ritmo, organizationId, segurado, message.status);
+    if (pacing) await registrarEnvioPorToken(pacing, organizationId, securedSend, message.status);
     return message;
   };
 
   try {
-    // Sem chave, o caminho é o de sempre: envia, sem recibo nenhum — é o caso
-    // que impede o conserto degenerado de "exigir chave sempre", que …
-    const desfecho: DesfechoIdempotente<Message> =
-      chave === null
-        ? { tipo: "executou", resposta: await enviar(), status: 201 }
+    // Without a key, the usual path: send with no receipt — this is the case
+    // that prevents the degenerate fix of "always require a key", which …
+    const outcome: DesfechoIdempotente<Message> =
+      key === null
+        ? { tipo: "executou", resposta: await send(), status: 201 }
         : await comIdempotencia({
             db: supabase,
             organizationId,
             endpoint: ENDPOINT,
-            chave,
-            // O corpo VALIDADO define a identidade da operação — e é o corpo
-            // que CHEGOU, não o normalizado:
-            corpo: entrada,
-            executar: async () => ({ resposta: await enviar(), status: 201 }),
+            chave: key,
+            // The VALIDATED body defines the operation identity — and it's the body
+            // that ARRIVED, not the normalized one:
+            corpo: parsedInput,
+            executar: async () => ({ resposta: await send(), status: 201 }),
           });
 
-    if (desfecho.tipo === "conflito") {
+    if (outcome.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
         t("This idempotency key has already been used with different content."),
@@ -337,9 +337,9 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
     }
-    // Mesma chave, MESMO corpo, primeira execução ainda em curso: a chave está
-    // reservada e a resposta ainda não existe.
-    if (desfecho.tipo === "em_curso") {
+    // Same key, SAME body, first execution still in progress: the key is
+    // reserved and the response doesn't exist yet.
+    if (outcome.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
         t("The same request is still in progress. Try again in a moment."),
@@ -348,17 +348,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    // 201, e não `desfecho.status`: o efeito desta rota termina sempre em 201
-    // (a mensagem aceita) e é esse número que o recibo guarda — o replay …
-    return ok(desfecho.resposta, { status: 201, requestId });
+    // 201, not `desfecho.status`: this route's effect always ends in 201
+    // (the accepted message) and that's the number the receipt stores — replay …
+    return ok(outcome.resposta, { status: 201, requestId });
   } catch (err) {
     if (err instanceof ApiError) {
       const retryAfter = (err.details as { retry_after_seconds?: number } | undefined)
         ?.retry_after_seconds;
       return fail(err.code, err.message, err.status, {
         requestId,
-        // `details` saía SÓ no 429, e a recusa da janela (#1614) é um 422 que
-        // PROMETE detalhe: `use:
+        // `details` only came through on 429, and the window refusal (#1614) is a 422 that
+        // PROMISES details: `use:
         ...(err.details !== undefined
           ? { details: err.details as Record<string, unknown> }
           : {}),

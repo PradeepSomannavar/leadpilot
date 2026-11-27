@@ -1,4 +1,4 @@
-/** POST /api/v1/contacts/[id]/phones/[phoneId]/primary — "Tornar principal" (Spec 31, B2, item 6). */
+/** POST /api/v1/contacts/[id]/phones/[phoneId]/primary — "Make primary" (Spec 31, B2, item 6). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -43,8 +43,8 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       },
       phoneId,
     );
-    // O extra promovido deixou de existir como extra (virou o principal, sem id
-    // próprio); quem quiser os dados da ficha relê o GET de contato.
+    // The promoted extra no longer exists as an extra (it became the primary number, with no
+    // separate ID); to get the record's data, read the contact GET route again.
     return ok({ contact_id: id, promoted: true }, { requestId });
   } catch (err) {
     if (err instanceof ApiError) {

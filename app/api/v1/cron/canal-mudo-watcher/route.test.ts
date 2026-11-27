@@ -11,8 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { GET } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CANAL = "22222222-2222-4222-8222-222222222222";
-const diasAtras = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+const CHANNEL = "22222222-2222-4222-8222-222222222222";
+const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 
 interface Capturado {
   avisos: Array<Record<string, unknown>>;
@@ -20,17 +20,17 @@ interface Capturado {
 }
 
 function admin(
-  canais: Array<Record<string, unknown>>,
+  channels: Array<Record<string, unknown>>,
   abertos: Array<{ id: string; ref_id: string | null }>,
   cap: Capturado,
 ) {
   return {
-    from(tabela: string) {
-      if (tabela === "channel_sessions") {
+    from(table: string) {
+      if (table === "channel_sessions") {
         const c: Record<string, unknown> = {
           select: () => c,
           is: () => c,
-          limit: async () => ({ data: canais, error: null }),
+          limit: async () => ({ data: channels, error: null }),
         };
         return c;
       }
@@ -44,8 +44,8 @@ function admin(
           };
           return c;
         },
-        insert: (linha: Record<string, unknown>) => {
-          cap.avisos.push(linha);
+        insert: (row: Record<string, unknown>) => {
+          cap.avisos.push(row);
           const c: Record<string, unknown> = {
             select: () => c,
             maybeSingle: async () => ({ data: { id: "novo" } }),
@@ -53,15 +53,15 @@ function admin(
           return c;
         },
         update: (patch: Record<string, unknown>) => {
-          const filtros: Array<[string, unknown]> = [];
+          const filters: Array<[string, unknown]> = [];
           const c: Record<string, unknown> = {
             eq: (col: string, val: unknown) => {
-              filtros.push([col, val]);
+              filters.push([col, val]);
               return c;
             },
             select: () => c,
             maybeSingle: async () => {
-              cap.resolucoes.push({ patch, filtros: [...filtros] });
+              cap.resolucoes.push({ patch, filtros: [...filters] });
               return { data: { id: "resolvido" } };
             },
           };
@@ -72,48 +72,48 @@ function admin(
   };
 }
 
-const canalMudo = (over: Record<string, unknown> = {}) => ({
-  id: CANAL,
+const silentChannel = (over: Record<string, unknown> = {}) => ({
+  id: CHANNEL,
   organization_id: ORG,
   status: "WORKING",
   archived_at: null,
-  last_status_change_at: diasAtras(5),
+  last_status_change_at: daysAgo(5),
   metadata: { ai_gate: "allowlist", ai_test_phone_numbers: [] },
   ...over,
 });
 
-const vazio = (): Capturado => ({ avisos: [], resolucoes: [] });
+const emptyCapture = (): Capturado => ({ avisos: [], resolucoes: [] });
 const req = () =>
   new NextRequest("http://localhost/x", { headers: { authorization: "Bearer segredo" } });
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("canal-mudo-watcher", () => {
-  it("abre o aviso apontando para o canal, com kind e referência certos", async () => {
-    const cap = vazio();
-    vi.mocked(createAdminClient).mockReturnValue(admin([canalMudo()], [], cap) as never);
+  it("opens the notice pointing at the channel, with the right kind and reference", async () => {
+    const cap = emptyCapture();
+    vi.mocked(createAdminClient).mockReturnValue(admin([silentChannel()], [], cap) as never);
 
     const r = await GET(req());
-    const corpo = (await r.json()) as { data: { avisados: number; resolvidos: number } };
+    const body = (await r.json()) as { data: { avisados: number; resolvidos: number } };
 
     expect(r.status).toBe(200);
-    expect(corpo.data).toMatchObject({ avisados: 1, resolvidos: 0 });
+    expect(body.data).toMatchObject({ avisados: 1, resolvidos: 0 });
     expect(cap.avisos).toHaveLength(1);
     expect(cap.avisos[0]).toMatchObject({
       organization_id: ORG,
       kind: "canal_mudo_sem_numero",
       severity: "warn",
       ref_kind: "channel_session",
-      ref_id: CANAL,
+      ref_id: CHANNEL,
     });
-    // O corpo diz a SAÍDA, não só o diagnóstico: quem lê precisa saber o que fazer.
+    // The body states the WAY OUT, not just the diagnosis: whoever reads it needs to know what to do.
     expect(String(cap.avisos[0]!.body)).toMatch(/Connections/);
   });
 
-  it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
-    const cap = vazio();
+  it("does not open a second notice while the first is open", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
-      admin([canalMudo()], [{ id: "aviso-1", ref_id: CANAL }], cap) as never,
+      admin([silentChannel()], [{ id: "aviso-1", ref_id: CHANNEL }], cap) as never,
     );
 
     await GET(req());
@@ -122,30 +122,30 @@ describe("canal-mudo-watcher", () => {
     expect(cap.resolucoes).toHaveLength(0);
   });
 
-  it("canal que ganhou número tem o aviso RESOLVIDO, com o motivo no corpo", async () => {
-    const cap = vazio();
+  it("a channel that got a number has its notice RESOLVED, with the reason in the body", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [canalMudo({ metadata: { ai_gate: "allowlist", ai_test_phone_numbers: ["+5511999990000"] } })],
-        [{ id: "aviso-1", ref_id: CANAL }],
+        [silentChannel({ metadata: { ai_gate: "allowlist", ai_test_phone_numbers: ["+5511999990000"] } })],
+        [{ id: "aviso-1", ref_id: CHANNEL }],
         cap,
       ) as never,
     );
 
     const r = await GET(req());
-    const corpo = (await r.json()) as { data: { resolvidos: number } };
+    const body = (await r.json()) as { data: { resolvidos: number } };
 
-    expect(corpo.data.resolvidos).toBe(1);
+    expect(body.data.resolvidos).toBe(1);
     expect(cap.resolucoes[0]!.patch.status).toBe("resolved");
     expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/the channel got an authorized number/);
-    // O filtro por `status=open` é a trava contra duas rodadas simultâneas.
+    // The filter by `status=open` is the lock against two simultaneous runs.
     expect(cap.resolucoes[0]!.filtros).toContainEqual(["status", "open"]);
   });
 
-  it("canal que saiu do modo de teste também resolve", async () => {
-    const cap = vazio();
+  it("a channel that left test mode also resolves", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
-      admin([canalMudo({ metadata: { ai_gate: "open" } })], [{ id: "aviso-1", ref_id: CANAL }], cap) as never,
+      admin([silentChannel({ metadata: { ai_gate: "open" } })], [{ id: "aviso-1", ref_id: CHANNEL }], cap) as never,
     );
 
     await GET(req());
@@ -154,38 +154,38 @@ describe("canal-mudo-watcher", () => {
     expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/the channel left test mode/);
   });
 
-  it("aviso de canal que sumiu da varredura (arquivado) também fecha", async () => {
-    // A varredura só lê conexões não arquivadas. Sem este fechamento, arquivar
-    // um canal deixaria o aviso dele aberto para sempre.
-    const cap = vazio();
+  it("a notice for a channel that disappeared from the sweep (archived) also closes", async () => {
+    // The sweep only reads connections that aren't archived. Without this closing, archiving
+    // a channel would leave its notice open forever.
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin([], [{ id: "aviso-orfao", ref_id: "33333333-3333-4333-8333-333333333333" }], cap) as never,
     );
 
     const r = await GET(req());
-    const corpo = (await r.json()) as { data: { resolvidos: number } };
+    const body = (await r.json()) as { data: { resolvidos: number } };
 
-    expect(corpo.data.resolvidos).toBe(1);
+    expect(body.data.resolvidos).toBe(1);
     expect(String(cap.resolucoes[0]!.patch.body)).toMatch(/archived/);
   });
 
-  it("canal recém-ligado não vira aviso — e a rodada não audita", async () => {
-    const cap = vazio();
+  it("a freshly connected channel does not become a notice — and the run does not audit", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
-      admin([canalMudo({ last_status_change_at: diasAtras(1) })], [], cap) as never,
+      admin([silentChannel({ last_status_change_at: daysAgo(1) })], [], cap) as never,
     );
 
     const r = await GET(req());
-    const corpo = (await r.json()) as { data: { avisados: number; resolvidos: number } };
+    const body = (await r.json()) as { data: { avisados: number; resolvidos: number } };
 
-    expect(corpo.data).toMatchObject({ avisados: 0, resolvidos: 0 });
+    expect(body.data).toMatchObject({ avisados: 0, resolvidos: 0 });
     expect(cap.avisos).toHaveLength(0);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada com efeito audita uma vez, com os números", async () => {
-    const cap = vazio();
-    vi.mocked(createAdminClient).mockReturnValue(admin([canalMudo()], [], cap) as never);
+  it("a run with an effect audits once, with the numbers", async () => {
+    const cap = emptyCapture();
+    vi.mocked(createAdminClient).mockReturnValue(admin([silentChannel()], [], cap) as never);
 
     await GET(req());
 
@@ -196,15 +196,15 @@ describe("canal-mudo-watcher", () => {
     });
   });
 
-  it("sem o segredo, 403 e não lê nada", async () => {
-    const cap = vazio();
-    const cliente = vi.fn();
-    vi.mocked(createAdminClient).mockImplementation(cliente as never);
+  it("without the secret, 403 and it reads nothing", async () => {
+    const cap = emptyCapture();
+    const client = vi.fn();
+    vi.mocked(createAdminClient).mockImplementation(client as never);
 
     const r = await GET(new NextRequest("http://localhost/x"));
 
     expect(r.status).toBe(403);
-    expect(cliente).not.toHaveBeenCalled();
+    expect(client).not.toHaveBeenCalled();
     expect(cap.avisos).toHaveLength(0);
   });
 });

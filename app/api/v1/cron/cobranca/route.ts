@@ -1,4 +1,4 @@
-/** O CRON DA COBRANÇA DO REVENDEDOR (spec §8): de hora em hora, pelo scheduler. */
+/** THE RESELLER BILLING CRON (spec §8): hourly, through the scheduler. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -19,20 +19,20 @@ async function handle(req: NextRequest) {
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "cobranca"))) return ok({ pulado: "modulo_desligado" }, { requestId });
 
-  const resumo = await rodadaDaCobranca(admin);
-  const efeito = resumo.relidas + resumo.avisos + resumo.suspensas + resumo.reativadas + resumo.canceladas + resumo.avisosDeIa;
-  if (efeito > 0) {
+  const summary = await rodadaDaCobranca(admin);
+  const effect = summary.relidas + summary.avisos + summary.suspensas + summary.reativadas + summary.canceladas + summary.avisosDeIa;
+  if (effect > 0) {
     await audit({
       action: "cobranca.rodada",
       actorUserId: null,
       bypassedRls: true,
       resourceType: "cobranca",
       requestId,
-      metadata: { ...resumo },
+      metadata: { ...summary },
     });
   }
-  if (resumo.falhas > 0) logger.warn("cobranca.rodada_com_falhas", { falhas: resumo.falhas });
-  return ok(resumo, { requestId });
+  if (summary.falhas > 0) logger.warn("cobranca.rodada_com_falhas", { falhas: summary.falhas });
+  return ok(summary, { requestId });
 }
 
 export const GET = handle;

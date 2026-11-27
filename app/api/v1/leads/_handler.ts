@@ -6,10 +6,10 @@ import { armarProximaRevisaoNoCard } from "@/lib/revisao-por-km/no-card";
 import { logger } from "@/lib/logger";
 import { idsDeContatosPessoais } from "@/app/api/v1/conversations/_handler";
 /**
- * Core handlers para /api/v1/leads.
+ * Core handlers for /api/v1/leads.
  *
- * REST cobre: createLeadHandler (POST), updateLeadHandler (PATCH).
- * MCP usa: listLeadsHandler, getLeadHandler além dos acima (S-13.04).
+ * REST covers: createLeadHandler (POST), updateLeadHandler (PATCH).
+ * MCP uses: listLeadsHandler, getLeadHandler, and the above (S-13.04).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -74,18 +74,18 @@ type SB = SupabaseClient;
 const LEAD_COLS = "*";
 
 /**
- * Aplica a regra de posse (0070) e valida a tenancy do agente.
+ * Applies the ownership rule (0070) and validates agent tenancy.
  *
- * A FK garante que o agente EXISTE, não que é da MESMA org — sem este check um
- * id vazado atribuiria o negócio a um agente de outro tenant. `null` de retorno
- * = o chamador não mencionou dono.
+ * The FK guarantees the agent EXISTS, not that it's in the SAME org — without this check, a
+ * leaked id would assign the deal to an agent from another tenant. A `null` return
+ * means the caller did not mention an owner.
  */
 async function ownerPatchOrThrow(
   supabase: SB,
   ctx: HandlerCtx,
   input: OwnerPatchInput,
-  /** Na edição, o responsável que o lead JÁ tem: reenviá-lo não é atribuir. */
-  responsavelAtual: string | null = null,
+  /** During an edit, the owner the lead ALREADY has: resending it isn't an assignment. */
+  currentOwner: string | null = null,
 ): Promise<OwnerPatch | null> {
   const result = resolveOwnerPatch(input);
   if (!result.ok) {
@@ -122,33 +122,33 @@ async function ownerPatchOrThrow(
     }
   }
 
-  // O responsável humano passa pela mesma pergunta que o agente acima: é desta
-  // organização? A FK de `owner_user_id` só garante que a pessoa EXISTE — sem
-  // isto, um id de outra empresa (ou de quem foi desligado) virava dono do
-  // negócio. Régua G3-04, a mesma do bulk-assign e da automação `assign_owner`:
-  // vínculo não revogado e papel acima de viewer.
+  // The human owner goes through the same question as the agent above: does this belong to this
+  // organization? The `owner_user_id` FK only guarantees the person EXISTS — without
+  // this, an id from another company (or someone who was offboarded) would become the
+  // deal owner. G3-04 rule, same as bulk-assign and the `assign_owner` automation:
+  // non-revoked membership and a role above viewer.
   //
-  // Cliente ADMIN, filtrado pela org do contexto: a RLS de `user_organizations`
-  // só mostra a um `agent` a própria linha, e o cliente de sessão recusaria
-  // todo colega legítimo.
+  // ADMIN client, filtered by the context org: RLS on `user_organizations`
+  // only shows an `agent` their own row, and the session client would reject
+  // every legitimate colleague.
   //
-  // Reenviar o responsável que o lead já tem não é atribuir: sem esta exceção,
-  // um lead cujo dono foi desligado não poderia mais ser editado por quem manda
-  // o formulário inteiro.
-  const responsavel = result.patch.owner_user_id;
-  if (responsavel !== null && responsavel !== responsavelAtual) {
-    const { data: membro, error: membroErr } = await createAdminClient()
+  // Resending the lead's existing owner isn't an assignment: without this exception,
+  // a lead whose owner was offboarded could no longer be edited by someone sending
+  // the full form.
+  const owner = result.patch.owner_user_id;
+  if (owner !== null && owner !== currentOwner) {
+    const { data: member, error: memberError } = await createAdminClient()
       .from("user_organizations")
       .select("role")
       .eq("organization_id", ctx.organization_id)
-      .eq("user_id", responsavel)
+      .eq("user_id", owner)
       .is("revoked_at", null)
       .maybeSingle();
 
-    if (membroErr) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, membroErr.message);
+    if (memberError) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, memberError.message);
     }
-    if (!membro || membro.role === "viewer") {
+    if (!member || member.role === "viewer") {
       throw new ApiError(
         422,
         "validation_failed",
@@ -163,30 +163,30 @@ async function ownerPatchOrThrow(
 }
 
 /**
- * O contato do lead tem de ser DESTA organização.
+ * A lead's contact must belong to THIS organization.
  *
- * A FK `crm_leads_contact_id_fkey` referencia só `contacts(id)`: ela aceita o
- * contato de qualquer empresa. Todo escritor de lead — tela, MCP, token de
- * servidor, automação, importação, webhook de entrada, prospecção, clone —
- * passa por `createLeadHandler`/`updateLeadHandler`, então a pergunta mora aqui.
+ * The `crm_leads_contact_id_fkey` references only `contacts(id)`: it accepts a
+ * contact from any company. Every lead writer — UI, MCP, server
+ * token, automation, import, inbound webhook, prospecting, clone —
+ * goes through `createLeadHandler`/`updateLeadHandler`, so the check belongs here.
  *
- * 404 igual para "não existe" e "é de outra organização" (molde de
- * `app/api/v1/agenda/agendamentos/_handler.ts`): a resposta não pode confirmar
- * que o id existe noutro lugar. E responde ANTES do INSERT, para que um uuid
- * inexistente não vire 500 com a mensagem da FK.
+ * Same 404 for "doesn't exist" and "belongs to another organization" (pattern from
+ * `app/api/v1/agenda/agendamentos/_handler.ts`): the response must not confirm
+ * that the id exists elsewhere. It also runs BEFORE the INSERT, so a nonexistent UUID
+ * doesn't become a 500 with the FK message.
  */
-async function contatoDaOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
-  const { data: contato, error: contatoErr } = await supabase
+async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
+  const { data: contact, error: contactError } = await supabase
     .from("contacts")
     .select("id, is_personal")
     .eq("id", contactId)
     .eq("organization_id", ctx.organization_id)
     .maybeSingle();
 
-  if (contatoErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, contatoErr.message);
+  if (contactError) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, contactError.message);
   }
-  if (!contato) {
+  if (!contact) {
     throw new ApiError(
       404,
       "not_found",
@@ -195,9 +195,9 @@ async function contatoDaOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: str
       traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
-  // Contato pessoal está fora da operação (spec 21, decisão 3): nenhum negócio
-  // nasce nem muda de dono/etapa para ele — 403 sem vazar dado do contato.
-  if ((contato as { is_personal?: boolean }).is_personal === true) {
+  // Personal contacts are outside the operation (spec 21, decision 3): no deal
+  // is created or changes owner/stage for one — 403 without leaking contact data.
+  if ((contact as { is_personal?: boolean }).is_personal === true) {
     throw new ApiError(
       403,
       "forbidden",
@@ -209,15 +209,15 @@ async function contatoDaOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: str
 }
 
 /**
- * O contato EFETIVO do negócio é pessoal? (spec 21, decisão 3).
+ * Is the deal's EFFECTIVE contact personal? (spec 21, decision 3).
  *
- * `contatoDaOrgOrThrow` cobre o contato NOVO que o corpo pede; aqui fica o que
- * ela não vê: o contato que o negócio JÁ tem (update sem trocar contato, mover,
- * retomar) e a leitura (get lista/ficha). Sem esta pergunta, marcar depois de
- * abrir o negócio deixaria a escrita passar pela porta que já estava aberta.
- * Ausente = não é pessoal (o 404 de quem não existe é de outra guarda).
+ * `contactFromOrgOrThrow` covers the NEW contact requested by the body; this covers what
+ * it doesn't see: the contact the deal ALREADY has (update without changing contact, move,
+ * resume) and reads (get list/record). Without this check, marking it personal after
+ * opening the deal would let the write through a door that was already open.
+ * Missing = not personal (the 404 for a nonexistent contact comes from another guard).
  */
-async function contatoEfetivoEhPessoal(
+async function isEffectiveContactPersonal(
   supabase: SB,
   ctx: HandlerCtx,
   contactId: string | null | undefined,
@@ -235,13 +235,13 @@ async function contatoEfetivoEhPessoal(
   return (data as { is_personal?: boolean } | null)?.is_personal === true;
 }
 
-/** Recusa 403 padrão de escrita para pessoal (mesma mensagem do veto de envio). */
-async function recusaPessoalNaEscrita(
+/** Standard 403 refusal for writes to personal contacts (same message as the send veto). */
+async function refusePersonalWrite(
   supabase: SB,
   ctx: HandlerCtx,
   contactId: string | null | undefined,
 ): Promise<void> {
-  if (await contatoEfetivoEhPessoal(supabase, ctx, contactId)) {
+  if (await isEffectiveContactPersonal(supabase, ctx, contactId)) {
     throw new ApiError(
       403,
       "forbidden",
@@ -253,22 +253,22 @@ async function recusaPessoalNaEscrita(
 }
 
 /**
- * O gatilho `trg_lead_so_liga_a_propria_empresa` (migration 0403) recusa com
- * SQLSTATE `PT404`/`PT422` o contato ou responsável de fora da organização. As
- * guardas acima respondem antes; isto cobre a janela entre conferir e gravar
- * (um vínculo revogado nesse meio) com a MESMA resposta, e não um 500.
+ * The `trg_lead_so_liga_a_propria_empresa` trigger (migration 0403) rejects with
+ * SQLSTATE `PT404`/`PT422` a contact or owner from outside the organization. The
+ * guards above respond first; this covers the window between checking and writing
+ * (a membership revoked in between) with the SAME response, not a 500.
  *
- * `42501` é a policy de `crm_leads` (`fn_can_view_lead`) recusando a linha:
- * quem grava não enxergaria o negócio depois de gravado — no modo "own" um
- * Atendente nasce sem dono, e no "own_and_unassigned" um dono colega. É falta
- * de permissão, não falha do sistema: 403, e não 500 "tente de novo", que
- * tentar de novo nunca resolve.
+ * `42501` is the `crm_leads` policy (`fn_can_view_lead`) rejecting the row:
+ * the writer wouldn't be able to see the deal after it was written — in "own" mode an
+ * attendant starts without an owner, and in "own_and_unassigned" mode with a colleague as owner. It's a permission
+ * issue, not a system failure: 403, not 500 "try again," because
+ * trying again will never fix it.
  */
-function recusaDaGuardaDoBanco(
+function refuseDatabaseGuard(
   ctx: HandlerCtx,
-  erro: { code?: string; message?: string } | null,
+  error: { code?: string; message?: string } | null,
 ): ApiError | null {
-  if (erro?.code === "PT404") {
+  if (error?.code === "PT404") {
     return new ApiError(
       404,
       "not_found",
@@ -277,7 +277,7 @@ function recusaDaGuardaDoBanco(
       traduzir("Contact not found.", ctx.idioma ?? "en"),
     );
   }
-  if (erro?.code === "PT422") {
+  if (error?.code === "PT422") {
     return new ApiError(
       422,
       "validation_failed",
@@ -286,9 +286,9 @@ function recusaDaGuardaDoBanco(
       traduzir("The owner isn't an active agent in this organization.", ctx.idioma ?? "en"),
     );
   }
-  // Só a policy de `crm_leads` (a régua mora no predicado); o 42501 de GRANT
-  // faltando continua 500 com a mensagem do banco.
-  if (ehRecusaDaVisibilidadeDoFunil(erro)) {
+  // Only the `crm_leads` policy (the rule lives in the predicate); a missing GRANT's 42501
+  // remains a 500 with the database message.
+  if (ehRecusaDaVisibilidadeDoFunil(error)) {
     return new ApiError(
       403,
       "forbidden",
@@ -313,14 +313,14 @@ function actorAuditPayload(actor: Actor): {
   if (actor.type === "webhook_source") {
     return {
       actorUserId: null,
-      // A marca HERDADA (doc 301 = B): a regra rodou por causa da IA no assistido.
+      // The INHERITED mark (doc 301 = B): the rule ran because of AI in assisted mode.
       metadataActor: { actor_type: "webhook_source", actor_id: actor.id, ...marcaDoAssistido(actor) },
     };
   }
-  // TOKEN DE SERVIDOR é caso próprio, e não o `else` de `ai_agent`: sem esta
-  // linha ele seria auditado como agente de IA, e o audit passaria a afirmar que
-  // uma integração é um agente — a única coisa que o audit não pode fazer é
-  // mentir sobre quem agiu.
+  // SERVER TOKEN is its own case, not the `else` for `ai_agent`: without this
+  // line it would be audited as an AI agent, and the audit would claim an
+  // integration is an agent — the one thing audit must not do is
+  // lie about who acted.
   if (actor.type === "api_token") {
     return {
       actorUserId: null,
@@ -333,14 +333,14 @@ function actorAuditPayload(actor: Actor): {
       actor_type: "ai_agent",
       actor_id: actor.id,
       ...(actor.api_token_id ? { actor_api_token_id: actor.api_token_id } : {}),
-      // Doc 301 = B: a ação da IA no assistido segura a automação que fala com o cliente.
+      // Doc 301 = B: the AI action in assisted mode holds the automation that speaks to the customer.
       ...marcaDoAssistido(actor),
     },
   };
 }
 
 // ---------------------------------------------------------------------------
-// list (MCP-only por enquanto; sem GET REST nesta wave)
+// list (MCP-only for now; no REST GET in this wave)
 // ---------------------------------------------------------------------------
 
 export interface ListLeadsQuery {
@@ -348,11 +348,11 @@ export interface ListLeadsQuery {
   stage_id?: string;
   status?: "open" | "won" | "lost";
   owner_user_id?: string;
-  /** `lost_reason` exato (issue #1537) — o filtro de perda por motivo. */
+  /** Exact `lost_reason` (issue #1537) — filter lost deals by reason. */
   lost_reason?: string;
-  /** Categoria do motivo de perda (issue #1537), resolvida no funil. */
+  /** Loss-reason category (issue #1537), resolved from the pipeline. */
   lost_reason_category?: string;
-  /** Só os negócios deste contato — o escopo do turno do agente, no WHERE, antes do limite. */
+  /** Only this contact's deals — the agent turn's scope, in the WHERE, before the limit. */
   contact_id?: string;
   limit?: number;
   cursor?: string | null;
@@ -387,14 +387,14 @@ export async function listLeadsHandler(
   q: ListLeadsQuery,
 ): Promise<ListLeadsResult> {
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 100);
-  // ⚠️ O filtro de organização é a PRIMEIRA cláusula, e não uma opcional entre
-  // as de baixo. Pelo MCP o client é service-role e a RLS não vale: sem ele, a
-  // listagem entregava ao modelo os negócios de TODAS as organizações do banco.
+  // ⚠️ The organization filter is the FIRST clause, not an optional one among
+  // the following clauses. MCP uses a service-role client, so RLS doesn't apply: without it,
+  // the listing exposed deals from EVERY organization in the database to the model.
   //
-  // Foi o terceiro furo da mesma família neste arquivo, e o mais silencioso —
-  // ler não devolve erro, então nada quebrava; o agente só passava a "saber"
-  // coisas que não são da casa dele. Escopo de funil montado por cima de um
-  // caminho que vaza ORG seria porta trancada em casa sem parede.
+  // This was the third hole of the same family in this file, and the quietest —
+  // reading doesn't return an error, so nothing broke; the agent just started to "know"
+  // things that aren't its own. Pipeline scope built on top of an
+  // organization-leaking path would be a locked door in a house without walls.
   let query = supabase
     .from("crm_leads")
     .select(LEAD_COLS)
@@ -408,34 +408,34 @@ export async function listLeadsHandler(
   if (q.status) query = query.eq("status", q.status);
   if (q.owner_user_id) query = query.eq("owner_user_id", q.owner_user_id);
   if (q.contact_id) query = query.eq("contact_id", q.contact_id);
-  // Negócio de pessoal não é listado (spec 21, etapa 12 — leitura exclui):
-  // a MESMA primitiva de ids da lista do inbox (`conversations/_handler.ts`),
-  // antes do limite, para cursor e `has_more` descreverem o conjunto visível.
+  // Personal-contact deals are not listed (spec 21, step 12 — excluded from reads):
+  // the SAME id primitive as the inbox list (`conversations/_handler.ts`),
+  // before the limit, so the cursor and `has_more` describe the visible set.
   const pessoais = await idsDeContatosPessoais(supabase, ctx.organization_id);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }
-  // #1537 — perda por motivo e por categoria. A categoria NÃO é coluna: ela
-  // sai do `settings.lost_reasons` do funil, então o caminho é achar os rótulos
-  // da categoria e filtrar por eles. Só os PERDIDOS têm motivo que valha; um
-  // filtro de categoria sozinho não força status (quem quer "Cliente" pode
-  // querer em qualquer aba), mas `lost_reason` em lead aberto não existe.
+  // #1537 — filter by loss reason and category. Category is NOT a column: it
+  // comes from the pipeline's `settings.lost_reasons`, so find its labels
+  // and filter by them. Only LOST deals have a meaningful reason; a
+  // category filter alone doesn't force status (someone looking for "Customer" may
+  // want any tab), but an open lead has no `lost_reason`.
   if (q.lost_reason) query = query.eq("lost_reason", q.lost_reason);
   if (q.lost_reason_category) {
-    const { data: funis, error: funisErr } = await supabase
+    const { data: pipelines, error: pipelinesError } = await supabase
       .from("crm_pipelines")
       .select("id, settings")
       .eq("organization_id", ctx.organization_id);
-    if (funisErr) throw new ApiError(500, "internal_error", undefined, ctx.requestId, funisErr.message);
+    if (pipelinesError) throw new ApiError(500, "internal_error", undefined, ctx.requestId, pipelinesError.message);
     const escopados = q.pipeline_id
-      ? (funis ?? []).filter((f) => f.id === q.pipeline_id)
-      : (funis ?? []);
-    const permitidos = motivosDaCategoria(
+      ? (pipelines ?? []).filter((f) => f.id === q.pipeline_id)
+      : (pipelines ?? []);
+    const allowed = motivosDaCategoria(
       escopados.map((f) => ({ settings: f.settings })),
       q.lost_reason_category,
     );
-    if (permitidos.length === 0) return { leads: [], cursor: null, has_more: false };
-    query = query.in("lost_reason", permitidos);
+    if (allowed.length === 0) return { leads: [], cursor: null, has_more: false };
+    query = query.in("lost_reason", allowed);
   }
 
   if (q.cursor) {
@@ -478,13 +478,13 @@ export async function getLeadHandler(
   ctx: HandlerCtx,
   leadId: string,
 ): Promise<Record<string, unknown>> {
-  // ⚠️ `.eq("organization_id")` NÃO é redundante com a RLS — é o que segura o
-  // caminho do AGENTE. Esta função é chamada por dois lados com garantias
-  // opostas: pela rota HTTP com client de sessão (a RLS protege sozinha) e pelas
-  // ferramentas MCP com `createAdminClient()` (lib/mcp/server.ts:39), que
-  // **bypassa RLS**. Sem esta linha, o agente de uma organização LIA o negócio
-  // de outra — medido, não suposto: `tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`
-  // reprovava aqui antes deste filtro. É o anti-pattern 10 do CLAUDE.md.
+  // ⚠️ `.eq("organization_id")` is NOT redundant with RLS — it protects the
+  // AGENT path. This function is called from two sides with opposite guarantees:
+  // the HTTP route with a session client (RLS protects it) and MCP
+  // tools with `createAdminClient()` (`lib/mcp/server.ts:39`), which
+  // **bypasses RLS**. Without this line, an agent from one organization could READ another's deal
+  // — measured, not assumed: `tests/invariants/mcp-nao-alcanca-outro-tenant.test.ts`
+  // failed here before this filter. This is anti-pattern 10 in CLAUDE.md.
   const { data, error } = await supabase
     .from("crm_leads")
     .select(LEAD_COLS)
@@ -495,8 +495,8 @@ export async function getLeadHandler(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
   }
   if (!data) {
-    // 404, e não 403: dizer "existe, mas não é seu" confirmaria a existência de
-    // um recurso alheio a quem tentou adivinhar o id.
+    // 404, not 403: saying "it exists, but isn't yours" would confirm the existence of
+    // someone else's resource to a caller who guessed its id.
     throw new ApiError(
       404,
       "not_found",
@@ -505,10 +505,10 @@ export async function getLeadHandler(
       traduzir("Lead not found.", ctx.idioma ?? "en"),
     );
   }
-  // Negócio de pessoal some até por link direto (spec 21, etapa 12): o mesmo
-  // 404 de "não existe", para não revelar que ele está lá — espelha o 404 da
-  // conversa de pessoal em `conversations/_handler.ts`.
-  if (await contatoEfetivoEhPessoal(supabase, ctx, (data as { contact_id?: string | null }).contact_id)) {
+  // Personal-contact deals disappear even by direct link (spec 21, step 12): the same
+  // 404 as "doesn't exist," to avoid revealing that it's there — mirrors the 404 for
+  // a personal contact conversation in `conversations/_handler.ts`.
+  if (await isEffectiveContactPersonal(supabase, ctx, (data as { contact_id?: string | null }).contact_id)) {
     throw new ApiError(
       404,
       "not_found",
@@ -530,80 +530,81 @@ export async function createLeadHandler(
   input: CreateLeadInput & {
     custom_fields?: Record<string, unknown>;
     source_metadata?: Record<string, unknown>;
-    /** Interno (webhook inbound) — idempotência via uniq_crm_leads_org_source_external. */
+    /** Internal (inbound webhook) — idempotency via uniq_crm_leads_org_source_external. */
     external_id?: string;
     /**
-     * Interno (webhook inbound) — a FONTE que criou este card (issue #2316,
+     * Internal (inbound webhook) — the SOURCE that created this card (issue #2316,
      * migration 0683).
      *
-     * É o carimbo que responde "de quem é este card" para a atualização por
-     * integração alcançar só o card da própria fonte, e ele é durável por
-     * desenho: a linha de `webhook_lead_captures` é podada em 365 dias. Não vem
-     * do corpo da requisição — quem passa é a rota de captação, que resolve a
-     * fonte pelo `path_token`.
+     *
+     * This stamp answers "who owns this card" so an integration update reaches only the
+     * card from its own source, and it is durable by
+     * design: the `webhook_lead_captures` row is pruned after 365 days. It doesn't come
+     * from the request body — the capture route passes it, having resolved the
+     * source by `path_token`.
      */
     webhook_source_id?: string | null;
     /**
-     * Interno (importação de planilha). Marca o `lead.created` com
-     * `metadata.via`, e o gatilho de follow-up "Lead criado" não inscreve em
-     * lote quem entrou por planilha. Não vem do corpo da requisição.
+     * Internal (spreadsheet import). Marks `lead.created` with
+     * `metadata.via`, and the "Lead created" follow-up trigger doesn't enroll in a
+     * batch those imported from a spreadsheet. It doesn't come from the request body.
      */
     via_planilha?: boolean;
     /**
-     * Interno (clone para outro funil, pela tela ou pela automação). O dono veio
-     * do negócio de ORIGEM, não de quem pediu: se ele não pode mais ser dono
-     * (desligado, virou viewer, agente arquivado), o clone nasce sem dono e a
-     * linha do tempo diz por quê — mover o negócio de funil não pode falhar
-     * porque alguém saiu da empresa. Não vem do corpo da requisição.
+     * Internal (clone to another pipeline, via UI or automation). The owner came
+     * from the SOURCE deal, not the requester: if they can no longer be an owner
+     * (offboarded, became a viewer, agent archived), the clone is created unassigned and the
+     * timeline says why — moving a deal between pipelines must not fail
+     * because someone left the company. It doesn't come from the request body.
      */
     dono_herdado?: boolean;
     /**
-     * Interno (retomada de negócio perdido, issue #1538). O NOVO negócio aponta
-     * para o encerrado que ele tenta de novo: é a coluna `retomado_de_lead_id`
-     * (migration 0425) por onde "tentativas até ganhar" é derivado. Não vem do
-     * corpo da requisição — quem cria a retomada é a rota `/retomar` (ou a tool
-     * MCP `crm_retomar_lead`), nunca o POST genérico.
+     * Internal (resume a lost deal, issue #1538). The NEW deal points
+     * to the closed deal it's trying again: this is the `retomado_de_lead_id` column
+     * (migration 0425) used to derive "attempts until won." It doesn't come from the
+     * request body — the resume route creates it (or the
+     * MCP tool `crm_retomar_lead`), never the generic POST.
      */
     retomado_de_lead_id?: string | null;
     /**
-     * Interno (clone, transferência entre funis, retomada): o `custom_fields`
-     * do negócio de ORIGEM. A régua do padrão (#2730) julga só o que difere
-     * dele — o valor herdado já estava gravado, e trocar de funil não pode ser
-     * barrado por um dado antigo que ninguém tocou, a mesma regra da edição.
-     * Não vem do corpo da requisição.
+     * Internal (clone, transfer between pipelines, resume): the SOURCE deal's `custom_fields`.
+     * The default rule (#2730) judges only what differs
+     * from it — the inherited value was already stored, and changing pipelines must not be
+     * blocked by old data no one touched, same as the edit rule.
+     * It doesn't come from the request body.
      */
     custom_fields_da_origem?: Record<string, unknown> | null;
   },
-  opcoes: {
+  options: {
     /**
-     * `false` SÓ no webhook de captação (`app/api/v1/webhooks/in/[token]`): o
-     * lead de formulário entra no funil mesmo que a etapa padrão da fonte exija
-     * um campo que o formulário não mandou. Decisão de produto (#2295), não
-     * consequência da régua — reverter é tirar o argumento daquela rota.
+     * `false` ONLY for the capture webhook (`app/api/v1/webhooks/in/[token]`): a
+     * form lead enters the pipeline even if the source's default stage requires
+     * a field the form didn't send. Product decision (#2295), not a
+     * consequence of the rule — to revert, remove the argument from that route.
      *
-     * É opção e não `ctx.actor.type`: `webhook_source` também é o ator da
-     * automação `create_or_move_lead` e da prospecção, que continuam na régua.
-     * E não vem do corpo da requisição, como os demais internos.
+     * This is an option, not `ctx.actor.type`: `webhook_source` is also the actor for
+     * the `create_or_move_lead` automation and prospecting, which remain subject to the rule.
+     * It doesn't come from the request body, like the other internal options.
      */
     exigirCamposDaEtapa?: boolean;
     /**
-     * `false` SÓ no webhook de captação, pelo mesmo motivo do anterior: o lead
-     * de formulário nasce com o valor como veio, mesmo fora do `padrao` do
-     * campo (#2730). Recusar perderia o lead; o formato passa a ser cobrado
-     * quando alguém editar o campo na ficha.
+     * `false` ONLY for the capture webhook, for the same reason as the previous option: the
+     * form lead is created with the value as received, even outside the field's
+     * default (#2730). Rejecting it would lose the lead; format validation is applied
+     * when someone edits the field on the record.
      */
     exigirPadraoDoCampo?: boolean;
     /**
-     * `true` SÓ no webhook de captação (#3508): o valor que não casa com
-     * nenhuma opção do campo de seleção entra COMO VEIO, em vez de recusar a
-     * criação. O que casa é gravado pelo `value` da opção em qualquer caminho —
-     * esta opção só decide o destino do que não casa, e recusar perderia o lead
-     * do formulário (a mesma decisão do #2295 e do #2730).
+     * `true` ONLY for the capture webhook (#3508): a value that doesn't match
+     * any option of a select field is accepted AS RECEIVED, instead of rejected.
+     * A match is stored as the option's `value` on every path —
+     * this option only determines what to do with a non-match, and rejecting it would lose the form lead
+     * (same decision as #2295 and #2730).
      */
     manterForaDaLista?: boolean;
   } = {},
 ): Promise<Record<string, unknown>> {
-  // Validate stage belongs to pipeline within active org.
+  // Validate that the stage belongs to the pipeline in the active organization.
   const { data: stage, error: stageErr } = await supabase
     .from("crm_stages")
     .select("id, pipeline_id, organization_id")
@@ -632,178 +633,178 @@ export async function createLeadHandler(
     );
   }
 
-  // As DUAS réguas desta criação leem o MESMO `settings` de funil — os campos
-  // exigidos (#2295, logo abaixo) e o PADRÃO do valor (#2730) — então a linha é
-  // perguntada UMA vez só. E nenhuma quando não há o que perguntar: o webhook de
-  // captação, isento das duas, só lê o funil quando traz `custom_fields`, por
-  // causa da régua de opção abaixo. O valor herdado de outro negócio não é
-  // julgado (ver `custom_fields_da_origem`), só o que difere dele.
+  // BOTH rules in this creation read the SAME pipeline `settings` — required fields
+  // (#2295, below) and the value DEFAULT (#2730) — so the row is
+  // queried only once. And neither is queried when there's nothing to check: the capture
+  // webhook, exempt from both, reads the pipeline only when it has `custom_fields`, because
+  // of the option rule below. An inherited value from another deal isn't
+  // judged (see `custom_fields_da_origem`), only what differs from it.
   //
-  // A OPÇÃO do campo de seleção (#3508) é a TERCEIRA régua a ler este `settings`
-  // — e a razão de a leitura agora acontecer também na captação: um formulário
-  // que manda "sao paulo" tem de gravar o `value` da opção (`sp`), e para isso
-  // é preciso conhecer a lista. Fora da lista, a captação grava o cru (ver
-  // `manterForaDaLista`); API e MCP recusam.
-  const camposDoCorpo = input.custom_fields ?? {};
-  const recorteInicial =
+  // The SELECT-FIELD OPTION rule (#3508) is the THIRD rule to read these `settings`
+  // — and why the lookup now also happens during capture: a form
+  // sending "sao paulo" must store the option's `value` (`sp`), which requires
+  // knowing the list. Values outside the list are stored raw during capture (see
+  // `manterForaDaLista`); API and MCP reject them.
+  const bodyFields = input.custom_fields ?? {};
+  const initialSlice =
     input.custom_fields_da_origem !== undefined
-      ? camposQueMudaram(camposDoCorpo, input.custom_fields_da_origem)
-      : camposDoCorpo;
-  const settingsDaCriacao =
-    opcoes.exigirCamposDaEtapa !== false || Object.keys(recorteInicial).length > 0
+      ? camposQueMudaram(bodyFields, input.custom_fields_da_origem)
+      : bodyFields;
+  const creationSettings =
+    options.exigirCamposDaEtapa !== false || Object.keys(initialSlice).length > 0
       ? await settingsDoFunil(supabase, input.pipeline_id)
       : null;
 
-  // ── A OPÇÃO DO CAMPO DE SELEÇÃO (#3508) — o que veio vira o `value` ────────
+  // ── SELECT-FIELD OPTION (#3508) — incoming value becomes the `value` ─────────
   //
-  // A régua é a MESMA da ficha (`lib/leads/campos-pesquisaveis`, via
-  // `opcao-do-campo-no-servidor`): casa por `value`, `label` ou apelido, sem
-  // caixa, acento nem espaço, e grava o `value` da opção. O que não casa é
-  // recusado com 422 `custom_field_value_not_in_list` — exceto na captação, que
-  // passa `manterForaDaLista` (recusar perderia o lead do formulário).
+  // SAME rule as the record form (`lib/leads/campos-pesquisaveis`, via
+  // `opcao-do-campo-no-servidor`): matches by `value`, `label`, or alias, ignoring
+  // case, accents, and spaces, and stores the option's `value`. A non-match is
+  // rejected with 422 `custom_field_value_not_in_list` — except during capture, which
+  // passes `manterForaDaLista` (rejecting it would lose the form lead).
   //
-  // ANTES do padrão, de propósito: o que a próxima régua tem de julgar é o que
-  // VAI ser gravado (`sp`), não o texto que chegou (`São Paulo`).
-  if (Object.keys(recorteInicial).length > 0) {
-    const { mudados } = canonizaOpcoesDoFunil(settingsDaCriacao, recorteInicial, ctx, opcoes);
+  // Deliberately BEFORE the default rule: the next rule must judge what WILL be
+  // stored (`sp`), not the text that arrived (`São Paulo`).
+  if (Object.keys(initialSlice).length > 0) {
+    const { mudados } = canonizaOpcoesDoFunil(creationSettings, initialSlice, ctx, options);
     if (Object.keys(mudados).length > 0) {
       input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
     }
   }
 
-  // O recorte do PADRÃO é o mesmo do início, recalculado sobre o que passou a
-  // ser gravado — a diferença é só o `value` canônico dos campos que casaram.
-  const camposAJulgar =
-    opcoes.exigirPadraoDoCampo === false
+  // Recompute the DEFAULT rule's slice from the start using what will be
+  // stored — the only difference is the canonical `value` for matched fields.
+  const fieldsToJudge =
+    options.exigirPadraoDoCampo === false
       ? {}
       : input.custom_fields_da_origem !== undefined
         ? camposQueMudaram(input.custom_fields, input.custom_fields_da_origem)
         : input.custom_fields ?? {};
 
-  // ── O PADRÃO (#2730) — o valor do campo tem de CASAR antes de nascer ─────
+  // ── DEFAULT (#2730) — field value must MATCH before the deal is created ───────
   //
-  // A MESMA régua do formulário e da API (`lib/leads/padrao-do-campo`): regex
-  // do `settings.fields[].padrao` com a frase do DONO na recusa. Aqui ela roda
-  // ANTES da régua de campos exigidos, porque é sobre o que já veio escrito —
-  // um "dois" em "Idades das crianças" não é campo faltando, é valor torto.
+  // SAME rule as the form and API (`lib/leads/padrao-do-campo`): regex
+  // from `settings.fields[].padrao`, with the OWNER's wording in the rejection. It runs
+  // BEFORE required-field validation because it checks what's already been entered —
+  // "two" for "Children's ages" isn't a missing field; it's an invalid value.
   //
-  // Fail-open igual ao resto da casa: `settingsDoFunil` devolve `null` quando a
-  // leitura falha, `defsDoPadraoDoFunil` devolve lista vazia e a criação segue
-  // como hoje — a régua só tem poder sobre o que ela consegue ler.
-  if (Object.keys(camposAJulgar).length > 0) {
-    const recusas = recusasDePadrao(
-      defsDoPadraoDoFunil(settingsDaCriacao, "negocio"),
-      camposAJulgar,
+  // Fail-open, like the rest of the system: `settingsDoFunil` returns `null` when
+  // the read fails, `defsDoPadraoDoFunil` returns an empty list, and creation proceeds
+  // as before — the rule can only govern what it can read.
+  if (Object.keys(fieldsToJudge).length > 0) {
+    const refusals = recusasDePadrao(
+      defsDoPadraoDoFunil(creationSettings, "negocio"),
+      fieldsToJudge,
       testaComPrazo,
     );
-    if (recusas.length > 0) throw erroDePadrao(recusas, ctx.requestId, ctx.idioma);
+    if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
   }
 
-  // ── A ETAPA EM QUE O NEGÓCIO NASCE TAMBÉM É UMA ENTRADA (issue #1710) ──────
+  // ── THE STAGE WHERE A DEAL IS CREATED IS ALSO AN ENTRY (issue #1710) ────────
   //
-  // Criar direto numa etapa exigente é o MESMO gatilho do arrasto: o funil que
-  // exige um campo para RECEBER o negócio o exige aqui também. Sem esta pergunta
-  // a criação nascia na coluna com o campo em branco e a exigência só era cobrada
-  // na PRÓXIMA escrita — o negócio já estava lá.
+  // Creating directly in a required-field stage is the SAME trigger as dragging: the pipeline
+  // that requires a field to RECEIVE the deal requires it here too. Without this check,
+  // creation put the deal on the column with a blank field and the requirement was checked only on the
+  // NEXT write — the deal was already there.
   //
-  // Este handler é o escritor de criação de TODOS os clientes (REST `POST
-  // /api/v1/leads`, a tool MCP `crm_create_lead`, o `NewLeadDialog` com
-  // `stage_id`, o import de planilha, a automação `create_or_move_lead` — criação
-  // e transferência de funil — e a prospecção), então a régua é a MESMA função de
-  // todos os outros caminhos, e a recusa é o MESMO 422 com `details.faltando`.
-  // A exceção é o webhook de captação, que passa `exigirCamposDaEtapa: false`
-  // (ver `opcoes` acima).
+  // This handler creates deals for ALL clients (REST `POST
+  // /api/v1/leads`, MCP tool `crm_create_lead`, `NewLeadDialog` with
+  // `stage_id`, spreadsheet import, `create_or_move_lead` automation — creation
+  // and pipeline transfer — and prospecting), so all paths use the SAME rule function
+  // and the SAME 422 rejection with `details.faltando`.
+  // The exception is the capture webhook, which passes `exigirCamposDaEtapa: false`
+  // (see `opcoes` above).
   //
-  // O `settings` perguntado é o do funil de DESTINO — `input.pipeline_id`, que a
-  // checagem acima acabou de provar ser o da etapa. `desfecho: null`, como no
-  // clone e na retomada: criar não fecha o negócio, então `ao_ganhar`/`ao_perder`
-  // não entram nesta pergunta. O valor que a régua lê é o que o negócio VAI ter:
-  // `custom_fields` do corpo.
+  // The queried `settings` belong to the DESTINATION pipeline — `input.pipeline_id`, which
+  // the check above just proved owns the stage. `desfecho: null`, as in
+  // clone and resume: creation doesn't close the deal, so `ao_ganhar`/`ao_perder`
+  // don't apply here. The value judged by the rule is what the deal WILL have:
+  // the body's `custom_fields`.
   //
-  // FAIL-OPEN igual ao resto da régua (`settingsDoFunil` devolve `null` quando a
-  // leitura falha): um funil sem `obrigatorio_em` valida `faltando: []` e a
-  // criação acontece byte a byte como antes — a regra continua opt-in.
-  if (opcoes.exigirCamposDaEtapa !== false) {
-    const vereditoDeCampos = validaCamposExigidos({
+  // FAIL-OPEN, like the rest of the rule (`settingsDoFunil` returns `null` when
+  // the read fails): a pipeline without `obrigatorio_em` validates `faltando: []`, and
+  // creation proceeds byte-for-byte as before — the rule remains opt-in.
+  if (options.exigirCamposDaEtapa !== false) {
+    const fieldVerdict = validaCamposExigidos({
       lead: { custom_fields: input.custom_fields ?? {} },
-      settingsDoFunil: settingsDaCriacao,
+      settingsDoFunil: creationSettings,
       destino: { stageId: stage.id, desfecho: null },
       motivoDeGanho: null,
-      // O ARQUIVO não é cobrado aqui (#3433): o anexo mora em
-      // `crm_lead_attachments.lead_id` e só pode subir depois que o negócio
-      // existe. Sem esta opção, etapa que exige documento recusava TODA
-      // criação (422) sem caminho de saída. A exigência volta no próximo move,
-      // no lote ou no fechamento — lá `camposComAnexo` é lido de verdade.
+      // THE FILE isn't checked here (#3433): the attachment lives in
+      // `crm_lead_attachments.lead_id` and can only be uploaded after the deal
+      // exists. Without this option, a stage requiring a document rejected EVERY
+      // creation (422) with no way forward. The requirement returns on the next move,
+      // batch operation, or close — that's where `camposComAnexo` is actually checked.
       semAnexosAinda: true,
     });
-    if (vereditoDeCampos.faltando.length > 0) {
-      const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, ctx.idioma);
+    if (fieldVerdict.faltando.length > 0) {
+      const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, ctx.idioma);
       throw new ApiError(
         422,
         recusa.codigo,
-        { faltando: vereditoDeCampos.faltando },
+        { faltando: fieldVerdict.faltando },
         ctx.requestId,
         recusa.mensagem,
       );
     }
   }
 
-  if (input.contact_id) await contatoDaOrgOrThrow(supabase, ctx, input.contact_id);
+  if (input.contact_id) await contactFromOrgOrThrow(supabase, ctx, input.contact_id);
 
-  // ── ONDE UM CARD NOVO ENTRA NA COLUNA (issue #3461, item 1) ────────────────
+  // ── WHERE A NEW CARD ENTERS THE COLUMN (issue #3461, item 1) ──────────────
   //
-  // Era `MAX + 1000`: o card nascia ABAIXO de todos os outros, e a conversa
-  // iniciada no Inbox aparecia no fim da coluna. Agora ele entra ACIMA do
-  // primeiro (`posicaoDeEntradaNaEtapa`, MIN − 1000) — a régua que a resposta
-  // rápida já usa desde a migration 0729. A leitura continua sendo UMA linha
-  // pela mesma coluna; só muda a ponta.
-  const { data: primeiraRow, error: primeiraErr } = await supabase
+  // It used to be `MAX + 1000`: the card was created BELOW every other card, and the conversation
+  // started in the Inbox appeared at the bottom of the column. Now it enters ABOVE
+  // the first card (`posicaoDeEntradaNaEtapa`, MIN − 1000) — the rule quick replies
+  // have used since migration 0729. The same column still reads ONE row;
+  // only the end of the range changes.
+  const { data: firstRow, error: firstError } = await supabase
     .from("crm_leads")
     .select("position_in_stage")
     .eq("stage_id", input.stage_id)
-    // O segundo argumento EXPLÍCITO (e não o default do supabase-js): os fakes
-    // `FakeQuery` das suítes de invariante leem `opts.ascending` sem guarda, e
-    // um `.order(col)` de um argumento só os derruba com `Cannot read
-    // properties of undefined (reading 'ascending')` — um vermelho que aparece
-    // em arquivo FORA do diff e some da vista de quem revisa. `true` é o mesmo
-    // que o default fazia: o primeiro card da coluna é o de MENOR posição.
+    // The second argument is EXPLICIT (not supabase-js's default): invariant-suite fakes
+    // `FakeQuery` read `opts.ascending` without a guard, and
+    // a one-argument `.order(col)` made them fail with `Cannot read
+    // properties of undefined (reading 'ascending')` — a failure in a file OUTSIDE the diff
+    // that reviewers wouldn't see. `true` is what the default did: the first card in the column
+    // has the LOWEST position.
     .order("position_in_stage", { ascending: true })
     .limit(1)
     .maybeSingle();
 
-  if (primeiraErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, primeiraErr.message);
+  if (firstError) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, firstError.message);
   }
-  const nextPos = posicaoDeEntradaNaEtapa(
-    primeiraRow?.position_in_stage == null ? null : Number(primeiraRow.position_in_stage),
+  const nextPosition = posicaoDeEntradaNaEtapa(
+    firstRow?.position_in_stage == null ? null : Number(firstRow.position_in_stage),
   );
 
-  // Nascer com dono e sem owner_kind é drift silencioso (o CHECK aceita kind
-  // null): o lead teria dono e sumiria do filtro e das métricas por kind.
-  const semDono = { owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch;
-  let donoHerdadoDescartado = false;
+  // Creating with an owner but no owner_kind is silent drift (the CHECK allows
+  // null kind): the lead would have an owner but disappear from kind-based filters and metrics.
+  const withoutOwner = { owner_user_id: null, owner_agent_id: null, owner_kind: null } satisfies OwnerPatch;
+  let discardedInheritedOwner = false;
   let ownerPatch: OwnerPatch;
   try {
-    ownerPatch = (await ownerPatchOrThrow(supabase, ctx, input)) ?? semDono;
-  } catch (erro) {
-    if (!(input.dono_herdado && erro instanceof ApiError && erro.status === 422)) throw erro;
-    ownerPatch = semDono;
-    donoHerdadoDescartado = true;
+    ownerPatch = (await ownerPatchOrThrow(supabase, ctx, input)) ?? withoutOwner;
+  } catch (error) {
+    if (!(input.dono_herdado && error instanceof ApiError && error.status === 422)) throw error;
+    ownerPatch = withoutOwner;
+    discardedInheritedOwner = true;
   }
 
-  // A moeda de um lead novo é a que a ORGANIZAÇÃO declarou, não um literal.
-  // `"BRL"` aqui (e o `.default("BRL")` que saiu de `createLeadSchema`) fazia
-  // toda organização em peso ou dólar cadastrar lead em real: o valor certo com
-  // o símbolo errado, que é o defeito que a migration 0208 já tinha consertado
-  // no catálogo de produtos. Mesma função daquele conserto, pelo mesmo motivo
-  // (uma leitura só, que não diverge entre caminhos de escrita).
+  // A new lead's currency is the one declared by the ORGANIZATION, not a literal.
+  // `"BRL"` here (and the `.default("BRL")` removed from `createLeadSchema`) made
+  // every organization using pesos or dollars create leads in reais: correct amount,
+  // wrong symbol — the same bug migration 0208 had already fixed
+  // in the product catalog. Same function as that fix, for the same reason
+  // (one read, consistent across write paths).
   //
-  // A leitura extra só acontece quando quem chamou NÃO mandou moeda: a REST com
-  // `currency` no corpo passa direto. O import por planilha e o webhook de
-  // captação NÃO mandam — mandavam `"BRL"` em duro, e o lead de uma organização
-  // em euro nascia em real — e caem aqui. Ela não pode derrubar a criação:
-  // `moedaDaOrganizacao` degrada para o padrão e deixa rastro (console.error +
-  // Sentry) em vez de lançar.
+  // The extra read happens only when the caller DIDN'T send currency: REST requests with
+  // `currency` in the body pass through. Spreadsheet imports and the capture
+  // webhook DON'T send it — they used to hardcode `"BRL"`, so a lead in an organization
+  // using euros was created in reais — and come through here. This must not break creation:
+  // `moedaDaOrganizacao` falls back to the default and leaves a trace (console.error +
+  // Sentry) instead of throwing.
   const currency = input.currency ?? (await moedaDaOrganizacao(supabase, ctx.organization_id));
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? null);
@@ -818,12 +819,12 @@ export async function createLeadHandler(
       description: input.description ?? null,
       contact_id: input.contact_id ?? null,
       value_cents: input.value_cents ?? null,
-      // O VALOR RECORRENTE — as três colunas da fatia 1 da #3602, SEMPRE
-      // nomeadas (nulas quando o negócio não tem recorrência). `value_cents`
-      // acima segue sendo o valor ÚNICO: nada é somado, e é por isso que o card
-      // consegue escrever "R$ 3.000 + R$ 500/mês". A coerência do trio
-      // (recorrente nulo ⇒ periodicidade e duração nulas; recorrente sem
-      // periodicidade ⇒ mensal) é da régua pura, a MESMA que o PATCH usa.
+      // RECURRING VALUE — the three columns from slice 1 of #3602, ALWAYS
+      // named (null when the deal has no recurrence). `value_cents`
+      // above remains the ONE-TIME value: nothing is added, which is why the card
+      // can display "R$ 3,000 + R$ 500/month". The trio's consistency
+      // (null recurring value ⇒ null frequency and duration; recurring value without
+      // frequency ⇒ monthly) is enforced by the pure rule, SAME as PATCH.
       ...recorrenciaParaGravar(input),
       currency,
       ...ownerPatch,
@@ -838,30 +839,30 @@ export async function createLeadHandler(
       custom_fields: input.custom_fields ?? {},
       retomado_de_lead_id: input.retomado_de_lead_id ?? null,
       status: "open",
-      position_in_stage: nextPos,
+      position_in_stage: nextPosition,
       created_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
     })
     .select(LEAD_COLS)
     .single();
 
-  const recusaNoInsert = recusaDaGuardaDoBanco(ctx, insErr);
+  const recusaNoInsert = refuseDatabaseGuard(ctx, insErr);
   if (recusaNoInsert) throw recusaNoInsert;
 
-  // ── A PERDA SEM MOTIVO NA PRÓPRIA CRIAÇÃO (issue #2743) ────────────────────
+  // ── LOSS WITHOUT A REASON DURING CREATION (issue #2743) ────────────────────
   //
-  // Nascer numa etapa de perda é o ÚNICO caminho de escrita em que este
-  // handler chega ao trigger `fn_validate_lost_reason_required` sem ter
-  // perguntado nada: o arrasto, o move, o bulk, o encerramento e o `/lose`
-  // decidem `decideMotivoDaPerda` ANTES de escrever, e aqui não há
-  // `lost_reason` no corpo (`CreateLeadInput` nem o declara). O trigger levanta
-  // `22023` — e sem esta linha o catch-all logo abaixo entregava 500
-  // `internal_error` com a mensagem crua do banco, que o Sentry conta como
-  // defeito interno (#2743, medido na prova do #2713).
+  // Creating in a loss stage is the ONLY write path where this
+  // handler reaches the `fn_validate_lost_reason_required` trigger without checking first:
+  // drag, move, bulk, close, and `/lose`
+  // call `decideMotivoDaPerda` BEFORE writing, and this request has no
+  // `lost_reason` (`CreateLeadInput` doesn't declare it). The trigger raises
+  // `22023` — without this line, the catch-all below returned 500
+  // `internal_error` with the raw database message, which Sentry counts as an
+  // internal defect (#2743, measured in the #2713 proof).
   //
-  // É a MESMA rede de segurança que `moveLeadHandler`, `bulk`, `encerramento`
-  // e o arrasto já usam — uma pergunta, uma resposta: a recusa do banco vira
-  // recusa de NEGÓCIO (422 `lost_reason_required`, frase traduzida), e um erro
-  // de banco de outra classe segue intocado no 500.
+  // SAME safety net used by `moveLeadHandler`, `bulk`, `encerramento`,
+  // and drag — one question, one answer: the database rejection becomes a BUSINESS
+  // rejection (422 `lost_reason_required`, translated message), while a database
+  // error of another class remains untouched as a 500.
   const recusaDeMotivoNoInsert = recusaDeMotivoDaPerdaPeloBanco(insErr, ctx.idioma);
   if (recusaDeMotivoNoInsert) {
     throw new ApiError(
@@ -883,9 +884,9 @@ export async function createLeadHandler(
     );
   }
 
-  if (donoHerdadoDescartado) {
+  if (discardedInheritedOwner) {
     const leadId = (lead as { id: string }).id;
-    const atividade = await emitLeadActivity(supabase, {
+    const activity = await emitLeadActivity(supabase, {
       organizationId: ctx.organization_id,
       leadId,
       contactId: input.contact_id ?? null,
@@ -896,13 +897,13 @@ export async function createLeadHandler(
       reason: "Created with no owner: whoever handled the original deal no longer works at this company",
       payload: { fields: ["owner_user_id", "owner_agent_id"], motivo: "dono_da_origem_inativo" },
     });
-    if (!atividade.ok) {
+    if (!activity.ok) {
       await registraFalhaDeAtividade(supabase, {
         organizationId: ctx.organization_id,
         leadId,
         tipo: "lead_edited",
         origem: "leads/_handler.createLeadHandler",
-        erro: atividade.error,
+        erro: activity.error,
         requestId: ctx.requestId,
       });
     }
@@ -958,17 +959,17 @@ export async function updateLeadHandler(
   ctx: HandlerCtx,
   leadId: string,
   input: UpdateLeadInput,
-  opcoes: { manterForaDaLista?: boolean } = {},
+  options: { manterForaDaLista?: boolean } = {},
 ): Promise<Record<string, unknown>> {
-  // `*` e nao lista explicita DE PROPOSITO: `camposAlterados` compara o patch
-  // contra isto, e uma lista fixa faria todo campo NOVO do patch cair contra
-  // `undefined` e ser marcado como alterado em toda edicao — o mesmo defeito
-  // que este select conserta, reaparecendo por outra porta em seis meses.
-  // ⚠️ Mesmo motivo do `getLeadHandler`: pelo MCP o client é service-role e a
-  // RLS não vale. Sem este filtro, o agente de uma organização REESCREVIA o
-  // negócio de outra — o teste de cross-tenant provou a escrita comparando o
-  // título depois. Pior: o audit era gravado sob `existing.organization_id`,
-  // ou seja, no log da VÍTIMA.
+  // `*`, not an explicit list, ON PURPOSE: `camposAlterados` compares the patch
+  // against this, and a fixed list would compare every NEW patch field against
+  // `undefined` and mark it changed on every edit — the same bug
+  // this select fixes would return through another path six months from now.
+  // ⚠️ Same reason as `getLeadHandler`: MCP uses a service-role client and
+  // RLS doesn't apply. Without this filter, an agent from one organization could REWRITE
+  // another's deal — the cross-tenant test proved the write by comparing the
+  // title afterward. Worse: the audit was recorded under `existing.organization_id`,
+  // that is, in the VICTIM's log.
   const { data: existing, error: selErr } = await supabase
     .from("crm_leads")
     .select("*")
@@ -989,57 +990,57 @@ export async function updateLeadHandler(
     );
   }
 
-  // ── O PADRÃO (#2730) — a MESMA régua da criação, na EDIÇÃO ───────────────
+  // ── DEFAULT (#2730) — SAME rule as creation, during EDIT ─────────────────
   //
-  // O funil é o do PRÓPRIO negócio (a linha já está em mãos), e o julgamento é
-  // sobre o DIFF contra o que está gravado (`camposQueMudaram`, a mesma conta
-  // da auditoria): a ficha do dossiê manda o formulário INTEIRO a cada
-  // salvamento (#2814), e julgar tudo recusaria a gravação por um campo que a
-  // pessoa nem tocou — o caso medido do campo escondido por `mostrar_quando`.
-  // Escopo `negocio` (#2852): o valor de um campo do CONTATO mora em
-  // `contacts.custom_fields`, e o padrão dele é julgado na ficha do contato.
-  // `settingsDoFunil` é fail-open: funil ilegível = lista vazia = grava como hoje.
+  // The pipeline belongs to this DEAL (the row is already in hand), and validation uses
+  // the DIFF from stored values (`camposQueMudaram`, also used for audit): the
+  // record page submits the ENTIRE form on every
+  // save (#2814), and checking every field would reject a save because of a field the
+  // person never touched — the measured case of a field hidden by `mostrar_quando`.
+  // `negocio` scope (#2852): a CONTACT field's value lives in
+  // `contacts.custom_fields`, and its default is checked on the contact record.
+  // `settingsDoFunil` fails open: unreadable pipeline = empty list = save as today.
   //
-  // A variável vive FORA do bloco porque a revisão por quilometragem (#4376), no
-  // fim do handler, precisa dos mesmos `settings` — o funil que declara a régua
-  // é o mesmo que declara os campos. Ler duas vezes seria uma consulta a mais
-  // por PATCH, e a segunda leitura poderia ver outra versão do funil.
-  let settingsDaEdicao: unknown;
+  // The variable lives OUTSIDE the block because the mileage review (#4376), at the
+  // end of this handler, needs the same `settings` — the pipeline that defines the rule
+  // also defines the fields. Reading twice would add a query
+  // per PATCH, and the second read could see a different pipeline version.
+  let editSettings: unknown;
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
-    const alterados = camposQueMudaram(
+    const changedFields = camposQueMudaram(
       input.custom_fields,
       (existing as { custom_fields?: unknown }).custom_fields,
     );
-    if (Object.keys(alterados).length > 0) {
-      settingsDaEdicao = await settingsDoFunil(supabase, existing.pipeline_id);
-      // ── A OPÇÃO (#3508) — a mesma régua da criação, no MESMO recorte ──────
+    if (Object.keys(changedFields).length > 0) {
+      editSettings = await settingsDoFunil(supabase, existing.pipeline_id);
+      // ── OPTION (#3508) — same rule as creation, on the SAME slice ──────────
       //
-      // Só o que MUDOU é julgado (ver o bloco acima), e o que casa vira o
-      // `value` da opção. O que não casa: 422 aqui, e `manterForaDaLista` na
-      // captação. Roda ANTES do padrão porque o padrão tem de julgar o valor que
-      // será gravado, não o texto que chegou.
-      const { mudados } = canonizaOpcoesDoFunil(settingsDaEdicao, alterados, ctx, opcoes);
+      // Only changed values are checked (see above), and a match becomes the option's
+      // `value`. A non-match: 422 here, or `manterForaDaLista` during
+      // capture. It runs BEFORE the default rule because that rule must check the value that
+      // will be stored, not the text received.
+      const { mudados } = canonizaOpcoesDoFunil(editSettings, changedFields, ctx, options);
       if (Object.keys(mudados).length > 0) {
         input = { ...input, custom_fields: { ...input.custom_fields, ...mudados } };
       }
-      const recusas = recusasDePadrao(
-        defsDoPadraoDoFunil(settingsDaEdicao, "negocio"),
-        // O `value` canônico já aplicado é o que a próxima régua lê.
+      const refusals = recusasDePadrao(
+        defsDoPadraoDoFunil(editSettings, "negocio"),
+        // The canonical `value` already applied is what the next rule reads.
         camposQueMudaram(input.custom_fields, (existing as { custom_fields?: unknown }).custom_fields),
         testaComPrazo,
       );
-      if (recusas.length > 0) throw erroDePadrao(recusas, ctx.requestId, ctx.idioma);
+      if (refusals.length > 0) throw erroDePadrao(refusals, ctx.requestId, ctx.idioma);
     }
   }
 
-  // Reenviar o contato que o lead já tem não é ligar a um contato novo.
+  // Resending the lead's existing contact does not link a new contact.
   if (input.contact_id && input.contact_id !== existing.contact_id) {
-    await contatoDaOrgOrThrow(supabase, ctx, input.contact_id);
+    await contactFromOrgOrThrow(supabase, ctx, input.contact_id);
   }
-  // ...mas o contato EFETIVO (trocado ou mantido) não pode ser pessoal: sem
-  // esta linha, marcar depois de abrir o negócio deixava a edição passar pela
-  // porta que já estava aberta (spec 21, etapa 12).
-  await recusaPessoalNaEscrita(
+  // ...but the EFFECTIVE contact (changed or retained) can't be personal: without
+  // this line, marking it personal after the deal was opened would let the edit through
+  // a door that was already open (spec 21, step 12).
+  await refusePersonalWrite(
     supabase,
     ctx,
     (input.contact_id ?? (existing as { contact_id?: string | null }).contact_id) as
@@ -1053,28 +1054,28 @@ export async function updateLeadHandler(
   if (input.description !== undefined) patch.description = input.description;
   if (input.contact_id !== undefined) patch.contact_id = input.contact_id;
   if (input.value_cents !== undefined) patch.value_cents = input.value_cents;
-  // O RECORRENTE SÓ É TOCADO quando a requisição o menciona (fatia 1 da #3602):
-  // um PATCH de título que carimbasse `null` nas três apagaria a mensalidade do
-  // negócio em silêncio. E, tocado, vai o TRIO coerente — mandar só
-  // `recurring_months` deixaria duração sem mensalidade no banco.
+  // RECURRING FIELDS ARE TOUCHED ONLY when the request mentions them (slice 1 of #3602):
+  // a title-only PATCH that wrote `null` to all three would silently erase the deal's
+  // monthly amount. And when touched, write the CONSISTENT TRIO — sending only
+  // `recurring_months` would leave a duration without a monthly amount in the database.
   if (mencionaRecorrencia(input)) {
-    // A chave ausente vale o que a linha JÁ tem: o MCP e a REST mandam só o que
-    // mudou, e "a duração agora é 24" não pode apagar a mensalidade gravada.
-    const atual = existing as RecorrenciaNoPatch;
-    const valorDe = <K extends keyof RecorrenciaNoPatch>(k: K) =>
-      input[k] !== undefined ? input[k] : atual[k];
+    // A missing key uses the value the row ALREADY has: MCP and REST send only what
+    // changed, and "duration is now 24" must not erase the stored monthly amount.
+    const current = existing as RecorrenciaNoPatch;
+    const valueOf = <K extends keyof RecorrenciaNoPatch>(k: K) =>
+      input[k] !== undefined ? input[k] : current[k];
     Object.assign(
       patch,
       recorrenciaParaGravar({
-        recurring_value_cents: valorDe("recurring_value_cents"),
-        recurring_period: valorDe("recurring_period"),
-        recurring_months: valorDe("recurring_months"),
+        recurring_value_cents: valueOf("recurring_value_cents"),
+        recurring_period: valueOf("recurring_period"),
+        recurring_months: valueOf("recurring_months"),
       }),
     );
   }
   if (input.currency !== undefined) patch.currency = input.currency;
-  // Dono do negócio (0070): regra em lib/leads/owner-patch.ts, compartilhada
-  // com create, bulk e MCP. owner_kind é DERIVADO — nunca lido do body.
+  // Deal owner (0070): rule in lib/leads/owner-patch.ts, shared
+  // by create, bulk, and MCP. owner_kind is DERIVED — never read from the body.
   const ownerPatch = await ownerPatchOrThrow(
     supabase,
     ctx,
@@ -1091,36 +1092,36 @@ export async function updateLeadHandler(
     patch.expected_close_date = input.expected_close_date;
   }
   if (input.tags !== undefined) patch.tags = input.tags;
-  // ⛔ `custom_fields` NÃO ENTRA NO `patch`, e a ausência é o conserto.
+  // ⛔ `custom_fields` is NOT INCLUDED in `patch`; that omission is the fix.
   //
-  // Isto era `patch.custom_fields = { ...prev, ...input.custom_fields }`, com
-  // `prev` vindo do SELECT lá de cima. Duas escritas simultâneas com chaves
-  // DIFERENTES perdiam uma: a segunda lia `prev` antes de a primeira gravar e
-  // sobrescrevia a coluna inteira com a versão velha mais a chave dela. Sem
-  // erro, sem log, o dado some.
+  // This used to be `patch.custom_fields = { ...prev, ...input.custom_fields }`, with
+  // `prev` coming from the SELECT above. Two simultaneous writes with DIFFERENT keys
+  // would lose one: the second read `prev` before the first write and
+  // overwrote the entire column with the old version plus its own key. No
+  // error, no log; the data disappears.
   //
-  // O PostgREST não sabe dizer `custom_fields = custom_fields || $1` — só sabe
-  // mandar um valor pronto, que é justamente o valor calculado da leitura
-  // velha. Então o merge foi para onde a trava de linha existe: a migration
-  // 0502 (`fn_lead_anotar_campos`), chamada LOGO APÓS o `update` abaixo.
+  // PostgREST can't express `custom_fields = custom_fields || $1` — it can only
+  // send a ready-made value, which is exactly the value calculated from the stale
+  // read. So the merge moved to where the row lock exists: migration
+  // 0502 (`fn_lead_anotar_campos`), called RIGHT AFTER the `update` below.
   //
-  // ⚠️ POR QUE DEPOIS, E NÃO ANTES: o `update` é quem prova que o lead existe e
-  // é desta organização (o 404). Anotar antes gravaria campo num lead que a
-  // requisição ainda vai recusar.
+  // ⚠️ WHY AFTER, NOT BEFORE: the `update` proves the lead exists and
+  // belongs to this organization (the 404). Annotating first would write a field on a
+  // lead the request is about to reject.
   //
-  // O que a auditoria vai comparar (ver `camposDaAuditoria` mais abaixo) é o
-  // merge LOCAL, só para saber se esta requisição mudou algum campo. Ele nunca
-  // é gravado.
+  // Audit compares the LOCAL merge (see `camposDaAuditoria` below),
+  // only to tell whether this request changed any field. It is never
+  // stored.
 
-  // O filtro entra AQUI TAMBÉM, e não só no SELECT acima: entre ler e escrever
-  // há uma janela, e defesa que depende de uma leitura anterior é defesa que
-  // some quando alguém reordena o código.
+  // The filter is applied HERE TOO, not only in the SELECT above: there is a window
+  // between reading and writing, and a defense that depends on a prior read is a defense
+  // that disappears when someone reorders the code.
   const tagServiceOrigin = input.tags !== undefined
     ? ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, input.contact_id ?? existing.contact_id)
     : null;
   await guardServiceEffect();
-  // Doc 301 = B: a troca de responsável vira `lead.assigned` pelo GATILHO, e o
-  // gatilho só vê a marca do assistido pelo cabeçalho (`escritaComMarca`).
+  // Doc 301 = B: changing the owner emits `lead.assigned` via the TRIGGER, and the
+  // trigger sees the assisted-mode mark only through the header (`escritaComMarca`).
   const { data: updated, error: updErr } = await escritaComMarca(
     supabase
       .from("crm_leads")
@@ -1131,7 +1132,7 @@ export async function updateLeadHandler(
     ctx.actor,
   ).maybeSingle();
 
-  const recusaNoUpdate = recusaDaGuardaDoBanco(ctx, updErr);
+  const recusaNoUpdate = refuseDatabaseGuard(ctx, updErr);
   if (recusaNoUpdate) throw recusaNoUpdate;
   if (updErr) {
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, updErr.message);
@@ -1146,52 +1147,52 @@ export async function updateLeadHandler(
     );
   }
 
-  // O MERGE ATÔMICO. `updated` já provou que o lead existe e é da organização,
-  // e `ctx.organization_id` vem de fonte confiável — nunca do body. A função
-  // roda com a chave de serviço (é a única a ter EXECUTE), então o filtro de
-  // organização é o argumento `p_org`.
+  // ATOMIC MERGE. `updated` has already proven the lead exists and belongs to the organization,
+  // and `ctx.organization_id` comes from a trusted source — never the body. The function
+  // runs with the service key (the only one with EXECUTE), so the organization filter
+  // is the `p_org` argument.
   if (input.custom_fields !== undefined) {
-    const { data: mesclados, error: anotarErr } = await createAdminClient().rpc(
+    const { data: mesclados, error: annotateError } = await createAdminClient().rpc(
       "fn_lead_anotar_campos",
       { p_org: ctx.organization_id, p_lead: leadId, p_campos: input.custom_fields },
     );
-    if (anotarErr) {
-      throw new ApiError(500, "internal_error", undefined, ctx.requestId, anotarErr.message);
+    if (annotateError) {
+      throw new ApiError(500, "internal_error", undefined, ctx.requestId, annotateError.message);
     }
-    // A resposta é o que EXISTE no banco, não o que esta requisição mandou: sob
-    // concorrência as duas coisas diferem, e é a do banco que vale.
-    const camposMesclados = (mesclados as Record<string, unknown> | null) ?? {};
-    (updated as Record<string, unknown>).custom_fields = camposMesclados;
+    // The response is what EXISTS in the database, not what this request sent: under
+    // concurrency those differ, and the database value wins.
+    const mergedFields = (mesclados as Record<string, unknown> | null) ?? {};
+    (updated as Record<string, unknown>).custom_fields = mergedFields;
 
-    // ── A REVISÃO POR QUILOMETRAGEM (#4376) ────────────────────────────────
+    // ── MILEAGE-BASED SERVICE REVIEW (#4376) ───────────────────────────────
     //
-    // O km que chegou pelo card (tela, API, MCP, webhook de entrada) vira a
-    // DATA PREVISTA da próxima revisão, gravada pelo mesmo `fn_lead_anotar_campos`
-    // — e o gatilho `lead.date_field_due` (#989) rearma sozinho porque a chave
-    // de disparo leva o valor da data (#1540).
+    // The mileage received on the card (UI, API, MCP, inbound webhook) becomes the
+    // EXPECTED DATE of the next service review, stored by the same `fn_lead_anotar_campos`
+    // — and the `lead.date_field_due` trigger (#989) rearms automatically because its
+    // firing key includes the date value (#1540).
     //
-    // Roda DEPOIS da escrita do km, e só quando o funil declarou a régua
-    // (`pipelines.settings.revisao_por_km`) E a instalação ligou o módulo
-    // opcional `revisao_por_km` — o portão mora dentro do módulo
-    // (`lib/revisao-por-km/no-card.ts`), não aqui. A conta em si mora em
-    // `lib/revisao-por-km/conta.ts`; aqui é só a porta, no fuso da organização.
-    // Falha aqui NÃO derruba o PATCH: o km já está gravado, e a projeção é
-    // consequência — o log diz que ela não saiu.
-    if (settingsDaEdicao !== undefined) {
+    // Runs AFTER mileage is written, and only when the pipeline declared the rule
+    // (`pipelines.settings.revisao_por_km`) AND the installation enabled the
+    // optional `revisao_por_km` module — the gate lives inside the module
+    // (`lib/revisao-por-km/no-card.ts`), not here. The calculation itself is in
+    // `lib/revisao-por-km/conta.ts`; this is only the entry point, in the organization's timezone.
+    // Failure here does NOT fail PATCH: mileage is already stored, and the projection is
+    // a consequence — the log records that it didn't happen.
+    if (editSettings !== undefined) {
       try {
-        const settingsDaLoja =
-          settingsDaEdicao !== null && typeof settingsDaEdicao === "object" && !Array.isArray(settingsDaEdicao)
-            ? (settingsDaEdicao as Record<string, unknown>)
+        const storeSettings =
+          editSettings !== null && typeof editSettings === "object" && !Array.isArray(editSettings)
+            ? (editSettings as Record<string, unknown>)
             : null;
         const armacao = await armarProximaRevisaoNoCard({
-          settings: settingsDaLoja,
+          settings: storeSettings,
           camposAnteriores:
             existing.custom_fields &&
             typeof existing.custom_fields === "object" &&
             !Array.isArray(existing.custom_fields)
               ? (existing.custom_fields as Record<string, unknown>)
               : {},
-          campos: camposMesclados,
+          campos: mergedFields,
           portas: {
             fusoDaOrganizacao: async () => {
               const { data } = await createAdminClient()
@@ -1201,11 +1202,11 @@ export async function updateLeadHandler(
                 .maybeSingle();
               return (data as { timezone?: string | null } | null)?.timezone ?? null;
             },
-            gravarCampos: async (campos) => {
+            gravarCampos: async (fields) => {
               const { data, error } = await createAdminClient().rpc("fn_lead_anotar_campos", {
                 p_org: ctx.organization_id,
                 p_lead: leadId,
-                p_campos: campos,
+                p_campos: fields,
               });
               if (error) return false;
               return data !== null && data !== undefined;
@@ -1220,52 +1221,52 @@ export async function updateLeadHandler(
             detalhe: armacao.detalhe,
           });
         }
-      } catch (erro) {
+      } catch (error) {
         logger.warn("[leads.update] revisão por km falhou", {
           organization_id: ctx.organization_id,
           lead_id: leadId,
-          error: erro instanceof Error ? erro.message : String(erro),
+          error: error instanceof Error ? error.message : String(error),
         });
       }
     }
   }
 
   const a = actorAuditPayload(ctx.actor);
-  // O QUE MUDOU, nao o que foi enviado: o formulario do dossie manda o form
-  // inteiro a cada salvamento, entao `Object.keys(input)` acusava cinco campos
-  // quando a pessoa mexeu em um. Detalhe em lib/leads/campos-alterados.ts.
+  // WHAT CHANGED, not what was sent: the record form submits the entire form
+  // on every save, so `Object.keys(input)` reported five fields
+  // when the person changed one. Details in lib/leads/campos-alterados.ts.
   //
-  // `custom_fields` entra por fora porque não passou pelo `patch`: quem mescla é
-  // o banco. Sem esta linha, anotar um campo do funil não deixaria rastro na
-  // auditoria nem na timeline — invisível é pior que errado. A pergunta é a
-  // mesma de antes ("esta requisição mudou algum campo?"), respondida contra o
-  // que ESTA requisição leu (`existing`) e não contra o que outra escrita
-  // concorrente gravou: senão a chave do vizinho apareceria como minha.
-  // ⛔ `patch` NÃO é tocado: já foi enviado ao banco, e escrever nele depois é
-  // confundir "o que pedi" com "o que ficou".
-  const camposDaAuditoria: Record<string, unknown> = { ...patch };
+  // `custom_fields` is handled separately because it didn't go through `patch`:
+  // the database performs the merge. Without this line, annotating a pipeline field would leave no trace in
+  // the audit or timeline — invisible is worse than wrong. The question is the
+  // same as before ("did this request change any field?"), answered against what THIS
+  // request read (`existing`), not what a concurrent write
+  // stored: otherwise the other person's key would appear as mine.
+  // ⛔ `patch` is NOT modified: it was already sent to the database, and changing it afterward
+  // would confuse "what I requested" with "what was stored."
+  const auditFields: Record<string, unknown> = { ...patch };
   if (input.custom_fields !== undefined) {
-    const anteriores =
+    const previousValues =
       existing.custom_fields && typeof existing.custom_fields === "object" && !Array.isArray(existing.custom_fields)
         ? (existing.custom_fields as Record<string, unknown>)
         : {};
-    camposDaAuditoria.custom_fields = { ...anteriores, ...input.custom_fields };
+    auditFields.custom_fields = { ...previousValues, ...input.custom_fields };
   }
-  const fields = camposAlterados(camposDaAuditoria, existing as Record<string, unknown>);
+  const fields = camposAlterados(auditFields, existing as Record<string, unknown>);
 
-  // A EDIÇÃO HUMANA ENTRA NA TIMELINE (wave 6). Antes disto, mexer num campo
-  // era invisível: a IA deixava rastro e o humano não — meia continuidade
-  // vendida como continuidade, e o dossiê mostraria só metade da vida do lead.
+  // HUMAN EDITS ENTER THE TIMELINE (wave 6). Before this, changing a field
+  // was invisible: AI edits left a trail and human edits didn't — half of the continuity
+  // sold as continuity, and the record showed only half the lead's life.
   //
-  // O `reason` carrega QUAIS campos mudaram porque "dados alterados" sozinho
-  // não muda o que ninguém faz a seguir; saber que mudou o VALOR é diferente de
-  // saber que mudou a descrição. Os nomes vão em português — o que a pessoa lê
-  // não pode ser o vocabulário da coluna.
-  // Salvar sem mexer em nada NAO e um acontecimento. Sem esta guarda, abrir o
-  // dossie e clicar Salvar geraria "Dados do negocio alterados" com a lista
-  // vazia — ruido na timeline exatamente na superficie que promete contar a
-  // vida do negocio.
-  const atividadeEdicao = fields.length === 0 ? { ok: true as const } : await emitLeadActivity(supabase, {
+  // `reason` carries WHICH fields changed because "data changed" alone doesn't change
+  // what anyone does next; knowing the VALUE changed differs from knowing its description changed.
+  // The names are in Portuguese — what a person reads
+  // must not be column vocabulary.
+  // Saving without changes IS NOT an event. Without this guard, opening the
+  // record and clicking Save would create "Deal data changed" with an empty list —
+  // noise in the timeline, exactly the surface that promises to tell the
+  // deal's story.
+  const editActivity = fields.length === 0 ? { ok: true as const } : await emitLeadActivity(supabase, {
     organizationId: existing.organization_id,
     leadId,
     contactId: (updated as { contact_id?: string | null }).contact_id ?? null,
@@ -1273,50 +1274,50 @@ export async function updateLeadHandler(
     sourceModule: "crm",
     sourceId: leadId,
     actor: ctx.actor,
-    // ⚠️ O REASON NOMEIA OS CAMPOS, NUNCA OS VALORES. Se você veio aqui para
-    // deixar a timeline "mais informativa" pondo o antes-e-depois — pare: neste
-    // produto o TÍTULO É O NOME DO CLIENTE ("Carlos — Clínica Vida Odonto"), e
-    // `custom_fields` é dado arbitrário do tenant, sem limite conhecido. O
-    // reason é RENDERIZADO NA TELA e vai junto em captura, exportação e ticket
-    // de suporte; o §9 proíbe PII nova em log, reason ou evidence.
+    // ⚠️ THE REASON NAMES FIELDS, NEVER VALUES. If you came here to
+    // make the timeline "more informative" by adding before-and-after values — stop: in
+    // this product the TITLE IS THE CUSTOMER'S NAME ("Carlos — Clínica Vida Odonto"), and
+    // `custom_fields` is arbitrary tenant data with no known limit. The
+    // reason is RENDERED ON SCREEN and included in captures, exports, and support tickets;
+    // §9 prohibits adding PII to logs, reasons, or evidence.
     //
-    // O VALOR DO TÍTULO, DA DESCRIÇÃO, DAS TAGS E DE `custom_fields` NÃO é
-    // guardado em lugar nenhum — nem aqui, nem no `api_audit_log`. Pôr essa
-    // PII lá ficaria fora do alcance da proteção: o audit é append-only
-    // (migration 0258) e a anonimização da LGPD (lib/lgpd/cascata.ts) não o
-    // reescreve — a cascata só insere a linha `lgpd.redact_executed`
-    // (migration 0019, passo 8). O que sobra é o expurgo por retenção (L-10:
-    // 5 anos, migration 0167).
+    // TITLE, DESCRIPTION, TAG, AND `custom_fields` VALUES are NOT
+    // stored anywhere — neither here nor in `api_audit_log`. Putting that
+    // PII there would fall outside the protection: audit is append-only
+    // (migration 0258) and LGPD anonymization (`lib/lgpd/cascata.ts`) doesn't
+    // rewrite it — the cascade only inserts the `lgpd.redact_executed` row
+    // (migration 0019, step 8). The only remaining cleanup is retention purge (L-10:
+    // 5 years, migration 0167).
     //
-    // ANTES-E-DEPOIS SÓ DOS CAMPOS TIPADOS SEM PII vai para o audit desde a
-    // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id` e
-    // `expected_close_date`, pela lista branca de `lib/leads/valores-audit.ts`
-    // — o mesmo par `{ antes, depois }` que `ai.budget_limit_changed` já grava
-    // e a ida e volta que `lead.moved` já grava em
+    // BEFORE-AND-AFTER OF ONLY THE TYPED FIELDS WITHOUT PII goes to the audit since
+    // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id`, and
+    // `expected_close_date`, using the allowlist in `lib/leads/valores-audit.ts`
+    // — the same `{ antes, depois }` pair already written by `ai.budget_limit_changed`
+    // and the from/to values recorded by `lead.moved` in
     // `from_stage_id`/`to_stage_id`.
     //
-    // NÃO confunda com a atividade de autorização vencida (wave 4), que mostra
-    // antes-e-depois DE PROPÓSITO: lá o texto é a proposta do PRÓPRIO AGENTE,
-    // escrita por máquina. A origem do texto é que decide, não a forma da frase.
+    // DON'T confuse this with the expired-authorization activity (wave 4), which deliberately
+    // shows before-and-after: there the text is the proposal written by the AGENT ITSELF,
+    // generated by a machine. The text's origin determines the rule, not its wording.
     reason: `Alterou ${listaLegivel(fields)}`,
     payload: { fields },
   });
-  if (!atividadeEdicao.ok) {
-    // Rastro de mutação já ocorrida: falha BAIXO, mas contada (ver
+  if (!editActivity.ok) {
+    // Trace of a mutation that already happened: fail LOW, but count it (see
     // lib/leads/activity-write-failure.ts).
     await registraFalhaDeAtividade(supabase, {
       organizationId: existing.organization_id,
       leadId,
       tipo: "lead_edited",
       origem: "leads/_handler.updateLeadHandler",
-      erro: atividadeEdicao.error,
+      erro: editActivity.error,
       requestId: ctx.requestId,
     });
   }
 
-  // A mesma guarda da timeline, agora também no barramento: desde a #1749 o
-  // `lead.updated` é gatilho de automação, e clicar Salvar sem mexer em nada
-  // dispararia toda regra "quando um negócio for alterado" sem condição.
+  // The same guard as the timeline, now also on the event bus: since #1749,
+  // `lead.updated` triggers automation, and clicking Save without changes
+  // would fire every "when a deal changes" rule unconditionally.
   if (fields.length > 0) {
     await supabase
       .rpc("emit_event", {
@@ -1351,15 +1352,15 @@ export async function updateLeadHandler(
     }
   }
 
-  // ── A ÚLTIMA LEITURA VEM DEPOIS DA ÚLTIMA ESCRITA (issue #916) ─────────────
+  // ── THE FINAL READ COMES AFTER THE FINAL WRITE (issue #916) ────────────────
   //
-  // O mesmo defeito do `moveLeadHandler`, no PATCH do dossiê: `updated` é o
-  // retorno do UPDATE, e a atividade `lead_edited` gravada acima está na lista
-  // positiva de `fn_update_last_activity_at` (supabase/baseline.sql) — o gatilho
-  // faz `update crm_leads` numa transação POSTERIOR, e `fn_set_updated_at` troca
-  // o `updated_at` de novo. Devolver `updated` entregava ao quadro um carimbo
-  // que a própria edição já invalidou: `useEditLead` o grava no cache, e o
-  // arrasto seguinte levava 409 mesmo com o conserto do cliente.
+  // Same bug as `moveLeadHandler`, in the record PATCH: `updated` is the
+  // UPDATE return value, and the `lead_edited` activity written above is on the
+  // positive list in `fn_update_last_activity_at` (`supabase/baseline.sql`) — the trigger
+  // runs `update crm_leads` in a LATER transaction, and `fn_set_updated_at` changes
+  // `updated_at` again. Returning `updated` gave the board a timestamp
+  // invalidated by the edit itself: `useEditLead` caches it, and the
+  // next drag returned 409 despite the client-side fix.
   const { data: fresh } = await supabase
     .from("crm_leads")
     .select(LEAD_COLS)
@@ -1367,14 +1368,14 @@ export async function updateLeadHandler(
     .eq("id", leadId)
     .maybeSingle();
 
-  // ANTES E DEPOIS DOS CAMPOS TIPADOS, NÃO DO TEXTO (issue #1755).
+  // BEFORE AND AFTER FOR TYPED FIELDS, NOT TEXT (issue #1755).
   //
-  // A lista branca mora em lib/leads/valores-audit.ts, junto com a medição de
-  // por que é branca (audit append-only que a cascata da LGPD não reescreve).
-  // Título, descrição, tags e `custom_fields` ficam de fora por construção —
-  // `fields`, com os NOMES, continua dizendo que eles mudaram.
-  const valores = valoresAntesDepois(
-    camposDaAuditoria,
+  // The allowlist is in lib/leads/valores-audit.ts, alongside the explanation
+  // for why it's an allowlist (append-only audit that the LGPD cascade doesn't rewrite).
+  // Title, description, tags, and `custom_fields` are excluded by design —
+  // `fields`, containing the NAMES, still records that they changed.
+  const values = valoresAntesDepois(
+    auditFields,
     existing as Record<string, unknown>,
     fields,
   );
@@ -1389,8 +1390,8 @@ export async function updateLeadHandler(
     metadata: {
       ...a.metadataActor,
       fields,
-      // Omitido quando vazio: editar SÓ texto grava a mesma linha de antes.
-      ...(Object.keys(valores).length > 0 ? { valores } : {}),
+      // Omitted when empty: an unchanged text-only edit stores the same row.
+      ...(Object.keys(values).length > 0 ? { valores: values } : {}),
     },
   });
 
@@ -1398,29 +1399,29 @@ export async function updateLeadHandler(
 }
 
 // ---------------------------------------------------------------------------
-// move (within same pipeline) — extraido para reuso pelo MCP (S-13.04)
+// move (within the same pipeline) — extracted for reuse by MCP (S-13.04)
 // ---------------------------------------------------------------------------
 
 export interface MoveLeadAdminInput {
   to_stage_id: string;
-  /** Posição fracionária opcional. Sem ela: outra etapa entra no TOPO (min − 1000, #3461); a mesma etapa vai para o fim (max + 1000). */
+  /** Optional fractional position. Without it: another stage enters at the TOP (min − 1000, #3461); the same stage goes to the end (max + 1000). */
   position_in_stage?: number;
   reason?: string;
   /**
-   * O motivo da perda, quando a etapa de destino é de perda (issue #917).
+   * Loss reason when the destination stage is a loss stage (issue #917).
    *
-   * ⚠️ NÃO é o mesmo `reason` de cima, e por isso são dois campos: `reason` é a
-   * nota humana que entra na timeline ("cliente achou caro"), texto livre; este é
-   * o `crm_leads.lost_reason`, que o banco confere contra o vocabulário do funil
-   * (canônico + `settings.lost_reasons` do pipeline). Um valor de texto livre aqui
-   * não é recusado por esta função — é recusado pelo trigger, e a rota devolve a
-   * recusa de negócio (`recusaDeMotivoDaPerdaPeloBanco`). Quem decide se há de
-   * exigir ou não é `lib/leads/motivo-da-perda.ts`, o mesmo dos outros caminhos.
+   * ⚠️ This is NOT the same as the `reason` above, which is why there are two fields: `reason` is the
+   * human note added to the timeline ("customer thought it was expensive"), free text; this is
+   * `crm_leads.lost_reason`, which the database validates against the pipeline vocabulary
+   * (canonical + `settings.lost_reasons` for the pipeline). A free-text value here
+   * is not rejected by this function — the trigger rejects it, and the route returns the
+   * business-rule rejection (`recusaDeMotivoDaPerdaPeloBanco`). Whether to
+   * require it is decided by `lib/leads/motivo-da-perda.ts`, same as other paths.
    */
   lost_reason?: string | null;
   /**
-   * O motivo do ganho, quando a etapa de destino fecha o negócio como ganho
-   * (issue #1536) — espelho do `lost_reason`, mesma disciplina de escrita.
+   * The win reason when the destination stage closes the deal as won
+   * (issue #1536) — counterpart to `lost_reason`, same write discipline.
    */
   won_reason?: string | null;
 }
@@ -1449,8 +1450,8 @@ export async function moveLeadHandler(
       traduzir("Lead not found.", ctx.idioma ?? "en"),
     );
   }
-  // Mover negócio de pessoal é escrita para fora da operação (spec 21, etapa 12).
-  await recusaPessoalNaEscrita(
+  // Moving a personal-contact deal is a write outside the operation (spec 21, step 12).
+  await refusePersonalWrite(
     supabase,
     ctx,
     (lead as { contact_id?: string | null }).contact_id,
@@ -1483,15 +1484,15 @@ export async function moveLeadHandler(
     );
   }
 
-  // ── RETOMAR COMO NOVO NEGÓCIO (issue #1538) ────────────────────────────────
+  // ── RESUME AS A NEW DEAL (issue #1538) ────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de TODO cliente que não é o board: IA,
-  // lote (`create_or_move_lead`), automações e a tool MCP
-  // `crm_move_lead_stage`. Nenhum deles pode reabrir um negócio encerrado num
-  // funil `novo_negocio` — a mesma pergunta e a MESMA função da rota de arrasto,
-  // porque duas réguas para a mesma regra é como o defeito nasce.
-  // Vem ANTES da régua de campos, como no arrasto: um encerrado que não reabre
-  // não tem campo de etapa a pedir.
+  // This handler writes stages for EVERY client other than the board: AI,
+  // batch (`create_or_move_lead`), automations, and the MCP tool
+  // `crm_move_lead_stage`. None may reopen a closed deal in a
+  // `novo_negocio` pipeline — same question and SAME function as the drag route,
+  // because duplicating a rule is how bugs begin.
+  // Runs BEFORE required-field validation, as in drag: a closed deal that cannot reopen
+  // has no destination-stage fields to request.
   const settings = await settingsDoFunil(supabase, lead.pipeline_id);
   {
     const recusa = recusaReabertura({
@@ -1513,56 +1514,56 @@ export async function moveLeadHandler(
 
   let position = input.position_in_stage;
   if (position === undefined) {
-    // ── SEM POSIÇÃO: A ENTRADA VAI PARA O TOPO (issue #3461, item 1) ────────
+    // ── NO POSITION: ENTRY GOES TO THE TOP (issue #3461, item 1) ─────────
     //
-    // Este é o caminho de quem move etapa SEM passar pelo quadro — a tool MCP
-    // `crm_move_lead_stage`, a ação `create_or_move_lead` e o espelho de etapa
-    // do agente. Era `MAX + 1000` (fim da coluna) e é por isso que a conversa
-    // transferida pelo Inbox aparecia no fim. Agora a etapa de DESTINO manda o
-    // primeiro card, e a entrada fica acima dele.
+    // This is the path that moves a stage WITHOUT going through the board — the MCP tool
+    // `crm_move_lead_stage`, the `create_or_move_lead` action, and the agent's stage mirror.
+    // It used to be `MAX + 1000` (bottom of the column), which is why the conversation
+    // transferred from the Inbox appeared last. Now the DESTINATION stage determines the
+    // first card, and the incoming card goes above it.
     //
-    // A MESMA ETAPA fica de fora de propósito: mover para onde o card já está
-    // é reordenação sem alvo — não há "chegada" a homenagear, e mandá-lo ao
-    // topo transformaria um reordenar em "pular para o começo". Continua no
-    // fim, como era.
-    const mesmaEtapaJa = stage.id === lead.stage_id;
+    // The SAME STAGE is deliberately excluded: moving a card where it already is
+    // is a reorder with no destination — there's no "arrival" to honor, and sending it to the
+    // top would turn a reorder into "jump to the beginning." It stays at the
+    // bottom, as before.
+    const alreadySameStage = stage.id === lead.stage_id;
     const { data: ponta } = await supabase
       .from("crm_leads")
       .select("position_in_stage")
       .eq("stage_id", input.to_stage_id)
-      .order("position_in_stage", { ascending: mesmaEtapaJa ? false : true })
+      .order("position_in_stage", { ascending: alreadySameStage ? false : true })
       .limit(1)
       .maybeSingle();
-    const valorDaPonta = ponta?.position_in_stage == null ? null : Number(ponta.position_in_stage);
-    position = mesmaEtapaJa
-      ? valorDaPonta == null
+    const edgeValue = ponta?.position_in_stage == null ? null : Number(ponta.position_in_stage);
+    position = alreadySameStage
+      ? edgeValue == null
         ? 1000
-        : valorDaPonta + 1000
-      : posicaoDeEntradaNaEtapa(valorDaPonta);
+        : edgeValue + 1000
+      : posicaoDeEntradaNaEtapa(edgeValue);
   }
 
-  // ── A MESMA ETAPA É REORDENAÇÃO, NÃO ENTRADA ────────────────────────────────
+  // ── SAME STAGE IS A REORDER, NOT AN ENTRY ──────────────────────────────────
   //
-  // O negócio que já está NA etapa de destino não está ENTRANDO nela: mover para
-  // onde ele já está só troca a posição. A rota do quadro compara o destino com
-  // `lead.stage_id` antes da régua e pula a régua por isso; aqui a comparação
-  // faltava, e este handler é o escritor de etapa de tudo que NÃO é o quadro (o
-  // MCP `crm_move_lead_stage`, a ação `create_or_move_lead`) — reordenar numa
-  // coluna exigente devolvia a frase de campos faltando e a execução aparecia
-  // como failed na aba Atividade.
+  // A deal already IN the destination stage is not ENTERING it: moving it where
+  // it already is only changes its position. The board route compares the destination with
+  // `lead.stage_id` before validation and skips validation for that reason; here the comparison
+  // was missing, and this handler writes stages for everything that is NOT the board (the
+  // MCP `crm_move_lead_stage` and `create_or_move_lead` action) — reordering in a
+  // required-field column returned the missing-fields message and execution appeared
+  // as failed in the Activity tab.
   //
-  // Fora da régua, e não dentro dela: `campos-exigidos.ts` segue sem saber o que
-  // é "mesma etapa" — quem sabe é quem lê a etapa atual ao lado do destino.
-  const mesmaEtapa = stage.id === lead.stage_id;
+  // Keep this outside the rule: `campos-exigidos.ts` doesn't need to know what
+  // "same stage" means — only the caller, which reads current and destination stages, knows.
+  const sameStage = stage.id === lead.stage_id;
 
-  // ── OS CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────────────
+  // ── REQUIRED FIELDS (issue #1536) ─────────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de TODOS os clientes que não são o board
-  // (MCP `crm_move_lead_stage`, ações de automação), então a régua é a MESMA do
-  // arrasto, decidida pela MESMA função: o que falta vira 422 com
-  // `details.faltando`, e a tool do MCP devolve a frase ao modelo — que pergunta
-  // ao cliente ou passa para o humano, em vez de mover calado.
-  const vereditoDeCampos = mesmaEtapa
+  // This handler writes stages for ALL clients other than the board
+  // (MCP `crm_move_lead_stage`, automation actions), so it uses the SAME rule as
+  // drag, decided by the SAME function: missing fields produce a 422 with
+  // `details.faltando`, and the MCP tool returns the message to the model — which asks
+  // the customer or hands off to a human instead of moving silently.
+  const fieldVerdict = sameStage
     ? { faltando: [] }
     : validaCamposExigidos({
         lead: lead as Record<string, unknown>,
@@ -1574,47 +1575,47 @@ export async function moveLeadHandler(
         },
         motivoDeGanho: input.won_reason ?? null,
       });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, ctx.idioma);
+  if (fieldVerdict.faltando.length > 0) {
+    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, ctx.idioma);
     throw new ApiError(
       422,
       recusa.codigo,
-      { faltando: vereditoDeCampos.faltando },
+      { faltando: fieldVerdict.faltando },
       ctx.requestId,
       recusa.mensagem,
     );
   }
   if (stage.is_won) {
-    const recusaGanho = recusaDeMotivoDoGanho({
+    const winRefusal = recusaDeMotivoDoGanho({
       motivo: input.won_reason,
       settingsDoFunil: settings,
       idioma: ctx.idioma,
     });
-    if (recusaGanho) {
-      throw new ApiError(422, recusaGanho.codigo, undefined, ctx.requestId, recusaGanho.mensagem);
+    if (winRefusal) {
+      throw new ApiError(422, winRefusal.codigo, undefined, ctx.requestId, winRefusal.mensagem);
     }
   }
 
-  // ── O MOTIVO DA PERDA (issue #917) ──────────────────────────────────────────
+  // ── LOSS REASON (issue #917) ──────────────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de TODOS os clientes que não são o board
-  // (MCP `crm_move_lead_stage`, ações de automação), e a regra é a mesma do
-  // arrasto: etapa de perda exige motivo, e o motivo sai na mesma escrita.
-  const veredito = decideMotivoDaPerda({
+  // This handler writes stages for ALL clients other than the board
+  // (MCP `crm_move_lead_stage`, automation actions), and uses the same rule as
+  // drag: a loss stage requires a reason, and the reason is saved in the same write.
+  const verdict = decideMotivoDaPerda({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
     motivoAtual: (lead as { lost_reason?: string | null }).lost_reason ?? null,
     idioma: ctx.idioma,
   });
-  if (!veredito.ok) {
-    throw new ApiError(422, veredito.codigo, undefined, ctx.requestId, veredito.mensagem);
+  if (!verdict.ok) {
+    throw new ApiError(422, verdict.codigo, undefined, ctx.requestId, verdict.mensagem);
   }
 
   const serviceOrigin = ctx.serviceOrigin ?? await observeServiceOrigin(createAdminClient(), ctx.organization_id, lead.contact_id);
   const nowIso = new Date().toISOString();
   await guardServiceEffect();
-  // Doc 301 = B: etapa de ganho/perda vira `lead.won`/`lead.lost` pelo GATILHO,
-  // e o gatilho só vê a marca do assistido pelo cabeçalho (`escritaComMarca`).
+  // Doc 301 = B: won/lost stages emit `lead.won`/`lead.lost` via the TRIGGER,
+  // and the trigger sees the assisted-mode mark only in the header (`escritaComMarca`).
   const { data: updated, error: updErr } = await escritaComMarca(
     supabase
       .from("crm_leads")
@@ -1622,7 +1623,7 @@ export async function moveLeadHandler(
         stage_id: input.to_stage_id,
         position_in_stage: position,
         updated_at: nowIso,
-        ...veredito.patch,
+        ...verdict.patch,
         ...(stage.is_won && input.won_reason?.trim()
           ? { won_reason: input.won_reason.trim() }
           : {}),
@@ -1634,8 +1635,8 @@ export async function moveLeadHandler(
   ).maybeSingle();
 
   if (updErr) {
-    // Rede de segurança (#917) — mesma da rota de arrasto: recusa do banco por
-    // motivo da perda vira recusa de negócio, nunca 500.
+    // Safety net (#917), same as the drag route: a database rejection for
+    // missing loss reason becomes a business-rule rejection, never a 500.
     const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
     if (recusa) {
       throw new ApiError(422, recusa.codigo, undefined, ctx.requestId, recusa.mensagem);
@@ -1652,81 +1653,81 @@ export async function moveLeadHandler(
     );
   }
 
-  // ── O FINANCEIRO DO FECHO (#3602, fatias 3 e 4) ────────────────────────────
+  // ── CLOSE-OUT FINANCE (#3602, slices 3 and 4) ─────────────────────────────
   //
-  // Ganhar com `recurring_value_cents` declarado cria o molde da receita
-  // mensal (`recurring_entries`) ligado a este negócio; perder desativa o molde
-  // DELE. Sem isto, a recorrência do card era só um número na tela: o cron que
-  // gera as contas a receber nunca ficava sabendo dela, e quem vendia "setup +
-  // mensalidade" continuava lançando a mensalidade à mão — até esquecer.
+  // Winning with `recurring_value_cents` set creates the monthly revenue template
+  // (`recurring_entries`) linked to this deal; losing deactivates its template.
+  // Otherwise, the card's recurrence was just a number on screen: the cron that
+  // generates receivables never knew about it, and sellers of "setup +
+  // monthly fee" kept entering the monthly amount by hand — until they forgot.
   //
-  // ── Por que AQUI, e não na rota do quadro ─────────────────────────────────
+  // ── Why HERE, not in the board route ─────────────────────────────────────
   //
-  // Este handler é o escritor de etapa de tudo que NÃO é o arrasto (MCP
-  // `crm_move_lead_stage`, ações de automação, lote, IA). O arrasto e o botão
-  // Ganhar têm rota própria e convergem no mesmo `status = 'won'`; a fatia do
-  // molde nasce aqui, e o arrasto fica de fora desta onda, declarado no PR
-  // (é a próxima fatia, junto com a flag por funil).
+  // This handler writes stages for everything that is NOT a drag (MCP
+  // `crm_move_lead_stage`, automation actions, batch, AI). Drag and the
+  // Win button have their own routes and converge on the same `status = 'won'`; this slice
+  // creates the template here, while drag is outside this wave, as declared in the PR
+  // (it's the next slice, alongside the per-pipeline flag).
   //
-  // ── Por que admin client ──────────────────────────────────────────────────
+  // ── Why an admin client ───────────────────────────────────────────────────
   //
-  // `recurring_entries` é tabela do módulo financeiro e a policy de escrita
-  // exige `manager` na organização: um agente de IA que move o card não tem
-  // esse papel, mas TEM o direito de fechar o negócio. Mesmo desenho do
-  // consumidor de `lead.won` (`comanda-do-ganho.handler.ts`). O isolamento por
-  // empresa não vem do RLS aqui: vem do `organization_id` do PRÓPRIO negócio,
-  // gravado assim nas duas funções (e provado em
+  // `recurring_entries` belongs to the finance module, and its write policy
+  // requires `manager` in the organization: an AI agent moving the card doesn't have
+  // that role, but it DOES have permission to close the deal. Same design as the
+  // `lead.won` consumer (`comanda-do-ganho.handler.ts`). Organization isolation
+  // doesn't come from RLS here: it comes from the deal's OWN `organization_id`,
+  // supplied to both functions (and proven by
   // `tests/invariants/recorrencia-do-negocio.test.ts`).
   //
-  // ── Falha BAIXA ───────────────────────────────────────────────────────────
+  // ── Fail LOW ──────────────────────────────────────────────────────────────
   //
-  // O card já moveu. Um financeiro que não nasceu vira log e um molde que
-  // alguém cria à mão; derrubar o fecho do negócio por causa dele seria pior.
-  // Não é silêncio: cada desfecho de erro sai no `console.error` com o request.
-  if (!mesmaEtapa && (stage.is_won || stage.is_lost)) {
-    const financeiro = createAdminClient();
+  // The card has already moved. A finance record that wasn't created becomes a log and a template
+  // someone can create manually; blocking the deal close over it would be worse.
+  // This isn't silent: every error outcome is logged with the request via `console.error`.
+  if (!sameStage && (stage.is_won || stage.is_lost)) {
+    const finance = createAdminClient();
     try {
       if (stage.is_won) {
-        const valorRecorrente =
+        const recurringValue =
           (lead as { recurring_value_cents?: number | string | null }).recurring_value_cents ?? null;
-        // Sem valor declarado não há receita mensal: nem chega ao banco (o
-        // caminho comum é o ganho de valor único).
-        if (valorRecorrente !== null) {
-          const desfecho = await recorrenciaDoNegocio(financeiro, {
+        // With no declared amount there is no monthly revenue: it never reaches the database (the
+        // common path is a one-time-value win).
+        if (recurringValue !== null) {
+          const outcome = await recorrenciaDoNegocio(finance, {
             organizationId: lead.organization_id,
             leadId,
             pipelineId: lead.pipeline_id,
-            valorCents: valorRecorrente,
+            valorCents: recurringValue,
             criadoEm: (lead as { created_at?: string | null }).created_at ?? null,
             meses: (lead as { recurring_months?: number | null }).recurring_months ?? null,
             userId: ctx.actor.type === "user" ? ctx.actor.id : null,
           });
-          if (desfecho.estado === "falhou") {
+          if (outcome.estado === "falhou") {
             console.error("[lead.move] recorrência do negócio falhou", {
               request_id: ctx.requestId,
               lead_id: leadId,
-              erro: desfecho.erro,
+              erro: outcome.erro,
             });
           }
         }
       } else {
-        const desfecho = await desativaRecorrenciaDoNegocio(financeiro, {
+        const outcome = await desativaRecorrenciaDoNegocio(finance, {
           organizationId: lead.organization_id,
           leadId,
         });
-        if (desfecho.estado === "falhou") {
+        if (outcome.estado === "falhou") {
           console.error("[lead.move] desativação da recorrência falhou", {
             request_id: ctx.requestId,
             lead_id: leadId,
-            erro: desfecho.erro,
+            erro: outcome.erro,
           });
         }
       }
-    } catch (erro) {
+    } catch (error) {
       console.error("[lead.move] financeiro do fecho lançou", {
         request_id: ctx.requestId,
         lead_id: leadId,
-        erro: erro instanceof Error ? erro.message : String(erro),
+        erro: error instanceof Error ? error.message : String(error),
       });
     }
   }
@@ -1743,9 +1744,9 @@ export async function moveLeadHandler(
         from_stage_id: lead.stage_id,
         to_stage_id: input.to_stage_id,
         position_in_stage: position,
-        // `updated` é o retorno do próprio UPDATE, e `trg_crm_lead_close_on_stage`
-        // é BEFORE (baseline.sql): o `status` que o gatilho escreveu já está
-        // aqui. Ler a releitura do fim seria amarrar este evento à ordem dela.
+        // `updated` is the UPDATE's own return value, and `trg_crm_lead_close_on_stage`
+        // runs BEFORE (baseline.sql): the `status` set by the trigger is already
+        // here. Reading the final re-fetch would couple this event to that query's order.
         status: (updated as { status: string }).status,
       },
       p_metadata: { request_id: ctx.requestId, ...a.metadataActor },
@@ -1755,18 +1756,18 @@ export async function moveLeadHandler(
       if (error) console.error("[lead.move] emit_event failed", error.message);
     });
 
-  // Wave 3 (CORE 2): a mudança de estágio entra no barramento da vida do lead.
-  // É mudança de ESTADO do negócio — passa no teste "isto muda o que alguém
-  // faria a seguir?". O nome do estágio de origem sai de crm_stages para o
-  // reason ser legível ("Movido de Avaliação para Proposta enviada") em vez de
-  // dois UUIDs.
+  // Wave 3 (CORE 2): the stage change enters the lead lifecycle event bus.
+  // It changes the deal's STATE — it passes the test "does this change what someone
+  // does next?" The source stage name comes from crm_stages so the
+  // reason is readable ("Moved from Evaluation to Proposal") instead of
+  // two UUIDs.
   const { data: fromStage } = await supabase
     .from("crm_stages")
     .select("name")
     .eq("id", lead.stage_id)
     .maybeSingle();
 
-  const atividade = await emitLeadActivity(supabase, {
+  const activity = await emitLeadActivity(supabase, {
     organizationId: lead.organization_id,
     leadId,
     contactId: (lead as { contact_id: string | null }).contact_id,
@@ -1783,16 +1784,16 @@ export async function moveLeadHandler(
       pipeline_id: lead.pipeline_id,
     },
   });
-  // ── O LAÇO (spec 17 passo 5) ──────────────────────────────────────────────
+  // ── THE FEEDBACK LOOP (spec 17, step 5) ────────────────────────────────────
   //
-  // Um humano mover um card que a IA moveu por último é o retorno que fecha o
-  // ciclo: sem isto o produto tem caminho e não tem aprendizado — a IA erra
-  // igual amanhã, e alguém corrige de novo, para sempre e em silêncio.
+  // A human moving a card most recently moved by AI is the feedback that closes the
+  // loop: without it, the product has a path but doesn't learn — AI makes the same mistake
+  // tomorrow, someone corrects it again, forever and silently.
   //
-  // Só para ator HUMANO: a IA reorganizando o próprio trabalho não é correção.
+  // Only for a HUMAN actor: AI reorganizing its own work is not a correction.
   if (ctx.actor.type === "user") {
     try {
-      const { data: historico } = await supabase
+      const { data: history } = await supabase
         .from("crm_lead_activities")
         .select("actor_kind, actor_agent_id, payload, performed_at")
         .eq("organization_id", lead.organization_id)
@@ -1801,14 +1802,14 @@ export async function moveLeadHandler(
         .order("performed_at", { ascending: false })
         .limit(5);
 
-      const anteriores = ((historico ?? []) as Array<{
+      const previousValues = ((history ?? []) as Array<{
         actor_kind: string | null;
         actor_agent_id: string | null;
         payload: { from_stage_id?: string; to_stage_id?: string } | null;
         performed_at: string;
       }>)
-        // A atividade que ACABOU de ser emitida está aqui: descartá-la é o que
-        // impede o movimento de se comparar consigo mesmo e virar "correção".
+        // The activity just emitted is present here: discarding it prevents
+        // the movement from comparing itself to itself and being labeled a "correction."
         .filter((h) => h.performed_at < new Date(Date.now() - 500).toISOString())
         .map((h) => ({
           actorKind: h.actor_kind,
@@ -1818,13 +1819,13 @@ export async function moveLeadHandler(
           agentId: h.actor_agent_id,
         }));
 
-      const veredito = ehCorrecaoDeMovimentoDaIa({
-        anteriores,
+      const verdict = ehCorrecaoDeMovimentoDaIa({
+        anteriores: previousValues,
         deEtapa: lead.stage_id,
         paraEtapa: input.to_stage_id,
       });
 
-      if (veredito.ehCorrecao) {
+      if (verdict.ehCorrecao) {
         await emitLeadActivity(supabase, {
           organizationId: lead.organization_id,
           leadId,
@@ -1834,54 +1835,54 @@ export async function moveLeadHandler(
           sourceId: leadId,
           actor: ctx.actor,
           reason:
-            veredito.tipo === "devolucao"
+            verdict.tipo === "devolucao"
               ? "A person moved the deal back to where it was before the assistant"
               : "A person moved the deal to a different stage than the one the assistant chose",
           payload: {
-            tipo: veredito.tipo,
-            // A etapa da IA é o dado do agregado: é ela que aparece em "o
-            // assistente está mandando gente para X cedo demais".
-            etapa_da_ia: veredito.etapaDaIa,
-            etapa_do_humano: veredito.etapaDoHumano,
-            agent_id: veredito.agentId,
+            tipo: verdict.tipo,
+            // The AI's stage is the aggregate's data: it appears in "the
+            // assistant is sending people to X too early."
+            etapa_da_ia: verdict.etapaDaIa,
+            etapa_do_humano: verdict.etapaDoHumano,
+            agent_id: verdict.agentId,
             pipeline_id: lead.pipeline_id,
           },
         });
       }
     } catch {
-      // O laço NUNCA derruba a movimentação: o card já moveu, e o dono não pode
-      // perder a operação porque a medição do aprendizado falhou.
+      // The loop NEVER blocks the move: the card has already moved, and the owner
+      // must not lose the operation because learning measurement failed.
     }
   }
 
-  if (!atividade.ok) {
-    // Falha BAIXO: o card já moveu e bloquear deixaria o negócio refém da
-    // timeline. Mas falhar baixo é escolher não bloquear, não escolher não
-    // contar — o rastro perdido vira evento e alerta.
+  if (!activity.ok) {
+    // Fail LOW: the card has already moved; blocking would hold the deal hostage to the
+    // timeline. But failing low means choosing not to block, not choosing not to
+    // count — the lost trace becomes an event and an alert.
     await registraFalhaDeAtividade(supabase, {
       organizationId: lead.organization_id,
       leadId,
       tipo: "stage_changed",
       origem: "leads/_handler.moveLeadHandler",
-      erro: atividade.error,
+      erro: activity.error,
       requestId: ctx.requestId,
     });
   }
 
-  // ── A ÚLTIMA LEITURA VEM DEPOIS DA ÚLTIMA ESCRITA (issue #916) ─────────────
+  // ── THE FINAL READ COMES AFTER THE FINAL WRITE (issue #916) ────────────────
   //
-  // Reler o lead ANTES de gravar a atividade devolvia um `updated_at` que a
-  // própria requisição já invalidava: o INSERT de `stage_changed` dispara
-  // `trg_update_last_activity_at`, cuja lista positiva inclui `stage_changed`
-  // (baseline.sql), e o `update crm_leads` dele passa por `fn_set_updated_at`
-  // (`new.updated_at := now()`, incondicional). Quem guardar esta resposta para
-  // a próxima trava otimista leva 409 no gesto seguinte.
+  // Re-reading the lead BEFORE writing the activity returned an `updated_at` that the
+  // request itself then invalidated: inserting `stage_changed` fires
+  // `trg_update_last_activity_at`, whose positive list includes `stage_changed`
+  // (baseline.sql), and its `update crm_leads` passes through `fn_set_updated_at`
+  // (`new.updated_at := now()`, unconditionally). Anyone saving this response for
+  // the next optimistic lock gets a 409 on the next action.
   //
-  // Este é o caminho da IA, do lote e das automações — o irmão de
-  // `app/api/v1/leads/[id]/move/route.ts`, onde a mesma inversão já foi
-  // corrigida. `agent_move_corrected` NÃO está na lista positiva, mas a
-  // releitura vem depois dele também: a ordem certa não depende de qual tipo
-  // está na lista hoje.
+  // This is the AI, batch, and automation path — sibling to
+  // `app/api/v1/leads/[id]/move/route.ts`, where the same inversion was
+  // fixed. `agent_move_corrected` is NOT on the positive list, but the
+  // re-fetch happens after it too: correct ordering doesn't depend on which type
+  // is on the list today.
   const { data: fresh } = await supabase
     .from("crm_leads")
     .select("*")
@@ -1912,31 +1913,31 @@ export async function moveLeadHandler(
 
 export interface RetomarLeadInput {
   /**
-   * A etapa da NOVA tentativa — a que quem arrastou tentou usar. Sem ela, a
-   * primeira etapa aberta do funil (mesma escolha do clone sem `stage_id`).
+   * The stage for the NEW attempt — the one the drag action tried to use. Without it, use
+   * the pipeline's first open stage (same choice as clone without `stage_id`).
    */
   stage_id?: string;
 }
 
 /**
- * RETOMAR UM NEGÓCIO PERDIDO COMO NEGÓCIO NOVO (issue #1538).
+ * RESUME A LOST DEAL AS A NEW DEAL (issue #1538).
  *
- * É a porta que o 409 `reabertura_cria_novo` aponta: o negócio encerrado NÃO é
- * tocado (continua com o status e o motivo dele), e nasce outro lead no MESMO
- * funil, com o mesmo contato, `source = "retomada"` e
- * `retomado_de_lead_id` apontando para a origem — a coluna (migration 0425) por
- * onde "quantas tentativas até fechar" é derivado. A criação passa pelo
- * `createLeadHandler`, então o `lead.created`, a auditoria e a linha do tempo
- * são os MESMOS de um lead novo: uma retomada não é um lead de segunda classe.
+ * This is the destination for the 409 `reabertura_cria_novo`: the closed deal is NOT
+ * touched (its status and reason remain), and another lead is created in the SAME
+ * pipeline, with the same contact, `source = "retomada"`, and
+ * `retomado_de_lead_id` pointing to the original — the column (migration 0425) used
+ * to derive "attempts until close." Creation goes through
+ * `createLeadHandler`, so `lead.created`, audit, and timeline are the
+ * SAME as for a new lead: a resumed deal is not a second-class lead.
  *
- * Serve a rota `POST /api/v1/leads/{id}/retomar` e a tool MCP
- * `crm_retomar_lead` — dois call sites, um só caminho, como `/move` ×
+ * Serves the `POST /api/v1/leads/{id}/retomar` route and the MCP tool
+ * `crm_retomar_lead` — two call sites, one path, like `/move` and
  * `moveLeadHandler`.
  *
- * Exige origem ENCRERRADA (`reabertura_lead_aberto`): retomar um negócio que
- * já está aberto duplicaria o card que já está no quadro. O modo do funil NÃO
- * entra aqui — em `mesmo_registro` quem decide se um encerrado reabre é o
- * arrasto; esta porta existe para quem quer a nova tentativa de propósito.
+ * Requires a CLOSED original (`reabertura_lead_aberto`): resuming an already
+ * open deal would duplicate the card already on the board. Pipeline mode does NOT
+ * apply here — in `mesmo_registro`, drag decides whether a closed deal reopens;
+ * this path is for an intentional new attempt.
  */
 export async function retomarLeadHandler(
   supabase: SB,
@@ -1976,9 +1977,9 @@ export async function retomarLeadHandler(
     custom_fields?: Record<string, unknown> | null;
     lost_reason?: string | null;
   };
-  // Retomar para pessoal abriria um negócio novo para fora da operação: a
-  // retomada é escrita e recusa como as outras (spec 21, etapa 12).
-  await recusaPessoalNaEscrita(supabase, ctx, origemTipada.contact_id);
+  // Resuming a personal contact would create a new deal outside the operation:
+  // resumption is a write and is rejected like the others (spec 21, step 12).
+  await refusePersonalWrite(supabase, ctx, origemTipada.contact_id);
   if (origemTipada.status === "open") {
     throw new ApiError(
       422,
@@ -1989,12 +1990,12 @@ export async function retomarLeadHandler(
     );
   }
 
-  // IDEMPOTÊNCIA: a origem já tem uma retomada ABERTA? Então a resposta é ela —
-  // retomar duas vezes (clique repetido, tool MCP chamada de novo) não abre um
-  // segundo negócio para a mesma tentativa. Retomada já encerrada não conta: aí
-  // uma nova tentativa é legítima.
-  // ponytail: não é atômico sob concorrência (duas chamadas simultâneas ainda
-  // criam duas); o upgrade é um índice único parcial em
+  // IDEMPOTENCY: does the original already have an OPEN resumed deal? Return it —
+  // repeating the action (double-click, MCP tool called again) must not open a
+  // second deal for the same attempt. A resumed deal that's already closed doesn't count:
+  // another attempt is legitimate.
+  // ponytail: not atomic under concurrency (two simultaneous calls can still create two);
+  // the upgrade is a partial unique index on
   // (retomado_de_lead_id) where status = 'open'.
   const { data: jaRetomado, error: jaErr } = await supabase
     .from("crm_leads")
@@ -2009,22 +2010,22 @@ export async function retomarLeadHandler(
   }
   if (jaRetomado) return ocultarProvaMetaNaResposta(jaRetomado as Record<string, unknown>);
 
-  const { data: funil, error: funilErr } = await supabase
+  const { data: pipeline, error: pipelineError } = await supabase
     .from("crm_pipelines")
     .select("settings")
     .eq("id", origemTipada.pipeline_id)
     .maybeSingle();
-  if (funilErr) {
-    throw new ApiError(500, "internal_error", undefined, ctx.requestId, funilErr.message);
+  if (pipelineError) {
+    throw new ApiError(500, "internal_error", undefined, ctx.requestId, pipelineError.message);
   }
-  const settings = (funil as { settings?: unknown } | null)?.settings;
+  const settings = (pipeline as { settings?: unknown } | null)?.settings;
 
-  // A etapa da nova tentativa: a que o chamador pediu (se veio) ou a primeira
-  // aberta do funil. Recusa junta para os dois casos em que ela não serve —
-  // etapa de OUTRO funil, de fechamento ou arquivada — porque a ação é a mesma
-  // (escolher outra), e `stage_pipeline_mismatch` é o código que o clone já
-  // devolve para o mesmo "não está disponível".
-  let etapa: { id: string; is_won: boolean; is_lost: boolean; is_archived: boolean };
+  // Stage for the new attempt: the caller's choice (if provided) or the first
+  // open stage in the pipeline. One rejection covers both invalid cases —
+  // a stage from ANOTHER pipeline, a closed stage, or an archived stage —
+  // because the action is the same (choose another), and `stage_pipeline_mismatch` is
+  // the code clone already returns for "unavailable."
+  let stage: { id: string; is_won: boolean; is_lost: boolean; is_archived: boolean };
   if (input.stage_id) {
     const { data, error } = await supabase
       .from("crm_stages")
@@ -2050,7 +2051,7 @@ export async function retomarLeadHandler(
         traduzir(RECUSA_RETOMADA_ETAPA_INDISPONIVEL, idioma),
       );
     }
-    etapa = data;
+    stage = data;
   } else {
     const { data, error } = await supabase
       .from("crm_stages")
@@ -2062,8 +2063,8 @@ export async function retomarLeadHandler(
     if (error) {
       throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
     }
-    const aberta = (data ?? []).find((e) => !e.is_won && !e.is_lost);
-    if (!aberta) {
+    const openStage = (data ?? []).find((e) => !e.is_won && !e.is_lost);
+    if (!openStage) {
       throw new ApiError(
         422,
         "pipeline_without_initial_stage",
@@ -2072,11 +2073,11 @@ export async function retomarLeadHandler(
         traduzir(RECUSA_RETOMADA_SEM_ETAPA, idioma),
       );
     }
-    etapa = aberta;
+    stage = openStage;
   }
 
-  const campos = camposCopiadosNaRetomada(settings);
-  const copia = (campo: string): boolean => (campos as readonly string[]).includes(campo);
+  const fields = camposCopiadosNaRetomada(settings);
+  const copy = (field: string): boolean => (fields as readonly string[]).includes(field);
 
   const payload: CreateLeadInput & {
     custom_fields?: Record<string, unknown>;
@@ -2086,19 +2087,19 @@ export async function retomarLeadHandler(
     dono_herdado?: boolean;
   } = {
     pipeline_id: origemTipada.pipeline_id,
-    stage_id: etapa.id,
-    // O título é o da origem: ele nasce do resolvedor das telas e é o que o
-    // operador reconhece no quadro — "Lead da automação" aqui seria um card
-    // novo sem nome.
+    stage_id: stage.id,
+    // Keep the original title: it comes from the UI resolver and is what the
+    // operator recognizes on the board — "Automation lead" here would be a new card
+    // with no name.
     title: origemTipada.title,
     contact_id: origemTipada.contact_id ?? null,
     source: "retomada",
-    tags: copia("tags") ? origemTipada.tags ?? [] : [],
-    custom_fields: copia("custom_fields") ? origemTipada.custom_fields ?? {} : {},
+    tags: copy("tags") ? origemTipada.tags ?? [] : [],
+    custom_fields: copy("custom_fields") ? origemTipada.custom_fields ?? {} : {},
     custom_fields_da_origem: origemTipada.custom_fields ?? {},
     retomado_de_lead_id: origemTipada.id,
-    // O ponteiro da coluna é a cadeia; este registro guarda TAMBÉM o desfecho
-    // de origem para a tela, porque a coluna guarda só o id.
+    // The column pointer is the chain; this record ALSO stores the original
+    // outcome for the UI, because the column stores only the id.
     source_metadata: {
       retomada_de: {
         lead_id: origemTipada.id,
@@ -2106,60 +2107,60 @@ export async function retomarLeadHandler(
         lost_reason: origemTipada.lost_reason ?? null,
       },
     },
-    ...(copia("description") ? { description: origemTipada.description ?? null } : {}),
-    ...(copia("value_cents") ? { value_cents: origemTipada.value_cents ?? null } : {}),
-    // O RECORRENTE acompanha o valor único quando a retomada copia valores
-    // (fatia 1 da #3602): reabrir o negócio só com o setup entregaria um
-    // contrato pela metade, e a mensalidade sumiria sem erro nenhum.
-    ...(copia("value_cents") && origemTipada.recurring_value_cents != null
+    ...(copy("description") ? { description: origemTipada.description ?? null } : {}),
+    ...(copy("value_cents") ? { value_cents: origemTipada.value_cents ?? null } : {}),
+    // RECURRING VALUE follows the one-time amount when resumption copies values
+    // (slice 1 of #3602): resuming the deal with only the setup would create a
+    // half-complete contract, and the monthly amount would disappear without an error.
+    ...(copy("value_cents") && origemTipada.recurring_value_cents != null
       ? {
           recurring_value_cents: origemTipada.recurring_value_cents,
           recurring_period: origemTipada.recurring_period ?? "monthly",
           recurring_months: origemTipada.recurring_months ?? null,
         }
       : {}),
-    ...(copia("currency") && origemTipada.currency ? { currency: origemTipada.currency } : {}),
-    ...(copia("expected_close_date")
+    ...(copy("currency") && origemTipada.currency ? { currency: origemTipada.currency } : {}),
+    ...(copy("expected_close_date")
       ? { expected_close_date: origemTipada.expected_close_date ?? null }
       : {}),
-    ...(copia("owner_user_id") && origemTipada.owner_user_id
+    ...(copy("owner_user_id") && origemTipada.owner_user_id
       ? { owner_user_id: origemTipada.owner_user_id }
       : {}),
-    ...(copia("owner_agent_id") && origemTipada.owner_agent_id
+    ...(copy("owner_agent_id") && origemTipada.owner_agent_id
       ? { owner_agent_id: origemTipada.owner_agent_id }
       : {}),
-    // Dono copiado é HERDADO, como no clone: se ele saiu da empresa, a retomada
-    // nasce sem dono em vez de virar 422.
-    ...((copia("owner_user_id") && origemTipada.owner_user_id) ||
-    (copia("owner_agent_id") && origemTipada.owner_agent_id)
+    // The copied owner is INHERITED, as with clone: if they left the company, resumption
+    // is created without an owner instead of returning 422.
+    ...((copy("owner_user_id") && origemTipada.owner_user_id) ||
+    (copy("owner_agent_id") && origemTipada.owner_agent_id)
       ? { dono_herdado: true }
       : {}),
   };
 
-  // A RÉGUA DE CAMPOS OBRIGATÓRIOS (issue #1536): a retomada ENTRA numa etapa,
-  // e a etapa exigente vale para ela como vale para o arrasto. Só conta o que o
-  // negócio novo vai ter — os campos copiados da origem.
+  // REQUIRED-FIELD RULE (issue #1536): resumption ENTERS a stage,
+  // and a stage's requirements apply just as they do for drag. Only count what the
+  // new deal will have — the fields copied from the original.
   //
-  // O ARQUIVO não é cobrado (#2829, fatia 2): a retomada CRIA o negócio
-  // (`createLeadHandler` logo abaixo), e o anexo é do negócio que ainda vai
-  // nascer. Passar `semAnexosAinda` aqui é o que faz esta pergunta ser a MESMA
-  // do escritor — sem ela, a retomada recusava com 422 uma etapa que exige
-  // documento e o caminho do `createLeadHandler` (que pula o arquivo, #3433)
-  // nunca era alcançado. A cobrança volta no próximo move, no lote ou no
-  // fechamento, onde `camposComAnexo` é lido de verdade.
-  const vereditoDeCampos = validaCamposExigidos({
+  // THE FILE isn't checked (#2829, slice 2): resumption CREATES the deal
+  // (`createLeadHandler` below), and the attachment belongs to the deal that has yet to
+  // exist. Passing `semAnexosAinda` here makes this check the SAME as the writer — without it,
+  // resumption returned 422 for a stage requiring a document, and the
+  // `createLeadHandler` path (which skips the file, #3433) was
+  // never reached. The requirement returns on the next move, batch operation, or close,
+  // where `camposComAnexo` is actually checked.
+  const fieldVerdict = validaCamposExigidos({
     lead: { custom_fields: payload.custom_fields ?? {} },
     settingsDoFunil: settings,
-    destino: { stageId: etapa.id, desfecho: null },
+    destino: { stageId: stage.id, desfecho: null },
     motivoDeGanho: null,
     semAnexosAinda: true,
   });
-  if (vereditoDeCampos.faltando.length > 0) {
-    const recusa = recusaDeCamposObrigatorios(vereditoDeCampos.faltando, idioma);
+  if (fieldVerdict.faltando.length > 0) {
+    const recusa = recusaDeCamposObrigatorios(fieldVerdict.faltando, idioma);
     throw new ApiError(
       422,
       recusa.codigo,
-      { faltando: vereditoDeCampos.faltando },
+      { faltando: fieldVerdict.faltando },
       ctx.requestId,
       recusa.mensagem,
     );

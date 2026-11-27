@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/metrics/metas — a meta do mês e o progresso contra ela
- * (issue #3025, fatia 1).
+ * GET /api/v1/metrics/metas — the month's goal and the progress against it
+ * (issue #3025, slice 1).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -15,8 +15,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** O único indicador desta fatia: quantidade de vendas ganhas. */
-const INDICADOR_DA_FATIA = "vendas_ganhas";
+/** The only indicator in this slice: number of won sales. */
+const SLICE_INDICATOR = "vendas_ganhas";
 
 const querySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
@@ -31,24 +31,24 @@ interface MetaCrua {
   alvo: number | string;
 }
 
-interface LinhaCrua {
+interface RawRow {
   id: string;
   name: string;
 }
 
-/** O 1º dia do mês da janela pedida, como `YYYY-MM-01`. */
-function primeiroDiaDoMes(iso: string): string {
+/** The 1st day of the requested window's month, as `YYYY-MM-01`. */
+function firstDayOfMonth(iso: string): string {
   return `${iso.slice(0, 7)}-01`;
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // Piso agent: o atendente vê a meta da empresa — é o número que a tela dele
-  // mostra. A escrita é que exige manager (policy da tabela + Server Action).
+  // Agent floor: the attendant sees the company's goal — it's the number their screen
+  // shows. Writing is what requires manager (table policy + Server Action).
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -73,122 +73,122 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
   const de = from.toISOString();
-  const ate = to.toISOString();
-  // O mês vem do TEXTO da janela quando ela foi pedida (a string carrega o fuso
-  // de quem pediu); sem `from`, cai no mês corrente do servidor.
-  const periodo = parsed.data.from
-    ? primeiroDiaDoMes(parsed.data.from)
+  const until = to.toISOString();
+  // The month comes from the window's TEXT when it was requested (the string carries the requester's
+  // timezone); without `from`, it falls back to the server's current month.
+  const period = parsed.data.from
+    ? firstDayOfMonth(parsed.data.from)
     : `${de.slice(0, 7)}-01`;
 
   const supabase = await createClient();
   const orgId = activeOrg.orgId;
 
-  // As metas do MÊS (o da janela) na organização ativa. `pipeline_id is null` é
-  // a meta da empresa e vem primeiro;
-  const { data: metasCruas, error: erroMetas } = await supabase
+  // The MONTH's goals (the window's) in the active organization. `pipeline_id is null` is
+  // the company goal and comes first;
+  const { data: rawGoals, error: goalsError } = await supabase
     .from("crm_metas")
     .select("id, periodo, indicador, pipeline_id, alvo")
     .eq("organization_id", orgId)
-    .eq("periodo", periodo)
-    .eq("indicador", INDICADOR_DA_FATIA);
-  if (erroMetas) {
-    return fail("internal_error", `crm_metas: ${erroMetas.message}`, 500, { requestId });
+    .eq("periodo", period)
+    .eq("indicador", SLICE_INDICATOR);
+  if (goalsError) {
+    return fail("internal_error", `crm_metas: ${goalsError.message}`, 500, { requestId });
   }
-  const metas = (metasCruas ?? []) as MetaCrua[];
+  const goals = (rawGoals ?? []) as MetaCrua[];
 
-  const funisComMeta = metas.map((m) => m.pipeline_id).filter((p): p is string => Boolean(p));
-  let nomesDeFunil = new Map<string, string>();
-  if (funisComMeta.length > 0) {
-    const { data: funis, error } = await supabase
+  const pipelinesWithGoal = goals.map((m) => m.pipeline_id).filter((p): p is string => Boolean(p));
+  let pipelineNames = new Map<string, string>();
+  if (pipelinesWithGoal.length > 0) {
+    const { data: pipelines, error } = await supabase
       .from("crm_pipelines")
       .select("id, name")
       .eq("organization_id", orgId);
     if (error) return fail("internal_error", `crm_pipelines: ${error.message}`, 500, { requestId });
-    nomesDeFunil = new Map(((funis ?? []) as LinhaCrua[]).map((f) => [f.id, f.name]));
+    pipelineNames = new Map(((pipelines ?? []) as RawRow[]).map((f) => [f.id, f.name]));
   }
 
-  const saida: Array<Record<string, unknown>> = [];
-  for (const meta of metas) {
-    const alvo = Number(meta.alvo);
-    // Linha impossível pelo schema (`crm_metas_alvo_positivo`, `alvo > 0`):
-    if (!Number.isInteger(alvo) || alvo <= 0) {
+  const output: Array<Record<string, unknown>> = [];
+  for (const goal of goals) {
+    const target = Number(goal.alvo);
+    // A row impossible per the schema (`crm_metas_alvo_positivo`, `alvo > 0`):
+    if (!Number.isInteger(target) || target <= 0) {
       return fail(
         "internal_error",
-        `crm_metas: invalid target (${String(meta.alvo)}) in goal ${meta.id}`,
+        `crm_metas: invalid target (${String(goal.alvo)}) in goal ${goal.id}`,
         500,
         { requestId },
       );
     }
 
-    let consulta = supabase
+    let query = supabase
       .from("crm_leads")
       .select("id", { count: "exact", head: true })
       .eq("organization_id", orgId)
       .eq("status", "won")
       .gte("closed_at", de)
-      .lt("closed_at", ate);
-    if (meta.pipeline_id) consulta = consulta.eq("pipeline_id", meta.pipeline_id);
+      .lt("closed_at", until);
+    if (goal.pipeline_id) query = query.eq("pipeline_id", goal.pipeline_id);
 
-    const { count, error } = await consulta;
+    const { count, error } = await query;
     if (error) return fail("internal_error", `crm_leads: ${error.message}`, 500, { requestId });
-    const realizado = count ?? 0;
+    const actual = count ?? 0;
 
-    saida.push({
-      id: meta.id,
-      escopo: meta.pipeline_id ? "funil" : "empresa",
-      pipeline_id: meta.pipeline_id,
-      pipeline_nome: meta.pipeline_id ? (nomesDeFunil.get(meta.pipeline_id) ?? null) : null,
-      alvo,
-      realizado,
-      percentual: Math.round((realizado / alvo) * 100),
-      // "Quanto falta" nunca é negativo: passar da meta não vira dívida.
-      falta: Math.max(0, alvo - realizado),
-      atingida: realizado >= alvo,
+    output.push({
+      id: goal.id,
+      escopo: goal.pipeline_id ? "funil" : "empresa",
+      pipeline_id: goal.pipeline_id,
+      pipeline_nome: goal.pipeline_id ? (pipelineNames.get(goal.pipeline_id) ?? null) : null,
+      alvo: target,
+      realizado: actual,
+      percentual: Math.round((actual / target) * 100),
+      // "How much is left" is never negative: exceeding the goal doesn't become debt.
+      falta: Math.max(0, target - actual),
+      atingida: actual >= target,
     });
   }
 
-  // Depois do laço de propósito: a PRIMEIRA leitura de `crm_leads` desta rota
-  // continua sendo a contagem `head:
-  const leituraDeValores = await lerPaginado<NegocioComValor>((inicio, fim, contar) =>
+  // After the loop on purpose: the FIRST read of `crm_leads` in this route
+  // is still the `head` count:
+  const valuesRead = await lerPaginado<NegocioComValor>((start, end, count) =>
     supabase
       .from("crm_leads")
       .select(
         "status, closed_at, currency, value_cents, recurring_value_cents, recurring_period",
-        contar ? { count: "exact" } : undefined,
+        count ? { count: "exact" } : undefined,
       )
       .eq("organization_id", orgId)
       .eq("status", "won")
       .gte("closed_at", de)
-      .lt("closed_at", ate)
+      .lt("closed_at", until)
       .order("closed_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(inicio, fim),
+      .range(start, end),
   );
-  if (leituraDeValores.erro) {
-    return fail("internal_error", `crm_leads: period values: ${leituraDeValores.erro}`, 500, {
+  if (valuesRead.erro) {
+    return fail("internal_error", `crm_leads: period values: ${valuesRead.erro}`, 500, {
       requestId,
     });
   }
-  const valoresDoPeriodo = separarValoresDoPeriodo({
-    negocios: leituraDeValores.linhas,
-    janela: { from: de, to: ate },
+  const periodValues = separarValoresDoPeriodo({
+    negocios: valuesRead.linhas,
+    janela: { from: de, to: until },
     moedaDaOrganizacao: activeOrg.currency ?? null,
-    truncado: leituraDeValores.truncado,
+    truncado: valuesRead.truncado,
   });
 
-  const semMeta = saida.length === 0;
+  const withoutGoal = output.length === 0;
 
   return ok(
     {
-      window: { from: de, to: ate },
-      periodo,
-      indicador: INDICADOR_DA_FATIA,
-      metas: saida,
-      // Duas parcelas SEPARADAS (nunca um total): o painel mostra as duas lado
-      // a lado, e a org sem recorrência recebe zero nos dois sem nada mudar.
-      valores_do_periodo: valoresDoPeriodo,
-      motivo: semMeta ? "sem_meta" : null,
-      explicacao: semMeta
+      window: { from: de, to: until },
+      periodo: period,
+      indicador: SLICE_INDICATOR,
+      metas: output,
+      // Two SEPARATE parts (never a total): the panel shows both side
+      // by side, and the org without recurrence gets zero in both with nothing changing.
+      valores_do_periodo: periodValues,
+      motivo: withoutGoal ? "sem_meta" : null,
+      explicacao: withoutGoal
         ? t(
             "The company hasn't set this month's goal yet. Whoever manages it can register it in Settings › Sales goal — from then on this screen shows how much has been done and how much is left.",
           )

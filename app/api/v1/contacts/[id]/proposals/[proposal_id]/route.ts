@@ -20,11 +20,11 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["accept", "dismiss"]),
-  /** Por que recusou. É o laço de retorno — sem ele, o sinal é só um número. */
+  /** Why it was dismissed. This closes the feedback loop — without it, the signal is just a number. */
   motivo: z.string().max(300).optional(),
 });
 
-interface PropostaDecidida {
+interface DecidedProposal {
   id: string;
   campo: string;
   valor_proposto: string;
@@ -38,11 +38,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: contactId, proposal_id } = await ctx.params;
 
-  // `agent`: paridade com o PATCH do próprio contato. Confirmar um dado é
-  // editar a ficha, e editar ficha é trabalho de quem atende.
+  // `agent`: parity with the contact's own PATCH. Confirming data means
+  // editing the record, which is the responsibility of the person serving the customer.
   const guard = await requireRole("agent", { requestId });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => traduzir(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
 
-  const { data: decidida, error } = await supabase
+  const { data: decidedProposal, error } = await supabase
     .from("contact_field_proposals")
     .update({
       status: decision === "accept" ? "accepted" : "dismissed",
@@ -71,21 +71,21 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  if (!decidida) {
-    // Distinguir "já decidida" de "não existe" AJUDA e não expõe nada: sem
-    // isso a pessoa clica de novo achando que falhou.
-    const { data: existe } = await supabase
+  if (!decidedProposal) {
+    // Distinguishing "already decided" from "does not exist" HELPS and reveals nothing: otherwise,
+    // the person may click again thinking the first attempt failed.
+    const { data: existingProposal } = await supabase
       .from("contact_field_proposals")
       .select("status")
       .eq("id", proposal_id)
       .eq("contact_id", contactId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (existe) {
-      const st = (existe as { status: string }).status;
+    if (existingProposal) {
+      const status = (existingProposal as { status: string }).status;
       return fail(
         "proposal_not_pending",
-        st === "expired" ? t("This suggestion expired due to its deadline.") : t("This suggestion has already been decided."),
+        status === "expired" ? t("This suggestion expired due to its deadline.") : t("This suggestion has already been decided."),
         409,
         { requestId },
       );
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("not_found", t("Suggestion not found."), 404, { requestId });
   }
 
-  const p = decidida as PropostaDecidida;
+  const proposal = decidedProposal as DecidedProposal;
 
   if (decision === "dismiss") {
     await audit({
@@ -104,26 +104,26 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       resourceId: contactId,
       requestId,
       metadata: {
-        proposal_id: p.id,
-        campo: p.campo,
-        // O valor recusado entra no audit porque é o que permite entender o
-        // padrão de erro da IA depois — e ele já estava no banco de qualquer …
-        valor_recusado: p.valor_proposto,
+        proposal_id: proposal.id,
+        campo: proposal.campo,
+        // The rejected value is included in the audit so the AI's error pattern can be
+        // understood later — and it was already in the database anyway …
+        valor_recusado: proposal.valor_proposto,
         motivo: motivo ?? null,
       },
     });
-    return ok({ decision: "dismissed", campo: p.campo }, { requestId });
+    return ok({ decision: "dismissed", campo: proposal.campo }, { requestId });
   }
 
-  // ---- accept: agora sim escreve, e pelo caminho que já tem as regras ----
+  // ---- accept: now it writes, through the path that already enforces the rules ----
   try {
     await patchContactHandler(
       supabase,
       { organization_id: orgId, actor: { type: "user", id: userId }, requestId },
       contactId,
       {
-        [p.campo]: p.valor_proposto,
-        // A BASE LEGAL, gravada no mesmo ato (spec 17 §4b).
+        [proposal.campo]: proposal.valor_proposto,
+        // The LEGAL BASIS, recorded in the same operation (spec 17 §4b).
         consent: {
           transactional: {
             granted: true,
@@ -135,8 +135,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   } catch (err: unknown) {
     if (err instanceof ApiError) {
-      // 403 de contato anonimizado chega aqui. A proposta já foi marcada
-      // `accepted` pelo UPDATE acima — e fica assim de propósito:
+      // A 403 for an anonymized contact arrives here. The proposal was already marked
+      // `accepted` by the UPDATE above — intentionally so:
       return fail(err.code, err.message ?? t("Couldn't save."), err.status, { requestId });
     }
     return fail("internal_error", t("It wasn't possible to save the data."), 500, { requestId });
@@ -150,15 +150,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceId: contactId,
     requestId,
     metadata: {
-      proposal_id: p.id,
-      campo: p.campo,
-      // O par que a L-06 exige, tirado da PROPOSTA: `valor_anterior` foi
-      // capturado quando ela nasceu, então existe mesmo que o campo tenha …
-      old_value: p.valor_anterior,
-      new_value: p.valor_proposto,
+      proposal_id: proposal.id,
+      campo: proposal.campo,
+      // The pair required by L-06 comes from the PROPOSAL: `valor_anterior` was
+      // captured when it was created, so it exists even if the field has …
+      old_value: proposal.valor_anterior,
+      new_value: proposal.valor_proposto,
       legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",
     },
   });
 
-  return ok({ decision: "accepted", campo: p.campo }, { requestId });
+  return ok({ decision: "accepted", campo: proposal.campo }, { requestId });
 }

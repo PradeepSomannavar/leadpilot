@@ -1,4 +1,4 @@
-/** O catálogo financeiro: contas, formas de pagamento e plano de contas. */
+/** The finance catalog: accounts, payment methods and chart of accounts. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -26,23 +26,23 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ tipo: string }> };
 
-/** Resolve a entidade do path, ou devolve a resposta de recusa. */
+/** Resolves the entity from the path, or returns the refusal response. */
 async function entidade(ctx: Ctx, requestId: string) {
-  const { tipo } = await ctx.params;
-  if (!ehEntidadeDoCatalogo(tipo)) {
+  const { tipo: kind } = await ctx.params;
+  if (!ehEntidadeDoCatalogo(kind)) {
     return {
       ok: false as const,
       response: fail("not_found", "Unknown catalog.", 404, { requestId }),
     };
   }
-  // #1907: `commission_rules` é tabela do módulo `financeiro` (a comanda).
-  if (tipo === "regras_de_comissao" && !(await moduloLigado(createAdminClient(), "financeiro"))) {
+  // #1907: `commission_rules` is a table of the `financeiro` module (the tab).
+  if (kind === "regras_de_comissao" && !(await moduloLigado(createAdminClient(), "financeiro"))) {
     return {
       ok: false as const,
       response: fail("not_found", "Unknown catalog.", 404, { requestId }),
     };
   }
-  return { ok: true as const, tipo, tabela: ENTIDADES_DO_CATALOGO[tipo] };
+  return { ok: true as const, tipo: kind, tabela: ENTIDADES_DO_CATALOGO[kind] };
 }
 
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -54,8 +54,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const supabase = await createClient();
-  // `inativos=1` para quem precisa ver o que saiu de uso — a tela normal não
-  // mostra, mas o histórico existe e alguém vai perguntar por ele.
+  // `inativos=1` for whoever needs to see what fell out of use — the normal screen doesn't
+  // show it, but the history exists and someone will ask about it.
   const incluirInativos = new URL(req.url).searchParams.get("inativos") === "1";
   let q = supabase
     .from(e.tabela)
@@ -80,40 +80,40 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const lido = SCHEMA_POR_ENTIDADE[e.tipo].safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", t(lido.error.issues[0]?.message ?? "invalid body"), 422, {
+  const parsed = SCHEMA_POR_ENTIDADE[e.tipo].safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", t(parsed.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
 
-  // `financial_accounts.currency` e `recurring_entries.currency` têm
-  // `default 'BRL'` no banco, e nenhum dos dois schemas declara o
-  const linha: Record<string, unknown> = {
-    ...lido.data,
+  // `financial_accounts.currency` and `recurring_entries.currency` have
+  // `default 'BRL'` in the database, and neither schema declares it
+  const row: Record<string, unknown> = {
+    ...parsed.data,
     organization_id: authz.org.orgId,
   };
-  if (temColunaDeMoeda(e.tipo)) linha.currency = await moedaDaOrganizacao(supabase, authz.org.orgId);
+  if (temColunaDeMoeda(e.tipo)) row.currency = await moedaDaOrganizacao(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
     .from(e.tabela)
-    .insert(linha)
+    .insert(row)
     .select(COLUNAS_POR_ENTIDADE[e.tipo])
     .single();
 
   if (error) {
-    // 23505 é o nome repetido entre os ATIVOS — recusa esperada, não erro.
+    // 23505 is a repeated name among the ACTIVE ones — expected refusal, not an error.
     if (error.code === "23505") {
       return fail("conflict", `${t(ROTULO_DA_ENTIDADE[e.tipo])}: ${t("that name already exists.")}`, 409, {
         requestId,
       });
     }
-    // 23503 é a FK: forma de pagamento apontando para conta que não é da
-    // organização, ou que não existe.
+    // 23503 is the FK: a payment method pointing at an account that isn't the
+    // organization's, or that doesn't exist.
     if (error.code === "23503") {
       return fail("validation_failed", t("The given account doesn't exist in this organization."), 422, {
         requestId,
@@ -127,17 +127,17 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: e.tabela,
-    // ⚠️ Cast por `unknown`: `lib/database.types.ts` ainda não conhece estas
-    // três tabelas, porque ele é gerado a partir de um banco que já tem a …
+    // ⚠️ Cast through `unknown`: `lib/database.types.ts` doesn't know these
+    // three tables yet, because it's generated from a database that already has the …
     resourceId: (data as unknown as { id: string }).id,
     requestId,
-    metadata: { tipo: e.tipo, nome: lido.data.name },
+    metadata: { tipo: e.tipo, nome: parsed.data.name },
   });
 
   return ok(data, { requestId, status: 201 });
 }
 
-const alterarSchema = z.object({ id: z.string().uuid() }).passthrough();
+const updateSchema = z.object({ id: z.string().uuid() }).passthrough();
 
 export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -149,26 +149,26 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const corpo = await req.json().catch(() => ({}));
-  const base = alterarSchema.safeParse(corpo);
+  const body = await req.json().catch(() => ({}));
+  const base = updateSchema.safeParse(body);
   if (!base.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
 
-  // Cada campo opcional: alterar um não obriga a reenviar os outros. E só o que
-  // veio no corpo é gravado — ver `lerAlteracao`.
-  const { id: _id, ...resto } = corpo as Record<string, unknown>;
-  const lido = lerAlteracao(e.tipo, resto);
-  if (!lido.ok) return fail("validation_failed", t(lido.mensagem), 422, { requestId });
-  const campos = lido.campos;
-  if (Object.keys(campos).length === 0) {
+  // Every field is optional: changing one doesn't force resending the others. And only what
+  // came in the body is written — see `lerAlteracao`.
+  const { id: _id, ...rest } = body as Record<string, unknown>;
+  const parsed = lerAlteracao(e.tipo, rest);
+  if (!parsed.ok) return fail("validation_failed", t(parsed.mensagem), 422, { requestId });
+  const fields = parsed.campos;
+  if (Object.keys(fields).length === 0) {
     return fail("validation_failed", t("No field to change."), 422, { requestId });
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from(e.tabela)
-    .update(campos)
+    .update(fields)
     .eq("id", base.data.id)
     .eq("organization_id", authz.org.orgId)
     .select(COLUNAS_POR_ENTIDADE[e.tipo])
@@ -180,8 +180,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
         requestId,
       });
     }
-    // Os mesmos da criação: 23503 é conta de outra organização (ou inexistente),
-    // 23514 é a regra de comissão que ficaria sem alvo. Recusa, não erro.
+    // The same as on creation: 23503 is an account from another organization (or nonexistent),
+    // 23514 is the commission rule that would be left without a target. Refusal, not an error.
     if (error.code === "23503") {
       return fail("validation_failed", t("The given account doesn't exist in this organization."), 422, {
         requestId,
@@ -203,7 +203,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: e.tabela,
     resourceId: base.data.id,
     requestId,
-    metadata: { tipo: e.tipo, campos: Object.keys(campos) },
+    metadata: { tipo: e.tipo, campos: Object.keys(fields) },
   });
 
   return ok(data, { requestId });
@@ -219,22 +219,22 @@ export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
-  const lido = z
+  const parsed = z
     .object({ id: z.string().uuid() })
     .safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
 
-  // INATIVA. Ver o cabeçalho: o passado não se reescreve.
+  // DEACTIVATES. See the header: the past isn't rewritten.
   const supabase = await createClient();
-  // Na recorrência, desligar pelo catálogo é decisão da equipe: zera a marca de
-  // "desligado pela perda", e o re-ganho do negócio não o religa (#4256).
-  const desliga = e.tipo === "recorrencias" ? { is_active: false, desativada_pela_perda: false } : { is_active: false };
+  // On a recurrence, turning it off through the catalog is the team's decision: it clears the
+  // "turned off by loss" mark, and winning the deal back doesn't turn it on again (#4256).
+  const deactivation = e.tipo === "recorrencias" ? { is_active: false, desativada_pela_perda: false } : { is_active: false };
   const { data, error } = await supabase
     .from(e.tabela)
-    .update(desliga)
-    .eq("id", lido.data.id)
+    .update(deactivation)
+    .eq("id", parsed.data.id)
     .eq("organization_id", authz.org.orgId)
     .select("id")
     .maybeSingle();
@@ -247,10 +247,10 @@ export async function DELETE(req: NextRequest, ctx: Ctx): Promise<Response> {
     actorUserId: authz.user.id,
     organizationId: authz.org.orgId,
     resourceType: e.tabela,
-    resourceId: lido.data.id,
+    resourceId: parsed.data.id,
     requestId,
     metadata: { tipo: e.tipo },
   });
 
-  return ok({ id: lido.data.id, is_active: false }, { requestId });
+  return ok({ id: parsed.data.id, is_active: false }, { requestId });
 }

@@ -16,7 +16,7 @@ const LOOKBACK_HOURS = 24;
 interface AgentRow {
   id: string;
   organization_id: string;
-  /** Status da org embutido — quem decide é `ehOperante`, não uma lista de ids. */
+  /** Org status embedded — `ehOperante` decides, not a list of ids. */
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
@@ -41,8 +41,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("internal_error", agentErr.message, 500, { requestId });
   }
 
-  // Organização parada (suspensa, redigida, arquivada) não gasta embedding: o
-  // provedor cobra por token, e quem paga é o dono da instalação.
+  // A stopped organization (suspended, redacted, archived) doesn't spend embedding: the
+  // provider charges per token, and whoever pays is the installation's owner.
 
   const agents = (agentRows ?? []) as AgentRow[];
   // Pick one agent per org (first active wins) to avoid double-ingesting.
@@ -82,11 +82,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não ingeriu, não sinalizou, não pulou e não falhou nada não é
-  // mutação e não ocupa linha de auditoria (mesmo critério do snooze-watcher e …
-  const houveEfeito =
+  // A run that ingested, flagged, skipped and failed nothing isn't
+  // a mutation and doesn't take an audit line (same criterion as snooze-watcher and …
+  const hadEffect =
     totalProcessed > 0 || totalFlagged > 0 || totalSkipped > 0 || failures.length > 0;
-  if (houveEfeito) {
+  if (hadEffect) {
     await audit({
       action: "rag.conversations_batch_run",
       organizationId: null,

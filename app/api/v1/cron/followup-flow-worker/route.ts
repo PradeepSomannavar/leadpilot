@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/followup-flow-worker — Onda 4 (Task 4.2) + Onda 8
- * (Task 8.1, gatilho de silêncio).
+  * GET/POST /api/v1/cron/followup-flow-worker — Wave 4 (Task 4.2) + Wave 8
+  * (Task 8.1, silence trigger).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -19,8 +19,8 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Insere o job followup_turn na fila existente (migration 0050) — consumido
- *  pelo handler já pronto em lib/agent-engine/agent/followup-turn.ts. */
+/** Enqueues the followup_turn job in the existing queue (migration 0050) — consumed
+  * by the handler already implemented in lib/agent-engine/agent/followup-turn.ts. */
 async function enqueueJob(job: FollowupJobRequest): Promise<void> {
   const admin = createAdminClient();
   const { error } = await admin.from("job_queue").insert({
@@ -46,21 +46,21 @@ async function handle(req: NextRequest): Promise<Response> {
     enqueueJob,
   };
 
-  // Três das consultas vazias medidas na issue moram nesta rota:
-  const [followupLigado, silencioLigado, filaLigada] = await Promise.all([
+    // Three of the empty queries measured in the issue live in this route:
+  const [followupEnabled, silenceEnabled, queueEnabled] = await Promise.all([
     recursoTemTrabalho("followup"),
     recursoTemTrabalho("followup_silencio"),
     recursoTemTrabalho("fila_followup"),
   ]);
 
-  // A varredura de confirmação de presença pega carona neste cron, mas é OUTRO
-  // assunto:
-  const confirmationSweep = await varrerConfirmacoesDePresenca(admin, requestId);
+    // The appointment-confirmation scan rides along with this cron, but is a DIFFERENT
+    // concern:
+  const confirmationSweep = await sweepConfirmationOfPresence(admin, requestId);
 
-  // Tick que não chegou a rodar é indistinguível, na resposta, de um tick sem
-  // nada vencido — a não ser pelo `recursos` no fim do corpo, que diz por quê.
+    // A tick that never ran is indistinguishable in the response from a tick with
+    // nothing due — except for `recursos` at the end of the body, which explains why.
   let summary: TickSummary = { claimed: 0, advanced: 0, scheduled: 0, failed: 0, dead: 0 };
-  if (followupLigado) {
+  if (followupEnabled) {
     try {
       summary = await runFollowupTick(deps);
     } catch (err) {
@@ -70,12 +70,12 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // O retrato vale 30 s. Para o que NASCE FORA deste processo
-  // (gatilho no banco, `agent-worker` em outro contêiner) o atraso é o preço …
-  let houveMovimento = Boolean(summary.claimed || summary.advanced || summary.scheduled);
+    // The snapshot is valid for 30 seconds. For work CREATED OUTSIDE this process
+    // (database trigger, `agent-worker` in another container), the delay is the price …
+  let hadMovement = Boolean(summary.claimed || summary.advanced || summary.scheduled);
 
-  // Só audita tick que MEXEU em alguma coisa. Auditar toda batida enchia o
-  // api_audit_log — que é append-only e tem retenção de 5 anos — de linhas …
+    // Only audit ticks that CHANGED something. Auditing every tick would fill
+    // `api_audit_log` — append-only with 5-year retention — with rows …
   if (
     summary.claim_falhou ||
     summary.claimed ||
@@ -93,15 +93,15 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  if (silencioLigado) {
+  if (silenceEnabled) {
     try {
       const sweepSummary = await runSilenceSweep({
         db: createSupabaseSilenceSweepDb(admin),
         gateDb: createSupabaseFollowupGateDb(admin),
         clock: () => new Date(),
       });
-      // `skipped_cooldown` NÃO entra aqui de propósito (revisão do PR):
-      if (sweepSummary.enrolled) houveMovimento = true;
+            // `skipped_cooldown` is intentionally excluded here (PR review):
+      if (sweepSummary.enrolled) hadMovement = true;
       if (sweepSummary.enrolled || sweepSummary.pointers_gated_out || sweepSummary.skipped_existing) {
         void audit({
           action: "followup.silence_sweep_run",
@@ -112,15 +112,15 @@ async function handle(req: NextRequest): Promise<Response> {
         });
       }
     } catch (err) {
-      // Sweep falhando NUNCA aborta o tick — a resposta abaixo já reflete o
-      // resultado de runFollowupTick, que rodou (e foi auditado) antes disto.
+            // A failing sweep NEVER aborts the tick — the response below already reflects the
+            // result of `runFollowupTick`, which ran (and was audited) before this.
       const detail = err instanceof Error ? err.message : String(err);
       logger.error("[followup-flow-worker.cron] runSilenceSweep threw", { error: detail, requestId });
     }
   }
 
-  // Roteiro de atendimento com o prazo vencido (0397). Audita só quando houve
-  // efeito — rodada que não encerrou nada não é mutação.
+    // Overdue service workflow (0397). Audit only when there was an
+    // effect — a run that closed nothing isn't a mutation.
   try {
     const expirados = await encerrarRoteirosVencidos(admin);
     if (expirados > 0) {
@@ -137,9 +137,9 @@ async function handle(req: NextRequest): Promise<Response> {
     logger.error("[followup-flow-worker.cron] encerrarRoteirosVencidos threw", { error: detail, requestId });
   }
 
-  // ponytail: instalação sem `agent-worker` (relógio HTTP, cron puro) não tem
-  // quem consuma a fila.
-  if (filaLigada) {
+    // ponytail: an installation without `agent-worker` (HTTP clock, pure cron) has
+    // no one to consume the queue.
+  if (queueEnabled) {
     try {
       await enviarTextoFixoPendente(admin);
     } catch (err) {
@@ -148,93 +148,93 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Depois de TODAS as etapas que criam trabalho — varredura, tick e dreno —,
-  // uma invalidação só cobre a batida inteira:
-  if (houveMovimento) invalidarRetrato();
+    // After ALL work-creating steps — scan, tick, and drain —
+    // one invalidation covers the entire run:
+  if (hadMovement) invalidarRetrato();
 
   return ok(
     {
       ...summary,
       confirmation_sweep: confirmationSweep,
-      // Diz, sem ambiguidade, se a rodada rodou: tick de minuto com três `false`
-      // aqui é "nada ligado nesta instalação", não "o motor falhou calado".
-      recursos: { followup: followupLigado, followup_silencio: silencioLigado, fila_followup: filaLigada },
+            // Unambiguously says whether the run ran: a minute tick with three `false`
+            // values here means "nothing enabled in this installation," not "the engine failed silently."
+      recursos: { followup: followupEnabled, followup_silencio: silenceEnabled, fila_followup: queueEnabled },
     },
     { requestId },
   );
 }
 
 /**
- * Resultado da varredura de confirmação de presença, devolvido na resposta do
- * tick. `ok: false` é a falha PARCIAL: o motor de follow-up rodou, a agenda não.
+  * Result of the appointment-confirmation scan, returned in the
+  * tick response. `ok: false` is a PARTIAL failure: the follow-up engine ran, the calendar did not.
  */
-type ResultadoDaVarreduraDeConfirmacao = { ok: true; avisos: number } | { ok: false; erro: string };
+type ConfirmationSweepResult = { ok: true; avisos: number } | { ok: false; erro: string };
 
 /**
- * Roda `fn_appointment_confirmation_sweep` sem nunca lançar. Cobre os dois
- * jeitos de falhar:
+  * Runs `fn_appointment_confirmation_sweep` without ever throwing. Covers both
+  * failure modes:
  */
-async function varrerConfirmacoesDePresenca(
+async function sweepConfirmationOfPresence(
   admin: ReturnType<typeof createAdminClient>,
   requestId: string,
-): Promise<ResultadoDaVarreduraDeConfirmacao> {
-  let resultado: ResultadoDaVarreduraDeConfirmacao;
-  let causa: unknown;
+): Promise<ConfirmationSweepResult> {
+  let outcome: ConfirmationSweepResult;
+  let cause: unknown;
   try {
     const confirmation = await admin.rpc("fn_appointment_confirmation_sweep", {});
     if (confirmation.error) {
-      causa = new Error(confirmation.error.message);
-      resultado = { ok: false, erro: confirmation.error.message };
+      cause = new Error(confirmation.error.message);
+      outcome = { ok: false, erro: confirmation.error.message };
     } else {
-      resultado = { ok: true, avisos: Number(confirmation.data) || 0 };
+      outcome = { ok: true, avisos: Number(confirmation.data) || 0 };
     }
   } catch (err) {
-    causa = err;
-    resultado = { ok: false, erro: err instanceof Error ? err.message : String(err) };
+    cause = err;
+    outcome = { ok: false, erro: err instanceof Error ? err.message : String(err) };
   }
 
-  if (resultado.ok && resultado.avisos > 0) {
+  if (outcome.ok && outcome.avisos > 0) {
     void audit({
       action: "agenda.confirmation_sweep_run",
       organizationId: null,
       bypassedRls: true,
       requestId,
-      metadata: { avisos: resultado.avisos },
+      metadata: { avisos: outcome.avisos },
     });
   }
-  if (!resultado.ok) {
+  if (!outcome.ok) {
     logger.error("[followup-flow-worker.cron] fn_appointment_confirmation_sweep falhou", {
-      error: resultado.erro,
+      error: outcome.erro,
       requestId,
     });
-    avisaSentry(causa, requestId);
+    notifySentry(cause, requestId);
     void audit({
       action: "agenda.confirmation_sweep_run",
       organizationId: null,
       bypassedRls: true,
       requestId,
-      metadata: { falhou: true, erro: resultado.erro },
+      metadata: { falhou: true, erro: outcome.erro },
     });
   }
-  return resultado;
+  return outcome;
 }
 
 /**
- * Sentry por import DINÂMICO com `.catch`, como em
+  * Sentry via DYNAMIC import with `.catch`, as in
  * `app/api/v1/cron/webhook-log-retention/route.ts`:
  */
-function avisaSentry(err: unknown, requestId: string): void {
-  const detalhe = err instanceof Error ? err.message : String(err);
+function notifySentry(err: unknown, requestId: string): void {
+  const detail = err instanceof Error ? err.message : String(err);
   void import("@sentry/nextjs")
     .then((Sentry) => {
-      Sentry.captureException(err instanceof Error ? err : new Error(detalhe), {
+      Sentry.captureException(err instanceof Error ? err : new Error(detail), {
         level: "error",
         tags: { subsystem: "agenda", varredura: "confirmation_sweep" },
         extra: { request_id: requestId },
       });
     })
     .catch(() => {
-      /* sem Sentry configurado: o logger.error e a linha de trilha bastam */
+            /* Sentry is not configured: logger.error and the audit-trail row are sufficient */
     });
 }
 

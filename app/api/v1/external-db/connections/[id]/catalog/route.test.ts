@@ -21,7 +21,7 @@ import { GET } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ID = "22222222-2222-4222-8222-222222222222";
-const TABELA = {
+const TABLE = {
   schema: "public",
   nome: "clientes",
   tipo: "tabela",
@@ -45,57 +45,57 @@ beforeEach(() => {
 });
 
 describe("GET /connections/:id/catalog", () => {
-  it("administrador, conexão ok: devolve o catálogo completo e audita contagens", async () => {
+  it("admin, connection ok: returns the full catalog and audits counts", async () => {
     deps.acesso.mockResolvedValue({
       ok: true,
       conexao: { id: ID },
-      dialeto: { catalogoCompleto: async () => [TABELA] },
+      dialeto: { catalogoCompleto: async () => [TABLE] },
     });
 
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
 
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { tabelas: unknown[] } };
-    expect(corpo.data.tabelas).toHaveLength(1);
+    const body = (await res.json()) as { data: { tabelas: unknown[] } };
+    expect(body.data.tabelas).toHaveLength(1);
     expect(deps.audit).toHaveBeenCalledOnce();
-    const evento = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
-    expect(evento.metadata).toEqual({ escopo: "catalogo_completo", tabelas: 1 });
+    const event = deps.audit.mock.calls[0]![0] as { metadata: Record<string, unknown> };
+    expect(event.metadata).toEqual({ escopo: "catalogo_completo", tabelas: 1 });
     expect(deps.rate).toHaveBeenCalledWith(`external-db:catalog:${ORG}`, 30, 60);
   });
 
-  it("quem não é administrador não passa (a resposta do requireRole sai direto)", async () => {
+  it("a non-admin doesn't get through (requireRole's response comes straight back)", async () => {
     deps.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
     expect(res.status).toBe(403);
-    // O mock devolve 403 para qualquer papel: sem esta linha, trocar "admin" por
-    // "viewer" na rota passava verde (sabotado na triagem do #2634).
+    // The mock returns 403 for any role: without this line, changing "admin" to
+    // "viewer" in the route passed green (sabotaged in the #2634 triage).
     expect(deps.role).toHaveBeenCalledWith("admin", expect.anything());
     expect(deps.acesso).not.toHaveBeenCalled();
   });
 
-  it("conexão de OUTRA organização: 404, com o ORG do contexto como segundo argumento", async () => {
+  it("connection from ANOTHER organization: 404, with the context's ORG as the second argument", async () => {
     deps.acesso.mockResolvedValue({ ok: false, motivo: "nao_encontrada" });
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
     expect(res.status).toBe(404);
-    // A organização nunca vem da URL nem do corpo: é a do contexto autenticado.
+    // The organization never comes from the URL or the body: it's the authenticated context's.
     expect(deps.acesso).toHaveBeenCalledWith(expect.anything(), ORG, ID);
   });
 
-  it("módulo desligado: 404 e o banco de origem nem é tocado", async () => {
+  it("module off: 404 and the source database isn't even touched", async () => {
     deps.modulo.mockResolvedValue(false);
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
     expect(res.status).toBe(404);
     expect(deps.acesso).not.toHaveBeenCalled();
   });
 
-  it("limite estourado: 429 e o banco de origem nem é tocado", async () => {
+  it("limit exceeded: 429 and the source database isn't even touched", async () => {
     deps.rate.mockResolvedValue({ allowed: false });
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
     expect(res.status).toBe(429);
     expect(deps.acesso).not.toHaveBeenCalled();
   });
 
-  it("banco de origem fora do ar: 502", async () => {
+  it("source database down: 502", async () => {
     deps.acesso.mockResolvedValue({
       ok: true,
       conexao: { id: ID },

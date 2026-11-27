@@ -1,6 +1,6 @@
 /**
- * contact-names — copia para a ficha o nome salvo na agenda do celular, num
- * campo que SÓ A EQUIPE vê (`address_book_name`).
+  * contact-names — copies to the record the name saved in the phone's address book, into a
+  * field ONLY THE TEAM sees (`address_book_name`).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -24,13 +24,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 /**
- * Contatos por invocação. Cada um pode custar até 3 chamadas ao canal (as duas
- * grafias do nono dígito e o id opaco) de até 2,5 s:
+ * Contacts per invocation. Each one can cost up to 3 channel calls (the two
+ * spellings of the ninth digit and the opaque id) of up to 2.5 s:
  */
 const SCAN_LIMIT = 5;
 
-/** Passado isto, a rodada para e devolve o que fez. Quem não foi visitado não é carimbado. */
-const PRAZO_DA_RODADA_MS = 45_000;
+/** Past this, the run stops and returns what it did. Whoever wasn't visited isn't stamped. */
+const RUN_DEADLINE_MS = 45_000;
 
 interface ContactRow {
   id: string;
@@ -41,7 +41,7 @@ interface ContactRow {
   name: string | null;
   display_name: string | null;
   address_book_name: string | null;
-  /** Status da org embutido — quem decide é `ehOperante`, não uma lista de ids. */
+  /** Org status embedded — `ehOperante` decides, not a list of ids. */
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
@@ -60,9 +60,9 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   const cutoff = new Date(Date.now() - REVISITA_NOME_MS).toISOString();
-  const prazo = Date.now() + PRAZO_DA_RODADA_MS;
+  const deadline = Date.now() + RUN_DEADLINE_MS;
 
-  const { data: contatos, error: queryError } = await admin
+  const { data: contacts, error: queryError } = await admin
     .from("contacts")
     .select(
       "id, organization_id, phone_number, wa_lid, wa_identity, name, display_name, address_book_name, organizations:organization_id!inner(status)",
@@ -84,19 +84,19 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", queryError.message, 500, { requestId });
   }
 
-  // O filtro do banco decide; `ehOperante` é cinto.
-  const rows = ((contatos ?? []) as ContactRow[]).filter((c) => ehOperante(statusDaOrgEmbutida(c.organizations)));
-  const preenchidosPorOrg = new Map<string, number>();
+  // The database filter decides; `ehOperante` is a belt.
+  const rows = ((contacts ?? []) as ContactRow[]).filter((c) => ehOperante(statusDaOrgEmbutida(c.organizations)));
+  const filledByOrg = new Map<string, number>();
   let varridos = 0;
-  let preenchidos = 0;
-  let semNome = 0;
-  let semCanal = 0;
+  let filled = 0;
+  let withoutName = 0;
+  let withoutChannel = 0;
 
   for (const c of rows) {
-    if (Date.now() > prazo) break;
+    if (Date.now() > deadline) break;
     varridos++;
     const carimbar = async (extra: { address_book_name?: string; display_name?: string }): Promise<boolean> => {
-      const { data: afetadas } = await admin
+      const { data: affected } = await admin
         .from("contacts")
         .update({
           ...extra,
@@ -112,10 +112,10 @@ async function handle(req: NextRequest): Promise<Response> {
         .is("name", null)
         .is("address_book_name", null)
         .select("id");
-      return (afetadas ?? []).length > 0;
+      return (affected ?? []).length > 0;
     };
 
-    const { data: conversa } = await admin
+    const { data: conversation } = await admin
       .from("conversations")
       .select(`channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`)
       .eq("organization_id", c.organization_id)
@@ -124,26 +124,26 @@ async function handle(req: NextRequest): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    const sessaoDaConversa = (conversa as { channel_sessions?: unknown } | null)?.channel_sessions as
+    const conversationSession = (conversation as { channel_sessions?: unknown } | null)?.channel_sessions as
       | (ChannelSessionRef & { status: string | null; archived_at: string | null })
       | null
       | undefined;
 
     const s =
-      sessaoDaConversa && !sessaoDaConversa.archived_at && sessaoDaConversa.status === "WORKING"
-        ? (sessaoDaConversa as ChannelSessionRef)
+      conversationSession && !conversationSession.archived_at && conversationSession.status === "WORKING"
+        ? (conversationSession as ChannelSessionRef)
         : null;
     const sessionRef = s ? resolveSessionRef(s) : null;
     const adapter = s ? getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider) : null;
     if (!s || !sessionRef || !adapter?.resolveAddressBookName) {
       await carimbar({});
-      semCanal++;
+      withoutChannel++;
       continue;
     }
 
-    let achado: { agenda: string | null; perfil: string | null } | null = null;
+    let found: { agenda: string | null; perfil: string | null } | null = null;
     try {
-      achado = await adapter.resolveAddressBookName({
+      found = await adapter.resolveAddressBookName({
         organizationId: c.organization_id,
         sessionRef,
         phone: c.phone_number,
@@ -157,17 +157,17 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
 
-    const extra = achado ? patchDoNome(c, achado) : {};
-    const gravou = await carimbar(extra);
-    if (Object.keys(extra).length > 0 && gravou) {
-      preenchidos++;
-      preenchidosPorOrg.set(c.organization_id, (preenchidosPorOrg.get(c.organization_id) ?? 0) + 1);
-    } else semNome++;
+    const extra = found ? patchDoNome(c, found) : {};
+    const wrote = await carimbar(extra);
+    if (Object.keys(extra).length > 0 && wrote) {
+      filled++;
+      filledByOrg.set(c.organization_id, (filledByOrg.get(c.organization_id) ?? 0) + 1);
+    } else withoutName++;
   }
 
-  // Uma linha por empresa que teve ficha preenchida, na trilha DELA.
-  if (preenchidos > 0) {
-    for (const [organizationId, n] of preenchidosPorOrg) {
+  // One row per company that had its record filled in, in ITS trail.
+  if (filled > 0) {
+    for (const [organizationId, n] of filledByOrg) {
       void audit({
         action: "contact.address_book_name_filled",
         organizationId,
@@ -179,7 +179,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   return ok(
-    { varridos, preenchidos, sem_nome: semNome, sem_canal: semCanal, interrompida: varridos < rows.length },
+    { varridos, preenchidos: filled, sem_nome: withoutName, sem_canal: withoutChannel, interrompida: varridos < rows.length },
     { requestId },
   );
 }

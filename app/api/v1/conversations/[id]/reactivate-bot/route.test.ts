@@ -14,15 +14,15 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/escalacao/retomada", () => ({ devolverAtendimentoAoAgente: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
 
-const chamar = () =>
-  POST(new NextRequest(`http://localhost/api/v1/conversations/${CONVERSA}/reactivate-bot`, { method: "POST" }), {
-    params: Promise.resolve({ id: CONVERSA }),
+const callRoute = () =>
+  POST(new NextRequest(`http://localhost/api/v1/conversations/${CONVERSATION}/reactivate-bot`, { method: "POST" }), {
+    params: Promise.resolve({ id: CONVERSATION }),
   });
 
-const recusa = (erro: string) =>
-  vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({ ok: false, erro } as Awaited<
+const rejectHandoff = (error: string) =>
+  vi.mocked(devolverAtendimentoAoAgente).mockResolvedValue({ ok: false, erro: error } as Awaited<
     ReturnType<typeof devolverAtendimentoAoAgente>
   >);
 
@@ -34,45 +34,45 @@ beforeEach(() => {
     user: { id: ORG, idioma: "en" },
     org: { orgId: ORG, role: "agent" },
   } as Awaited<ReturnType<typeof requireRole>>);
-  // A rota lê o dono da conversa antes de devolver (#3436): aqui a conversa não
-  // tem dono, então a regra de dono não interfere nos casos de #2379.
-  vi.mocked(createClient).mockResolvedValue(conversaSemDono() as Awaited<ReturnType<typeof createClient>>);
+  // The route reads the conversation owner before handing back (#3436): this conversation
+  // has no owner, so the owner rule does not affect the #2379 cases.
+  vi.mocked(createClient).mockResolvedValue(conversationWithoutOwner() as Awaited<ReturnType<typeof createClient>>);
 });
 
-/** O único pedaço do client que a rota usa antes de chamar a regra: o dono. */
-function conversaSemDono(): Awaited<ReturnType<typeof createClient>> {
+/** The only part of the client the route uses before invoking the rule: the owner. */
+function conversationWithoutOwner(): Awaited<ReturnType<typeof createClient>> {
   const b: Record<string, unknown> = {};
   b.select = () => b;
   b.eq = () => b;
-  b.maybeSingle = async () => ({ data: { id: CONVERSA, assigned_to_user_id: null }, error: null });
+  b.maybeSingle = async () => ({ data: { id: CONVERSATION, assigned_to_user_id: null }, error: null });
   return { from: () => b } as unknown as Awaited<ReturnType<typeof createClient>>;
 }
 
-describe("reactivate-bot — contato 'sempre atendimento humano' (#2379)", () => {
-  it("contato marcado: 409 que diz o que fazer, nunca 'Atendimento devolvido'", async () => {
-    recusa("contato_sempre_humano");
-    const res = await chamar();
-    const corpo = await res.json();
-    expect(res.status).toBe(409);
-    expect(corpo.error.code).toBe("state_conflict");
-    expect(corpo.error.message).toContain("For the AI to handle it again, remove the mark on the contact's profile.");
-    expect(corpo.error.message).not.toContain("Atendimento devolvido");
+describe("reactivate-bot — 'always human support' contact (#2379)", () => {
+  it("marked contact: 409 explains what to do, never says 'Support handed back'", async () => {
+    rejectHandoff("contato_sempre_humano");
+    const response = await callRoute();
+    const body = await response.json();
+    expect(response.status).toBe(409);
+    expect(body.error.code).toBe("state_conflict");
+    expect(body.error.message).toContain("For the AI to handle it again, remove the mark on the contact's profile.");
+    expect(body.error.message).not.toContain("Atendimento devolvido");
   });
 
-  it("leitura do contato falhou: 500 dizendo que nada foi alterado", async () => {
-    recusa("contact_state_unreadable");
-    const res = await chamar();
-    const corpo = await res.json();
-    expect(res.status).toBe(500);
-    expect(corpo.error.message).toContain("Could not check this conversation's contact — nothing was changed.");
-    expect(corpo.error.message).not.toContain("Atendimento devolvido");
+  it("contact read failed: 500 says nothing was changed", async () => {
+    rejectHandoff("contact_state_unreadable");
+    const response = await callRoute();
+    const body = await response.json();
+    expect(response.status).toBe(500);
+    expect(body.error.message).toContain("Could not check this conversation's contact — nothing was changed.");
+    expect(body.error.message).not.toContain("Atendimento devolvido");
   });
 
-  it("controle: falha do sinal de retomada segue dizendo que a devolução aconteceu", async () => {
-    recusa("resume_signal_failed");
-    const res = await chamar();
-    const corpo = await res.json();
-    expect(res.status).toBe(500);
-    expect(corpo.error.message).toContain("Support handed back, but the signal to resume follow-up failed — try again.");
+  it("control: a failed resume signal still says the handback happened", async () => {
+    rejectHandoff("resume_signal_failed");
+    const response = await callRoute();
+    const body = await response.json();
+    expect(response.status).toBe(500);
+    expect(body.error.message).toContain("Support handed back, but the signal to resume follow-up failed — try again.");
   });
 });

@@ -9,7 +9,7 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const hAtras = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 interface Capturado {
   rpc: Array<{ nome: string; args: unknown }>;
@@ -17,14 +17,14 @@ interface Capturado {
   updates: Array<Record<string, unknown>>;
 }
 
-function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: Capturado) {
+function admin(cases: Array<Record<string, unknown>>, alreadyHasNotice: boolean, cap: Capturado) {
   return {
-    rpc: async (nome: string, args: unknown) => {
-      cap.rpc.push({ nome, args });
-      return { data: casos, error: null };
+    rpc: async (name: string, args: unknown) => {
+      cap.rpc.push({ nome: name, args });
+      return { data: cases, error: null };
     },
-    from(tabela: string) {
-      if (tabela === "agent_cases") {
+    from(table: string) {
+      if (table === "agent_cases") {
         return {
           update: (patch: Record<string, unknown>) => {
             cap.updates.push(patch);
@@ -33,7 +33,7 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
           },
         };
       }
-      if (tabela === "passagens_de_atendimento") {
+      if (table === "passagens_de_atendimento") {
         const c: Record<string, unknown> = {
           select: () => c,
           is: () => c,
@@ -53,12 +53,12 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
             eq: () => c,
             order: () => c,
             limit: () => c,
-            maybeSingle: async () => ({ data: jaTemAviso ? { id: "aviso-1" } : null }),
+            maybeSingle: async () => ({ data: alreadyHasNotice ? { id: "aviso-1" } : null }),
           };
           return c;
         },
-        insert: async (linha: Record<string, unknown>) => {
-          cap.avisos.push(linha);
+        insert: async (row: Record<string, unknown>) => {
+          cap.avisos.push(row);
           return { error: null };
         },
         update: (patch: Record<string, unknown>) => {
@@ -74,14 +74,14 @@ function admin(casos: Array<Record<string, unknown>>, jaTemAviso: boolean, cap: 
   };
 }
 
-const vazio = (): Capturado => ({ rpc: [], avisos: [], updates: [] });
+const emptyCapture = (): Capturado => ({ rpc: [], avisos: [], updates: [] });
 
-/** Uma linha como `fn_casos_parados_para_lembrar` a devolve. */
-const vencido = (over: Record<string, unknown> = {}) => ({
+/** A row the way `fn_casos_parados_para_lembrar` returns it. */
+const staleCase = (over: Record<string, unknown> = {}) => ({
   id: "c1",
   organization_id: ORG,
   title: "x",
-  opened_at: hAtras(50),
+  opened_at: hoursAgo(50),
   followup_attempts: 0,
   cobrancas_na_espera: 0,
   teto: 3,
@@ -92,11 +92,11 @@ const req = () => new NextRequest("http://localhost/x", { headers: { authorizati
 beforeEach(() => vi.clearAllMocks());
 
 describe("case-stale-watcher", () => {
-  it("abre o aviso apontando para o caso, com o kind e a referência certos", async () => {
-    const cap = vazio();
+  it("opens the notice pointing at the case, with the right kind and reference", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [vencido({ title: "Liberar acesso" })],
+        [staleCase({ title: "Liberar acesso" })],
         false,
         cap,
       ) as never,
@@ -113,28 +113,28 @@ describe("case-stale-watcher", () => {
       ref_kind: "agent_case",
       ref_id: "c1",
     });
-    // O título fala de quem espera, não da idade de uma linha.
+    // The title talks about who is waiting, not about the age of a row.
     expect(String(cap.avisos[0]!.title)).toContain("A conversation is waiting for a decision");
   });
 
-  it("quem venceu vem da função do banco, com o limite da rodada", async () => {
-    const cap = vazio();
+  it("what is due comes from the database function, with the run's limit", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin([], false, cap) as never);
 
     const { POST } = await import("./route");
     await POST(req());
 
-    // A conta cruza o caso com a cadência da organização; um filtro montado
-    // aqui não a alcança, e um `limit` sem ela esconderia os vencidos.
+    // The count crosses the case with the organization's cadence; a filter built
+    // here doesn't reach it, and a `limit` without it would hide the overdue ones.
     expect(cap.rpc).toEqual([{ nome: "fn_casos_parados_para_lembrar", args: { p_limite: 200 } }]);
   });
 
-  it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
-    const cap = vazio();
+  it("does not open a second notice while the first is open", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [vencido({ followup_attempts: 1, cobrancas_na_espera: 1 })],
-        true, // já existe aviso aberto
+        [staleCase({ followup_attempts: 1, cobrancas_na_espera: 1 })],
+        true, // a notice is already open
         cap,
       ) as never,
     );
@@ -144,16 +144,16 @@ describe("case-stale-watcher", () => {
 
     expect(body.data).toMatchObject({ avisados: 0, ja_avisados: 1 });
     expect(cap.avisos).toHaveLength(0);
-    // E o contador NÃO sobe: senão o teto se esgotaria sem nunca ter avisado.
+    // And the counter does NOT go up: otherwise the cap would run out without ever notifying.
     expect(cap.updates).toHaveLength(0);
   });
 
-  it("a cobrança sobe os DOIS contadores e não mexe no relógio nem no status", async () => {
-    const cap = vazio();
-    // Caso que já foi cobrado 3 vezes numa espera ANTERIOR (followup_attempts=3)
-    // e voltou para a equipe: nesta espera ele ainda não recebeu nada.
+  it("the follow-up bumps BOTH counters and touches neither the clock nor the status", async () => {
+    const cap = emptyCapture();
+    // A case already charged 3 times in an EARLIER wait (followup_attempts=3)
+    // and returned to the team: in this wait it hasn't received anything yet.
     vi.mocked(createAdminClient).mockReturnValue(
-      admin([vencido({ followup_attempts: 3, cobrancas_na_espera: 0 })], false, cap) as never,
+      admin([staleCase({ followup_attempts: 3, cobrancas_na_espera: 0 })], false, cap) as never,
     );
 
     const { POST } = await import("./route");
@@ -162,16 +162,16 @@ describe("case-stale-watcher", () => {
     expect(body.data).toMatchObject({ avisados: 1 });
     expect(cap.updates).toHaveLength(1);
     expect(cap.updates[0]).toEqual({ followup_attempts: 4, cobrancas_na_espera: 1 });
-    // Mexer em `status` dispararia o gatilho da espera e zeraria o relógio.
+    // Touching `status` would fire the wait trigger and reset the clock.
     expect(Object.keys(cap.updates[0]!)).not.toContain("updated_at");
     expect(Object.keys(cap.updates[0]!)).not.toContain("status");
   });
 
-  it("o último aviso diz que é o último", async () => {
-    const cap = vazio();
+  it("the last notice says it is the last", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [vencido({ opened_at: hAtras(80), followup_attempts: 2, cobrancas_na_espera: 2 })],
+        [staleCase({ opened_at: hoursAgo(80), followup_attempts: 2, cobrancas_na_espera: 2 })],
         false,
         cap,
       ) as never,
@@ -184,13 +184,13 @@ describe("case-stale-watcher", () => {
     expect(cap.updates[0]).toEqual({ followup_attempts: 3, cobrancas_na_espera: 3 });
   });
 
-  it("o último é o do teto da ORGANIZAÇÃO, não o três fixo", async () => {
-    const cap = vazio();
+  it("the last one is the ORGANIZATION's ceiling, not the fixed three", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
         [
-          vencido({ id: "c1", cobrancas_na_espera: 2, teto: 5 }),
-          vencido({ id: "c2", cobrancas_na_espera: 0, teto: 1 }),
+          staleCase({ id: "c1", cobrancas_na_espera: 2, teto: 5 }),
+          staleCase({ id: "c2", cobrancas_na_espera: 0, teto: 1 }),
         ],
         false,
         cap,
@@ -204,15 +204,15 @@ describe("case-stale-watcher", () => {
     expect(String(cap.avisos[1]!.body)).toContain("This is the last automatic warning about it.");
   });
 
-  it("rodada sem ninguém a cobrar não audita", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(admin([], false, vazio()) as never);
+  it("a run with nobody to follow up on does not audit", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(admin([], false, emptyCapture()) as never);
     const { POST } = await import("./route");
     await POST(req());
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("sem o segredo, 403 e não lê nada", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(admin([], false, vazio()) as never);
+  it("without the secret, 403 and it reads nothing", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(admin([], false, emptyCapture()) as never);
     const { POST } = await import("./route");
     expect((await POST(new NextRequest("http://localhost/x"))).status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();

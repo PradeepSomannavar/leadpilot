@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/media-leitura-adiada — a descrição volta para a foto
- * adiada quando a empresa ganha quem a leia.
+  * GET/POST /api/v1/cron/media-leitura-adiada — the description goes back to the deferred
+  * photo when the company gains someone to read it.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -29,29 +29,29 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   let pool: ReturnType<typeof getRequestPool>;
-  let organizacoes: string[];
+  let organizations: string[];
   try {
     pool = getRequestPool();
-    organizacoes = await organizacoesComLeituraAdiada(pool);
+    organizations = await organizacoesComLeituraAdiada(pool);
   } catch (err) {
     const detalhe = err instanceof Error ? err.message : String(err);
     logger.error("[media-leitura-adiada] varredura falhou", { error: detalhe, requestId });
     return fail("internal_error", detalhe, 500, { requestId });
   }
 
-  const travaLigada = adiarSemLeitorLigado(env.MEDIA_VISION_WITHOUT_READER);
-  const porOrganizacao: Record<string, number> = {};
+  const lockEnabled = adiarSemLeitorLigado(env.MEDIA_VISION_WITHOUT_READER);
+  const perOrganization: Record<string, number> = {};
   let reabertas = 0;
-  for (const organizationId of organizacoes) {
-    // Uma empresa que falha não segura as outras: a rodada seguinte tenta de novo.
+  for (const organizationId of organizations) {
+    // A company that fails doesn't hold up the others: the next run tries again.
     try {
-      if (travaLigada && !(await haLeitorDaDescricao(pool, organizationId))) continue;
+      if (lockEnabled && !(await haLeitorDaDescricao(pool, organizationId))) continue;
       const n = await reabrirLeituraAdiada(pool, organizationId, {
         limite: LOTE_DE_REABERTURA,
-        ...(travaLigada ? { maxIdadeDias: JANELA_DO_CRON_DIAS } : {}),
+        ...(lockEnabled ? { maxIdadeDias: JANELA_DO_CRON_DIAS } : {}),
       });
       if (n > 0) {
-        porOrganizacao[organizationId] = n;
+        perOrganization[organizationId] = n;
         reabertas += n;
       }
     } catch (err) {
@@ -63,18 +63,18 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não reabriu nada não é mutação e não ocupa linha de auditoria.
+  // A run that reopened nothing isn't a mutation and doesn't take an audit line.
   if (reabertas > 0) {
     void audit({
       action: "media.deferred_reading_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { reabertas, por_organizacao: porOrganizacao },
+      metadata: { reabertas, por_organizacao: perOrganization },
       requestId,
     });
   }
 
-  return ok({ organizacoes: organizacoes.length, reabertas }, { requestId });
+  return ok({ organizacoes: organizations.length, reabertas }, { requestId });
 }
 
 export const GET = handle;

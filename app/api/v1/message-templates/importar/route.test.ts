@@ -30,52 +30,52 @@ const USER = "c7d40000-0000-4000-8000-000000000012";
 const MIGRATION =
   "supabase/migrations/20261102120000_9091_importar_blueprint_uma_vez_por_organizacao.sql";
 
-type Linha = Record<string, unknown>;
-type Filtro = { coluna: string; valor: unknown };
-type ArgumentosDoRpc = { p_org: string; p_itens: Linha[] };
+type Row = Record<string, unknown>;
+type Filter = { coluna: string; valor: unknown };
+type RpcArguments = { p_org: string; p_itens: Row[] };
 
-function banco(inicial: Linha[] = []) {
-  const linhas: Linha[] = inicial.map((linha) => ({ ...linha }));
-  const inserts: Linha[][] = [];
-  const chamadas: ArgumentosDoRpc[] = [];
-  // Uma fila por organização; o teste usa uma, como o caso real usa.
-  const filas = new Map<string, Promise<unknown>>();
+function fakeDb(initial: Row[] = []) {
+  const rows: Row[] = initial.map((row) => ({ ...row }));
+  const inserts: Row[][] = [];
+  const calls: RpcArguments[] = [];
+  // One queue per organization; the test uses one, as the real case does.
+  const queues = new Map<string, Promise<unknown>>();
 
-  function contagem(opcoes?: { count?: string; head?: boolean }) {
-    const filtros: Filtro[] = [];
+  function countQuery(options?: { count?: string; head?: boolean }) {
+    const filters: Filter[] = [];
     const q = {
-      eq(coluna: string, valor: unknown) {
-        filtros.push({ coluna, valor });
+      eq(column: string, value: unknown) {
+        filters.push({ coluna: column, valor: value });
         return q;
       },
-      is(coluna: string, valor: unknown) {
-        filtros.push({ coluna, valor });
+      is(column: string, value: unknown) {
+        filters.push({ coluna: column, valor: value });
         return q;
       },
-      then<T>(resolve: (valor: unknown) => T) {
-        const casadas = linhas.filter((linha) =>
-          filtros.every((f) => linha[f.coluna] === f.valor),
+      then<T>(resolve: (value: unknown) => T) {
+        const matched = rows.filter((row) =>
+          filters.every((f) => row[f.coluna] === f.valor),
         );
         return Promise.resolve(
-          opcoes?.head ? { count: casadas.length, error: null } : { data: casadas, error: null },
+          options?.head ? { count: matched.length, error: null } : { data: matched, error: null },
         ).then(resolve);
       },
     };
     return q;
   }
 
-  h.from.mockImplementation((tabela: string) => {
-    if (tabela !== "message_templates") throw new Error(`tabela inesperada: ${tabela}`);
+  h.from.mockImplementation((table: string) => {
+    if (table !== "message_templates") throw new Error(`tabela inesperada: ${table}`);
     return {
-      select: (colunas: string, opcoes?: { count?: string; head?: boolean }) =>
-        contagem(opcoes),
-      insert: (novas: Linha[]) => {
-        // A ESCRITA CHEGA DEPOIS de uma ida ao banco: é essa janela que deixa
-        // dois POST simultâneos passarem os dois pela conferência.
+      select: (columns: string, options?: { count?: string; head?: boolean }) =>
+        countQuery(options),
+      insert: (newRows: Row[]) => {
+        // THE WRITE ARRIVES AFTER a round trip to the database: that's the window that lets
+        // two simultaneous POSTs both pass the check.
         return new Promise((resolve) =>
           setTimeout(() => {
-            inserts.push(novas);
-            linhas.push(...novas);
+            inserts.push(newRows);
+            rows.push(...newRows);
             resolve({ error: null });
           }, 5),
         );
@@ -83,72 +83,72 @@ function banco(inicial: Linha[] = []) {
     };
   });
 
-  h.rpc.mockImplementation(async (nome: string, args: ArgumentosDoRpc) => {
-    if (nome !== "fn_importar_blueprint_de_respostas_rapidas") {
-      throw new Error(`rpc inesperada: ${nome}`);
+  h.rpc.mockImplementation(async (name: string, rpcArgs: RpcArguments) => {
+    if (name !== "fn_importar_blueprint_de_respostas_rapidas") {
+      throw new Error(`rpc inesperada: ${name}`);
     }
-    chamadas.push(args);
+    calls.push(rpcArgs);
 
-    const anterior = filas.get(args.p_org) ?? Promise.resolve();
-    let liberar!: () => void;
-    filas.set(
-      args.p_org,
-      anterior.then(
+    const previous = queues.get(rpcArgs.p_org) ?? Promise.resolve();
+    let release!: () => void;
+    queues.set(
+      rpcArgs.p_org,
+      previous.then(
         () =>
           new Promise<void>((resolve) => {
-            liberar = resolve;
+            release = resolve;
           }),
       ),
     );
-    // A TRAVA: quem chega depois espera a transação do primeiro terminar. Sem
-    // esta espera, dois POST simultâneos contariam zero e gravariam duas vezes.
-    await anterior;
+    // THE LOCK: whoever arrives later waits for the first transaction to finish. Without
+    // this wait, two simultaneous POSTs would both count zero and write twice.
+    await previous;
     try {
-      // Cede o turno já DENTRO da transação: duas chamadas concorrentes que
-      // escapassem da trava chegariam as duas aqui antes do insert.
+      // Yields the turn already INSIDE the transaction: two concurrent calls that
+      // escaped the lock would both arrive here before the insert.
       await new Promise((resolve) => setTimeout(resolve, 5));
-      const ocupada = linhas.some(
-        (linha) => linha.organization_id === args.p_org && linha.owner_user_id === null,
+      const taken = rows.some(
+        (row) => row.organization_id === rpcArgs.p_org && row.owner_user_id === null,
       );
-      if (ocupada) return { data: { aplicado: false, importadas: 0 }, error: null };
+      if (taken) return { data: { aplicado: false, importadas: 0 }, error: null };
 
-      const novas = args.p_itens.map((item, indice) => ({
-        organization_id: args.p_org,
+      const newRows = rpcArgs.p_itens.map((entry, index) => ({
+        organization_id: rpcArgs.p_org,
         owner_user_id: null,
-        title: item.titulo,
-        body: item.corpo,
-        shortcut: item.atalho ?? null,
-        mostrar_na_barra: item.mostrar_na_barra ?? true,
-        ordem: indice,
+        title: entry.titulo,
+        body: entry.corpo,
+        shortcut: entry.atalho ?? null,
+        mostrar_na_barra: entry.mostrar_na_barra ?? true,
+        ordem: index,
         midias: [],
       }));
-      inserts.push(novas);
-      linhas.push(...novas);
-      return { data: { aplicado: true, importadas: novas.length }, error: null };
+      inserts.push(newRows);
+      rows.push(...newRows);
+      return { data: { aplicado: true, importadas: newRows.length }, error: null };
     } finally {
-      liberar();
+      release();
     }
   });
 
-  return { linhas, inserts, chamadas };
+  return { linhas: rows, inserts, chamadas: calls };
 }
 
-function blueprint(itens: Linha[], cabecalho: Linha = {}) {
+function blueprint(entries: Row[], header: Row = {}) {
   return {
-    // A constante, não o literal: o arquivo e o teste têm de andar juntos.
+    // The constant, not the literal: the file and the test must move together.
     formato: FORMATO_DO_BLUEPRINT,
     versao: 1,
     tipo: "respostas_rapidas",
     gerado_em: "2026-10-27T12:00:00.000Z",
-    itens,
-    ...cabecalho,
+    itens: entries,
+    ...header,
   };
 }
 
-function pedido(corpo: unknown): Promise<NextRequest> {
+function request(body: unknown): Promise<NextRequest> {
   return pedidoComTamanho("http://localhost/api/v1/message-templates/importar", {
     method: "POST",
-    body: typeof corpo === "string" ? corpo : JSON.stringify(corpo),
+    body: typeof body === "string" ? body : JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
   });
 }
@@ -166,14 +166,14 @@ beforeEach(() => {
 });
 
 describe("POST /message-templates/importar", () => {
-  it("aplica em organização vazia como compartilhadas, com mídia vazia e ordem do arquivo", async () => {
-    const db = banco();
+  it("applies into an empty organization as shared replies, with empty media and file order", async () => {
+    const db = fakeDb();
 
     const res = await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Boas-vindas", corpo: "Olá!", atalho: "bv", mostrar_na_barra: true },
-          // `ordem` forjada no arquivo é ignorada: quem manda é a posição.
+          // a forged `ordem` in the file is ignored: the position rules.
           { titulo: "Price", corpo: "R$ ...", ordem: 137.5 },
         ]),
       ),
@@ -186,7 +186,7 @@ describe("POST /message-templates/importar", () => {
       sem_texto: 0,
     });
 
-    // Uma operação só: a rota não toca a tabela por fora do RPC.
+    // A single operation: the route doesn't touch the table outside the RPC.
     expect(h.from).not.toHaveBeenCalled();
     expect(db.chamadas).toHaveLength(1);
 
@@ -215,12 +215,12 @@ describe("POST /message-templates/importar", () => {
     ]);
   });
 
-  it("organização que já tem compartilhada recusa com 409 e não insere", async () => {
-    const db = banco([
+  it("an organization that already has shared replies refuses with 409 and inserts nothing", async () => {
+    const db = fakeDb([
       { organization_id: ORG, owner_user_id: null, title: "Já existe", body: "", shortcut: null },
     ]);
 
-    const res = await POST(await pedido(blueprint([{ titulo: "New", corpo: "x" }])));
+    const res = await POST(await request(blueprint([{ titulo: "New", corpo: "x" }])));
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("state_conflict");
@@ -228,95 +228,95 @@ describe("POST /message-templates/importar", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("o segundo POST do mesmo arquivo recusa: import não reaplica nem duplica", async () => {
-    const db = banco();
-    const arquivo = blueprint([
+  it("the second POST of the same file refuses: import neither reapplies nor duplicates", async () => {
+    const db = fakeDb();
+    const file = blueprint([
       { titulo: "Uma", corpo: "a" },
       { titulo: "Duas", corpo: "b" },
     ]);
 
-    const primeira = await POST(await pedido(arquivo));
-    const segunda = await POST(await pedido(arquivo));
+    const first = await POST(await request(file));
+    const second = await POST(await request(file));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(409);
-    // Duas linhas no banco, um insert: nada foi duplicado nem sobrescrito.
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(409);
+    // Two rows in the database, one insert: nothing was duplicated or overwritten.
     expect(db.linhas).toHaveLength(2);
     expect(db.inserts).toHaveLength(1);
   });
 
-  it("dois POST SIMULTÂNEOS deixam UMA cópia: o segundo recebe 409", async () => {
-    const db = banco();
-    const arquivo = blueprint([
+  it("two SIMULTANEOUS POSTs leave ONE copy: the second gets 409", async () => {
+    const db = fakeDb();
+    const file = blueprint([
       { titulo: "Uma", corpo: "a" },
       { titulo: "Duas", corpo: "b" },
       { titulo: "Três", corpo: "c" },
     ]);
 
-    // Sem `await` entre os dois: é a corrida de verdade. Sem a operação única,
-    // os dois passam pela conferência antes de qualquer escrita aparecer.
-    const [a, b] = await Promise.all([POST(await pedido(arquivo)), POST(await pedido(arquivo))]);
+    // No `await` between the two: this is the real race. Without the single operation,
+    // both pass the check before any write shows up.
+    const [a, b] = await Promise.all([POST(await request(file)), POST(await request(file))]);
 
-    // A MEDIÇÃO primeiro: é o número que o defeito move (6 linhas em vez de 3
-    // quando os dois POST passam). Três linhas, UM insert.
+    // The MEASUREMENT first: it's the number the defect moves (6 rows instead of 3
+    // when both POSTs pass). Three rows, ONE insert.
     expect(db.linhas).toHaveLength(3);
     expect(db.inserts).toHaveLength(1);
 
-    const estados = [a.status, b.status].sort();
-    // DECLARADO: o segundo NÃO entra como no-op silencioso — recebe o mesmo 409
-    // de "esta organização já tem respostas rápidas compartilhadas".
-    expect(estados).toEqual([201, 409]);
-    const perdedor = a.status === 409 ? a : b;
-    expect((await perdedor.json()).error.code).toBe("state_conflict");
+    const statuses = [a.status, b.status].sort();
+    // DECLARED: the second does NOT come in as a silent no-op — it gets the same 409
+    // for "this organization already has shared quick replies".
+    expect(statuses).toEqual([201, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect((await loser.json()).error.code).toBe("state_conflict");
 
-    // As duas chamadas chegaram à função — a segunda esperou a trava e viu a
-    // organização já ocupada (não foi barrada antes do banco por acaso).
+    // Both calls reached the function — the second waited for the lock and saw the
+    // organization already taken (it wasn't barred before the database by chance).
     expect(db.chamadas).toHaveLength(2);
     expect(h.audit).toHaveBeenCalledTimes(1);
   });
 
-  it("resposta só de áudio não entra no destino e é contada em `sem_texto`", async () => {
-    const db = banco();
+  it("an audio-only reply doesn't enter the target and is counted in `sem_texto`", async () => {
+    const db = fakeDb();
 
     const res = await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Uma", corpo: "a" },
           { titulo: "Duas", corpo: "b" },
           { titulo: "Três", corpo: "c" },
           { titulo: "Quatro", corpo: "d" },
           { titulo: "Cinco", corpo: "e" },
-          // Recurso de ÁUDIO na origem: linha sem texto, com o arquivo em
-          // `midias` — que o blueprint não leva (o caminho é de outra org).
+          // AUDIO resource at the source: a row with no text, with the file in
+          // `midias` — which the blueprint doesn't take (the path belongs to another org).
           { titulo: "Áudio do consultório", corpo: "   ", atalho: "aud" },
         ]),
       ),
     );
 
-    // O destino recebe 5, não 6: o item de áudio não vira linha vazia.
+    // The target gets 5, not 6: the audio item doesn't become an empty row.
     expect(db.linhas).toHaveLength(5);
-    expect(db.linhas.filter((linha) => linha.body === "" || String(linha.body).trim() === "")).toEqual(
+    expect(db.linhas.filter((row) => row.body === "" || String(row.body).trim() === "")).toEqual(
       [],
     );
-    expect(db.linhas.some((linha) => linha.title === "Áudio do consultório")).toBe(false);
+    expect(db.linhas.some((row) => row.title === "Áudio do consultório")).toBe(false);
 
     expect(res.status).toBe(201);
     expect((await res.json()).data).toEqual({
       importadas: 5,
       midias_importadas: 0,
-      // A perda é DECLARADA, não escondida.
+      // The loss is DECLARED, not hidden.
       sem_texto: 1,
     });
 
-    // A ordem fecha 0..4 sem buraco: o item de áudio não deixa posição vazia.
-    expect(db.linhas.map((linha) => linha.ordem)).toEqual([0, 1, 2, 3, 4]);
+    // The order closes 0..4 with no gap: the audio item leaves no empty position.
+    expect(db.linhas.map((row) => row.ordem)).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it("arquivo SÓ com itens de áudio é 422: não há o que aplicar", async () => {
-    const db = banco();
+  it("a file with ONLY audio items is 422: there's nothing to apply", async () => {
+    const db = fakeDb();
 
     const res = await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Audio 1", corpo: "" },
           { titulo: "Audio 2", corpo: "   " },
@@ -325,100 +325,100 @@ describe("POST /message-templates/importar", () => {
     );
 
     expect(res.status).toBe(422);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toMatch(/audio/);
-    expect(corpo.error.details).toEqual({ sem_texto: 2 });
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.message).toMatch(/audio/);
+    expect(body.error.details).toEqual({ sem_texto: 2 });
     expect(db.chamadas).toHaveLength(0);
     expect(db.inserts).toHaveLength(0);
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("arquivo de outra versão diz a versão, e não 'item inválido'", async () => {
-    const db = banco();
+  it("a file from another version states the version, not 'invalid item'", async () => {
+    const db = fakeDb();
 
-    const res = await POST(await pedido(blueprint([{ titulo: "x", corpo: "y" }], { versao: 2 })));
+    const res = await POST(await request(blueprint([{ titulo: "x", corpo: "y" }], { versao: 2 })));
 
     expect(res.status).toBe(422);
-    const corpo = await res.json();
-    expect(corpo.error.code).toBe("validation_failed");
-    expect(corpo.error.message).toMatch(/version/);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.message).toMatch(/version/);
     expect(db.inserts).toHaveLength(0);
   });
 
-  it("arquivo que não é blueprint e blueprint de outro tipo são recusados", async () => {
-    const db = banco();
+  it("a file that isn't a blueprint and a blueprint of another type are refused", async () => {
+    const db = fakeDb();
 
-    const naoEhBlueprint = await POST(await pedido({ itens: [{ titulo: "x" }] }));
-    expect(naoEhBlueprint.status).toBe(422);
-    const recusa = await naoEhBlueprint.json();
-    expect(recusa.error.message).toMatch(/This file isn't a Acme CRM blueprint\./);
-    // A recusa cita a marca RESOLVIDA da organização — nem literal no código,
-    // nem nome da instalação quando o revendedor tem o dele.
-    expect(recusa.error.message).toContain("Acme CRM");
+    const notABlueprint = await POST(await request({ itens: [{ titulo: "x" }] }));
+    expect(notABlueprint.status).toBe(422);
+    const refusal = await notABlueprint.json();
+    expect(refusal.error.message).toMatch(/This file isn't a Acme CRM blueprint\./);
+    // The refusal cites the organization's RESOLVED brand — neither a literal in the code,
+    // nor the installation name when the reseller has its own.
+    expect(refusal.error.message).toContain("Acme CRM");
     expect(h.marca).toHaveBeenCalledWith(ORG);
 
-    const outroTipo = await POST(await pedido(blueprint([{ titulo: "x" }], { tipo: "funis_e_etapas" })));
-    expect(outroTipo.status).toBe(422);
-    expect((await outroTipo.json()).error.message).toMatch(/This blueprint isn't for quick replies\./);
-    // Só a recusa de formato paga a leitura da marca.
+    const otherType = await POST(await request(blueprint([{ titulo: "x" }], { tipo: "funis_e_etapas" })));
+    expect(otherType.status).toBe(422);
+    expect((await otherType.json()).error.message).toMatch(/This blueprint isn't for quick replies\./);
+    // Only the format refusal pays for reading the brand.
     expect(h.marca).toHaveBeenCalledTimes(1);
 
     expect(db.inserts).toHaveLength(0);
   });
 
-  it("item fora dos limites do POST é recusado sem inserir nada", async () => {
-    const db = banco();
+  it("an item outside the POST limits is refused without inserting anything", async () => {
+    const db = fakeDb();
 
-    const res = await POST(await pedido(blueprint([{ titulo: "t".repeat(81), corpo: "x" }])));
+    const res = await POST(await request(blueprint([{ titulo: "t".repeat(81), corpo: "x" }])));
 
     expect(res.status).toBe(422);
     expect(db.inserts).toHaveLength(0);
   });
 
-  it("lista acima do teto é recusada com a frase que cita o limite, sem inserir", async () => {
-    const db = banco();
-    const itens = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
+  it("a list above the ceiling is refused with the sentence citing the limit, without inserting", async () => {
+    const db = fakeDb();
+    const entries = Array.from({ length: TETO_DE_ITENS_DO_BLUEPRINT + 1 }, (_, i) => ({
       titulo: `R${i}`,
       corpo: "x",
     }));
 
-    const res = await POST(await pedido(blueprint(itens)));
+    const res = await POST(await request(blueprint(entries)));
 
     expect(res.status).toBe(422);
-    // A frase leva o número do teto: quem tem 201 respostas lê a causa certa.
+    // The sentence carries the ceiling number: whoever has 201 replies reads the right cause.
     expect((await res.json()).error.message).toContain(`de 1 a ${TETO_DE_ITENS_DO_BLUEPRINT}`);
     expect(db.inserts).toHaveLength(0);
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
-  it("lista vazia não é blueprint: nada a aplicar", async () => {
-    const db = banco();
+  it("an empty list isn't a blueprint: nothing to apply", async () => {
+    const db = fakeDb();
 
-    const res = await POST(await pedido(blueprint([])));
+    const res = await POST(await request(blueprint([])));
 
     expect(res.status).toBe(422);
     expect(db.inserts).toHaveLength(0);
   });
 
-  it("corpo que não é JSON é 400 e arquivo grande é 413", async () => {
-    const db = banco();
+  it("a body that isn't JSON is 400 and a large file is 413", async () => {
+    const db = fakeDb();
 
-    const invalido = await POST(await pedido("isto não é json"));
-    expect(invalido.status).toBe(400);
-    expect((await invalido.json()).error.code).toBe("invalid_request");
+    const invalid = await POST(await request("isto não é json"));
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error.code).toBe("invalid_request");
 
-    const grande = await POST(await pedido(" ".repeat(2 * 1024 * 1024 + 1)));
-    expect(grande.status).toBe(413);
-    expect((await grande.json()).error.code).toBe("payload_too_large");
+    const large = await POST(await request(" ".repeat(2 * 1024 * 1024 + 1)));
+    expect(large.status).toBe(413);
+    expect((await large.json()).error.code).toBe("payload_too_large");
 
     expect(db.inserts).toHaveLength(0);
   });
 
-  it("o tamanho declarado acima de 2 MB é 413 antes de ler o corpo", async () => {
-    const db = banco();
-    // Corpo pequeno e válido, cabeçalho declarando mais que o teto: o único
-    // jeito de este pedido dar 413 é a rota olhar o cabeçalho antes de ler.
+  it("a declared size above 2 MB is 413 before reading the body", async () => {
+    const db = fakeDb();
+    // Small, valid body, header declaring more than the ceiling: the only
+    // way this request yields 413 is the route looking at the header before reading.
     const req = new NextRequest("http://localhost/api/v1/message-templates/importar", {
       method: "POST",
       body: JSON.stringify(blueprint([{ titulo: "x", corpo: "y" }])),
@@ -435,22 +435,22 @@ describe("POST /message-templates/importar", () => {
     expect(db.inserts).toHaveLength(0);
   });
 
-  it("a guarda de apoio barra antes de qualquer leitura do banco", async () => {
+  it("the support guard bars before any database read", async () => {
     h.apoio.mockResolvedValue(
       new Response(JSON.stringify({ error: { code: "forbidden_scope" } }), { status: 403 }),
     );
 
-    const res = await POST(await pedido(blueprint([{ titulo: "x" }])));
+    const res = await POST(await request(blueprint([{ titulo: "x" }])));
 
     expect(res.status).toBe(403);
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
-  it("o audit conta o que entrou — e o que ficou de fora — sem guardar conteúdo", async () => {
-    banco();
+  it("the audit counts what came in — and what was left out — without storing content", async () => {
+    fakeDb();
 
     await POST(
-      await pedido(
+      await request(
         blueprint([
           { titulo: "Script interno", corpo: "texto sensível" },
           { titulo: "Audio", corpo: "" },
@@ -466,31 +466,31 @@ describe("POST /message-templates/importar", () => {
         metadata: expect.objectContaining({ total: 1, midias_importadas: 0, sem_texto: 1 }),
       }),
     );
-    const registrado = JSON.stringify(h.audit.mock.calls[0]?.[0]);
-    expect(registrado).not.toContain("Script interno");
-    expect(registrado).not.toContain("texto sensível");
+    const logged = JSON.stringify(h.audit.mock.calls[0]?.[0]);
+    expect(logged).not.toContain("Script interno");
+    expect(logged).not.toContain("texto sensível");
   });
 });
 
-describe("a operação do import é atômica — e o baseline a espelha", () => {
-  it("a migration existe, toma a trava POR ORGANIZAÇÃO e grava na mesma função", () => {
-    // Controle: sem o arquivo, o `readFileSync` estouraria — nunca um verde mudo.
+describe("the import operation is atomic — and the baseline mirrors it", () => {
+  it("the migration exists, takes the lock PER ORGANIZATION and writes in the same function", () => {
+    // Control: without the file, `readFileSync` would blow up — never a mute green.
     expect(existsSync(MIGRATION)).toBe(true);
-    const sql = readFileSync(MIGRATION, "utf8");
+    const sqlSource = readFileSync(MIGRATION, "utf8");
 
-    expect(sql).toContain("create or replace function public.fn_importar_blueprint_de_respostas_rapidas");
-    // A trava é por ORGANIZAÇÃO: nem por ator, nem pelo arquivo — duas pessoas
-    // importando ao mesmo tempo disputam o mesmo recurso.
-    expect(sql).toMatch(/pg_advisory_xact_lock\(\s*hashtextextended\(\s*p_org/);
-    // A conferência e a escrita estão DENTRO da função: é o que as põe na
-    // mesma transação (e portanto sob a mesma trava).
-    expect(sql).toContain("insert into public.message_templates");
-    expect(sql).toMatch(/perform pg_advisory_xact_lock[\s\S]*insert into public\.message_templates/);
+    expect(sqlSource).toContain("create or replace function public.fn_importar_blueprint_de_respostas_rapidas");
+    // The lock is per ORGANIZATION: neither per actor nor per file — two people
+    // importing at the same time dispute the same resource.
+    expect(sqlSource).toMatch(/pg_advisory_xact_lock\(\s*hashtextextended\(\s*p_org/);
+    // The check and the write are INSIDE the function: that's what puts them in
+    // the same transaction (and therefore under the same lock).
+    expect(sqlSource).toContain("insert into public.message_templates");
+    expect(sqlSource).toMatch(/perform pg_advisory_xact_lock[\s\S]*insert into public\.message_templates/);
   });
 
-  it("o apêndice do baseline.sql é espelho exato da migration", () => {
+  it("the baseline.sql appendix is an exact mirror of the migration", () => {
     expect(existsSync("supabase/baseline.sql")).toBe(true);
-    const baseline = readFileSync("supabase/baseline.sql", "utf8");
-    expect(baseline.includes(readFileSync(MIGRATION, "utf8"))).toBe(true);
+    const baselineSql = readFileSync("supabase/baseline.sql", "utf8");
+    expect(baselineSql.includes(readFileSync(MIGRATION, "utf8"))).toBe(true);
   });
 });

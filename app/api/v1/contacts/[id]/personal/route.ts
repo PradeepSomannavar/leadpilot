@@ -17,19 +17,19 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** CONTATO PESSOAL — marcar e desmarcar (spec 21, fatia 1). */
+/** PERSONAL CONTACT — mark and unmark (spec 21, slice 1). */
 
-interface EfeitosDoMarcar {
+interface MarkingEffects {
   followups_cancelados: number;
   retornos_cancelados: number;
   campanha_saidas: number;
   prospeccao_pulada: number;
   conversas_fechadas: number;
-  /** Trechos já ingeridos no RAG removidos pelo marcar (#2394). */
+  /** Previously ingested RAG chunks removed when the contact is marked personal (#2394). */
   trechos_de_rag_removidos: number;
 }
 
-const SEM_EFEITO: EfeitosDoMarcar = {
+const NO_EFFECTS: MarkingEffects = {
   followups_cancelados: 0,
   retornos_cancelados: 0,
   campanha_saidas: 0,
@@ -38,18 +38,18 @@ const SEM_EFEITO: EfeitosDoMarcar = {
   trechos_de_rag_removidos: 0,
 };
 
-/** O negócio aberto do contato, para ancorar a timeline. */
-async function negocioAbertoDoContato(
+/** The contact's open deal, used to anchor the timeline. */
+async function findOpenContactDeal(
   admin: SupabaseClient,
   orgId: string,
   contactId: string,
 ): Promise<string | null> {
-  const { data: candidatos } = await admin
+  const { data: candidates } = await admin
     .from("crm_leads")
     .select("id, organization_id, pipeline_id, status, last_activity_at, created_at")
     .eq("organization_id", orgId)
     .eq("contact_id", contactId);
-  const { data: padrao } = await admin
+  const { data: defaultPipeline } = await admin
     .from("crm_pipelines")
     .select("id")
     .eq("organization_id", orgId)
@@ -57,14 +57,14 @@ async function negocioAbertoDoContato(
     .eq("is_archived", false)
     .limit(1)
     .maybeSingle();
-  const rota = resolveActiveLeadForContact((candidatos ?? []) as LeadCandidate[], {
-    defaultPipelineId: (padrao as { id: string } | null)?.id ?? null,
+  const resolvedLead = resolveActiveLeadForContact((candidates ?? []) as LeadCandidate[], {
+    defaultPipelineId: (defaultPipeline as { id: string } | null)?.id ?? null,
   });
-  return rota.routed ? rota.leadId : null;
+  return resolvedLead.routed ? resolvedLead.leadId : null;
 }
 
-/** A linha na timeline — falha BAIXO, mas falha CONTADA. */
-async function registraNaTimeline(
+/** The timeline entry can fail without interrupting the operation, but the failure is counted. */
+async function recordTimelineEntry(
   admin: SupabaseClient,
   entrada: {
     orgId: string;
@@ -77,7 +77,7 @@ async function registraNaTimeline(
     origem: string;
   },
 ): Promise<void> {
-  const atividade = await emitLeadActivity(admin, {
+  const activity = await emitLeadActivity(admin, {
     organizationId: entrada.orgId,
     leadId: entrada.leadId,
     contactId: entrada.contactId,
@@ -88,13 +88,13 @@ async function registraNaTimeline(
     reason: entrada.motivo,
     payload: { origem: entrada.origem },
   });
-  if (!atividade.ok) {
+  if (!activity.ok) {
     await registraFalhaDeAtividade(admin, {
       organizationId: entrada.orgId,
       leadId: entrada.leadId,
       tipo: entrada.tipo,
       origem: entrada.origem,
-      erro: atividade.error,
+      erro: activity.error,
       requestId: entrada.requestId,
     });
   }
@@ -107,71 +107,71 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  // Só gerente e dono marcam (spec decisão 1). Atendente recebe 403 — é ele
-  // quem NÃO pode esconder conversa da operação.
+  // Only managers and owners can mark contacts (spec decision 1). Agents get 403
+  // because they must NOT be able to hide conversations from the team.
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const admin = createAdminClient();
-  // Admin client bypassa RLS: o filtro por organização é PROGRAMÁTICO e
-  // obrigatório (CLAUDE.md, anti-pattern 10).
-  const { data: contato, error: leituraErro } = await admin
+  // The admin client bypasses RLS, so an explicit organization filter is
+  // required (CLAUDE.md, anti-pattern 10).
+  const { data: contact, error: readError } = await admin
     .from("contacts")
     .select("id, display_name, is_personal")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (leituraErro) {
+  if (readError) {
     return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
-  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
+  if (!contact) return fail("not_found", t("Contact not found."), 404, { requestId });
 
-  // Idempotente na PROVA, não nos efeitos: quem já era pessoal não gera nova
-  // auditoria nem nova linha de timeline (recontar a história a cada clique …
-  const eraPessoal = (contato as { is_personal?: boolean }).is_personal === true;
+  // Idempotent for the audit trail, not for the effects: an already-personal
+  // contact generates no new audit or timeline entry (retelling the story on every click …
+  const wasPersonal = (contact as { is_personal?: boolean }).is_personal === true;
 
-  let marcado = contato as { id: string; display_name: string | null; is_personal: boolean };
-  if (!eraPessoal) {
-    const { data, error: updateErro } = await admin
+  let marked = contact as { id: string; display_name: string | null; is_personal: boolean };
+  if (!wasPersonal) {
+    const { data, error: updateError } = await admin
       .from("contacts")
       .update({ is_personal: true })
       .eq("organization_id", authz.org.orgId)
       .eq("id", id)
       .select("id, display_name, is_personal")
       .maybeSingle();
-    if (updateErro || !data) {
+    if (updateError || !data) {
       return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
-    marcado = data as typeof marcado;
+    marked = data as typeof marked;
   }
 
-  const efeitos: EfeitosDoMarcar = { ...SEM_EFEITO };
+  const effects: MarkingEffects = { ...NO_EFFECTS };
   const orgId = authz.org.orgId;
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
 
-  // O negócio aberto é resolvido ANTES dos efeitos: a auditoria dos retornos
-  // avulsos carrega o `lead_id` (mesmo contrato da rota de cancel de promessa) …
-  const leadId = await negocioAbertoDoContato(admin, orgId, id);
+  // Resolve the open deal BEFORE applying effects. The audit for one-off callbacks
+  // carries the `lead_id` (same contract as the promise cancellation route) …
+  const leadId = await findOpenContactDeal(admin, orgId, id);
 
-  // 2) Follow-ups: parada total, como o bloqueio — vivos + dormente + coletando
-  // (os mesmos de `STATUS_ALCANCADOS_PELO_OPT_OUT`, `lib/followup/reactivity.ts`). …
-  const { data: inscricoes } = await admin
+  // 2) Follow-ups: stop all, as when blocking — active, dormant, and collecting
+  // (the same statuses as `STATUS_ALCANCADOS_PELO_OPT_OUT`, `lib/followup/reactivity.ts`). …
+  const { data: enrollments } = await admin
     .from("followup_enrollments")
     .select("id, status, current_node_id")
     .eq("organization_id", orgId)
     .eq("contact_id", id)
     .in("status", ["active", "waiting_reply", "paused_handoff", "dormente", "coletando"]);
-  for (const e of (inscricoes ?? []) as Array<{ id: string; status: string; current_node_id: string }>) {
-    const { error: cancelaErro } = await admin
+  for (const e of (enrollments ?? []) as Array<{ id: string; status: string; current_node_id: string }>) {
+    const { error: cancelError } = await admin
       .from("followup_enrollments")
       .update({
         status: "cancelled",
@@ -179,12 +179,12 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
         cancel_reason: "pessoal",
         next_eval_at: null,
         claimed_until: null,
-        completed_at: agora,
-        updated_at: agora,
+        completed_at: now,
+        updated_at: now,
       })
       .eq("organization_id", orgId)
       .eq("id", e.id);
-    if (cancelaErro) {
+    if (cancelError) {
       return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
@@ -205,12 +205,12 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       requestId,
       metadata: { previous_status: e.status, cancel_reason: "pessoal", via: "contato_pessoal" },
     });
-    efeitos.followups_cancelados += 1;
+    effects.followups_cancelados += 1;
   }
 
-  // 3) Retornos avulsos (`cron_jobs`, promessas): cancela o pendente para não
-  // deixar lixo que dispararia depois.
-  const { data: retornos } = await admin
+  // 3) One-off callbacks (`cron_jobs`, promises): cancel pending jobs so they
+  // cannot fire later.
+  const { data: callbacks } = await admin
     .from("cron_jobs")
     .select("id")
     .eq("organization_id", orgId)
@@ -219,25 +219,25 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .eq("job_kind", "followup_turn")
     .eq("enabled", true)
     .is("cancelled_at", null);
-  for (const r of (retornos ?? []) as Array<{ id: string }>) {
-    const { data: marcados, error: retornoErro } = await admin
+  for (const r of (callbacks ?? []) as Array<{ id: string }>) {
+    const { data: canceledJobs, error: callbackError } = await admin
       .from("cron_jobs")
       .update({
         enabled: false,
-        cancelled_at: agora,
+        cancelled_at: now,
         cancel_reason: "Contact marked as personal",
-        updated_at: agora,
+        updated_at: now,
       })
       .eq("organization_id", orgId)
       .eq("id", r.id)
       .eq("enabled", true)
       .select("id");
-    if (retornoErro) {
+    if (callbackError) {
       return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
-    if ((marcados ?? []).length === 0) continue; // perdeu a corrida: o cron disparou entre a leitura e a escrita.
+    if ((canceledJobs ?? []).length === 0) continue; // Lost the race: cron fired between the read and write.
     await audit({
       action: "followup.cancelled",
       actorUserId: authz.user.id,
@@ -247,12 +247,12 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       requestId,
       metadata: { actor_type: "user", via: "contato_pessoal", contact_id: id, lead_id: leadId },
     });
-    efeitos.retornos_cancelados += 1;
+    effects.retornos_cancelados += 1;
   }
 
-  // 4) Saída de campanha com status/motivo PRÓPRIOS (D7): `personal` +
-  // `contato_pessoal`, nunca `opted_out` — a taxa "pediu para parar" não mexe. …
-  const { data: saidas, error: campanhaErro } = await admin
+  // 4) Leave campaigns with a DISTINCT status and reason (D7): `personal` +
+  // `contato_pessoal`, never `opted_out`, so the opt-out rate stays unchanged. …
+  const { data: campaignExits, error: campaignError } = await admin
     .from("campaign_recipients")
     .update({
       status: "personal",
@@ -263,56 +263,56 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     .eq("contact_id", id)
     .in("status", ["pending", "queued", "sent", "delivered", "read", "replied"])
     .select("id");
-  if (campanhaErro) {
+  if (campaignError) {
     return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
-  efeitos.campanha_saidas = (saidas ?? []).length;
+  effects.campanha_saidas = (campaignExits ?? []).length;
 
-  // 5) Prospecção vira pulada com motivo PRÓPRIO: `skipped` por outra razão não
-  // volta pela remarcação do operador (`lib/prospecting/store.ts`), então o …
-  const { data: pulados, error: prospeccaoErro } = await admin
+  // 5) Skip prospecting with a DISTINCT reason: records `skipped` for another
+  // reason are not restored by operator rescheduling (`lib/prospecting/store.ts`), so the …
+  const { data: skippedCandidates, error: prospectingError } = await admin
     .from("prospecting_candidates")
-    .update({ status: "skipped", error: "contato_pessoal", updated_at: agora })
+    .update({ status: "skipped", error: "contato_pessoal", updated_at: now })
     .eq("organization_id", orgId)
     .eq("contact_id", id)
     .in("status", ["new", "queued"])
     .select("id");
-  if (prospeccaoErro) {
+  if (prospectingError) {
     return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
-  efeitos.prospeccao_pulada = (pulados ?? []).length;
+  effects.prospeccao_pulada = (skippedCandidates ?? []).length;
 
-  // 6) Para cada conversa aberta: solta do atendente E fecha.
-  const { data: abertas } = await admin
+  // 6) For each open conversation: unassign the agent AND close it.
+  const { data: openConversations } = await admin
     .from("conversations")
     .select("id, status, assigned_to_user_id")
     .eq("organization_id", orgId)
     .eq("contact_id", id)
     .in("status", ["open", "pending", "claimed", "ai_handling"]);
-  for (const conv of (abertas ?? []) as Array<{ id: string; assigned_to_user_id: string | null }>) {
-    const { data: solta, error: soltaErro } = await admin.rpc("fn_conversation_assign", {
+  for (const conv of (openConversations ?? []) as Array<{ id: string; assigned_to_user_id: string | null }>) {
+    const { data: unassigned, error: unassignError } = await admin.rpc("fn_conversation_assign", {
       p_organization_id: orgId,
       p_conversation_id: conv.id,
       p_to_user_id: null as unknown as string,
       p_reason: "release",
       p_enforce_expected: false,
     });
-    if (soltaErro) {
+    if (unassignError) {
       return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
     }
-    if (!solta || (solta as unknown[]).length === 0) continue; // a conversa sumiu entre a leitura e a escrita.
-    const { error: fechaErro } = await admin.rpc("fn_service_status", {
+    if (!unassigned || (unassigned as unknown[]).length === 0) continue; // The conversation disappeared between read and write.
+    const { error: closeError } = await admin.rpc("fn_service_status", {
       p_org: orgId,
       p_conversation: conv.id,
       p_status: "closed",
     });
-    if (fechaErro) {
+    if (closeError) {
       return fail("internal_error", t("Could not mark the contact as personal."), 500, {
         requestId,
       });
@@ -335,39 +335,39 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       requestId,
       metadata: { via: "contato_pessoal" },
     });
-    efeitos.conversas_fechadas += 1;
+    effects.conversas_fechadas += 1;
   }
 
-  // 7) RAG (spec 21, etapa 9 + issue #2394): zerar `usable_for_rag` só impede
-  // ingestões FUTURAS destas conversas (o lote novo também exclui pessoal na …
-  const { error: ragErro } = await admin
+  // 7) RAG (spec 21, step 9 + issue #2394): clearing `usable_for_rag` only prevents
+  // FUTURE ingestion of these conversations (the new batch also excludes personal contacts in the …
+  const { error: ragError } = await admin
     .from("conversations")
     .update({ usable_for_rag: false })
     .eq("organization_id", orgId)
     .eq("contact_id", id);
-  if (ragErro) {
+  if (ragError) {
     return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
 
-  const { data: trechosRemovidos, error: trechosErro } = await admin.rpc(
+  const { data: removedChunks, error: chunkError } = await admin.rpc(
     "fn_contato_pessoal_remove_trechos_do_rag",
     { p_org: orgId, p_contact: id },
   );
-  if (trechosErro) {
+  if (chunkError) {
     return fail("internal_error", t("Could not mark the contact as personal."), 500, {
       requestId,
     });
   }
-  efeitos.trechos_de_rag_removidos = (trechosRemovidos as number | null) ?? 0;
+  effects.trechos_de_rag_removidos = (removedChunks as number | null) ?? 0;
 
-  if (eraPessoal) {
-    return ok({ contact: marcado, effects: efeitos }, { requestId });
+  if (wasPersonal) {
+    return ok({ contact: marked, effects: effects }, { requestId });
   }
 
-  // 7) Espelha o registro do desbloqueio (`unblock/route.ts`): mesmo
-  // `resourceType`, mesmo `contact_id` no metadata.
+  // 7) Mirrors the unblock audit (`unblock/route.ts`): same `resourceType` and
+  // same `contact_id` in metadata.
   await audit({
     action: "contact.marked_personal",
     actorUserId: authz.user.id,
@@ -375,11 +375,11 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     resourceType: "contact",
     resourceId: id,
     requestId,
-    metadata: { contact_id: id, origem: "tela_do_contato", ...efeitos },
+    metadata: { contact_id: id, origem: "tela_do_contato", ...effects },
   });
 
   if (leadId) {
-    await registraNaTimeline(admin, {
+    await recordTimelineEntry(admin, {
       orgId: authz.org.orgId,
       contactId: id,
       leadId,
@@ -390,10 +390,10 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       origem: "contacts/[id]/personal.POST",
     });
   }
-  // Sem negócio aberto: só auditoria (D6). A conversa some do inbox pela
-  // leitura filtrada (fatia 2); o histórico continua no banco.
+  // Without an open deal, audit only (D6). The filtered read hides the
+  // conversation from the inbox (slice 2), but its history stays in the database.
 
-  return ok({ contact: marcado, effects: efeitos }, { requestId });
+  return ok({ contact: marked, effects: effects }, { requestId });
 }
 
 export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response> {
@@ -405,46 +405,46 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
 
   const authz = await requireRole("manager", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   if (!z.uuid().safeParse(id).success) {
     return fail("validation_failed", t("Invalid contact."), 422, { requestId });
   }
 
   const admin = createAdminClient();
-  const { data: contato, error: leituraErro } = await admin
+  const { data: contact, error: readError } = await admin
     .from("contacts")
     .select("id, display_name, is_personal")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (leituraErro) {
+  if (readError) {
     return fail("internal_error", t("Could not unmark the contact as personal."), 500, {
       requestId,
     });
   }
-  if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
+  if (!contact) return fail("not_found", t("Contact not found."), 404, { requestId });
 
-  // Idempotente na prova: quem já não era pessoal não gera nova auditoria.
-  if ((contato as { is_personal?: boolean }).is_personal !== true) {
-    return ok({ contact: contato }, { requestId });
+  // Idempotent audit: an already non-personal contact generates no new audit entry.
+  if ((contact as { is_personal?: boolean }).is_personal !== true) {
+    return ok({ contact: contact }, { requestId });
   }
 
-  const { data: desmarcado, error: updateErro } = await admin
+  const { data: unmarked, error: updateError } = await admin
     .from("contacts")
     .update({ is_personal: false })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .select("id, display_name, is_personal")
     .maybeSingle();
-  if (updateErro || !desmarcado) {
+  if (updateError || !unmarked) {
     return fail("internal_error", t("Could not unmark the contact as personal."), 500, {
       requestId,
     });
   }
 
-  // NADA mais (D8): desmarcar NÃO reativa follow-up, campanha nem prospecção —
-  // o que o marcar cancelou continua cancelado, e tudo volta a APARECER por …
+  // NOTHING else (D8): unmarking does NOT reactivate follow-ups, campaigns, or
+  // prospecting. Anything canceled stays canceled, and records become VISIBLE again through …
   await audit({
     action: "contact.unmarked_personal",
     actorUserId: authz.user.id,
@@ -455,9 +455,9 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
     metadata: { contact_id: id, origem: "tela_do_contato" },
   });
 
-  const leadId = await negocioAbertoDoContato(admin, authz.org.orgId, id);
+  const leadId = await findOpenContactDeal(admin, authz.org.orgId, id);
   if (leadId) {
-    await registraNaTimeline(admin, {
+    await recordTimelineEntry(admin, {
       orgId: authz.org.orgId,
       contactId: id,
       leadId,
@@ -469,5 +469,5 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
     });
   }
 
-  return ok({ contact: desmarcado }, { requestId });
+  return ok({ contact: unmarked }, { requestId });
 }

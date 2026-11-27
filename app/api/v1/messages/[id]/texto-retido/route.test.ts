@@ -5,9 +5,9 @@ const state = vi.hoisted(() => ({
   role: "manager" as string,
   settings: {} as Record<string, unknown>,
   message: null as Record<string, unknown> | null,
-  /** Filtros aplicados na ÚLTIMA consulta a `messages` — é o que prova o isolamento. */
+  /** Filters applied in the LAST query to `messages` — that's what proves isolation. */
   filtrosDaMensagem: [] as Array<[string, unknown]>,
-  /** Resposta da guarda de suporte; `null` = acompanhamento liberado. */
+  /** Support guard response; `null` = follow-along allowed. */
   bloqueioDeSuporte: null as Response | null,
   audit: [] as Array<Record<string, unknown>>,
 }));
@@ -31,31 +31,31 @@ vi.mock("@/lib/auth/require-role", async () => {
 });
 
 vi.mock("@/lib/audit", () => ({
-  audit: async (entrada: Record<string, unknown>) => {
-    state.audit.push(entrada);
+  audit: async (entry: Record<string, unknown>) => {
+    state.audit.push(entry);
   },
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: (tabela: string) => {
-      const filtros: Array<[string, unknown]> = [];
+    from: (table: string) => {
+      const filters: Array<[string, unknown]> = [];
       const q = {
         select: () => q,
         eq: (col: string, val: unknown) => {
-          filtros.push([col, val]);
+          filters.push([col, val]);
           return q;
         },
         maybeSingle: async () => {
-          if (tabela === "organizations") {
+          if (table === "organizations") {
             return { data: { settings: state.settings }, error: null };
           }
-          if (tabela === "messages") {
-            state.filtrosDaMensagem = [...filtros];
-            const casa =
+          if (table === "messages") {
+            state.filtrosDaMensagem = [...filters];
+            const matches =
               state.message !== null &&
-              filtros.every(([col, val]) => state.message?.[col] === val);
-            return { data: casa ? state.message : null, error: null };
+              filters.every(([col, val]) => state.message?.[col] === val);
+            return { data: matches ? state.message : null, error: null };
           }
           return { data: null, error: null };
         },
@@ -71,15 +71,15 @@ const id = "22222222-2222-4222-8222-222222222222";
 const ctx = { params: Promise.resolve({ id }) };
 const url = `http://localhost/api/v1/messages/${id}/texto-retido`;
 
-/** Texto FICTÍCIO: nada real de cliente entra em teste (regra da #4500). */
-const TEXTO_FICTICIO = "combinado fictício de teste, 3 caixas";
+/** FICTIONAL text: nothing real from a customer goes into a test (rule from #4500). */
+const FICTIONAL_TEXT = "combinado fictício de teste, 3 caixas";
 
-const mensagemApagada = () => ({
+const deletedMessage = () => ({
   id,
   organization_id: "org-1",
   conversation_id: "conversa-1",
   direction: "inbound",
-  body: TEXTO_FICTICIO,
+  body: FICTIONAL_TEXT,
   media_derived_text: null,
   revoked_at: "2026-11-10T12:00:00.000Z",
 });
@@ -87,14 +87,14 @@ const mensagemApagada = () => ({
 beforeEach(() => {
   state.role = "manager";
   state.settings = {};
-  state.message = mensagemApagada();
+  state.message = deletedMessage();
   state.filtrosDaMensagem = [];
   state.bloqueioDeSuporte = null;
   state.audit.length = 0;
 });
 
-describe("acompanhamento administrativo somente leitura", () => {
-  it("a guarda de efeito recusa ANTES de ler a mensagem e de auditar", async () => {
+describe("read-only administrative follow-along", () => {
+    it("the effect guard refuses BEFORE reading the message and auditing", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
     state.bloqueioDeSuporte = new Response("{}", { status: 403 });
 
@@ -106,84 +106,84 @@ describe("acompanhamento administrativo somente leitura", () => {
   });
 });
 
-describe("com permissão", () => {
-  it("devolve o texto quando o perfil está autorizado na organização", async () => {
+describe("with permission", () => {
+    it("returns the text when the role is authorized in the organization", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data?: { texto?: string } };
-    expect(corpo.data?.texto).toBe(TEXTO_FICTICIO);
+    const body = (await res.json()) as { data?: { texto?: string } };
+    expect(body.data?.texto).toBe(FICTIONAL_TEXT);
   });
 });
 
-describe("sem permissão", () => {
-  it("nega com a lista VAZIA — o caso de hoje, antes de alguém configurar", async () => {
+describe("without permission", () => {
+    it("denies with the EMPTY list — today's case, before anyone configures it", async () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(403);
   });
 
-  it("nega quando a lista tem outro perfil", async () => {
+    it("denies when the list has another role", async () => {
     state.role = "agent";
     state.settings = { texto_retido: { perfis: ["admin"] } };
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(403);
   });
 
-  it("a resposta NÃO carrega o texto — nem em campo extra, nem em mensagem de erro", async () => {
+    it("the response does NOT carry the text — neither in an extra field nor in an error message", async () => {
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     const bruto = await res.text();
-    expect(bruto).not.toContain(TEXTO_FICTICIO);
+    expect(bruto).not.toContain(FICTIONAL_TEXT);
     expect(bruto.toLowerCase()).toContain("permission");
   });
 });
 
-describe("perfil Somente leitura (viewer)", () => {
-  const ultima = () => state.audit[state.audit.length - 1] ?? {};
+describe("Read-only role (viewer)", () => {
+  const lastEntry = () => state.audit[state.audit.length - 1] ?? {};
 
-  it("viewer marcado na lista recebe o texto, e o clique é auditado como revelado", async () => {
+    it("a viewer listed gets the text, and the click is audited as revealed", async () => {
     state.role = "viewer";
     state.settings = { texto_retido: { perfis: ["viewer"] } };
 
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { data?: { texto?: string } }).data?.texto).toBe(TEXTO_FICTICIO);
-    expect(ultima().action).toBe("message.retained_text_revealed");
-    expect(ultima().metadata).toMatchObject({ role: "viewer", result: "revelado" });
+    expect(((await res.json()) as { data?: { texto?: string } }).data?.texto).toBe(FICTIONAL_TEXT);
+    expect(lastEntry().action).toBe("message.retained_text_revealed");
+    expect(lastEntry().metadata).toMatchObject({ role: "viewer", result: "revelado" });
   });
 
-  it("viewer fora da lista é negado SEM o texto, e o clique negado fica na trilha", async () => {
+    it("a viewer outside the list is denied WITHOUT the text, and the denied click stays in the trail", async () => {
     state.role = "viewer";
     state.settings = { texto_retido: { perfis: ["admin"] } };
 
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(res.status).toBe(403);
-    expect(await res.text()).not.toContain(TEXTO_FICTICIO);
-    expect(ultima().action).toBe("message.retained_text_denied");
-    expect(ultima().metadata).toMatchObject({ role: "viewer", result: "negado" });
+    expect(await res.text()).not.toContain(FICTIONAL_TEXT);
+    expect(lastEntry().action).toBe("message.retained_text_denied");
+    expect(lastEntry().metadata).toMatchObject({ role: "viewer", result: "negado" });
   });
 });
 
-describe("outra organização", () => {
-  it("mensagem de outro tenant não sai, mesmo com o perfil autorizado", async () => {
+describe("another organization", () => {
+    it("another tenant's message doesn't leave, even with the role authorized", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
-    state.message = { ...mensagemApagada(), organization_id: "org-2" };
+    state.message = { ...deletedMessage(), organization_id: "org-2" };
 
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     const bruto = await res.text();
 
     expect(res.status).toBe(409);
-    expect(bruto).not.toContain(TEXTO_FICTICIO);
-    // O filtro por organização é a porta: sem ele a linha da outra empresa vem.
+    expect(bruto).not.toContain(FICTIONAL_TEXT);
+    // The organization filter is the gate: without it the other company's row comes through.
     expect(state.filtrosDaMensagem).toContainEqual(["organization_id", "org-1"]);
   });
 });
 
-describe("texto indisponível", () => {
-  it("mensagem apagada sem corpo responde indisponível", async () => {
+describe("text unavailable", () => {
+    it("a deleted message without a body answers unavailable", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
-    state.message = { ...mensagemApagada(), body: null };
+    state.message = { ...deletedMessage(), body: null };
 
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(409);
@@ -192,37 +192,37 @@ describe("texto indisponível", () => {
     );
   });
 
-  it("mensagem que não foi apagada não é revelada por esta porta", async () => {
+    it("a message that wasn't deleted isn't revealed by this gate", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
-    state.message = { ...mensagemApagada(), revoked_at: null };
+    state.message = { ...deletedMessage(), revoked_at: null };
 
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(409);
   });
 
-  it("mensagem apagada pelo atendente não é revelada por esta porta", async () => {
+    it("a message deleted by the attendant isn't revealed by this gate", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
-    state.message = { ...mensagemApagada(), direction: "outbound" };
+    state.message = { ...deletedMessage(), direction: "outbound" };
 
     const res = await POST(new NextRequest(url, { method: "POST" }), ctx);
     expect(res.status).toBe(409);
   });
 });
 
-describe("auditoria de cada clique", () => {
-  const ultima = () => state.audit[state.audit.length - 1] ?? {};
+describe("audit of each click", () => {
+  const lastEntry = () => state.audit[state.audit.length - 1] ?? {};
 
-  it("revelado audita usuário, organização, conversa, mensagem e resultado", async () => {
+    it("revealed audits user, organization, conversation, message and result", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
     await POST(new NextRequest(url, { method: "POST" }), ctx);
 
-    const entrada = ultima();
-    expect(entrada.action).toBe("message.retained_text_revealed");
-    expect(entrada.actorUserId).toBe("usuario-1");
-    expect(entrada.organizationId).toBe("org-1");
-    expect(entrada.resourceType).toBe("message");
-    expect(entrada.resourceId).toBe(id);
-    expect(entrada.metadata).toMatchObject({
+    const entry = lastEntry();
+    expect(entry.action).toBe("message.retained_text_revealed");
+    expect(entry.actorUserId).toBe("usuario-1");
+    expect(entry.organizationId).toBe("org-1");
+    expect(entry.resourceType).toBe("message");
+    expect(entry.resourceId).toBe(id);
+    expect(entry.metadata).toMatchObject({
       conversation_id: "conversa-1",
       message_id: id,
       result: "revelado",
@@ -230,33 +230,33 @@ describe("auditoria de cada clique", () => {
     });
   });
 
-  it("NEGADO também audita — e sem conteúdo nenhum no metadata", async () => {
+    it("DENIED also audits — and with no content at all in the metadata", async () => {
     await POST(new NextRequest(url, { method: "POST" }), ctx);
 
-    const entrada = ultima();
-    expect(entrada.action).toBe("message.retained_text_denied");
-    expect(entrada.metadata).toMatchObject({ result: "negado", message_id: id });
-    expect(JSON.stringify(entrada)).not.toContain(TEXTO_FICTICIO);
+    const entry = lastEntry();
+    expect(entry.action).toBe("message.retained_text_denied");
+    expect(entry.metadata).toMatchObject({ result: "negado", message_id: id });
+    expect(JSON.stringify(entry)).not.toContain(FICTIONAL_TEXT);
   });
 
-  it("INDISPONÍVEL também audita", async () => {
+    it("UNAVAILABLE also audits", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
-    state.message = { ...mensagemApagada(), body: null };
+    state.message = { ...deletedMessage(), body: null };
     await POST(new NextRequest(url, { method: "POST" }), ctx);
 
-    expect(ultima().action).toBe("message.retained_text_unavailable");
-    expect(ultima().metadata).toMatchObject({ result: "indisponivel" });
+    expect(lastEntry().action).toBe("message.retained_text_unavailable");
+    expect(lastEntry().metadata).toMatchObject({ result: "indisponivel" });
   });
 
-  it("nenhuma das três trilhas copia o texto", async () => {
+    it("none of the three trails copies the text", async () => {
     state.settings = { texto_retido: { perfis: ["manager"] } };
     await POST(new NextRequest(url, { method: "POST" }), ctx);
-    state.message = { ...mensagemApagada(), body: null };
+    state.message = { ...deletedMessage(), body: null };
     await POST(new NextRequest(url, { method: "POST" }), ctx);
     state.settings = {};
     await POST(new NextRequest(url, { method: "POST" }), ctx);
 
     expect(state.audit.length).toBe(3);
-    expect(JSON.stringify(state.audit)).not.toContain(TEXTO_FICTICIO);
+    expect(JSON.stringify(state.audit)).not.toContain(FICTIONAL_TEXT);
   });
 });

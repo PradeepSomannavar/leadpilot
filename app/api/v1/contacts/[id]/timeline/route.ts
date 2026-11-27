@@ -33,7 +33,7 @@ export async function GET(
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);
@@ -78,8 +78,8 @@ export async function GET(
       .order("performed_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(FETCH);
-    // #4324 — a EMPRESA dona, junto do eixo. `contact_id` e `lead_id` são
-    // únicos por instalação, então este filtro não muda o que uma instalação …
+  // #4324 — the owning ORGANIZATION, alongside the axis. `contact_id` and `lead_id`
+  // are unique per installation, so this filter does not change what an installation …
     q = q.eq("organization_id", contactRow.organization_id);
     if (Array.isArray(values)) q = q.in(column, values);
     else q = q.eq(column, values);
@@ -105,7 +105,7 @@ export async function GET(
     return fail("internal_error", leadRes.error.message, 500, { requestId });
   }
 
-  // Cast duplo porque a lista de colunas agora é montada com `join()`:
+  // Double cast because the column list is now assembled with `join()`:
   const merged = new Map<string, TimelineItem>();
   for (const row of (directRes.data ?? []) as unknown as TimelineItem[]) merged.set(row.id, row);
   for (const row of (leadRes.data ?? []) as unknown as TimelineItem[]) merged.set(row.id, row);
@@ -120,8 +120,8 @@ export async function GET(
   const hasMore = sorted.length > limit;
   const pageRows = hasMore ? sorted.slice(0, limit) : sorted;
 
-  // Quem agiu, com NOME — resolvido aqui, na borda, e não na tela. É a mesma
-  // decisão do dono agente no board:
+  // Who acted, by NAME — resolved here at the edge, not in the UI. This is the same
+  // decision as the agent owner on the board:
   const page = await comNomeDoAtor(supabase, contactRow.organization_id, pageRows);
   const last = page[page.length - 1];
   const nextCursor =

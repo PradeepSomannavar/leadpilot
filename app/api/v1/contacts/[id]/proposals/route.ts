@@ -1,4 +1,4 @@
-/** GET /api/v1/contacts/[id]/proposals — o que a IA ouviu e ainda espera decisão. */
+/** GET /api/v1/contacts/[id]/proposals — what the AI heard and is still awaiting a decision. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -27,8 +27,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: contactId } = await ctx.params;
 
-  // `viewer` porque LER o que está pendente é informação, não poder. Quem
-  // decide precisa de `agent` — está na rota de decisão, ao lado do efeito.
+  // `viewer` because READING what is pending is information, not authority. The person
+  // who decides needs `agent` — assigned in the decision route beside the effect.
   const guard = await requireRole("viewer", { requestId });
   if (!guard.ok) return guard.response;
 

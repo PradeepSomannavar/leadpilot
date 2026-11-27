@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { carteiraDoContato } from "@/lib/carteira/dono";
 import { MOTIVO_DA_RECUSA, recusaNegocioNaCarteiraDeOutro } from "@/lib/carteira/negocio-novo";
 import { traduzir } from "@/lib/i18n/dicionario";
-/** POST /api/v1/leads — create lead (handler em ./_handler.ts). */
+/** POST /api/v1/leads — creates a lead (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const { user: authUser, org: activeOrg } = authz;
@@ -47,23 +47,23 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  // Em `visibility_mode = 'own'` a policy de `crm_leads` só deixa o Atendente
-  // gravar o negócio que ele enxergaria depois — o que tem ELE de responsável. …
+  // In `visibility_mode = 'own'`, the `crm_leads` policy only lets the attendant
+  // write a deal they would be able to see afterward — one assigned to THEM. …
   if (
     activeOrg.role === "agent" &&
     input.owner_user_id === undefined &&
     input.owner_agent_id === undefined
   ) {
-    // Um client só para as duas leituras do modo/carteira (service-role: RLS
-    // não segura nada aqui, então `organization_id` junto em todo `.eq`).
+    // One client for both mode/portfolio reads (service role: RLS
+    // doesn't protect this path, so every `.eq` also includes `organization_id`).
     const admin = createAdminClient();
     const { data: orgRow, error: orgErr } = await admin
       .from("organizations")
       .select("settings")
       .eq("id", activeOrg.orgId)
       .maybeSingle();
-    // Leitura do modo falhou: segue SEM o padrão e registra. Seguir não amplia
-    // acesso (a RLS de `crm_leads` lê o mesmo modo e decide);
+    // Mode read failed: proceed WITHOUT the default and log it. Proceeding doesn't widen
+    // access (`crm_leads` RLS reads the same mode and decides);
     if (orgErr) {
       logger.error("leads.create: leitura do modo de visibilidade falhou; segue sem responsável padrão", {
         requestId,
@@ -72,17 +72,17 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     }
     const modo = (orgRow?.settings as { visibility_mode?: VisibilityMode } | null)?.visibility_mode;
-    // `modo === "own"` estava escrito à mão aqui, na tela do Inbox e no catálogo
-    // de recursos — três cópias da MESMA pergunta.
+    // `mode === "own"` was hard-coded here, on the Inbox screen and in the resource
+    // catalog — three copies of the SAME question.
     if (somenteOProprio(modo)) {
-      // O padrão do #2547 acima dá o negócio a quem o criou — mas isso só é
-      // justo enquanto ninguém é o DONO do cliente.
-      const carteira = await carteiraDoContato(admin, activeOrg.orgId, input.contact_id);
+      // The #2547 default above assigns the deal to whoever created it — but that's
+      // only fair while nobody OWNS the customer.
+      const portfolio = await carteiraDoContato(admin, activeOrg.orgId, input.contact_id);
       if (
         recusaNegocioNaCarteiraDeOutro({
           modo,
           criadorId: authUser.id,
-          donoDaCarteira: carteira.qualificado ? carteira.dono : null,
+          donoDaCarteira: portfolio.qualificado ? portfolio.dono : null,
         })
       ) {
         return fail("carteira_de_outro_vendedor", traduzir(MOTIVO_DA_RECUSA, authUser.idioma), 403, {
@@ -95,9 +95,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Antes do INSERT, porque o aviso descreve o mundo em que a pessoa pediu a
-  // criação — consultado depois, o negócio NOVO entraria na própria contagem.
-  const negocioExistente = input.contact_id
+  // Before INSERT, because the warning describes the world when the person requested
+  // creation — queried afterward, the NEW deal would count itself.
+  const existingDeal = input.contact_id
     ? await negocioAbertoExistente(supabase, {
         organizationId: activeOrg.orgId,
         contactId: input.contact_id,
@@ -119,13 +119,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok(lead, {
       requestId,
       status: 201,
-      // `meta` só quando há aviso: uma resposta sem `meta` continua sem
-      // `meta`, e o que muda é acrescentar, nunca esconder.
-      ...(negocioExistente
+      // `meta` only when there is a warning: a response without `meta` stays without
+      // `meta`; the change is additive, never hiding anything.
+      ...(existingDeal
         ? {
             meta: {
               avisos: [AVISO_NEGOCIO_ABERTO_EXISTENTE],
-              negocio_aberto_existente: negocioExistente,
+              negocio_aberto_existente: existingDeal,
             },
           }
         : {}),

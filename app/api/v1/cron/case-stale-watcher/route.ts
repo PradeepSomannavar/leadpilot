@@ -1,4 +1,4 @@
-/** O CASO QUE NINGUÉM ABRIU VOLTA A PEDIR PASSAGEM. */
+/** THE CASE NO ONE OPENED ASKS FOR A HANDOFF AGAIN. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -12,8 +12,8 @@ import { autorizaCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Uma linha de `fn_casos_parados_para_lembrar` (migration 0766). */
-interface CasoVencido {
+/** One row from `fn_casos_parados_para_lembrar` (migration 0766). */
+interface StaleCase {
   id: string;
   organization_id: string;
   title: string;
@@ -24,28 +24,28 @@ interface CasoVencido {
 }
 
 /**
- * Quanto tempo uma PASSAGEM pode ficar sem ninguém assumir antes do primeiro
- * aviso. O braço dos casos não usa mais esta constante:
+  * How long a HANDOFF can go without anyone taking ownership before the first
+  * alert. The case branch no longer uses this constant:
  */
-const SILENCIO_ATE_COBRAR_MS = 24 * 60 * 60 * 1000;
+const SILENCE_BEFORE_CHARGING_MS = 24 * 60 * 60 * 1000;
 
-/** Teto do braço das PASSAGENS. O dos casos é `organizations.lembrete_caso_teto`. */
-const TETO_DE_COBRANCAS = 3;
+/** Cap for the HANDOFF branch. The case cap is `organizations.lembrete_caso_teto`. */
+const MAXIMUM_CHARGES = 3;
 
-/** Teto por rodada. Roda de hora em hora; sobra volta na seguinte. */
-const LIMITE_DA_VARREDURA = 200;
+/** Per-run cap. Runs hourly; anything left is picked up next time. */
+const SCAN_LIMIT = 200;
 
-function comoFaz(horas: number): string {
-  const dias = Math.floor(horas / 24);
-  if (dias >= 1) return dias === 1 ? "a day ago" : `${dias} days ago`;
-  return `${Math.max(1, Math.round(horas))} hours ago`;
+function describeAgo(hours: number): string {
+  const days = Math.floor(hours / 24);
+  if (days >= 1) return days === 1 ? "a day ago" : `${days} days ago`;
+  return `${Math.max(1, Math.round(hours))} hours ago`;
 }
 
-/** O MESMO "há N dias", mas montado a partir de PEDAÇOS TRADUZÍVEIS. */
-function esperaEmPalavras(horas: number, t: (texto: string) => string): string {
-  const dias = Math.floor(horas / 24);
-  if (dias >= 1) return t("{tempo} ago").replace("{tempo}", `${dias} ${dias === 1 ? t("day") : t("days")}`);
-  const h = Math.max(1, Math.round(horas));
+/** The SAME "N days ago", assembled from TRANSLATABLE PARTS. */
+function waitInWords(hours: number, t: (text: string) => string): string {
+  const days = Math.floor(hours / 24);
+  if (days >= 1) return t("{tempo} ago").replace("{tempo}", `${days} ${days === 1 ? t("day") : t("days")}`);
+  const h = Math.max(1, Math.round(hours));
   return t("{tempo} ago").replace("{tempo}", `${h} ${h === 1 ? t("hour") : t("hours")}`);
 }
 
@@ -57,13 +57,13 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const agora = Date.now();
-  const corte = new Date(agora - SILENCIO_ATE_COBRAR_MS).toISOString();
+  const now = Date.now();
+  const cutoff = new Date(now - SILENCE_BEFORE_CHARGING_MS).toISOString();
 
-  // A conta do vencimento cruza o caso com a cadência da organização, e por isso
-  // mora no banco:
+    // The overdue calculation combines the case with the organization's cadence, so it
+    // lives in the database:
   const { data, error } = await admin.rpc("fn_casos_parados_para_lembrar", {
-    p_limite: LIMITE_DA_VARREDURA,
+    p_limite: SCAN_LIMIT,
   });
 
   if (error) {
@@ -71,147 +71,147 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to fetch stalled cases.", 500, { requestId });
   }
 
-  const casos = (data ?? []) as CasoVencido[];
+  const cases = (data ?? []) as StaleCase[];
   let avisados = 0;
-  let jaAvisados = 0;
+  let alreadyAlerted = 0;
 
-  for (const caso of casos) {
-    const horas = (agora - Date.parse(caso.opened_at)) / 3_600_000;
-    const tentativa = caso.cobrancas_na_espera + 1;
+  for (const staleCase of cases) {
+    const hours = (now - Date.parse(staleCase.opened_at)) / 3_600_000;
+    const attempt = staleCase.cobrancas_na_espera + 1;
 
-    // Um aviso ABERTO por caso: enquanto o anterior não for resolvido, não
-    // nasce outro.
-    const { data: jaTem } = await admin
+        // One OPEN alert per case: while the previous one is unresolved, no
+        // new one is created.
+    const { data: alreadyOpen } = await admin
       .from("agent_inbox_items")
       .select("id")
-      .eq("organization_id", caso.organization_id)
+      .eq("organization_id", staleCase.organization_id)
       .eq("kind", "case_stale")
-      .eq("ref_id", caso.id)
+      .eq("ref_id", staleCase.id)
       .eq("status", "open")
       .maybeSingle();
 
-    if (jaTem) {
-      jaAvisados += 1;
+    if (alreadyOpen) {
+      alreadyAlerted += 1;
       continue;
     }
 
-    const { error: erroAviso } = await admin.from("agent_inbox_items").insert({
-      organization_id: caso.organization_id,
+    const { error: noticeError } = await admin.from("agent_inbox_items").insert({
+      organization_id: staleCase.organization_id,
       kind: "case_stale",
-      // `warn` e não `critical`: há um cliente esperando, mas nada quebrou. O
-      // vermelho é para o que está fora do ar — usá-lo aqui o desvaloriza.
+            // `warn`, not `critical`: a customer is waiting, but nothing is broken. Red
+            // is for outages — using it here devalues it.
       severity: "warn",
-      title: `A conversation is waiting for a decision ${comoFaz(horas)}`,
+      title: `A conversation is waiting for a decision ${describeAgo(hours)}`,
       body:
-        `"${caso.title}" has been waiting for someone from the team since it was opened, and the customer is still on the other side. Open the case and say what to do — complete it, ask the customer for information or hand it to a person.${(tentativa >= caso.teto
+        `"${staleCase.title}" has been waiting for someone from the team since it was opened, and the customer is still on the other side. Open the case and say what to do — complete it, ask the customer for information or hand it to a person.${(attempt >= staleCase.teto
           ? " This is the last automatic warning about it."
           : "")}`,
       ref_kind: "agent_case",
-      ref_id: caso.id,
+      ref_id: staleCase.id,
     });
 
-    if (erroAviso) {
+    if (noticeError) {
       logger.error("[case-stale-watcher] aviso não foi aberto", {
-        case_id: caso.id,
-        organization_id: caso.organization_id,
-        error: erroAviso.message,
+        case_id: staleCase.id,
+        organization_id: staleCase.organization_id,
+        error: noticeError.message,
         requestId,
       });
       continue;
     }
 
-    // Os DOIS contadores sobem: `cobrancas_na_espera` segura o teto desta
-    // espera, e `followup_attempts` continua sendo o total da vida do caso, que …
-    const { error: erroContador } = await admin
+        // BOTH counters increment: `cobrancas_na_espera` enforces the cap for this
+        // wait, while `followup_attempts` remains the case's lifetime total, which …
+    const { error: counterError } = await admin
       .from("agent_cases")
-      .update({ followup_attempts: caso.followup_attempts + 1, cobrancas_na_espera: tentativa })
-      .eq("id", caso.id)
-      .eq("organization_id", caso.organization_id)
+      .update({ followup_attempts: staleCase.followup_attempts + 1, cobrancas_na_espera: attempt })
+      .eq("id", staleCase.id)
+      .eq("organization_id", staleCase.organization_id)
       .eq("status", "awaiting_human");
 
-    if (erroContador) {
+    if (counterError) {
       logger.error("[case-stale-watcher] contador não subiu", {
-        case_id: caso.id,
-        error: erroContador.message,
+        case_id: staleCase.id,
+        error: counterError.message,
         requestId,
       });
     }
     avisados += 1;
   }
 
-  // Rodada que não avisou ninguém NÃO é mutação e não audita (CLAUDE.md §Audit
-  // log, vigiado por `cron-audita-so-quando-ha-efeito.test.ts`).
+    // A run that alerted nobody is NOT a mutation and isn't audited (CLAUDE.md §Audit
+    // log, covered by `cron-audita-so-quando-ha-efeito.test.ts`).
   if (avisados > 0) {
     await audit({
       action: "ai.caso_parado_cobrado",
       resourceType: "agent_case",
       requestId,
-      metadata: { avisados, examinados: casos.length },
+      metadata: { avisados, examinados: cases.length },
     });
   }
 
-  const passagens = await cobrarPassagensEsquecidas(admin, corte, requestId);
+  const handoffs = await chargeForgottenHandoffs(admin, cutoff, requestId);
 
-  if (passagens.cobradas > 0) {
+  if (handoffs.cobradas > 0) {
     await audit({
       action: "ai.passagem_parada_cobrada",
       resourceType: "conversation",
       requestId,
-      metadata: { cobradas: passagens.cobradas, examinadas: passagens.examinadas },
+      metadata: { cobradas: handoffs.cobradas, examinadas: handoffs.examinadas },
     });
   }
 
   return ok(
     {
-      examinados: casos.length,
+      examinados: cases.length,
       avisados,
-      ja_avisados: jaAvisados,
-      passagens_examinadas: passagens.examinadas,
-      passagens_cobradas: passagens.cobradas,
+      ja_avisados: alreadyAlerted,
+      passagens_examinadas: handoffs.examinadas,
+      passagens_cobradas: handoffs.cobradas,
     },
     { requestId },
   );
 }
 
-/* O SEGUNDO BRAÇO — a passagem que ninguém assumiu */
+/* THE SECOND BRANCH — a handoff no one acknowledged */
 
-/** O idioma da ORGANIZAÇÃO, com cache por rodada. */
-async function idiomaDaOrganizacao(
+/** The ORGANIZATION's locale, cached per run. */
+async function organizationLocale(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
   cache: Map<string, Idioma>,
 ): Promise<Idioma> {
-  const guardado = cache.get(organizationId);
-  if (guardado !== undefined) return guardado;
-  let idioma: Idioma = "en";
+  const cached = cache.get(organizationId);
+  if (cached !== undefined) return cached;
+  let locale: Idioma = "en";
   try {
     const { data } = await admin
       .from("organizations")
       .select("locale")
       .eq("id", organizationId)
       .maybeSingle();
-    idioma = normalizarIdioma((data as { locale?: string | null } | null)?.locale ?? null);
+    locale = normalizarIdioma((data as { locale?: string | null } | null)?.locale ?? null);
   } catch {
-    idioma = "en";
+    locale = "en";
   }
-  cache.set(organizationId, idioma);
-  return idioma;
+  cache.set(organizationId, locale);
+  return locale;
 }
 
-/** VARRE AS PASSAGENS QUE NINGUÉM RECONHECEU E TRAZ O AVISO DE VOLTA. */
-async function cobrarPassagensEsquecidas(
+/** SCAN UNACKNOWLEDGED HANDOFFS AND BRING THE ALERT BACK. */
+async function chargeForgottenHandoffs(
   admin: ReturnType<typeof createAdminClient>,
-  corte: string,
+  cutoff: string,
   requestId: string,
 ): Promise<{ examinadas: number; cobradas: number }> {
   const { data, error } = await admin
     .from("passagens_de_atendimento")
     .select("id, organization_id, conversation_id, criado_em, cobrancas")
     .is("reconhecido_em", null)
-    .lt("criado_em", corte)
-    .lt("cobrancas", TETO_DE_COBRANCAS)
+    .lt("criado_em", cutoff)
+    .lt("cobrancas", MAXIMUM_CHARGES)
     .order("criado_em", { ascending: true })
-    .limit(LIMITE_DA_VARREDURA);
+    .limit(SCAN_LIMIT);
 
   if (error) {
     logger.error("[case-stale-watcher] varredura de passagens falhou", {
@@ -221,90 +221,90 @@ async function cobrarPassagensEsquecidas(
     return { examinadas: 0, cobradas: 0 };
   }
 
-  const passagens = data ?? [];
-  const idiomas = new Map<string, Idioma>();
-  const agora = Date.now();
+  const handoffs = data ?? [];
+  const locales = new Map<string, Idioma>();
+  const now = Date.now();
   let cobradas = 0;
 
-  for (const p of passagens) {
-    const orgId = p.organization_id as string;
-    const conversaId = p.conversation_id as string;
-    const tentativa = (p.cobrancas as number) + 1;
-    const horas = (agora - Date.parse(p.criado_em as string)) / 3_600_000;
-    const idioma = await idiomaDaOrganizacao(admin, orgId, idiomas);
-    const t = (texto: string) => traduzir(texto, idioma);
+  for (const p of handoffs) {
+    const organizationId = p.organization_id as string;
+    const conversationId = p.conversation_id as string;
+    const attempt = (p.cobrancas as number) + 1;
+    const hours = (now - Date.parse(p.criado_em as string)) / 3_600_000;
+    const locale = await organizationLocale(admin, organizationId, locales);
+    const t = (text: string) => traduzir(text, locale);
 
-    const titulo = `${t("Someone requested support and no one took over")} — ${esperaEmPalavras(horas, t)}`;
-    const corpo =
+    const title = `${t("Someone requested support and no one took over")} — ${waitInWords(hours, t)}`;
+    const body =
       t(
         "The AI handed this conversation to a person and no one has taken over since. Open the conversation: the context of what's already been said is there.",
       ) +
-      (tentativa >= TETO_DE_COBRANCAS
+      (attempt >= MAXIMUM_CHARGES
         ? ` ${t("This is the last automatic alert about this conversation.")}`
         : "");
 
-    // O aviso mais recente daquela conversa, em QUALQUER estado: um resolvido
-    // sem ninguém ter assumido é o caso que mais importa — ele sumiu da tela sem …
-    const { data: existente } = await admin
+        // The latest alert for that conversation, in ANY state: one resolved
+        // without anyone taking ownership matters most — it disappeared from the screen …
+    const { data: existing } = await admin
       .from("agent_inbox_items")
       .select("id, status")
-      .eq("organization_id", orgId)
+      .eq("organization_id", organizationId)
       .eq("kind", "handoff")
       .eq("ref_kind", "conversation")
-      .eq("ref_id", conversaId)
+      .eq("ref_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    const erroDoAviso = existente
+    const alertError = existing
       ? (
           await admin
             .from("agent_inbox_items")
-            .update({ status: "open", resolved_at: null, severity: "warn", title: titulo, body: corpo })
-            .eq("id", (existente as { id: string }).id)
-            .eq("organization_id", orgId)
+            .update({ status: "open", resolved_at: null, severity: "warn", title: title, body: body })
+            .eq("id", (existing as { id: string }).id)
+            .eq("organization_id", organizationId)
         ).error
       : (
           await admin.from("agent_inbox_items").insert({
-            organization_id: orgId,
+            organization_id: organizationId,
             kind: "handoff",
             severity: "warn",
-            title: titulo,
-            body: corpo,
+            title: title,
+            body: body,
             ref_kind: "conversation",
-            ref_id: conversaId,
+            ref_id: conversationId,
           })
         ).error;
 
-    if (erroDoAviso) {
+    if (alertError) {
       logger.error("[case-stale-watcher] cobrança da passagem não foi aberta", {
         passagem_id: p.id,
-        organization_id: orgId,
-        error: erroDoAviso.message,
+        organization_id: organizationId,
+        error: alertError.message,
         requestId,
       });
       continue;
     }
 
-    // O contador sobe DEPOIS do aviso: subir antes faria uma falha de insert
-    // gastar uma das três tentativas sem ninguém ter sido avisado de nada.
-    const { error: erroContador } = await admin
+        // Increment the counter AFTER the alert: incrementing first would make a failed insert
+        // consume one of the three attempts without alerting anyone.
+    const { error: counterError } = await admin
       .from("passagens_de_atendimento")
-      .update({ cobrancas: tentativa })
+      .update({ cobrancas: attempt })
       .eq("id", p.id as string)
-      .eq("organization_id", orgId);
+      .eq("organization_id", organizationId);
 
-    if (erroContador) {
+    if (counterError) {
       logger.error("[case-stale-watcher] contador da passagem não subiu", {
         passagem_id: p.id,
-        error: erroContador.message,
+        error: counterError.message,
         requestId,
       });
     }
     cobradas += 1;
   }
 
-  return { examinadas: passagens.length, cobradas };
+  return { examinadas: handoffs.length, cobradas };
 }
 
 export const GET = handle;

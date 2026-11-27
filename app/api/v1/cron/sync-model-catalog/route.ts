@@ -33,28 +33,28 @@ export interface ResultadoDaSincronizacao {
 }
 
 /**
- * Separado do handler para o teste exercitar a REGRA sem montar request/auth —
- * mesmo padrão de `recover-stuck-messages`.
+  * Split from the handler so the test can exercise the RULE without setting up request/auth — the
+  * same pattern as `recover-stuck-messages`.
  */
 export async function sincronizarCatalogo(
   admin: ReturnType<typeof createAdminClient>,
-  buscar: () => Promise<ModeloDaOpenRouter[]>,
+  fetchModels: () => Promise<ModeloDaOpenRouter[]>,
 ): Promise<ResultadoDaSincronizacao> {
-  const daOrigem = traduzirCatalogo(await buscar());
+  const daOrigem = traduzirCatalogo(await fetchModels());
 
-  const { data: existentes, error: erroLeitura } = await admin
+  const { data: existing, error: readError } = await admin
     .from("ai_models")
     .select("model_id, deprecated_at")
     .eq("source", FONTE_OPENROUTER);
-  if (erroLeitura) throw new Error(`catalogo_leitura_falhou: ${erroLeitura.message}`);
+  if (readError) throw new Error(`catalogo_leitura_falhou: ${readError.message}`);
 
-  const plano = planejarSincronizacao(daOrigem, (existentes ?? []) as ModeloExistente[]);
+  const plano = planejarSincronizacao(daOrigem, (existing ?? []) as ModeloExistente[]);
 
-  const agora = new Date().toISOString();
+  const now = new Date().toISOString();
 
   if (plano.paraGravar.length > 0) {
     const { error } = await admin.from("ai_models").upsert(
-      plano.paraGravar.map((l) => ({ ...l, synced_at: agora, deprecated_at: null })),
+      plano.paraGravar.map((l) => ({ ...l, synced_at: now, deprecated_at: null })),
       { onConflict: "provider,model_id" },
     );
     if (error) throw new Error(`catalogo_upsert_falhou: ${error.message}`);
@@ -63,13 +63,13 @@ export async function sincronizarCatalogo(
   if (plano.paraDepreciar.length > 0) {
     const { error } = await admin
       .from("ai_models")
-      .update({ deprecated_at: agora })
+      .update({ deprecated_at: now })
       .eq("source", FONTE_OPENROUTER)
       .in("model_id", plano.paraDepreciar);
     if (error) throw new Error(`catalogo_depreciacao_falhou: ${error.message}`);
   }
 
-  // Ressuscitar é feito pelo upsert acima (`deprecated_at: null`);
+  // Resurrection is done by the upsert above (`deprecated_at: null`);
   return {
     fonte: FONTE_OPENROUTER,
     recebidos: daOrigem.length,
@@ -79,7 +79,7 @@ export async function sincronizarCatalogo(
   };
 }
 
-async function buscarDaOpenRouter(): Promise<ModeloDaOpenRouter[]> {
+async function fetchFromOpenRouter(): Promise<ModeloDaOpenRouter[]> {
   const res = await fetch(ENDPOINT_DO_CATALOGO, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { accept: "application/json" },
@@ -92,8 +92,8 @@ async function buscarDaOpenRouter(): Promise<ModeloDaOpenRouter[]> {
   return json.data;
 }
 
-// Esta rota aceitava SÓ o primeiro segredo definido (`INTERNAL_CRON_SECRET ||
-// INTERNAL_SECRET`), e era a única das rotas de cron a fazer isso.
+// This route accepted ONLY the first secret defined (`INTERNAL_CRON_SECRET ||
+// INTERNAL_SECRET`), and it was the only one of the cron routes to do that.
 
 async function handler(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -103,7 +103,7 @@ async function handler(req: NextRequest): Promise<Response> {
   try {
     const admin = createAdminClient();
     const [openrouter, nativos] = await Promise.allSettled([
-      sincronizarCatalogo(admin, buscarDaOpenRouter),
+      sincronizarCatalogo(admin, fetchFromOpenRouter),
       sincronizarModelosNativos(admin),
     ]);
     if (nativos.status === "fulfilled") {
@@ -131,12 +131,12 @@ async function handler(req: NextRequest): Promise<Response> {
       throw nativos.reason;
     }
     if (openrouter.status === "rejected") throw openrouter.reason;
-    const resultado = { ...openrouter.value, nativos: nativos.value };
-    logger.info("[sync-model-catalog] concluído", { ...resultado, request_id: requestId });
-    return ok(resultado, { requestId });
+    const result = { ...openrouter.value, nativos: nativos.value };
+    logger.info("[sync-model-catalog] concluído", { ...result, request_id: requestId });
+    return ok(result, { requestId });
   } catch (err) {
     if (err instanceof CatalogoSuspeitoError) {
-      // Não é erro do servidor: a origem respondeu, e nós recusamos.
+      // It isn't a server error: the origin answered, and we refused.
       logger.warn("[sync-model-catalog] rodada recusada pelo piso de sanidade", {
         recebidos: err.recebidos,
         conhecidos: err.conhecidos,

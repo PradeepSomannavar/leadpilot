@@ -11,7 +11,7 @@ import { runRoutingWorker } from "@/lib/routing/worker";
 
 export const dynamic = "force-dynamic";
 
-/** O que roda DEPOIS do portão (#3773), na ordem do arquivo. */
+/** What runs AFTER the gate (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let summary",
   "try",
@@ -27,8 +27,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // A rodada faz DUAS leituras no PostgREST antes de saber que não há nada a
-  // fazer:
+  // The run makes TWO reads on PostgREST before knowing there is nothing to
+  // do:
   if (await recursoOcioso("roteamento")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let summary;
@@ -40,8 +40,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", detail, 500, { requestId });
   }
 
-  // Tick que não drenou evento nenhum não é mutação e não ocupa linha de
-  // auditoria (mesmo critério do snooze-watcher, do followup-flow-worker e do …
+  // A tick that drained no event isn't a mutation and doesn't take an audit
+  // line (same criterion as snooze-watcher, followup-flow-worker and …
   if (summary.batch_size > 0 || summary.errors.length > 0) {
     void audit({
       action: "routing.worker_run",

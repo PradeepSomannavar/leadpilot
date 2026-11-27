@@ -18,7 +18,7 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["approve", "dismiss"]),
-  /** QUAL proposta estava na tela — a identidade dela, não o texto. */
+    /** WHICH proposal was on screen — its identity, not its text. */
   approved_seq: z.number().int().nonnegative(),
 });
 
@@ -29,11 +29,11 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: leadId } = await ctx.params;
 
-  // Mesmo piso do move: quem não pode mexer no negócio não decide por ele.
-  // `viewer` lê o board e vê a proposta, mas não aprova nem descarta.
+    // Same baseline as move: whoever can't change the deal can't decide for it.
+    // `viewer` reads the board and sees the proposal, but can't accept or dismiss it.
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user } = authz;
 
   const supabase = await createClient();
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const { decision, approved_seq } = parsed.data;
 
-  // O lead vem pela RLS do caller — é ele que prova a org, nunca o body.
+    // The lead comes through the caller's RLS — it proves the organization, never the body.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, organization_id, contact_id, status")
@@ -71,34 +71,34 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   }
 
-  const { data: estado, error: estadoErr } = await supabase
+  const { data: state, error: stateError } = await supabase
     .from("lead_state")
     .select("next_action, next_action_seq")
     .eq("organization_id", row.organization_id)
     .eq("contact_id", row.contact_id)
     .maybeSingle();
-  if (estadoErr) return fail("internal_error", estadoErr.message, 500, { requestId });
+  if (stateError) return fail("internal_error", stateError.message, 500, { requestId });
 
-  const linha = estado as { next_action: string | null; next_action_seq: number } | null;
-  const atual = linha?.next_action?.trim() ?? null;
-  if (!atual) {
+  const stateRow = state as { next_action: string | null; next_action_seq: number } | null;
+  const current = stateRow?.next_action?.trim() ?? null;
+  if (!current) {
     return fail("next_action_absent", t("There's no pending proposal for this deal."), 409, {
       requestId,
     });
   }
 
-  if (linha!.next_action_seq !== approved_seq) {
-    // Autorização vencida: quem clicou autorizou OUTRA proposta. Comparar
-    // identidade e não texto é o que pega a reescrita com as mesmas palavras.
+  if (stateRow!.next_action_seq !== approved_seq) {
+        // Stale authorization: the click authorized a DIFFERENT proposal. Comparing
+        // identity, not text, catches a rewrite with the same words.
     return fail(
       "next_action_changed",
       t("The proposal changed since you read it. Check the new one before deciding."),
       409,
-      { requestId, details: { current_text: atual, current_seq: linha!.next_action_seq } },
+      { requestId, details: { current_text: current, current_seq: stateRow!.next_action_seq } },
     );
   }
 
-  const atividade = await emitLeadActivity(supabase, {
+  const activity = await emitLeadActivity(supabase, {
     organizationId: row.organization_id,
     leadId: row.id,
     contactId: row.contact_id,
@@ -106,23 +106,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     sourceModule: "crm",
     sourceId: row.id,
     actor: { type: "user", id: user.id },
-    reason: decision === "approve" ? `Aprovou: ${atual}` : `Descartou: ${atual}`,
-    payload: { next_action: atual, decision },
+    reason: decision === "approve" ? `Aprovou: ${current}` : `Descartou: ${current}`,
+    payload: { next_action: current, decision },
   });
-  if (!atividade.ok) {
-    return fail("internal_error", atividade.error ?? "activity insert failed", 500, {
+  if (!activity.ok) {
+    return fail("internal_error", activity.error ?? "activity insert failed", 500, {
       requestId,
     });
   }
 
-  // Decidida é decidida: a proposta sai de cena nos dois casos, senão o card
-  // continuaria pedindo a mesma decisão que a pessoa acabou de tomar.
-  const { error: limpaErr } = await supabase
+  // Decided is decided: the proposal leaves the scene in both cases, otherwise the card
+  // would keep asking for the same decision the person just made.
+  const { error: clearError } = await supabase
     .from("lead_state")
     .update({ next_action: null })
     .eq("organization_id", row.organization_id)
     .eq("contact_id", row.contact_id);
-  if (limpaErr) return fail("internal_error", limpaErr.message, 500, { requestId });
+  if (clearError) return fail("internal_error", clearError.message, 500, { requestId });
 
-  return ok({ lead_id: row.id, decision, next_action: atual }, { requestId });
+  return ok({ lead_id: row.id, decision, next_action: current }, { requestId });
 }

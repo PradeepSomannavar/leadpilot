@@ -35,7 +35,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
   }
 
-  // O lead vem pela RLS do caller — é ele que prova a org, nunca o body.
+  // The lead comes through the caller's RLS — it proves the organization, never the body.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, contact_id, organization_id")
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const contactId = (lead as { contact_id: string | null }).contact_id;
-  // A organização vem do lead, que veio pela RLS do caller — nunca do body.
+  // Organization comes from the lead, which came through the caller's RLS — never the body.
   const orgId = (lead as { organization_id: string }).organization_id;
 
   let q = supabase
@@ -67,14 +67,14 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("id", { ascending: false })
     .limit(limit + 1);
 
-  // A cláusula mora em `timeline-query` — não aqui — porque é ela que os testes
-  // prendem. Ela leva a ORGANIZAÇÃO dona junto do eixo do dossiê:
+  // The clause lives in `timeline-query` — not here — because that's what the tests
+  // pin. It carries the owning ORGANIZATION alongside the dossier axis:
   q = q.or(filtroDaPagina(orgId, leadId, contactId));
 
   if (types.length > 0) q = q.in("type", types);
   if (cursor) {
-    // O cursor é o segundo `or(...)` da mesma consulta e carrega a mesma
-    // organização — sem isso a segunda página volta a varrer a tabela.
+    // The cursor is the second `or(...)` in the same query and carries the same
+    // organization — without it, page two scans the whole table again.
     q = q.or(filtroDoCursor(orgId, cursor));
   }
 

@@ -29,8 +29,8 @@ import { listContactsHandler, createContactHandler } from "./_handler";
 export const dynamic = "force-dynamic";
 
 /**
- * Resolução de identidade para GET /api/v1/contacts — dois modos, uma fonte
- * de verdade cada:
+ * Identity resolution for GET /api/v1/contacts — two modes, each with one
+ * source of truth:
  */
 type ContactsAuth =
   | { ok: true; organizationId: string; actor: Actor; supabase: SupabaseClient; idioma?: Idioma }
@@ -71,7 +71,7 @@ async function resolveContactsAuth(req: NextRequest, requestId: string): Promise
       throw err;
     }
 
-    // organization_id vem do TOKEN (fonte confiável), nunca do cliente.
+    // organization_id comes from the TOKEN (trusted source), never from the client.
     return {
       ok: true,
       organizationId: auth.organizationId,
@@ -97,13 +97,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   const auth = await resolveContactsAuth(req, requestId);
   if (!auth.ok) return auth.response;
   const { organizationId, actor, supabase, idioma } = auth;
-  const t = (texto: string) => traduzir(texto, idioma ?? "en");
+  const t = (text: string) => traduzir(text, idioma ?? "en");
 
   const url = new URL(req.url);
   const qsParsed = contactListQuerySchema.safeParse({
     search: url.searchParams.get("search") ?? undefined,
-    // `getAll` (#1274): a repetição na URL soe viva pelo `getAll`. Um `get` leria
-    // so a primeira e a tela mostraria uma escolha que a lista ignora.
+    // `getAll` (#1274): repeated URL values are read with `getAll`. A `get` would read
+    // only the first, and the UI would show a selection the list ignores.
     tag: url.searchParams.getAll("tag"),
     modo: url.searchParams.get("modo") ?? undefined,
     source: url.searchParams.get("source") ?? undefined,
@@ -147,19 +147,19 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing requires agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const activeOrg = authz.org;
 
-  // O documento do titular é validado pela régua do PAÍS da organização (issue
+  // The data subject's document is validated using the organization's COUNTRY rules (issue
   // #1033):
-  const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+  const profile = await perfilDaOrganizacao(supabase, activeOrg.orgId);
 
   let input;
   try {
-    input = await validateRequest(contactCreateSchemaDoPais(perfil), req);
+    input = await validateRequest(contactCreateSchemaDoPais(profile), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -175,8 +175,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       supabase,
       {
         organization_id: activeOrg.orgId,
-        // O PAPEL vai junto porque a criação no "Só os seus" decide por ele:
-        // só Atendente ganha a conversa do contato novo (#3479).
+        // The ROLE is passed along because creation in "Only yours" depends on it:
+        // only an agent is assigned the new contact's conversation (#3479).
         actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,

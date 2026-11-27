@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET    /api/v1/external-db/connections/:id — detalhe (qualquer autenticado)
- * PATCH  /api/v1/external-db/connections/:id — atualiza (admin) …
+ * GET    /api/v1/external-db/connections/:id — detail (any authenticated user)
+ * PATCH  /api/v1/external-db/connections/:id — updates (admin) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -22,22 +22,22 @@ import { seModuloDesligado } from "../../_falha";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS_SEGURAS =
+const SAFE_COLUMNS =
   "id, organization_id, label, host, port, database_name, username, ssl_mode, enabled, max_rows, max_filters, max_response_bytes, customer_key_column, customer_key_kind, last_tested_at, last_test_ok, last_test_error, created_by, created_at, updated_at, source_mode, sources_count, db_type, last_test_aviso";
 
 /**
- * As escritas (insert/update) voltam da TABELA BASE, que não tem as colunas calculadas da view
- * (`sources_count` só existe em `external_db_connections_safe`).
+ * Writes (insert/update) come back from the BASE TABLE, which lacks the view's computed columns
+ * (`sources_count` exists only in `external_db_connections_safe`).
  */
-const COLUNAS_DA_TABELA =
+const TABLE_COLUMNS =
   "id, organization_id, label, host, port, database_name, username, ssl_mode, enabled, max_rows, max_filters, max_response_bytes, customer_key_column, customer_key_kind, last_tested_at, last_test_ok, last_test_error, created_by, created_at, updated_at, source_mode, db_type, last_test_aviso";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("external_db_connections_safe")
-    .select(COLUNAS_SEGURAS)
+    .select(SAFE_COLUMNS)
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
@@ -64,17 +64,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
-  if (!limite.allowed) {
+  const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
+  if (!limit.allowed) {
     return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
@@ -101,31 +101,31 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   if (input.host !== undefined) {
-    const alvo = await validarHostDeBanco(input.host);
-    if (!alvo.ok) {
-      const dns = alvo.motivo === "dns_falhou" || alvo.motivo === "dns_vazio";
+    const target = await validarHostDeBanco(input.host);
+    if (!target.ok) {
+      const dns = target.motivo === "dns_falhou" || target.motivo === "dns_vazio";
       return fail(
         dns ? "validation_failed" : "external_db_destino_bloqueado",
         dns
           ? t("Couldn't resolve the given address. Check the host.")
           : t("The given address isn't a destination allowed by the network policy."),
         422,
-        { requestId, details: { motivo: alvo.motivo } },
+        { requestId, details: { motivo: target.motivo } },
       );
     }
   }
 
-  const { password, ...campos } = input;
-  const patch: Record<string, unknown> = { ...campos };
+  const { password, ...fields } = input;
+  const patch: Record<string, unknown> = { ...fields };
   if (password !== undefined) Object.assign(patch, cifrarSenha(password));
 
   const admin = createAdminClient();
-  const { data: atualizado, error } = await admin
+  const { data: updated, error } = await admin
     .from("external_db_connections")
     .update(patch)
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
-    .select(COLUNAS_DA_TABELA)
+    .select(TABLE_COLUMNS)
     .maybeSingle();
 
   if (error) {
@@ -136,10 +136,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
     return fail("internal_error", "Error updating the connection.", 500, { requestId });
   }
-  if (!atualizado) return fail("not_found", t("Connection not found."), 404, { requestId });
+  if (!updated) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  // Trocar host/porta/tls/senha cria uma conexão DIFERENTE: o pool antigo tem de
-  // morrer, senão a próxima leitura usa a credencial velha que ainda está viva.
+  // Changing host/port/tls/password creates a DIFFERENT connection: the old pool has to
+  // die, otherwise the next read uses the old credential that is still alive.
   if (
     password !== undefined ||
     input.host !== undefined ||
@@ -164,7 +164,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     },
   });
 
-  return ok(atualizado, { requestId });
+  return ok(updated, { requestId });
 }
 
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
@@ -172,17 +172,17 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await seModuloDesligado(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
-  const { data: removido, error } = await admin
+  const { data: removed, error } = await admin
     .from("external_db_connections")
     .delete()
     .eq("organization_id", activeOrg.orgId)
@@ -193,7 +193,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) {
     return fail("internal_error", "Error removing the connection.", 500, { requestId });
   }
-  if (!removido) return fail("not_found", t("Connection not found."), 404, { requestId });
+  if (!removed) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   await fecharPool(id);
 
@@ -204,7 +204,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "external_db_connection",
     resourceId: id,
     requestId,
-    metadata: { label: removido.label },
+    metadata: { label: removed.label },
   });
 
   return ok({ id, deleted: true }, { requestId });

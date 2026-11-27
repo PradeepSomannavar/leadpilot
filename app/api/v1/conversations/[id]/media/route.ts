@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/media — upload outbound (multipart).
- * Storage-first: sobe pro bucket whatsapp-media;
+ * Storage-first: upload to the whatsapp-media bucket;
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -20,19 +20,19 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const { id: conversationId } = await ctx.params;
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only). Esta rota era a ÚNICA de
-  // escrita em conversations/[id]/* sem o gate — e como a policy de SELECT deixa …
+  // Spec 13 §4: writes require agent+ (viewer is read-only). This was the ONLY
+  // write route under conversations/[id]/* without the gate — and since the SELECT policy allows …
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "conversation_media",
@@ -40,36 +40,36 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  // Rota que aceita Bearer (PUBLIC_PATHS): o que não for contado aqui não é
-  // contado em lugar nenhum — mesmo teto das irmãs que já aplicam sobre …
-  const teto = await tetoDeEscritaDoToken(authz, "conversation_media", requestId);
-  if (teto) return teto;
-  // O ramo do token não carrega idioma de usuário: cai no padrão do produto.
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
+  // This route accepts Bearer (PUBLIC_PATHS): requests not counted here are
+  // not counted anywhere — same limit used by sibling routes …
+  const writeLimit = await tetoDeEscritaDoToken(authz, "conversation_media", requestId);
+  if (writeLimit) return writeLimit;
+  // The token branch has no user language, so use the product default.
+  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
-  // O client vem de `authz`, não de `createClient()`: no ramo do token NÃO HÁ
-  // cookie de sessão, então um client de sessão seria anônimo e a RLS devolveria …
+  // Get the client from `authz`, not `createClient()`: the token branch has NO
+  // session cookie, so a session client would be anonymous and RLS would return …
   const supabase = authz.supabase;
 
-  // RLS (no ramo da sessão) + filtro explícito: a conversa precisa ser da org ativa.
-  const { data: conv, error: convErr } = await supabase
+  // RLS (in the session branch) plus an explicit filter: the conversation must belong to the active organization.
+  const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id")
     .eq("id", conversationId)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
-  if (!conv) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // Guard de DoS: o corpo nunca passa do teto, nem sem Content-Length. 1MB de
-  // slack pro overhead de multipart; o check autoritativo continua o file.size.
-  const corpo = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
+  // DoS guard: the body never exceeds the limit, even without Content-Length.
+  // Allow 1 MB for multipart overhead; file.size remains the authoritative check.
+  const boundedBody = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,
     acimaDoTeto: t("File over 50MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!boundedBody.ok) return boundedBody.response;
+  const form = await boundedBody.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
     return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
@@ -82,40 +82,39 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail(verdict.code, verdict.message, status, { requestId });
   }
 
-  // A marca do gravador do composer (F2): "isto é nota de voz". Só com ela o
-  // AAC do iPhone vira opus — sem ela, um m4a enviado por token segue intacto.
-  const marca = z.literal("1").nullable().safeParse(form?.get("nota_de_voz") ?? null);
-  if (!marca.success) {
+  // The composer recorder marker (F2): "this is a voice note." Only then is
+  // iPhone AAC converted to opus; an m4a uploaded by token stays untouched.
+  const voiceNoteMarker = z.literal("1").nullable().safeParse(form?.get("nota_de_voz") ?? null);
+  if (!voiceNoteMarker.success) {
     return fail("validation_failed", t("Invalid 'nota_de_voz' field."), 422, { requestId });
   }
-  const notaDeVoz = marca.data === "1";
+  const isVoiceNote = voiceNoteMarker.data === "1";
 
-  const bruto = Buffer.from(await file.arrayBuffer());
+  const rawBuffer = Buffer.from(await file.arrayBuffer());
 
-  // Nota de voz gravada no browser sai em `webm` (o Chrome não grava ogg), e o
-  // canal oficial recusa depois de aceitar — `131053 Media upload error`, que …
-  const audio = await transcodificarNotaDeVoz({ buffer: bruto, mime, notaDeVoz });
-  const mimeFinal = audio.mime;
+  // Voice notes recorded in the browser are `webm` (Chrome does not record ogg),
+  // which the official channel accepts and then rejects — `131053 Media upload error`, which …
+  const audio = await transcodificarNotaDeVoz({ buffer: rawBuffer, mime, notaDeVoz: isVoiceNote });
+  const finalMime = audio.mime;
   const buffer = audio.buffer;
 
-  const storagePath = `${activeOrg.orgId}/${conversationId}/out-${randomUUID()}.${extFromMime(mimeFinal)}`;
+  const storagePath = `${activeOrg.orgId}/${conversationId}/out-${randomUUID()}.${extFromMime(finalMime)}`;
   const admin = createAdminClient();
-  const { error: upErr } = await admin.storage
+  const { error: uploadError } = await admin.storage
     .from("whatsapp-media")
-    .upload(storagePath, buffer, { contentType: mimeFinal, upsert: false });
-  if (upErr) {
-    console.error("[conversations.media] upload failed", upErr.message);
+    .upload(storagePath, buffer, { contentType: finalMime, upsert: false });
+  if (uploadError) {
+    console.error("[conversations.media] upload failed", uploadError.message);
     return fail("internal_error", t("Error uploading the file."), 500, { requestId });
   }
 
   return ok(
     {
       storage_path: storagePath,
-      // O nome como a pessoa o escolheu (#4457). O caminho acima é aleatório de
-      // propósito;
+      // The filename chosen by the user (#4457). The path above is intentionally random;
       media_filename: nomeDeArquivoLimpo(file.name),
-      // O mime e o tamanho do arquivo QUE FOI GUARDADO, não os que chegaram.
-      media_mime: mimeFinal,
+      // The mime and size of the file that WAS STORED, not the ones that arrived.
+      media_mime: finalMime,
       media_size_bytes: buffer.length,
       kind: verdict.kind,
     },

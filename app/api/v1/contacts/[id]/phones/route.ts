@@ -1,4 +1,4 @@
-/** POST /api/v1/contacts/[id]/phones — adiciona um telefone à ficha (Spec 31, B2). */
+/** POST /api/v1/contacts/[id]/phones — adds a phone number to the record (Spec 31, B2). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: Context): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const resultado = await adicionarTelefone(
+    const result = await adicionarTelefone(
       {
         supabase,
         organizationId: activeOrg.orgId,
@@ -57,8 +57,8 @@ export async function POST(req: NextRequest, ctx: Context): Promise<Response> {
       },
       input,
     );
-    if ("became_primary" in resultado) return ok(resultado, { requestId });
-    return ok(resultado, { status: 201, requestId });
+    if ("became_primary" in result) return ok(result, { requestId });
+    return ok(result, { status: 201, requestId });
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {

@@ -1,4 +1,4 @@
-/** OS DOIS GATILHOS POR TEMPO (issue #1540) — a varredura. */
+/** THE TWO TIME-BASED TRIGGERS (issue #1540) — the sweep. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -24,20 +24,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-type Regra = {
+type Rule = {
   id: string;
   organization_id: string;
   trigger_event: string;
   trigger_config: unknown;
 };
 
-type Candidato = { leadId: string; contactId: string | null; ancora: string };
+type Candidate = { leadId: string; contactId: string | null; ancora: string };
 
-/** A mesma divisão dos crons irmãos: lotes de 50, teto por organização. */
-function emLotes<T>(itens: T[], tamanho: number): T[][] {
-  const lotes: T[][] = [];
-  for (let i = 0; i < itens.length; i += tamanho) lotes.push(itens.slice(i, i + tamanho));
-  return lotes;
+/** The same split as the sister crons: batches of 50, cap per organization. */
+function inBatches<T>(items: T[], size: number): T[][] {
+  const batches: T[][] = [];
+  for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
+  return batches;
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -48,251 +48,251 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  const agora = new Date();
+  const now = new Date();
 
-  const { data: regras, error: erroRegras } = await admin
+  const { data: rules, error: rulesError } = await admin
     .from("automation_rules")
     .select("id, organization_id, trigger_event, trigger_config")
     .in("trigger_event", [GATILHO_SILENCIO, GATILHO_ETAPA_PARADA])
     .eq("is_active", true);
 
-  if (erroRegras) {
+  if (rulesError) {
     logger.error("[lead-time-triggers] consulta de regras falhou", {
-      error: erroRegras.message,
+      error: rulesError.message,
       requestId,
     });
     return fail("internal_error", "Failed to fetch rules.", 500, { requestId });
   }
 
-  const todasAsRegras = (regras ?? []) as Regra[];
-  if (todasAsRegras.length === 0) {
+  const allRules = (rules ?? []) as Rule[];
+  if (allRules.length === 0) {
     return ok({ organizacoes: 0, regras: 0, examinados: 0, emitidos: 0, pulados: {} }, { requestId });
   }
 
-  const orgsComRegra = [...new Set(todasAsRegras.map((r) => r.organization_id))];
-  const { data: organizacoes } = await admin
+  const organizationsWithRule = [...new Set(allRules.map((r) => r.organization_id))];
+  const { data: organizations } = await admin
     .from("organizations")
     .select("id")
-    .in("id", orgsComRegra.slice(0, TAMANHO_DO_LOTE));
+    .in("id", organizationsWithRule.slice(0, TAMANHO_DO_LOTE));
 
   let emitidos = 0;
   let examinados = 0;
   const pulados: Record<string, number> = {};
-  const pular = (motivo: string, quantos = 1) => {
-    pulados[motivo] = (pulados[motivo] ?? 0) + quantos;
+  const skip = (motivo: string, count = 1) => {
+    pulados[motivo] = (pulados[motivo] ?? 0) + count;
   };
 
-  for (const organizacao of organizacoes ?? []) {
-    const org = organizacao.id as string;
+  for (const organizationRow of organizations ?? []) {
+    const organizationId = organizationRow.id as string;
 
-    for (const regra of todasAsRegras) {
-      if (regra.organization_id !== org) continue;
+    for (const rule of allRules) {
+      if (rule.organization_id !== organizationId) continue;
 
-      const ehSilencio = regra.trigger_event === GATILHO_SILENCIO;
-      const silencio = ehSilencio ? configDoSilencio(regra.trigger_config) : null;
-      const etapa = ehSilencio ? null : configDaEtapaParada(regra.trigger_config);
-      if ((ehSilencio && !silencio) || (!ehSilencio && !etapa)) {
-        // Linha torta (preenchida à mão, ou de antes de a tela existir) não
-        // casa com nada e não impede as irmãs de rodar.
-        pular("config_invalida");
+      const isSilence = rule.trigger_event === GATILHO_SILENCIO;
+      const silence = isSilence ? configDoSilencio(rule.trigger_config) : null;
+      const stalledStage = isSilence ? null : configDaEtapaParada(rule.trigger_config);
+      if ((isSilence && !silence) || (!isSilence && !stalledStage)) {
+        // A crooked row (filled in by hand, or from before the screen existed) matches
+        // nothing and doesn't stop its sisters from running.
+        skip("config_invalida");
         continue;
       }
 
-      const candidatos: Candidato[] = [];
+      const candidates: Candidate[] = [];
 
-      // ═══ O TETO É O TAMANHO DA PÁGINA, NÃO O FIM DA VARREDURA (#1540) ═══
-      let falhouNaConsulta = false;
+      // ═══ THE CAP IS THE PAGE SIZE, NOT THE END OF THE SWEEP (#1540) ═══
+      let queryFailed = false;
 
-      if (silencio) {
-        const coluna = colunaDaDirecao(silencio.direcao);
+      if (silence) {
+        const column = colunaDaDirecao(silence.direcao);
         let cursor: string | null = null;
 
         for (;;) {
-          let consulta = admin
+          let query = admin
             .from("crm_leads")
             .select("id, contact_id, created_at")
-            .eq("organization_id", org)
+            .eq("organization_id", organizationId)
             .eq("status", "open")
             .not("contact_id", "is", null)
             .order("id", { ascending: true })
             .limit(TETO_POR_ORGANIZACAO);
-          if (cursor) consulta = consulta.gt("id", cursor);
-          if (silencio.pipeline_id) consulta = consulta.eq("pipeline_id", silencio.pipeline_id);
+          if (cursor) query = query.gt("id", cursor);
+          if (silence.pipeline_id) query = query.eq("pipeline_id", silence.pipeline_id);
 
-          const { data: leads, error } = await consulta;
+          const { data: leads, error } = await query;
           if (error) {
             logger.error("[lead-time-triggers] consulta de negócios falhou", {
-              organization_id: org,
-              rule_id: regra.id,
+              organization_id: organizationId,
+              rule_id: rule.id,
               error: error.message,
               requestId,
             });
-            pular("consulta_falhou");
-            falhouNaConsulta = true;
+            skip("consulta_falhou");
+            queryFailed = true;
             break;
           }
           if (!leads?.length) break;
 
-          const contatos = [...new Set(leads.map((l) => l.contact_id as string))];
-          // As conversas da PÁGINA, não das páginas juntas: o `.in()` do
-          // PostgREST é uma lista na URL, e junção de páginas num só `in()` …
-          const { data: conversas, error: erroConversas } = await admin
+          const contacts = [...new Set(leads.map((l) => l.contact_id as string))];
+          // The conversations of the PAGE, not of the pages together: PostgREST's `.in()`
+          // is a list in the URL, and joining pages into a single `in()` …
+          const { data: conversations, error: conversationsError } = await admin
             .from("conversations")
-            .select(`contact_id, ${coluna}`)
-            .eq("organization_id", org)
-            .in("contact_id", contatos)
+            .select(`contact_id, ${column}`)
+            .eq("organization_id", organizationId)
+            .in("contact_id", contacts)
             .limit(1_000);
-          if (erroConversas) {
-            pular("consulta_falhou");
-            falhouNaConsulta = true;
+          if (conversationsError) {
+            skip("consulta_falhou");
+            queryFailed = true;
             break;
           }
 
-          // Um contato pode ter várias conversas: a âncora é a MAIS RECENTE delas.
-          const ultimaPorContato = new Map<string, string>();
-          for (const conversa of (conversas ?? []) as unknown as Array<Record<string, unknown>>) {
-            const valor = conversa[coluna];
-            if (typeof valor !== "string" || !valor) continue;
-            const atual = ultimaPorContato.get(conversa.contact_id as string);
-            if (!atual || valor > atual) ultimaPorContato.set(conversa.contact_id as string, valor);
+          // A contact can have several conversations: the anchor is the MOST RECENT of them.
+          const latestByContact = new Map<string, string>();
+          for (const conversation of (conversations ?? []) as unknown as Array<Record<string, unknown>>) {
+            const value = conversation[column];
+            if (typeof value !== "string" || !value) continue;
+            const current = latestByContact.get(conversation.contact_id as string);
+            if (!current || value > current) latestByContact.set(conversation.contact_id as string, value);
           }
 
           for (const lead of leads) {
             const ancora = ancoraDoSilencio(
-              ultimaPorContato.get(lead.contact_id as string) ?? null,
+              latestByContact.get(lead.contact_id as string) ?? null,
               lead.created_at as string,
-              agora,
-              silencio.dias,
+              now,
+              silence.dias,
             );
-            if (ancora) candidatos.push({ leadId: lead.id as string, contactId: lead.contact_id as string, ancora });
+            if (ancora) candidates.push({ leadId: lead.id as string, contactId: lead.contact_id as string, ancora });
           }
 
           if (leads.length < TETO_POR_ORGANIZACAO) break;
           cursor = leads[leads.length - 1]!.id as string;
         }
-        if (falhouNaConsulta) continue;
+        if (queryFailed) continue;
 
-        if (candidatos.length && silencio.proteger_pela_agenda) {
-          const protecoes = await protecaoAgendaSupabase(
+        if (candidates.length && silence.proteger_pela_agenda) {
+          const protections = await protecaoAgendaSupabase(
             admin,
-            org,
-            candidatos.map((c) => c.contactId!).filter(Boolean),
-            agora,
+            organizationId,
+            candidates.map((c) => c.contactId!).filter(Boolean),
+            now,
           );
-          let bloqueados = 0;
-          for (const candidato of [...candidatos]) {
-            const protecao = candidato.contactId ? protecoes.get(candidato.contactId) : undefined;
-            if (protecao?.adiar) {
-              bloqueados += 1;
-              candidatos.splice(candidatos.indexOf(candidato), 1);
+          let blocked = 0;
+          for (const candidate of [...candidates]) {
+            const protection = candidate.contactId ? protections.get(candidate.contactId) : undefined;
+            if (protection?.adiar) {
+              blocked += 1;
+              candidates.splice(candidates.indexOf(candidate), 1);
             }
           }
-          if (bloqueados) pular("agenda", bloqueados);
+          if (blocked) skip("agenda", blocked);
         }
-      } else if (etapa) {
-        const corte = new Date(agora.getTime() - etapa.dias * 86_400_000).toISOString();
+      } else if (stalledStage) {
+        const cutoff = new Date(now.getTime() - stalledStage.dias * 86_400_000).toISOString();
         let cursor: string | null = null;
 
         for (;;) {
-          let consulta = admin
+          let query = admin
             .from("crm_leads")
             .select("id, contact_id, stage_changed_at")
-            .eq("organization_id", org)
+            .eq("organization_id", organizationId)
             .eq("status", "open")
             .not("stage_changed_at", "is", null)
-            .lte("stage_changed_at", corte)
+            .lte("stage_changed_at", cutoff)
             .order("id", { ascending: true })
             .limit(TETO_POR_ORGANIZACAO);
-          if (cursor) consulta = consulta.gt("id", cursor);
-          if (etapa.pipeline_id) consulta = consulta.eq("pipeline_id", etapa.pipeline_id);
-          if (etapa.stage_id) consulta = consulta.eq("stage_id", etapa.stage_id);
+          if (cursor) query = query.gt("id", cursor);
+          if (stalledStage.pipeline_id) query = query.eq("pipeline_id", stalledStage.pipeline_id);
+          if (stalledStage.stage_id) query = query.eq("stage_id", stalledStage.stage_id);
 
-          const { data: leads, error } = await consulta;
+          const { data: leads, error } = await query;
           if (error) {
             logger.error("[lead-time-triggers] consulta de negócios falhou", {
-              organization_id: org,
-              rule_id: regra.id,
+              organization_id: organizationId,
+              rule_id: rule.id,
               error: error.message,
               requestId,
             });
-            pular("consulta_falhou");
-            falhouNaConsulta = true;
+            skip("consulta_falhou");
+            queryFailed = true;
             break;
           }
 
           for (const lead of leads ?? []) {
-            const ancora = ancoraDaEtapa(lead.stage_changed_at as string | null, agora, etapa.dias);
-            if (ancora) candidatos.push({ leadId: lead.id as string, contactId: lead.contact_id as string | null, ancora });
+            const ancora = ancoraDaEtapa(lead.stage_changed_at as string | null, now, stalledStage.dias);
+            if (ancora) candidates.push({ leadId: lead.id as string, contactId: lead.contact_id as string | null, ancora });
           }
 
           if (!leads || leads.length < TETO_POR_ORGANIZACAO) break;
           cursor = leads[leads.length - 1]!.id as string;
         }
-        if (falhouNaConsulta) continue;
+        if (queryFailed) continue;
 
-        if (candidatos.length && etapa.proteger_pela_agenda) {
-          const contatos = candidatos.map((c) => c.contactId).filter((c): c is string => Boolean(c));
-          const protecoes = await protecaoAgendaSupabase(admin, org, contatos, agora);
-          for (const candidato of [...candidatos]) {
-            const protecao = candidato.contactId ? protecoes.get(candidato.contactId) : undefined;
-            if (protecao?.adiar) {
-              candidatos.splice(candidatos.indexOf(candidato), 1);
-              pular("agenda");
+        if (candidates.length && stalledStage.proteger_pela_agenda) {
+          const contacts = candidates.map((c) => c.contactId).filter((c): c is string => Boolean(c));
+          const protections = await protecaoAgendaSupabase(admin, organizationId, contacts, now);
+          for (const candidate of [...candidates]) {
+            const protection = candidate.contactId ? protections.get(candidate.contactId) : undefined;
+            if (protection?.adiar) {
+              candidates.splice(candidates.indexOf(candidate), 1);
+              skip("agenda");
             }
           }
         }
       }
 
-      if (candidatos.length === 0) continue;
-      examinados += candidatos.length;
+      if (candidates.length === 0) continue;
+      examinados += candidates.length;
 
-      // Quem já disparou ESTA regra COM A MESMA ÂNCORA não dispara de novo.
-      const jaEmitidos = new Set<string>();
-      for (const lote of emLotes(candidatos, TAMANHO_DO_LOTE)) {
-        const { data: anteriores } = await admin
+      // Whoever already fired THIS rule WITH THE SAME ANCHOR doesn't fire again.
+      const alreadyEmitted = new Set<string>();
+      for (const batch of inBatches(candidates, TAMANHO_DO_LOTE)) {
+        const { data: previousEvents } = await admin
           .from("event_log")
           .select("entity_id, payload")
-          .eq("organization_id", org)
-          .eq("event_type", regra.trigger_event)
-          .eq("payload->>rule_id", regra.id)
-          .in("entity_id", lote.map((c) => c.leadId));
-        for (const anterior of anteriores ?? []) {
-          const payload = anterior.payload as { ancora?: unknown } | null;
-          if (typeof payload?.ancora !== "string" || !payload.ancora) continue;
-          jaEmitidos.add(chaveDeDisparoTemporal(regra.id, anterior.entity_id as string, payload.ancora));
+          .eq("organization_id", organizationId)
+          .eq("event_type", rule.trigger_event)
+          .eq("payload->>rule_id", rule.id)
+          .in("entity_id", batch.map((c) => c.leadId));
+        for (const previousEvent of previousEvents ?? []) {
+          const eventPayload = previousEvent.payload as { ancora?: unknown } | null;
+          if (typeof eventPayload?.ancora !== "string" || !eventPayload.ancora) continue;
+          alreadyEmitted.add(chaveDeDisparoTemporal(rule.id, previousEvent.entity_id as string, eventPayload.ancora));
         }
       }
 
-      const novos = naoDisparadosTemporais(candidatos, jaEmitidos, regra.id);
-      if (novos.length < candidatos.length) pular("ja_emitido", candidatos.length - novos.length);
+      const fresh = naoDisparadosTemporais(candidates, alreadyEmitted, rule.id);
+      if (fresh.length < candidates.length) skip("ja_emitido", candidates.length - fresh.length);
 
-      for (const candidato of novos) {
-        const { error: erroEvento } = await admin.rpc("emit_event" as never, {
-          p_event_type: regra.trigger_event,
+      for (const candidate of fresh) {
+        const { error: eventError } = await admin.rpc("emit_event" as never, {
+          p_event_type: rule.trigger_event,
           p_entity_kind: "crm_lead",
-          p_entity_id: candidato.leadId,
-          // `rule_id` faz o evento valer só para a regra que o pediu; `ancora`
-          // é a trava — a varredura seguinte lê os dois do `event_log`.
+          p_entity_id: candidate.leadId,
+          // `rule_id` makes the event valid only for the rule that asked for it; `ancora`
+          // is the lock — the next sweep reads both from the `event_log`.
           p_payload: {
-            rule_id: regra.id,
-            dias: silencio?.dias ?? etapa?.dias ?? null,
-            ancora: candidato.ancora,
-            ...(silencio
-              ? { direcao: silencio.direcao, silencio_desde: candidato.ancora }
-              : { etapa_desde: candidato.ancora }),
+            rule_id: rule.id,
+            dias: silence?.dias ?? stalledStage?.dias ?? null,
+            ancora: candidate.ancora,
+            ...(silence
+              ? { direcao: silence.direcao, silencio_desde: candidate.ancora }
+              : { etapa_desde: candidate.ancora }),
           },
           p_metadata: { actor_kind: "system", source: "cron/lead-time-triggers" },
-          p_organization_id: org,
+          p_organization_id: organizationId,
         });
-        if (erroEvento) {
+        if (eventError) {
           logger.error("[lead-time-triggers] emit_event falhou", {
-            organization_id: org,
-            rule_id: regra.id,
-            lead_id: candidato.leadId,
-            error: erroEvento.message,
+            organization_id: organizationId,
+            rule_id: rule.id,
+            lead_id: candidate.leadId,
+            error: eventError.message,
             requestId,
           });
-          pular("emissao_falhou");
+          skip("emissao_falhou");
           continue;
         }
         emitidos += 1;
@@ -300,8 +300,8 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Rodada que não emitiu NÃO é mutação e não audita — a lei está no CLAUDE.md
-  // §Audit log (`cron-audita-so-quando-ha-efeito` varre as rotas deste dir).
+  // A run that emitted nothing is NOT a mutation and doesn't audit — the law is in CLAUDE.md
+  // §Audit log (`cron-audita-so-quando-ha-efeito` sweeps the routes in this dir).
   if (emitidos > 0) {
     await audit({
       action: "lead.gatilho_de_tempo_emitido",
@@ -313,8 +313,8 @@ async function handle(req: NextRequest): Promise<Response> {
 
   return ok(
     {
-      organizacoes: (organizacoes ?? []).length,
-      regras: todasAsRegras.length,
+      organizacoes: (organizations ?? []).length,
+      regras: allRules.length,
       examinados,
       emitidos,
       pulados,

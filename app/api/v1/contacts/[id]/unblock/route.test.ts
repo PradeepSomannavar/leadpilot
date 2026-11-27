@@ -14,49 +14,49 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-const org = "11111111-1111-4111-8111-111111111111";
-const contato = "22222222-2222-4222-8222-222222222222";
-const outroContato = "33333333-3333-4333-8333-333333333333";
+const organization = "11111111-1111-4111-8111-111111111111";
+const contact = "22222222-2222-4222-8222-222222222222";
+const otherContact = "33333333-3333-4333-8333-333333333333";
 
 const filters: Record<string, unknown> = {};
-/** O UPDATE que a rota mandou — é o que prova que ela limpa os três campos. */
-let patchEnviado: Record<string, unknown> | null = null;
+/** The UPDATE sent by the route — this proves it clears all three fields. */
+let sentPatch: Record<string, unknown> | null = null;
 let resultRow: Record<string, unknown> | null = null;
 let updateError: { message: string } | null = null;
 
-const contexto = (id = contato) => ({ params: Promise.resolve({ id }) });
+const context = (id = contact) => ({ params: Promise.resolve({ id }) });
 const req = () =>
-  new NextRequest(`http://localhost/api/v1/contacts/${contato}/unblock`, { method: "POST" });
+  new NextRequest(`http://localhost/api/v1/contacts/${contact}/unblock`, { method: "POST" });
 
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of Object.keys(filters)) delete filters[k];
-  patchEnviado = null;
-  resultRow = { id: contato, display_name: "Mello", phone_number: "+5541999953255", is_blocked: false, blocked_reason: null, blocked_at: null };
+  sentPatch = null;
+  resultRow = { id: contact, display_name: "Mello", phone_number: "+5541999953255", is_blocked: false, blocked_reason: null, blocked_at: null };
   updateError = null;
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: org },
-    org: { orgId: org, role: "admin" },
+    user: { id: organization },
+    org: { orgId: organization, role: "admin" },
   } as Awaited<ReturnType<typeof requireRole>>);
 
   const query = {
-    update: (valores: Record<string, unknown>) => {
-      patchEnviado = valores;
+    update: (values: Record<string, unknown>) => {
+      sentPatch = values;
       return query;
     },
-    eq: (k: string, v: unknown) => {
-      filters[k] = v;
+    eq: (key: string, value: unknown) => {
+      filters[key] = value;
       return query;
     },
     select: () => query,
     maybeSingle: async () => {
       if (updateError) return { data: null, error: updateError };
-      // O recorte por organização e por id é o que impede um id de OUTRA
-      // organização de ser desbloqueado — e o falso banco precisa cobrá-lo.
-      const casa = filters["id"] === contato && filters["organization_id"] === org;
-      return { data: casa ? resultRow : null, error: null };
+      // Filtering by organization and ID prevents an ID from ANOTHER
+      // organization from being unblocked — the fake database must enforce this.
+      const matches = filters["id"] === contact && filters["organization_id"] === organization;
+      return { data: matches ? resultRow : null, error: null };
     },
   };
   vi.mocked(createAdminClient).mockReturnValue({
@@ -64,73 +64,73 @@ beforeEach(() => {
   } as unknown as ReturnType<typeof createAdminClient>);
 });
 
-describe("desbloquear contato (override da regra W-02)", () => {
-  it("exige ADMIN — não é edição de cadastro, é reabrir um canal fechado", async () => {
+describe("unblock contact (override for rule W-02)", () => {
+  it("requires ADMIN — this is not record editing, but reopening a closed channel", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden", "Acesso negado.", 403),
     });
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(403);
+    const response = await POST(req(), context());
+    expect(response.status).toBe(403);
     expect(requireRole).toHaveBeenCalledWith("admin", expect.objectContaining({ resource: "contacts" }));
-    // Negado não toca o banco nem audita: a ordem importa.
+    // A denied request touches neither the database nor the audit log: order matters.
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("suporte readonly nega antes de service role e auditoria", async () => {
+  it("read-only support is denied before service-role access and auditing", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue({
-      id: org,
+      id: organization,
       is_platform_admin: true,
-      support: { organization_id: org, status: "active", access_mode: "support_readonly" },
+      support: { organization_id: organization, status: "active", access_mode: "support_readonly" },
     } as Awaited<ReturnType<typeof loadAuthUser>>);
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(403);
+    const response = await POST(req(), context());
+    expect(response.status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("limpa os TRÊS campos — sobrar `blocked_reason` deixaria o selo mentindo", async () => {
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(200);
-    expect(patchEnviado).toEqual({ is_blocked: false, blocked_reason: null, blocked_at: null });
+  it("clears all THREE fields — leaving `blocked_reason` would make the badge lie", async () => {
+    const response = await POST(req(), context());
+    expect(response.status).toBe(200);
+    expect(sentPatch).toEqual({ is_blocked: false, blocked_reason: null, blocked_at: null });
   });
 
-  it("filtra por organização ALÉM do id — id de outra org não desbloqueia", async () => {
-    const resposta = await POST(req(), contexto(outroContato));
-    expect(resposta.status).toBe(404);
-    expect(filters["organization_id"]).toBe(org);
-    // O UPDATE foi montado, mas o recorte não casou: ninguém foi tocado.
-    expect(patchEnviado).toEqual({ is_blocked: false, blocked_reason: null, blocked_at: null });
+  it("filters by organization IN ADDITION to ID — an ID from another org is not unblocked", async () => {
+    const response = await POST(req(), context(otherContact));
+    expect(response.status).toBe(404);
+    expect(filters["organization_id"]).toBe(organization);
+    // The UPDATE was built, but the filters did not match: nothing was changed.
+    expect(sentPatch).toEqual({ is_blocked: false, blocked_reason: null, blocked_at: null });
   });
 
-  it("audita `contact.unblocked` com ator, organização e contato — e SEM telefone", async () => {
-    await POST(req(), contexto());
+  it("audits `contact.unblocked` with actor, organization, and contact — but WITHOUT phone", async () => {
+    await POST(req(), context());
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "contact.unblocked",
-        actorUserId: org,
-        organizationId: org,
+        actorUserId: organization,
+        organizationId: organization,
         resourceType: "contact",
-        resourceId: contato,
+        resourceId: contact,
       }),
     );
-    // Auditoria não é lugar de dado pessoal: o telefone já circula em outra
-    // tabela, e o `contact_id` identifica sem expor.
+    // The audit log is not a place for personal data: the phone is already in another
+    // table, and `contact_id` identifies the record without exposing it.
     const metadata = vi.mocked(audit).mock.calls[0]?.[0]?.metadata ?? {};
     expect(JSON.stringify(metadata)).not.toContain("+5541999953255");
   });
 
-  it("id fora do formato de uuid morre em 422, sem tocar o banco", async () => {
-    const resposta = await POST(req(), contexto("nao-e-uuid"));
-    expect(resposta.status).toBe(422);
+  it("an ID that is not a UUID returns 422 without touching the database", async () => {
+    const response = await POST(req(), context("nao-e-uuid"));
+    expect(response.status).toBe(422);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("falha do banco vira 500 e NÃO audita sucesso", async () => {
+  it("a database failure returns 500 and does NOT audit success", async () => {
     updateError = { message: "boom" };
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(500);
+    const response = await POST(req(), context());
+    expect(response.status).toBe(500);
     expect(audit).not.toHaveBeenCalled();
   });
 });

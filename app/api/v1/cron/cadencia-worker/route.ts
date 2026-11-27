@@ -1,6 +1,6 @@
 /**
- * GET/POST /api/v1/cron/cadencia-worker — anda a fila de `email_cadence_enrollments`
- * vencidas, minuto a minuto (mesma cadência do `campaign-worker`, agendado em …
+ * GET/POST /api/v1/cron/cadencia-worker — walks the queue of overdue
+ * `email_cadence_enrollments`, minute by minute (same cadence as `campaign-worker`, scheduled in …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -21,27 +21,27 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  let resultado;
+  let outcome;
   try {
-    resultado = await processarCadencias(createAdminClient(), new Date(), requestId);
+    outcome = await processarCadencias(createAdminClient(), new Date(), requestId);
   } catch {
     logger.error("[cadencia-worker] rodada falhou", { codigo: "cadencia_tick_failed", requestId });
     return fail("internal_error", "Failed to process cadencia enrollments.", 500, { requestId });
   }
 
-  // Rodada que não mexeu em nenhuma inscrição não é mutação e não audita —
-  // mesmo critério do `recover-stuck-messages`/`data-retention` (CLAUDE.md …
-  if (resultado.processadas > 0) {
+  // A run that touched no enrollment isn't a mutation and doesn't audit —
+  // same criterion as `recover-stuck-messages`/`data-retention` (CLAUDE.md …
+  if (outcome.processadas > 0) {
     void audit({
       action: "cron.cadencia_worker",
       organizationId: null,
       bypassedRls: true,
-      metadata: resultado as unknown as Record<string, unknown>,
+      metadata: outcome as unknown as Record<string, unknown>,
       requestId,
     });
   }
 
-  return ok(resultado, { requestId });
+  return ok(outcome, { requestId });
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

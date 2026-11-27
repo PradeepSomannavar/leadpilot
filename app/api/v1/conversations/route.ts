@@ -1,4 +1,4 @@
-/** GET /api/v1/conversations — list inbox (handler em ./_handler.ts). */
+/** GET /api/v1/conversations — inbox list (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -21,17 +21,17 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const {
     data: { user },
-    error: authErr,
+    error: authError,
   } = await supabase.auth.getUser();
-  if (authErr || !user) {
+  if (authError || !user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
 
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const t = (text: string) => traduzir(text, authUser?.idioma ?? "en");
+  const activeOrganization = await orgAtivaDaApi(authUser, requestId);
+  if (!activeOrganization.ok) return activeOrganization.response;
+  const activeOrg = activeOrganization.org;
   if (!activeOrg) {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
@@ -42,24 +42,24 @@ export async function GET(req: NextRequest): Promise<Response> {
     exclude_finished: url.searchParams.get("exclude_finished") === "true" ? true : undefined,
     closed_since: url.searchParams.get("closed_since") ?? undefined,
     assigned_to: url.searchParams.get("assigned_to") ?? undefined,
-    // QUEM MANDA na conversa (migration 0203) — o filtro das abas Fila e
-    // Automático. Faltar aqui é a MESMA rotura que o `tag` teve logo
+    // WHO OWNS the conversation (migration 0203) — the filter for the Queue and
+    // Automatic tabs. Missing here is the SAME break `tag` had right after
     comando: url.searchParams.get("comando") ?? undefined,
-    // O `tag` era o único param que o schema aceitava, o hook serializava e o
-    // handler implementava — e que esta linha não lia.
+    // `tag` was the only param the schema accepted, the hook serialized and the
+    // handler implemented — and that this line did not read.
     tag: url.searchParams.getAll("tag"),
     modo: url.searchParams.get("modo") ?? undefined,
     unread: url.searchParams.get("unread") ?? undefined,
     channel_session_id: url.searchParams.get("channel_session_id") ?? undefined,
-    // A FILA (#3876). Mesma cerca das linhas de cima: schema, hook, handler e
-    // ESTA leitura — esquecer aqui é invisível para todo gate de tipo e a lista …
+    // THE QUEUE (#3876). Same fence as the lines above: schema, hook, handler and
+    // THIS read — forgetting here is invisible to every type gate and the list …
     sector_id: url.searchParams.get("sector_id") ?? undefined,
-    // A aba "Grupos" (Task 10) — mesma rotura que `tag`/`comando` já tiveram
-    // aqui:
+    // The "Groups" tab (Task 10) — the same break `tag`/`comando` already had
+    // here:
     is_group: url.searchParams.get("is_group") ?? undefined,
     search: url.searchParams.get("search") ?? undefined,
-    // A cerca `rota-le-todo-filtro-do-schema` cobra a chave: schema aceita,
-    // rota lê, handler filtra. Esquecer aqui é invisível para todo gate de tipo.
+    // The `rota-le-todo-filtro-do-schema` fence demands the key: schema accepts,
+    // route reads, handler filters. Forgetting here is invisible to every type gate.
     contact_id: url.searchParams.get("contact_id") ?? undefined,
     cursor: url.searchParams.get("cursor") ?? undefined,
     limit: url.searchParams.get("limit") ?? undefined,
@@ -82,15 +82,15 @@ export async function GET(req: NextRequest): Promise<Response> {
       },
       qsParsed.data,
     );
-    // O nome de quem atende entra AQUI, na borda HTTP, e não no handler:
+    // The name of the agent enters HERE, at the HTTP boundary, not in the handler:
     return ok(await comNomeDoAtendente(activeOrg.orgId, conversations), {
       requestId,
       meta: { cursor, has_more },
     });
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, { requestId });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, { requestId });
     }
-    throw err;
+    throw error;
   }
 }

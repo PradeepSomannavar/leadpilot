@@ -10,42 +10,42 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 
 import { GET } from "./route";
 
-const VAZIA = { relidas: 0, falhas: 0, avisos: 0, suspensas: 0, reativadas: 0, canceladas: 0, avisosDeIa: 0 };
-const chamar = () => GET(new NextRequest("http://localhost/api/v1/cron/cobranca"));
+const EMPTY_SUMMARY = { relidas: 0, falhas: 0, avisos: 0, suspensas: 0, reativadas: 0, canceladas: 0, avisosDeIa: 0 };
+const callCron = () => GET(new NextRequest("http://localhost/api/v1/cron/cobranca"));
 
 beforeEach(() => {
   vi.clearAllMocks();
   h.autorizado = true;
   h.ligada = true;
-  h.rodada.mockResolvedValue(VAZIA);
+  h.rodada.mockResolvedValue(EMPTY_SUMMARY);
 });
 
-describe("cron da cobrança", () => {
-  it("sem o segredo do cron: 403 (o molde das rotas de cron) e nada roda", async () => {
+describe("billing cron", () => {
+  it("without the cron secret: 403 (the shape of cron routes) and nothing runs", async () => {
     h.autorizado = false;
-    expect((await chamar()).status).toBe(403);
+    expect((await callCron()).status).toBe(403);
     expect(h.rodada).not.toHaveBeenCalled();
   });
 
-  it("chave desligada: sai sem rodar e sem auditar", async () => {
+  it("switch off: leaves without running and without auditing", async () => {
     h.ligada = false;
-    const res = await chamar();
+    const res = await callCron();
     expect((await res.json()).data).toEqual({ pulado: "modulo_desligado" });
     expect(h.rodada).not.toHaveBeenCalled();
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("⭐ rodada com efeito: uma linha cobranca.rodada com as contagens", async () => {
-    h.rodada.mockResolvedValue({ ...VAZIA, relidas: 3, suspensas: 1 });
-    await chamar();
+  it("⭐ a run with an effect: one cobranca.rodada row with the counts", async () => {
+    h.rodada.mockResolvedValue({ ...EMPTY_SUMMARY, relidas: 3, suspensas: 1 });
+    await callCron();
     expect(h.audit).toHaveBeenCalledOnce();
-    expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.rodada", metadata: { ...VAZIA, relidas: 3, suspensas: 1 } }));
+    expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.rodada", metadata: { ...EMPTY_SUMMARY, relidas: 3, suspensas: 1 } }));
   });
 
-  it("rodada vazia (ou só com leituras que falharam) não audita", async () => {
-    await chamar();
-    h.rodada.mockResolvedValue({ ...VAZIA, falhas: 2 });
-    await chamar();
+  it("an empty run (or one with only failed reads) does not audit", async () => {
+    await callCron();
+    h.rodada.mockResolvedValue({ ...EMPTY_SUMMARY, falhas: 2 });
+    await callCron();
     expect(h.audit).not.toHaveBeenCalled();
   });
 });

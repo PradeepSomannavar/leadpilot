@@ -1,4 +1,4 @@
-/** GET /api/v1/conversations/[id]/passagens — o que a IA deixou para quem assume. */
+/** GET /api/v1/conversations/[id]/passagens — what the AI left for the next agent. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -12,46 +12,46 @@ import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 export const dynamic = "force-dynamic";
 
 /**
- * Teto de linhas. Uma conversa com dezenas de passagens é patológica (cada uma
- * é um episódio inteiro de ida e volta), mas "patológica" não é "impossível":
+ * Row limit. A conversation with dozens of handoffs is pathological (each is
+ * an entire back-and-forth episode), but "pathological" does not mean "impossible":
  */
-const TETO_DE_PASSAGENS = 20;
+const HANDOFF_LIMIT = 20;
 
-/** As colunas que a tela lê. Um literal só — o supabase-js infere a linha do TIPO da string. */
-const COLUNAS =
+/** The columns read by the UI. A single literal — supabase-js infers the row type from the string's TYPE. */
+const COLUMNS =
   "id, origem, motivo_codigo, title, body, notes, content, tentativas, cliente_avisado, aviso_motivo_codigo, caso_id, criado_em, reconhecido_em, reconhecido_por";
 
-interface RouteParams {
+interface RouteParameters {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function GET(_req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "passagens_de_atendimento" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
   const supabase = await createClient();
 
-  // A existência é confirmada ANTES: sem isto, uma conversa de outra organização
-  // devolveria `[]` com 200, que se lê como "esta conversa não teve passagem …
-  const { data: conversa } = await supabase
+  // Confirm existence FIRST: without this, a conversation from another
+  // organization would return `[]` with 200, which reads as "this conversation had no handoff …
+  const { data: conversation } = await supabase
     .from("conversations")
     .select("id")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversa) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data, error } = await supabase
     .from("passagens_de_atendimento")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("conversation_id", id)
     .eq("organization_id", org.orgId)
     .order("criado_em", { ascending: true })
-    .limit(TETO_DE_PASSAGENS);
+    .limit(HANDOFF_LIMIT);
 
   if (error) {
     logger.error("[passagens] leitura falhou", {
@@ -65,13 +65,13 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     });
   }
 
-  const linhas = data ?? [];
-  const nomes = await nomesDosAtendentes(org.orgId, linhas.map((l) => l.reconhecido_por));
+  const rows = data ?? [];
+  const names = await nomesDosAtendentes(org.orgId, rows.map((row) => row.reconhecido_por));
 
   return ok(
-    // `reconhecido_por` continua na linha mesmo sem nome: o dono é a VERDADE, o
-    // nome é a cortesia.
-    linhas.map((l) => ({ ...l, reconhecido_por_nome: nomes.get(l.reconhecido_por ?? "") ?? null })),
+    // `reconhecido_por` remains in the row even without a name: the ID is the
+    // SOURCE OF TRUTH; the name is a courtesy.
+    rows.map((row) => ({ ...row, reconhecido_por_nome: names.get(row.reconhecido_por ?? "") ?? null })),
     { requestId },
   );
 }

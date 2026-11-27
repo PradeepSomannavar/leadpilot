@@ -32,18 +32,18 @@ vi.mock("@/lib/auth/require-role", () => ({
   }),
 }));
 vi.mock("@/lib/external-db/drivers", async () => {
-  const { criarDialetoDeLeitura } = await import("@/lib/external-db/dialeto");
-  const colunas = (nomes: string[]) => nomes.map((nome, i) => ({ nome, tipo: "text", nulavel: true, posicao: i }));
+  const { criarDialetoDeLeitura: createReadingDialect } = await import("@/lib/external-db/dialeto");
+  const columns = (names: string[]) => names.map((name, i) => ({ nome: name, tipo: "text", nulavel: true, posicao: i }));
   const ops: OperacoesDoMotor = {
     listarTabelas: async () => [],
-    descreverTabela: async (schema, tabela) => ({
+    descreverTabela: async (schema, table) => ({
       schema,
-      nome: tabela,
+      nome: table,
       tipo: "tabela",
       chavePrimaria: [],
       estimativaLinhas: 0,
-      colunas: colunas(
-        tabela.endsWith("postmeta")
+      colunas: columns(
+        table.endsWith("postmeta")
           ? ["meta_id", "post_id", "meta_key", "meta_value"]
           : ["ID", "post_title", "post_status", "post_type", "guid", "post_excerpt"],
       ),
@@ -55,7 +55,7 @@ vi.mock("@/lib/external-db/drivers", async () => {
     executarReceita: m.executar,
   };
   return {
-    abrirDialeto: (c: ConexaoExterna) => criarDialetoDeLeitura(ops, { modo: c.sourceMode, fontes: c.fontes }),
+    abrirDialeto: (c: ConexaoExterna) => createReadingDialect(ops, { modo: c.sourceMode, fontes: c.fontes }),
   };
 });
 
@@ -64,13 +64,13 @@ import { crmConsultarReceita } from "@/lib/mcp/tools/receitas-externas";
 import { POST } from "./route";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const CONEXAO = "11111111-1111-4111-8111-111111111111";
+const OTHER_ORG = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const CONNECTION_ID = "11111111-1111-4111-8111-111111111111";
 const INSTANCIA = "55555555-5555-4555-8555-555555555555";
 
-function linha(over: Record<string, unknown> = {}, instancia: Record<string, unknown> = {}) {
+function row(over: Record<string, unknown> = {}, instancia: Record<string, unknown> = {}) {
   return {
-    id: CONEXAO,
+    id: CONNECTION_ID,
     organization_id: ORG,
     db_type: "mysql",
     label: "loja",
@@ -98,32 +98,32 @@ function linha(over: Record<string, unknown> = {}, instancia: Record<string, unk
   };
 }
 
-function banco(linhas: Array<Record<string, unknown>>) {
+function database(rows: Array<Record<string, unknown>>) {
   return {
-    from: (tabela: string) => {
-      if (tabela !== "external_db_connections") throw new Error(`tabela inesperada: ${tabela}`);
-      const filtros: Array<[string, unknown]> = [];
-      const cadeia = {
-        select: () => cadeia,
-        eq: (c: string, v: unknown) => (filtros.push([c, v]), cadeia),
+    from: (table: string) => {
+      if (table !== "external_db_connections") throw new Error(`tabela inesperada: ${table}`);
+      const filters: Array<[string, unknown]> = [];
+      const chain = {
+        select: () => chain,
+        eq: (c: string, v: unknown) => (filters.push([c, v]), chain),
         maybeSingle: async () => ({
-          data: linhas.find((l) => filtros.every(([c, v]) => l[c] === v)) ?? null,
+          data: rows.find((l) => filters.every(([c, v]) => l[c] === v)) ?? null,
           error: null,
         }),
       };
-      return cadeia;
+      return chain;
     },
   };
 }
 
 const previa = (busca: unknown = { termos: ["camiseta"] }) =>
   POST(
-    new NextRequest(`http://localhost/api/v1/external-db/connections/${CONEXAO}/recipes/preview`, {
+    new NextRequest(`http://localhost/api/v1/external-db/connections/${CONNECTION_ID}/recipes/preview`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ instancia_id: INSTANCIA, busca }),
     }),
-    { params: Promise.resolve({ id: CONEXAO }) },
+    { params: Promise.resolve({ id: CONNECTION_ID }) },
   );
 
 beforeEach(() => {
@@ -132,66 +132,66 @@ beforeEach(() => {
   m.executar.mockResolvedValue({ colunas: ["id"], linhas: [{ id: 1 }], truncado: false });
 });
 
-describe("POST recipes/preview — estado conferido antes do banco de origem", () => {
-  it("controle: conexão ativa, módulo ligado → 200 e a receita roda uma vez", async () => {
-    m.admin.mockReturnValue(banco([linha()]));
+describe("POST recipes/preview — state checked before the source database", () => {
+  it("control: connection active, module on → 200 and the recipe runs once", async () => {
+    m.admin.mockReturnValue(database([row()]));
     const res = await previa();
     expect(res.status).toBe(200);
     expect(m.executar).toHaveBeenCalledTimes(1);
   });
 
-  it("conexão desativada: não roda e não responde 200", async () => {
-    m.admin.mockReturnValue(banco([linha({ enabled: false })]));
+  it("connection disabled: doesn't run and doesn't answer 200", async () => {
+    m.admin.mockReturnValue(database([row({ enabled: false })]));
     const res = await previa();
     expect(res.status).not.toBe(200);
     expect(m.executar).not.toHaveBeenCalled();
   });
 
-  it("módulo banco_externo desligado: 404 e não roda", async () => {
+  it("banco_externo module off: 404 and doesn't run", async () => {
     m.modulo.mockResolvedValue(false);
-    m.admin.mockReturnValue(banco([linha()]));
+    m.admin.mockReturnValue(database([row()]));
     const res = await previa();
     expect(res.status).toBe(404);
     expect(m.executar).not.toHaveBeenCalled();
   });
 
-  it("conexão de outra organização: 404 e não roda", async () => {
-    m.admin.mockReturnValue(banco([linha({ organization_id: OUTRA_ORG })]));
+  it("connection from another organization: 404 and doesn't run", async () => {
+    m.admin.mockReturnValue(database([row({ organization_id: OTHER_ORG })]));
     const res = await previa();
     expect(res.status).toBe(404);
     expect(m.executar).not.toHaveBeenCalled();
   });
 
-  it("escopo `list` sem as tabelas da receita: 422 fonte_nao_liberada, não roda", async () => {
+  it("`list` scope without the recipe's tables: 422 fonte_nao_liberada, doesn't run", async () => {
     m.admin.mockReturnValue(
-      banco([linha({ source_mode: "list", sources: [{ schema: "loja", tabela: "wp_users", colunas: null, descricao: "" }] })]),
+      database([row({ source_mode: "list", sources: [{ schema: "loja", tabela: "wp_users", colunas: null, descricao: "" }] })]),
     );
     const res = await previa();
     expect(res.status).toBe(422);
     expect(m.executar).not.toHaveBeenCalled();
   });
 
-  it("o teto de linhas (limiteMax) é o MESMO da ferramenta do agente, para a mesma conexão e busca", async () => {
+  it("the row ceiling (limiteMax) is the SAME as the agent tool's, for the same connection and search", async () => {
     const busca = { termos: ["camiseta", "sorvete", "boné"], limite: 4 };
-    const conexao = linha({ max_rows: 7 });
+    const connection = row({ max_rows: 7 });
 
-    m.admin.mockReturnValue(banco([conexao]));
+    m.admin.mockReturnValue(database([connection]));
     await previa(busca);
     const daPrevia = m.executar.mock.calls[0]![1];
 
     m.executar.mockClear();
     await crmConsultarReceita.handler(
-      { acao: "executar", connection_id: CONEXAO, instancia_id: INSTANCIA, busca },
-      { organizationId: ORG, role: "agent", actor: { type: "ai_agent", id: "a" }, apiTokenId: "t", requestId: "r", supabase: banco([conexao]) } as unknown as McpContext,
+      { acao: "executar", connection_id: CONNECTION_ID, instancia_id: INSTANCIA, busca },
+      { organizationId: ORG, role: "agent", actor: { type: "ai_agent", id: "a" }, apiTokenId: "t", requestId: "r", supabase: database([connection]) } as unknown as McpContext,
     );
-    const daFerramenta = m.executar.mock.calls[0]![1];
+    const fromTool = m.executar.mock.calls[0]![1];
 
-    expect(daPrevia).toEqual(daFerramenta);
+    expect(daPrevia).toEqual(fromTool);
     expect(daPrevia.limiteMax).toBe(7);
   });
 
-  it("instância INATIVA: a prévia roda (por desenho — o admin testa antes de ativar; a tela oferece o botão)", async () => {
-    m.admin.mockReturnValue(banco([linha({}, { ativa: false })]));
+  it("INACTIVE instance: the preview runs (by design — the admin tests before activating; the screen offers the button)", async () => {
+    m.admin.mockReturnValue(database([row({}, { ativa: false })]));
     const res = await previa();
     expect(res.status).toBe(200);
     expect(m.executar).toHaveBeenCalledTimes(1);

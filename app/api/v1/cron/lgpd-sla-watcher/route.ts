@@ -19,7 +19,7 @@ const SCAN_LIMIT = 500;
 interface OrgRow {
   dpo_email: string | null;
   display_name: string | null;
-  /** O país decide o texto do alarme (doc 88) — lido nesta mesma consulta. */
+  /** The country decides the alarm text (doc 88) — read in this same query. */
   country: string | null;
 }
 
@@ -74,15 +74,15 @@ export async function GET(req: NextRequest): Promise<Response> {
   let dedupedCount = 0;
   let errorsCount = 0;
 
-  // Uma organização pode ter muitas solicitações vencidas no mesmo lote (o teto
-  // é 500), e a marca dela é a mesma para todas.
-  const marcaPorOrg = new Map<string, MarcaDeSaida>();
-  const marcaDe = async (orgId: string): Promise<MarcaDeSaida> => {
-    const guardada = marcaPorOrg.get(orgId);
-    if (guardada) return guardada;
-    const resolvida = await marcaDaSaida(orgId, { semMemo: true });
-    marcaPorOrg.set(orgId, resolvida);
-    return resolvida;
+  // One organization can have many overdue requests in the same batch (the cap
+  // is 500), and its mark is the same for all of them.
+  const markByOrg = new Map<string, MarcaDeSaida>();
+  const markFor = async (orgId: string): Promise<MarcaDeSaida> => {
+    const cached = markByOrg.get(orgId);
+    if (cached) return cached;
+    const resolved = await marcaDaSaida(orgId, { semMemo: true });
+    markByOrg.set(orgId, resolved);
+    return resolved;
   };
 
   for (const row of requests) {
@@ -123,7 +123,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         threshold,
         organizationDpoEmail: dpoEmail,
         organizationName: orgName,
-        marca: await marcaDe(row.organization_id),
+        marca: await markFor(row.organization_id),
         country: orgData?.country ?? null,
       });
 

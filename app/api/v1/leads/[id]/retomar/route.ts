@@ -1,7 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/leads/[id]/retomar — retomar um negócio perdido como NEGÓCIO
- * NOVO (issue #1538).
+ * POST /api/v1/leads/[id]/retomar ? resume a lost deal as a NEW DEAL (issue #1538).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -20,15 +19,15 @@ export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const supportDenied = await requireSupportWrite();
-  if (supportDenied) return supportDenied;
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const { id: leadId } = await ctx.params;
 
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only) — a MESMA régua do arrasto
-  // que esta rota substitui quando a retomada é a saída.
+  // spec 13 §4: writing is agent+ (viewer is read-only) — the SAME rule as drag-and-drop
+  // that this route replaces when resuming is the chosen path.
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
 
@@ -42,8 +41,8 @@ export async function POST(
   try {
     const input = await validateRequest(retomarLeadSchema, req);
 
-    // Sem `audit()` próprio aqui: a criação JÁ é auditada como `lead.created`
-    // pelo `createLeadHandler`, com o ator do ctx.
+    // No separate `audit()` here: creation IS ALREADY audited as `lead.created`
+    // by `createLeadHandler`, with the actor from ctx.
     const lead = await retomarLeadHandler(supabase, handlerCtx, leadId, {
       stage_id: input.stage_id,
     });

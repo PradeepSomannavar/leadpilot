@@ -10,9 +10,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Por chamada da função, em cada uma das duas categorias. */
+/** Per call of the function, in each of the two categories. */
 const TANDA = 500;
-/** Teto de tandas por rodada: 10 × 500 × 2 = até 10 mil arquivos por dia. */
+/** Cap of rounds per run: 10 × 500 × 2 = up to 10 thousand files a day. */
 const MAX_TANDAS = 10;
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -22,9 +22,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  // `expurgadas` é a contagem do que saiu da FILA (linha `deleted` da
-  // retenção com mais de 90 dias), e ela entra na soma do efeito porque …
-  const total = { vencidas: 0, orfas: 0, expurgadas: 0, tandas: 0 };
+  // `expurgadas` is the count of what left the QUEUE (a `deleted` retention
+  // row older than 90 days), and it goes into the effect sum because …
+  const totals = { vencidas: 0, orfas: 0, expurgadas: 0, tandas: 0 };
   for (let i = 0; i < MAX_TANDAS; i++) {
     const { data, error } = await admin.rpc("fn_enfileirar_midia_vencida" as never, { p_limite: TANDA } as never);
     if (error) {
@@ -33,37 +33,37 @@ export async function GET(req: NextRequest): Promise<Response> {
         action: "retention.sweep_run",
         organizationId: null,
         bypassedRls: true,
-        metadata: { origem: "media-retention", falhou: true, erro: error.message.slice(0, 300), ...total },
+        metadata: { origem: "media-retention", falhou: true, erro: error.message.slice(0, 300), ...totals },
         requestId,
       });
       return fail("internal_error", "media_retention_failed", 500, { requestId });
     }
-    // `expurgadas` é o único campo novo (#1765); o `?? 0` também protege a
-    // leitura de uma função antiga em caso de a 0435 ainda não ter rodado …
+    // `expurgadas` is the only new field (#1765); the `?? 0` also protects
+    // reading an old function in case 0435 hasn't run yet …
     const r = (data ?? {}) as { vencidas?: number; orfas?: number; expurgadas?: number };
-    const vencidas = r.vencidas ?? 0;
-    const orfas = r.orfas ?? 0;
-    const expurgadas = r.expurgadas ?? 0;
-    total.vencidas += vencidas;
-    total.orfas += orfas;
-    total.expurgadas += expurgadas;
-    total.tandas += 1;
-    // Tanda incompleta nas duas categorias = não sobrou nada para esta rodada.
-    // O expurgo não entra no laço:
-    if (vencidas < TANDA && orfas < TANDA) break;
+    const expired = r.vencidas ?? 0;
+    const orphans = r.orfas ?? 0;
+    const purged = r.expurgadas ?? 0;
+    totals.vencidas += expired;
+    totals.orfas += orphans;
+    totals.expurgadas += purged;
+    totals.tandas += 1;
+    // An incomplete round in both categories = nothing left for this run.
+    // The purge doesn't go into the loop:
+    if (expired < TANDA && orphans < TANDA) break;
   }
 
-  if (total.vencidas + total.orfas + total.expurgadas > 0) {
-    logger.info("[media-retention] arquivos enfileirados para remoção", { request_id: requestId, ...total });
+  if (totals.vencidas + totals.orfas + totals.expurgadas > 0) {
+    logger.info("[media-retention] arquivos enfileirados para remoção", { request_id: requestId, ...totals });
     void audit({
       action: "retention.sweep_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { origem: "media-retention", ...total },
+      metadata: { origem: "media-retention", ...totals },
       requestId,
     });
   }
-  return ok(total, { requestId });
+  return ok(totals, { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {

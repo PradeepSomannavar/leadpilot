@@ -1,6 +1,6 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/conversations/[id]/notes/media — upload do ANEXO DA NOTA INTERNA
+ * POST /api/v1/conversations/[id]/notes/media — upload an INTERNAL NOTE ATTACHMENT
  * (issue #1863, F3).
  */
 import { randomUUID } from "node:crypto";
@@ -17,19 +17,19 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const { id: conversationId } = await ctx.params;
 
-  // Escrita é agent+ (viewer é read-only) — mesmo gate da rota irmã, que é a
-  // da própria capacidade. Sessão de navegador OU token de servidor.
+  // Writes require agent+ (viewer is read-only), using the same gate as the
+  // sibling route that provides this capability. Browser session OR server token.
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "conversation_notes",
@@ -37,33 +37,33 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  // Está em PUBLIC_PATHS: o Bearer chega ao handler, e o teto de escrita do
-  // token é o único que conta as chamadas dele (sem o teto daqui não há …
-  const teto = await tetoDeEscritaDoToken(authz, "conversation_notes", requestId);
-  if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
+  // This is in PUBLIC_PATHS: Bearer reaches the handler, and the token write
+  // limit is the only one counting its calls (without it, there is no …
+  const writeLimit = await tetoDeEscritaDoToken(authz, "conversation_notes", requestId);
+  if (writeLimit) return writeLimit;
+  const t = (text: string) => traduzir(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
-  // Mesmo motivo da rota irmã: no ramo do token não há cookie de sessão, então o
-  // client de sessão seria anônimo e a RLS devolveria zero linha.
+  // Same reason as the sibling route: the token branch has no session cookie,
+  // so a session client would be anonymous and RLS would return no rows.
   const supabase = authz.supabase;
 
-  const { data: conv, error: convErr } = await supabase
+  const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id")
     .eq("id", conversationId)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
-  if (!conv) return fail("not_found", t("Conversation not found."), 404, { requestId });
+  if (conversationError) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // Guard de DoS: o corpo nunca passa do teto, nem sem Content-Length.
-  const corpo = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
+  // DoS guard: the body never exceeds the limit, even without Content-Length.
+  const boundedBody = await lerCorpoComTeto(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,
     acimaDoTeto: t("File over 50MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!boundedBody.ok) return boundedBody.response;
+  const form = await boundedBody.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
     return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
@@ -91,8 +91,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   return ok(
     {
       storage_path: storagePath,
-      // O mime e o tamanho do arquivo QUE FOI GUARDADO — é o que o card da nota
-      // renderiza depois, e o que a cascata de LGPD leva no export.
+      // The MIME type and size of the file actually STORED: what the note card
+      // renders and what the LGPD export includes.
       media_mime: mime,
       media_size_bytes: buffer.length,
       kind: verdict.kind,

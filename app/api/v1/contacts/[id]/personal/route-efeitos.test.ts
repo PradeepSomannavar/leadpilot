@@ -14,9 +14,9 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   contact_id?: string;
@@ -24,28 +24,28 @@ interface Linha {
   [k: string]: unknown;
 }
 
-const tabelas: Record<string, Linha[]> = {};
-let eventosDeEnrollment: Array<Record<string, unknown>> = [];
-let atividades: Array<Record<string, unknown>> = [];
-const chamadasRpc: Array<{ funcao: string; args: Record<string, unknown> }> = [];
-/** O que a RPC de remoção de trechos do RAG devolve no fake (#2394). */
-let trechosDeRagRemovidos = 0;
+const tables: Record<string, Row[]> = {};
+let enrollmentEvents: Array<Record<string, unknown>> = [];
+let activities: Array<Record<string, unknown>> = [];
+const rpcCalls: Array<{ funcao: string; args: Record<string, unknown> }> = [];
+/** The fake return value of the RAG chunk removal RPC (#2394). */
+let removedRagChunks = 0;
 
-const contexto = () => ({ params: Promise.resolve({ id: CONTATO }) });
-const req = () => new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}/personal`, { method: "POST" });
+const context = () => ({ params: Promise.resolve({ id: CONTACT }) });
+const req = () => new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}/personal`, { method: "POST" });
 
-function casa(linha: Linha, filtros: Record<string, unknown>, ins: Record<string, unknown[]>): boolean {
-  for (const [k, v] of Object.entries(filtros)) {
-    if ((linha[k] as unknown) !== v) return false;
+function matches(row: Row, filters: Record<string, unknown>, ins: Record<string, unknown[]>): boolean {
+  for (const [k, v] of Object.entries(filters)) {
+    if ((row[k] as unknown) !== v) return false;
   }
   for (const [k, vs] of Object.entries(ins)) {
-    if (!vs.includes(linha[k] as string)) return false;
+    if (!vs.includes(row[k] as string)) return false;
   }
   return true;
 }
 
-function fakeQuery(tabela: string) {
-  const estado = {
+function fakeQuery(table: string) {
+  const state = {
     op: "select" as "select" | "update" | "insert",
     patch: {} as Record<string, unknown>,
     filtros: {} as Record<string, unknown>,
@@ -53,77 +53,77 @@ function fakeQuery(tabela: string) {
     nulo: [] as string[],
     inserido: null as Record<string, unknown> | null,
   };
-  const linhas = () => tabelas[tabela] ?? [];
-  const resultado = () => {
-    if (estado.op === "insert") {
-      if (tabela === "followup_enrollment_events") eventosDeEnrollment.push(estado.inserido!);
-      if (tabela === "crm_lead_activities") atividades.push(estado.inserido!);
+  const rows = () => tables[table] ?? [];
+  const result = () => {
+    if (state.op === "insert") {
+      if (table === "followup_enrollment_events") enrollmentEvents.push(state.inserido!);
+      if (table === "crm_lead_activities") activities.push(state.inserido!);
       return { data: null, error: null };
     }
-    if (estado.op === "update") {
-      const alvos = linhas().filter((l) => {
-        if (!casa(l, estado.filtros, estado.ins)) return false;
-        for (const c of estado.nulo) if (l[c] !== null && l[c] !== undefined) return false;
+    if (state.op === "update") {
+      const targets = rows().filter((l) => {
+        if (!matches(l, state.filtros, state.ins)) return false;
+        for (const c of state.nulo) if (l[c] !== null && l[c] !== undefined) return false;
         return true;
       });
-      for (const a of alvos) Object.assign(a, estado.patch);
-      return { data: alvos.map((a) => ({ id: a.id })), error: null };
+      for (const a of targets) Object.assign(a, state.patch);
+      return { data: targets.map((a) => ({ id: a.id })), error: null };
     }
     // select
-    if (tabela === "contacts") {
-      const linha = linhas().find((l) => casa(l, estado.filtros, estado.ins));
-      return { data: linha ? { ...linha } : null, error: null };
+    if (table === "contacts") {
+      const row = rows().find((l) => matches(l, state.filtros, state.ins));
+      return { data: row ? { ...row } : null, error: null };
     }
-    return { data: linhas().filter((l) => casa(l, estado.filtros, estado.ins)).map((l) => ({ ...l })), error: null };
+    return { data: rows().filter((l) => matches(l, state.filtros, state.ins)).map((l) => ({ ...l })), error: null };
   };
   const q = {
     select: () => q,
     update: (p: Record<string, unknown>) => {
-      estado.op = "update";
-      estado.patch = p;
+      state.op = "update";
+      state.patch = p;
       return q;
     },
-    insert: (linha: Record<string, unknown>) => {
-      estado.op = "insert";
-      estado.inserido = linha;
+    insert: (row: Record<string, unknown>) => {
+      state.op = "insert";
+      state.inserido = row;
       return q;
     },
     eq: (k: string, v: unknown) => {
-      estado.filtros[k] = v;
+      state.filtros[k] = v;
       return q;
     },
     in: (k: string, v: unknown[]) => {
-      estado.ins[k] = v;
+      state.ins[k] = v;
       return q;
     },
     is: (k: string, v: null) => {
-      if (v === null) estado.nulo.push(k);
+      if (v === null) state.nulo.push(k);
       return q;
     },
     order: () => q,
     limit: () => q,
-    maybeSingle: async () => resultado(),
-    single: async () => resultado(),
-    then: (res: (v: unknown) => unknown) => Promise.resolve(resultado()).then(res),
+    maybeSingle: async () => result(),
+    single: async () => result(),
+    then: (res: (v: unknown) => unknown) => Promise.resolve(result()).then(res),
   };
   return q;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const k of Object.keys(tabelas)) delete tabelas[k];
-  eventosDeEnrollment = [];
-  atividades = [];
-  chamadasRpc.length = 0;
-  trechosDeRagRemovidos = 0;
-  tabelas["contacts"] = [{ id: CONTATO, organization_id: ORG, status: "", display_name: "Mello", is_personal: false } as Linha];
-  tabelas["crm_leads"] = [];
-  tabelas["crm_pipelines"] = [];
-  tabelas["followup_enrollments"] = [];
-  tabelas["cron_jobs"] = [];
-  tabelas["campaign_recipients"] = [];
-  tabelas["prospecting_candidates"] = [];
-  tabelas["conversations"] = [];
+  for (const k of Object.keys(tables)) delete tables[k];
+  enrollmentEvents = [];
+  activities = [];
+  rpcCalls.length = 0;
+  removedRagChunks = 0;
+  tables["contacts"] = [{ id: CONTACT, organization_id: ORG, status: "", display_name: "Mello", is_personal: false } as Row];
+  tables["crm_leads"] = [];
+  tables["crm_pipelines"] = [];
+  tables["followup_enrollments"] = [];
+  tables["cron_jobs"] = [];
+  tables["campaign_recipients"] = [];
+  tables["prospecting_candidates"] = [];
+  tables["conversations"] = [];
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
@@ -131,64 +131,64 @@ beforeEach(() => {
     org: { orgId: ORG, role: "manager" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => fakeQuery(tabela),
-    rpc: async (funcao: string, args: Record<string, unknown>) => {
-      chamadasRpc.push({ funcao, args });
-      if (funcao === "fn_conversation_assign") return { data: [{ id: args["p_conversation_id"] }], error: null };
-      if (funcao === "fn_contato_pessoal_remove_trechos_do_rag") return { data: trechosDeRagRemovidos, error: null };
+    from: (table: string) => fakeQuery(table),
+    rpc: async (functionName: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ funcao: functionName, args });
+      if (functionName === "fn_conversation_assign") return { data: [{ id: args["p_conversation_id"] }], error: null };
+      if (functionName === "fn_contato_pessoal_remove_trechos_do_rag") return { data: removedRagChunks, error: null };
       return { data: { id: args["p_conversation"] }, error: null };
     },
   } as unknown as ReturnType<typeof createAdminClient>);
   vi.mocked(audit).mockResolvedValue(undefined);
 });
 
-const acoesDeAuditoria = () => vi.mocked(audit).mock.calls.map((c) => c[0]?.action);
+const auditActions = () => vi.mocked(audit).mock.calls.map((c) => c[0]?.action);
 
-describe("marcar: cancela fluxo, dormente e coletando (parada total)", () => {
-  it("vivo + dormente + coletando viram cancelled com motivo próprio", async () => {
-    tabelas["followup_enrollments"] = ["active", "waiting_reply", "paused_handoff", "dormente", "coletando"].map(
+describe("marking personal: cancels active, dormant, and collecting follow-ups", () => {
+  it("sets active, dormant, and collecting records to cancelled with a distinct reason", async () => {
+    tables["followup_enrollments"] = ["active", "waiting_reply", "paused_handoff", "dormente", "coletando"].map(
       (status, i) => ({
         id: `e${i}`,
         organization_id: ORG,
-        contact_id: CONTATO,
+        contact_id: CONTACT,
         status,
         current_node_id: `n${i}`,
-      }) as Linha,
+      }) as Row,
     );
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(200);
-    for (const e of tabelas["followup_enrollments"]!) {
+    const response = await POST(req(), context());
+    expect(response.status).toBe(200);
+    for (const e of tables["followup_enrollments"]!) {
       expect(e["status"]).toBe("cancelled");
       expect(e["cancel_reason"]).toBe("pessoal");
     }
-    expect(eventosDeEnrollment.filter((v) => v["event_type"] === "cancelled_personal")).toHaveLength(5);
-    expect(acoesDeAuditoria().filter((a) => a === "followup_enrollment.cancelled")).toHaveLength(5);
+    expect(enrollmentEvents.filter((v) => v["event_type"] === "cancelled_personal")).toHaveLength(5);
+    expect(auditActions().filter((a) => a === "followup_enrollment.cancelled")).toHaveLength(5);
   });
 
-  it("pausado à mão segue o bloqueio: não é alcançado (fatia 2 veta no envio)", async () => {
-    tabelas["followup_enrollments"] = [
-      { id: "m1", organization_id: ORG, contact_id: CONTATO, status: "paused_manual", current_node_id: "n" } as Linha,
+  it("leaves manually paused records untouched, as for blocking (slice 2 prevents sending)", async () => {
+    tables["followup_enrollments"] = [
+      { id: "m1", organization_id: ORG, contact_id: CONTACT, status: "paused_manual", current_node_id: "n" } as Row,
     ];
-    await POST(req(), contexto());
-    expect(tabelas["followup_enrollments"]![0]!["status"]).toBe("paused_manual");
+    await POST(req(), context());
+    expect(tables["followup_enrollments"]![0]!["status"]).toBe("paused_manual");
   });
 
-  it("encerrado não é reescrito", async () => {
-    tabelas["followup_enrollments"] = [
-      { id: "t1", organization_id: ORG, contact_id: CONTATO, status: "cancelled", current_node_id: "n" } as Linha,
+  it("does not rewrite finished records", async () => {
+    tables["followup_enrollments"] = [
+      { id: "t1", organization_id: ORG, contact_id: CONTACT, status: "cancelled", current_node_id: "n" } as Row,
     ];
-    await POST(req(), contexto());
-    expect(acoesDeAuditoria()).not.toContain("followup_enrollment.cancelled");
+    await POST(req(), context());
+    expect(auditActions()).not.toContain("followup_enrollment.cancelled");
   });
 });
 
-describe("marcar: cancela o retorno avulso pendente", () => {
-  it("promessa viva é desligada e auditada como followup.cancelled", async () => {
-    tabelas["cron_jobs"] = [
-      { id: "j1", organization_id: ORG, contact_id: CONTATO, status: "", kind: "at", job_kind: "followup_turn", enabled: true, cancelled_at: null } as Linha,
+describe("marking personal: cancels pending one-off callbacks", () => {
+  it("cancels an active promise and audits it as followup.cancelled", async () => {
+    tables["cron_jobs"] = [
+      { id: "j1", organization_id: ORG, contact_id: CONTACT, status: "", kind: "at", job_kind: "followup_turn", enabled: true, cancelled_at: null } as Row,
     ];
-    await POST(req(), contexto());
-    const job = tabelas["cron_jobs"]![0]!;
+    await POST(req(), context());
+    const job = tables["cron_jobs"]![0]!;
     expect(job["enabled"]).toBe(false);
     expect(job["cancelled_at"]).not.toBeNull();
     expect(audit).toHaveBeenCalledWith(
@@ -196,121 +196,121 @@ describe("marcar: cancela o retorno avulso pendente", () => {
     );
   });
 
-  it("retorno já disparado não é tocado", async () => {
-    tabelas["cron_jobs"] = [
-      { id: "j2", organization_id: ORG, contact_id: CONTATO, status: "", kind: "at", job_kind: "followup_turn", enabled: false, cancelled_at: null } as Linha,
+  it("leaves callbacks that already fired untouched", async () => {
+    tables["cron_jobs"] = [
+      { id: "j2", organization_id: ORG, contact_id: CONTACT, status: "", kind: "at", job_kind: "followup_turn", enabled: false, cancelled_at: null } as Row,
     ];
-    await POST(req(), contexto());
-    expect(acoesDeAuditoria()).not.toContain("followup.cancelled");
+    await POST(req(), context());
+    expect(auditActions()).not.toContain("followup.cancelled");
   });
 });
 
-describe("marcar: saída de campanha com status próprio (D7)", () => {
-  it("recipient sai como `personal`, nunca `opted_out`", async () => {
-    tabelas["campaign_recipients"] = [
-      { id: "r1", organization_id: ORG, contact_id: CONTATO, status: "queued", opted_out_at: null } as Linha,
+describe("marking personal: exits campaigns with a distinct status (D7)", () => {
+  it("sets the recipient to `personal`, never `opted_out`", async () => {
+    tables["campaign_recipients"] = [
+      { id: "r1", organization_id: ORG, contact_id: CONTACT, status: "queued", opted_out_at: null } as Row,
     ];
-    await POST(req(), contexto());
-    const r = tabelas["campaign_recipients"]![0]!;
+    await POST(req(), context());
+    const r = tables["campaign_recipients"]![0]!;
     expect(r["status"]).toBe("personal");
     expect(r["eligibility_status"]).toBe("excluded");
     expect(r["exclusion_reason"]).toBe("contato_pessoal");
     expect(r["opted_out_at"]).toBeNull();
   });
 
-  it("linha já saída não é reescrita", async () => {
-    tabelas["campaign_recipients"] = [
-      { id: "r2", organization_id: ORG, contact_id: CONTATO, status: "personal" } as Linha,
+  it("does not rewrite a recipient who has already exited", async () => {
+    tables["campaign_recipients"] = [
+      { id: "r2", organization_id: ORG, contact_id: CONTACT, status: "personal" } as Row,
     ];
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(200);
-    const corpo = (await resposta.json()) as { data: { effects: { campanha_saidas: number } } };
-    expect(corpo.data.effects.campanha_saidas).toBe(0);
+    const response = await POST(req(), context());
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { data: { effects: { campanha_saidas: number } } };
+    expect(body.data.effects.campanha_saidas).toBe(0);
   });
 });
 
-describe("marcar: prospecção vira pulada com motivo próprio", () => {
-  it("new e queued viram skipped/contato_pessoal; sent não é tocado", async () => {
-    tabelas["prospecting_candidates"] = [
-      { id: "p1", organization_id: ORG, contact_id: CONTATO, status: "new" } as Linha,
-      { id: "p2", organization_id: ORG, contact_id: CONTATO, status: "queued" } as Linha,
-      { id: "p3", organization_id: ORG, contact_id: CONTATO, status: "sent" } as Linha,
+describe("marking personal: skips prospecting with a distinct reason", () => {
+  it("sets new and queued records to skipped/contato_pessoal and leaves sent records untouched", async () => {
+    tables["prospecting_candidates"] = [
+      { id: "p1", organization_id: ORG, contact_id: CONTACT, status: "new" } as Row,
+      { id: "p2", organization_id: ORG, contact_id: CONTACT, status: "queued" } as Row,
+      { id: "p3", organization_id: ORG, contact_id: CONTACT, status: "sent" } as Row,
     ];
-    await POST(req(), contexto());
-    const porId = Object.fromEntries(tabelas["prospecting_candidates"]!.map((p) => [p.id, p]));
-    expect(porId["p1"]!["status"]).toBe("skipped");
-    expect(porId["p1"]!["error"]).toBe("contato_pessoal");
-    expect(porId["p2"]!["status"]).toBe("skipped");
-    expect(porId["p3"]!["status"]).toBe("sent");
+    await POST(req(), context());
+    const byId = Object.fromEntries(tables["prospecting_candidates"]!.map((p) => [p.id, p]));
+    expect(byId["p1"]!["status"]).toBe("skipped");
+    expect(byId["p1"]!["error"]).toBe("contato_pessoal");
+    expect(byId["p2"]!["status"]).toBe("skipped");
+    expect(byId["p3"]!["status"]).toBe("sent");
   });
 });
 
-describe("marcar: fecha conversas e tira do atendente", () => {
-  it("solta antes de fechar, audita os dois, conta uma", async () => {
-    tabelas["conversations"] = [
-      { id: "c1", organization_id: ORG, contact_id: CONTATO, status: "claimed", assigned_to_user_id: "alguem" } as Linha,
+describe("marking personal: closes conversations and unassigns the agent", () => {
+  it("unassigns before closing, audits both actions, and counts one conversation", async () => {
+    tables["conversations"] = [
+      { id: "c1", organization_id: ORG, contact_id: CONTACT, status: "claimed", assigned_to_user_id: "alguem" } as Row,
     ];
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(200);
-    expect(chamadasRpc.map((c) => c.funcao)).toEqual([
+    const response = await POST(req(), context());
+    expect(response.status).toBe(200);
+    expect(rpcCalls.map((c) => c.funcao)).toEqual([
       "fn_conversation_assign",
       "fn_service_status",
       "fn_contato_pessoal_remove_trechos_do_rag",
     ]);
-    expect(chamadasRpc[0]!.args).toMatchObject({
+    expect(rpcCalls[0]!.args).toMatchObject({
       p_conversation_id: "c1",
       p_to_user_id: null,
       p_reason: "release",
       p_enforce_expected: false,
     });
-    expect(chamadasRpc[1]!.args).toMatchObject({ p_conversation: "c1", p_status: "closed" });
-    expect(acoesDeAuditoria()).toContain("conversation.released");
-    expect(acoesDeAuditoria()).toContain("conversation.closed");
-    const corpo = (await resposta.json()) as { data: { effects: { conversas_fechadas: number } } };
-    expect(corpo.data.effects.conversas_fechadas).toBe(1);
+    expect(rpcCalls[1]!.args).toMatchObject({ p_conversation: "c1", p_status: "closed" });
+    expect(auditActions()).toContain("conversation.released");
+    expect(auditActions()).toContain("conversation.closed");
+    const body = (await response.json()) as { data: { effects: { conversas_fechadas: number } } };
+    expect(body.data.effects.conversas_fechadas).toBe(1);
   });
 
-  it("conversa já fechada não é tocada", async () => {
-    tabelas["conversations"] = [
-      { id: "c2", organization_id: ORG, contact_id: CONTATO, status: "closed", assigned_to_user_id: null } as Linha,
+  it("leaves closed conversations untouched", async () => {
+    tables["conversations"] = [
+      { id: "c2", organization_id: ORG, contact_id: CONTACT, status: "closed", assigned_to_user_id: null } as Row,
     ];
-    await POST(req(), contexto());
-    expect(chamadasRpc.filter((c) => c.funcao !== "fn_contato_pessoal_remove_trechos_do_rag")).toHaveLength(0);
-    expect(acoesDeAuditoria()).not.toContain("conversation.closed");
+    await POST(req(), context());
+    expect(rpcCalls.filter((c) => c.funcao !== "fn_contato_pessoal_remove_trechos_do_rag")).toHaveLength(0);
+    expect(auditActions()).not.toContain("conversation.closed");
   });
 });
 
-describe("marcar: a prova fecha a conta", () => {
-  it("auditoria carrega os contadores e a timeline usa o tipo novo", async () => {
-    tabelas["followup_enrollments"] = [
-      { id: "e1", organization_id: ORG, contact_id: CONTATO, status: "active", current_node_id: "n" } as Linha,
+describe("marking personal: audit and timeline evidence", () => {
+  it("includes the counters in the audit and uses the new timeline entry type", async () => {
+    tables["followup_enrollments"] = [
+      { id: "e1", organization_id: ORG, contact_id: CONTACT, status: "active", current_node_id: "n" } as Row,
     ];
-    tabelas["crm_leads"] = [
-      { id: "lead1", organization_id: ORG, contact_id: CONTATO, pipeline_id: "f1", status: "open", last_activity_at: null, created_at: "2026-01-01T00:00:00Z" },
+    tables["crm_leads"] = [
+      { id: "lead1", organization_id: ORG, contact_id: CONTACT, pipeline_id: "f1", status: "open", last_activity_at: null, created_at: "2026-01-01T00:00:00Z" },
     ];
-    await POST(req(), contexto());
+    await POST(req(), context());
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "contact.marked_personal",
         metadata: expect.objectContaining({ followups_cancelados: 1 }),
       }),
     );
-    expect(atividades).toHaveLength(1);
-    expect(atividades[0]).toMatchObject({ type: "contact_marked_personal", lead_id: "lead1" });
+    expect(activities).toHaveLength(1);
+    expect(activities[0]).toMatchObject({ type: "contact_marked_personal", lead_id: "lead1" });
   });
 });
 
-describe("marcar: tira do RAG os trechos já ingeridos (#2394)", () => {
-  it("chama a remoção com a organização e o contato, conta nos effects e na auditoria", async () => {
-    trechosDeRagRemovidos = 3;
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(200);
-    const chamada = chamadasRpc.find((c) => c.funcao === "fn_contato_pessoal_remove_trechos_do_rag");
-    expect(chamada?.args).toEqual({ p_org: ORG, p_contact: CONTATO });
-    const corpo = (await resposta.json()) as {
+describe("marking personal: removes previously ingested RAG chunks (#2394)", () => {
+  it("passes the organization and contact to removal and records the count in effects and audit", async () => {
+    removedRagChunks = 3;
+    const response = await POST(req(), context());
+    expect(response.status).toBe(200);
+    const call = rpcCalls.find((c) => c.funcao === "fn_contato_pessoal_remove_trechos_do_rag");
+    expect(call?.args).toEqual({ p_org: ORG, p_contact: CONTACT });
+    const body = (await response.json()) as {
       data: { effects: { trechos_de_rag_removidos: number } };
     };
-    expect(corpo.data.effects.trechos_de_rag_removidos).toBe(3);
+    expect(body.data.effects.trechos_de_rag_removidos).toBe(3);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "contact.marked_personal",
@@ -319,13 +319,13 @@ describe("marcar: tira do RAG os trechos já ingeridos (#2394)", () => {
     );
   });
 
-  it("sem trechos ingeridos, conta zero e a resposta continua 200", async () => {
-    trechosDeRagRemovidos = 0;
-    const resposta = await POST(req(), contexto());
-    expect(resposta.status).toBe(200);
-    const corpo = (await resposta.json()) as {
+  it("counts zero and still returns 200 when there are no ingested chunks", async () => {
+    removedRagChunks = 0;
+    const response = await POST(req(), context());
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
       data: { effects: { trechos_de_rag_removidos: number } };
     };
-    expect(corpo.data.effects.trechos_de_rag_removidos).toBe(0);
+    expect(body.data.effects.trechos_de_rag_removidos).toBe(0);
   });
 });

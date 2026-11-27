@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/conversations/bulk — a camada de lote da Inbox (#2484, fatia F1). */
+/** POST /api/v1/conversations/bulk — the Inbox batch layer (#2484, slice F1). */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
@@ -10,98 +10,98 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { bulkConversationActionSchema, validateRequest } from "@/lib/schemas";
 import type { BulkConversationActionInput } from "@/lib/schemas";
 
-import { POST as fecharUmaConversa } from "../[id]/close/route";
-import { POST as marcarComoLida } from "../[id]/mark-read/route";
-import { POST as pausarAutomatico } from "../[id]/pause-ai/route";
-import { POST as devolverAoAutomatico } from "../[id]/reactivate-bot/route";
-import { POST as transferirUmaConversa } from "../[id]/transfer/route";
-import { PATCH as atualizarUmaConversa } from "../[id]/route";
+import { POST as closeOneConversation } from "../[id]/close/route";
+import { POST as markAsRead } from "../[id]/mark-read/route";
+import { POST as pauseAutomatic } from "../[id]/pause-ai/route";
+import { POST as returnToAutomatic } from "../[id]/reactivate-bot/route";
+import { POST as transferOneConversation } from "../[id]/transfer/route";
+import { PATCH as updateOneConversation } from "../[id]/route";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Quantas conversas uma chamada aceita. A issue #2484 pede "teto por chamada
- * (ex.: 100)";
+ * How many conversations one call accepts. Issue #2484 asks for a "per-call
+ * ceiling (e.g. 100)";
  */
 export const TETO_DO_LOTE = 100;
 
-/** Uma linha do relatório: o que aconteceu com UM id. */
-interface ResultadoDoItem {
+/** One report row: what happened to ONE id. */
+interface ItemResult {
   id: string;
   feito: boolean;
-  /** Código da recusa (`not_found`, `state_conflict`, …) — só quando recusado. */
+  /** Refusal code (`not_found`, `state_conflict`, …) — only when refused. */
   codigo?: string;
-  /** O porquê, na língua de quem chamou. */
+  /** The reason, in the caller's language. */
   motivo?: string;
-  /** `X-Request-Id` da subchamada: correlação com a auditoria do item. */
+  /** `X-Request-Id` of the sub-call: correlation with the item's audit entry. */
   request_id?: string;
 }
 
-/** Traduz a resposta do handler por item em uma linha do relatório. */
-async function classificar(res: Response, id: string): Promise<ResultadoDoItem> {
+/** Turns the per-item handler's response into one report row. */
+async function classify(res: Response, id: string): Promise<ItemResult> {
   const requestId = res.headers.get("X-Request-Id") ?? undefined;
   if (res.ok) return { id, feito: true, request_id: requestId };
   let codigo = "internal_error";
   let motivo = "Couldn't complete the action on this conversation.";
   try {
-    const corpo = (await res.json()) as { error?: { code?: string; message?: string } };
-    if (corpo.error?.code) codigo = corpo.error.code;
-    if (corpo.error?.message) motivo = corpo.error.message;
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    if (body.error?.code) codigo = body.error.code;
+    if (body.error?.message) motivo = body.error.message;
   } catch {
-    // Resposta sem corpo JSON: o código e a mensagem padrão já bastam.
+    // Response without a JSON body: the code and default message are enough.
   }
   return { id, feito: false, codigo, motivo, request_id: requestId };
 }
 
-/** Monta o request sintético para a subchamada. */
-function requestDoItem(
+/** Builds the synthetic request for the sub-call. */
+function requestForItem(
   id: string,
-  caminho: string,
-  metodo: "POST" | "PATCH",
-  corpo: Record<string, unknown>,
+  path: string,
+  method: "POST" | "PATCH",
+  body: Record<string, unknown>,
 ): NextRequest {
-  return new NextRequest(`http://localhost/api/v1/conversations/${id}${caminho}`, {
-    method: metodo,
+  return new NextRequest(`http://localhost/api/v1/conversations/${id}${path}`, {
+    method,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-const ctxDoItem = (id: string) => ({ params: Promise.resolve({ id }) });
+const itemContext = (id: string) => ({ params: Promise.resolve({ id }) });
 
-/** Roda a ação escolhida no handler da conversa individual. */
-async function executarNoItem(
-  acao: BulkConversationActionInput["action"],
+/** Runs the chosen action through the single-conversation handler. */
+async function runOnItem(
+  action: BulkConversationActionInput["action"],
   id: string,
   toUserId: string | undefined,
   reason: string | undefined,
 ): Promise<Response> {
-  switch (acao) {
+  switch (action) {
     case "close":
-      return fecharUmaConversa(requestDoItem(id, "/close", "POST", {}), ctxDoItem(id));
+      return closeOneConversation(requestForItem(id, "/close", "POST", {}), itemContext(id));
     case "archive":
-      // O arquivamento da #923 vai pelo MESMO PATCH versionado de status — não
-      // existe rota dedicada, e criar uma segunda só para o lote seria o …
-      return atualizarUmaConversa(
-        requestDoItem(id, "", "PATCH", { status: "archived" }),
-        ctxDoItem(id),
+      // #923 archiving goes through the SAME versioned status PATCH — there is no
+      // dedicated route, and creating a second one just for the batch would be the …
+      return updateOneConversation(
+        requestForItem(id, "", "PATCH", { status: "archived" }),
+        itemContext(id),
       );
     case "mark-read":
-      return marcarComoLida(requestDoItem(id, "/mark-read", "POST", {}), ctxDoItem(id));
+      return markAsRead(requestForItem(id, "/mark-read", "POST", {}), itemContext(id));
     case "pause-ai":
-      return pausarAutomatico(requestDoItem(id, "/pause-ai", "POST", {}), ctxDoItem(id));
+      return pauseAutomatic(requestForItem(id, "/pause-ai", "POST", {}), itemContext(id));
     case "reactivate-bot":
-      return devolverAoAutomatico(
-        requestDoItem(id, "/reactivate-bot", "POST", {}),
-        ctxDoItem(id),
+      return returnToAutomatic(
+        requestForItem(id, "/reactivate-bot", "POST", {}),
+        itemContext(id),
       );
     case "transfer":
-      return transferirUmaConversa(
-        requestDoItem(id, "/transfer", "POST", {
+      return transferOneConversation(
+        requestForItem(id, "/transfer", "POST", {
           to_user_id: toUserId,
           ...(reason ? { reason } : {}),
         }),
-        ctxDoItem(id),
+        itemContext(id),
       );
   }
 }
@@ -112,23 +112,23 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // O portão da CHAMADA. Os handlers por item revalidam role e org — este
-  // cheque existe para o `viewer` não receber N itens recusados no lugar de um …
+  // The CALL's gate. The per-item handlers revalidate role and org — this check
+  // exists so a `viewer` gets one refusal instead of N refused items:
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => traduzir(text, authz.user.idioma);
 
   let input: BulkConversationActionInput;
   try {
     input = await validateRequest(bulkConversationActionSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
   if (input.ids.length > TETO_DO_LOTE) {
@@ -140,40 +140,40 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Um item por vez, na ordem pedida: a auditoria de cada conversa carrega o
-  // request_id da própria subchamada, e a ordem do relatório é a ordem dos ids. …
-  const resultados: ResultadoDoItem[] = [];
+  // One item at a time, in the requested order: each conversation's audit entry
+  // carries its own sub-call's request_id, and the report order is the id order.
+  const results: ItemResult[] = [];
   for (const id of input.ids) {
     try {
-      const res = await executarNoItem(
+      const res = await runOnItem(
         input.action,
         id,
         "to_user_id" in input ? input.to_user_id : undefined,
         "reason" in input ? input.reason : undefined,
       );
-      resultados.push(await classificar(res, id));
-    } catch (err) {
-      // Defesa em último nível: um handler que ESTOURO em vez de responder
-      // recusa o item, nunca a chamada. O lote continua para os outros ids.
-      resultados.push({
+      results.push(await classify(res, id));
+    } catch (error) {
+      // Last-resort defense: a handler that THROWS instead of responding refuses
+      // the item, never the call. The batch continues for the other ids.
+      results.push({
         id,
         feito: false,
         codigo: "internal_error",
-        motivo: err instanceof Error ? err.message : String(err),
+        motivo: error instanceof Error ? error.message : String(error),
       });
     }
   }
 
-  const feitos = resultados.filter((r) => r.feito).length;
+  const completed = results.filter((r) => r.feito).length;
 
   return ok(
     {
       acao: input.action,
       teto: TETO_DO_LOTE,
-      total: resultados.length,
-      feitos,
-      recusados: resultados.length - feitos,
-      resultados,
+      total: results.length,
+      feitos: completed,
+      recusados: results.length - completed,
+      resultados: results,
     },
     { requestId },
   );

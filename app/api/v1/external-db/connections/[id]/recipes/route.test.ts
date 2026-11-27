@@ -62,23 +62,23 @@ const INSTANCIA = {
   ativa: true,
 };
 
-function banco(resposta: { data: unknown; error?: unknown }) {
-  const visto: { payload?: Record<string, unknown>; select?: string; eq: Array<[string, unknown]> } = {
+function database(response: { data: unknown; error?: unknown }) {
+  const seen: { payload?: Record<string, unknown>; select?: string; eq: Array<[string, unknown]> } = {
     eq: [],
   };
-  const cadeia: Record<string, unknown> = {};
-  cadeia.update = (payload: Record<string, unknown>) => ((visto.payload = payload), cadeia);
-  cadeia.select = (cols: string) => ((visto.select = cols), cadeia);
-  cadeia.eq = (c: string, v: unknown) => (visto.eq.push([c, v]), cadeia);
-  cadeia.maybeSingle = async () => ({ data: resposta.data, error: resposta.error ?? null });
-  return { visto, client: { from: () => cadeia } };
+  const chain: Record<string, unknown> = {};
+  chain.update = (payload: Record<string, unknown>) => ((seen.payload = payload), chain);
+  chain.select = (cols: string) => ((seen.select = cols), chain);
+  chain.eq = (c: string, v: unknown) => (seen.eq.push([c, v]), chain);
+  chain.maybeSingle = async () => ({ data: response.data, error: response.error ?? null });
+  return { visto: seen, client: { from: () => chain } };
 }
 
-function put(corpo: unknown) {
+function put(body: unknown) {
   return new NextRequest(`http://localhost/api/v1/external-db/connections/${ID}/recipes`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 const ctx = { params: Promise.resolve({ id: ID }) };
@@ -103,8 +103,8 @@ beforeEach(() => {
 });
 
 describe("GET /connections/:id/recipes", () => {
-  it("lê com o organization_id da sessão e devolve as receitas", async () => {
-    const { visto, client } = banco({ data: { receitas: [INSTANCIA] } });
+  it("reads with the session's organization_id and returns the recipes", async () => {
+    const { visto: seen, client } = database({ data: { receitas: [INSTANCIA] } });
     deps.admin.mockReturnValue(client);
     deps.role.mockResolvedValue({
       ok: true,
@@ -115,14 +115,14 @@ describe("GET /connections/:id/recipes", () => {
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
 
     expect(res.status).toBe(200);
-    expect(visto.eq[0]).toEqual(["organization_id", ORG]);
-    expect(visto.eq[1]).toEqual(["id", ID]);
-    const corpo = (await res.json()) as { data: { receitas: unknown[] } };
-    expect(corpo.data.receitas).toEqual([INSTANCIA]);
+    expect(seen.eq[0]).toEqual(["organization_id", ORG]);
+    expect(seen.eq[1]).toEqual(["id", ID]);
+    const body = (await res.json()) as { data: { receitas: unknown[] } };
+    expect(body.data.receitas).toEqual([INSTANCIA]);
   });
 
-  it("conexão de OUTRA organização: 404 e sem receitas", async () => {
-    const { client } = banco({ data: null });
+  it("connection from ANOTHER organization: 404 and no recipes", async () => {
+    const { client } = database({ data: null });
     deps.admin.mockReturnValue(client);
 
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
@@ -131,7 +131,7 @@ describe("GET /connections/:id/recipes", () => {
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("módulo desligado: resposta do seModuloDesligado", async () => {
+  it("module off: seModuloDesligado's response", async () => {
     deps.moduloDesligado.mockResolvedValue(new Response(null, { status: 404 }));
 
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
@@ -140,7 +140,7 @@ describe("GET /connections/:id/recipes", () => {
     expect(deps.admin).not.toHaveBeenCalled();
   });
 
-  it("papel abaixo de viewer: 403", async () => {
+  it("role below viewer: 403", async () => {
     deps.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
 
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
@@ -149,34 +149,34 @@ describe("GET /connections/:id/recipes", () => {
     expect(deps.admin).not.toHaveBeenCalled();
   });
 
-  it("receitas inválidas no banco: receitas [] (falha fechada)", async () => {
-    const { client } = banco({ data: { receitas: "lixo" } });
+  it("invalid recipes in the database: receitas [] (fail closed)", async () => {
+    const { client } = database({ data: { receitas: "lixo" } });
     deps.admin.mockReturnValue(client);
     deps.receitas.mockReturnValue({ ok: false });
 
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
 
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { receitas: unknown[] } };
-    expect(corpo.data.receitas).toEqual([]);
+    const body = (await res.json()) as { data: { receitas: unknown[] } };
+    expect(body.data.receitas).toEqual([]);
   });
 });
 
 describe("PUT /connections/:id/recipes", () => {
-  it("sessão de suporte somente-leitura: recusa ANTES de qualquer leitura", async () => {
+  it("read-only support session: refuses BEFORE any read", async () => {
     deps.support.mockResolvedValue(new Response(null, { status: 403 }));
-    const { visto, client } = banco({ data: { receitas: [] } });
+    const { visto: seen, client } = database({ data: { receitas: [] } });
     deps.admin.mockReturnValue(client);
 
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(403);
-    expect(visto.select).toBeUndefined();
+    expect(seen.select).toBeUndefined();
     expect(deps.role).not.toHaveBeenCalled();
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("não-admin: 403", async () => {
+  it("non-admin: 403", async () => {
     deps.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
 
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
@@ -186,25 +186,25 @@ describe("PUT /connections/:id/recipes", () => {
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("corpo inválido (Zod): 422", async () => {
+  it("invalid body (Zod): 422", async () => {
     const res = await PUT(put({ receitas: "lixo" }), ctx);
 
     expect(res.status).toBe(422);
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("descrição de 301 caracteres: 422 com details.fieldErrors.descricao em português", async () => {
+  it("301-character description: 422 with details.fieldErrors.descricao in Portuguese", async () => {
     const inst301 = { ...INSTANCIA, descricao: "a".repeat(301) };
     const res = await PUT(put({ receitas: [inst301] }), ctx);
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { details: { fieldErrors: Record<string, string[]> } } };
-    expect(corpo.error.details.fieldErrors.descricao?.[0]).toBe("can have at most 300 characters");
+    const body = (await res.json()) as { error: { details: { fieldErrors: Record<string, string[]> } } };
+    expect(body.error.details.fieldErrors.descricao?.[0]).toBe("can have at most 300 characters");
     expect(deps.audit).not.toHaveBeenCalled();
     expect(deps.admin.mock.calls).toHaveLength(0);
   });
 
-  it("fixos inválidos (validarFixosDaReceita lança): 422 validation_failed", async () => {
+  it("invalid fixed parameters (validarFixosDaReceita throws): 422 validation_failed", async () => {
     deps.validarFixos.mockImplementation(() => {
       throw new Error("fixos_invalidos:woocommerce-produtos: prefixo deve ser string");
     });
@@ -212,13 +212,13 @@ describe("PUT /connections/:id/recipes", () => {
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(422);
-    const texto = JSON.stringify(await res.json());
-    expect(texto).toContain("validation_failed");
+    const text = JSON.stringify(await res.json());
+    expect(text).toContain("validation_failed");
     expect(deps.audit).not.toHaveBeenCalled();
     expect(deps.admin.mock.calls).toHaveLength(0);
   });
 
-  it("fixos inválidos: o 422 traz o CAMINHO do campo em details.fieldErrors", async () => {
+  it("invalid fixed parameters: the 422 carries the field PATH in details.fieldErrors", async () => {
     deps.validarFixos.mockImplementation(() => {
       throw new ErroDeFixosInvalidos("wordpress-conteudo", {
         "esconder.meta_key": [
@@ -230,18 +230,18 @@ describe("PUT /connections/:id/recipes", () => {
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as {
+    const body = (await res.json()) as {
       error: { details: { fieldErrors: Record<string, string[]> } };
     };
-    expect(corpo.error.details.fieldErrors["esconder.meta_key"]?.[0]).toContain(
+    expect(body.error.details.fieldErrors["esconder.meta_key"]?.[0]).toContain(
       "field name",
     );
     expect(deps.audit).not.toHaveBeenCalled();
     expect(deps.admin.mock.calls).toHaveLength(0);
   });
 
-  it("a organização vem da sessão (organization_id no corpo é ignorado)", async () => {
-    const { visto, client } = banco({
+  it("the organization comes from the session (organization_id in the body is ignored)", async () => {
+    const { visto: seen, client } = database({
       data: { receitas: [INSTANCIA], db_type: "mysql" },
     });
     deps.admin.mockReturnValue(client);
@@ -249,19 +249,19 @@ describe("PUT /connections/:id/recipes", () => {
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(200);
-    expect(visto.eq[0]).toEqual(["organization_id", ORG]);
-    expect(visto.eq[1]).toEqual(["id", ID]);
+    expect(seen.eq[0]).toEqual(["organization_id", ORG]);
+    expect(seen.eq[1]).toEqual(["id", ID]);
   });
 
-  it("conexão postgres com receita só-mysql: 422 receita_incompatível_com_o_motor", async () => {
-    const { visto, client } = banco({ data: { receitas: [], db_type: "postgres" } });
+  it("Postgres connection with a MySQL-only recipe: 422 incompatible_recipe_engine", async () => {
+    const { visto: seen, client } = database({ data: { receitas: [], db_type: "postgres" } });
     deps.admin.mockReturnValue(client);
     deps.role.mockResolvedValue({
       ok: true,
       user: { id: "u-1", idioma: "pt-BR" },
       org: { orgId: ORG, role: "admin" },
     });
-    // conexão com db_type "postgres" (não mysql), receita só aceita mysql
+    // connection with db_type "postgres" (not mysql), recipe only accepts mysql
     deps.receitaDe.mockReturnValue({
       id: "woocommerce-produtos",
       motores: ["mysql"],
@@ -270,13 +270,13 @@ describe("PUT /connections/:id/recipes", () => {
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(422);
-    const texto = JSON.stringify(await res.json());
-    expect(texto).toContain("receita_incompativel_com_o_motor");
-    expect(visto.payload).toBeUndefined();
+    const text = JSON.stringify(await res.json());
+    expect(text).toContain("receita_incompativel_com_o_motor");
+    expect(seen.payload).toBeUndefined();
   });
 
-  it("sucesso: grava receitas e audita só CONTAGENS (nunca os parâmetros de fixos)", async () => {
-    const { visto, client } = banco({
+  it("success: saves recipes and audits only COUNTS (never the fixed parameters)", async () => {
+    const { visto: seen, client } = database({
       data: { receitas: [INSTANCIA], db_type: "mysql" },
     });
     deps.admin.mockReturnValue(client);
@@ -284,17 +284,17 @@ describe("PUT /connections/:id/recipes", () => {
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(200);
-    expect(visto.payload).toEqual({ receitas: [INSTANCIA] });
+    expect(seen.payload).toEqual({ receitas: [INSTANCIA] });
     expect(deps.audit).toHaveBeenCalledOnce();
-    const evento = deps.audit.mock.calls[0]![0] as {
+    const event = deps.audit.mock.calls[0]![0] as {
       action: string;
       metadata: Record<string, unknown>;
     };
-    expect(evento.action).toBe("external_db_recipes.updated");
-    expect(evento.metadata).toEqual({ receitas: 1, ativas: 1 } as Record<string, unknown>);
-    const texto = JSON.stringify(evento);
-    expect(texto).not.toContain("prefixo");
-    expect(texto).not.toContain("Produtos da loja");
-    expect(texto).not.toContain("Produtos publicados do WooCommerce");
+    expect(event.action).toBe("external_db_recipes.updated");
+    expect(event.metadata).toEqual({ receitas: 1, ativas: 1 } as Record<string, unknown>);
+    const text = JSON.stringify(event);
+    expect(text).not.toContain("prefixo");
+    expect(text).not.toContain("Produtos da loja");
+    expect(text).not.toContain("Produtos publicados do WooCommerce");
   });
 });

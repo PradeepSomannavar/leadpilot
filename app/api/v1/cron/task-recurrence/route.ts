@@ -1,4 +1,4 @@
-/** A PRÓXIMA OCORRÊNCIA DA TAREFA QUE SE REPETE (#4595) — a varredura. */
+/** THE NEXT OCCURRENCE OF THE REPEATING TASK (#4595) — the sweep. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -21,23 +21,23 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   try {
-    // Organização parada (suspensa, redigida, arquivada) não gasta nem fala —
-    // a série dela fica guardada e volta a gerar quando a org voltar.
-    const paradas = new Set(await idsDeOrgsParadas(createAdminClient()));
-    const resultado = await gerarOcorrencias(portaDaAplicacao(), new Date(), paradas);
-    if (resultado.criadas > 0) {
+    // A stopped organization (suspended, redacted, archived) neither spends nor speaks —
+    // its series stays stored and goes back to generating when the org returns.
+    const stopped = new Set(await idsDeOrgsParadas(createAdminClient()));
+    const result = await gerarOcorrencias(portaDaAplicacao(), new Date(), stopped);
+    if (result.criadas > 0) {
       logger.info("[task-recurrence] ocorrências geradas", {
-        ...resultado,
-        orgs_paradas: paradas.size,
+        ...result,
+        orgs_paradas: stopped.size,
         requestId,
       });
     }
-    return ok(resultado, { requestId });
-  } catch (erro) {
-    // Falha de banco é 500 e aparece no log: a rodada seguinte tenta de novo, e
-    // o índice único garante que tentar de novo não duplica o que já nasceu.
+    return ok(result, { requestId });
+  } catch (error) {
+    // A database failure is 500 and shows up in the log: the next run tries again, and
+    // the unique index guarantees that trying again doesn't duplicate what was already born.
     logger.error("[task-recurrence] varredura falhou", {
-      error: erro instanceof Error ? erro.message : String(erro),
+      error: error instanceof Error ? error.message : String(error),
       requestId,
     });
     return fail("internal_error", "Failed to generate the recurring tasks.", 500, { requestId });
