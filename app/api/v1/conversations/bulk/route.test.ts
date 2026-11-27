@@ -148,7 +148,7 @@ const auth = vi.hoisted(() => ({ deny: false }));
 
 vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(() =>
-    auth.negar
+    auth.deny
       ? {
           ok: false,
           response: NextResponse.json(
@@ -179,7 +179,7 @@ let state: State;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  auth.negar = false;
+  auth.deny = false;
   state = {
     conversations: [
       conversation(CONV_A, ORG_A),
@@ -375,7 +375,7 @@ describe("POST /api/v1/conversations/bulk", () => {
   });
 
   it("viewer: 403 on the CALL, with zero sub-calls", async () => {
-    auth.negar = true;
+    auth.deny = true;
 
     const res = await POST(request({ action: "close", ids: [CONV_A] }));
 

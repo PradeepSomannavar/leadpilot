@@ -27,23 +27,23 @@ const LOCK_MS = 5 * 60_000;
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
-  "const now",
-  "const recoveries",
-  "const step",
-  "expr await step(...)",
-  "expr await step(...)",
-  "let operating",
-  "expr await step(...)",
-  "for (organizationId of operating)",
-  "const deadline",
+  "const agora",
+  "const recuperacoes",
+  "const passo",
+  "expr await passo(...)",
+  "expr await passo(...)",
+  "let operantes",
+  "expr await passo(...)",
+  "for (organizationId of operantes)",
+  "const prazo",
   "const {data, error}",
   "if (error)",
-  "const rows",
+  "const linhas",
   "let rodadas",
   "let puladas",
-  "let failures",
+  "let falhas",
   "const status",
-  "for (l of rows)",
+  "for (l of linhas)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -57,9 +57,9 @@ interface Row {
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
-function isLocked(cursor: Record<string, unknown> | null, now: number): boolean {
+function isLocked(cursor: Record<string, unknown> | null, agora: number): boolean {
   const until = cursor?.trava_ate;
-  return typeof until === "string" && Date.parse(until) > now;
+  return typeof until === "string" && Date.parse(until) > agora;
 }
 
 async function handle(req: NextRequest): Promise<Response> {
@@ -74,12 +74,12 @@ async function handle(req: NextRequest): Promise<Response> {
   if (await recursoOcioso("historico")) return ok({ pulado: "recurso_ocioso" }, { requestId });
   // The gate signal also covers what the steps below do (number drops
   // and open notices): leaving here without looking at them would silence recovery.
-  const now = new Date();
+  const agora = new Date();
 
   // Before the runs (Spec 32): opens the import for each number drop, checks
   // each waiting number live and closes the notices for a customer that already …
-  const recoveries = { criadas: 0, promovidas: 0, canceladas: 0, avisosFechados: 0 };
-  const step = async (name: string, run: () => Promise<void>) => {
+  const recuperacoes = { criadas: 0, promovidas: 0, canceladas: 0, avisosFechados: 0 };
+  const passo = async (name: string, run: () => Promise<void>) => {
     try {
       await run();
     } catch (err) {
@@ -89,25 +89,25 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
   };
-  await step("open recoveries from the drops", async () => {
-    recoveries.criadas = (await abrirRecuperacoesDasQuedas(admin, now)).criadas;
+  await passo("open recuperacoes from the drops", async () => {
+    recuperacoes.criadas = (await abrirRecuperacoesDasQuedas(admin, agora)).criadas;
   });
-  await step("prepare pending recoveries", async () => {
-    const r = await prepararRecuperacoesAguardando(admin, now);
-    recoveries.promovidas = r.promovidas;
-    recoveries.canceladas = r.canceladas;
+  await passo("prepare pending recuperacoes", async () => {
+    const r = await prepararRecuperacoesAguardando(admin, agora);
+    recuperacoes.promovidas = r.promovidas;
+    recuperacoes.canceladas = r.canceladas;
   });
-  let operating: string[] = [];
-  await step("list operating organizations", async () => {
-    operating = await organizacoesOperantes(admin);
+  let operantes: string[] = [];
+  await passo("list operantes organizations", async () => {
+    operantes = await organizacoesOperantes(admin);
   });
-  for (const organizationId of operating) {
-    await step("fechar avisos de cliente respondido", async () => {
-      recoveries.avisosFechados += await fecharAvisosDeClienteRespondido(admin, organizationId);
+  for (const organizationId of operantes) {
+    await passo("fechar avisos de cliente respondido", async () => {
+      recuperacoes.avisosFechados += await fecharAvisosDeClienteRespondido(admin, organizationId);
     });
   }
 
-  const deadline = Date.now() + PRAZO_DA_CHAMADA_MS;
+  const prazo = Date.agora() + PRAZO_DA_CHAMADA_MS;
   const { data, error } = await admin
     .from("importacoes_de_historico")
     .select("id, organization_id, channel_session_id, cursor, updated_at, organizations:organization_id!inner(status)")
@@ -120,25 +120,25 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const rows = ((data ?? []) as Row[]).filter((l) => ehOperante(statusDaOrgEmbutida(l.organizations)));
+  const linhas = ((data ?? []) as Row[]).filter((l) => ehOperante(statusDaOrgEmbutida(l.organizations)));
   let rodadas = 0;
   let puladas = 0;
-  let failures = 0;
+  let falhas = 0;
   const status: Record<string, number> = {};
 
-  for (const l of rows) {
+  for (const l of linhas) {
     // With no time left for a channel call, the run wouldn't advance: it doesn't even lock.
-    if (deadline - Date.now() < MARGEM_PARA_CHAMADA_MS) break;
-    if (isLocked(l.cursor, Date.now())) {
+    if (prazo - Date.agora() < MARGEM_PARA_CHAMADA_MS) break;
+    if (isLocked(l.cursor, Date.agora())) {
       puladas++;
       continue;
     }
-    const now = new Date();
+    const agora = new Date();
     const { data: locked, error: lockError } = await admin
       .from("importacoes_de_historico")
       .update({
-        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(now.getTime() + LOCK_MS).toISOString() },
-        updated_at: now.toISOString(),
+        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(agora.getTime() + LOCK_MS).toISOString() },
+        updated_at: agora.toISOString(),
       } as never)
       .eq("id", l.id)
       .eq("organization_id", l.organization_id)
@@ -152,7 +152,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     rodadas++;
     try {
-      const r = await rodarUmaRodada(admin, l.id, TETO_PADRAO, { prazo: deadline });
+      const r = await rodarUmaRodada(admin, l.id, TETO_PADRAO, { prazo: prazo });
       status[r.status] = (status[r.status] ?? 0) + 1;
       if (r.status === "concluida" || r.status === "erro") {
         void audit({
@@ -168,7 +168,7 @@ async function handle(req: NextRequest): Promise<Response> {
     } catch (err) {
       // The run stores its own error on the row; what arrives here is what it
       // couldn't even read/write. The lock expires on its own in TRAVA_MS.
-      failures++;
+      falhas++;
       logger.warn("[historico-import] rodada falhou", {
         importacaoId: l.id,
         detail: err instanceof Error ? err.message : "erro",
@@ -177,7 +177,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok({ encontradas: rows.length, rodadas, puladas, falhas: failures, status, recuperacoes: recoveries }, { requestId });
+  return ok({ encontradas: linhas.length, rodadas, puladas, falhas: falhas, status, recuperacoes: recuperacoes }, { requestId });
 }
 
 export const GET = handle;

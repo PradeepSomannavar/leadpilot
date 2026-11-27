@@ -22,22 +22,22 @@ export const dynamic = "force-dynamic";
 /** The steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
-  "const now",
-  "let failed",
-  "let fromQr",
+  "const agora",
+  "let falhou",
+  "let porQr",
   "try",
-  "let accepted",
+  "let aceitas",
   "try",
   "const result",
-  "if (effect(fromQr) + effect(accepted) > 0)",
-  "if (failed)",
+  "if (efeito(porQr) + efeito(aceitas) > 0)",
+  "if (falhou)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
 const EMPTY: ResultadoDoReplay = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
 
-const effect = (r: ResultadoDoReplay) => r.processadas + r.desistidas;
+const efeito = (r: ResultadoDoReplay) => r.processadas + r.desistidas;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -50,22 +50,22 @@ async function handle(req: NextRequest): Promise<Response> {
   if (await recursoOcioso("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
-  const now = new Date();
-  let failed = false;
+  const agora = new Date();
+  let falhou = false;
 
-  let fromQr: ResultadoDoReplay = EMPTY;
+  let porQr: ResultadoDoReplay = EMPTY;
   try {
-    fromQr = await reprocessarArquivoDeWebhooks(admin, now, requestId);
+    porQr = await reprocessarArquivoDeWebhooks(admin, agora, requestId);
   } catch (err) {
-    failed = true;
+    falhou = true;
     logger.error("[webhook-replay] falhou", { error: err instanceof Error ? err.message : String(err), requestId });
   }
 
-  let accepted: ResultadoDoReplay = EMPTY;
+  let aceitas: ResultadoDoReplay = EMPTY;
   try {
-    accepted = await reprocessarEntradasAceitas(admin, now);
+    aceitas = await reprocessarEntradasAceitas(admin, agora);
   } catch (err) {
-    failed = true;
+    falhou = true;
     logger.error("[webhook-replay] entradas aceitas falharam", {
       error: err instanceof Error ? err.message : String(err),
       requestId,
@@ -74,10 +74,10 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // The old format stays at the top (it's the one of the QR channel); the new half
   // goes in a key of its own, so whoever reads the audit knows which queue it came from.
-  const result = { ...fromQr, entradas_aceitas: accepted };
+  const result = { ...porQr, entradas_aceitas: aceitas };
 
   // A run that neither reprocessed nor gave up on anything isn't a mutation and doesn't audit.
-  if (effect(fromQr) + effect(accepted) > 0) {
+  if (efeito(porQr) + efeito(aceitas) > 0) {
     void audit({
       action: "webhook.replay_run",
       organizationId: null,
@@ -87,7 +87,7 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  if (failed) return fail("internal_error", "Failed to replay webhooks.", 500, { requestId });
+  if (falhou) return fail("internal_error", "Failed to replay webhooks.", 500, { requestId });
   return ok(result, { requestId });
 }
 

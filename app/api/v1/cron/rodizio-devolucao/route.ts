@@ -269,9 +269,9 @@ export async function devolverConversasAoRodizio(
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
-  "let result",
+  "let resultado",
   "try",
-  "if (result.devolvidas > 0 || result.falhas > 0)",
+  "if (resultado.devolvidas > 0 || resultado.falhas > 0)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -286,9 +286,9 @@ async function handle(req: NextRequest): Promise<Response> {
     // IDLE FLOOR (#3731): with no assigned conversation, there is no rotation assignment to undo.
   if (await recursoOcioso("devolucao_ao_rodizio")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let result: DevolucaoAoRodizioResultado;
+  let resultado: DevolucaoAoRodizioResultado;
   try {
-    result = await devolverConversasAoRodizio(createAdminClient(), requestId);
+    resultado = await devolverConversasAoRodizio(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[rodizio-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),
@@ -299,17 +299,17 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // Each return is audited per conversation. The run row exists to show that the
     // deadline was reached, and only when the run had an effect.
-  if (result.devolvidas > 0 || result.falhas > 0) {
+  if (resultado.devolvidas > 0 || resultado.falhas > 0) {
     await audit({
       action: "conversation.routing_return_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { ...result },
+      metadata: { ...resultado },
       requestId,
     });
   }
 
-  return ok(result, { requestId });
+  return ok(resultado, { requestId });
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

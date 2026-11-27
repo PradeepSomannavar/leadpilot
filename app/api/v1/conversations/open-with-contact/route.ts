@@ -38,7 +38,7 @@ async function claimConversationIfFree(p: {
     return conversation !== null;
   } catch (error) {
     console.error(
-      "[conversations.open-with-contact] could not claim the free conversation",
+      "[conversations.open-with-contact] não foi possível assumir a conversa livre",
       error instanceof Error ? error.message : error,
     );
     return false;

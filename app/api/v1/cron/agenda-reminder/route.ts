@@ -89,7 +89,7 @@ interface AppointmentDue {
   reminder_sent_at: string | null;
   calendar_event_types: AppointmentType | AppointmentType[] | null;
     /** Embedded organization status — `ehOperante` decides, not an id list. */
-  organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
+  organizacoes?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
 /** PostgREST joins return an object or array depending on inferred cardinality. */
@@ -166,7 +166,7 @@ export function montarLembrete(input: {
   quando: Date;
   timezone: string;
   local: string | null;
-    /** Organization's locale (`organizations.locale`), not a literal. */
+    /** Organization's locale (`organizacoes.locale`), not a literal. */
   idioma?: Idioma;
     /** Custom text for this appointment type. Empty/null = default sentence. */
   molde?: string | null;
@@ -216,7 +216,7 @@ export function vesperaNoDiaDaMarcacao(
   timezone: string | null | undefined,
 ): boolean {
   if (!marcadoEm || !timezone || degrauMin < 1440) return false;
-  // `organizations.timezone` is free text (Zod only limits its length):
+  // `organizacoes.timezone` is free text (Zod only limits its length):
   let day: Intl.DateTimeFormat;
   try {
     day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
@@ -226,7 +226,7 @@ export function vesperaNoDiaDaMarcacao(
   return day.format(new Date(starts.getTime() - degrauMin * 60_000)) === day.format(marcadoEm);
 }
 
-/** Which reminder steps are overdue and haven't been sent yet. */
+/** Which reminder steps are overdue and haven't been enviados yet. */
 export function degrausPendentes(input: {
   agora: Date;
   comeca: Date;
@@ -251,14 +251,14 @@ export function degrausPendentes(input: {
     /** Organization timezone — the "same day" rule used by `vesperaNoDiaDaMarcacao`. */
   timezone?: string | null;
 }): number[] {
-  const sent = new Set(input.jaEnviados ?? []);
+  const enviados = new Set(input.jaEnviados ?? []);
     // A stamped step becomes eligible again only when its NEW target time is
     // AFTER the last stamp:
   if (input.enviadoEm && input.remarcadoEm) {
-    for (const degrau of [...sent]) {
+    for (const degrau of [...enviados]) {
       const target = input.comeca.getTime() - degrau * 60_000;
       if (target - input.enviadoEm.getTime() >= (degrau * 60_000) / 2) {
-        sent.delete(degrau);
+        enviados.delete(degrau);
       }
     }
   }
@@ -269,7 +269,7 @@ export function degrausPendentes(input: {
   return [...all]
     .filter(
       (degrau) =>
-        !sent.has(degrau) &&
+        !enviados.has(degrau) &&
         estaNaHora(input.agora, input.comeca, degrau) &&
         !vencidoNaMarcacao(input.comeca, degrau, marcadoEm) &&
         !vesperaNoDiaDaMarcacao(input.comeca, degrau, marcadoEm, input.timezone),
@@ -282,19 +282,19 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
   "const {error}",
-  "if (cleanupError)",
+  "if (erroLimpeza)",
   "const {data, error}",
   "if (error)",
-  "const rows",
-  "let sent",
-  "let sentByTemplate",
-  "let skipped",
-  "const reasons",
+  "const linhas",
+  "let enviados",
+  "let enviadosPorModelo",
+  "let pulados",
+  "const motivos",
   "const pular",
-  "const organizations",
-  "const organizationOf",
-  "for (linha of rows)",
-  "if (sent > 0)",
+  "const organizacoes",
+  "const organizacaoDe",
+  "for (linha of linhas)",
+  "if (enviados > 0)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -311,10 +311,10 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   const agora = new Date();
-  const { error: cleanupError } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
-  if (cleanupError)
+  const { error: erroLimpeza } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
+  if (erroLimpeza)
     logger.error("[agenda-reminder] falha ao resolver avisos vencidos", {
-      error: cleanupError.message,
+      error: erroLimpeza.message,
       requestId,
     });
 
@@ -323,12 +323,12 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("calendar_appointments")
     .select(
       "id, organization_id, contact_id, conversation_id, title, starts_at, created_at, starts_at_marked_at, location_details, location_kind, meeting_state, meeting_url, reminder_sent_offsets_minutes, reminder_sent_at, " +
-        "calendar_event_types!inner(name, reminder_channel_session_id, reminder_meta_template_id, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details), organizations:organization_id!inner(status)",
+        "calendar_event_types!inner(name, reminder_channel_session_id, reminder_meta_template_id, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details), organizacoes:organization_id!inner(status)",
     )
     .eq("status", "confirmed")
     // Org parada sai no banco, ANTES do `limit`: filtrar só em memória a deixaria
     // ocupar a janela da varredura enquanto a org segue parada.
-    .eq("organizations.status", STATUS_OPERANTE)
+    .eq("organizacoes.status", STATUS_OPERANTE)
     .eq("calendar_event_types.reminder_enabled", true)
     .not("contact_id", "is", null)
     // ⚠️ NÃO se filtra por `reminder_sent_at is null` aqui, e a ausência é a
@@ -353,32 +353,32 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // A stopped organization (suspended, redacted, archived) does not receive a reminder:
 
-  const rows = (data ?? []) as unknown as AppointmentDue[];
-  let sent = 0;
-  let sentByTemplate = 0;
-  let skipped = 0;
-  const reasons: Record<string, number> = {};
+  const linhas = (data ?? []) as unknown as AppointmentDue[];
+  let enviados = 0;
+  let enviadosPorModelo = 0;
+  let pulados = 0;
+  const motivos: Record<string, number> = {};
   const pular = (motivo: string) => {
-    skipped += 1;
-    reasons[motivo] = (reasons[motivo] ?? 0) + 1;
+    pulados += 1;
+    motivos[motivo] = (motivos[motivo] ?? 0) + 1;
   };
 
     // One query per organization per run, not per appointment: timezone is passed
     // to `degrausPendentes` before any other row lookup.
-  const organizations = new Map<string, { timezone: string | null; locale: string | null } | null>();
-  const organizationOf = async (id: string) => {
-    if (!organizations.has(id)) {
+  const organizacoes = new Map<string, { timezone: string | null; locale: string | null } | null>();
+  const organizacaoDe = async (id: string) => {
+    if (!organizacoes.has(id)) {
       const { data: o } = await admin
-        .from("organizations")
+        .from("organizacoes")
         .select("timezone, locale")
         .eq("id", id)
         .maybeSingle();
-      organizations.set(id, o ?? null);
+      organizacoes.set(id, o ?? null);
     }
-    return organizations.get(id) ?? null;
+    return organizacoes.get(id) ?? null;
   };
 
-  for (const linha of rows) {
+  for (const linha of linhas) {
     const appointmentType = getType(linha);
     if (!appointmentType) {
       pular("sem_tipo");
@@ -395,9 +395,9 @@ async function handle(req: NextRequest): Promise<Response> {
             // `created_at` — this route makes no decision, it just passes both timestamps.
       remarcadoEm: linha.starts_at_marked_at ? new Date(linha.starts_at_marked_at) : null,
             // Last send-stamp time (#2243): without it, clearing steps from the
-            // old date is skipped and rescheduling further out doesn't rearm reminders.
+            // old date is pulados and rescheduling further out doesn't rearm reminders.
       enviadoEm: linha.reminder_sent_at ? new Date(linha.reminder_sent_at) : null,
-      timezone: (await organizationOf(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
+      timezone: (await organizacaoDe(linha.organization_id))?.timezone ?? "America/Sao_Paulo",
     });
     if (pending.length === 0) {
       pular("ainda_nao");
@@ -417,7 +417,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
         // Before looking up the contact or conversation: a stopped org must not open a conversation or stamp
         // the appointment (the later check handles the race after stamping, at the gate …
-    if (!ehOperante(statusDaOrgEmbutida(linha.organizations))) {
+    if (!ehOperante(statusDaOrgEmbutida(linha.organizacoes))) {
       pular("org_nao_operante");
       continue;
     }
@@ -459,7 +459,7 @@ async function handle(req: NextRequest): Promise<Response> {
         ? await lerModeloDoLembrete(admin, org, appointmentType.reminder_meta_template_id, numberOutsideWindow.id)
         : null;
 
-    const organization = await organizationOf(org);
+    const organization = await organizacaoDe(org);
     const reminderData = {
       nomeDoContato: nomeDoContato(contact),
       titulo: linha.title,
@@ -565,8 +565,8 @@ async function handle(req: NextRequest): Promise<Response> {
           typeof sendMessageHandler
         >[2],
       );
-      sent += 1;
-      if (templateDefinition) sentByTemplate += 1;
+      enviados += 1;
+      if (templateDefinition) enviadosPorModelo += 1;
     } catch (err) {
             // The org stopped between the run's read and send: this isn't an error, it's
             // suspension (the outbound gate throws `OrgNaoOperanteError`).
@@ -586,16 +586,16 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
     // CLAUDE.md §Audit log, and `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
-  if (sent > 0) {
+  if (enviados > 0) {
     await audit({
       action: "agenda.lembrete_enviado",
       resourceType: "calendar_appointment",
       requestId,
-      metadata: { enviados: sent, por_modelo: sentByTemplate, pulados: skipped, motivos: reasons },
+      metadata: { enviados: enviados, por_modelo: enviadosPorModelo, pulados: pulados, motivos: motivos },
     });
   }
 
-  return ok({ examinados: rows.length, enviados: sent, pulados: skipped, motivos: reasons }, { requestId });
+  return ok({ examinados: linhas.length, enviados: enviados, pulados: pulados, motivos: motivos }, { requestId });
 }
 
 export const GET = handle;

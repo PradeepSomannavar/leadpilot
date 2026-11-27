@@ -57,11 +57,11 @@ const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const {data, error}",
   "if (error)",
-  "const sessions",
-  "let checked",
-  "const outcomes",
-  "let ignored",
-  "for (s of sessions)",
+  "const sessoes",
+  "let verificadas",
+  "const desfechos",
+  "let ignoradas",
+  "for (s of sessoes)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -93,16 +93,16 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const sessions = (data ?? []) as SessionRow[];
-  let checked = 0;
-  const outcomes: Record<string, number> = {};
-  let ignored = 0;
+  const sessoes = (data ?? []) as SessionRow[];
+  let verificadas = 0;
+  const desfechos: Record<string, number> = {};
+  let ignoradas = 0;
 
-  for (const s of sessions) {
+  for (const s of sessoes) {
         // A KNOWN channel that doesn't transport messages has no message health to
         // monitor — the voice-call row (spec 18) is one such channel.
     if (canalConhecidoSemMensagem(s.provider)) {
-      ignored++;
+      ignoradas++;
       continue;
     }
 
@@ -111,7 +111,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // write to `channel_sessions` and nothing deletes the row, so it remains …
       const sessionRef = resolveSessionRef(s);
       if (ehNomeDeSessaoE2E(sessionRef)) {
-        ignored++;
+        ignoradas++;
         continue;
       }
 
@@ -124,7 +124,7 @@ async function handle(req: NextRequest): Promise<Response> {
         organizationId: s.organization_id,
         sessionRef,
       });
-      checked++;
+      verificadas++;
 
             // Measured: the official connection flapped for 5 minutes and the two messages
             // sent during that interval stayed `queued` forever.
@@ -141,7 +141,7 @@ async function handle(req: NextRequest): Promise<Response> {
             // Until confirmed, the world stays as it was: no new status in the
             // database, no alert. This absorbs the flap.
       if (verdict.contador > 0 && !verdict.confirmada) {
-        outcomes.aguardando_confirmacao = (outcomes.aguardando_confirmacao ?? 0) + 1;
+        desfechos.aguardando_confirmacao = (desfechos.aguardando_confirmacao ?? 0) + 1;
         continue;
       }
 
@@ -178,7 +178,7 @@ async function handle(req: NextRequest): Promise<Response> {
                 // The unhealthy-number alert uses the organization's locale.
         defeitoDoNumero(health.detail) ? await organizationLanguage(admin, s.organization_id) : "en",
       );
-      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+      desfechos[outcome] = (desfechos[outcome] ?? 0) + 1;
     } catch (err) {
             // One problematic session doesn't abort the batch — the others still need
             // monitoring, and this is exactly the kind of run where another may have gone down.
@@ -190,7 +190,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  return ok({ sessoes: sessions.length, verificadas: checked, ignoradas: ignored, ...outcomes }, { requestId });
+  return ok({ sessoes: sessoes.length, verificadas: verificadas, ignoradas: ignoradas, ...desfechos }, { requestId });
 }
 
 export const GET = handle;

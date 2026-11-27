@@ -164,9 +164,9 @@ export async function devolverHandoffsVencidos(
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
-  "let outcome",
+  "let resultado",
   "try",
-  "if (outcome.devolvidas > 0 || outcome.falhas > 0)",
+  "if (resultado.devolvidas > 0 || resultado.falhas > 0)",
   "return",
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -181,9 +181,9 @@ async function handle(req: NextRequest): Promise<Response> {
   // THE IDLE FLOOR (#3731): with no conversation in human service there is no handoff to return.
   if (await recursoOcioso("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let outcome: DevolucaoResultado;
+  let resultado: DevolucaoResultado;
   try {
-    outcome = await devolverHandoffsVencidos(createAdminClient(), requestId);
+    resultado = await devolverHandoffsVencidos(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[handoff-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),
@@ -194,17 +194,17 @@ async function handle(req: NextRequest): Promise<Response> {
 
   // Each return already audits per conversation (`ai.reactivated_by_agent`, inside the
   // shared function).
-  if (outcome.devolvidas > 0 || outcome.falhas > 0) {
+  if (resultado.devolvidas > 0 || resultado.falhas > 0) {
     void audit({
       action: "conversation.handoff_auto_return_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { ...outcome },
+      metadata: { ...resultado },
       requestId,
     });
   }
 
-  return ok(outcome, { requestId });
+  return ok(resultado, { requestId });
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
