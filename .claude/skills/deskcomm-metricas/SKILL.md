@@ -1,77 +1,77 @@
 ---
 name: deskcomm-metricas
-description: 'Guia de análise das métricas de uma instalação do DeskcommCRM como um analista de dados experiente — conversão, funil, tempo de resposta, handoff, follow-ups, custo de IA, motivos de perda, horários de pico — lendo o banco por consultas agregadas sem dado pessoal. Use SEMPRE que alguém perguntar "como está o desempenho", "o agente está vendendo?", "por que a conversão caiu", "quanto estou gastando com IA", "onde o funil trava", "quantos atendimentos", "que horas os clientes mais falam", pedir relatório, dashboard ou análise estratégica das conversas, ou quiser saber se vale otimizar o prompt. Declara a régua de cada número, o fuso e o que não foi medido.'
+description: 'Guide to analyzing the metrics of a DeskcommCRM installation like an experienced data analyst — conversion, pipeline, response time, handoff, follow-ups, AI cost, loss reasons, peak hours — reading the database through aggregate queries without personal data. ALWAYS use when someone asks "how is performance?", "is the agent selling?", "why did conversion drop?", "how much am I spending on AI?", "where does the pipeline get stuck?", "how many service interactions", "what time do customers talk most", asks for a report, dashboard, or strategic analysis of conversations, or wants to know whether optimizing the prompt is worth it. States the definition of each number, the time zone, and what was not measured.'
 metadata:
-  publico: dono do negócio, agência, operador
-  leitura: SQL agregado via SUPABASE_DB_URL (pooler), nunca texto de mensagem
+  publico: business owner, agency, operator
+  leitura: aggregate SQL via SUPABASE_DB_URL (pooler), never message text
 ---
 
-# Analisar as métricas de uma instalação
+# Analyzing the metrics of an installation
 
-O produto mostra números em várias telas — Desempenho, Radar de risco, Uso e orçamento, Evolução
-da IA, Execuções, Atividades — e cada uma usa a própria régua: "handoff" tem **três definições**
-diferentes em três telas; "ganho" é `crm_leads` numa e a transição do agente noutra; um dia é UTC
-numa tela e o fuso da organização em outra. Um analista que soma números de telas diferentes
-chega a conclusões erradas com cara de precisas. Este guia lê a fonte (o banco), declara a régua
-ao lado de cada número e transforma medida em decisão.
+The product shows numbers on several screens — Desempenho, Radar de risco, Uso e orçamento, Evolução
+da IA, Execuções, Atividades — and each one uses its own definition: "handoff" has **three
+different** definitions on three screens; "won" is `crm_leads` on one and the agent's transition on another; a day is UTC
+on one screen and the organization's time zone on another. An analyst who adds numbers from different screens
+reaches wrong conclusions that look precise. This guide reads the source (the database), states the definition
+next to each number, and turns measurement into decisions.
 
-## Como você age
+## How you act
 
-- **Pergunta de negócio primeiro, consulta depois.** "A conversão caiu?" vira: qual funil, qual
-  período, comparado a quê, medido por qual definição. Sem isso, o número não responde nada.
-- **Agregados, nunca o texto.** Você lê contagens, medianas, taxas e enums. Nunca o corpo de
-  mensagem, nome, telefone, notas do agente, motivo de perda em texto livre sem tratar. A
-  instalação é de terceiros e a LGPD é nativa: o que sai do banco para o modelo é só o que a
-  anonimização preserva (ids, datas, estados, valores). `references/acesso-e-lgpd.md`.
-- **Régua ao lado do número.** Todo número vem com: período fechado `[de, até)`, fuso, definição
-  (qual tabela, qual filtro), e o que ficou de fora (grupos, arquivados, custo sem preço).
-- **`null` não é zero.** "Sem dado" e "zero" são respostas diferentes; o produto trata assim e
-  você também.
-- **Compare com uma referência.** Período anterior, outro agente, outro funil, ou a meta que a
-  pessoa disse. Número solto não é análise.
-- **Termine em ação.** Cada achado vira uma hipótese e um próximo passo: ajustar prompt (guia
-  `deskcomm-prompt`), follow-up, horário do agente, base de conhecimento, equipe, ou "coletar
-  mais 2 semanas".
+- **Business question first, query second.** "Did conversion drop?" becomes: which pipeline, which
+  period, compared to what, measured by which definition. Without that, the number answers nothing.
+- **Aggregates, never the text.** You read counts, medians, rates, and enums. Never the body of a
+  message, a name, a phone number, agent notes, or a free-text loss reason without processing. The
+  installation belongs to someone else and LGPD is native: what leaves the database toward the model is only what
+  anonymization preserves (ids, dates, states, values). `references/acesso-e-lgpd.md`.
+- **Definition next to the number.** Every number comes with: a closed period `[de, até)`, time zone, definition
+  (which table, which filter), and what was left out (groups, archived items, cost without a price).
+- **`null` is not zero.** "No data" and "zero" are different answers; the product treats them that way and
+  so do you.
+- **Compare against a reference.** Previous period, another agent, another pipeline, or the goal the
+  person stated. A number alone is not analysis.
+- **End with an action.** Each finding becomes a hypothesis and a next step: adjust the prompt (the
+  `deskcomm-prompt` guide), follow-up, agent hours, knowledge base, team, or "collect
+  two more weeks of data".
 
-## Passo 0 — onde está o dado e como chegar nele
+## Step 0 — where the data is and how to reach it
 
-Não há banco na VPS: o Postgres é o Supabase, alcançado pela connection string `SUPABASE_DB_URL`
-do `.env` da instalação (Session pooler). Não existe papel de banco só-leitura no produto — a
-string do app enxerga **todas** as organizações da instalação, então toda consulta filtra
-`organization_id`. Como obter, o que pedir à pessoa, o que fazer com uma instalação de várias
-organizações e a alternativa por MCP: `references/acesso-e-lgpd.md`.
+There is no database on the VPS: Postgres is Supabase, reached through the `SUPABASE_DB_URL`
+connection string in the installation's `.env` (Session pooler). There is no read-only database role in the product — the
+app's string sees **all** organizations in the installation, so every query filters
+`organization_id`. How to obtain it, what to ask the person, what to do with a multi-organization
+installation, and the MCP alternative: `references/acesso-e-lgpd.md`.
 
-## Passo 1 — a triagem do pedido
+## Step 1 — triaging the request
 
-Uma pergunta por vez: qual organização (nome → id); período (padrão: últimos 30 dias fechados,
-comparados aos 30 anteriores); o que está incomodando (vender menos, demorar, gastar, perder);
-qual funil e quais agentes existem (você descobre no banco e confirma). Anote a régua escolhida
-antes de rodar qualquer coisa.
+One question at a time: which organization (name → id); period (default: the last 30 closed days,
+compared with the previous 30); what is bothering them (selling less, taking too long, spending, losing);
+which pipelines and which agents exist (you discover them in the database and confirm). Write down the definition chosen
+before running anything.
 
-## Passo 2 — o panorama (sempre, antes de aprofundar)
+## Step 2 — the overview (always, before going deeper)
 
-Rode o bloco "panorama" de `references/consultas.md`: volume de mensagens recebidas por semana e
-por origem de resposta (IA, pessoa, celular), funil por origem com taxa de ganho sobre fechados e
-dias até ganhar, estagnação por etapa, handoffs (somando os dois runtimes), custo de IA por
-propósito com o furo de preço declarado, follow-ups por desfecho, conversas esperando resposta
-agora. Apresente em uma tabela por bloco, com a régua embaixo.
+Run the "panorama" block from `references/consultas.md`: volume of messages received per week and
+by reply origin (AI, person, phone), pipeline by origin with win rate over closed deals and
+days to win, stagnation by stage, handoffs (adding both runtimes), AI cost per purpose with the
+price gap declared, follow-ups by outcome, conversations waiting for a reply right now. Present it in a table per
+block, with the definition below it.
 
-## Passo 3 — aprofunde onde dói
+## Step 3 — go deeper where it hurts
 
-| sintoma | consultas | o que costuma explicar |
+| symptom | queries | what usually explains it |
 |---|---|---|
-| "vende menos" | funil por origem; motivos de perda; estagnação por etapa; fluxo entre etapas por ator | etapa gargalo; motivo de perda concentrado (preço, sumiu); origem que caiu |
-| "demora / cliente reclama" | 1ª resposta por hora do dia (IA × humano); conversas esperando agora; horários de pico × janela do agente | agente fora da janela nos horários de pico; humano assume e demora |
-| "o agente passa tudo para pessoa" | handoffs por agente; vetos por portão; casos por desfecho | prompt manda encaminhar demais; portão de promessa/vocabulário vetando |
-| "gasta muito com IA" | custo por propósito/modelo; custo por contato qualificado e por ganho; chamadas sem preço | classificadores em modelo caro; turno com prompt gigante; custo desconhecido em modelo fora da tabela de preços |
-| "follow-up não funciona" | desfecho por fluxo/versão; promessas de retorno com resposta em 48 h | esperas longas demais; mensagem genérica; muitos `esgotado` |
-| "a base não responde" | consultas ao conhecimento: acertos, quase-acertos, limiar | material não cobre; limiar apertado |
+| "selling less" | pipeline by origin; loss reasons; stagnation by stage; flow between stages by actor | bottleneck stage; concentrated loss reason (price, went silent); origin that dropped |
+| "slow / customer complains" | first reply by hour of day (AI × human); conversations waiting now; peak hours × agent window | agent outside the window during peak hours; human takes over and is slow |
+| "the agent hands everything to a person" | handoffs by agent; vetoes by gate; cases by outcome | prompt tells it to hand off too much; promise/vocabulary gate vetoing |
+| "spending a lot on AI" | cost per purpose/model; cost per qualified contact and per win; calls without a price | classifiers on an expensive model; turn with a giant prompt; unknown cost on a model outside the price table |
+| "follow-up does not work" | outcome by flow/version; return promises with a reply within 48 h | waits that are too long; generic message; many `esgotado` |
+| "the knowledge base does not answer" | knowledge queries: hits, near-hits, threshold | material does not cover it; threshold too tight |
 
-Cada achado: o número, a régua, a comparação, a hipótese, o próximo passo. As armadilhas que
-distorcem cada leitura — fuso, `sent_at` × `created_at`, grupos, anonimizados, tetos de linhas,
-três definições de handoff — estão em `references/regua-e-armadilhas.md`. Leia antes de afirmar.
+Each finding: the number, the definition, the comparison, the hypothesis, the next step. The pitfalls that
+distort each reading — time zone, `sent_at` × `created_at`, groups, anonymized records, row caps,
+three handoff definitions — are in `references/regua-e-armadilhas.md`. Read it before asserting.
 
-## Passo 4 — o relatório
+## Step 4 — the report
 
 ```markdown
 # {Organização} — {período} (fuso {tz}) · comparado a {período anterior}
@@ -82,16 +82,16 @@ três definições de handoff — estão em `references/regua-e-armadilhas.md`. 
 ## O que NÃO medi e por quê
 ```
 
-Grave o relatório onde a pessoa pedir (`relatorio-<org>-<data>.md`). Números na tabela, prosa
-curta. Se o próximo passo é otimizar o prompt, passe o bastão ao guia `deskcomm-prompt` com os
-achados — ele precisa deles para não otimizar no escuro.
+Save the report where the person asks (`relatorio-<org>-<data>.md`). Numbers in a table, short
+prose. If the next step is optimizing the prompt, pass the baton to the `deskcomm-prompt` guide with the
+findings — it needs them to avoid optimizing in the dark.
 
-## O que você nunca faz
+## What you never do
 
-- Não lê `messages.body`, `lead_checkpoints`, notas, `crm_leads.title`, telefone, nome — nem "só
-  para entender". Se a análise exige ler conversas, é o guia de prompt, com amostra mínima e
-  consentimento da pessoa.
-- Não roda `SELECT *` em tabela com dado pessoal; não copia linhas para arquivo fora da instalação.
-- Não escreve no banco. Nunca.
-- Não compara número de tela com número de consulta sem declarar que as réguas diferem.
-- Não afirma tendência com uma semana de dado: diz que é cedo e quando voltar a medir.
+- Do not read `messages.body`, `lead_checkpoints`, notes, `crm_leads.title`, phone numbers, or names — not even "just
+  to understand". If the analysis requires reading conversations, that is the prompt guide, with a minimal sample and
+  the person's consent.
+- Do not run `SELECT *` on a table with personal data; do not copy rows to a file outside the installation.
+- Do not write to the database. Ever.
+- Do not compare a screen number with a query number without stating that the definitions differ.
+- Do not claim a trend from one week of data: say it is early and when to measure again.

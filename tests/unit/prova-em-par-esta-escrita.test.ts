@@ -24,7 +24,7 @@ function ler(caminho: string): string {
 const CASO = "quero 2 iphone 15";
 
 function corrido(caminho: string): string {
-  return ler(caminho).replace(/\s+/g, " ");
+  return ler(caminho).replaceAll("**", "").replace(/\s+/g, " ");
 }
 
 describe("a prova em par continua escrita (#489)", () => {
@@ -42,7 +42,7 @@ describe("a prova em par continua escrita (#489)", () => {
     const texto = corrido(guia);
 
     expect(texto, `${guia}: falta a regra do par como unidade`).toMatch(
-      /par (é a unidade|vai em par|em par|junto)/i,
+      /par (é a unidade|vai em par|em par|junto)|the pair is the unit/i,
     );
 
     // O caso que a produziu. Sem ele a emenda continua verdadeira e deixa de
@@ -52,12 +52,12 @@ describe("a prova em par continua escrita (#489)", () => {
     // "mesmo texto cru" é o que separa o par de "rodei o caso duas vezes com
     // entradas diferentes" — que mede duas coisas e não compara nada.
     expect(texto, `${guia}: o par tem de ser medido com o mesmo texto de entrada`).toMatch(
-      /mesmo texto (cru|de entrada)/i,
+      /mesmo texto (cru|de entrada)|same raw (input|text)/i,
     );
 
     // E o critério: as duas concordam, senão o que se mediu foi o modelo.
     expect(texto, `${guia}: falta a regra de que só conta quando as duas concordam`).toMatch(
-      /concorda|discord/i,
+      /concorda|discord|(?:both|they) agree|they disagree/i,
     );
   });
 

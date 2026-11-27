@@ -1,79 +1,79 @@
-# Núcleo ou extensão — a régua, e os dois lados dela
+# Core or extension — the rule, and both sides of it
 
-A lei é [`docs/doctrine/extensoes.md`](../../../../docs/doctrine/extensoes.md). Aqui está ela
-aplicada, com exemplos dos dois lados, porque a régua é curta e a aplicação é que engana.
+The law is [`docs/doctrine/extensoes.md`](../../../../docs/doctrine/extensoes.md). Here it is
+applied, with examples on both sides, because the rule is short and its application is what deceives.
 
-## A pergunta que decide
+## The deciding question
 
-> **Se nenhuma organização desta instalação ativar isto, a operação comum continua inteira?**
+> **If no organization on this installation activates this, does ordinary operation remain complete?**
 
-Se **sim**, pode ser extensão. Se **não** — porque identidade, autorização, isolamento, auditoria,
-contratos ou a cadeia de envio dependem disto —, é núcleo.
+If **yes**, it may be an extension. If **no** — because identity, authorization, isolation, auditing,
+contracts, or the delivery chain depend on it — it is core.
 
-Repare no que a pergunta **não** é: não é *"isto serve a muita gente?"*. Ser útil a vários setores
-é indício de reuso, não obrigação de ficar ligado para todos. Uma rotina de comissão serve a
-clínica, imobiliária e loja, e continua sendo extensão; o log de auditoria serve só a quem audita,
-e é núcleo.
+Note what the question is **not**: it is not *"does this serve many people?"*. Being useful to several sectors
+is a sign of reuse, not an obligation to be on for everyone. A commission routine serves the
+clinic, real estate agency, and store, and remains an extension; the audit log serves only those who audit,
+and it is core.
 
-## Os quatro destinos
+## The four destinations
 
-| Destino | O que sustenta a classificação |
+| Destination | What supports the classification |
 |---|---|
-| **Núcleo** | Operação comum ou garantia compartilhada: contatos, conversas, funis, identidade, autorização, trilha de ações, infraestrutura de IA, cadeia de envio. Correção de comportamento já entregue fica no componente responsável. |
-| **Extensão** | Jornada adicional, aparência, integração ou especialização de nicho, com configuração, dados e manutenção próprios, cuja ausência não compromete a operação comum. |
-| **Ambos** | Um ponto genérico no núcleo e uma extensão que o consome. O ponto só entra com consumidor real, contrato e prova dos dois lados — não existe inventário de ganchos hipotéticos. |
-| **Infraestrutura / documentação** | Build, CI, kit de instalação, ferramenta interna, documentação. Um `update.sh` que falhava é infraestrutura. |
+| **Core** | Ordinary operation or shared guarantee: contacts, conversations, pipelines, identity, authorization, action trail, AI infrastructure, delivery chain. Fixing behavior already shipped stays in the responsible component. |
+| **Extension** | Additional journey, appearance, integration, or niche specialization, with its own configuration, data, and maintenance, whose absence does not compromise ordinary operation. |
+| **Both** | A generic hook in the core and an extension that consumes it. The hook only enters with a real consumer, a contract, and proof on both sides — there is no inventory of hypothetical hooks. |
+| **Infrastructure / documentation** | Build, CI, installation kit, internal tooling, documentation. An `update.sh` that was failing is infrastructure. |
 
-## Extensão — exemplos
+## Extension — examples
 
-- **Comanda de barbearia**, **comissão de vendedor**, **cartão de fidelidade**: jornada de nicho
-  com dados próprios; desligada, ninguém perde conversa, funil nem envio.
-- **Tema visual**, **conjunto de orientações de um método de vendas**: aparência e conteúdo.
-- **Integração com um ERP específico de um segmento**: quem não usa aquele ERP não perde nada.
-- **Um roteiro de pós-atendimento de clínica** (o pacote de exemplo desta skill): texto que orienta
-  e leva às telas que já existem.
+- **Barber shop ledger**, **salesperson commission**, **loyalty card**: a niche journey
+  with its own data; turned off, nobody loses a conversation, pipeline, or send.
+- **Visual theme**, **a set of guidelines for a sales method**: appearance and content.
+- **Integration with a segment-specific ERP**: those who do not use that ERP lose nothing.
+- **A clinic post-service script** (this skill's example package): text that guides
+  and leads to screens that already exist.
 
-## Núcleo — exemplos, e por que doem
+## Core — examples, and why they hurt
 
-- **Caixa: contas, formas de pagamento, plano de contas, lançamento avulso.** É núcleo **por
-  decisão do dono do produto**, não por dedução da régua — está escrito na doutrina. O que vira
-  extensão é o que fica **em cima** dele. "Financeiro" não é um destino só.
-- **Papéis, permissão, MFA, isolamento entre organizações**: são a garantia compartilhada. Uma
-  instalação sem eles não é uma instalação mais simples, é uma instalação quebrada.
-- **Auditoria e recibos**: se pudessem ser desligados, a prova de quem fez o quê seria opcional.
-- **Cadeia de envio do WhatsApp, anti-banimento, detecção de STOP**: a operação comum inteira
-  depende disso; e uma regra de opt-out que valesse só para quem instalou algo é um passivo legal.
-- **Corrigir um comportamento que já foi distribuído.** Se o funil erra uma conta, o conserto é no
-  funil. Classificar como "seria extensão" não autoriza tirar do núcleo o que já está na VPS de
-  alguém: isso exige equivalência demonstrada e migração explícita.
+- **Finance: accounts, payment methods, chart of accounts, one-off entry.** It is core **by
+  the product owner's decision**, not by deduction from the rule — it is written in the doctrine. What becomes an
+  extension is what sits **on top of** it. "Finance" is not a single destination.
+- **Roles, permissions, MFA, isolation between organizations**: they are the shared guarantee. An
+  installation without them is not a simpler installation, it is a broken one.
+- **Auditing and receipts**: if they could be turned off, proof of who did what would be optional.
+- **WhatsApp delivery chain, anti-ban, STOP detection**: the whole ordinary operation
+  depends on it; and an opt-out rule that applied only to whoever installed something is a legal liability.
+- **Fixing behavior that has already been distributed.** If the pipeline gets a calculation wrong, the fix is in the
+  pipeline. Classifying it as "would be an extension" does not authorize removing from the core what is already on someone's VPS:
+  that requires demonstrated equivalence and an explicit migration.
 
-## "Ambos" — o caso mais comum de PR grande
+## "Both" — the most common case of a large PR
 
-Você quer uma jornada de nicho, e ela precisa de um ponto que o núcleo não oferece. O destino é
-**ambos**: um ponto genérico no núcleo, com contrato, e a extensão que o consome. A condição é
-dura de propósito — o ponto entra **com o consumidor real junto**, não antes. Inventário de
-ganchos que talvez alguém use é dívida com cara de arquitetura.
+You want a niche journey, and it needs a hook the core does not offer. The destination is
+**both**: a generic hook in the core, with a contract, and the extension that consumes it. The condition is
+deliberately hard — the hook enters **together with the real consumer**, not before. An inventory of
+hooks that someone might use is debt wearing the clothes of architecture.
 
-Na prática, isso quase sempre quer dizer: abra uma issue descrevendo a jornada inteira e espere o
-desenho do ponto, em vez de mandar o gancho sozinho.
+In practice, that almost always means: open an issue describing the whole journey and wait for the
+hook's design, instead of sending the hook alone.
 
-## O que fazer quando o destino é "extensão" e a ferramenta ainda não existe
+## What to do when the destination is "extension" and the tool does not exist yet
 
-Este é o caso mais frequente hoje, e a resposta honesta importa mais que a régua.
+This is the most frequent case today, and an honest answer matters more than the rule.
 
-O pacote declarativo que existe **não tem tabela, tela, menu nem código**. Comanda, comissão e
-fidelidade são extensões pela régua e **não são construíveis como pacote hoje** — precisam guardar
-dado. O caminho delas é o módulo nativo da
-[ADR-0002](../../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md), aceita em 17/09/2026 e
-**ainda não construída**. Não há data, e este guia não inventa uma.
+The declarative package that exists has **no table, screen, menu, or code**. Ledger, commission, and
+loyalty are extensions by the rule and **cannot be built as a package today** — they need to store
+data. Their path is the native module from
+[ADR-0002](../../../../docs/adr/0002-tabelas-de-modulo-num-banco-so.md), accepted on 2026-09-17 and
+**not yet built**. There is no date, and this guide does not invent one.
 
-A doutrina prevê exatamente esta situação: *"enquanto a plataforma está em construção, 'extensão' é
-destino, não exigência de usar uma ferramenta que ainda não existe"*. Então:
+The doctrine anticipates exactly this situation: *"while the platform is being built, 'extension' is a
+destination, not a requirement to use a tool that does not yet exist"*. So:
 
-1. Não jogue fora o trabalho. Registre a jornada numa issue, com o que ela precisa guardar.
-2. Se parte do que você fez é genérica e útil ao núcleo hoje (um conserto, um ponto que a operação
-   comum já usa), separe essa parte — ela entra pelo caminho normal de PR.
-3. Se o que sobra é conteúdo — orientação, roteiro, sequência de passos —, isso **é** empacotável
-   hoje. Vire um pacote declarativo e envie.
-4. Todo PR que muda comportamento declara o destino e a razão (item 18 do Definition of Done).
-   Declarar "extensão, e a jornada com dados espera a ADR-0002" é uma resposta completa.
+1. Do not throw the work away. Record the journey in an issue, with what it needs to store.
+2. If part of what you did is generic and useful to the core today (a fix, a hook that ordinary operation
+   already uses), separate that part — it enters through the normal PR path.
+3. If what remains is content — guidance, a script, a sequence of steps — that **is** packageable
+   today. Turn it into a declarative package and submit it.
+4. Every PR that changes behavior declares the destination and the reason (Definition of Done item 18).
+   Declaring "extension, and the data-carrying journey waits for ADR-0002" is a complete answer.

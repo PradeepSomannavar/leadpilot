@@ -345,11 +345,11 @@ T11 → T12 → T13
 
 ```
 Phase 1: T1 → T2 → T3
-Phase 2: T4 can start after T1 [not P with T3 — T5 needs both]
+Phase 2: T4 pode começar após T1 [não P com T3 — T5 precisa dos dois]
          T4 → T5 → T6
 Phase 3: T7 → T8 → T9 → T10 → T11
-         T10 depends on T7+T3 (T3 already done)
-Phase 4: T12 after T5; T13 after T11+T12
+         T10 depende T7+T3 (T3 já feito)
+Phase 4: T12 após T5; T13 após T11+T12
 ```
 
 No task marked `[P]` with an e2e/db test is parallel-safe.
@@ -405,7 +405,7 @@ T10 in the Phase 3 diagram sits after T9; the body says T7+T3. **Align:** T10 ca
 ```
 T7 ─┬→ T8 → T9 → T11
     └→ T10
-T10 does not depend on T8.
+T10 não depende de T8.
 ```
 
 ---

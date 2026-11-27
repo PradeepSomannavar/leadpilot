@@ -76,7 +76,7 @@ There are two paths, and both come from the kit:
 | | Supabase in the cloud (`install.sh`) | Supabase on the server itself (`install-single-server.sh`) |
 |---|---|---|
 | server | 4 GB of RAM is enough | **minimum 4 GB, 8 GB recommended**, plus around 40 GB of free disk (the Supabase images are large, on the order of 9 GB; after installing, `docker system df` shows the real figure) |
-| what the person provides | a Supabase account (token or 4 screenshots of the panel) | only the domain |
+| what the person provides | a Supabase account (token or 4 values copied from the panel) | only the domain |
 | distance to the database | the project's region: outside São Paulo, every query crosses the continent | inside the server |
 | limits | the plan's: on the free tier, 500 MB of database, 1 GB of files, and a disk read/write quota that a large import exhausts | the server's disk |
 | backup | the free tier does not do it; `backup.sh` covers the database and WhatsApp | `backup.sh` covers the database, WhatsApp, **and attached files** — and becomes the only copy |
@@ -101,7 +101,7 @@ With it, the installer creates the project itself, discovers the right connectio
 real connection, **and configures the e-mail links** (reset password, confirm signup, accept
 invite). The token is not stored anywhere: it is used once and disappears.
 
-Without a token: it takes 4 screenshots of the panel (Project URL, anon key, service_role key, and the connection string
+Without a token: copy 4 values from the panel (Project URL, anon key, service_role key, and the connection string
 **Session pooler in URI mode** — never "Direct connection", which is IPv6-only and will not connect from a
 VPS). And one manual step remains that **matters**: Site URL and Redirect URLs, otherwise "forgot my password"
 arrives with a broken link. Details, free plan, and self-hosted Supabase: `references/supabase.md`.

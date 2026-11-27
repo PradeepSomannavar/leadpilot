@@ -1,61 +1,61 @@
-# Por que o pacote foi recusado
+# Why the package was rejected
 
-O parser recusa **o pacote inteiro** e não diz qual campo errou — de propósito: a mensagem pública
-nunca incorpora bytes nem texto do pacote. Então a depuração é por eliminação, e o
-`.agents/skills/deskcomm-extensao/scripts/validar-pacote.sh` é o caminho curto: ele roda o mesmo schema, do seu lado, antes de
-qualquer envio.
+The parser rejects **the entire package** and deliberately does not identify the invalid field:
+the public message never includes bytes or text from the package. Troubleshoot by elimination.
+The quickest route is `.agents/skills/deskcomm-extensao/scripts/validar-pacote.sh`, which runs the
+same schema locally before you submit anything.
 
-## `extension_invalid_package` — o schema recusou
+## `extension_invalid_package` — the schema rejected the package
 
-Em ordem de frequência esperada (a lista sai da leitura do schema, não de uma medição de campo —
-não há pacote de terceiro publicado ainda):
+In order of expected frequency (based on reading the schema, not on field measurements; no
+third-party packages have been published yet):
 
-| Causa | Como aparece | Conserto |
+| Cause | What it looks like | Fix |
 |---|---|---|
-| Chave que o schema não conhece | qualquer campo extra no topo ou dentro de `display`, `configuration`, card, bloco ou `action` | tire. Autoria, site, etiqueta e imagem **não** moram no pacote |
-| `"en"` num texto localizado | `{ "pt-BR": …, "en": … }` | só `pt-BR` (obrigatório) e `es` (opcional) |
-| Texto vazio ou só espaços | `{ "pt-BR": "" }` | todo texto localizado precisa de conteúdo |
-| Estouro de caractere | título com 101, corpo com 2.001 | conte **caracteres**, não bytes |
-| Slug com maiúscula, acento, espaço ou `_` | `publisher: "Minha_Clínica"` | `minha-clinica` |
-| Versão com sufixo | `"1.0.0-beta"`, `"v1.0.0"` | `x.y.z`, inteiros, sem zero à esquerda |
-| `permissions` vazia, repetida ou com nome inventado | `["navigation.tarefas"]` | o vocabulário está em `lib/extensions/capacidades.ts` |
-| `dependencies` com algo dentro | `["outra-extensao"]` | exatamente `[]` |
-| Dois cards com o mesmo `id` | | `id` é único dentro do pacote |
-| Mais de 4 cards, mais de 8 blocos | | corte, ou divida em dois pacotes |
-| Chave repetida no mesmo objeto, comentário `//`, vírgula final | JSON que o seu editor aceita e o parser não | JSON estrito |
+| Unknown key | any extra field at the top level or inside `display`, `configuration`, a card, a block, or `action` | remove it; authorship, website, tags, and images do **not** belong in the package |
+| `"en"` in localized text | `{ "pt-BR": …, "en": … }` | only `pt-BR` (required) and `es` (optional) |
+| Empty or whitespace-only text | `{ "pt-BR": "" }` | every localized text value needs content |
+| Character limit exceeded | 101 characters in the title, 2,001 in the body | count **characters**, not bytes |
+| Slug with uppercase letters, accents, spaces, or `_` | `publisher: "Minha_Clínica"` | `minha-clinica` |
+| Version with extra characters | `"1.0.0-beta"`, `"v1.0.0"` | `x.y.z`, integers without leading zeros |
+| Empty `permissions`, duplicate entries, or an unknown name | `["navigation.tarefas"]` | see `lib/extensions/capacidades.ts` for allowed names |
+| Nonempty `dependencies` | `["outra-extensao"]` | exactly `[]` |
+| Two cards with the same `id` | | each `id` must be unique within the package |
+| More than 4 cards or more than 8 blocks | | cut content or split it into two packages |
+| Duplicate key in the same object, `//` comment, or trailing comma | JSON that your editor accepts but the parser does not | use strict JSON |
 
-## `extension_incompatible` — o schema passou, o host recusou
+## `extension_incompatible` — the schema passed, but the host rejected the package
 
-O motivo vem nomeado. Os seis:
+The response names one of these six reasons:
 
-| Motivo | O que houve |
+| Reason | What happened |
 |---|---|
-| `host_api_unsupported` | a sua janela não contém o host atual. `{"min":1,"max":1}` num host 2 é o caso típico — e é o comportamento correto: você declarou até onde garantia |
-| `permission_unsupported` | permissão fora do vocabulário, **ou** um card usa uma porta que você não declarou |
-| `capability_unsupported` | `capability` fora do vocabulário |
-| `format_version_unsupported` | `format_version` diferente de 1 |
-| `profile_unsupported` | `profile` diferente de `"declarative"` |
-| `dependency_unsupported` | `dependencies` não vazia |
+| `host_api_unsupported` | your compatibility range does not include the current host. `{"min":1,"max":1}` on host version 2 is typical — and correct: the package declares which versions it supports |
+| `permission_unsupported` | an unknown permission, **or** a card uses an entry point you did not declare |
+| `capability_unsupported` | an unknown `capability` |
+| `format_version_unsupported` | `format_version` is not 1 |
+| `profile_unsupported` | `profile` is not `"declarative"` |
+| `dependency_unsupported` | `dependencies` is not empty |
 
-A cobertura permissão × capacidade é a que mais pega gente honesta: acrescentar um card novo com uma
-porta nova exige acrescentar a permissão **junto**, na mesma versão.
+Permission coverage is easy to miss: when adding a card with a new entry point, add its
+permission **at the same time**, in the same version.
 
-## Erros que só aparecem depois, com o catálogo
+## Errors that appear later, in the catalog
 
-| Código | O que houve |
+| Code | What happened |
 |---|---|
-| `extension_digest_mismatch` | os bytes baixados não batem com o `sha256` do catálogo. Quase sempre: o arquivo foi reformatado (um espaço, uma quebra de linha, um editor que salva com BOM) depois de o digest ser calculado |
-| `extension_version_conflict` | a mesma versão já existe com bytes diferentes. Versão publicada é imutável; mudou o conteúdo, mudou o número |
-| `extension_payload_too_large` | passou de 64 KiB, ou estourou profundidade, nós ou propriedades por objeto |
-| `extension_unsafe_origin` | a origem do catálogo não é permitida (endereço especial, redirect, credencial na URL) |
-| `extension_card_unavailable` | alguém clicou num card que a versão instalada não tem mais — você renomeou um `id` entre versões |
+| `extension_digest_mismatch` | the downloaded bytes do not match the catalog's `sha256`. Usually, the file was reformatted after the digest was calculated (a space, a line break, or an editor saving with a BOM) |
+| `extension_version_conflict` | the same version already exists with different bytes. Published versions are immutable; change the version number when the content changes |
+| `extension_payload_too_large` | the package exceeded 64 KiB or the limit on depth, nodes, or properties per object |
+| `extension_unsafe_origin` | the catalog origin is not allowed (special address, redirect, or credentials in the URL) |
+| `extension_card_unavailable` | someone clicked a card the installed version no longer has because you renamed an `id` between versions |
 
-## Erros que não são seus
+## Errors outside the package author's control
 
-- **`extension_active_limit`, `extension_catalog_limit`, `extension_installation_limit`**: tetos da
-  instalação, não do pacote (`grep -n ">= 8\|>= 128" supabase/migrations/*_0271_*.sql`).
-- **`extension_core_update_in_progress`**: o CRM está se atualizando. Publicar espera o sistema;
-  tirar não espera.
-- **`extension_removed`**: quem administra a instalação removeu a extensão. A configuração das
-  organizações continua guardada, e uma reinstalação traz os vínculos **desativados** — a
-  plataforma não reativa uma decisão que é da organização.
+- **`extension_active_limit`, `extension_catalog_limit`, `extension_installation_limit`**:
+  installation limits, not package limits (`grep -n ">= 8\|>= 128" supabase/migrations/*_0271_*.sql`).
+- **`extension_core_update_in_progress`**: the CRM is updating. Publishing waits for the system;
+  removal does not.
+- **`extension_removed`**: the installation administrator removed the extension. Organization
+  settings are preserved, and reinstalling restores the associations as **inactive**. The
+  platform does not make reactivation decisions for an organization.

@@ -1,68 +1,68 @@
-# Domínio, DNS e o proxy que já existe
+# Domain, DNS, and an existing proxy
 
-## O que precisa existir
+## What must exist
 
-Um registro **A** ligando o nome que a pessoa escolheu (ex.: `crm.suaempresa.com.br`) ao IP da
-VPS. Só isso. O certificado (o cadeado) é emitido sozinho pelo Caddy do kit — ou pelo proxy da
-hospedagem, quando ela já tem um — assim que o nome apontar para o servidor.
+An **A** record linking the name the person chose (e.g. `crm.suaempresa.com.br`) to the VPS IP.
+That is all. The certificate (the padlock) is issued automatically by the kit's Caddy — or by the hosting
+proxy, when it already has one — as soon as the name points to the server.
 
-Descubra o IP da VPS de dentro dela: `curl -s https://api.ipify.org`.
+Find out the VPS IP from inside it: `curl -s https://api.ipify.org`.
 
-## Passo a passo por registrador (linguagem de quem nunca fez)
+## Step by step per registrar (in the words of someone who has never done it)
 
-Abra o painel onde o domínio foi comprado e procure "DNS", "Zona DNS" ou "Gerenciar DNS".
+Open the panel where the domain was purchased and look for "DNS", "DNS Zone", or "Manage DNS".
 
-| registrador | onde clicar | o que preencher |
+| registrar | where to click | what to fill in |
 |---|---|---|
-| **Registro.br** | Painel → domínio → *Editar zona* (se o domínio usa os servidores DNS do Registro.br) | *Tipo* `A`, *Nome* `crm` (o subdomínio; vazio ou `@` para o domínio raiz), *Dados* o IP da VPS |
-| **GoDaddy** | *Meus produtos* → domínio → *DNS* → *Adicionar registro* | *Tipo* `A`, *Nome* `crm`, *Valor* o IP, *TTL* padrão |
-| **Cloudflare** | *DNS* → *Records* → *Add record* | *Type* `A`, *Name* `crm`, *IPv4* o IP, **Proxy status: DNS only (nuvem cinza)** — a laranja esconde o IP e o instalador diz que o domínio não aponta para cá; volte para laranja só depois do cadeado, se quiser |
-| **Hostinger / HostGator (painel de domínio)** | *Domínios* → domínio → *DNS / Zona DNS* | igual: `A`, `crm`, IP |
-| **Google Domains / Squarespace** | *DNS* → *Registros personalizados* | igual |
+| **Registro.br** | Panel → domain → *Editar zona* (if the domain uses Registro.br's DNS servers) | *Tipo* `A`, *Nome* `crm` (the subdomain; empty or `@` for the root domain), *Dados* the VPS IP |
+| **GoDaddy** | *Meus produtos* → domain → *DNS* → *Adicionar registro* | *Tipo* `A`, *Nome* `crm`, *Valor* the IP, *TTL* default |
+| **Cloudflare** | *DNS* → *Records* → *Add record* | *Type* `A`, *Name* `crm`, *IPv4* the IP, **Proxy status: DNS only (gray cloud)** — the orange one hides the IP and the installer says the domain does not point here; switch back to orange only after the padlock appears, if you want |
+| **Hostinger / HostGator (domain panel)** | *Domínios* → domain → *DNS / Zona DNS* | same thing: `A`, `crm`, IP |
+| **Google Domains / Squarespace** | *DNS* → *Registros personalizados* | same thing |
 
-Se o domínio foi comprado num lugar e os servidores DNS apontam para outro (ex.: comprado na
-GoDaddy, DNS na Cloudflare), o registro se cria **onde estão os servidores DNS**.
+If the domain was purchased in one place and the DNS servers point to another (e.g. bought at
+GoDaddy, DNS at Cloudflare), the record is created **where the DNS servers are**.
 
-## Conferir se já valeu
+## Checking whether it has taken effect
 
 ```bash
 getent ahosts crm.suaempresa.com.br | awk '{print $1}' | sort -u
 ```
 
-Se aparecer o IP da VPS, valeu. Costuma levar minutos; pode levar até algumas horas em
-registradores lentos. O instalador **espera junto**: Enter reconsulta, `c` continua sem cadeado
-(o site sobe em HTTP e o certificado sai quando o DNS valer), `s` sai guardando as respostas.
+If the VPS IP appears, it has taken effect. It usually takes minutes; it can take a few hours at
+slow registrars. The installer **waits along with you**: Enter re-queries, `c` continues without a padlock
+(the site comes up over HTTP and the certificate is issued once DNS takes effect), `s` exits while saving the answers.
 
-Um domínio pode ter também um registro **AAAA** (IPv6) apontando para outro lugar; o instalador
-aceita desde que **um** dos endereços seja o da VPS. Se o cadeado não sair mesmo com o A certo,
-apague o AAAA antigo.
+A domain may also have an **AAAA** record (IPv6) pointing elsewhere; the installer
+accepts it as long as **one** of the addresses is the VPS's. If the padlock still does not appear even with the right A record,
+delete the old AAAA.
 
-## O proxy que já existe (antes de rodar o instalador)
+## An existing proxy (before running the installer)
 
-Algumas hospedagens entregam a VPS com um proxy ocupando as portas 80/443. Descubra antes:
+Some hostings deliver the VPS with a proxy occupying ports 80/443. Find out first:
 
 ```bash
 docker ps --format '{{.Names}}|{{.Image}}|{{.Ports}}'
 ss -ltnp | grep -E ':80 |:443 '
 ```
 
-| o que você vê | o que fazer |
+| what you see | what to do |
 |---|---|
-| nada nas portas **e a VPS tem IP público alcançável** | siga normal — o Caddy do kit cuida do certificado |
-| nada nas portas, mas a VPS está **atrás de NAT/CGNAT** (o domínio não alcança a máquina) | declare `REVERSE_PROXY=cloudflared` no `.env` e use o Cloudflare Tunnel — ver `problemas-e-armadilhas.md` |
-| contêiner `traefik` **publicando** 80/443 (Coolify, Dokploy, CapRover) | deixe o instalador detectar: ele grava `REVERSE_PROXY=traefik` e publica o CRM por etiquetas no Traefik da hospedagem |
-| Traefik em `--network host` (Hostinger) — a coluna de portas sai vazia | o instalador **pergunta** se é ele quem atende o domínio; responda `s`. Em `--yes`, escreva `REVERSE_PROXY=traefik` no `.env` antes |
-| `nginx`/`apache` do próprio sistema (CloudPanel, cPanel) | não é detectado. Prepare o `.env` seguindo `docs/runbooks/cloudpanel.md` (`REVERSE_PROXY=traefik` mais rede e entrypoints) **antes** de rodar |
+| nothing on the ports **and the VPS has a reachable public IP** | proceed normally — the kit's Caddy handles the certificate |
+| nothing on the ports, but the VPS is **behind NAT/CGNAT** (the domain cannot reach the machine) | declare `REVERSE_PROXY=cloudflared` in `.env` and use Cloudflare Tunnel — see `problemas-e-armadilhas.md` |
+| a `traefik` container **publishing** 80/443 (Coolify, Dokploy, CapRover) | let the installer detect it: it writes `REVERSE_PROXY=traefik` and publishes the CRM through labels on the hosting's Traefik |
+| Traefik in `--network host` (Hostinger) — the ports column comes out empty | the installer **asks** whether it is the one serving the domain; answer `s`. With `--yes`, write `REVERSE_PROXY=traefik` in `.env` beforehand |
+| the system's own `nginx`/`apache` (CloudPanel, cPanel) | not detected. Prepare `.env` following `docs/runbooks/cloudpanel.md` (`REVERSE_PROXY=traefik` plus network and entrypoints) **before** running |
 
-Nunca desligue o proxy da hospedagem para "liberar as portas": ele é quem dá HTTPS ao que o painel
-instala, e desligá-lo quebra as automações dela.
+Never disable the hosting proxy to "free the ports": it is what provides HTTPS to whatever the panel
+installs, and disabling it breaks its automations.
 
-Nessas VPS, todo `docker compose ... up -d` leva os **dois** arquivos de compose (ver
-`scripts-do-kit.md`); esquecer o segundo deixa o domínio inteiro em 404.
+On those VPSs, every `docker compose ... up -d` takes **both** compose files (see
+`scripts-do-kit.md`); forgetting the second leaves the entire domain returning 404.
 
-## Trocar o domínio depois
+## Changing the domain later
 
-Rode `bash hostgator-setup-kit/install.sh` de novo, corrija o `DOMAIN` pelo número na tela de
-conferência e aponte o registro A do domínio novo. Os links dos e-mails de acesso precisam
-acompanhar: com o token do Supabase, `bash hostgator-setup-kit/marca-emails.sh` regrava Site URL e
+Run `bash hostgator-setup-kit/install.sh` again, fix `DOMAIN` using the number on the
+review screen, and point the new domain's A record. The access e-mail links must
+follow: with the Supabase token, `bash hostgator-setup-kit/marca-emails.sh` rewrites Site URL and
 Redirect URLs.

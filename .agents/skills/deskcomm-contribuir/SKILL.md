@@ -25,7 +25,7 @@ rate for fork PRs is zero. Rework is the bottleneck, and measurement prevents it
   is better than one that claims every check passed. Maintainers verify what remains; that is the
   public standard.
 - **Sabotage before saying "tested."** A test that does not fail when the fix is removed does not
-  guarda nada.
+  protect anything.
 
 ## Step 0 — identify the contributor
 
@@ -100,7 +100,7 @@ main (the remote pointing to `melgarafael/DeskcommCRM`, whatever its name; on a 
 That population does not include open PRs; the hook message says so and points to
 `pnpm checar:colisao-de-migration`, which also checks open PRs. `NNNN` comes from the canonical filename position
 (`^[0-9]{14}_([0-9]{4})_`), and the rule is in `migration-populacao.sh`, in the repository root's `scripts/` directory (issue #1273);
-`pre-push` rejects pushes to `main`; both hooks also warn (without blocking) when a
+`pre-push` rejects pushes to `main`; both hooks also warn (without blocking) when
 the commit is signed as `root@…` or has no email—the work will not appear on the author's GitHub
 profile. Maintainers use their own hooks (`loop/hooks`); the script refuses to overwrite them.
 
