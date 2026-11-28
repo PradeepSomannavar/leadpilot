@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/cron/agenda-google-refresh — o anti-morte da agenda conectada. */
+/** GET/POST /api/v1/cron/agenda-google-refresh — keeps the connected calendar alive. */
 
 import { NextResponse, type NextRequest } from "next/server";
 import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";

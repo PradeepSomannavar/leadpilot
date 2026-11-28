@@ -41,7 +41,7 @@ describe("encontrarPropostasVencidas", () => {
   });
 
   it("two organizations in different timezones: 'today' is computed PER ORGANIZATION, not globally (D8)", () => {
-    // 2026-06-16T02:00:00Z: já é 15/06 às 23h em America/Sao_Paulo (UTC-3),
+    // 2026-06-16T02:00:00Z: it is 15/06 at 23h in America/Sao_Paulo (UTC-3),
     // but it's already 06/16 in Europe/Lisbon (European summer, UTC+1 => 03h).
     const now = new Date("2026-06-16T02:00:00Z");
     const timezoneByOrganization = new Map([["org-sp", "America/Sao_Paulo"], ["org-lisboa", "Europe/Lisbon"]]);

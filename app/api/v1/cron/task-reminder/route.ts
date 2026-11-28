@@ -90,12 +90,12 @@ export function prazoDaOcasiao(deadline: string | null | undefined): string | nu
 }
 
 /** Occasion the TASK requests NOW — the decision side. */
-export function ocasiaoDaTarefa(tarefa: TarefaLida, category: TipoDeAvisoDeTarefa): OcasiaoDoAviso {
+export function ocasiaoDaTarefa(task: TarefaLida, category: TipoDeAvisoDeTarefa): OcasiaoDoAviso {
   return {
     categoria: category,
-    tarefaId: tarefa.id,
-    responsavel: tarefa.assigned_to,
-    prazo: prazoDaOcasiao(tarefa.due_date),
+    tarefaId: task.id,
+    responsavel: task.assigned_to,
+    prazo: prazoDaOcasiao(task.due_date),
   };
 }
 
@@ -113,17 +113,17 @@ export function ocasiaoDoAvisoSalvo(notice: AvisoGravado): OcasiaoDoAviso | null
 }
 
 /** The "already notified" lock: the full occasion, as a string. */
-export function chaveDoAviso(ocasiao: OcasiaoDoAviso): string {
+export function chaveDoAviso(occasion: OcasiaoDoAviso): string {
     // `|` doesn't occur in kind, UUID, or ISO-8601: the key can't be ambiguous.
-  return [ocasiao.categoria, ocasiao.tarefaId, ocasiao.responsavel ?? "", ocasiao.prazo ?? ""].join("|");
+  return [occasion.categoria, occasion.tarefaId, occasion.responsavel ?? "", occasion.prazo ?? ""].join("|");
 }
 
 /** Occasions already represented by a Central item — the lock read, kept pure. */
 export function chavesJaAvisadas(notices: readonly AvisoGravado[]): Set<string> {
   const keys = new Set<string>();
   for (const notice of notices) {
-    const ocasiao = ocasiaoDoAvisoSalvo(notice);
-    if (ocasiao) keys.add(chaveDoAviso(ocasiao));
+    const occasion = ocasiaoDoAvisoSalvo(notice);
+    if (occasion) keys.add(chaveDoAviso(occasion));
   }
   return keys;
 }
@@ -142,35 +142,35 @@ export function lembretesDaRodada(
   now: Date,
 ): LembreteDecidido[] {
   const decided: LembreteDecidido[] = [];
-  for (const tarefa of input.tarefas) {
+  for (const task of input.tarefas) {
         // Without an assignee, there is nobody to notify — and the notice would land in Central with no
         // owner, creating noise that teaches people to ignore Central (same reason as …
-    if (!tarefa.assigned_to) continue;
+    if (!task.assigned_to) continue;
         // Revoking a member doesn't clear `assigned_to`: only someone still on the team of the TASK's
         // ORGANIZATION receives it — same rule as `send_email` (#2794) and …
-    if (!input.membrosAtivos.has(`${tarefa.organization_id}:${tarefa.assigned_to}`)) continue;
-    const preference = input.preferencias.get(tarefa.assigned_to) ?? lerPreferenciaDeLembrete(undefined);
-    const category = decidirLembreteDeTarefa(tarefa, now, preference);
+    if (!input.membrosAtivos.has(`${task.organization_id}:${task.assigned_to}`)) continue;
+    const preference = input.preferencias.get(task.assigned_to) ?? lerPreferenciaDeLembrete(undefined);
+    const category = decidirLembreteDeTarefa(task, now, preference);
     if (!category) continue;
         // The lock is for the OCCASION (#3639): a new assignee or deadline is a new notice;
         // the same occasion isn't repeated — even after being resolved in Central (#2529).
-    if (input.jaAvisados.has(chaveDoAviso(ocasiaoDaTarefa(tarefa, category)))) continue;
-    decided.push({ tarefa, categoria: category });
+    if (input.jaAvisados.has(chaveDoAviso(ocasiaoDaTarefa(task, category)))) continue;
+    decided.push({ tarefa: task, categoria: category });
   }
   return decided;
 }
 
 /** A reminder's Central item — pure, so the test can pin its OWNER. */
-export function avisoDaCentral({ tarefa, categoria: category }: LembreteDecidido) {
+export function avisoDaCentral({ tarefa: task, categoria: category }: LembreteDecidido) {
   return {
-    organization_id: tarefa.organization_id,
-    para_user_id: tarefa.assigned_to,
+    organization_id: task.organization_id,
+    para_user_id: task.assigned_to,
     kind: category,
     severity: "warn",
-    title: textoDoAvisoDeTarefa(category, tarefa).corpo,
+    title: textoDoAvisoDeTarefa(category, task).corpo,
     ref_kind: "task",
-    ref_id: tarefa.id,
-    task_reminder_due_at: prazoDaOcasiao(tarefa.due_date),
+    ref_id: task.id,
+    task_reminder_due_at: prazoDaOcasiao(task.due_date),
   };
 }
 
@@ -182,53 +182,53 @@ interface Round {
 
 async function run(admin: ReturnType<typeof createAdminClient>, requestId: string): Promise<Round> {
   const now = new Date();
-  const { piso, corte } = janelaDaVarredura(now);
+  const { piso: floor, corte: cutoff } = janelaDaVarredura(now);
 
     // A SUSPENDED ORGANIZATION READS NOTHING. Suspension has no exception in
     // CLAUDE.md, and a task reminder isn't a loophole:
   const suspended = new Set(await idsDeOrgsParadas(admin));
 
-  const { data: tarefas, error: tasksError } = await admin
+  const { data: tasks, error: tasksError } = await admin
     .from("crm_tasks")
     .select("id, organization_id, assigned_to, due_date, status, title")
     .in("status", ["pending", "in_progress"])
     .not("assigned_to", "is", null)
     .not("due_date", "is", null)
-    .gte("due_date", piso)
-    .lte("due_date", corte)
+    .gte("due_date", floor)
+    .lte("due_date", cutoff)
     .order("due_date", { ascending: true })
     .limit(SCAN_LIMIT);
   if (tasksError) throw new Error(`query_tarefas_failed: ${tasksError.message}`);
 
     // Suspended orgs are filtered HERE, not in SQL: chaining `.not(...)` on the
     // PostgREST builder breaks type inference (TS2589) in this repo. …
-  const rows = ((tarefas ?? []) as TarefaLida[]).filter(
-    (tarefa) => !suspended.has(tarefa.organization_id),
+  const rows = ((tasks ?? []) as TarefaLida[]).filter(
+    (task) => !suspended.has(task.organization_id),
   );
-  const pulados: Record<string, number> = {};
-  const pular = (motivo: string) => {
-    pulados[motivo] = (pulados[motivo] ?? 0) + 1;
+  const skipped: Record<string, number> = {};
+  const skip = (reason: string) => {
+    skipped[reason] = (skipped[reason] ?? 0) + 1;
   };
-  if (rows.length === 0) return { examinadas: 0, avisadas: 0, pulados };
+  if (rows.length === 0) return { examinadas: 0, avisadas: 0, pulados: skipped };
 
     // Metadata comes from `auth.users`, and this cron spans all organizations: the
     // same assignee with tasks across N rows costs ONE lookup.
   const assignees = [...new Set(rows.map((t) => t.assigned_to as string))];
   const preferences = new Map<string, PreferenciaDeLembrete>();
-  for (const responsavel of assignees) {
+  for (const assignee of assignees) {
     let metadata: unknown = undefined;
     try {
-      const { data, error } = await admin.auth.admin.getUserById(responsavel);
+      const { data, error } = await admin.auth.admin.getUserById(assignee);
       if (error) throw new Error(error.message);
       metadata = data.user?.user_metadata;
     } catch (err) {
       logger.warn("[task-reminder] preferência ilegível — usando o padrão", {
-        user_id: responsavel,
+        user_id: assignee,
         error: err instanceof Error ? err.message : String(err),
         requestId,
       });
     }
-    preferences.set(responsavel, lerPreferenciaDeLembrete(metadata));
+    preferences.set(assignee, lerPreferenciaDeLembrete(metadata));
   }
 
     // A query that didn't return isn't "nobody left": fail the whole run and notify
@@ -239,7 +239,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     .in("user_id", assignees)
     .is("revoked_at", null);
   if (membershipsError) throw new Error(`query_vinculos_failed: ${membershipsError.message}`);
-  const membrosAtivos = new Set(
+  const activeMembers = new Set(
     (memberships ?? []).map((v) => `${v.organization_id as string}:${v.user_id as string}`),
   );
 
@@ -250,105 +250,105 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     .in("ref_id", rows.map((t) => t.id))
     .in("kind", [...TIPOS_DE_AVISO_DE_TAREFA]);
   if (noticesError) throw new Error(`query_avisos_failed: ${noticesError.message}`);
-  const jaAvisados = chavesJaAvisadas((notices ?? []) as AvisoGravado[]);
+  const alreadyNotified = chavesJaAvisadas((notices ?? []) as AvisoGravado[]);
 
-  const decided = lembretesDaRodada({ tarefas: rows, preferencias: preferences, jaAvisados, membrosAtivos }, now);
-  let avisadas = 0;
+  const decided = lembretesDaRodada({ tarefas: rows, preferencias: preferences, jaAvisados: alreadyNotified, membrosAtivos: activeMembers }, now);
+  let notified = 0;
 
-  for (const { tarefa, categoria: category } of decided) {
-    const responsavel = tarefa.assigned_to as string;
-    const text = textoDoAvisoDeTarefa(category, tarefa);
+  for (const { tarefa: task, categoria: category } of decided) {
+    const assignee = task.assigned_to as string;
+    const text = textoDoAvisoDeTarefa(category, task);
 
         // IN-APP: the ASSIGNEE's Central item (`para_user_id`, 0689).
-    const { error: erroInbox } = await admin
+    const { error: inboxError } = await admin
       .from("agent_inbox_items")
-      .insert(avisoDaCentral({ tarefa, categoria: category }));
-    if (erroInbox) {
-      if (erroInbox.code === "23505") {
-        pular("corrida_na_mesma_ocasiao");
+      .insert(avisoDaCentral({ tarefa: task, categoria: category }));
+    if (inboxError) {
+      if (inboxError.code === "23505") {
+        skip("corrida_na_mesma_ocasiao");
         continue;
       }
       logger.error("[task-reminder] aviso na Central falhou", {
-        organization_id: tarefa.organization_id,
-        task_id: tarefa.id,
-        error: erroInbox.message,
+        organization_id: task.organization_id,
+        task_id: task.id,
+        error: inboxError.message,
         requestId,
       });
-      pular("aviso_falhou");
+      skip("aviso_falhou");
       continue;
     }
 
         // PUSH: the SAME path used for pushes on created tasks (`criarTarefaInterna`) —
         // subscribe the PERSON's device, not the organization:
     try {
-      await enviarPushAoUsuario(tarefa.organization_id, responsavel, {
+      await enviarPushAoUsuario(task.organization_id, assignee, {
         title: text.titulo,
         body: truncar(text.corpo),
-        tag: `task:${tarefa.id}`,
+        tag: `task:${task.id}`,
         href: HREF_MINHAS_TAREFAS,
       });
     } catch (err) {
       logger.warn("[task-reminder] push falhou", {
-        organization_id: tarefa.organization_id,
-        task_id: tarefa.id,
+        organization_id: task.organization_id,
+        task_id: task.id,
         error: err instanceof Error ? err.message : String(err),
         requestId,
       });
     }
 
         // WHATSAPP: optional channel, and the order of channels is the order of cost.
-    const pref = preferences.get(responsavel) ?? lerPreferenciaDeLembrete(undefined);
+    const pref = preferences.get(assignee) ?? lerPreferenciaDeLembrete(undefined);
     if (pref.whatsapp) {
             // THIS RUN'S DESTINATION IS A PHONE NUMBER (#3358) — the number the person
             // provided, matched below against `contacts.phone_number`.
-      const canalId = await sessaoProntaParaEnvio(admin, tarefa.organization_id, { preferirTelefone: true });
-      const telefone = pref.whatsapp_numero ?? null;
-      let contatoId: string | null = null;
+      const channelId = await sessaoProntaParaEnvio(admin, task.organization_id, { preferirTelefone: true });
+      const phone = pref.whatsapp_numero ?? null;
+      let contactId: string | null = null;
             // The UI stores digits only (`5511999990000`), while `contacts.phone_number`
             // stores E.164 with `+` (CHECK `contacts_phone_e164_format`):
-      const variantes = telefone ? phoneLookupVariants(telefone) : [];
-      if (canalId && variantes.length > 0) {
+      const variants = phone ? phoneLookupVariants(phone) : [];
+      if (channelId && variants.length > 0) {
                 // The number belongs to the person who opted in, and the contact must belong to the SAME
                 // organization — the appointment reminder's boundary, in practice:
         const { data } = await admin
           .from("contacts")
           .select("id")
-          .eq("organization_id", tarefa.organization_id)
-          .in("phone_number", variantes)
+          .eq("organization_id", task.organization_id)
+          .in("phone_number", variants)
           .is("is_merged_into", null)
           .limit(1)
           .maybeSingle();
-        contatoId = (data as { id: string } | null)?.id ?? null;
+        contactId = (data as { id: string } | null)?.id ?? null;
                 // If no primary contact has that number, a record where it is an EXTRA gets the reminder.
                 // A read failure doesn't fail the whole run; treat it as "no contact."
-        if (!contatoId) {
-          const owners = await contatosDonosDosExtras(admin, tarefa.organization_id, variantes).catch(
+        if (!contactId) {
+          const owners = await contatosDonosDosExtras(admin, task.organization_id, variants).catch(
             () => new Map<string, string>(),
           );
-          contatoId = [...owners.values()][0] ?? null;
+          contactId = [...owners.values()][0] ?? null;
         }
       }
 
-      const decisao = decidirWhatsappDoLembrete({
+      const decision = decidirWhatsappDoLembrete({
         pref,
-        temCanal: Boolean(canalId),
-        temTelefone: Boolean(telefone),
-        temContato: Boolean(contatoId),
+        temCanal: Boolean(channelId),
+        temTelefone: Boolean(phone),
+        temContato: Boolean(contactId),
       });
 
-      if (!decisao.enviar) {
+      if (!decision.enviar) {
                 // Skipping is never silent — same rule as `agenda-reminder`.
-        pular(`whatsapp_${decisao.motivo}`);
-      } else if (canalId && contatoId) {
+        skip(`whatsapp_${decision.motivo}`);
+      } else if (channelId && contactId) {
         try {
-          await espacarEnvio(canalId);
-          const conversationId = await ensureConversation(admin, tarefa.organization_id, contatoId, canalId);
+          await espacarEnvio(channelId);
+          const conversationId = await ensureConversation(admin, task.organization_id, contactId, channelId);
           await sendMessageHandler(
             admin,
             {
-              organization_id: tarefa.organization_id,
-              actor: { type: "webhook_source", id: tarefa.id },
-              requestId: `task-reminder:${tarefa.id}`,
+              organization_id: task.organization_id,
+              actor: { type: "webhook_source", id: task.id },
+              requestId: `task-reminder:${task.id}`,
             },
             { conversation_id: conversationId, type: "text", body: text.corpo } as Parameters<
               typeof sendMessageHandler
@@ -358,24 +358,24 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
                     // The organization stopped between the read and send: this isn't an error, it's
                     // suspension (the outbound gate throws `OrgNaoOperanteError`).
           if (err instanceof OrgNaoOperanteError) {
-            pular("org_nao_operante");
+            skip("org_nao_operante");
             continue;
           }
           logger.error("[task-reminder] WhatsApp falhou", {
-            organization_id: tarefa.organization_id,
-            task_id: tarefa.id,
+            organization_id: task.organization_id,
+            task_id: task.id,
             error: err instanceof Error ? err.message : String(err),
             requestId,
           });
-          pular("whatsapp_falhou");
+          skip("whatsapp_falhou");
         }
       }
     }
 
-    avisadas += 1;
+    notified += 1;
   }
 
-  return { examinadas: rows.length, avisadas, pulados };
+  return { examinadas: rows.length, avisadas: notified, pulados: skipped };
 }
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */

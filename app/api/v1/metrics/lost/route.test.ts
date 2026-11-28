@@ -233,11 +233,11 @@ describe("GET /api/v1/metrics/lost", () => {
     allowed();
     const dataset = makeDataset();
     dataset.crm_leads = [
-      loss(1, { closed_at: "2026-08-15T12:00:00.000Z" }), // fora: antes de from
-      loss(2, { closed_at: "2026-10-15T12:00:00.000Z" }), // fora: depois de to
+      loss(1, { closed_at: "2026-08-15T12:00:00.000Z" }), // excluded: before from
+      loss(2, { closed_at: "2026-10-15T12:00:00.000Z" }), // excluded: after to
       loss(3, { status: "open" }), // out: it isn't a loss
-      loss(4, { lost_reason: MOTIVO_DA_TRANSFERENCIA }), // segue vivo no destino
-      loss(5), // a única
+      loss(4, { lost_reason: MOTIVO_DA_TRANSFERENCIA }), // remains live at the destination
+      loss(5), // the only match
     ];
     const { client } = fakeSupabase(dataset);
     vi.mocked(createAdminClient).mockReturnValue(client as never);

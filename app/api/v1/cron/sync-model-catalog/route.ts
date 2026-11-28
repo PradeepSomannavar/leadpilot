@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/cron/sync-model-catalog — o catálogo que se atualiza sozinho. */
+/** GET/POST /api/v1/cron/sync-model-catalog — the self-updating catalog. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

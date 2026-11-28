@@ -137,7 +137,7 @@ export async function POST(
   const { id: leadId } = await ctx.params;
 
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const t = (text: string) => traduzir(text, authz.user.idioma);

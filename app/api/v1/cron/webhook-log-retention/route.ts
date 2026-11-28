@@ -147,6 +147,6 @@ function notifySentry(err: unknown, requestId: string, poda: string): void {
       });
     })
     .catch(() => {
-      /* sem Sentry configurado: o logger.error e a linha de trilha bastam */
+      /* Without Sentry configured, logger.error and the trace row suffice. */
     });
 }

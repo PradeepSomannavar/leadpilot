@@ -111,8 +111,8 @@ export async function devolverHandoffsVencidos(
     )
     .in("organization_id", orgIds)
     .in("status", ["open", "pending", "claimed", "ai_handling"])
-    // Grupo de WhatsApp é sempre de humano: o automático nunca o atende, então
-    // "devolver ao agente" tiraria o grupo da fila humana sem ninguém responder.
+      // A WhatsApp group always belongs to a human: automation never serves it, so
+      // returning it to an agent would remove it from the human queue without anyone replying.
     .eq("is_group", false)
     .or("bot_silenced_until.eq.infinity,assignee_kind.eq.user,assigned_to_user_id.not.is.null")
     .limit(SCAN_LIMIT);

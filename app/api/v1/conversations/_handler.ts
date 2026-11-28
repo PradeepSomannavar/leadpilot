@@ -269,7 +269,7 @@ export async function listConversationsHandler(
       // `SELECT_COLS`:
       //
       //     ids=  1 →   892 B      ids=186 →  8.098 B
-      //     ids=100 → 4.753 B      ids=200 →  8.653 B   ← acima de 8.192
+      //     ids=100 → 4.753 B      ids=200 →  8.653 B   ← above 8.192
       //
       // Kong 2.8.1 — the gateway Supabase puts in front of PostgREST, and the
       // same one this repo's local stack runs — returns `414 URI too long` from

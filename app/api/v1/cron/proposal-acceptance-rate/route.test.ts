@@ -6,7 +6,7 @@ describe("calcularTaxaDeAceite", () => {
     const proposals = [
       ...Array(3).fill({ status: "aceita" }),
       ...Array(7).fill({ status: "recusada" }),
-      ...Array(2).fill({ status: "enviada" }), // ainda não decidida — fora do denominador
+      ...Array(2).fill({ status: "enviada" }), // not yet decided — excluded from the denominator
     ];
     expect(calcularTaxaDeAceite(proposals as never)).toBe(0.3);
   });

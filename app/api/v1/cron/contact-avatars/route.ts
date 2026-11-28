@@ -65,7 +65,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
   const cutoff = new Date(Date.now() - REFRESH_AFTER_DAYS * 86_400_000).toISOString();
 
-  // Nunca buscados (null) OU buscados há mais de REFRESH_AFTER_DAYS.
+    // Never fetched (null) OR fetched more than REFRESH_AFTER_DAYS ago.
   const { data: contacts, error: queryError } = await admin
     .from("contacts")
     .select("id, organization_id, wa_identity, wa_lid, phone_number, avatar_storage_path")

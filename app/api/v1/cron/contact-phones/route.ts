@@ -47,8 +47,8 @@ async function handle(req: NextRequest): Promise<Response> {
     .not("wa_identity", "is", null)
     .eq("is_anonymized", false)
     .or(`phone_lookup_at.is.null,phone_lookup_at.lt.${cutoff}`)
-    // Quem nunca foi perguntado entra antes de quem só está desatualizado — o
-    // contato que nunca teve número incomoda mais que o que já foi tentado.
+    // Never-queried contacts come before merely stale ones — a contact
+    // that never had a number is more disruptive than one already attempted.
     .order("phone_lookup_at", { ascending: true, nullsFirst: true })
     .limit(SCAN_LIMIT);
 
@@ -73,10 +73,10 @@ async function handle(req: NextRequest): Promise<Response> {
         .eq("id", c.id)
         .eq("organization_id", c.organization_id)
         .eq("is_anonymized", false)
-        // Só preenche o que está VAZIO: entre a seleção e esta gravação o
-        // contato pode ter ganhado número por outra via (webhook do canal
-        // oficial, edição na tela), e sobrescrever apagaria o dado mais fresco
-        // por um que já era velho quando o lote foi montado.
+      // Fill only EMPTY fields: between selection and this write,
+      // a contact may have received a number through another path (official-channel
+      // webhook, UI edit), and overwriting would replace fresher data
+      // with a value already stale when the batch was assembled.
         .is("phone_number", null)
         .select("id");
       return (affected ?? []).length > 0;

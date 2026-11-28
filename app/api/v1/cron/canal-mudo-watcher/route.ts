@@ -96,8 +96,8 @@ async function handle(req: NextRequest): Promise<Response> {
 Resolved by the system: ${READABLE_REASON[motivo]}.`,
       })
       .eq("id", notice.id)
-      // O `status` no filtro é a trava: duas rodadas simultâneas (cron + curl à
-      // mão) não fecham o mesmo aviso duas vezes nem inflam a contagem.
+    // The `status` filter is the lock: two simultaneous runs (cron + manual
+    // curl) neither close the same notice twice nor inflate the count.
       .eq("status", "open")
       .select("id")
       .maybeSingle();

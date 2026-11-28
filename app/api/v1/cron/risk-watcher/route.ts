@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/cron/risk-watcher — wave 7, peça 5 (o ciclo). */
+/** GET/POST /api/v1/cron/risk-watcher — wave 7, part 5 (the cycle). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
