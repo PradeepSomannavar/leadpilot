@@ -255,9 +255,9 @@ async function drenar(
 /** The tenth purge (issue #1686): an integration-suggested draft that has expired. */
 async function drainDrafts(
   db: PodaDb,
-  dias: number,
+  days: number,
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
-  const cutoff = new Date(Date.now() - dias * 86_400_000).toISOString();
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
   let deleted = 0;
   let batches = 0;
   for (let i = 0; i < MAX_LOTES; i += 1) {
@@ -289,37 +289,37 @@ async function drainMedia(
   db: PodaDb,
 ): Promise<{ enfileirada: number; expurgada: number; lotes: number; temResto: boolean }> {
   let queued = 0;
-  let expurgada = 0;
+  let purged = 0;
   let batches = 0;
   for (let i = 0; i < MAX_LOTES; i += 1) {
     const { data, error } = await db.enfileirarMidia(TAMANHO_DO_LOTE);
     if (error) {
       throw new DrainInterrupted(`fn_enfileirar_midia_vencida: ${error.message}`, {
         enfileirada: queued,
-        expurgada,
+        expurgada: purged,
         lotes: batches,
         temResto: false,
       });
     }
     const r = (typeof data === "object" && data !== null ? data : {}) as RetornoDaFilaDeMidia;
     const expired = r.vencidas ?? 0;
-    const orfas = r.orfas ?? 0;
-    expurgada += r.expurgadas ?? 0;
-    queued += expired + orfas;
+    const orphaned = r.orfas ?? 0;
+    purged += r.expurgadas ?? 0;
+    queued += expired + orphaned;
     batches += 1;
     // Consider both categories, as in the `media-retention` cron:
     // `expired` is drained but `orphaned` is still at the cap = more work remains.
-    if (expired < TAMANHO_DO_LOTE && orfas < TAMANHO_DO_LOTE) {
-      return { enfileirada: queued, expurgada, lotes: batches, temResto: false };
+    if (expired < TAMANHO_DO_LOTE && orphaned < TAMANHO_DO_LOTE) {
+      return { enfileirada: queued, expurgada: purged, lotes: batches, temResto: false };
     }
   }
-  return { enfileirada: queued, expurgada, lotes: batches, temResto: true };
+  return { enfileirada: queued, expurgada: purged, lotes: batches, temResto: true };
 }
 
 /** Each drain fails INDEPENDENTLY (issue #2508). */
 async function executarDreno<T>(
-  falhas: string[],
-  nome: string,
+  failures: string[],
+  name: string,
   task: () => Promise<T>,
   onFailure: T,
 ): Promise<T> {
@@ -329,10 +329,10 @@ async function executarDreno<T>(
     const detail = err instanceof Error ? err.message : String(err);
     // The name is added ONCE: each of the three tasks already prefixes its own message
     // (`fn_x: reason`), and the prefix here duplicated it (`fn_x: fn_x: reason`).
-    const named = detail.startsWith(nome) ? detail : `${nome}: ${detail}`;
+    const named = detail.startsWith(name) ? detail : `${name}: ${detail}`;
     // Same cap as the old total-failure path (300 characters): a database failure
     // fits in a warning, and a provider message can be huge.
-    falhas.push(named.slice(0, 300));
+    failures.push(named.slice(0, 300));
     // Partial results from batches that ALREADY succeeded go into the report (suggestion 1 from
     // #2645):
     if (err instanceof DrainInterrupted) return err.partial as T;
@@ -368,13 +368,13 @@ export async function podarHistorico(
     padrao: RETENCAO_FILA_DIAS_PADRAO,
     piso: RETENCAO_FILA_DIAS_PISO,
   });
-  const auditoria = interpretarRetencao(environment.AUDIT_LOG_RETENTION_DAYS, {
+  const auditRetention = interpretarRetencao(environment.AUDIT_LOG_RETENTION_DAYS, {
     chave: "AUDIT_LOG_RETENTION_DAYS",
     padrao: RETENCAO_AUDITORIA_DIAS_PADRAO,
     piso: RETENCAO_AUDITORIA_DIAS_PISO,
   });
 
-  const espelho = interpretarRetencao(environment.CALENDAR_MIRROR_RETENTION_DAYS, {
+  const mirrorRetention = interpretarRetencao(environment.CALENDAR_MIRROR_RETENTION_DAYS, {
     chave: "CALENDAR_MIRROR_RETENTION_DAYS",
     padrao: RETENCAO_ESPELHO_AGENDA_DIAS_PADRAO,
     piso: RETENCAO_ESPELHO_AGENDA_DIAS_PISO,
@@ -452,8 +452,8 @@ export async function podarHistorico(
   const zeroed = { apagadas: 0, lotes: 0, temResto: false };
 
   const jobs = await executarDreno(falhas, "fn_podar_fila_de_jobs", () => drenar(db, "fn_podar_fila_de_jobs", queue.dias), zeroed);
-  const rows = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditoria.dias), zeroed);
-  const events = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", espelho.dias), zeroed);
+  const rows = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditRetention.dias), zeroed);
+  const events = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", mirrorRetention.dias), zeroed);
   // Fourth purge: already-consumed OAuth nonces. `state` lasts ten minutes,
   // so one day is a generous margin — without this line, the table …
   const nonces = await executarDreno(falhas, "fn_expurgar_nonces_de_oauth", () => drenar(db, "fn_expurgar_nonces_de_oauth", 1), zeroed);
@@ -486,10 +486,10 @@ export async function podarHistorico(
   const telemetryDrained = await executarDreno(falhas, "fn_expurgar_telemetria_de_ia_vencida", () => drenar(db, "fn_expurgar_telemetria_de_ia_vencida", telemetriaDeIa.dias), zeroed);
   // Turn trace (migration 9021, issue #3201): the table migration 0721 began
   // populating once per agent execution, but no purge handled it. …
-  const tracosDrenados = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zeroed);
+  const tracesDrained = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zeroed);
   const pacingDrained = await executarDreno(falhas, "fn_expurgar_ritmo_de_envio_vencido", () => drenar(db, "fn_expurgar_ritmo_de_envio_vencido", sendPacing.dias), zeroed);
-  const copiasDrenadas = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", sentCopies.dias), zeroed);
-  const checkpointsDrenados = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zeroed);
+  const copiesDrained = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", sentCopies.dias), zeroed);
+  const checkpointsDrained = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zeroed);
 
   return {
     jobs_apagados: jobs.apagadas,
@@ -534,25 +534,25 @@ export async function podarHistorico(
     lotes_telemetria_de_ia: telemetryDrained.lotes,
     telemetria_de_ia_tem_resto: telemetryDrained.temResto,
     retencao_telemetria_de_ia_dias: telemetriaDeIa.dias,
-    tracos_apagados: tracosDrenados.apagadas,
-    lotes_tracos: tracosDrenados.lotes,
-    tracos_tem_resto: tracosDrenados.temResto,
+    tracos_apagados: tracesDrained.apagadas,
+    lotes_tracos: tracesDrained.lotes,
+    tracos_tem_resto: tracesDrained.temResto,
     retencao_traco_dias: telemetriaDeIa.dias,
     ritmo_de_envio_apagado: pacingDrained.apagadas,
     lotes_ritmo_de_envio: pacingDrained.lotes,
     ritmo_de_envio_tem_resto: pacingDrained.temResto,
     retencao_ritmo_de_envio_dias: sendPacing.dias,
-    copias_enviadas_apagadas: copiasDrenadas.apagadas,
-    lotes_copias_enviadas: copiasDrenadas.lotes,
-    copias_enviadas_tem_resto: copiasDrenadas.temResto,
+    copias_enviadas_apagadas: copiesDrained.apagadas,
+    lotes_copias_enviadas: copiesDrained.lotes,
+    copias_enviadas_tem_resto: copiesDrained.temResto,
     retencao_copias_enviadas_dias: sentCopies.dias,
-    checkpoints_apagados: checkpointsDrenados.apagadas,
-    lotes_checkpoints: checkpointsDrenados.lotes,
-    checkpoints_tem_resto: checkpointsDrenados.temResto,
+    checkpoints_apagados: checkpointsDrained.apagadas,
+    lotes_checkpoints: checkpointsDrained.lotes,
+    checkpoints_tem_resto: checkpointsDrained.temResto,
     retencao_checkpoints_dias: checkpoints.dias,
     retencao_fila_dias: queue.dias,
-    retencao_auditoria_dias: auditoria.dias,
-    retencao_espelho_dias: espelho.dias,
+    retencao_auditoria_dias: auditRetention.dias,
+    retencao_espelho_dias: mirrorRetention.dias,
     retencao_conversa_do_caso_dias: caseConversation.dias,
     retencao_passagem_dias: handoff.dias,
     retencao_aviso_de_caso_dias: caseAlert.dias,
@@ -563,8 +563,8 @@ export async function podarHistorico(
     retencao_midia_dias: RETENCAO_MIDIA_DIAS_PISO,
     avisos: [
       queue.aviso,
-      auditoria.aviso,
-      espelho.aviso,
+      auditRetention.aviso,
+      mirrorRetention.aviso,
       caseConversation.aviso,
       handoff.aviso,
       caseAlert.aviso,
