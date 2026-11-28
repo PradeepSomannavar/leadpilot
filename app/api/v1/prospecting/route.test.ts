@@ -102,7 +102,7 @@ describe("POST /api/v1/prospecting with a token", () => {
     // campaign the user has never opened; this action belongs to a UI user.
     ["arquivar", { action: "arquivar", id: ID }],
     ["desarquivar", { action: "desarquivar", id: ID }],
-  ])("%s responde 403 sem tocar no banco", async (_name, body) => {
+  ])("%s returns 403 without touching the database", async (_name, body) => {
     const res = await POST(tokenPost(body));
     expect(res.status).toBe(403);
     expect(deps.pool).not.toHaveBeenCalled();

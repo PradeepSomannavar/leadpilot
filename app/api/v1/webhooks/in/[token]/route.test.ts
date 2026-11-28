@@ -179,7 +179,7 @@ beforeEach(() => {
 });
 
 describe("first submission with a brand-new external_id adopts the open card (#3357)", () => {
-  it("⭐ adota o card da conversa e carimba nele o external_id e a fonte — nenhum segundo card", async () => {
+  it("⭐ adopts the conversation card and stamps its external_id and source — no second card", async () => {
     const res = await send(TRIAL_SUBMISSION);
 
     expect(

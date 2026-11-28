@@ -124,13 +124,13 @@ async function saveAndGetPayload() {
 
 const FOLLOWUP_ENABLED = { enabled: true, flow_pointer_ids: [] };
 
-describe("follow-up do agente — quando o contato tiver horário marcado", () => {
+describe("agent follow-up — when the contact has an appointment", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     actions.salvar.mockResolvedValue({ ok: true, data: { version_id: "v1", version_number: 1 } });
   });
 
-  it("oferece as TRÊS opções, e a padrão marcada é adiar", () => {
+  it("offers all THREE options with adiar selected by default", () => {
     const { botaoAdiar: delayButton, botaoEnviar: sendButton, botaoNaoEnviar: noSendButton } = openEditor(FOLLOWUP_ENABLED);
 
     expect(delayButton()).toBeChecked();
@@ -140,7 +140,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(screen.getByText("When the contact has an appointment booked")).toBeInTheDocument();
   });
 
-  it("escolher NÃO ENVIAR grava a chave no followup da versão salva", async () => {
+  it("choosing DO NOT SEND saves the setting in the saved version's followup", async () => {
     const { botaoNaoEnviar: noSendButton } = openEditor(FOLLOWUP_ENABLED);
 
     fireEvent.click(noSendButton());
@@ -153,7 +153,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(parsed.success && parsed.data.followup.quando_ha_compromisso).toBe("nao_enviar");
   });
 
-  it("round-trip: versão salva com `enviar` reabre com `enviar` marcado", async () => {
+  it("round-trip: a version saved with `enviar` reopens with `enviar` selected", async () => {
     const { botaoEnviar: sendButton } = openEditor({ ...FOLLOWUP_ENABLED, quando_ha_compromisso: "enviar" });
 
     expect(sendButton()).toBeChecked();
@@ -162,7 +162,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(submitted.followup?.quando_ha_compromisso).toBe("enviar");
   });
 
-  it("retrocompatibilidade: versão antiga, SEM a chave, reabre em `adiar`", async () => {
+  it("backward compatibility: an old version WITHOUT the setting reopens as `adiar`", async () => {
     const { botaoAdiar: delayButton } = openEditor(FOLLOWUP_ENABLED);
 
     expect(delayButton()).toBeChecked();
@@ -172,7 +172,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(submitted.followup).not.toHaveProperty("quando_ha_compromisso");
   });
 
-  it("voltar de `enviar` para `adiar` GRAVA `adiar` (o PATCH funde o followup)", async () => {
+  it("switching from `enviar` back to `adiar` SAVES `adiar` (PATCH merges followup)", async () => {
     const { botaoAdiar: delayButton } = openEditor({ ...FOLLOWUP_ENABLED, quando_ha_compromisso: "enviar" });
 
     fireEvent.click(delayButton());
@@ -183,7 +183,7 @@ describe("follow-up do agente — quando o contato tiver horário marcado", () =
     expect(submitted.followup?.quando_ha_compromisso).toBe("adiar");
   });
 
-  it("com o follow-up DESLIGADO o seletor fica desabilitado", () => {
+  it("the selector is disabled when follow-up is OFF", () => {
     const { botaoAdiar: delayButton, botaoEnviar: sendButton, botaoNaoEnviar: noSendButton } = openEditor({
       enabled: false,
       flow_pointer_ids: [],

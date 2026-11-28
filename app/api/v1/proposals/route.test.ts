@@ -268,7 +268,7 @@ describe("POST /api/v1/proposals", () => {
     ["2026-06-16T23:30:00Z", "2026-07-02"],
     ["2026-03-14T23:30:00Z", "2026-03-29"],
     ["2026-10-11T00:30:00+01:00", "2026-10-26"],
-  ])("valid_until omitido: soma 15 dias no calendário da organização a partir de %s (D8)", async (iso, expected) => {
+  ])("omitted valid_until: adds 15 days in the organization's calendar from %s (D8)", async (iso, expected) => {
     // Lisbon is already on the next day in the first case; in the other two,
     // the deadline crosses a daylight-saving-time change.
     vi.useFakeTimers();

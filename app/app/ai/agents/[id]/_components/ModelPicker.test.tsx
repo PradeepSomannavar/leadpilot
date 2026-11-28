@@ -63,7 +63,7 @@ async function open() {
   return user;
 }
 
-describe("ModelPicker — busca, preço e modelo salvo", () => {
+describe("ModelPicker — search, price and saved model", () => {
   beforeEach(() => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { models: CATALOGO } } as never);
   });

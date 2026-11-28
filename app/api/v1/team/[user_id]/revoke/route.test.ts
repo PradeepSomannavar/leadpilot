@@ -114,8 +114,8 @@ beforeEach(() => {
   } as never);
 });
 
-describe("revogar membro", () => {
-  it("revoga o membro e carimba revoked_at", async () => {
+describe("revoking a member", () => {
+  it("revokes the member and stamps revoked_at", async () => {
     mockDb({ membro: { id: "m1", user_id: TARGET, role: "agent", revoked_at: null } });
     const { POST } = await import("./route");
 

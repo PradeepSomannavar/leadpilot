@@ -53,7 +53,7 @@ beforeEach(() => {
   } as never);
 });
 
-describe("reativar membro", () => {
+describe("reactivating a member", () => {
   it("⭐ clears the revocation and gives back the role the person had", async () => {
     dbWith({ id: "m1", user_id: TARGET, role: "agent", revoked_at: "2026-09-10T22:45:53Z" });
     const { POST } = await import("./route");

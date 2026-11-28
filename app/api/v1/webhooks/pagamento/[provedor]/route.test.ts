@@ -137,7 +137,7 @@ beforeEach(() => {
   h.banco = bancoFalso(responder);
 });
 
-describe("webhook do pagamento do cliente final", () => {
+describe("end-customer payment webhook", () => {
   it("provider outside the list: 404, without touching the database", async () => {
     const r = await deliver({ provedor: "outro" });
     expect(r.status).toBe(404);

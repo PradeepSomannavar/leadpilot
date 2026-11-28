@@ -264,7 +264,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 
-  it.each(["enviada", "aceita", "recusada", "vencida", "cancelada", "substituida"])("status=%s recusa PATCH sem tocar nos itens", async (status) => {
+  it.each(["enviada", "aceita", "recusada", "vencida", "cancelada", "substituida"])("status=%s rejects PATCH without touching items", async (status) => {
     const world = buildEditWorld({ status });
     const before = [...world.itens];
     expect((await world.PATCH({ revision: 1, itens: [] })).status).toBe(409);
@@ -300,7 +300,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(world.consultas.some((q) => q.operacao === "insert")).toBe(false);
   });
 
-  it.each([{ itens: [] }, { revision: 0, itens: [] }, { revision: 1 }, { revision: 1, itens: [{ ...item, quantidade: 0 }] }, { revision: 1, valid_until: "inválido", itens: [] }])("valida body antes de gravar: %j", async (body) => {
+  it.each([{ itens: [] }, { revision: 0, itens: [] }, { revision: 1 }, { revision: 1, itens: [{ ...item, quantidade: 0 }] }, { revision: 1, valid_until: "inválido", itens: [] }])("validates the body before writing: %j", async (body) => {
     const world = buildEditWorld();
     expect((await world.PATCH(body)).status).toBe(422);
     expect(world.consultas).toHaveLength(0);
@@ -333,7 +333,7 @@ describe("PATCH /api/v1/proposals/[id]", () => {
     expect(world.consultas).toHaveLength(0);
   });
 
-  it.each(["proposta.update", "itens.delete", "itens.insert"] as const)("não retorna sucesso nem audita quando falha %s", async (failure) => {
+  it.each(["proposta.update", "itens.delete", "itens.insert"] as const)("does not return success or audit when %s fails", async (failure) => {
     const world = buildEditWorld({ falha: failure });
     expect((await world.PATCH({ revision: 1, itens: [item] })).status).toBe(500);
     expect(mocks.audit).not.toHaveBeenCalled();
@@ -413,13 +413,13 @@ describe("GET /api/v1/proposals/[id]", () => {
     for (const query of world.consultas) expect(query.filtros.get("organization_id")).toBe(ORG_ID);
   });
 
-  it.each([{ ausente: true }, { outraOrg: true }])("retorna 404 sem consultar itens quando proposta inacessível: %j", async (opts) => {
+  it.each([{ ausente: true }, { outraOrg: true }])("returns 404 without querying items when the proposal is inaccessible: %j", async (opts) => {
     const world = buildEditWorld(opts);
     expect((await world.GET()).status).toBe(404);
     expect(world.consultas).toHaveLength(1);
   });
 
-  it.each(["proposta.select", "itens.select"] as const)("retorna 500 em %s em vez de disfarçar falha como ausência", async (failure) => {
+  it.each(["proposta.select", "itens.select"] as const)("returns 500 on %s instead of disguising failure as absence", async (failure) => {
     const world = buildEditWorld({ falha: failure });
     expect((await world.GET()).status).toBe(500);
   });

@@ -177,7 +177,7 @@ function buildWorld(opts: WorldOptions = {}) {
 describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("suporte só-leitura: 403, nunca lê proposta nem chama IA", async () => {
+  it("read-only support: 403 without reading the proposal or calling AI", async () => {
     const world = buildWorld({ suporteReadOnly: true });
     const res = await world.POST();
     expect(res.status).toBe(403);
@@ -185,14 +185,14 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     expect(world.sugerirChamado).toBe(false);
   });
 
-  it("proposta não encontrada: 404", async () => {
+  it("proposal not found: 404", async () => {
     const world = buildWorld({ proposta: null });
     const res = await world.POST();
     expect(res.status).toBe(404);
     expect(world.sugerirChamado).toBe(false);
   });
 
-  it("proposta que não é rascunho: 409 proposal_context_stale, sem chamar a IA", async () => {
+  it("a non-draft proposal returns 409 proposal_context_stale without calling AI", async () => {
     const world = buildWorld({
       proposta: { id: PROPOSAL_ID, status: "enviada", template_slug: "modelo-a", conversation_id: "conv-1", contact_id: null },
     });
@@ -202,7 +202,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     expect(world.sugerirChamado).toBe(false);
   });
 
-  it("proposta sem template_slug (documento não montado): sugestoes [], sem chamar a IA", async () => {
+  it("a proposal without template_slug (document not built) returns sugestoes [] without calling AI", async () => {
     const world = buildWorld({
       proposta: { id: PROPOSAL_ID, status: "rascunho", template_slug: null, conversation_id: "conv-1", contact_id: null },
       camposFaltando: null,
@@ -213,7 +213,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     expect(world.sugerirChamado).toBe(false);
   });
 
-  it("só falta campo onde !== briefing (ex.: prazo): sugestoes [], sem chamar a IA", async () => {
+  it("only a field with onde !== briefing is missing (e.g. prazo): sugestoes [] without calling AI", async () => {
     const world = buildWorld({
       camposFaltando: [{ caminho: "terms.deadline_days", rotulo: "Deadline", onde: "prazo" }],
     });
@@ -224,7 +224,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     expect(world.mensagensConsultadas).toBe(false);
   });
 
-  it("proposta sem conversation_id: sugestoes [], sem consultar messages nem chamar a IA", async () => {
+  it("a proposal without conversation_id returns sugestoes [] without querying messages or calling AI", async () => {
     const world = buildWorld({
       proposta: { id: PROPOSAL_ID, status: "rascunho", template_slug: "modelo-a", conversation_id: null, contact_id: null },
     });
@@ -235,7 +235,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     expect(world.sugerirChamado).toBe(false);
   });
 
-  it("caminho feliz: recebe só os campos de briefing e devolve a sugestão", async () => {
+  it("happy path: receives only briefing fields and returns the suggestion", async () => {
     const world = buildWorld({
       sugestao: [{ campo: "project.objective", rotulo: "Project goal", valor: "Gerar contato de comprador" }],
     });
@@ -249,7 +249,7 @@ describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
     expect(world.camposRecebidos).toEqual([{ caminho: "project.objective", rotulo: "Project goal" }]);
   });
 
-  it("orçamento estourado (LlmBudgetExceededError): 200 com disponivel=false, motivo da mensagem do erro", async () => {
+  it("exceeded budget (LlmBudgetExceededError): 200 with disponivel=false and the error message as the reason", async () => {
     const world = buildWorld({ lancarNoSugerir: "orcamento" });
     const res = await world.POST();
     expect(res.status).toBe(200);

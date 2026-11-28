@@ -205,7 +205,7 @@ describe("GET /api/v1/pipelines/[id]/stages/win-rates", () => {
     expect(db.escritas).toEqual([]);
   });
 
-  it.each([1000, 500])("max_rows de %i não corta a conta calado", async (maxRows) => {
+  it.each([1000, 500])("max_rows of %i does not silently truncate the calculation", async (maxRows) => {
     authOk();
     const db = makeDb({ stages: funil(), maxRows });
     for (let i = 0; i < 600; i++) {

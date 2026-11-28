@@ -461,7 +461,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
   });
 
   it.each(["conexao", "prazo", "redirecionamento"] as const)(
-    "falha de %s depois dos headers recusa a linha e deixa a seguinte entrar",
+    "a %s failure after the headers rejects the row and lets the next one through",
     async (failure) => {
       vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", []) as never);
       const secondPhoto = PHOTO_URL + "?foto=2";

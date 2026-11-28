@@ -46,14 +46,14 @@ function type(field: HTMLElement, term: string) {
 
 afterEach(cleanup);
 
-describe('Agentes: "pos-venda" acha o agente "Pós-venda"', () => {
+describe('Agents: "pos-venda" finds the agent "Pós-venda"', () => {
   const LIST = [
     agent("a1", "Atendimento Pós-venda"),
     agent("a2", "Pós Venda"),
     agent("a3", "Suporte técnico"),
   ];
 
-  it("sem acento e em maiúsculas, o agente acentuado continua na lista", () => {
+  it("an unaccented uppercase query still includes the accented agent", () => {
     const field = renderList(LIST);
 
     type(field, "pos-venda");
@@ -65,7 +65,7 @@ describe('Agentes: "pos-venda" acha o agente "Pós-venda"', () => {
     expect(screen.queryByText("Atendimento Pós-venda")).toBeNull();
   });
 
-  it("termo que não existe continua devolvendo a lista vazia", () => {
+  it("a nonexistent search term still returns an empty list", () => {
     const field = renderList(LIST);
     type(field, "financeiro");
     expect(screen.queryByText("Atendimento Pós-venda")).toBeNull();

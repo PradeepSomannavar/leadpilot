@@ -56,13 +56,13 @@ async function openMenu(isDefault: boolean) {
   return { user, arquivar: await screen.findByRole("menuitem", { name: "Archive" }) };
 }
 
-describe("AgentRowMenu — o agente padrão não se arquiva", () => {
+describe("AgentRowMenu — the default agent cannot be archived", () => {
   beforeEach(() => {
     vi.mocked(toast.error).mockClear();
     vi.mocked(archiveAgentAction).mockReset();
   });
 
-  it("desabilita Arquivar para o padrão e diz por quê, com hover possível", async () => {
+  it("disables archiving for the default agent and explains why while retaining hover access", async () => {
     const { arquivar: archive } = await openMenu(true);
 
     expect(archive).toHaveAttribute("aria-disabled", "true");
@@ -71,14 +71,14 @@ describe("AgentRowMenu — o agente padrão não se arquiva", () => {
     expect(archive.className).not.toContain("data-[disabled]:pointer-events-none");
   });
 
-  it("não desabilita Arquivar para agente comum", async () => {
+  it("does not disable archiving for a regular agent", async () => {
     const { arquivar: archive } = await openMenu(false);
 
     expect(archive).not.toHaveAttribute("aria-disabled");
     expect(archive).not.toHaveAttribute("title");
   });
 
-  it("recusa cannot_archive_default vira frase, nunca o código cru", async () => {
+  it("renders cannot_archive_default as a sentence, never the raw code", async () => {
     vi.mocked(archiveAgentAction).mockResolvedValue({ ok: false, error: "cannot_archive_default" });
     const { user, arquivar: archive } = await openMenu(false);
 
@@ -90,10 +90,10 @@ describe("AgentRowMenu — o agente padrão não se arquiva", () => {
   });
 });
 
-describe("AgentRowMenu — o ⋯ cabe o dedo no celular", () => {
+describe("AgentRowMenu — the ⋯ fits a finger on mobile", () => {
 // Unprefixed `size-8` overrode the `h-11 w-11` of the `icon` size at every width:
 // the mobile trigger was 32px. With `md:`, desktop stays the same.
-  it("o gatilho não encolhe abaixo de md", () => {
+  it("the trigger does not shrink below md", () => {
     render(<AgentRowMenu agent={agent(false)} />);
     const classes = screen.getByRole("button", { name: "Actions menu" }).className.split(/\s+/);
 
@@ -103,13 +103,13 @@ describe("AgentRowMenu — o ⋯ cabe o dedo no celular", () => {
   });
 });
 
-describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
+describe("AgentRowMenu — the list follows the action without F5", () => {
   beforeEach(() => {
     vi.mocked(duplicateAgentAction).mockReset();
     vi.mocked(renameAgentAction).mockReset();
   });
 
-  it("duplicar invalida a lista de agentes", async () => {
+  it("duplicating invalidates the agent list", async () => {
     vi.mocked(duplicateAgentAction).mockResolvedValue({ ok: true, data: { new_id: "x" } });
     const user = userEvent.setup({ delay: null });
     render(<AgentRowMenu agent={agent(false)} />);
@@ -123,7 +123,7 @@ describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
     );
   });
 
-  it("renomear invalida a lista de agentes", async () => {
+  it("renaming invalidates the agent list", async () => {
     vi.mocked(renameAgentAction).mockResolvedValue({ ok: true });
     const user = userEvent.setup({ delay: null });
     render(<AgentRowMenu agent={agent(false)} />);
@@ -142,7 +142,7 @@ describe("AgentRowMenu — a lista acompanha a ação sem F5", () => {
     expect(renameAgentAction).toHaveBeenCalledWith(agent(false).id, "Atendente novo");
   });
 
-  it("falha na ação não recarrega a lista", async () => {
+  it("a failed action does not reload the list", async () => {
     vi.mocked(duplicateAgentAction).mockResolvedValue({ ok: false, error: "internal_error" });
     const user = userEvent.setup({ delay: null });
     render(<AgentRowMenu agent={agent(false)} />);
