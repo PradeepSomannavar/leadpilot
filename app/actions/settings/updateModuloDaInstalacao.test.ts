@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("updateModuloDaInstalacao", () => {
-  it("com as telas, os roteiros de atendimento LIGAM", async () => {
+  it("with the screens available, service playbooks can be ENABLED", async () => {
     expect(await updateModuloDaInstalacao({ modulo: "fluxos_atendimento", ligado: true })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ chave: "MODULO_FLUXOS_DE_ATENDIMENTO", valor: "ligado" }),
@@ -51,7 +51,7 @@ describe("updateModuloDaInstalacao", () => {
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 
-  it("o banco externo liga como sempre", async () => {
+  it("the external database can be enabled as before", async () => {
     expect(await updateModuloDaInstalacao({ modulo: "banco_externo", ligado: true })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledTimes(1);
   });
@@ -63,7 +63,7 @@ describe("updateModuloDaInstalacao", () => {
     expect(calls).toEqual(expect.arrayContaining([["/app", "layout"]]));
   });
 
-  it("DESLIGAR também revalida o menu — a porta tem de sumir na mesma hora", async () => {
+  it("DISABLING also revalidates the menu — the entry point must disappear immediately", async () => {
     await updateModuloDaInstalacao({ modulo: "banco_externo", ligado: false });
     expect(deps.revalidar.mock.calls).toEqual(expect.arrayContaining([["/app", "layout"]]));
   });
@@ -80,7 +80,7 @@ describe("updateModuloDaInstalacao", () => {
   );
 });
 
-describe("a chave da cobrança", () => {
+describe("the billing setting", () => {
   it("enabling saves the setting and releases nothing (release only happens when disabling)", async () => {
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: true })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
@@ -90,7 +90,7 @@ describe("a chave da cobrança", () => {
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 
-  it("desligar libera as suspensas ANTES de gravar a chave, e audita quantas", async () => {
+  it("disabling releases suspended organizations BEFORE saving the setting and audits the count", async () => {
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({ ok: true });
     expect(deps.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ chave: "MODULO_COBRANCA", valor: "desligado" }),
@@ -104,7 +104,7 @@ describe("a chave da cobrança", () => {
     expect(actions()).toEqual(["platform.modulo_updated", "cobranca.modulo_desligado"]);
   });
 
-  it("⭐ desligar libera de novo DEPOIS de gravar a chave, e audita a soma", async () => {
+  it("⭐ disabling releases again AFTER saving the setting and audits the total", async () => {
     deps.rpc.mockReset().mockResolvedValueOnce({ data: 3, error: null }).mockResolvedValueOnce({ data: 1, error: null });
     expect(await updateModuloDaInstalacao({ modulo: "cobranca", ligado: false })).toEqual({ ok: true });
     expect(deps.rpc).toHaveBeenCalledTimes(2);

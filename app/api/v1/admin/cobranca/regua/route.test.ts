@@ -38,7 +38,7 @@ describe("billing dunning schedule", () => {
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.regua_salva", metadata: { de: 7, para: 10 } }));
   });
 
-  it.each([4, 31, 7.5, "7"])("%j fora de 5 a 30 dias inteiros: 422, nada gravado", async (value) => {
+  it.each([4, 31, 7.5, "7"])("%j outside 5 to 30 whole days: 422 without writing", async (value) => {
     expect((await save({ tolerancia_dias: value })).status).toBe(422);
     expect(h.gravar).not.toHaveBeenCalled();
   });

@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue({ from: () => query } as unknown as ReturnType<typeof createAdminClient>);
 });
 
-describe("a opção de acervo por conexão (#999)", () => {
+describe("the per-connection archive option (#999)", () => {
   it("requires admin for reads and writes without touching the database when denied", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
     expect((await GET(req(), context())).status).toBe(403);

@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue({ from: () => query, rpc } as unknown as ReturnType<typeof createAdminClient>);
 });
 
-describe("configuração de acesso da IA", () => {
+describe("AI access configuration", () => {
   it("requires admin for reads and writes and does not query the DB when denied", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
     expect((await GET(req(), context())).status).toBe(403);
@@ -43,7 +43,7 @@ describe("configuração de acesso da IA", () => {
     expect(requireRole).toHaveBeenCalledWith("admin", expect.objectContaining({ allowPlatformAdmin: true }));
     expect(createAdminClient).not.toHaveBeenCalled();
   });
-  it("suporte readonly nega a mutação antes de service role e auditoria", async () => {
+  it("read-only support denies mutation before service-role access and auditing", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue({ id: org, is_platform_admin: true,
       support: { organization_id: org, status: "active", access_mode: "support_readonly" },
     } as Awaited<ReturnType<typeof loadAuthUser>>);

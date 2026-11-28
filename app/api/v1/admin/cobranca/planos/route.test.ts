@@ -101,7 +101,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     ["teto de IA abaixo de US$ 1", { ...BODY, teto_ia_usd_cents: 99 }],
     ["moeda fora do vocabulário (BRL, USD, EUR)", { ...BODY, moeda: "JPY" }],
     ["nome em branco", { ...BODY, nome: "  " }],
-  ])("%s → 400, nada gravado", async (_case, responseBody) => {
+  ])("%s → 400 without writing", async (_case, responseBody) => {
     expect((await POST(request(responseBody))).status).toBe(400);
     expect(h.banco.cadeias).toEqual([]);
     expect(h.audit).not.toHaveBeenCalled();

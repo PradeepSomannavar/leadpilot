@@ -366,7 +366,7 @@ describe("history import routes (#999)", () => {
   });
 });
 
-describe("análise do histórico: as três travas da decisão 315", () => {
+describe("history analysis: the three guards from decision 315", () => {
   it("guard 1: GET provides the round count and estimate BEFORE any analysis", async () => {
     row({ status: "concluida" });
     const { data } = await (await GET(req({}, "GET"), context())).json();

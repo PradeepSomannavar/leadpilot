@@ -76,7 +76,7 @@ describe("POST /api/v1/ai/skills/[name]/install", () => {
     expect(installPlatformSkill).not.toHaveBeenCalled();
   });
 
-  it("skill no catálogo de plataforma → installPlatformSkill com org de requireRole, responde {version_id}, audita", async () => {
+  it("skill in the platform catalog → installPlatformSkill with the org from requireRole, returns {version_id} and audits", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub(true) as never);
     vi.mocked(installPlatformSkill).mockResolvedValue({ versionId: "ver-fork-1" });

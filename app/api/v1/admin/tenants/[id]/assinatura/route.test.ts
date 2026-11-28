@@ -101,7 +101,7 @@ describe.each([
   ["POST", POST, { plano_id: PRO.id }],
   ["PATCH", PATCH, { plano_id: PRO.id }],
   ["DELETE", DELETE, undefined],
-] as const)("%s — os portões", (metodo, handler, responseBody) => {
+] as const)("%s — the guards", (metodo, handler, responseBody) => {
   it("disabled setting → 404 without reading or writing", async () => {
     h.ligada = false;
     expect((await handler(requestBody(metodo, responseBody), ctx())).status).toBe(404);

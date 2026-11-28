@@ -258,7 +258,7 @@ describe.each([
   ["id que não é UUID", () => {}, "x", 404, "not_found"],
   ["support_readonly", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("forbidden_scope", "read-only")); }, TENANT, 403, "forbidden_scope"],
   ["dívida de MFA", () => { h.escrita.mockRejectedValueOnce(new EscritaDePlatformAdminNegada("mfa_required", "prove o fator")); }, TENANT, 403, "mfa_required"],
-] as const)("portão: %s", (_case, preparar, id, status, codigo) => {
+] as const)("guard: %s", (_case, preparar, id, status, codigo) => {
   it(`${status} ${codigo}, without database queries or provider calls`, async () => {
     preparar();
     const res = await makeRequest({}, id);
