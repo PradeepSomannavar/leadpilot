@@ -174,7 +174,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const { phone_number_id, waba_id, token } = parsed.data;
 
   // VALIDATES BEFORE SAVING — the route doesn't know who it is talking to; it asks whether the
-  // credencial presta e o canal responde.
+  // credential is valid and the channel responds.
   const validation = await validateMetaCredentials({
     phoneNumberId: phone_number_id,
     token,

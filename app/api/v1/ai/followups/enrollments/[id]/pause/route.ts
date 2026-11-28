@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/pause (manager+) — segura o
- * follow-up sem matá-lo.
+ * POST /api/v1/ai/followups/enrollments/:id/pause (manager+) — holds the
+ * follow-up without ending it.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/agents  — list agents for the active organization (manager+).
- * Inclui kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at …
+ * Includes kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

@@ -181,7 +181,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // together with `canal: email`), so the pool only exists on the WhatsApp path.
   if ((entrada.channel_session_ids ?? []).length > 0 && entrada.channel_session_id) {
     // Pool failure does NOT roll back creation: the campaign exists and sends through the
-    // principal.
+    // primary channel.
     try {
       await gravarPool(supabase, {
         organizationId: org.orgId,

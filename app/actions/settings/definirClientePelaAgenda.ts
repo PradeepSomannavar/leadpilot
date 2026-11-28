@@ -98,7 +98,7 @@ export async function definirClientePelaAgenda(
   }
 
   // The Contacts badge, contact record date, and customer pipeline read the rule from the
-  // `ActiveOrg` que o layout monta:
+  // `ActiveOrg` assembled by the layout:
   revalidatePath("/app", "layout");
   return { ok: true, ...result.data };
 }

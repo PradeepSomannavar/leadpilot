@@ -231,7 +231,7 @@ export async function GET(): Promise<Response> {
         baseUrl: decisao.baseUrl,
         origem: decisao.origem,
         // The reason is the CHOSEN one, when the origin has one (the ladder returns the
-        // degrau escolhido):
+        // selected step):
         porQue: decisao.motivo ?? EXPLICACAO_DA_ORIGEM[decisao.origem],
       },
       avisos: [

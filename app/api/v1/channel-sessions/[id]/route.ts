@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET /api/v1/channel-sessions/[id] — health check AO VIVO de um canal. */
+/** GET /api/v1/channel-sessions/[id] — a LIVE channel health check. */
 import { assertWahaConnectionIdle, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -218,7 +218,7 @@ export async function GET(
   );
 }
 
-/** DELETE /api/v1/channel-sessions/[id] — remove um canal da Central de Conexões. */
+/** DELETE /api/v1/channel-sessions/[id] — removes a channel from the Connections center. */
 export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -405,7 +405,7 @@ export async function DELETE(
   }
 
   // The installation-level connection row is only archived or deleted by the service
-  // role (gatilho da migration 9093):
+  // role (migration 9093 trigger):
   const writer =
     session.zernio_credencial_da_instalacao === true || "meta_token_encrypted" in patch
       ? createAdminClient()
@@ -427,7 +427,7 @@ export async function DELETE(
   }
 
   // Archiving/deleting removes the ONLY sender that existed: the session that sends
-  // `session.status` para `sincronizarSaudeDaConexao` — e, no arquivamento, a …
+  // `session.status` to `sincronizarSaudeDaConexao` — and, when archiving, the …
   let closedAlerts: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
     closedAlerts = await resolverSaudeDaConexaoRemovida(createAdminClient(), {

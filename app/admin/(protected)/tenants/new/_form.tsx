@@ -308,7 +308,7 @@ export function NewTenantForm({
               )}
             </div>
 
-            {/* plano: com a cobrança ligada, o plano de cobrança substitui o rótulo antigo (D-2) */}
+            {/* plan: with billing enabled, the billing plan replaces the legacy label (D-2) */}
             {billing.ligada ? (
               <div className="space-y-1.5">
                 <Label htmlFor="plano_id">{t("Billing plan")}</Label>

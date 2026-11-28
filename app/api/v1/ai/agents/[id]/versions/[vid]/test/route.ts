@@ -225,7 +225,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       // #4426: the final ANSWER, the SAME text the panel showed live.
       // Before, it existed only in the HTTP response body:
       output_text: respostaDoTeste(finalText),
-      // `steps_count`, `tokens_in`, `tokens_out` e `cost_cents` seguem em zero
+      // `steps_count`, `tokens_in`, `tokens_out` and `cost_cents` remain zero
       // intentionally:
       tool_calls: JSON.parse(JSON.stringify(result.proposals)),
     });

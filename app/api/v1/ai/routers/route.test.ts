@@ -252,7 +252,7 @@ describe("POST /api/v1/ai/routers", () => {
       postReq({
         name: "Router",
         channel_session_id: SESSION_ID,
-        organization_id: OTHER_ORG_ID, // deve ser ignorado
+        organization_id: OTHER_ORG_ID, // must be ignored
       }),
     );
 
@@ -407,7 +407,7 @@ describe("router auth dual", () => {
   });
 
   // #2194: an already-issued token gains no power on update — not even the list, which
-  // expõe channel_session_id e fallback_agent_id.
+  // exposes channel_session_id and fallback_agent_id.
   it.each([
     { nome: "mcp:read de admin", scopes: ["mcp:read"], role: "admin" as const },
     { nome: "config:read sem papel de admin", scopes: ["config:read"], role: "agent" as const },

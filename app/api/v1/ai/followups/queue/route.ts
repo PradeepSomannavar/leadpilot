@@ -175,7 +175,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const skipPromises = status !== null || pointerId !== null;
 
-  // --- fonte 1: enrollments ---
+  // --- source 1: enrollments ---
   let enrollQuery = supabase
     .from("followup_enrollments")
     .select(
@@ -200,7 +200,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         : enrollQuery.is("next_eval_at", null).gt("id", cursor.id);
   }
 
-  // --- fonte 2: promessas (cron_jobs kind='at' + job_kind='followup_turn') ---
+  // --- source 2: promises (cron_jobs kind='at' + job_kind='followup_turn') ---
   let promiseQuery = supabase
     .from("cron_jobs")
     .select(

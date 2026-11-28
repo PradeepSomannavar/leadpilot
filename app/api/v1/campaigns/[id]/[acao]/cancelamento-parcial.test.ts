@@ -22,7 +22,7 @@ type Row = Record<string, unknown>;
 function bancada(options: {
   statusDaCampanha?: string;
   destinatarios?: string[];
-  /** Quantas gravações em `campaign_recipients` falham, a partir da primeira. */
+  /** How many `campaign_recipients` writes fail, starting with the first. */
   falhas?: number;
 }) {
   let failures = options.falhas ?? 0;

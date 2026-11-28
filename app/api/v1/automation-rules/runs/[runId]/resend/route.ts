@@ -1,8 +1,8 @@
 import { resultadosParaRecibo } from "@/lib/automation/resultado-para-recibo";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/automation-rules/runs/[runId]/resend — reexecuta SÓ as ações
- * `call_webhook` da regra do run, contra o evento original (`event_log` do …
+ * POST /api/v1/automation-rules/runs/[runId]/resend — reruns ONLY the run rule's
+ * `call_webhook` actions against the original event (`event_log` from …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -110,8 +110,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("event_id", typedEvent.id);
   if (runsErr) return fail("internal_error", runsErr.message, 500, { requestId });
 
-  // Admin real no ctx: o executor decifra config.secret_enc via RPC
-  // fn_decrypt_oauth (grant só service_role) — client de sessão falharia e o …
+  // Actual admin in ctx: the executor decrypts config.secret_enc through RPC
+  // fn_decrypt_oauth (granted only to service_role) — a session client would fail and …
   const adminForActions = createAdminClient();
   const results: ActionResultDetail[] = [];
   for (const { action, indice: index } of callWebhookActions) {
@@ -136,7 +136,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const failed = results.filter((r) => r.status === "failed").length;
   const status = failed === 0 ? "success" : failed === results.length ? "failed" : "partial";
 
-  // RLS: automation_rule_runs é select-only p/ authenticated (escrita é do
+  // RLS: automation_rule_runs is select-only for authenticated (writes belong to
   // service_role, as in the engine). Organization comes from authz — never from the body.
   const admin = createAdminClient();
   const { data: newRun, error: insErr } = await admin

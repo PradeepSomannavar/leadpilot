@@ -168,7 +168,7 @@ export async function PATCH(
     if (enrollmentsError) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
     if (activeEnrollments?.length) return fail("cadencia_nao_editavel", t("Finish or remove the active enrollments before changing the steps."), 409, { requestId });
     changes.passos = input.passos;
-    // A revisão já sobe para toda edição; a escrita compara a leitura original.
+    // Every edit already increments the revision; writing compares against the original read.
   }
 
   const { data, error } = await supabase

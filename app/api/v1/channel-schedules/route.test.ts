@@ -212,7 +212,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
     const body = (await r.json()) as { data: { mudou: boolean; status: string } };
     expect(body.data).toMatchObject({ status: "cancelled", mudou: false });
     expect(database.gravacoes).toHaveLength(0);
-    // Nada mudou: nada a auditar.
+    // Nothing changed: nothing to audit.
     expect(audit).not.toHaveBeenCalled();
   });
 

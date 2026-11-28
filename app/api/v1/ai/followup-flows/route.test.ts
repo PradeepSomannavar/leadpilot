@@ -46,7 +46,7 @@ function clientFake() {
   return { capturado: captured, client };
 }
 
-/** Client de LISTAGEM (GET) — decorre `from(...).select().eq().neq().order()`. */
+/** LISTING client (GET) — follows `from(...).select().eq().neq().order()`. */
 function listClient() {
   const filters: Array<[string, string, unknown]> = [];
   const chain = {
@@ -179,7 +179,7 @@ describe("GET /api/v1/ai/followup-flows — service scripts outside the follow-u
 describe("auth-dual (issue #1875) — Bearer token on the follow-up routes", () => {
   it("POST: admin with mcp:write creates — requireRole (session) isn't consulted", async () => {
     const { capturado: captured, client } = clientFake();
-    deps.admin.mockReturnValue(client); // o insert do token cai no admin client
+    deps.admin.mockReturnValue(client); // the token-path insert uses the admin client
     const { request, token } = tokenReq({ name: "Via API" }, ["mcp:read", "mcp:write"]);
     deps.validateBearerToken.mockResolvedValue(token as never);
 

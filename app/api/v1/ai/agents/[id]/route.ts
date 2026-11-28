@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET    /api/v1/ai/agents/:id  — fetch um agent (manager+)
- * PATCH  /api/v1/ai/agents/:id  — atualiza campos (admin) …
+ * GET    /api/v1/ai/agents/:id  — fetch an agent (manager+)
+ * PATCH  /api/v1/ai/agents/:id  — update fields (admin) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

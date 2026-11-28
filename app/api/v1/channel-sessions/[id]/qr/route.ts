@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET /api/v1/channel-sessions/[id]/qr — proxy do QR de UM canal específico. */
+/** GET /api/v1/channel-sessions/[id]/qr — proxies the QR code for ONE specific channel. */
 import { NextResponse } from "next/server";
 
 import { loadAuthUser } from "@/lib/auth/server";

@@ -1,4 +1,4 @@
-/** GET /api/v1/auth/realtime-token — o token que o canal Realtime precisa. */
+/** GET /api/v1/auth/realtime-token — the token the Realtime channel needs. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

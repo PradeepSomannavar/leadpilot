@@ -1,6 +1,6 @@
 /**
- * PATCH  /api/v1/campaign-templates/:id — reescreve a copy guardada.
- * DELETE /api/v1/campaign-templates/:id — tira da lista.
+ * PATCH  /api/v1/campaign-templates/:id — rewrites the saved copy.
+ * DELETE /api/v1/campaign-templates/:id — removes it from the list.
  */
 import { randomUUID } from "node:crypto";
 

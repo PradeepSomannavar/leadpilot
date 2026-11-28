@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** GET /api/v1/ai/routers/:id — detalhe do router + membros (agent+). */
+/** GET /api/v1/ai/routers/:id — router details + members (agent+). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -250,7 +250,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (Object.keys(update).length === 0) {
     // Only the number change came in the body: the row was already written (and audited)
-    // por `moverRoteadorParaNumero`.
+    // by `moverRoteadorParaNumero`.
     return ok({ id, ...(numberChange ?? {}) }, { requestId });
   }
 
