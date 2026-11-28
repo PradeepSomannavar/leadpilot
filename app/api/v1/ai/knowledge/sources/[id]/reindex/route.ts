@@ -54,7 +54,7 @@ export async function POST(
     }
   }
 
-  // Valida ownership via cliente user-scoped (RLS).
+  // Validates ownership through a user-scoped client (RLS).
   const supabase = await createClient();
   const { data: existing, error: fetchErr } = await supabase
     .from("ai_knowledge_sources")

@@ -1,5 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** POST /api/v1/channel-sessions/[id]/reconnect — reconecta um canal caído. */
+/** POST /api/v1/channel-sessions/[id]/reconnect — reconnects a disconnected channel. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";

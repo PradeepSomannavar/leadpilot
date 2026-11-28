@@ -182,7 +182,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     // Transition and enqueue in the SAME commit (the same principle as the engine's
     // completeJob):
     const client = await pool.connect();
-    // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
+    // #2506: a query exceeding query_timeout rejects without destroying the socket
     // (pg 8.23).
     let transactionError: Error | undefined;
     let transitioned: boolean;

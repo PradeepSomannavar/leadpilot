@@ -98,7 +98,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       resourceId: result.channelSessionId,
       requestId,
       // NEVER the token: the bot id is public within the platform and is enough for
-      // quem for investigar.
+      // anyone investigating.
       metadata: { canal: "bot", bot_id: result.bot.id },
     });
   }

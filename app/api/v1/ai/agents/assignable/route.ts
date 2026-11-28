@@ -1,5 +1,5 @@
 /**
- * GET /api/v1/ai/agents/assignable — destinos de atribuição que são AGENTES
+ * GET /api/v1/ai/agents/assignable — assignment destinations that are AGENTS
  * (CRM Vivo Wave 1 / migration 0070):
  */
 import { randomUUID } from "node:crypto";

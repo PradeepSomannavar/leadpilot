@@ -497,7 +497,7 @@ describe("GET /api/v1/ai/jev", () => {
       { nota: T - 0.01, nota_do_jev: T + 0.01 }, // one on each side of the cut
       { nota: T, nota_do_jev: T + 0.3 },
       { nota: T + 0.02, nota_do_jev: T - 0.02 },
-      { nota: 0.5, nota_do_jev: null }, // sem par, não entra
+      { nota: 0.5, nota_do_jev: null }, // no pair, excluded
     ];
     const { corpo: body } = await readRoute();
     expect(body.data.numeros.observacao).toEqual({ dias: 30, comparadas: 5, concordaram: 2 });
@@ -507,10 +507,10 @@ describe("GET /api/v1/ai/jev", () => {
 
   it("agreement: each message is cut by the threshold STORED on it, with the default for old ones", async () => {
     fakeState.mensagens = [
-      { nota: 0.2, nota_do_jev: 0.05, limiar: 0.1 }, // agente em 0,1: discordaram
+      { nota: 0.2, nota_do_jev: 0.05, limiar: 0.1 }, // agent at 0,1: disagreement
       { nota: 0.05, nota_do_jev: 0.02, limiar: 0.1 }, // agent at 0.1: both below, they agree
       { nota: 0.2, nota_do_jev: 0.05 }, // old message: no key, default 0.3, they agree
-      { nota: 0.8, nota_do_jev: 0.7, limiar: "0.1" }, // chave corrompida: padrão, concordam
+      { nota: 0.8, nota_do_jev: 0.7, limiar: "0.1" }, // corrupted setting: default threshold, agreement
     ];
     const { corpo: body } = await readRoute();
     expect(body.data.numeros.observacao).toEqual({ dias: 30, comparadas: 4, concordaram: 3 });
@@ -525,7 +525,7 @@ describe("GET /api/v1/ai/jev", () => {
       { conversa: "c1", nota_do_jev: 0.2, limiar: 0.1 }, // above 0.1: does NOT count (against 0.3 it would)
       { conversa: "c2", nota_do_jev: 0.05, limiar: 0.1 }, // below 0.1: counts
       { conversa: "c3", nota_do_jev: 0.2 }, // old message: default 0.3, below: counts
-      { conversa: "c4", nota_do_jev: 0.8, limiar: 0.1 }, // acima de 0,1: não conta
+      { conversa: "c4", nota_do_jev: 0.8, limiar: 0.1 }, // above 0,1: excluded
     ];
     const { corpo: body } = await readRoute();
     expect(body.data.numeros.irritados).toBe(2);

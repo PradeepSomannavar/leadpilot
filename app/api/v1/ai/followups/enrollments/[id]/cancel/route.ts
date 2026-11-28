@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/cancel (manager+) — encerra um
- * enrollment VIVO (active|waiting_reply|paused_handoff|paused_manual| …
+ * POST /api/v1/ai/followups/enrollments/:id/cancel (manager+) — closes a
+ * LIVE enrollment (active|waiting_reply|paused_handoff|paused_manual| …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

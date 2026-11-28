@@ -84,7 +84,7 @@ export async function PATCH(
   const entrada = parsed.data;
 
   // ADMIN client for writes (see the comment in `campaigns/route.ts`): the role
-  // `authenticated` só tem SELECT.
+  // `authenticated` has only SELECT.
   const supabase = createAdminClient();
   const loaded = await carregarCampanha(supabase, authz.org.orgId, id);
   if (!loaded.ok) {
@@ -211,7 +211,7 @@ export async function PATCH(
     Object.assign(change, decisao.colunas);
     if (decisao.modo === "template") change.message_body = null;
     // For email, the saved body is what the check trimmed — the same function
-    // que a tela usa (`conferirConteudoDeEmail`).
+    // used by the UI (`conferirConteudoDeEmail`).
     if (decisao.conteudoDeEmail) change.message_body = decisao.conteudoDeEmail.corpo;
     // Changing the template, map, subject, or email body means changing the text:
     // increment the content version.

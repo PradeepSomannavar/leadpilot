@@ -174,7 +174,7 @@ it("unlinks the profile under the trusted tenant and audits without secrets", as
   );
   expect(JSON.stringify(h.audit.mock.calls)).not.toContain("secret-input");
 });
-it("ressincroniza o webhook sob o tenant confiável, com a origem atual, e audita o desfecho", async () => {
+it("resynchronizes the webhook under the trusted tenant with the current origin and audits the outcome", async () => {
   h.resync.mockResolvedValue({ channel_id: "ch", resynced: true });
   const response = await call({ action: "resync", account_id: "a".repeat(24) });
   expect(response.status).toBe(200);

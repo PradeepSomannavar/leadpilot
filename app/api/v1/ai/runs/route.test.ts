@@ -195,7 +195,7 @@ describe("GET /api/v1/ai/runs", () => {
   });
 
   it.each(["jev_sem_credencial", "jev_disjuntor_aberto"] as const)(
-    "a cobertura em que nada saiu para a rede (%s) diz o que houve",
+    "coverage where nothing reached the network (%s) explains what happened",
     async (code) => {
       rows = [
         rowOf({

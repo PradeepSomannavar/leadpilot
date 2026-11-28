@@ -28,7 +28,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // `parseSkillPackage`'s ≤5MB check is authoritative (defense in depth); this
   // keeps the body itself under the multipart envelope, with or without Content-Length.
-  const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6MB: teto do envelope multipart (5MB skill + overhead)
+  const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6MB: multipart envelope limit (5MB skill + overhead)
   const body = await lerCorpoComTeto(req, MAX_UPLOAD_BYTES, {
     requestId,
     idioma: authz.user.idioma,

@@ -219,7 +219,7 @@ corpo`;
     const req = new NextRequest("http://localhost/api/v1/ai/skills/import", {
       method: "POST",
       headers: { "content-length": "7000000" },
-      body: new FormData(), // nunca é lido — guard falha antes
+      body: new FormData(), // never read — the guard rejects it first
     });
     const { POST } = await import("./route");
     const res = await POST(req);

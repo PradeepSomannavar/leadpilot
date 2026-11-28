@@ -1,4 +1,4 @@
-/** DELETE /api/v1/campaign-suppressions/:id — tira o número da lista de exclusão. */
+/** DELETE /api/v1/campaign-suppressions/:id — removes the number from the suppression list. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

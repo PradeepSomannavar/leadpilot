@@ -152,7 +152,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   return ok(
     {
       // The timezone comes from the DATABASE, not the browser: the screen builds the instant using it
-      // (lib/agenda/fuso) e o servidor guarda instante absoluto.
+      // (lib/agenda/fuso), and the server stores an absolute timestamp.
       fuso: (org.data as { timezone: string } | null)?.timezone ?? "America/Sao_Paulo",
       agendas: (agenda.data ?? []) as AgendaLinha[],
     },

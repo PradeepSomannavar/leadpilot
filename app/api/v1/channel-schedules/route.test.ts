@@ -145,7 +145,7 @@ describe("POST /api/v1/channel-schedules", () => {
     expect(database.agendas).toHaveLength(0);
   });
 
-  it("janela no passado é recusada com a frase dizendo o que fazer (critério 4)", async () => {
+  it("rejects a past window with a sentence explaining what to do (criterion 4)", async () => {
     const r = await POST(reqPost({ starts_at: future(-3), ends_at: future(1) }));
     expect(r.status).toBe(422);
     const body = (await r.json()) as { error: { message: string } };
@@ -153,14 +153,14 @@ describe("POST /api/v1/channel-schedules", () => {
     expect(body.error.message).toContain("To pause now, use the manual pause in Connections — this window is for when you can go to sleep.");
   });
 
-  it("fim antes do início é recusado com mensagem clara", async () => {
+  it("rejects an end before the start with a clear message", async () => {
     const r = await POST(reqPost({ starts_at: future(3), ends_at: future(1) }));
     expect(r.status).toBe(422);
     const body = (await r.json()) as { error: { message: string } };
     expect(body.error.message).toContain("choose an end after the start.");
   });
 
-  it("cria a janela com instante absoluto e a autora na linha", async () => {
+  it("creates the window with an absolute timestamp and the author in the row", async () => {
     const r = await POST(reqPost({ starts_at: future(2), ends_at: future(3) }));
     expect(r.status).toBe(200);
     const body = (await r.json()) as { data: { agenda: Row } };
@@ -212,7 +212,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
     const body = (await r.json()) as { data: { mudou: boolean; status: string } };
     expect(body.data).toMatchObject({ status: "cancelled", mudou: false });
     expect(database.gravacoes).toHaveLength(0);
-    // Nada mudou: nada a auditar.
+    // Nothing changed: nothing to audit.
     expect(audit).not.toHaveBeenCalled();
   });
 
@@ -222,7 +222,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("cancela janela viva e o filtro de status é a trava da corrida", async () => {
+  it("cancels a live window with the status filter guarding the race", async () => {
     database.agendas.push({
       id: WINDOW,
       organization_id: ORG,
@@ -265,7 +265,7 @@ describe("DELETE /api/v1/channel-schedules/[id]", () => {
 });
 
 describe("GET /api/v1/channel-schedules", () => {
-  it("devolve o fuso do BANCO e a lista da própria organização (critério 7)", async () => {
+  it("returns the DATABASE timezone and the organization's own list (criterion 7)", async () => {
     database.fuso = "America/Sao_Paulo";
     database.agendas.push({
       id: WINDOW,

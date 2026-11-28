@@ -284,7 +284,7 @@ describe("campaign metrics above max_rows", () => {
     });
     expect((await metrics()).contagem.total).toBe(5);
     expect(readIds).toEqual(list(5).map((l) => l.id));
-    // Leitura viva: inclui a linha observada antes da exclusão; não é snapshot.
+    // Live read: includes the row observed before deletion; not a snapshot.
   });
 
   it("insertion after the cursor is observed without relying on the initial total", async () => {
