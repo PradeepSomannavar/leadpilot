@@ -57,9 +57,9 @@ interface Row {
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
-function isLocked(cursor: Record<string, unknown> | null, agora: number): boolean {
+function isLocked(cursor: Record<string, unknown> | null, now: number): boolean {
   const until = cursor?.trava_ate;
-  return typeof until === "string" && Date.parse(until) > agora;
+  return typeof until === "string" && Date.parse(until) > now;
 }
 
 async function handle(req: NextRequest): Promise<Response> {

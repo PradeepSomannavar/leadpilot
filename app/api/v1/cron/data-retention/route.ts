@@ -167,7 +167,7 @@ export interface ResultadoDaRetencao {
 /** Only the surface this cron uses — the test injects an implementation. */
 export interface PodaDb {
   rpc(
-    nome:
+    name:
       | "fn_podar_fila_de_jobs"
       | "fn_expurgar_auditoria_vencida"
       | "fn_expurgar_espelho_da_agenda"
@@ -646,8 +646,8 @@ async function handle(req: NextRequest): Promise<Response> {
     // Both functions are new and absent from `lib/database.types.ts` (generated from
     // a live Supabase project) — same handling as …
     const db: PodaDb = {
-      async rpc(nome, args) {
-        const { data, error } = await admin.rpc(nome as never, args as never);
+      async rpc(name, args) {
+        const { data, error } = await admin.rpc(name as never, args as never);
         return { data: typeof data === "number" ? data : null, error };
       },
       // Tenth purge: DELETE via admin client; the database has no purge function.
