@@ -200,7 +200,7 @@ beforeEach(() => {
 });
 
 describe("GET — URL verification", () => {
-  it("devolve o desafio em TEXTO PURO quando o verify_token confere", async () => {
+  it("returns the challenge as PLAIN TEXT when verify_token matches", async () => {
     fakeDb();
     const route = await loadRoute();
     const req = makeRequest("", {
@@ -245,7 +245,7 @@ describe("GET — URL verification", () => {
 });
 
 describe("POST — assinatura", () => {
-  it("payload bom: assinatura do APP confere, o lead entra e responde `recebido`", async () => {
+  it("valid payload: the APP signature matches, the lead is ingested and the response is `recebido`", async () => {
     const fake = fakeDb();
     const body = entregaDoLeadAds();
 
@@ -286,7 +286,7 @@ describe("POST — assinatura", () => {
     expect(String(contactRow.phone_number)).toMatch(/^\+55/);
     // The source was read ONCE, by the path token.
     const reads = fake.cadeias.filter((c) => c.tabela === "webhook_sources" && operacao(c) === "select");
-    expect(reads.length).toBe(2); // a do path + a das páginas do aviso
+    expect(reads.length).toBe(2); // the path read + the notice's page read
   });
 
   it("missing signature → 401 and NOTHING is read from the database after the body", async () => {
@@ -302,7 +302,7 @@ describe("POST — assinatura", () => {
     expect(fake.cadeias.filter((c) => operacao(c) !== "select")).toEqual([]);
   });
 
-  it("assinatura com OUTRO segredo → 401 assinatura_invalida", async () => {
+  it("signature with ANOTHER secret → 401 assinatura_invalida", async () => {
     fakeDb();
     const body = entregaDoLeadAds();
     const response = await deliver(body, { assinatura: signedBody(body, "segredo-do-atacante") });
@@ -530,7 +530,7 @@ describe("POST — whose the lead is: the PAGE, and not the path token", () => {
   });
 });
 
-describe("POST — entrega atrasada", () => {
+describe("POST — delayed delivery", () => {
   it("a notification from two hours ago COMES IN, with the age marked on the capture trace", async () => {
     fakeDb();
     const now = Math.floor(Date.now() / 1000);
@@ -563,7 +563,7 @@ describe("POST — entrega atrasada", () => {
   });
 });
 
-describe("POST — o mesmo aviso duas vezes", () => {
+describe("POST — the same notice twice", () => {
   it("a redelivery of the same leadgen_id replies `duplicado`, with no second card or second contact", async () => {
     const fake = fakeDb();
     // The card already exists: the unique index and the lookup by `external_id` return the same one.
@@ -596,7 +596,7 @@ describe("POST — o mesmo aviso duas vezes", () => {
 });
 
 describe("POST — what whoever operates sees, and the public door's ceiling", () => {
-  it("lead ignorado com fonte dona aparece em Leads recebidos, com o motivo e sem respostas", async () => {
+  it("an ignored lead with an owning source appears in received leads with its reason and no answers", async () => {
     fakeDb();
     await deliver(entregaDoLeadAds({ comRespostas: false }));
     expect(h.registrar).toHaveBeenCalledTimes(1);

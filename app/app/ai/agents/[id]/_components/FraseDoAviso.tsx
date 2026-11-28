@@ -80,10 +80,10 @@ export function FraseDoAviso({ agentId, inicial: initialValue, disabled }: Props
           placeholder={t("E.g.: I've already called someone from the team — we'll get back to you shortly.")}
           disabled={disabled || saving}
         />
-        {/* Sem `maxLength` de propósito: o teto é conferido no salvar, com a MESMA
-            função do runtime. `maxLength` esconderia o excesso (o texto colado
-            seria cortado em silêncio) e o dono não saberia por que a frase
-            "mudou sozinha". */}
+        {/* Intentionally no `maxLength`: saving checks the limit with the SAME
+            function as the runtime. `maxLength` would hide excess text (silently
+            truncating pasted content), leaving the owner wondering why the sentence
+            changed by itself. */}
         <p className="text-xs text-muted-foreground">
           {frase.length > TETO_DA_FRASE_DO_AVISO
             ? t("The sentence exceeds the 320-character limit.")

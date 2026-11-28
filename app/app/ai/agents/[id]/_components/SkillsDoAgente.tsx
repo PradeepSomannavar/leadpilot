@@ -42,7 +42,7 @@ export function SkillsDoAgente({ skills, value, onChange, disabled = false }: Pr
       </div>
 
       <div className="flex items-center gap-2">
-        {/* `input` nativo, como o BasesDoAgente ao lado: o repo não tem checkbox próprio. */}
+        {/* Native `input`, like BasesDoAgente alongside it: the repository has no custom checkbox. */}
         <input
           id="skills-todas"
           data-testid="skills-todas"

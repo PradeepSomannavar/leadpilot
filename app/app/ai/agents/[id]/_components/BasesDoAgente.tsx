@@ -21,7 +21,7 @@ export interface MaterialDoAcervo {
   source_type: string;
   chunks_count: number;
   last_index_status: string | null;
-  /** `false` = arquivado no acervo. */
+  /** `false` = archived in the knowledge collection. */
   is_active?: boolean;
 }
 
@@ -112,9 +112,9 @@ export function BasesDoAgente({
         </p>
       </div>
 
-      {/* Como o turno lê esse material (#4358). O campo já existia na
-          configuração desde a 1.104.0 e não tinha porta na tela; sem isto, a
-          única saída de `busca` era editar o JSON. */}
+      {/* How the turn reads this material (#4358). The field had existed in
+          configuration since 1.104.0 without a UI entry point; without this,
+          editing JSON was the only way to leave `busca`. */}
       {agentId ? (
         <div
           className="space-y-2 border-t border-border pt-3"
@@ -164,10 +164,10 @@ export function BasesDoAgente({
         <div className="space-y-2" data-testid="agente-bases">
           {visibleItems.map((m) => (
             <div key={m.id} className="flex items-center gap-2">
-              {/* `input` nativo, como o ToolPicker e o FunisDoAgente ao lado: o
-                  repo não tem componente de checkbox, e introduzir um só para
-                  esta seção criaria duas aparências para o mesmo controle na
-                  MESMA página. */}
+              {/* Native `input`, like ToolPicker and FunisDoAgente alongside it:
+                  the repository has no checkbox component, and adding one just for
+                  this section would give the same control two appearances on the
+                  SAME page. */}
               <input
                 id={`base-${m.id}`}
                 data-testid={`base-${m.id}`}
@@ -180,10 +180,10 @@ export function BasesDoAgente({
               />
               <Label htmlFor={`base-${m.id}`} className="text-sm font-normal">
                 {m.name}
-                {/* Singular e plural viram CHAVES separadas em vez de um sufixo
-                    concatenado: em português o plural de "trecho" é +s, em
-                    espanhol "fragmento"/"fragmentos" muda a palavra inteira, e
-                    um `${…}s` no fim não tem como dizer isso. */}
+                {/* Singular and plural use separate KEYS rather than an appended
+                    suffix: Portuguese pluralizes "trecho" with +s, while
+                    Spanish uses the complete forms "fragmento"/"fragmentos", which
+                    a trailing `${…}s` cannot express. */}
                 <span className="ml-2 text-xs text-muted-foreground">
                   {(m.chunks_count ?? 0) > 0
                     ? `${m.chunks_count} ${m.chunks_count === 1 ? t("snippet") : t("snippets")}`

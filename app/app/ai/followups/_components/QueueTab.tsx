@@ -209,10 +209,10 @@ export function QueueTab({ canWrite }: Props) {
                   >
                     <TableCell className="font-medium max-md:min-w-0 max-md:flex-1 max-md:p-0">
                       {/*
-                        A porta do dossiê. Só enrollment tem história para contar:
-                        a promessa (`cron_jobs`) é uma linha só — um horário e um
-                        motivo — e um link que abrisse uma tela vazia ensinaria
-                        que o dossiê às vezes não funciona.
+                        The dossier entry point. Only an enrollment has a history:
+                        a promise (`cron_jobs`) is just one row — a time and a
+                        reason — and a link opening an empty screen would teach users
+                        that the dossier sometimes does not work.
                       */}
                       {row.source === "enrollment" ? (
                         <Link

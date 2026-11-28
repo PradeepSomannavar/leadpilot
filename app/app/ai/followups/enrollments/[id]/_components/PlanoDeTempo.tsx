@@ -42,10 +42,10 @@ export function PlanoDeTempoBloco({ plano, nos: authors, decididoRelativo: decid
                 )}
               </div>
               {/*
-                O TAMANHO do corte, não só o fato dele. "Bateu no seu limite"
-                diz que houve corte; é a diferença que decide se o operador vai
-                mexer no nó — e o produtor guarda `proposto_ms` justamente para
-                esta linha existir.
+                The SIZE of the reduction, not merely that it happened. A limit-hit message
+                reports a reduction; the difference determines whether the operator
+                changes the node — the producer stores `proposto_ms` precisely so
+                this line can exist.
               */}
               {d.pedido && (
                 <p className="text-xs text-warning-fg" data-testid="dossie-espera-pedido">

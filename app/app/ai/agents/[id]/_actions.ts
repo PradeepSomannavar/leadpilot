@@ -163,7 +163,7 @@ export async function saveAgentDraftAction(
     versions ?? [],
         // MEASURED, not guessed. The pointer is what the engine executes (`agent-config.ts`
     // does `join … on v.id = a.published_version_id`);
-    // faz `join … on v.id = a.published_version_id`);
+    // does `join … on v.id = a.published_version_id`);
     agent.published_version_id ?? null,
   );
 

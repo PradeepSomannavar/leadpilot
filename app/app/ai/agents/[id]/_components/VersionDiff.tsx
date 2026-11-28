@@ -8,8 +8,8 @@ import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import { callbacksHabilitados } from "@/lib/followup/callback-policy";
 
 interface Props {
-  versionA: AgentVersionRow; // mais antiga / base
-  versionB: AgentVersionRow; // mais nova / candidata
+  versionA: AgentVersionRow; // older / base
+  versionB: AgentVersionRow; // newer / candidate
 }
 
 type VersionDiffLine = { kind: "ctx" | "add" | "del"; text: string };
@@ -129,7 +129,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
         {fields.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : (
-          // `overflow-x-auto` isolado: campos como `channel_session_id`
+          // Isolated `overflow-x-auto`: fields such as `channel_session_id`
 // (UUID, monospace) across 3 columns exceeded the width of a …
           <div className="overflow-x-auto">
             <table className="w-full text-xs">

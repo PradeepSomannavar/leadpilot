@@ -28,7 +28,7 @@ export default async function FollowupFlowsPage() {
     .from("followup_flow_pointers")
     .select(FLOW_COLUMNS)
     .eq("organization_id", activeOrg.orgId)
-    // Roteiro de atendimento não é follow-up (prova do #1130): tem tela própria.
+    // A service playbook is not a follow-up (proof in #1130): it has its own screen.
     .neq("surface", "atendimento")
     .order("updated_at", { ascending: false });
 

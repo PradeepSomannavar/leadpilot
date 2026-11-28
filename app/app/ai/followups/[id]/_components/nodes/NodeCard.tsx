@@ -130,9 +130,9 @@ export function NodeCard({
                     )}
                   />
                 )}
-                {/* Três linhas, não duas: a frase da regra interpola dado do
-                    usuário («Etapa · Funil»), e o que estourava era justamente o
-                    fim — o nome do funil, que existe para desambiguar. */}
+                {/* Three lines, not two: the rule sentence interpolates user
+                    data («Etapa · Funil»), and the clipped part was precisely the
+                    ending — the pipeline name needed for disambiguation. */}
                 <span className="line-clamp-3 break-words text-xs leading-tight">{label}</span>
                 <Handle
                   type="source"

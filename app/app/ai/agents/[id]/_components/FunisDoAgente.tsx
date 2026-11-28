@@ -66,9 +66,9 @@ export function FunisDoAgente({ funis: pipelines, value, onChange, cobertura: co
         <div className="space-y-2" data-testid="agente-funis">
           {pipelines.map((f) => (
             <div key={f.id} className="flex items-center gap-2">
-              {/* `input` nativo, como o ToolPicker ao lado: o repo não tem
-                  componente de checkbox, e introduzir um só para esta tela
-                  criaria duas aparências para o mesmo controle na MESMA página. */}
+              {/* Native `input`, like ToolPicker alongside it: the repository has no
+                  checkbox component, and adding one just for this screen
+                  would give the same control two appearances on the SAME page. */}
               <input
                 id={`funil-${f.id}`}
                 data-testid={`funil-${f.id}`}
@@ -86,9 +86,9 @@ export function FunisDoAgente({ funis: pipelines, value, onChange, cobertura: co
                     {t("(this is where new conversations go)")}
                   </span>
                 ) : null}
-                {/* A lacuna de tradução só aparece no funil MARCADO: fora do
-                    escopo ela não custa nada, e mostrá-la ali seria cobrar uma
-                    configuração que ninguém prometeu. */}
+                {/* Translation gaps appear only for a SELECTED pipeline: outside
+                    its scope they have no cost, and showing them there would demand
+                    configuration nobody promised. */}
                 {checkedItems.has(f.id) && coverage?.[f.id]?.mudo ? (
                   <span
                     data-testid={`funil-mudo-${f.id}`}
@@ -116,9 +116,9 @@ export function FunisDoAgente({ funis: pipelines, value, onChange, cobertura: co
           {checkedDisabled.length === 1
             ? `${t("You checked")} ${checkedDisabled[0]}${t(", but nobody told the assistant what each stage of that pipeline means — it will respond and leave deals stuck where they are.")}`
             : `${t("You checked")} ${checkedDisabled.length} ${t("pipelines where nobody told the assistant what each stage means — it will respond and leave deals stuck where they are.")}`}{" "}
-          {/* O caminho é o do menu (`lib/navigation/catalogo.ts`): a tela das
-              etapas mora no CRM desde a reorganização da navegação, e o texto
-              antigo ("Configurações › Funis") mandava para um lugar que não existe. */}
+          {/* Follow the menu path (`lib/navigation/catalogo.ts`): stages have lived
+              under CRM since the navigation reorganization, while the old text
+              ("Configurações › Funis") sent users to a nonexistent location. */}
           {t("This is configured in")}{" "}
           <Link
             href="/app/settings/tenant/pipelines"

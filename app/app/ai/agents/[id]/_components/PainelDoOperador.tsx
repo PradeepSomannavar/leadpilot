@@ -114,10 +114,10 @@ export function PainelDoOperador(props: Props) {
         </div>
 
         {/*
-          A consequência de DESLIGAR, dita antes de a pessoa desligar. Um switch
-          que só diz o nome da feature transfere ao usuário a tarefa de adivinhar
-          o que perde — e essa é a decisão que a spec 16 §2.1 fechou: desligar
-          NÃO desliga o registro básico, desliga o julgamento.
+          The consequence of DISABLING, explained before the user disables it. A switch
+          labeled only with a feature name makes the user guess
+          what is lost — spec 16 §2.1 settled this: disabling
+          does NOT disable basic recording; it disables judgment.
         */}
         {!props.enabled ? (
           <div
@@ -163,10 +163,10 @@ export function PainelDoOperador(props: Props) {
               }
             />
             {/*
-              O caminho de VOLTA. Um Select não consegue oferecer "nenhum" como
-              item (valor vazio não é selecionável), então sem este botão a
-              escolha seria de mão única: bastaria clicar uma vez para nunca mais
-              conseguir voltar a herdar — e o usuário não teria como saber por quê.
+              The way BACK. A Select cannot offer a none
+              item (an empty value cannot be selected), so without this button
+              the choice would be one-way: one click would permanently prevent
+              returning to inheritance, with no explanation for the user.
             */}
             {props.model !== "" ? (
               <button

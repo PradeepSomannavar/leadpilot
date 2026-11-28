@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** LER UM MATERIAL DO ACERVO. */
+/** READ A KNOWLEDGE COLLECTION ITEM. */
 export default async function MaterialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: sourceId } = await params;
 

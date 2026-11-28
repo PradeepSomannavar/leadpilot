@@ -1,6 +1,6 @@
 "use client";
 
-/** O painel de provedores de IA. */
+/** The AI provider dashboard. */
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -113,7 +113,7 @@ export function PainelDeProvedores() {
         json = JSON.parse(text) as Response;
       } catch {
     // A non-JSON body means the response never reached the handler.
-        // (proxy, erro de runtime).
+        // (proxy, runtime error).
         setError(`${t("unexpected response from the server")} (${res.status}): ${text.slice(0, 200)}`);
         return;
       }
@@ -184,8 +184,8 @@ export function PainelDeProvedores() {
         <Card className="mb-6 border-amber-500/40 bg-amber-500/5 p-4" data-testid="aviso-sem-chave">
           <p className="text-sm">
             {t("You haven't registered the key for your main AI yet — the one that talks to clients.")}{" "}
-            {/* Só é verdade quando a instalação tem chave; sem ela, a frase
-                contradizia o cartão do Jev logo abaixo. */}
+            {/* True only when the installation has a key; without one, this sentence
+                contradicted the Jev card immediately below. */}
             {data.instalacaoTemChave && t("In the meantime, the conversation uses the key that came with the installation.")}{" "}
             <Link className="underline underline-offset-4" href="/app/ai/credentials">
               {t("Register a key")}
@@ -331,14 +331,14 @@ function DefaultCard({ dados: data, aoSalvar: onSave }: { dados: ProvidersData; 
         <div className="min-w-64">
           <Label className="text-xs">{t("Model")}</Label>
           {/*
-            AQUI VALE A MESMA REGRA DO `CartaoDoPonto`, e pelo mesmo motivo: o
-            `baseline.sql` semeia `ai_models` só para anthropic/openai/google, e
-            os modelos da OpenRouter só chegam quando a sincronização do catálogo
-            roda. Numa instalação recém-feita — ou sem scheduler — o combo abria
-            com zero opções e o "Salvar padrão" ficava desabilitado, sem nenhum
-            caminho para gravar o modelo. Com o catálogo vazio o campo vira texto
-            livre, e a rota grava avisando que não deu para conferir o
-            identificador.
+            THE SAME RULE AS `CartaoDoPonto` APPLIES HERE for the same reason:
+            `baseline.sql` seeds `ai_models` only for anthropic/openai/google, while
+            OpenRouter models arrive only when catalog synchronization
+            runs. On a fresh installation — or without a scheduler — the combo opened
+            with zero choices and "Salvar padrão" disabled, leaving no
+            way to save a model. An empty catalog turns the field into free
+            text, and the route saves while warning that it could not verify the
+            identifier.
           */}
           {providerModels.length === 0 ? (
             <>
@@ -703,8 +703,8 @@ function PointCard({
           provider,
           model_id: modelId,
           credential_id: credentialId || null,
-          // A coluna existia, o PUT a aceitava e o registry a honrava — e nada
-  // sent by the screen.
+          // The column existed, PUT accepted it and the registry honored it — but nothing
+  // was sent by the screen.
           base_url: supportsCustomEndpoint && baseUrl.trim() !== "" ? baseUrl.trim() : null,
         }),
       });
@@ -731,21 +731,21 @@ function PointCard({
   return (
     <Card className="p-4" data-testid={`ponto-${point.id}`}>
       {/*
-        A 375 px o texto do cabeçalho perdia a largura para a coluna do modelo:
-        `flex-1` dentro de um `flex-wrap` tem base ZERO, então a linha nunca
-        quebrava — o bloco do modelo/origem ficava com o que pedia e o texto
-        encolhia até o `min-w-0`. Medido com o Tailwind deste repo a 375 px: o
-        título ficava com 82 px e quebrava em 5 linhas; sem o `flex-1`, 197 px;
-        com as duas colunas empilhadas, os 293 px do cartão, em 2 linhas.
+        At 375 px the header text lost its width to the model column:
+        `flex-1` inside `flex-wrap` has a ZERO basis, so the row never
+        wrapped — the model/origin block took its requested width while the text
+        shrank to `min-w-0`. Measured with this repository's Tailwind at 375 px:
+        the title had 82 px and wrapped to 5 lines; without `flex-1`, 197 px;
+        with both columns stacked, the card's full 293 px in 2 lines.
 
-        Abaixo de `md` é uma coluna só — texto na largura do cartão e
-        modelo/origem na linha de baixo, alinhados à esquerda. De `md` para cima
-        as duas colunas voltam a dividir a linha, como antes.
+        Below `md` there is one column — text spanning the card width and
+        model/origin on the next line, left-aligned. From `md` upward
+        both columns share the row again, as before.
       */}
       <div className="grid gap-x-3 gap-y-2 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          {/* `flex-wrap`: selo que não cabe desce para a linha de baixo em vez
-              de espremer o título. */}
+          {/* `flex-wrap`: a badge that does not fit moves to the next line instead
+              of squeezing the title. */}
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium">{t(point.rotulo)}</h3>
             {point.exige.tools && (
@@ -760,8 +760,8 @@ function PointCard({
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{t(point.oQueFaz)}</p>
-          {/* O modelo deste cartão continua valendo com o Jev ligado — como
-              reserva, ou como quem decide enquanto o Jev só observa. */}
+          {/* This card's model still applies while Jev is enabled — as a
+              fallback, or as decision-maker while Jev only observes. */}
           {jevHere && (
             <p className="mt-1 text-xs text-accent" data-testid={`jev-no-ponto-${point.id}`}>
               {jevHere === "observacao"
@@ -778,7 +778,7 @@ function PointCard({
         </div>
       </div>
 
-      {/* O que a pessoa VÊ quando este ponto falha. É a razão de a tela existir. */}
+      {/* What the user SEES when this point fails. This is why the screen exists. */}
       <p className="mt-3 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
         <span className="font-medium">{t("If it fails:")}</span> {t(point.sintomaDeFalha)}
       </p>
@@ -905,14 +905,14 @@ function PointCard({
           <div>
             <Label className="text-xs">{t("Model")}</Label>
             {/*
-              Catálogo vazio não pode ser beco sem saída. O `baseline.sql` semeia
-              `ai_models` só para anthropic/openai/google; os da OpenRouter só
-              chegam quando o cron diário roda. Numa VPS recém-instalada, quem
-              escolhia OpenRouter via um combo com zero opções e o Salvar
-              desabilitado — travado até as 04h15 do dia seguinte, e para sempre
-              num deploy sem scheduler. Aqui o campo vira texto livre: a API já
-              aceita modelo fora do catálogo e devolve o aviso de que não
-              conhece (`validar-binding.ts`, `conhecido: false`).
+              An empty catalog must not be a dead end. `baseline.sql` seeds
+              `ai_models` only for anthropic/openai/google; OpenRouter entries
+              arrive only when the daily cron runs. On a newly installed VPS,
+              choosing OpenRouter showed a combo with zero choices and Save
+              disabled — blocked until 04h15 the next day, or forever
+              without a scheduler. Here the field becomes free text: the API already
+              accepts models outside the catalog and returns an unrecognized-model
+              warning (`validar-binding.ts`, `conhecido: false`).
             */}
             {providerModels.length === 0 ? (
               <>

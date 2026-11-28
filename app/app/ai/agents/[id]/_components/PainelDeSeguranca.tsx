@@ -123,7 +123,7 @@ export function PainelDeSeguranca() {
 
   return (
     <div className="space-y-4" data-testid="painel-de-seguranca">
-      {/* A normalização acontece antes da cadeia abaixo; a ordem visual espelha o runtime. */}
+      {/* Normalization runs before the chain below; the visual order mirrors the runtime. */}
       <AjustesDeEstilo />
 
       <Card className="space-y-2 p-4">

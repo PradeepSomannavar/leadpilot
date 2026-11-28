@@ -266,11 +266,11 @@ export function ServidorExternoNoAtendimento({
                         className="rounded-md border border-border bg-background px-2 py-1 text-xs"
                       >
                         {/*
-                          `leitura` só aparece para ferramenta que o servidor
-                          DECLAROU `readOnlyHint` — o runtime exige as duas
-                          metades, e a action não gera o id sem a declaração. A
-                          escolha de marcar leitura continua sendo do
-                          administrador.
+                          `leitura` appears only for tools whose server
+                          DECLARED `readOnlyHint` — the runtime requires both
+                          halves, and the action does not generate the id without that declaration.
+                          The administrator still decides whether to select
+                          read access.
                         */}
                         {option.declaradaLeitura ? (
                           <option value="leitura">{t("Read")}</option>

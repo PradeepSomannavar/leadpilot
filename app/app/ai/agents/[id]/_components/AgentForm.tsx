@@ -771,13 +771,13 @@ export function AgentForm(props: Props) {
       </div>
 
       {/*
-        O MOTIVO NA TELA, não só no `title` (issue #951).
+        THE REASON ON SCREEN, not only in `title` (issue #951).
 
-        O `title` do span acima continua ali para quem usa mouse, mas ele é
-        hover: em tela de toque não existe, e um botão desabilitado nem entra na
-        ordem do Tab — a explicação do bloqueio ficava inalcançável justamente
-        para quem mais precisa dela. Aqui o MESMO motivo (`publishBlockReason`) é
-        texto da tela, e o `aria-describedby` do botão o anuncia junto do rótulo.
+        The span's `title` above remains available to mouse users, but it requires
+        hover: touchscreens have none, and a disabled button is not in the
+        Tab order — the blocking explanation was inaccessible precisely
+        to those who need it most. Here the SAME reason (`publishBlockReason`) is
+        visible text, and the button's `aria-describedby` announces it with the label.
       */}
       {isEdit && publishBlockReason ? (
         <p
@@ -792,14 +792,14 @@ export function AgentForm(props: Props) {
       ) : null}
 
       {/*
-        NAVEGAÇÃO POR PAPEL (spec 16 §6). Um form só, um save só — os papéis são
-        SEÇÕES, não telas separadas: separá-las em abas com save próprio faria o
-        usuário publicar metade da configuração e criaria dois caminhos para o
-        mesmo `ai_agent_versions`.
+        ROLE-BASED NAVIGATION (spec 16 §6). One form, one save — roles are
+        SECTIONS, not separate screens: separate tabs with their own save would
+        let users publish half the configuration and create two paths to the
+        same `ai_agent_versions`.
 
-        Os rótulos dizem o que cada papel FAZ. "Conversador"/"Operador" é o nosso
-        vocabulário interno; quem configura pensa em "quem fala com meu cliente" e
-        "quem organiza minha casa".
+        Labels describe what each role DOES. "Conversador"/"Operador" is our
+        internal vocabulary; users configuring it think of who talks to their customer and
+        who organizes their operation.
       */}
       <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label={t("Agent roles")}>
         {(
@@ -846,25 +846,25 @@ export function AgentForm(props: Props) {
         />
       ) : null}
 
-      {/* Fica na aba de OPERAÇÃO e não na de conversa: é permissão de mexer em
-          negócio, não de falar com cliente — a mesma separação que a spec 16
-          impôs no resto da tela. */}
+      {/* Belongs in OPERATION, not conversation: it grants permission to change
+          deals, not to speak with customers — the same separation spec 16
+          established elsewhere on this screen. */}
       {role === "operacao" ? (
         <>
           {/*
-            O PACOTE LIGADO SEM FUNIL MARCADO (issue #4118, saída 3).
+            THE PACKAGE ENABLED WITHOUT A SELECTED PIPELINE (issue #4118, outcome 3).
 
-            A ferramenta "Mover oportunidade de etapa" sozinha não move nada: quem
-            diz DE QUAIS funis o agente pode mexer é a caixa abaixo. Quem liga
-            "Vender e mover o funil" e não marca nenhum funil publica um agente que
-            conversa e não organiza — e só descobre na hora de iniciar a campanha,
-            com uma recusa em outra tela.
+            The "Mover oportunidade de etapa" tool alone moves nothing: the
+            checkboxes below determine WHICH pipelines the agent may change. Enabling
+            "Vender e mover o funil" without selecting a pipeline publishes an agent that
+            talks but does not organize — discovered only when starting a campaign,
+            through a rejection on another screen.
 
-            AVISO, não bloqueio: é uma configuração legítima (agente que só
-            conversa), e travar o Publicar por causa dela seria transformar uma
-            escolha em erro. Por isso este parágrafo não entra em
-            `publishBlockReason` nem em `isValid` — ele informa e some sozinho
-            quando a primeira caixa é marcada.
+            WARNING, not a blocker: this is a legitimate setup (an agent that only
+            talks), and blocking publication would turn a valid
+            choice into an error. That is why this paragraph is not part of
+            `publishBlockReason` or `isValid` — it informs and disappears automatically
+            when the first checkbox is selected.
           */}
           {form.operator_tool_ids.includes("crm_move_lead_stage") &&
           form.pipeline_ids.length === 0 ? (
@@ -915,10 +915,10 @@ export function AgentForm(props: Props) {
                 <p className="text-xs text-destructive">{validation.name}</p>
               ) : null}
               {/*
-                A recusa do SERVIDOR, embaixo do campo que a causou — e não no
-                toast do canto (#3952). `role="alert"` porque a frase aparece
-                depois de um envio: quem usa leitor de tela precisa ouvi-la sem
-                procurar na página.
+                The SERVER rejection, beneath the field that caused it — not in
+                a corner toast (#3952). `role="alert"` because the sentence appears
+                after submission: screen-reader users must hear it without
+                searching the page.
               */}
               {serverNameError ? (
                 <p
@@ -981,17 +981,17 @@ export function AgentForm(props: Props) {
                 </SelectTrigger>
                 <SelectContent>
                   {/*
-                    Derivado de PROVEDORES, nunca escrito à mão: esta lista tinha
-                    três itens fixos enquanto o sistema executava quatro, e a
-                    OpenRouter — a opção [1] do instalador — não aparecia. Um
-                    agente publicado nela abria com o campo em BRANCO, porque
-                    nenhum item casava com o valor, e o primeiro save silencioso
-                    trocava o provedor do dono por outro.
+                    Derived from PROVEDORES, never handwritten: this list had
+                    three fixed entries while the system supported four, and
+                    OpenRouter — installer option [1] — was missing. An
+                    agent published with it opened with a BLANK field because
+                    no entry matched its value, and the first silent save
+                    replaced the owner's provider with another.
                   */}
                   {/*
-                    Só o que a instalação oferece — mais o provedor já gravado,
-                    para o campo não abrir em branco (o mesmo defeito acima); a
-                    gravação é que recusa um desligado.
+                    Only what the installation offers — plus the saved provider,
+                    so the field does not open blank (the same defect as above);
+                    saving is what rejects a disabled provider.
                   */}
                   {PROVEDORES.filter(
                     (p) =>
@@ -1069,11 +1069,11 @@ export function AgentForm(props: Props) {
                   {props.channelSessions.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {/*
-                        O estado vinha CRU daqui — a opção lia "org_2dd5e6ea ·
-                        STARTING", juntando o identificador interno da sessão com
-                        o enum em inglês do banco. O nome agora nunca é o
-                        identificador (ver `nomeDoCanal`), e o estado passa pela
-                        mesma tradução que a tela de Conexões usa.
+                        The state used to appear RAW here — the option read "org_2dd5e6ea ·
+                        STARTING", combining the session's internal identifier with
+                        the database's English enum. The name is now never the
+                        identifier (see `nomeDoCanal`), and the state goes through
+                        the same translation as the Connections screen.
                       */}
                       {s.display_name}
                       {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
@@ -1089,10 +1089,10 @@ export function AgentForm(props: Props) {
               </Select>
               <AvisoDoModoDeTeste aviso={channelNotice} podeConfigurar={!readOnly} />
               {/*
-                NÃO é erro: é o estado normal de quem ainda não pareou o aparelho.
-                Antes, esta linha era vermelha e vinha de `validation`, que também
-                travava o botão de salvar — o dono de uma instalação nova escrevia
-                o prompt inteiro e não conseguia guardar nada.
+                NOT an error: this is normal before the device is paired.
+                Previously this line was red and came from `validation`, which also
+                blocked saving — a fresh-install owner could write
+                the entire prompt but could not save anything.
               */}
               {!form.channel_session_id && !props.routerMembership ? (
                 <p className="text-xs text-muted-foreground">
@@ -1265,9 +1265,9 @@ export function AgentForm(props: Props) {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">{t("Its instructions")}</h3>
               <div className="flex items-center gap-2">
-                {/* O contador é o aviso que chega ANTES do erro: quem cola um
-                    texto grande vê na hora que ele não vai caber, em vez de
-                    descobrir depois — ou nunca. */}
+                {/* The counter warns BEFORE the error: users pasting a
+                    large text immediately see that it will not fit, instead of
+                    finding out later — or never. */}
                 <span
                   data-testid="contador-do-prompt"
                   className={
@@ -1300,7 +1300,7 @@ export function AgentForm(props: Props) {
             ) : null}
           </Card>
 
-          {/* Estilo de resposta (split de mensagens — Onda 4) */}
+          {/* Response style (message splitting — Wave 4) */}
           <Card className="space-y-3 p-4">
             <h3 className="text-sm font-medium">{t("Response style")}</h3>
             <div className="flex items-center gap-2">
@@ -1340,7 +1340,7 @@ export function AgentForm(props: Props) {
             ) : null}
           </Card>
 
-          {/* Voz (plano de voz, Fase 7) */}
+          {/* Voice (voice plan, Phase 7) */}
           <Card className="space-y-3 p-4">
             <h3 className="text-sm font-medium">{t("Reply by speaking")}</h3>
             <div className="flex items-center gap-2">
@@ -1399,8 +1399,8 @@ export function AgentForm(props: Props) {
             ) : null}
           </Card>
 
-          {/* A voz DESTE agente (#4228): grava em `ai_agents.config.voz_voice_id`,
-              por isso só em edição — como o limiar de sentimento logo abaixo. */}
+          {/* THIS agent's voice (#4228): saved in `ai_agents.config.voz_voice_id`,
+              so only available when editing — like the sentiment threshold below. */}
           {isEdit && (
             <VozDoAgente
               agentId={props.agent.id}
@@ -1409,7 +1409,7 @@ export function AgentForm(props: Props) {
             />
           )}
 
-          {/* Capacidades */}
+          {/* Capabilities */}
           <Card className="space-y-2 p-4">
             <h3 className="text-sm font-medium">{t("What the agent can do")}</h3>
             <p className="text-xs text-muted-foreground">
@@ -1427,10 +1427,10 @@ export function AgentForm(props: Props) {
             ) : null}
           </Card>
 
-          {/* O acervo que este assistente consulta (0181). O MODO de leitura
-              (#4358) é `config` do agente: grava por PATCH imediato, como o
-              limiar de sentimento — por isso o cartão só recebe o id em
-              edição. */}
+          {/* The knowledge collection this assistant queries (0181). The reading MODE
+              (#4358) belongs to the agent's `config`: saved by immediate PATCH, like the
+              sentiment threshold — so the card only receives the id when
+              editing. */}
           <BasesDoAgente
             materiais={materiais}
             value={form.knowledge_source_ids}
@@ -1442,7 +1442,7 @@ export function AgentForm(props: Props) {
             disabled={disabled}
           />
 
-          {/* As skills que este assistente usa (9107) */}
+          {/* The skills this assistant uses (9107) */}
           <SkillsDoAgente
             skills={skills}
             value={form.skill_names}
@@ -1462,8 +1462,8 @@ export function AgentForm(props: Props) {
             />
           </Card>
 
-          {/* Ver as fotos que o cliente envia (9108). O custo vai escrito ao lado
-              porque é ele que decide: cada foto descrita é uma chamada paga. */}
+          {/* View customer-sent photos (9108). The cost is written alongside
+              because the user decides: each described photo is a paid call. */}
           <Card className="space-y-2 p-4">
             <h3 className="text-sm font-medium">{t("Photos the client sends")}</h3>
             <div className="flex items-center gap-2">
@@ -1496,13 +1496,13 @@ export function AgentForm(props: Props) {
                 {t("Let the agent call a person when it notices the case isn't its to handle")}
               </Label>
             </div>
-            {/* A chave por ASSUNTO JURÍDICO (#2097, #2156): irmã da de cima,
-                mas com efeito diferente — ela NÃO remove a ferramenta, só troca
-                a descrição que mandava passar em "questão jurídica". Por isso
-                ela fica DESABILITADA quando a de cima está desligada: sem a
-                ferramenta não há descrição nenhuma para trocar. Só admin mexe
-                (toda escrita de versão exige admin), e o pedido explícito de
-                pessoa continua passando dos dois lados. */}
+            {/* The LEGAL SUBJECT setting (#2097, #2156): related to the one above,
+                but with a different effect — it does NOT remove the tool, only changes
+                the description that required handoff for "questão jurídica". Therefore
+                it is DISABLED when the setting above is off: without the
+                tool there is no description to change. Only admins can edit it
+                (all version writes require admin), and explicit requests for
+                a person still pass through either way. */}
             <div className="flex items-center gap-2">
               <Switch
                 id="handoff_legal_enabled"
@@ -1531,11 +1531,11 @@ export function AgentForm(props: Props) {
             />
           </Card>
 
-          {/* A FRASE que o cliente lê quando a conversa é passada para uma pessoa
-              (#3725; tela no #3816). Salva em `ai_agents.config.aviso_de_handoff`
-              — a chave que o `agentConfigPatchSchema` descartava, e por isso só se
-              configurava por SQL. Só em edição, como o cartão dos comandos do
-              celular: sem agente gravado não há id para o PATCH. */}
+          {/* The SENTENCE the customer reads when the conversation is handed to a person
+              (#3725; UI in #3816). Saved in `ai_agents.config.aviso_de_handoff`
+              — the key `agentConfigPatchSchema` used to discard, making SQL the only
+              configuration path. Only when editing, like the mobile-command
+              card: an unsaved agent has no id for PATCH. */}
           {isEdit && (
             <FraseDoAviso
               agentId={props.agent.id}
@@ -1544,11 +1544,11 @@ export function AgentForm(props: Props) {
             />
           )}
 
-          {/* O OUTRO caminho para uma pessoa: o clima fechado
+          {/* The OTHER path to a person: negative sentiment
               (`ai.sentiment_alert`, em `workers/ai-sentiment-worker.ts`).
-              Mesma chave que o worker já lia, agora com porta pública — issue
-              #2209. Grava em `ai_agents.config.sentiment_threshold`, por isso
-              só em edição, como o cartão dos comandos do celular. */}
+              The same key the worker already read, now publicly configurable — issue
+              #2209. Saved in `ai_agents.config.sentiment_threshold`, so
+              only when editing, like the mobile-command card. */}
           {isEdit && (
             <LimiarDeSentimento
               agentId={props.agent.id}
@@ -1557,7 +1557,7 @@ export function AgentForm(props: Props) {
             />
           )}
 
-          {/* Casos humanos */}
+          {/* Human cases */}
           <Card className="space-y-3 p-4">
             <h3 className="text-sm font-medium">{t("Ask for help without leaving the conversation")}</h3>
             <div className="flex items-center gap-2">
@@ -1579,7 +1579,7 @@ export function AgentForm(props: Props) {
             </p>
           </Card>
 
-          {/* Propostas comerciais */}
+          {/* Sales proposals */}
           <Card className="space-y-3 p-4">
             <h3 className="text-sm font-medium">{t("Commercial proposals")}</h3>
             <div className="flex items-center gap-2">
@@ -1647,17 +1647,17 @@ export function AgentForm(props: Props) {
               disabled={disabled || !form.followup.enabled}
             />
             {/*
-              #3813 — o SELETOR que faltava: o disparo já lia
+              #3813 — the missing SELECTOR: dispatch already read
               `followup.quando_ha_compromisso` (`lib/agenda/
-              escolha-no-envio.ts`), mas não havia onde escolhê-la aqui, então
-              todo follow-up adiava para sempre. A mesma tela do passo de
-              automação, no mesmo lugar em que `send_window` mora — é a
-              configuração publicada que o worker lê.
+              escolha-no-envio.ts`), but there was nowhere to select it here, so
+              every follow-up deferred forever. The same control as the automation
+              step, alongside `send_window` — this is the
+              published configuration the worker reads.
 
-              Grava SEMPRE a chave, inclusive `adiar`: o PATCH da versão funde
-              o `followup` (`{...existing, ...patch}`), então omitir o padrão
-              não apagaria a escolha anterior — quem voltasse de "enviar" para
-              "adiar" ficaria preso em "enviar".
+              ALWAYS saves the key, including `adiar`: the version PATCH merges
+              `followup` (`{...existing, ...patch}`), so omitting the default
+              would not clear the previous choice — switching from "enviar" to
+              "adiar" would leave the user stuck on "enviar".
             */}
             <EscolhaQuandoHaCompromisso
               escolha={lerEscolhaNoEnvio(form.followup)}
@@ -1680,7 +1680,7 @@ export function AgentForm(props: Props) {
             />
           </Card>
 
-          {/* Comandos pelo celular (`#on`/`#off`, C-076). Salva em
+          {/* Mobile commands (`#on`/`#off`, C-076). Saved in
               `ai_agents.config.aceita_comandos_celular`. */}
           {isEdit && (
             <ComandosDoCelular
@@ -1690,12 +1690,12 @@ export function AgentForm(props: Props) {
             />
           )}
 
-          {/* Servidor MCP externo no atendimento (#2147). Só admin vê e
-              grava; salva em `ai_agents.config.mcp_externo_no_atendimento`.
-              A ESCOLHA das ferramentas do servidor (#3586) vai para o
-              `tool_ids` da versão, pelo mesmo salvar do resto do formulário —
-              por isso o cartão recebe o valor e o setter do formulário, como o
-              `ToolPicker` acima. */}
+          {/* External MCP server in customer service (#2147). Only admins see and
+              save it; stored in `ai_agents.config.mcp_externo_no_atendimento`.
+              The server-tool SELECTION (#3586) goes into the version's
+              `tool_ids`, saved with the rest of the form —
+              so the card receives the form's value and setter, like
+              `ToolPicker` above. */}
           {isEdit && !readOnly && (
             <ServidorExternoNoAtendimento
               agentId={props.agent.id}
@@ -1706,11 +1706,11 @@ export function AgentForm(props: Props) {
             />
           )}
 
-          {/* Servidores MCP DO AGENTE (migration 9095): N servidores, cada um
-              com o seu modo de autenticação — inclusive OAuth em que cada
-              cliente autoriza a própria conta. A escolha das ferramentas vai
-              para o `tool_ids` da versão, pelo mesmo salvar do formulário.
-              Módulo opcional desligado de fábrica (doc 252). */}
+          {/* The AGENT'S MCP servers (migration 9095): N servers, each
+              with its own authentication mode — including OAuth where each
+              customer authorizes their own account. Tool selections go
+              into the version's `tool_ids`, saved with the rest of the form.
+              Optional module disabled by default (doc 252). */}
           {isEdit && !readOnly && props.mcpPorAgente === true && (
             <ServidoresMcpDoAgente
               agentId={props.agent.id}

@@ -106,21 +106,21 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/system/agent", () => {
-  it("recusa sem o segredo", async () => {
+  it("rejects requests without the secret", async () => {
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT, "segredo-errado"));
     expect(res.status).toBe(401);
     expect(updates).toEqual([]);
   });
 
-  it("recusa segredo de tamanho diferente sem lançar (timingSafeEqual explode com buffers de tamanho distinto)", async () => {
+  it("rejects a different-length secret without throwing (timingSafeEqual throws for unequal buffer lengths)", async () => {
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT, "x"));
     expect(res.status).toBe(401);
     expect(updates).toEqual([]);
   });
 
-  it("heartbeat grava versão, changelog e o carimbo de vida do agente", async () => {
+  it("heartbeat saves the version, changelog and agent liveness timestamp", async () => {
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT));
     expect(res.status).toBe(200);
@@ -132,14 +132,14 @@ describe("POST /api/v1/system/agent", () => {
     expect(lastUpdate("system_version")?.agent_last_seen_at).toBeTruthy();
   });
 
-  it("heartbeat responde update_requested=false quando ninguém pediu", async () => {
+  it("heartbeat returns update_requested=false when nobody requested an update", async () => {
     const { POST } = await import("./route");
     const body = await (await POST(req(HEARTBEAT))).json();
     expect(body.data.update_requested).toBe(false);
     expect(body.data.run_id).toBeNull();
   });
 
-  it("heartbeat responde a ordem pendente e devolve o run", async () => {
+  it("heartbeat answers the pending command and returns the run", async () => {
     runRow = {
       id: RUN_ID,
       status: "dispatched",
@@ -152,7 +152,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(body.data.run_id).toBe(RUN_ID);
   });
 
-  it("o heartbeat entrega o ALVO do run — um 'voltar' não é a última release (#2757)", async () => {
+  it("heartbeat returns the run TARGET — a rollback does not target the latest release (#2757)", async () => {
     runRow = {
       id: RUN_ID,
       status: "dispatched",
@@ -164,7 +164,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(body.data.to_version).toBe("v1.0.0");
   });
 
-  it("run sem to_version (rota anterior a #2757) devolve alvo vazio, nunca a última release", async () => {
+  it("a run without to_version (route before #2757) returns an empty target, never the latest release", async () => {
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const body = await (await POST(req(HEARTBEAT))).json();
@@ -174,7 +174,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(body.data.to_version).toBe("");
   });
 
-  it("o run em 'dispatched' basta como pedido — nenhum flag em system_version porteia", async () => {
+  it("a run in 'dispatched' is sufficient as a request — no system_version flag gates it", async () => {
     versionRow = { id: 1, update_requested_at: null, update_requested_by: null };
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
@@ -183,21 +183,21 @@ describe("POST /api/v1/system/agent", () => {
     expect(body.data.run_id).toBe(RUN_ID);
   });
 
-  it("heartbeat grava compare_failed quando o host não conseguiu comparar", async () => {
+  it("heartbeat saves compare_failed when the host could not compare versions", async () => {
     const { POST } = await import("./route");
     const res = await POST(req({ ...HEARTBEAT, latest_version: "", compare_failed: true }));
     expect(res.status).toBe(200);
     expect(lastUpdate("system_version")).toMatchObject({ compare_failed: true });
   });
 
-  it("aceita heartbeat de agente ANTIGO, sem o campo compare_failed", async () => {
+  it("accepts a heartbeat from an OLD agent without compare_failed", async () => {
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT));
     expect(res.status).toBe(200);
     expect(lastUpdate("system_version")).toMatchObject({ compare_failed: false });
   });
 
-  it("heartbeat grava has_known_release quando o host nunca viu tag publicada", async () => {
+  it("heartbeat saves has_known_release when the host has never seen a published tag", async () => {
     const { POST } = await import("./route");
     const res = await POST(
       req({ ...HEARTBEAT, off_release: true, latest_version: "", has_known_release: false }),
@@ -206,27 +206,27 @@ describe("POST /api/v1/system/agent", () => {
     expect(lastUpdate("system_version")).toMatchObject({ has_known_release: false });
   });
 
-  it("aceita heartbeat de agente ANTIGO, sem o campo has_known_release (preserva 'à frente da publicada')", async () => {
+  it("accepts a heartbeat from an OLD agent without has_known_release (preserves 'ahead of published')", async () => {
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT));
     expect(res.status).toBe(200);
     expect(lastUpdate("system_version")).toMatchObject({ has_known_release: true });
   });
 
-  it("recusa changelog acima do teto", async () => {
+  it("rejects a changelog above the limit", async () => {
     const { POST } = await import("./route");
     const res = await POST(req({ ...HEARTBEAT, changelog: "x".repeat(70_000) }));
     expect(res.status).toBe(422);
   });
 
-  it("heartbeat quando o lookup do run pendente falha no banco → 500 (nunca 'ninguém pediu')", async () => {
+  it("heartbeat returns 500 when the pending-run lookup fails (never 'nobody requested an update')", async () => {
     runReadError = { message: "PGRST116: mais de uma linha" };
     const { POST } = await import("./route");
     const res = await POST(req(HEARTBEAT));
     expect(res.status).toBe(500);
   });
 
-  it("run_progress grava o passo sem encerrar o run", async () => {
+  it("run_progress saves the step without closing the run", async () => {
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "banco" }));
@@ -238,7 +238,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(lastUpdate("system_update_runs")?.status).toBeUndefined();
   });
 
-  it("run_progress quando o update falha → 500", async () => {
+  it("run_progress returns 500 when the update fails", async () => {
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     updateErrorByTable.system_update_runs = { message: "conexão caiu" };
     const { POST } = await import("./route");
@@ -246,7 +246,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(res.status).toBe(500);
   });
 
-  it("run_result encerra o run e audita o desfecho, sem tocar em system_version", async () => {
+  it("run_result closes the run and audits the outcome without touching system_version", async () => {
     const { audit } = await import("@/lib/audit");
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
@@ -266,7 +266,7 @@ describe("POST /api/v1/system/agent", () => {
     );
   });
 
-  it("⭐ a rodada do banco que o kit manda chega nas três colunas (corpo PLANO, nomes da rota)", async () => {
+  it("⭐ the kit's database round reaches all three columns (FLAT body, route field names)", async () => {
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const res = await POST(
@@ -292,7 +292,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(writes[1]).toMatchObject({ status: "success" });
   });
 
-  it("coluna da rodada que o banco recusa NÃO derruba o desfecho: o run fecha assim mesmo", async () => {
+  it("a run column rejected by the database does NOT prevent the outcome: the run still closes", async () => {
     roundWriteError = { message: "column system_update_runs.passada_do_banco does not exist" };
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
@@ -315,7 +315,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(writes[0]?.finished_at).toBeTruthy();
   });
 
-  it("quando a leitura do run falha no banco → 500, nunca 404", async () => {
+  it("a failed run read returns 500, never 404", async () => {
     // A read error is not "that run does not exist": as a 404, the agent
     // would give up reporting an outcome that really happened.
     runReadError = { message: "conexão caiu" };
@@ -327,7 +327,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(updates).toEqual([]);
   });
 
-  it("run_progress quando a leitura do run falha no banco → 500, nunca 404", async () => {
+  it("run_progress returns 500 when reading the run fails, never 404", async () => {
     runReadError = { message: "conexão caiu" };
     const { POST } = await import("./route");
     const res = await POST(req({ kind: "run_progress", run_id: RUN_ID, step: "banco" }));
@@ -335,7 +335,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(updates).toEqual([]);
   });
 
-  it("run_result quando falha ao finalizar o run → 500, sem limpar o pedido e sem auditoria", async () => {
+  it("run_result returns 500 when finalizing the run fails, without clearing the request or auditing", async () => {
     const { audit } = await import("@/lib/audit");
     runRow = { id: RUN_ID, status: "dispatched", dispatched_at: new Date().toISOString() };
     updateErrorByTable.system_update_runs = { message: "conexão caiu" };
@@ -350,7 +350,7 @@ describe("POST /api/v1/system/agent", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("recusa reescrever um run que já terminou", async () => {
+  it("rejects rewriting a run that has already finished", async () => {
     runRow = { id: RUN_ID, status: "success", dispatched_at: new Date().toISOString() };
     const { POST } = await import("./route");
     const res = await POST(
@@ -360,13 +360,13 @@ describe("POST /api/v1/system/agent", () => {
     expect(updates).toEqual([]);
   });
 
-  it("recusa corpo com kind desconhecido", async () => {
+  it("rejects a body with an unknown kind", async () => {
     const { POST } = await import("./route");
     expect((await POST(req({ kind: "sei-la" }))).status).toBe(422);
   });
 });
 
-describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
+describe("POST /api/v1/system/agent — automatic rollback (#2757)", () => {
   /** The agent's message: the outcome goes in the `ok` FIELD, measured by `update.sh`. */
   const VOLTA = {
     kind: "rollback",
@@ -376,7 +376,7 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     reason: "o site não respondeu em 2 healthchecks seguidos logo depois da atualização",
   };
 
-  it("⭐ grava a volta como run fechado: para onde voltou, de onde, a hora e o motivo", async () => {
+  it("⭐ records rollback as a closed run: target, origin, time and reason", async () => {
     const { POST } = await import("./route");
     const res = await POST(req(VOLTA));
 
@@ -400,7 +400,7 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     expect(updates).toEqual([]);
   });
 
-  it("audita a volta como fim de atualização, dizendo que foi automática", async () => {
+  it("audits rollback as update completion, marking it as automatic", async () => {
     const { audit } = await import("@/lib/audit");
     const { POST } = await import("./route");
     await POST(req(VOLTA));
@@ -417,7 +417,7 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     );
   });
 
-  it("⭐ volta que NÃO terminou (ok:false) fecha como `failed` — e a auditoria conta o mesmo desfecho", async () => {
+  it("⭐ an unfinished rollback (ok:false) closes as `failed` — and the audit records the same outcome", async () => {
     const { audit } = await import("@/lib/audit");
     const { POST } = await import("./route");
     const res = await POST(
@@ -444,7 +444,7 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     );
   });
 
-  it("volta de agente ANTERIOR a este contrato (sem `ok`) fecha como `failed`: sem prova de que terminou, a tela não afirma", async () => {
+  it("rollback from an agent PREDATING this contract (without `ok`) closes as `failed`: the UI requires proof of completion", async () => {
     const oldMessage = {
       kind: "rollback",
       returned_to: "1.4.2",
@@ -459,14 +459,14 @@ describe("POST /api/v1/system/agent — a volta automática (#2757)", () => {
     expect(inserts[0]).toMatchObject({ status: "failed" });
   });
 
-  it("recusa volta sem a versão de origem (o aviso diria 'voltou para a undefined')", async () => {
+  it("rejects rollback without the origin version (the notice would say 'rolled back to undefined')", async () => {
     const { POST } = await import("./route");
     const res = await POST(req({ ...VOLTA, returned_to: "" }));
     expect(res.status).toBe(422);
     expect(inserts).toEqual([]);
   });
 
-  it("quando o banco recusa a linha → 500, e o agente fica sabendo (nada de 200 otimista)", async () => {
+  it("returns 500 when the database rejects the row, informing the agent (no optimistic 200)", async () => {
     insertError = { message: "conexão caiu" };
     const { POST } = await import("./route");
     const res = await POST(req(VOLTA));
@@ -498,8 +498,8 @@ describe("runtime confirmation on the authenticated heartbeat", () => {
   });
 });
 
-describe("força limitada ao código do agente em execução", () => {
-  it("entrega a intenção booleana persistida no run", async () => {
+describe("force capability limited to the running agent code", () => {
+  it("returns the boolean intent persisted in the run", async () => {
     runRow = { id: RUN_ID, status: "dispatched", to_version: "v1.0.0", force_requested: true };
     const { POST } = await import("./route");
     const body = await (
@@ -514,14 +514,14 @@ describe("força limitada ao código do agente em execução", () => {
     expect(body.data.force_requested).toBe(true);
   });
 
-  it("pedido antigo sem booleano mantém false", async () => {
+  it("a legacy request without the boolean retains false", async () => {
     runRow = { id: RUN_ID, status: "dispatched", to_version: "v1.0.0" };
     const { POST } = await import("./route");
     const body = await (await POST(req(HEARTBEAT))).json();
     expect(body.data.force_requested).toBe(false);
   });
 
-  it("o helper novo não concede capacidade ao agente antigo que não a anuncia", async () => {
+  it("the new helper does not grant a capability to an old agent that does not advertise it", async () => {
     const { confirmedRuntime } = await import("@/tests/helpers/runtime-confirmation");
     const { POST } = await import("./route");
     const response = await POST(
@@ -536,7 +536,7 @@ describe("força limitada ao código do agente em execução", () => {
     });
   });
 
-  it("o anúncio explícito do próprio agente chega à observação persistida", async () => {
+  it("the agent's explicit capability announcement reaches the persisted observation", async () => {
     const { confirmedRuntime } = await import("@/tests/helpers/runtime-confirmation");
     const { POST } = await import("./route");
     const response = await POST(
@@ -549,7 +549,7 @@ describe("força limitada ao código do agente em execução", () => {
   });
 });
 
-it("não entrega força já enfileirada ao agente que perdeu a capacidade", async () => {
+it("does not deliver an already queued force request to an agent that lost the capability", async () => {
   runRow = { id: RUN_ID, status: "dispatched", to_version: "v1.0.0", force_requested: true };
   const { POST } = await import("./route");
   const response = await POST(req(HEARTBEAT));

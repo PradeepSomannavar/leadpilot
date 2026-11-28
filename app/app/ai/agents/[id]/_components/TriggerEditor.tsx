@@ -53,7 +53,7 @@ export interface TriggerValue {
     exclude_tags?: string[];
     include_pipeline_ids?: string[];
     exclude_pipeline_ids?: string[];
-    /** Origem do contato (`contacts.source`) — ex.: `prospecting`, `whatsapp`. */
+    /** Contact source (`contacts.source`) — e.g. `prospecting`, `whatsapp`. */
     include_sources?: string[];
     exclude_sources?: string[];
   };
@@ -106,7 +106,7 @@ function LabelsField({
 }) {
   const [text, setText] = React.useState(() => value.join(", "));
 // The parent can replace the list externally ("Discard changes" restores
-  // salvo):
+  // the saved value):
   const displayValue =
     JSON.stringify(listLabels(text)) === JSON.stringify(value)
       ? text
@@ -353,8 +353,8 @@ export function TriggerEditor({ value, onChange, disabled, organizationTimezone,
                   }
                   disabled={disabled}
                 />
-                {/* `message` é o nome do evento no wire; na tela vale o que ele
-                    significa para quem lê. */}
+                {/* `message` is the event's wire name; the UI describes what it
+                    means to the reader. */}
                 {ev === "message" ? t("A new message from the client") : ev}
               </label>
             );
@@ -402,12 +402,12 @@ export function TriggerEditor({ value, onChange, disabled, organizationTimezone,
         </p>
       </div>
 
-      {/* PÚBLICO DO AGENTE (#3722) — quem este agente atende, no MESMO número
-          em que outro atende o resto. Ao lado do filtro de palavra-chave
-          porque é a mesma família: uma régua de ENTRADA. A diferença é que ela
-          olha o CONTATO (etiquetas e funis dos negócios abertos), não o texto
-          da mensagem — é o que permite um agente de vendas e um de clientes
-          dividirem o número. */}
+      {/* AGENT AUDIENCE (#3722) — whom this agent serves on the SAME number
+          where another serves everyone else. Alongside the keyword filter
+          because it belongs to the same family: an ENTRY rule. The difference is
+          that it checks the CONTACT (tags and open-deal pipelines), not message
+          text — allowing a sales agent and a customer-service agent
+          to share the number. */}
       <div className="space-y-3 rounded-md border border-border/60 p-3">
         <div>
           <Label>{t("Agent audience")}</Label>

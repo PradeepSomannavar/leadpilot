@@ -193,7 +193,7 @@ describe("GET /api/v1/products — the entire catalog, not only the first 500", 
     expect(body.meta).toBeUndefined();
   });
 
-  it.each(["0", "abc", "-1"])("`pagina=%s` inválida conta como ausente: formato antigo, sem `meta`", async (p) => {
+  it.each(["0", "abc", "-1"])("invalid `pagina=%s` counts as absent: legacy format without `meta`", async (p) => {
     vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 1) as never);
     const { GET } = await import("./route");
 
@@ -228,7 +228,7 @@ describe("GET /api/v1/products — the entire catalog, not only the first 500", 
   });
 
   it.each(["c", ", ,", "()"])(
-    "termo abaixo do piso (%j) devolve lista vazia, sem ir ao banco — como a busca de contatos",
+    "a term below the minimum (%j) returns an empty list without querying the database — like contact search",
     async (term) => {
       vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 1) as never);
       const { GET } = await import("./route");

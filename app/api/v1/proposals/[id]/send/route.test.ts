@@ -693,7 +693,7 @@ describe("POST /api/v1/proposals/[id]/send", () => {
     ["http://10.255.255.1/x.png", "faixa privada 10.x"],
     ["não é url nenhuma", "string inválida"],
   ])(
-    "imagem_url do catálogo é %s (%s): PDF recebe imagemUrl null, nunca a string bruta (achado Importante da revisão C4 — SSRF/leitura local)",
+    "catalog imagem_url is %s (%s): the PDF receives imagemUrl null, never the raw string (Important C4 review finding — SSRF/local file read)",
     async (urlPerigosa) => {
       const world = buildSendWorld({ papel: "manager", itemDeCatalogo: true, imagemUrlDoCatalogo: urlPerigosa });
       const res = await world.POST();

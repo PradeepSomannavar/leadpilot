@@ -18,8 +18,8 @@ function days(): HTMLElement[] {
   );
 }
 
-describe("#3923 — alvo de toque dos dias", () => {
-  it("⭐ cada dia tem 44px de piso no celular e volta ao chip compacto no desktop", () => {
+describe("#3923 — day touch targets", () => {
+  it("⭐ each day has a 44px minimum on mobile and returns to a compact chip on desktop", () => {
     renderEditor();
 
     for (const day of days()) {
@@ -29,7 +29,7 @@ describe("#3923 — alvo de toque dos dias", () => {
     }
   });
 
-  it("o dia ativo continua marcado por escrito para quem lê a tela", () => {
+  it("the active day remains explicitly labeled for readers", () => {
     renderEditor();
 
 // `aria-pressed` is what the screen reader announces; styling alone does not count.
@@ -37,7 +37,7 @@ describe("#3923 — alvo de toque dos dias", () => {
     expect(screen.getByRole("button", { name: "Sun" }).getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("CONTROLE: o toque no dia continua alternando — o alvo novo não mudou o comportamento", async () => {
+  it("CONTROL: tapping the day still toggles it — the new target did not change behavior", async () => {
     const onChange = renderEditor();
 
     await userEvent.click(screen.getByRole("button", { name: "Sun" }));

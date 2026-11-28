@@ -32,7 +32,7 @@ import {
 // capability in this catalog — it is selected in the external server card, and this …
 import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 
-/** O que a rota `/api/v1/mcp/tools` serve (snake_case no wire). */
+/** What the `/api/v1/mcp/tools` route serves (snake_case on the wire). */
 export interface McpToolMeta extends CapacidadeSelecionavel {
   id: string;
   description: string;
@@ -219,7 +219,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
   const orfas = value.filter(
     (id) => !ehToolIdRemoto(id) && !byName.has(id) && !disabledByOrg.has(id),
   );
-  /** Escolhas de ferramenta do SERVIDOR MCP EXTERNO (`mcp_externo:*`, #3586). */
+  /** Tool selections from the EXTERNAL MCP SERVER (`mcp_externo:*`, #3586). */
   const remotas = value.filter((id) => ehToolIdRemoto(id));
 /** Saved IDs for capabilities disabled by the organization — they take effect again when enabled. */
   const savedDisabledItems = value.filter((id) => disabledByOrg.has(id));
@@ -286,7 +286,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
 
   return (
     <div className="space-y-4" data-testid="tool-picker">
-      {/* Consumo do teto — o número que impede a surpresa no salvar. */}
+      {/* Limit usage — the count that prevents surprises when saving. */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 p-3">
         <p className="text-sm">
           <strong data-testid="consumo-teto">
@@ -303,7 +303,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
 
       {recusa && recusa.pacote === null ? <LimitNotice texto={recusa.texto} /> : null}
 
-      {/* Caminho padrão: pacotes por jornada. */}
+      {/* Default path: packages organized by journey. */}
       <div className="grid gap-3">
         {PACOTES.map((toolBundle) => {
           const automatic = capacidadesAutomaticasDoPacote(catalogo, toolBundle.id);
@@ -354,7 +354,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
 
               {recusa && recusa.pacote === toolBundle.id ? <LimitNotice texto={recusa.texto} /> : null}
 
-              {/* Crítico nunca entra por pacote: exige o dedo do humano. */}
+              {/* Critical capabilities never come through a package: they require an explicit human selection. */}
               {critical.length > 0 ? (
                 <div
                   data-testid={`criticas-${toolBundle.id}`}
@@ -385,7 +385,7 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
         })}
       </div>
 
-      {/* Modo avançado: a lista inteira, capacidade por capacidade. */}
+      {/* Advanced mode: the full list, capability by capability. */}
       <div className="space-y-2">
         <button
           type="button"

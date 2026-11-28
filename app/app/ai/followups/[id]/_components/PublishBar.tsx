@@ -152,10 +152,10 @@ export function PublishBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {/* O roteiro de atendimento começa por palavra-gatilho ou roteador (no
-            Início do grafo) e encerra quando um humano assume (0397): o gatilho
-            de relógio e a política de handoff do follow-up não valem para ele —
-            na prova do #1130 esta barra aparecia igual e confundia. */}
+        {/* A service playbook starts with a trigger word or router (at the
+            graph's start) and ends when a human takes over (0397): the follow-up's
+            clock trigger and handoff policy do not apply —
+            in the #1130 proof this identical bar caused confusion. */}
         {!fromServiceFlow && <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />}
 
         {!fromServiceFlow && (
@@ -173,9 +173,9 @@ export function PublishBar({
           </Select>
         )}
 
-        {/* #3974 — a opção do FLUXO, ao lado da política de handoff: o que muda
-            é o follow-up PROGRAMADO poder sair com uma pessoa dona da conversa.
-            A política de handoff continua valendo para a IA responder. */}
+        {/* #3974 — the FLOW setting alongside handoff policy: it allows
+            a SCHEDULED follow-up to send while a person owns the conversation.
+            Handoff policy still governs AI replies. */}
         {!fromServiceFlow && (
           <label
             className="flex items-center gap-2 text-xs text-text"

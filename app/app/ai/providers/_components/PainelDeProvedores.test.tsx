@@ -230,7 +230,7 @@ describe("PainelDeProvedores — mobile card header (issue #3929)", () => {
 
   const classes = (el: HTMLElement) => el.className.split(/\s+/);
 
-  it.each(REPORTED_POINTS)("%s: o texto não é mais espremido por `flex-1`", async (id) => {
+  it.each(REPORTED_POINTS)("%s: text is no longer squeezed by `flex-1`", async (id) => {
     renderFour();
     fireEvent.click(await screen.findByTestId("avancado-conversar"));
 
@@ -256,7 +256,7 @@ describe("PainelDeProvedores — mobile card header (issue #3929)", () => {
   });
 
   it.each(REPORTED_POINTS)(
-    "%s: o seletor do ponto continua lá, e o modelo/origem desce para a linha de baixo",
+    "%s: the point selector remains and the model/origin moves to the next line",
     async (id) => {
       renderFour();
       fireEvent.click(await screen.findByTestId("avancado-conversar"));
@@ -278,7 +278,7 @@ describe("PainelDeProvedores — mobile card header (issue #3929)", () => {
   );
 
   it.each(REPORTED_POINTS)(
-    "%s: acima de md o cabeçalho continua em linha (duas colunas)",
+    "%s: above md the header stays inline (two columns)",
     async (id) => {
       renderFour();
       fireEvent.click(await screen.findByTestId("avancado-conversar"));
@@ -344,9 +344,9 @@ describe("PainelDeProvedores — fixed-menu point", () => {
   });
 });
 
-describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
-  // O Radix Select usa pointer capture e `scrollIntoView`; o jsdom não os tem
-  // (mesmos dublês de `components/ui/select.test.tsx`).
+describe("PainelDeProvedores — agent voice (#4260, item 2)", () => {
+  // Radix Select uses pointer capture and `scrollIntoView`; jsdom has neither
+  // (the same test doubles as `components/ui/select.test.tsx`).
   beforeAll(() => {
     Element.prototype.hasPointerCapture ??= () => false;
     Element.prototype.setPointerCapture ??= () => {};
@@ -396,7 +396,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     return JSON.parse(String((call[1] as RequestInit).body)) as { voice_id?: string };
   }
 
-  it("(a) escolher uma voz da lista e salvar grava o id escolhido", async () => {
+  it("(a) selecting a listed voice and saving persists the selected id", async () => {
     const fetchMock = dublar({
       voz: {
         voiceId: null,
@@ -418,7 +418,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     await waitFor(() => expect(voicePatch(fetchMock)).toEqual({ voice_id: "21m00Tcm4TlvDq8ikWAM" }));
   });
 
-  it("(b) id escrito à mão é aceito e salvo mesmo fora da lista", async () => {
+  it("(b) a manually entered id is accepted and saved even when absent from the list", async () => {
     const fetchMock = dublar({
       voz: {
         voiceId: null,
@@ -439,7 +439,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     expect(screen.queryByTestId("voz-erro-de-formato")).toBeNull();
   });
 
-  it("(c) formato inválido é recusado na tela, sem chamar a API", async () => {
+  it("(c) an invalid format is rejected in the UI without calling the API", async () => {
     const fetchMock = dublar({
       voz: { voiceId: null, vozesDisponiveis: [], catalogo: [], temCredencial: true },
     });
@@ -455,7 +455,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     expect(voicePatch(fetchMock)).toBeNull();
   });
 
-  it("(d) catálogo do provedor falhando: cai na lista antiga, sem erro fatal e com o campo livre", async () => {
+  it("(d) a failed provider catalog falls back to the legacy list without a fatal error and keeps free-text input", async () => {
     dublar({
       voz: {
         voiceId: "21m00Tcm4TlvDq8ikWAM",
@@ -480,7 +480,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
     expect(screen.getByTestId("voz-voice-id")).toHaveValue("21m00Tcm4TlvDq8ikWAM");
   });
 
-  it("a recusa do provedor sobre a voz chega à tela com a mensagem dele", async () => {
+  it("a provider's voice rejection reaches the UI with its message", async () => {
     dublar({
       voz: {
         voiceId: "vozPropriaDoCliente123",
@@ -511,7 +511,7 @@ describe("PainelDeProvedores — voz do agente (#4260, item 2)", () => {
   });
 });
 
-describe("PainelDeProvedores — onde o texto é processado", () => {
+describe("PainelDeProvedores — where text is processed", () => {
   const PROVIDERS_WITH_COUNTRY = [
     {
       id: "deepseek",
@@ -562,7 +562,7 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     );
   }
 
-  it("no cartão do padrão, o provedor escolhido mostra país, fonte e data", async () => {
+  it("in the default card, the selected provider shows country, source and date", async () => {
     dublarProvedores({
       padrao: { provider: "deepseek", defaultModel: "deepseek-chat" },
     });
@@ -579,7 +579,7 @@ describe("PainelDeProvedores — onde o texto é processado", () => {
     );
   });
 
-  it("no cartão do ponto, o provedor sem país aparece com o aviso — não some", async () => {
+  it("in the point card, a provider without a country remains visible with a warning", async () => {
     // This point is for a provider that does NOT declare a country (Requesty);
     // for Anthropic, the card shows the declared headquarters from #4520.
     dublarProvedores({

@@ -67,8 +67,8 @@ beforeEach(() => {
   });
 });
 
-describe("convite e o limite de pessoas do plano", () => {
-  it("⭐ plano cheio: 409 plan_limit_reached com o número, e nenhum convite sai", async () => {
+describe("invitations and the plan member limit", () => {
+  it("⭐ a full plan returns 409 plan_limit_reached with the limit and sends no invitation", async () => {
     h.admin = adminWith({ membros: TWO_ACTIVE, limite: 2 });
     const res = await POST(request());
     const body = await res.json();
@@ -79,18 +79,18 @@ describe("convite e o limite de pessoas do plano", () => {
     expect(h.emitir).not.toHaveBeenCalled();
   });
 
-  it("com vaga, o convite sai (controle positivo)", async () => {
+  it("sends the invitation when a seat is available (positive control)", async () => {
     h.admin = adminWith({ membros: TWO_ACTIVE, limite: 3 });
     expect((await POST(request())).status).toBe(201);
     expect(h.emitir).toHaveBeenCalledTimes(1);
   });
 
-  it("sem limite (cobrança desligada ou org isenta), o convite sai", async () => {
+  it("sends the invitation without a limit (billing disabled or exempt organization)", async () => {
     h.admin = adminWith({ membros: TWO_ACTIVE, limite: null });
     expect((await POST(request())).status).toBe(201);
   });
 
-  it("o membro provisório do handover não ocupa vaga — a contagem é a do gatilho", async () => {
+  it("the provisional handover member does not occupy a seat — counting follows the trigger", async () => {
     h.admin = adminWith({
       membros: [TWO_ACTIVE[0]!, { user_id: "prov", provisional_until_handover: true }],
       limite: 2,
@@ -98,7 +98,7 @@ describe("convite e o limite de pessoas do plano", () => {
     expect((await POST(request())).status).toBe(201);
   });
 
-  it("ler o limite falhou: o convite SEGUE e a causa vai ao log (a trava continua no aceite)", async () => {
+  it("a failed limit read still SENDS the invitation and logs the cause (acceptance remains guarded)", async () => {
     h.admin = adminWith({ membros: TWO_ACTIVE, limite: null, erroDoLimite: true });
     expect((await POST(request())).status).toBe(201);
     expect(h.warn).toHaveBeenCalledWith(

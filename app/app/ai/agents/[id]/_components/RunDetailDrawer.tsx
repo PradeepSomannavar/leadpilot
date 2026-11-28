@@ -112,14 +112,14 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
 
             <div>
               {/*
-                #4426 — O QUE FOI PERGUNTADO E O QUE A IA RESPONDEU.
+                #4426 — WHAT WAS ASKED AND WHAT THE AI ANSWERED.
 
-                Antes desta fatia o drawer mostrava métricas e "Sem trace
-                disponível.": a linha de teste existia com custo e sem conteúdo.
-                Os dois blocos vêm ANTES do trace porque são o que se lê primeiro
-                ("o que eu testei?"); o trace responde "o que ele fez". Nenhum
-                dos dois aparece quando o valor é nulo — execução real não tem
-                texto, e uma caixa vazia com título afirmaria que tem.
+                Before this slice the drawer showed metrics and "Sem trace
+                disponível.": a test row had cost but no content.
+                These two blocks come BEFORE the trace because they are read first
+                (what was tested?); the trace explains what the agent did. Neither
+                appears for a null value — real executions have no
+                text, and an empty titled box would imply otherwise.
               */}
               {run.input_text ? (
                 <div data-testid="execucao-mensagem-do-teste">

@@ -7,8 +7,8 @@ import type { ConfigOf } from "./shared";
 import { CollectForm } from "./CollectForm";
 
 beforeAll(() => {
-  // Radix Select usa pointer capture e scrollIntoView; o jsdom não implementa
-    // neither is available, so clicking the trigger fails before opening the list.
+  // Radix Select uses pointer capture and scrollIntoView; jsdom implements
+    // neither, so clicking the trigger fails before opening the list.
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.setPointerCapture ??= () => {};
   Element.prototype.releasePointerCapture ??= () => {};

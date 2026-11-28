@@ -36,7 +36,7 @@ it("no registered webhook: 404, like an unknown token", async () => {
   expect(h.processar).not.toHaveBeenCalled();
 });
 
-it("assinatura recusada: 401 e uma linha no log", async () => {
+it("rejected signature: 401 and one log entry", async () => {
   h.resolver.mockResolvedValue({ tipo: "recusa", status: 401, motivo: "bad_signature" });
   const r = await call();
   expect(r.status).toBe(401);

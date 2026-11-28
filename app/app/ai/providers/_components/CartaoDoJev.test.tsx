@@ -235,7 +235,7 @@ describe("CartaoDoJev — (3) ready to enable", () => {
   it.each([
     ["com a IA de sempre", true],
     ["sem a IA de sempre", false],
-  ])("clima desligado (%s): diz que ele volta desligado, e não o que o `modo` diria", (_c, ia) => {
+  ])("sentiment disabled (%s): says it returns disabled, not what `modo` would imply", (_c, ia) => {
     renderCard(
       data({
         config: { modo: "decide", aceite: { em: "2026-09-20T12:00:00Z", por: "u1" } },
@@ -462,7 +462,7 @@ describe("CartaoDoJev — (6) without the usual AI", () => {
   });
 });
 
-describe("CartaoDoJev — sem a IA de sempre, em qualquer estado", () => {
+describe("CartaoDoJev — without regular AI, in any state", () => {
   it.each([
     ["pronto", data({ tem_ia_de_sempre: false })],
     [
@@ -474,7 +474,7 @@ describe("CartaoDoJev — sem a IA de sempre, em qualquer estado", () => {
       }),
     ],
     ["sozinho", data({ config: { ligado: true, modo: "decide" }, tem_ia_de_sempre: false })],
-  ])("%s: nem o aviso repetido, nem o zero de reserva que nunca muda", (state, d) => {
+  ])("%s: neither the repeated notice nor the fallback zero that never changes", (state, d) => {
     renderCard(d);
     expect(card()).toHaveAttribute("data-estado", state);
     expect(card()).not.toHaveTextContent(/falta a chave da sua IA principal/);
@@ -482,29 +482,29 @@ describe("CartaoDoJev — sem a IA de sempre, em qualquer estado", () => {
   });
 });
 
-describe("CartaoDoJev — leitura e idioma", () => {
-  it("quem não administra vê o estado, sem os botões de mudar", () => {
+describe("CartaoDoJev — read access and language", () => {
+  it("non-administrators see the state without change buttons", () => {
     renderCard({ ...data({ config: { ligado: true, modo: "decide" } }), pode_editar: false });
     expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
     expect(screen.getByTestId("jev-numeros")).toBeInTheDocument();
   });
 
-  it("falha ao carregar vira aviso com 'Tentar de novo', e não some", () => {
+  it("a loading failure becomes a notice with 'Tentar de novo' instead of disappearing", () => {
     renderCard(null, { erro: "sem permissão" });
     expect(screen.getByText("sem permissão")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(reload).toHaveBeenCalled();
   });
 
-  it("fala espanhol com quem escolheu espanhol", () => {
+  it("speaks Spanish to users who selected Spanish", () => {
     renderCard(data({ config: { ligado: true, modo: "decide" } }), { idioma: "es" });
     expect(screen.getByRole("heading", { name: "Jev: decisiones rápidas" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desactivar" })).toBeInTheDocument();
   });
 });
 
-describe("jevNoPonto — a linha do cartão do ponto", () => {
-  it("só aparece no ponto que o Jev atende, e com ele ligado", () => {
+describe("jevNoPonto — the point card row", () => {
+  it("appears only at the point served by Jev and while Jev is enabled", () => {
     expect(jevNoPonto(data(), "sentiment_classify")).toBeNull();
     expect(jevNoPonto(null, "sentiment_classify")).toBeNull();
     const enabled = data({ config: { ligado: true } });
@@ -521,8 +521,8 @@ describe("jevNoPonto — a linha do cartão do ponto", () => {
   });
 });
 
-describe("useDadosDoJev — falha de rede", () => {
-  it("vira frase em português, não o inglês do navegador", async () => {
+describe("useDadosDoJev — network failure", () => {
+  it("becomes a Portuguese sentence, not the browser's English error", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -537,7 +537,7 @@ describe("useDadosDoJev — falha de rede", () => {
   });
 });
 
-describe("CartaoDoJev — por tarefa", () => {
+describe("CartaoDoJev — per task", () => {
   const CLIMATE = {
     id: "clima",
     ponto: "sentiment_classify",
@@ -555,13 +555,13 @@ describe("CartaoDoJev — por tarefa", () => {
     novo: true,
   } as const;
 
-  it("resposta sem `por_tarefa` (a imagem anterior): o clima numa linha, pelo `modo`", () => {
+  it("a response without `por_tarefa` (the previous image) shows sentiment in one line based on `modo`", () => {
     renderCard(data({ config: { ligado: true, modo: "decide" } }));
     expect(card()).toHaveAttribute("data-estado", "decidindo");
     expect(screen.getByTestId("jev-tarefa-clima")).toHaveAttribute("data-estado", "decidindo");
   });
 
-  it("cada tarefa na sua linha, com o seu estado, o selo Novo e o seu botão", async () => {
+  it("each task has its own row, state, New badge and button", async () => {
     renderCard(
       data({
         config: { ligado: true, modo: "decide" },
@@ -594,7 +594,7 @@ describe("CartaoDoJev — por tarefa", () => {
     [TAREFA_DO_CLIMA, { modo: "decide" }],
     [TAREFA_DA_MANIPULACAO, { tarefa: "manipulacao", estado: "decidindo" }],
     [TAREFA_DO_ROTEADOR, { tarefa: "roteador", estado: "decidindo" }],
-  ])("o diálogo de $id diz o efeito dela antes de mudar", async (task, body) => {
+  ])("the $id dialog explains its effect before changing it", async (task, body) => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -611,7 +611,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(apiCalls.map((c) => c.corpo)).toEqual([body]);
   });
 
-  it("'Manter só observando' grava o estado que já vale — e o selo 'Nova' sai sem mudar nada", async () => {
+  it("'Manter só observando' saves the current state — and the 'Nova' badge disappears without changing anything", async () => {
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...CLIMATE, estado: "observando" }, NEW_TASK] }));
     fireEvent.click(within(screen.getByTestId("jev-tarefa-manipulacao")).getByRole("button", { name: "Keep only observing" }));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
@@ -623,7 +623,7 @@ describe("CartaoDoJev — por tarefa", () => {
   it.each([
     ["com a IA de sempre", true],
     ["sem a IA de sempre", false],
-  ])("tarefa desligada (%s): o cartão diz em pausa, sem concordância, e oferece religar observando", async (_c, ia) => {
+  ])("disabled task (%s): the card says paused without agreement and offers to resume observing", async (_c, ia) => {
     renderCard(
       data({
         config: { ligado: true, modo: "decide" },
@@ -643,7 +643,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(apiCalls.map((c) => c.corpo)).toEqual([{ modo: "observacao" }]);
   });
 
-  it("uma tarefa desligada não apaga o estado geral das que rodam", () => {
+  it("a disabled task does not erase the overall state of running tasks", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -654,14 +654,14 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(screen.getByTestId("jev-tarefa-manipulacao")).toHaveAttribute("data-estado", "observando");
   });
 
-  it("o selo de cada tarefa sai em espanhol", () => {
+  it("each task badge is rendered in Spanish", () => {
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...CLIMATE, estado: "observando" }] }), {
       idioma: "es",
     });
     expect(screen.getByTestId("jev-tarefa-clima")).toHaveTextContent("Solo observa");
   });
 
-  it("jevNoPonto segue o estado da tarefa daquele ponto", () => {
+  it("jevNoPonto follows the task state at that point", () => {
     const d = (state: "observando" | "decidindo" | "desligada") =>
       data({ config: { ligado: true, modo: "decide" }, por_tarefa: [{ ...CLIMATE, estado: state }] });
     expect(jevNoPonto(d("desligada"), "sentiment_classify")).toBeNull();
@@ -672,13 +672,13 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(jevNoPonto(withoutAi, "jailbreak_detect")).toBe("observacao");
   });
 
-  it("jevNoPonto: a manipulação decidindo SOMA — o modelo do ponto segue decidindo, não vira reserva", () => {
+  it("jevNoPonto: manipulation decisions ADD to the point model — it still decides rather than becoming a fallback", () => {
     const d = data({ config: { ligado: true }, por_tarefa: [{ ...NEW_TASK, estado: "decidindo" }] });
     expect(jevNoPonto(d, "jailbreak_detect")).toEqual({ decide: TAREFA_DA_MANIPULACAO.aoDecidirNoPonto });
     expect(TAREFA_DA_MANIPULACAO.aoDecidirNoPonto).not.toMatch(/reserva/);
   });
 
-  it("o roteador decidindo diz que a IA de sempre segue sendo perguntada, e que sem ela o Jev não escolhe", () => {
+  it("a deciding router says regular AI is still consulted and Jev cannot choose without it", () => {
     const ROUTER = {
       id: "roteador",
       ponto: "intent_router",
@@ -697,7 +697,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(TAREFA_DO_ROTEADOR.aoDecidirNoPonto).not.toMatch(/mede primeiro/);
   });
 
-  it("a tarefa nova mostra a concordância dela (de jev_observacoes), e o clima a dele", () => {
+  it("the new task shows its own agreement (from jev_observacoes), and sentiment shows its own", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -716,7 +716,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(newTask).not.toHaveTextContent(/chamariam/);
   });
 
-  it("o clima que bateu no teto da amostra diz que a conta usa só as mais recentes", () => {
+  it("sentiment at the sample limit says the calculation uses only the latest observations", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -726,7 +726,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(screen.getByTestId("jev-concordancia")).toHaveTextContent(/480 de 500 .* A conta usa só as 500 mensagens mais recentes do período/);
   });
 
-  it("a manipulação mostra quantas vezes só o Jev daria o alerta forte — o que decidir muda nela", () => {
+  it("manipulation shows how often only Jev would raise the strong alert — what deciding changes for it", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -736,7 +736,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(screen.getByTestId("jev-concordancia-manipulacao")).toHaveTextContent(/Só o Jev daria o alerta forte em 1 delas/);
   });
 
-  describe("as tarefas em cascata", () => {
+  describe("cascading tasks", () => {
     const HUMAN = {
       id: "humano",
       ponto: null,
@@ -748,7 +748,7 @@ describe("CartaoDoJev — por tarefa", () => {
     } as const;
     const conversation = (n: number) => ({ href: `/app/inbox/c-${n}`, em: `2026-09-2${n}T14:3${n}:00.000Z` });
 
-    it("uma mensagem: singular, com o link para a conversa — e nenhuma concordância", () => {
+    it("one message: singular with the conversation link — and no agreement", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -765,7 +765,7 @@ describe("CartaoDoJev — por tarefa", () => {
       expect(screen.queryByTestId("jev-concordancia-humano")).toBeNull();
     });
 
-    it("várias mensagens: plural, e um link por conversa; nenhuma: frase própria, sem número e sem links", () => {
+    it("multiple messages: plural with one link per conversation; none: a separate sentence without counts or links", () => {
       const { unmount } = renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -795,7 +795,7 @@ describe("CartaoDoJev — por tarefa", () => {
       unmount();
     });
 
-    it("observando: o botão é 'Avisar a equipe', nunca 'Deixar o Jev decidir' — com pausar e manter", () => {
+    it("observing: the button is 'Avisar a equipe', never 'Deixar o Jev decidir' — with pause and keep options", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -823,7 +823,7 @@ describe("CartaoDoJev — por tarefa", () => {
     it.each([
       ["humano", TAREFA_DO_PEDIDO_DE_HUMANO],
       ["opt_out", TAREFA_DO_PEDIDO_PARA_PARAR],
-    ] as const)("%s: 'Avisar a equipe' pede confirmação com o efeito — e só o diálogo grava", async (id, registry) => {
+    ] as const)("%s: 'Avisar a equipe' asks for confirmation with the effect — only the dialog saves", async (id, registry) => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -842,7 +842,7 @@ describe("CartaoDoJev — por tarefa", () => {
       expect(apiCalls.filter((c) => c.metodo === "PATCH").map((c) => c.corpo)).toEqual([{ tarefa: id, estado: "decidindo" }]);
     });
 
-    it("avisando: o selo diz 'Avisa a equipe', a frase diz o que acontece, e dá para voltar a só observar", () => {
+    it("notifying: the badge says 'Avisa a equipe', the sentence explains the effect, and observing can be restored", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -860,7 +860,7 @@ describe("CartaoDoJev — por tarefa", () => {
     it.each([
       ["com o clima observando", [{ ...CLIMATE, estado: "observando" }]],
       ["sozinha", []],
-    ] as const)("avisando a equipe %s, o cartão diz que o Jev observa, e não que decide", (caseTask, others) => {
+    ] as const)("while notifying the team for %s, the card says Jev observes rather than decides", (caseTask, others) => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -928,13 +928,13 @@ describe("CartaoDoJev — por tarefa", () => {
         "observando",
         "Observing — your usual AI still decides. Compare the two before letting Jev decide.",
       ],
-    ] as const)("a frase do cartão, com %s, diz o que de fato roda", (caseTask, c, state, expected) => {
+    ] as const)("the card sentence with %s describes what actually runs", (caseTask, c, state, expected) => {
       renderCard(data({ config: { ligado: true, modo: "observacao" }, tem_ia_de_sempre: c.ia, por_tarefa: [...c.tarefas] }));
       expect(card()).toHaveAttribute("data-estado", state);
       expect(frase()).toBe(expected);
     });
 
-    it("com o clima decidindo, o pedido avisando conta como a parte que não decide (controle)", () => {
+    it("with sentiment deciding, the notifying request task counts as the non-deciding part (control)", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "decide" },
@@ -948,7 +948,7 @@ describe("CartaoDoJev — por tarefa", () => {
       expect(card()).toHaveTextContent("Decides partly");
     });
 
-    it("antes de ligar, avisar a equipe não é 'Onde ele decide'", () => {
+    it("before enabling, team notification is not 'Onde ele decide'", () => {
       renderCard(
         data({
           por_tarefa: [
@@ -965,7 +965,7 @@ describe("CartaoDoJev — por tarefa", () => {
     it.each([
       ["ninguem_no_ar", /nenhum atendente automático está no ar — o Jev só é perguntado onde um atendente responderia/, true],
       ["externo", /quem conduz as conversas desta empresa é um sistema de fora/, false],
-    ] as const)("sem atendimento automático (%s): 'Não roda' com o motivo, sem contar nem avisar", (motivo, frase, withLink) => {
+    ] as const)("without automatic service (%s): 'Não roda' with the reason, without counting or notifying", (motivo, frase, withLink) => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -994,7 +994,7 @@ describe("CartaoDoJev — por tarefa", () => {
       );
     });
 
-    it("sem atendimento automático e só os pedidos ligados: o cartão diz que nada está rodando", () => {
+    it("without automatic service and with only request tasks enabled, the card says nothing is running", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -1009,7 +1009,7 @@ describe("CartaoDoJev — por tarefa", () => {
       expect(card()).toHaveTextContent(/On, but no task is running right now:/);
     });
 
-    it("controle: com quem atenda, a mesma tarefa só observa, conta e oferece avisar", () => {
+    it("control: with someone handling service, the same task observes, counts and offers notification", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -1045,13 +1045,13 @@ describe("CartaoDoJev — por tarefa", () => {
       ["o clima observando e os pedidos observando", true, onEnable("observando", "observando", "observando"), [BEFORE_OBSERVE, REQUESTS_OBSERVE]],
       ["o clima decidindo e um pedido avisando", true, onEnable("decidindo", "observando", "decidindo"), [BEFORE_DECIDE, REQUESTS_NOTIFY]],
       ["o clima observando e os pedidos sem quem atenda", true, onEnable("observando", "observando", "decidindo", { semAtendente: true }), [BEFORE_OBSERVE]],
-    ] as const)("antes de ligar, com %s, a frase diz o que vai rodar", (caseTask, ia, tasks, messages) => {
+    ] as const)("before enabling, with %s, the sentence explains what will run", (caseTask, ia, tasks, messages) => {
       renderCard(data({ tem_ia_de_sempre: ia, por_tarefa: [...tasks] }));
       const text = screen.getByTestId("jev-ao-ligar").textContent?.replace(/\s+/g, " ").trim() ?? "";
       expect(text).toBe(messages.join(" "));
     });
 
-    it("antes de ligar, a tarefa de pedido que não vai rodar diz por quê — e a que vai rodar não (controle)", () => {
+    it("before enabling, a request task that will not run explains why — one that will run does not (control)", () => {
       renderCard(data({ por_tarefa: [...onEnable("observando", "observando", "observando", { semAtendente: true })] }));
       expect(screen.getByTestId("jev-ao-ligar-humano")).toHaveTextContent("(Não roda)");
       expect(screen.getByTestId("jev-ao-ligar-sem-atendente-humano")).toHaveTextContent(
@@ -1063,12 +1063,12 @@ describe("CartaoDoJev — por tarefa", () => {
       expect(screen.queryByTestId("jev-ao-ligar-sem-atendente-humano")).toBeNull();
     });
 
-    it("antes de ligar, só o clima observando: a frase de sempre, sem a dos pedidos (controle)", () => {
+    it("before enabling, only sentiment observing: the regular sentence without the request-task sentence (control)", () => {
       renderCard(data({ por_tarefa: [{ ...CLIMATE, estado: "observando", ao_ligar: "observando" }] }));
       expect(screen.getByTestId("jev-ao-ligar").textContent?.replace(/\s+/g, " ").trim()).toBe(BEFORE_OBSERVE);
     });
 
-    it("fala espanhol com quem escolheu espanhol, no singular e no plural", () => {
+    it("speaks Spanish to users who selected Spanish, in singular and plural", () => {
       renderCard(
         data({
           config: { ligado: true, modo: "observacao" },
@@ -1109,13 +1109,13 @@ describe("CartaoDoJev — por tarefa", () => {
     });
   });
 
-  it("o roteador diz que concordar é levar ao mesmo agente", () => {
+  it("the router explains that agreement means routing to the same agent", () => {
     const ROUTER = { id: "roteador", ponto: "intent_router", rotulo: "Choose which agent handles it", oQueFaz: "Escolhe.", estado: "observando", novo: false } as const;
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...ROUTER, observacao: { dias: 30, comparadas: 4, concordaram: 3 } }] }));
     expect(screen.getByTestId("jev-concordancia-roteador")).toHaveTextContent(/levariam o cliente ao mesmo agente em 3 de 4/);
   });
 
-  it("pausar uma tarefa só: a nova (que começou sozinha) e o clima, cada um pela tarefa — o Jev segue ligado", async () => {
+  it("pauses only one task: the new task (started independently) and sentiment each pause by task — Jev stays enabled", async () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -1138,7 +1138,7 @@ describe("CartaoDoJev — por tarefa", () => {
     ]);
   });
 
-  it("decidindo numa tarefa e observando noutra: o cartão não fala por todas, e cada linha diz o que é decidir nela", () => {
+  it("deciding on one task and observing another: the card does not generalize, and each row explains its decisions", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -1160,7 +1160,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(screen.queryByTestId("jev-decide-clima")).toBeNull();
   });
 
-  it("as duas decidindo: selo inteiro, e o clima diz que o Jev mede primeiro — só na linha dele", () => {
+  it("both deciding: the full badge, with sentiment saying Jev measures first — only in its own row", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "decide" },
@@ -1177,7 +1177,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(screen.getByTestId("jev-decide-manipulacao")).not.toHaveTextContent(/mede primeiro/);
   });
 
-  it("tarefa parada pela camada desligada: diz que não roda, sem comparação nem 'Deixar decidir', e não faz o cartão observar", () => {
+  it("a task stopped by its disabled layer says it cannot run, without comparison or 'Deixar decidir', and does not make the card observe", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "decide" },
@@ -1205,7 +1205,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [{ ...NEW_TASK, sem_camada: true }] }), "jailbreak_detect")).toBeNull();
   });
 
-  it("controle: com a camada ligada, a mesma tarefa só observa e oferece decidir", () => {
+  it("control: with the layer enabled, the same task only observes and offers to decide", () => {
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...NEW_TASK, sem_camada: false }] }));
     const newKey = screen.getByTestId("jev-tarefa-manipulacao");
     expect(newKey).toHaveTextContent("Only observes");
@@ -1213,7 +1213,7 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(within(newKey).getByRole("button", { name: "Let Jev decide" })).toBeInTheDocument();
   });
 
-  it("roteador sem roteador ativo: diz que não roda e aponta onde ativar, sem comparação nem 'Deixar decidir'", () => {
+  it("a router task without an active router says it cannot run and points to activation, without comparison or 'Deixar decidir'", () => {
     const ROUTER = {
       id: "roteador",
       ponto: "intent_router",
@@ -1250,17 +1250,17 @@ describe("CartaoDoJev — por tarefa", () => {
     expect(within(active).getByRole("button", { name: "Let Jev decide" })).toBeInTheDocument();
   });
 
-  it("tarefa nova sem observação na resposta não inventa concordância", () => {
+  it("a new task without observations in the response does not invent agreement", () => {
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [NEW_TASK] }));
     expect(screen.queryByTestId("jev-concordancia-manipulacao")).toBeNull();
   });
 });
 
-describe("CartaoDoJev — sem a IA de sempre, as tarefas seguem com a linha delas", () => {
+describe("CartaoDoJev — without regular AI, tasks retain their own rows", () => {
   const CLIMATE = { id: "clima", ponto: "sentiment_classify", rotulo: "Measure the conversation's mood", oQueFaz: "Mede.", novo: false } as const;
   const NEW_TASK = { id: "manipulacao", ponto: "jailbreak_detect", rotulo: "Detect manipulation attempts", oQueFaz: "Percebe.", estado: "observando", novo: true } as const;
 
-  it("decidindo sozinho: o clima diz que decide sozinho e só pausa; a tarefa nova observa, com os botões dela", () => {
+  it("deciding alone: sentiment reports independent decisions and only offers pause; the new task observes with its own buttons", () => {
     renderCard(data({ config: { ligado: true }, tem_ia_de_sempre: false, por_tarefa: [{ ...CLIMATE, estado: "observando" }, NEW_TASK] }));
     expect(card()).toHaveAttribute("data-estado", "sozinho");
     expect(card()).toHaveTextContent(/Deciding alone on mood — the company doesn’t yet have a main AI that measures mood, so Jev measures without a backup\./);
@@ -1275,18 +1275,18 @@ describe("CartaoDoJev — sem a IA de sempre, as tarefas seguem com a linha dela
     expect(within(newKey).getByRole("button", { name: "Let Jev decide" })).toBeInTheDocument();
   });
 
-  it("o clima pausado sem a IA de sempre avisa ANTES de religar que ele volta decidindo sozinho", () => {
+  it("paused sentiment without regular AI warns BEFORE resuming that it will decide alone", () => {
     renderCard(data({ config: { ligado: true }, tem_ia_de_sempre: false, por_tarefa: [{ ...CLIMATE, estado: "desligada" }, NEW_TASK] }));
     expect(screen.getByTestId("jev-religar-clima-sozinho")).toHaveTextContent(/Without a main AI, the reactivated mood check goes back to deciding on its own:/);
     expect(screen.getByTestId("jev-tarefa-clima")).toHaveTextContent("Paused");
   });
 
-  it("controle: com a IA de sempre, religar o clima não traz esse aviso", () => {
+  it("control: with regular AI, resuming sentiment does not show that warning", () => {
     renderCard(data({ config: { ligado: true }, por_tarefa: [{ ...CLIMATE, estado: "desligada" }, NEW_TASK] }));
     expect(screen.queryByTestId("jev-religar-clima-sozinho")).toBeNull();
   });
 
-  it("em pausa com uma tarefa que só 'Não roda': não diz que todas estão desligadas", () => {
+  it("paused with a task that only says 'Não roda': does not say all tasks are disabled", () => {
     renderCard(
       data({
         config: { ligado: true },
@@ -1303,14 +1303,14 @@ describe("CartaoDoJev — sem a IA de sempre, as tarefas seguem com a linha dela
 });
 
 
-describe("modo independente do roteador", () => {
+describe("independent router mode", () => {
   const withRouter = (canEdit = true, hasAi = true) => data({
     config: { ligado: true, modo_roteador: "comparacao" }, pode_editar: canEdit, roteador_tem_ia_de_sempre: hasAi,
     por_tarefa: [{ id: "roteador", ponto: "intent_router", rotulo: "Choose which agent handles it",
       oQueFaz: "Escolhe.", estado: "decidindo", novo: false }],
   });
 
-  it("explica o modo independente no cartão e no seletor do modelo, sem afirmar cobrança paralela", () => {
+  it("explains independent mode in the card and model selector without claiming parallel billing", () => {
     const d = withRouter();
     d.config.modo_roteador = "sob_demanda";
     renderCard(d);
@@ -1319,7 +1319,7 @@ describe("modo independente do roteador", () => {
     expect(jevNoPonto(d, "intent_router")).toEqual({ decide: "Jev chooses first. The usual AI only steps in on failure, low confidence or an invalid intent." });
   });
 
-  it("oferece comparar ou chamar a reserva sob demanda, e grava a escolha", async () => {
+  it("offers comparison or on-demand fallback and saves the selection", async () => {
     renderCard(withRouter());
     const modo = screen.getByLabelText("How the router queries the AIs");
     expect(modo).toHaveValue("comparacao");
@@ -1329,14 +1329,14 @@ describe("modo independente do roteador", () => {
     expect(screen.getByRole("link", { name: "View routing results" })).toHaveAttribute("href", "/app/ai/runs?tab=roteamento");
   });
 
-  it("sem a IA de sempre (decisão B), a opção sob demanda não liga, e o cartão diz por quê", () => {
+  it("without regular AI (decision B), on-demand mode cannot be enabled and the card explains why", () => {
     renderCard(withRouter(true, false));
     const modo = screen.getByLabelText("How the router queries the AIs");
     expect(within(modo).getByRole("option", { name: "Jev; usual AI only as fallback" })).toBeDisabled();
     expect(screen.getByTestId("jev-modo-roteador-sem-ia")).toHaveTextContent("Without your usual AI, Jev doesn't choose the agent on its own:");
   });
 
-  it("sem a IA de sempre, um sob demanda gravado antes vale comparação: o seletor e a frase do cartão dizem isso", () => {
+  it("without regular AI, a previously saved on-demand mode means comparison: the selector and card explain this", () => {
     const d = withRouter(true, false);
     d.config.modo_roteador = "sob_demanda";
     renderCard(d);
@@ -1344,13 +1344,13 @@ describe("modo independente do roteador", () => {
     expect(jevNoPonto(d, "intent_router")).not.toEqual({ decide: expect.stringContaining("escolhe primeiro") });
   });
 
-  it("quem só consulta vê o modo, mas não o altera", () => {
+  it("read-only users see the mode but cannot change it", () => {
     renderCard(withRouter(false));
     expect(screen.getByLabelText("How the router queries the AIs")).toBeDisabled();
   });
 });
 
-describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
+describe("CartaoDoJev — the follow-up task, which only observes", () => {
   const CLIMATE = { id: "clima", ponto: "sentiment_classify", rotulo: "Measure the conversation's mood", oQueFaz: "Mede.", novo: false } as const;
   const FOLLOWUP = {
     id: "followup",
@@ -1373,7 +1373,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     percebidos: { dias: 30, mensagens: 0, conversas: [] as Array<{ href: string; em: string }> },
   } as const;
 
-  it("observando: a concordância é a mesma saída, diz por que não há o botão, e só as saídas de quem não a quer", () => {
+  it("observing: agreement is the same outcome, explains the missing button, and offers only ways to opt out", () => {
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...CLIMATE, estado: "observando" }, FOLLOWUP] }));
     const row = screen.getByTestId("jev-tarefa-followup");
     expect(row).toHaveTextContent("Only observes");
@@ -1397,7 +1397,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [FOLLOWUP] }), "followup_classify")).toBe("observacao");
   });
 
-  it("só ela compara: a frase do cartão não promete deixar o Jev decidir", () => {
+  it("only this task compares: the card does not promise to let Jev decide", () => {
     renderCard(data({ config: { ligado: true, modo: "observacao" }, por_tarefa: [{ ...CLIMATE, estado: "desligada" }, FOLLOWUP] }));
     const frase = screen.getByTestId("jev-tarefas").previousElementSibling;
     expect(frase).toHaveTextContent("Observing — your usual AI decides, and Jev is only compared with it.");
@@ -1413,7 +1413,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
       "decidindo",
       "Observing — where Jev compares, your usual AI decides, and Jev is only compared with it. For client requests, it counts the messages in which today's rule didn't recognize the request, and notifies the team.",
     ],
-  ] as const)("ela e um pedido %s: a frase diz o que cada uma faz, sem o botão que não há", (requestState, expected) => {
+  ] as const)("this task and a request task in %s: the sentence explains each role without an unavailable button", (requestState, expected) => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -1423,7 +1423,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     expect(screen.getByTestId("jev-tarefas").previousElementSibling).toHaveTextContent(expected);
   });
 
-  it("sem follow-up publicado com o passo: diz que não roda e aponta onde publicar, sem comparação nem o porquê de só observar", () => {
+  it("without a published follow-up containing the step, says it cannot run and points to publishing, without comparison or an observing explanation", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -1443,7 +1443,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     expect(jevNoPonto(data({ config: { ligado: true }, por_tarefa: [{ ...FOLLOWUP, sem_fluxo: true }] }), "followup_classify")).toBeNull();
   });
 
-  it("antes de ligar: sem follow-up que classifique, diz que não roda e por quê — e a frase não promete decidir", () => {
+  it("before enabling: without a classifying follow-up, explains why it cannot run and does not promise decisions", () => {
     renderCard(
       data({
         por_tarefa: [
@@ -1481,7 +1481,7 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
     );
   });
 
-  it("em espanhol, o porquê de só observar e o 'Não roda' saem em frase inteira", () => {
+  it("in Spanish, the observing explanation and 'Não roda' appear as complete sentences", () => {
     renderCard(
       data({
         config: { ligado: true, modo: "observacao" },
@@ -1495,8 +1495,8 @@ describe("CartaoDoJev — a tarefa do follow-up, que só observa", () => {
   });
 });
 
-describe("CartaoDoJev — o aviso da área da saúde (DEC-012 #2)", () => {
-  it("avisa quem é da área da saúde que o dado é sensível e que o contrato da TypeSafe precisa cobri-lo", () => {
+describe("CartaoDoJev — the healthcare warning (DEC-012 #2)", () => {
+  it("warns healthcare users that the data is sensitive and the TypeSafe contract must cover it", () => {
     renderCard(data());
     const notice = screen.getByTestId("jev-aviso-area-saude");
     expect(notice).toHaveTextContent(/If your company is in healthcare:/);

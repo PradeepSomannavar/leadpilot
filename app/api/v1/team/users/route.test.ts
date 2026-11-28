@@ -125,7 +125,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
-  it("cria a conta com a senha GERADA, confirmada, e devolve a senha uma vez sem cache", async () => {
+  it("creates a confirmed account with the GENERATED password and returns it once without caching", async () => {
     const res = await POST(request());
     expect(res.status).toBe(201);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -180,7 +180,7 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
     expect(JSON.stringify(body)).not.toContain("email_dispatched");
   });
 
-  it("audita member.created sem a senha no metadata", async () => {
+  it("audits member.created without the password in metadata", async () => {
     await POST(request());
     expect(h.audit).toHaveBeenCalledTimes(1);
     const entrada = h.audit.mock.calls[0]![0];
@@ -238,7 +238,7 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
       expect(res.status).toBe(403);
     });
 
-    it("contagem de empresas que falha fecha a porta", async () => {
+    it("fails closed when counting companies fails", async () => {
       const admin = adminFake();
       const from = admin.from;
       admin.from = (table: string) =>
@@ -252,7 +252,7 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
     });
   });
 
-  it("limite de tentativas: 429 com Retry-After, sem criar conta", async () => {
+  it("rate limit: 429 with Retry-After without creating an account", async () => {
     h.rate.mockResolvedValueOnce({ allowed: false, count: 11, limit: 10 });
     const res = await POST(request());
     expect(res.status).toBe(429);
@@ -322,7 +322,7 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
-  it("plano cheio recusa ANTES de criar a conta", async () => {
+  it("a full plan rejects the request BEFORE creating the account", async () => {
     h.admin = adminFake({
       membros: [
         { user_id: "u1", provisional_until_handover: false },

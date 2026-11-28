@@ -80,8 +80,8 @@ afterEach(() => {
   patch.mockReset();
 });
 
-describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () => {
-  it("marcar três ferramentas grava os três ids em tool_ids, preservando o catálogo", async () => {
+describe("agent editor — external MCP server tools (#3586)", () => {
+  it("selecting three tools saves all three IDs in tool_ids while preserving the catalog", async () => {
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
@@ -97,7 +97,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     ]);
   });
 
-  it("a marca nasce ESCRITA: a declaração do servidor não escolhe por ninguém", async () => {
+  it("classification defaults to WRITE: the server declaration does not choose for the user", async () => {
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
     selectTool("buscar_carros");
@@ -106,7 +106,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(visibleIds()).not.toContain("mcp_externo:leitura:buscar_carros");
   });
 
-  it("o administrador escolhe LEITURA na ferramenta declarada, e o id troca de marca", async () => {
+  it("the administrator selects READ for a declared tool and the id changes classification", async () => {
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
     selectTool("buscar_carros");
@@ -115,7 +115,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(visibleIds()).toEqual(["crm_search_products", "mcp_externo:leitura:buscar_carros"]);
   });
 
-  it("leitura NÃO é oferecida para ferramenta que o servidor não declarou", async () => {
+  it("read access is NOT offered for a tool the server did not declare", async () => {
     list.mockResolvedValue({
       ok: true,
       host: "erp.loja",
@@ -136,7 +136,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect([...select.options].map((o) => o.value)).toEqual(["escrita"]);
   });
 
-  it("desmarcar tira SÓ aquela — as outras duas ficam", async () => {
+  it("deselecting removes ONLY that tool — the other two remain", async () => {
     render(
       <Bancada
         idsIniciais={[
@@ -158,7 +158,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     ]);
   });
 
-  it("ferramenta que o servidor não anuncia mais aparece com aviso, e o botão tira só ela", async () => {
+  it("a tool no longer advertised by the server appears with a warning, and its button removes only that tool", async () => {
     render(
       <Bancada
         idsIniciais={[
@@ -181,7 +181,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     ]);
   });
 
-  it("servidor fora do ar mostra erro e NÃO apaga a escolha salva", async () => {
+  it("an offline server shows an error and does NOT erase the saved selection", async () => {
     list.mockResolvedValue({ ok: false, error: "sem_servidor" });
     render(
       <Bancada
@@ -205,7 +205,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(screen.queryByTestId("remotas-orfas")).toBeNull();
   });
 
-  it("com o teto de capacidades cheio, marcar mais uma é recusado e tool_ids não muda", async () => {
+  it("at the capability limit, selecting another is rejected and tool_ids stays unchanged", async () => {
     const full = Array.from({ length: TETO_TOOLS_POR_AGENTE }, (_, i) => `nativa_${i}`);
     render(<Bancada idsIniciais={full} />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
@@ -216,14 +216,14 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(visibleIds()).toEqual(full);
   });
 
-  it("avisa que a marca escrita não roda na conversa com o cliente", async () => {
+  it("warns that a write-classified tool does not run in the customer conversation", async () => {
     render(<Bancada />);
     await waitFor(() => expect(screen.getByTestId("ferramentas-do-servidor")).toBeTruthy());
 
     expect(screen.getByTestId("aviso-escrita-na-conversa").textContent).toContain("for queries, choose Read.");
   });
 
-  it("agente com a opção DESLIGADA não faz rede e não mexe em tool_ids", async () => {
+  it("an agent with the option DISABLED makes no network request and leaves tool_ids unchanged", async () => {
     render(<Bancada inicial={false} idsIniciais={["crm_search_products"]} />);
 
     expect(list).not.toHaveBeenCalled();
@@ -231,7 +231,7 @@ describe("editor do agente — ferramentas do servidor MCP externo (#3586)", () 
     expect(visibleIds()).toEqual(["crm_search_products"]);
   });
 
-  it("opção desligada com escolha salva avisa que ela não entra em conversa", async () => {
+  it("a disabled option with a saved selection warns that it will not participate in conversations", async () => {
     render(
       <Bancada
         inicial={false}

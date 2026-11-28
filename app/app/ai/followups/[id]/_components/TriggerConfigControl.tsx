@@ -766,13 +766,13 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
 
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="trigger-cancel-on-reply">{t("Cancel if the lead replies")}</Label>
-            {/* ⚠️ NÃO DESTRAVE ESTE INTERRUPTOR NO GATILHO DE FALTA. Ele é a
-                única coisa travada do painel porque não há escolha: a sequência
-                de falta só existe para o silêncio de quem não compareceu. O
-                valor que ele mostra vai no `trigger_config` (`toTriggerConfig`)
-                e, em fluxo antigo que ainda não tem o campo, o motor o lê como
-                `true` (`lib/followup/reactivity.ts`) — destravar aqui sem mudar
-                aqueles dois deixaria a tela mentindo de novo (#3400). */}
+            {/* ⚠️ DO NOT UNLOCK THIS SWITCH FOR THE NO-SHOW TRIGGER. It is the
+                panel's only locked control because there is no choice: a no-show
+                sequence exists only for the silence of someone who did not attend. Its
+                displayed value goes into `trigger_config` (`toTriggerConfig`),
+                and for legacy flows without that field the engine reads it as
+                `true` (`lib/followup/reactivity.ts`) — unlocking it here without changing
+                both would make the UI misleading again (#3400). */}
             <Switch
               id="trigger-cancel-on-reply"
               checked={form.kind === "appointment_no_show" || form.cancelOnReply}
@@ -781,11 +781,11 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
             />
           </div>
 
-          {/* #3974 — a opção IRMÃ de "cancelar ao responder", e só no gatilho de
-              etapa: é o único que sabe qual card armou (o negócio que entrou na
-              etapa acima). Nos outros tipos o fluxo nasce sem card identificado,
-              e mover "o negócio do contato" ali seria escolher por quem monta o
-              fluxo quando o contato tem dois. */}
+          {/* #3974 — the SIBLING option to "cancelar ao responder", only for the stage
+              trigger: it alone knows which card armed it (the deal entering the
+              stage above). Other trigger types start the flow without a specific card,
+              and moving the contact's deal would choose for the flow's
+              author when the contact has two. */}
           {form.kind === "stage_change" && (
             <div className="space-y-2">
               <Label htmlFor="trigger-move-on-reply">
