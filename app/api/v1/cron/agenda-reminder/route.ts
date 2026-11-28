@@ -93,8 +93,8 @@ interface AppointmentDue {
 }
 
 /** PostgREST joins return an object or array depending on inferred cardinality. */
-function getType(linha: AppointmentDue): AppointmentType | null {
-  const t = linha.calendar_event_types;
+function getType(row: AppointmentDue): AppointmentType | null {
+  const t = row.calendar_event_types;
   if (!t) return null;
   return Array.isArray(t) ? (t[0] ?? null) : t;
 }
@@ -251,28 +251,28 @@ export function degrausPendentes(input: {
     /** Organization timezone — the "same day" rule used by `vesperaNoDiaDaMarcacao`. */
   timezone?: string | null;
 }): number[] {
-  const enviados = new Set(input.jaEnviados ?? []);
+  const sentOffsets = new Set(input.jaEnviados ?? []);
     // A stamped step becomes eligible again only when its NEW target time is
     // AFTER the last stamp:
   if (input.enviadoEm && input.remarcadoEm) {
-    for (const degrau of [...enviados]) {
-      const target = input.comeca.getTime() - degrau * 60_000;
-      if (target - input.enviadoEm.getTime() >= (degrau * 60_000) / 2) {
-        enviados.delete(degrau);
+    for (const step of [...sentOffsets]) {
+      const target = input.comeca.getTime() - step * 60_000;
+      if (target - input.enviadoEm.getTime() >= (step * 60_000) / 2) {
+        sentOffsets.delete(step);
       }
     }
   }
   const all = new Set([input.principal, ...(input.extras ?? [])]);
     // `vencidoNaMarcacao` uses ONE instant: when THIS date was last scheduled.
     // `remarcadoEm` takes precedence intentionally — it knows about the change.
-  const marcadoEm = input.remarcadoEm ?? input.criadoEm ?? null;
+  const scheduledAt = input.remarcadoEm ?? input.criadoEm ?? null;
   return [...all]
     .filter(
-      (degrau) =>
-        !enviados.has(degrau) &&
-        estaNaHora(input.agora, input.comeca, degrau) &&
-        !vencidoNaMarcacao(input.comeca, degrau, marcadoEm) &&
-        !vesperaNoDiaDaMarcacao(input.comeca, degrau, marcadoEm, input.timezone),
+      (step) =>
+        !sentOffsets.has(step) &&
+        estaNaHora(input.agora, input.comeca, step) &&
+        !vencidoNaMarcacao(input.comeca, step, scheduledAt) &&
+        !vesperaNoDiaDaMarcacao(input.comeca, step, scheduledAt, input.timezone),
     )
     .sort((a, b) => b - a);
 }
