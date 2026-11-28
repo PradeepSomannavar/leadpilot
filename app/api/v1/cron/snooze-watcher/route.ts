@@ -1,4 +1,4 @@
-/** GET/POST /api/v1/cron/snooze-watcher — Onda 5.3 (snooze por conversa). */
+/** GET/POST /api/v1/cron/snooze-watcher — Wave 5.3 (per-conversation snooze). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -11,7 +11,7 @@ import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
-/** Max conversas processadas por invocação (safety cap). */
+/** Maximum conversations processed per invocation (safety cap). */
 const SCAN_LIMIT = 200;
 
 interface DueConversation {

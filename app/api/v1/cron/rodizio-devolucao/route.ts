@@ -220,8 +220,8 @@ export async function devolverConversasAoRodizio(
       entregueEm: event?.em ?? null,
     };
 
-        // Cheap gate first: only those that pass it cost a message query.
-    // mensagem.
+        // Cheap gate first: only those that pass it cost a query for the
+    // message.
     const portao = avaliarEntregaAoRodizio(conversation, { prazoPorOrg: deadlineByOrg, agoraMs: now.getTime() });
     if (!portao.candidata) continue;
 

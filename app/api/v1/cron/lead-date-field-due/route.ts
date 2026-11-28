@@ -112,22 +112,22 @@ async function handle(req: NextRequest): Promise<Response> {
         .select("id, custom_fields")
         .eq("organization_id", org)
         .eq("pipeline_id", config.pipeline_id)
-        // Só NEGÓCIOS ABERTOS (#1540): avançar uma data de um ganho ou perdido
-        // mandava o time cobrar quem já saiu do funil. É o padrão — quem quiser
-        // avisar sobre fechados escreve uma regra nova quando isso existir.
+        // Only OPEN DEALS (#1540): advancing a won/lost deal's date
+        // prompted the team to follow up with people already out of the pipeline. This is the default;
+        // alerts for closed deals require a new rule when that capability exists.
         .eq("status", "open")
-        // O SQL ESTREITA; o TypeScript DECIDE. As duas formas que o produto
-        // grava — o ISO do formulário (e o timestamp de quem entrou por API) e
-        // o `dd/mm/aaaa` da importação — viram um superconjunto aqui, e
-        // `casaNaData` (a mesma função que os testes da parte pura exercitam)
-        // é quem diz sim ou não. Sem o `or`, toda a carteira do funil viria
-        // para a memória a cada rodada; com ele, o teto abaixo conta o que
-        // interessa.
+        // SQL NARROWS; TypeScript DECIDES. Both forms the product
+        // stores — ISO from the form (and timestamps received through the API) and
+        // `dd/mm/aaaa` from imports — form a superset here, while
+        // `casaNaData` (the same function exercised by the pure-logic tests)
+        // makes the final decision. Without `or`, every pipeline deal would enter
+        // memory on every run; with it, the cap below counts what
+        // matters.
         .or(
           `custom_fields->>${config.campo}.like.*${target}*,custom_fields->>${config.campo}.like.*${diaBrasileiro(target)}*`,
         )
-        // Ordem determinística: o teto corta os mais antigos por ÚLTIMO, e não
-        // em ordem que o banco escolher.
+        // Deterministic order: the cap drops the oldest LAST, rather than
+        // in whatever order the database chooses.
         .order("created_at", { ascending: true })
         .limit(TETO_POR_ORGANIZACAO);
 

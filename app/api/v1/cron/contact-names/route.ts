@@ -67,7 +67,7 @@ async function handle(req: NextRequest): Promise<Response> {
     .select(
       "id, organization_id, phone_number, wa_lid, wa_identity, name, display_name, address_book_name, organizations:organization_id!inner(status)",
     )
-    // Empresa parada sai no banco, ANTES do limit — senão ela ocuparia o lote.
+    // Stopped companies are excluded in the database, BEFORE limit — otherwise they would occupy the batch.
     .eq("organizations.status", STATUS_OPERANTE)
     .is("name", null)
     .is("address_book_name", null)
@@ -106,9 +106,9 @@ async function handle(req: NextRequest): Promise<Response> {
         .eq("organization_id", c.organization_id)
         .eq("is_anonymized", false)
         .eq("is_personal", false)
-        // A ficha pode ter ganhado nome entre a seleção e esta gravação
-        // (edição na tela, planilha), ou nome da agenda pelo app WhatsApp
-        // Business. Não substituir.
+      // A name may have reached the record between selection and this write
+      // (UI edit, spreadsheet), or an address-book name through WhatsApp
+      // Business. Do not replace it.
         .is("name", null)
         .is("address_book_name", null)
         .select("id");

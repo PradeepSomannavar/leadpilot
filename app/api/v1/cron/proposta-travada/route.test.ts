@@ -87,13 +87,13 @@ describe("recuperarPropostasTravadas", () => {
   it("race: the message was confirmed between the SELECT and the UPDATE — the .eq('status','enviando') lock protects, it does not revert", async () => {
     const rows: FakeRow[] = [{ id: "prop-1", organization_id: "org-1", status: "enviando" }];
     const { admin, avisos: notices } = fakeDb(rows, () => {
-      rows[0]!.status = "enviada"; // o ack chega ENTRE o SELECT e o UPDATE.
+      rows[0]!.status = "enviada"; // the ack arrives BETWEEN SELECT and UPDATE.
     });
 
     const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 0, organizations: 0 });
     expect(notices.length).toBe(0);
-    expect(rows[0]!.status).toBe("enviada"); // continua enviada — não foi revertida.
+    expect(rows[0]!.status).toBe("enviada"); // still sent — not reverted.
   });
 
   it("a message still 'queued' (with no credential, the agent-engine reschedules): does not revert, it is not really stuck (I1)", async () => {
@@ -103,7 +103,7 @@ describe("recuperarPropostasTravadas", () => {
     const result = await recuperarPropostasTravadas(admin, new Date(), "req-1");
     expect(result).toEqual({ scanned: 1, revertidas: 0, organizations: 0 });
     expect(notices.length).toBe(0);
-    expect(rows[0]!.status).toBe("enviando"); // continua tentando — não é presa de verdade.
+    expect(rows[0]!.status).toBe("enviando"); // still trying — not genuinely stuck.
   });
 
   it("a truly 'failed' message: reverts as usual", async () => {

@@ -226,7 +226,7 @@ export function vesperaNoDiaDaMarcacao(
   return day.format(new Date(starts.getTime() - degrauMin * 60_000)) === day.format(marcadoEm);
 }
 
-/** Which reminder steps are overdue and haven't been enviados yet. */
+/** Which reminder steps are overdue and have not been sent yet. */
 export function degrausPendentes(input: {
   agora: Date;
   comeca: Date;
@@ -326,21 +326,21 @@ async function handle(req: NextRequest): Promise<Response> {
         "calendar_event_types!inner(name, reminder_channel_session_id, reminder_meta_template_id, reminder_enabled, reminder_minutes_before, reminder_extra_offsets_minutes, reminder_template_name, reminder_body, reminder_bodies, location_details), organizations:organization_id!inner(status)",
     )
     .eq("status", "confirmed")
-    // Org parada sai no banco, ANTES do `limit`: filtrar só em memória a deixaria
-    // ocupar a janela da varredura enquanto a org segue parada.
+    // Stopped organizations are excluded in the database, BEFORE `limit`: filtering only in memory
+    // would let them occupy the scan window while still stopped.
     .eq("organizations.status", STATUS_OPERANTE)
     .eq("calendar_event_types.reminder_enabled", true)
     .not("contact_id", "is", null)
-    // ⚠️ NÃO se filtra por `reminder_sent_at is null` aqui, e a ausência é a
-    // feature: com ela, o compromisso que recebeu o aviso de um dia nunca
-    // voltaria para receber o de três horas. Quem decide o que falta é
-    // `degrausPendentes`, sobre `reminder_sent_offsets_minutes`.
+    // ⚠️ DO NOT filter by `reminder_sent_at is null` here; its absence is the
+    // feature: with that filter, an appointment receiving the one-day notice would never
+    // return for the three-hour notice. What remains is determined by
+    // `degrausPendentes`, using `reminder_sent_offsets_minutes`.
     //
-    // O teto da varredura continua sendo o de sempre, e a ordem por `starts_at`
-    // crescente é o que o torna seguro: quando ele corta, corta os compromissos
-    // mais distantes, que só precisam do degrau mais antecipado e voltam nas
-    // próximas rodadas. Os próximos — os únicos com degrau curto vencendo —
-    // estão sempre no começo da lista.
+    // The scan cap remains unchanged; ascending `starts_at`
+    // makes it safe: truncation drops the most distant appointments,
+    // which need only the earliest offset and return in
+    // later runs. The nearest appointments — the only ones with a short offset coming due —
+    // are always at the beginning of the list.
     .gt("starts_at", agora.toISOString())
     .lte("starts_at", new Date(agora.getTime() + MAXIMUM_LEAD_TIME_MS).toISOString())
     .order("starts_at", { ascending: true })

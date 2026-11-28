@@ -163,7 +163,7 @@ describe("POST /api/v1/messages — idempotency (#1613, item A)", () => {
     // The proof is the SEND COUNT — see the fake database header above.
     expect(mockedSend).toHaveBeenCalledTimes(1);
     expect(await secondResponse.json()).toEqual(await firstResponse.json());
-    expect(mockedCap).toHaveBeenCalledTimes(2); // 1 execução × (token + org)
+    expect(mockedCap).toHaveBeenCalledTimes(2); // 1 execution × (token + org)
     expect(mockedHold).toHaveBeenCalledTimes(1);
     expect(mockedRegister).toHaveBeenCalledTimes(1);
   });

@@ -145,7 +145,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     ["appointment_no_show", "didn't show up"],
     ["inbound_after_silence", "volta a escrever"],
     ["lead_created", "negócio nasce"],
-  ])("also watches trigger %s and says in Portuguese when it would fire", async (kind, frase) => {
+  ])("also watches trigger %s and says in Portuguese when it would fire", async (kind, phrase) => {
     const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({ ponteiros: [flow("f1", kind)], cap }) as never,
@@ -153,7 +153,7 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
 
     await GET(req());
     expect(cap.avisos).toHaveLength(1);
-    expect(cap.avisos[0]!.body).toContain(frase);
+    expect(cap.avisos[0]!.body).toContain(phrase);
   });
 
   it.each(["manual", "webhook"])(

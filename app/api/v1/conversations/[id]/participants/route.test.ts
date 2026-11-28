@@ -103,7 +103,7 @@ function fakeAdminClient() {
         }
         return { data: getTableRows(tableName).find(matchesFilters) ?? null, error: null };
       },
-      // `await` da query: aplica o patch (update) ou devolve as linhas (select).
+      // Query `await`: applies the patch (update) or returns the rows (select).
       then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) => {
         if (updatePatch) {
           const matchedRows = getTableRows(tableName).filter(matchesFilters);

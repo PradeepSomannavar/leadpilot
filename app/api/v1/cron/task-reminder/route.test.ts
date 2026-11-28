@@ -182,24 +182,24 @@ describe("the route writes into the TASK'S ORGANIZATION, and with the pair the l
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("the Central item is born with organization_id coming from the task row", () => {
-    expect(source).toContain("organization_id: tarefa.organization_id");
+    expect(source).toContain("organization_id: task.organization_id");
     expect(source).not.toContain('searchParams.get("organization_id")');
   });
 
   it("the notice carries `ref_kind: task` and the task id — that is the pair the lock reads", () => {
     expect(source).toContain('ref_kind: "task"');
-    expect(source).toContain("ref_id: tarefa.id");
+    expect(source).toContain("ref_id: task.id");
   });
 
   it("the lock reads the SAME occasion the write stores (category + task + assignee + deadline)", () => {
     expect(source).toContain("chaveDoAviso(");
     expect(source.match(/chaveDoAviso\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(source).toContain("para_user_id, task_reminder_due_at");
-    expect(source).toContain("task_reminder_due_at: prazoDaOcasiao(tarefa.due_date)");
+    expect(source).toContain("task_reminder_due_at: prazoDaOcasiao(task.due_date)");
   });
 
   it("the push goes to the ASSIGNEE, not to the organization", () => {
-    expect(source).toContain("enviarPushAoUsuario(tarefa.organization_id, responsavel");
+    expect(source).toContain("enviarPushAoUsuario(task.organization_id, assignee");
   });
 
   it("tapping the push opens the assignee's tasks", () => {
@@ -225,9 +225,9 @@ describe("the WhatsApp door is decided BEFORE any query", () => {
   it("the person's number is looked up in the form the contact is stored in", () => {
     // The screen stores digits only; `contacts.phone_number` only accepts E.164 with `+`.
     // Comparing the raw number left the WhatsApp opt-in always at `sem_contato`.
-    const busca = source.slice(source.indexOf('.from("contacts")'));
-    expect(busca.slice(0, 400)).toContain('.in("phone_number", variantes)');
-    expect(source).toContain("phoneLookupVariants(telefone)");
+    const lookupSource = source.slice(source.indexOf('.from("contacts")'));
+    expect(lookupSource.slice(0, 400)).toContain('.in("phone_number", variants)');
+    expect(source).toContain("phoneLookupVariants(phone)");
   });
 
   it("the digits-only number, as the screen stores it, becomes a variant the contact CHECK accepts", () => {
@@ -239,8 +239,8 @@ describe("the WhatsApp door is decided BEFORE any query", () => {
   });
 
   it("the contact is looked up INSIDE the task's organization", () => {
-    const busca = source.slice(source.indexOf('.from("contacts")'));
-    expect(busca.slice(0, 400)).toContain('.eq("organization_id", tarefa.organization_id)');
+    const lookupSource = source.slice(source.indexOf('.from("contacts")'));
+    expect(lookupSource.slice(0, 400)).toContain('.eq("organization_id", task.organization_id)');
   });
 
   it("the decision goes through `decidirWhatsappDoLembrete` — the rule lives in the pure module", () => {
@@ -248,7 +248,7 @@ describe("the WhatsApp door is decided BEFORE any query", () => {
   });
 
   it("the WhatsApp skip is recorded, never silent", () => {
-    expect(source).toContain("pular(`whatsapp_${decisao.motivo}`)");
+    expect(source).toContain("skip(`whatsapp_${decision.motivo}`)");
   });
 });
 
@@ -276,8 +276,8 @@ describe("the sweep that feeds the ruler", () => {
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
 
   it("there is a FLOOR on the deadline: a long-overdue task does not fill the run's ceiling", () => {
-    expect(source).toMatch(/\.gte\("due_date", piso\)/);
-    expect(source).toMatch(/\.lte\("due_date", corte\)/);
+    expect(source).toMatch(/\.gte\("due_date", floor\)/);
+    expect(source).toMatch(/\.lte\("due_date", cutoff\)/);
   });
 
   it("the window goes from 1 day back to the largest lead time: the direction of the floor and the cutoff", () => {
@@ -293,9 +293,9 @@ describe("the sweep that feeds the ruler", () => {
   });
 
   it("reads each assignee's ACTIVE membership", () => {
-    const busca = source.slice(source.indexOf('.from("user_organizations")'));
+    const lookupSource = source.slice(source.indexOf('.from("user_organizations")'));
     expect(source).toContain('.from("user_organizations")');
-    expect(busca.slice(0, 300)).toContain('.is("revoked_at", null)');
+    expect(lookupSource.slice(0, 300)).toContain('.is("revoked_at", null)');
   });
 });
 
@@ -326,13 +326,13 @@ describe("the phone reminder asks for the channel that reaches the device (#3358
 
   it("the door that chooses the session receives the phone preference", () => {
     expect(source).toContain(
-      "sessaoProntaParaEnvio(admin, tarefa.organization_id, { preferirTelefone: true })",
+      "sessaoProntaParaEnvio(admin, task.organization_id, { preferirTelefone: true })",
     );
   });
 
   it("the chosen session is the SAME one that goes to `ensureConversation`", () => {
-    // The preference only counts if it reaches sending: it's this `canalId` that opens the
+    // The preference only counts if it reaches sending: it's this `channelId` that opens the
     // conversation and the path the text goes out through.
-    expect(source).toContain("ensureConversation(admin, tarefa.organization_id, contatoId, canalId)");
+    expect(source).toContain("ensureConversation(admin, task.organization_id, contactId, channelId)");
   });
 });
