@@ -79,7 +79,7 @@ const nodeTypes: NodeTypes = {
   repeat: RepeatNode,
   action: ActionNode,
   // `internal_task` was in the palette, schema, publish flow, and engine — but not
-  // aqui (#1540):
+  // here (#1540):
   internal_task: InternalTaskNode,
   // #2065 — the two new issue nodes: without these entries, React Flow falls
   // back to its unknown-node box (the same issue measured in #1540 there in …
@@ -335,8 +335,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
       )}
       <div className="flex flex-1 overflow-hidden">
         <NodePalette onAdd={onPaletteAdd} surface={surface} />
-        {/* Abaixo de `lg` a paleta fixa de 224px não cabe do lado do canvas —
-            vira um drawer, disparado por este botão flutuante. */}
+        {/* Below `lg` the fixed 224px palette does not fit beside the canvas —
+            it becomes a drawer opened by this floating button. */}
         <Sheet open={paletteOpen} onOpenChange={setPaletteOpen}>
           <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 lg:hidden">
             <SheetTitle className="sr-only">{t("Add node")}</SheetTitle>
@@ -383,22 +383,22 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         </div>
 
         {/*
-          Docked panel em telas grandes (`lg:`) — NÃO é overlay ali: o canvas
-          continua clicável, então trocar de nó/aresta selecionado funciona com
-          o painel aberto. Abaixo de `lg` os 384px (`w-96`) sozinhos já passavam
-          da largura de QUALQUER celular, e como o pai é `overflow-hidden`, o
-          painel não ganhava scroll — ficava certo, cortado, inacessível. Vira
-          bottom sheet (`fixed`, ancorado embaixo, com teto de altura e X pra
-          fechar) só nesse intervalo de tela.
+          Docked panel on large screens (`lg:`) — NOT an overlay there: the canvas
+          remains clickable, so selecting a different node/edge works with
+          the panel open. Below `lg`, 384px (`w-96`) alone exceeded
+          ANY phone's width; with an `overflow-hidden` parent, the
+          panel could not scroll — correctly positioned but clipped and inaccessible. It becomes
+          a bottom sheet (`fixed`, bottom-anchored, with a height limit and close
+          button) only in that screen range.
         */}
         {selectedNode && (
           <aside
             className="fixed inset-x-0 bottom-[var(--rodape-ocupado,0px)] z-40 flex max-h-[75vh] flex-col overflow-hidden rounded-t-lg border-t border-border bg-surface shadow-lg lg:static lg:z-auto lg:h-full lg:w-96 lg:max-h-none lg:shrink-0 lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none"
             data-testid="node-config-sheet"
           >
-            {/* Barra própria pro X, não sobreposta ao conteúdo — um botão
-                flutuante por cima do cabeçalho do painel colidiria com rótulo
-                comprido (texto sobre texto). */}
+            {/* A separate close-button bar, not overlaid on content — a button
+                floating over the panel header would collide with a long
+                label (text over text). */}
             <div className="flex shrink-0 justify-end p-2 lg:hidden">
               <Button
                 type="button"

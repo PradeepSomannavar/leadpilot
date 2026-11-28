@@ -1,4 +1,4 @@
-/** Core handlers para /api/v1/pipelines. */
+/** Core handlers for /api/v1/pipelines. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";

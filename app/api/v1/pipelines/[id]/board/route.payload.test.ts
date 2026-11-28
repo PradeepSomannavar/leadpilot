@@ -122,7 +122,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
     build();
 
     const [lead] = await readBoard();
-    // `stage_changed_at` é o que o `buildCardInput` converte em "30h em …".
+    // `stage_changed_at` is what `buildCardInput` converts to "30h em …".
     // `last_activity_at` would reset the number on every note written in the conversation.
     expect(lead!.stage_changed_at).toBe(IN_THE_STAGE);
   });
@@ -193,7 +193,7 @@ describe("GET /board — card payload (part 1 of #3945)", () => {
     await readBoard();
     const bigQueries = [...bigDb.leituras];
 
-    // A asserção é o NÚMERO, não o formato: 6× mais cards, o mesmo punhado de
+    // The assertion checks the COUNT, not the shape: 6× more cards, the same handful of
     // queries. A `find` per card would show up here as 12 × 2 reads.
     expect(bigQueries.length).toBe(smallQueries.length);
     // And each column is read ONCE, even with 12 distinct contacts: the reads

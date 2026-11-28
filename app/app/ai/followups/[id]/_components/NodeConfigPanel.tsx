@@ -155,7 +155,7 @@ export function NodeConfigPanel({
             onChange={(config) => onChange({ config })}
           />
         )}
-        {/* #2065 — os dois nós de ação que não falam com o cliente. */}
+        {/* #2065 — the two action nodes that do not speak with the customer. */}
         {type === "move_lead" && (
           <MoveLeadForm config={node.data.config as ConfigOf<"move_lead">} onChange={(config) => onChange({ config })} />
         )}
@@ -365,7 +365,7 @@ function ServiceFlowSettings({
         />
         <p className="text-xs text-text-muted">{t("Blank closes the script after 72 hours with no reply.")}</p>
       </div>
-      {/* #1130 (@vgamkt): o padrão é NÃO recomeçar para quem já concluiu. */}
+      {/* #1130 (@vgamkt): the default is NOT to restart for contacts who already completed it. */}
       <div className="space-y-1" data-testid="roteiro-pode-recomecar">
         <label className="flex cursor-pointer items-center gap-2" htmlFor="roteiro-recomeca">
           <Switch

@@ -409,9 +409,9 @@ export function CartaoDoJev({
 
   return (
     <Card className="mb-6 p-4" data-testid="cartao-do-jev" data-estado={state}>
-      {/* No celular o selo desce para baixo do título e a descrição ocupa a
-          largura toda: lado a lado, o selo espremia o texto numa coluna
-          estreita (medido a 375 px). Do `sm` para cima, selo à direita. */}
+      {/* On mobile the badge moves below the title and the description uses the
+          full width: alongside it, the badge squeezed text into a narrow
+          column (measured at 375 px). From `sm` upward, the badge sits on the right. */}
       <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
         <h2 className="text-base font-semibold">{t("Jev — quick decisions")}</h2>
         <div className="sm:col-start-2 sm:row-start-1">
@@ -420,20 +420,20 @@ export function CartaoDoJev({
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t(data.provedor.quandoUsar)}</p>
       </div>
 
-      {/* DEC-012 #2: quem é da área da saúde manda dado sensível (LGPD), e o
-          contrato da TypeSafe precisa cobrir isso. O produto não guarda o nicho
-          como categoria, então o aviso aparece para todos em forma condicional.
-          A ida para os EUA já está no consentimento, mais abaixo. */}
+      {/* DEC-012 #2: healthcare users send sensitive data (LGPD), and the
+          TypeSafe contract must cover it. The product does not store the industry
+          as a category, so everyone sees a conditional warning.
+          Transfer to the USA is already covered by the consent below. */}
       <p className="mt-3 rounded-md bg-warning-bg p-3 text-sm text-warning-fg" data-testid="jev-aviso-area-saude">
         {t(
           "If your company is in healthcare: the messages Jev reads may contain health data, which the LGPD treats as sensitive. Before turning it on, check with whoever handles the company's LGPD whether the TypeSafe contract covers that kind of data.",
         )}
       </p>
 
-      {/* Depois de colar a chave nada confirmava que ela FUNCIONA: esta linha é
-          o resultado do teste, dito em palavras (o ✓ é enfeite). O nome do
-          provedor acompanha a origem: via OpenRouter, quem conferiu foi a
-          OpenRouter, e a chave é a mesma da conversa. */}
+      {/* After pasting a key, nothing confirmed that it WORKS: this line states
+          the test result in words (the ✓ is decorative). The provider
+          name follows the origin: through OpenRouter, validation was performed by
+          OpenRouter, using the same key as the conversation. */}
       {data.chave.validada && (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-success-fg" data-testid="jev-chave-conferida">
           <span aria-hidden>✓</span>
@@ -447,18 +447,18 @@ export function CartaoDoJev({
 
       {state === "sem_chave" && <NoKey dados={data} recarregar={reload} />}
 
-      {/* Também com o Jev ligado: chave girada para uma que não passa, ou
-          desativada, deixa-o mudo, e é aqui que a pessoa descobre por quê. */}
+      {/* Also while Jev is enabled: rotating to an invalid or
+          deactivated key silences it, and this is where users learn why. */}
       {!data.chave.validada && (data.chave.existe || enabled) && (
         <KeyProblem dados={data} recarregar={reload} />
       )}
 
       {state === "pronto" && <ReadyToEnable dados={data} recarregar={reload} />}
 
-      {/* A falta da IA principal NÃO é avisada aqui: o topo da página já a
-          avisa, e a linha de estado ("Decidindo sozinho — …") explica o efeito
-          no Jev. Repetida dentro do cartão, com o Jev funcionando, lia-se como
-          erro dele. */}
+      {/* Missing primary AI is NOT reported here: the page header already
+          warns about it, and the status line ("Decidindo sozinho — …") explains its effect
+          on Jev. Repeating it inside the card while Jev worked made it look like
+          a Jev error. */}
 
       {enabled && <Enabled dados={data} estado={state} recarregar={reload} />}
 
@@ -479,7 +479,7 @@ function StateBadge({ estado: state, emParte: partly }: { estado: State; emParte
   return <Badge variant="neutral">{t("Off")}</Badge>;
 }
 
-/** DE ONDE O JEV RESPONDE (`lib/ai/decisao/origem`). */
+/** WHERE JEV RESPONDS FROM (`lib/ai/decisao/origem`). */
 function ResponseOrigin({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
   const t = useT();
   const { mudar: change, enviando: submitting } = useChangeJev(reload);
@@ -595,7 +595,7 @@ function NoKey({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarre
             aoSalvar={() => {
               void reload();
   // Key validation runs after the response (see the create route), with
-              // teto de 5 s:
+              // a 5 s limit:
               setTimeout(() => void reload(), 3000);
               setTimeout(() => void reload(), 8000);
             }}
@@ -606,9 +606,9 @@ function NoKey({ dados: data, recarregar: reload }: { dados: DadosDoJev; recarre
           {t("Only those who administer the company can paste the key and turn on Jev.")}
         </p>
       )}
-      {/* O Jev é pago à parte, numa conta da TypeSafe: sem esta frase a pessoa
-          só descobria o crédito pela falha. Via OpenRouter, quem cobra é a
-          OpenRouter, pela chave que a empresa já tem — e a frase muda. */}
+      {/* Jev is paid separately through a TypeSafe account: without this sentence,
+          users discovered the credit requirement only through failure. Through OpenRouter,
+          billing uses the company's existing OpenRouter key — and the sentence changes. */}
       <p className="w-full text-xs text-muted-foreground" data-testid="jev-como-pegar-a-chave">
         {viaOpenRouter ? (
           t(
@@ -674,7 +674,7 @@ function KeyProblem({ dados: data, recarregar: reload }: { dados: DadosDoJev; re
 
   return (
     <div className="mt-4 rounded-md bg-warning-bg p-3 text-sm text-warning-fg" data-testid="jev-chave">
-      {/* O código cru fica no `title`, para quem for investigar — nunca na frase. */}
+      {/* The raw code stays in `title` for investigation — never in the sentence. */}
       <p title={data.chave.erro_de_validacao ?? undefined}>{motivo}</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         {data.pode_editar && data.chave.credencial_id && (
@@ -682,8 +682,8 @@ function KeyProblem({ dados: data, recarregar: reload }: { dados: DadosDoJev; re
             {testing ? t("Testing…") : t("Test again")}
           </Button>
         )}
-        {/* "Gere uma nova" precisa de caminho: a chave recusada leva ao provedor
-            DA ORIGEM — via OpenRouter, à OpenRouter. */}
+        {/* "Gere uma nova" needs a destination: a rejected key links to its
+            ORIGIN provider — through OpenRouter, to OpenRouter. */}
         {error.chaveErrada && (
           <a
             className="text-xs underline underline-offset-4"
@@ -783,9 +783,9 @@ function ReadyToEnable({ dados: data, recarregar: reload }: { dados: DadosDoJev;
                 )
               </span>
               <span className="text-muted-foreground"> — {t(task.oQueFaz)}</span>
-              {/* Antes de ligar também: "Não roda" sem o porquê deixava o leigo
-                  sem saber o que fazer — é a primeira impressão de quem ainda
-                  não publicou um agente. */}
+              {/* Before enabling, too: "Não roda" without an explanation left beginners
+                  unsure what to do — this is the first impression for users who
+                  have not yet published an agent. */}
               {onEnable !== "desligada" && task.sem_atendente === "ninguem_no_ar" && (
                 <span className="text-muted-foreground" data-testid={`jev-ao-ligar-sem-atendente-${task.id}`}>
                   {" "}
@@ -847,7 +847,7 @@ function ReadyToEnable({ dados: data, recarregar: reload }: { dados: DadosDoJev;
 
       <div className="rounded-md border border-border p-3 text-sm">
         <p>
-          {/* O aceite nomeia QUEM recebe: via OpenRouter a mensagem passa por ela antes da TypeSafe. */}
+          {/* Consent names WHO receives it: through OpenRouter the message reaches it before TypeSafe. */}
           {cardOrigin(data) === "openrouter"
             ? t(
                 "When on, each message the customer sends goes to TypeSafe AI, through OpenRouter, in the United States, one at a time and without the rest of the conversation, for Jev to evaluate. Before it leaves, the system removes tax IDs (CPF), phone numbers and emails from the text. With Jev off, nothing is sent.",
@@ -997,13 +997,13 @@ function Enabled({
                             : t("Decides")}
                 </Badge>
               )}
-              {/* "Nova": a tarefa é feminina. A chave "Novo" é a do agente novo. */}
+              {/* "Nova": the Portuguese word for task is feminine. The "Novo" key is for a new agent. */}
               {task.novo && <Badge variant="info">{t("New")}</Badge>}
             </div>
 
-            {/* O selo sozinho não explicava nada e nunca sumia: diz o que ele
-                quer dizer, e "Manter só observando" (abaixo) o tira. Parada, ela
-                não observa nada — a linha do "Não roda" diz por quê. */}
+            {/* The badge alone explained nothing and never disappeared: explain its
+                meaning, and "Manter só observando" (below) removes it. When stopped,
+                the task observes nothing — the "Não roda" line explains why. */}
             {running && task.novo && task.estado === "observando" && !stopped(task) && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-nova-${task.id}`}>
                 {notifies
@@ -1014,10 +1014,10 @@ function Enabled({
               </p>
             )}
 
-            {/* Sem esta linha, a tarefa ficava "Só observa" esperando uma
-                comparação que nunca vem: o turno só pergunta ao Jev onde a IA
-                de sempre também pergunta. Hoje só a manipulação acompanha camada.
-                O nome é o que a tela do agente mostra — "Segurança" é só o nosso. */}
+            {/* Without this line the task stayed "Só observa", waiting for a
+                comparison that never came: turns ask Jev only where regular AI
+                is also consulted. Currently only manipulation follows a layer.
+                Use the name shown in the agent UI — "Segurança" is only our internal term. */}
             {running && task.estado !== "desligada" && task.sem_camada && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-camada-${task.id}`}>
                 {t(
@@ -1048,9 +1048,9 @@ function Enabled({
                 </Link>
               </p>
             )}
-            {/* As de pedido só são perguntadas onde o atendimento automático
-                responderia: sem ele em número nenhum, "Só observa" com "nenhuma
-                mensagem" seria para sempre. */}
+            {/* Request tasks are consulted only where automatic customer service
+                would reply: without it on any number, "Só observa" with "nenhuma
+                mensagem" would last forever. */}
             {running && task.estado !== "desligada" && task.sem_atendente === "ninguem_no_ar" && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-sem-atendente-${task.id}`}>
                 {t(
@@ -1069,7 +1069,7 @@ function Enabled({
               </p>
             )}
 
-            {/* Sem o botão, o porquê: a tarefa que só observa nesta versão. */}
+            {/* Without the button, explain why: this task only observes in this version. */}
             {running && runs(task) && registry?.soObserva !== undefined && (
               <p className="text-sm text-muted-foreground" data-testid={`jev-so-observa-${task.id}`}>
                 {t(registry.soObserva)}
@@ -1082,11 +1082,11 @@ function Enabled({
               </p>
             )}
 
-            {/* A concordância de cada tarefa com a IA de sempre — o que se lê antes
-                de deixar o Jev decidir. O clima conta "chamariam uma pessoa"; as
-                outras, o mesmo rótulo (em `jev_observacoes`). A em cascata não
-                concorda com nada — a regra de hoje sempre disse não onde ele foi
-                perguntado —, e conta as mensagens em que ele percebeu o pedido. */}
+            {/* Each task's agreement with regular AI — read before
+                letting Jev decide. Sentiment counts cases that would call a person; the
+                others compare the same label (in `jev_observacoes`). A cascading task has
+                no agreement comparison — the existing rule always said no wherever Jev
+                was asked — and counts messages where it detected the request. */}
             {running && runs(task) && registry?.familia === "cascata" && task.percebidos && (
               <DetectedTask
                 tarefa={task}
@@ -1106,8 +1106,8 @@ function Enabled({
 
             {data.pode_editar && running && (
               <div className="flex flex-wrap items-center gap-3">
-                {/* Parada pela camada ou sem roteador, não há o que comparar antes
-                    de decidir; e o clima sem a IA de sempre já decide sozinho. */}
+                {/* Stopped by a layer or without a router, there is nothing to compare before
+                    deciding; sentiment without regular AI already decides alone. */}
                 {task.estado === "observando" && !stopped(task) && !climateAlone && canDecide(task.id) && (
                   <Button
                     size="sm"
@@ -1117,8 +1117,8 @@ function Enabled({
                     {notifies ? t("Notify the team") : t("Let Jev decide")}
                   </Button>
                 )}
-                {/* Sem este caminho, quem deixou o Jev decidir só voltaria a
-                    comparar desligando — e religar mantém o estado gravado. */}
+                {/* Without this path, users who let Jev decide could return to
+                    comparison only by disabling it — and reenabling preserves the saved state. */}
                 {task.estado === "decidindo" && !climateAlone && (
                   <Button
                     size="sm"
@@ -1131,8 +1131,8 @@ function Enabled({
                     {t("Go back to only observing")}
                   </Button>
                 )}
-                {/* Grava o estado que já vale: o selo "Nova" sai, e nada muda.
-                    Parada, ela não observa nada — o botão prometeria o contrário. */}
+                {/* Saves the existing state: the "Nova" badge disappears without any other change.
+                    When stopped, the task observes nothing — the button would promise otherwise. */}
                 {task.novo && task.estado === "observando" && !stopped(task) && (
                   <Button
                     size="sm"
@@ -1148,9 +1148,9 @@ function Enabled({
                     {t("Keep only observing")}
                   </Button>
                 )}
-                {/* Uma tarefa só, sem desligar o Jev: a tarefa nova começa
-                    observando sozinha (R7), e quem não a quer precisa de uma
-                    saída que não leve as outras junto. */}
+                {/* One task only, without disabling Jev: a new task begins
+                    observing independently (R7), and users who do not want it need
+                    an exit that does not take the other tasks with it. */}
                 {task.estado !== "desligada" && (
                   <Button
                     size="sm"
@@ -1161,10 +1161,10 @@ function Enabled({
                     {t("Pause this task")}
                   </Button>
                 )}
-                {/* Pausada, a tarefa volta observando — nunca direto a decidir.
-                    A exceção é o clima sem a IA de sempre: não há com quem
-                    comparar, e o worker o deixa decidir sozinho (DEC-012 #5). O
-                    aviso vem ANTES do clique. */}
+                {/* A paused task resumes observing — never directly deciding.
+                    The exception is sentiment without regular AI: there is nothing
+                    to compare against, so the worker lets it decide alone (DEC-012 #5).
+                    The warning appears BEFORE the click. */}
                 {task.estado === "desligada" && (
                   <Button
                     size="sm"
@@ -1212,16 +1212,16 @@ function Enabled({
         <p className="text-xs text-muted-foreground">
           {t("In the last")} {n.dias} {t("days")}
         </p>
-        {/* As colunas seguem a largura do CARTÃO, não a da tela: com a barra
-            lateral aberta, um tablet de 800 px dava 3 colunas de 117 px e
-            partia "US$ 0,000049" (130 px) em duas linhas. 9rem cabe o número
-            mais largo; abaixo disso a coluna desce para a linha seguinte. */}
+        {/* Columns follow the CARD width, not the screen width: with the sidebar
+            open, an 800 px tablet yielded 3 columns of 117 px and
+            split "US$ 0,000049" (130 px) across two lines. 9rem fits the widest
+            number; below that, a column moves to the next row. */}
         <dl
           className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-6 gap-y-3 border-t border-border pt-3"
           data-testid="jev-numeros"
         >
-          {/* Respostas, e não mensagens: com mais de uma tarefa, cada mensagem
-              do cliente rende uma resposta por tarefa. */}
+          {/* Responses, not messages: with multiple tasks, each customer message
+              yields one response per task. */}
           <Numero rotulo={t("Jev’s responses")} valor={integerFormatter.format(n.decisoes)} />
           <Numero rotulo={t("Upset clients detected")} valor={integerFormatter.format(n.irritados)} />
           <Numero
@@ -1232,9 +1232,9 @@ function Enabled({
             rotulo={t("Average time")}
             valor={n.latencia_media_ms === null ? "—" : `${seconds.format(n.latencia_media_ms / 1000)} s`}
           />
-          {/* Sem IA de sempre para o clima não há quem o cubra: um zero que nunca
-              muda só confunde. Mas o roteador tem a IA dele, e a cobertura dele
-              conta aqui também. */}
+          {/* Without regular AI for sentiment, there is no fallback to measure: a zero
+              that never changes only confuses. The router has its own AI, however,
+              and its coverage counts here too. */}
           {(data.tem_ia_de_sempre || n.reservas > 0) && (
             <Numero rotulo={t("Times your usual AI covered for Jev")} valor={integerFormatter.format(n.reservas)} />
           )}
@@ -1259,7 +1259,7 @@ function Enabled({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        {/* `py-1`: 28 px de alvo de toque (tinha 20), sem deixar de parecer link. */}
+        {/* `py-1`: a 28 px touch target (previously 20) that still looks like a link. */}
         <Link
           className="inline-block py-1 text-sm underline underline-offset-4"
           href={`/app/ai/runs?provider=${PROVEDOR_DO_JEV}`}

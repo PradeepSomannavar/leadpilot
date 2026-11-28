@@ -574,7 +574,7 @@ function ServerInList({
               const marker = marcaDaRemota(toolIds, name, servidor.id);
               return (
                 <li key={name} className="flex flex-wrap items-start gap-3 rounded-md border border-border px-3 py-2" data-testid={`ferramenta-mcp-${servidor.slug}-${name}`}>
-                  {/* O label leva o toque do nome para a caixa: sozinha ela tem 16px. */}
+                  {/* The label forwards taps on the name to the checkbox: alone it is only 16px. */}
                   <label className="flex flex-1 cursor-pointer items-start gap-3 max-md:min-h-11">
                     <input
                       type="checkbox"

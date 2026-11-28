@@ -834,7 +834,7 @@ describe("POST /api/v1/system/update", () => {
     runRow = {
       id: "55555555-5555-4555-8555-555555555555",
       status: "dispatched",
-      dispatched_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(), // 1h atrás > 15min (RUN_STALE_AFTER_MS)
+      dispatched_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(), // 1h ago > 15min (RUN_STALE_AFTER_MS)
     };
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
     const { POST } = await import("../update/route");

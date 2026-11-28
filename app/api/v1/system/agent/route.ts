@@ -50,7 +50,7 @@ const runResult = z.object({
   passada_do_banco: z.number().int().min(1).optional(),
 });
 
-/** A volta que ninguém pediu (#2757). */
+/** The rollback nobody requested (#2757). */
 const rollback = z.object({
   kind: z.literal("rollback"),
   returned_to: z.string().min(1).max(64),

@@ -52,8 +52,8 @@ interface Props {
 }
 
 const PAUSAVEL = new Set(["active", "waiting_reply"]);
-// Pausing by a person also cancels it — no need to resume first just to
-// encerrar.
+// A person can also cancel a paused enrollment — no need to resume first just to
+// close it.
 
 function absolute(iso: string | null, locale: Locale): string {
   if (!iso) return "—";
@@ -251,9 +251,9 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
           )}
           {data.cancel_reason && (
             <p className="text-sm text-text-muted">
-              {/* `t()` devolve o próprio texto quando não há tradução: motivo gravado
-                  como código cru continua aparecendo como antes, e o que tem entrada no
-                  dicionário (ex.: MOTIVO_DA_VAGA_OCUPADA_DEMAIS) sai no idioma da tela. */}
+              {/* `t()` returns the original text when no translation exists: a reason stored
+                  as a raw code still appears as before, while one with a dictionary
+                  entry (e.g. MOTIVO_DA_VAGA_OCUPADA_DEMAIS) uses the UI language. */}
               {t("Reason")}: {t(data.cancel_reason)}
             </p>
           )}
@@ -315,19 +315,19 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
             </Button>
           )}
           {/*
-            SEM SAÍDA, O BOTÃO NÃO EXISTE — não fica desabilitado.
-            Passo sem aresta de saída não tem para onde pular NUNCA, e isso não é
-            um "agora não".
+            NO OUTPUT MEANS NO BUTTON — not a disabled button.
+            A step without an outgoing edge can NEVER be skipped to somewhere else; this is not
+            a temporary restriction.
 
-            A regra, na formulação do `@QAVivo`, que nomeia quem paga e como:
-            desabilitado é PROMESSA de "agora não", então serve para o que é
-            temporário (o `isPending`, que volta em segundos). Desabilitado
-            PERMANENTE manda o usuário procurar a condição que habilita — e ela
-            não existe, então ele acha que a culpa é dele.
+            The rule as formulated by `@QAVivo`, identifying who pays and how:
+            disabled PROMISES not now, so it suits temporary
+            states (`isPending`, resolved in seconds). A PERMANENTLY
+            disabled button makes users look for an enabling condition — one that
+            does not exist, making them blame themselves.
 
-            Mesma família do modo adaptativo desta wave: a tela oferecendo o que
-            o código ignora. Só que ali ela mentia sobre o RESULTADO, e aqui
-            mentiria sobre a POSSIBILIDADE.
+            The same family as this wave's adaptive mode: the UI offering what
+            the code ignores. There it misrepresented the RESULT; here it
+            would misrepresent the POSSIBILITY.
           */}
           {canChangeClock && data.saidas.length > 0 && (
             <Button
@@ -341,9 +341,9 @@ export function DossieDoFollowup({ id, canWrite }: Props) {
             </Button>
           )}
           {/*
-            Cancelar mora aqui TAMBÉM, e não só na fila: quem abriu o dossiê para
-            decidir o que fazer com este follow-up não deve ter de voltar uma tela
-            para escolher a única saída definitiva. É a mesma rota que a fila usa.
+            Cancel ALSO belongs here, not only in the queue: users opening the dossier
+            to decide what to do with this follow-up should not have to go back
+            to choose its only definitive exit. It uses the same route as the queue.
           */}
           {canCancel && (
             <Button

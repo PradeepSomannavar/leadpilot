@@ -206,8 +206,8 @@ function CreateRouterDialog({
               <SelectContent>
                 {channelSessions.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {/* Mesmo JSX do editor de agente, e o mesmo defeito: o
-                        estado saía cru. Consertar só um lado deixaria o outro. */}
+                    {/* Same JSX as the agent editor, same defect: the
+                        state appeared raw. Fixing only one side would leave the other broken. */}
                     {s.display_name}
                     {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
                     {rotuloDoEstadoDoCanal(s.status, t)}

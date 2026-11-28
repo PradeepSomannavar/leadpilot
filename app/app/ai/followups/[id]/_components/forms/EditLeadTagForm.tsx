@@ -9,7 +9,7 @@ import { editLeadTagConfigSchema } from "@/lib/followup/graph-schema";
 
 import type { ConfigOf } from "./shared";
 
-/** O nó `edit_lead_tag` (#2065) — as tags que a caixa grava no lead. */
+/** The `edit_lead_tag` node (#2065) — the tags this control writes to the lead. */
 export function EditLeadTagForm({
   config,
   onChange,

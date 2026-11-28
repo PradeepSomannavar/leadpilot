@@ -182,10 +182,10 @@ export function ConditionForm({
         </div>
       )}
 
-      {/* O combinador só aparece no modo em que ele decide alguma coisa. No modo
-          uma-saída-por-regra a regra não vota, ela roteia — e o motor nem lê
-          este campo. Mostrar um controle que não tem efeito é o mesmo defeito
-          que o subtítulo do card tinha. O texto é o do vocabulário, não meu. */}
+      {/* The combiner appears only in the mode where it affects decisions. In
+          one-output-per-rule mode, rules route rather than vote — the engine never reads
+          this field. Showing a control with no effect repeats the defect
+          the card subtitle had. The text comes from the vocabulary, not personal wording. */}
       {!perRule && (
         <div className="space-y-2">
           <Label htmlFor="cond-combinator">{t("Follow this path when")}</Label>
@@ -373,8 +373,8 @@ export function ConditionForm({
                 onChange={(e) => changeValue(idx, e.target.value)}
               />
             )}
-            {/* A frase inteira, para quem não tem certeza do que os três campos
-                acima somam — e o aviso quando o motor nunca satisfaz o par. */}
+            {/* The complete sentence for users unsure what the three fields
+                above mean together — plus a warning when the engine can never satisfy the pair. */}
             <p className="text-xs text-text-muted">{fraseDaCondicao(check.field, check.op, check.value, names)}</p>
             {comparador(check.field, check.op).aviso && (
               <p className="text-xs text-warning-fg">{t(comparador(check.field, check.op).aviso!)}</p>

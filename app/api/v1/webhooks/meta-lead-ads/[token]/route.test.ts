@@ -286,7 +286,7 @@ describe("POST — assinatura", () => {
     expect(String(contactRow.phone_number)).toMatch(/^\+55/);
     // The source was read ONCE, by the path token.
     const reads = fake.cadeias.filter((c) => c.tabela === "webhook_sources" && operacao(c) === "select");
-    expect(reads.length).toBe(2); // a do path + a das páginas do aviso
+    expect(reads.length).toBe(2); // the path read + the notice's page read
   });
 
   it("missing signature → 401 and NOTHING is read from the database after the body", async () => {

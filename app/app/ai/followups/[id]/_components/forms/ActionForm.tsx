@@ -231,8 +231,8 @@ function VariableMap({
                   </SelectItem>
                 ))}
                 <SelectItem value={SOURCE_FREEFORM}>{t("Another deal field")}</SelectItem>
-                {/* #3687 — a MESMA variável das outras telas, resolvida pelo
-                    mesmo resolvedor. As origens acima continuam iguais. */}
+                {/* #3687 — the SAME variable as on other screens, resolved by
+                    the same resolver. The sources above remain unchanged. */}
                 <SelectItem value={SOURCE_VARIABLE}>{t("System variable")}</SelectItem>
               </SelectContent>
             </Select>
@@ -314,8 +314,8 @@ export function ActionForm({
     templateId: string;
     templateValues: VariaveisDoModelo;
   }) => {
-// Only variables from the selected model: switching models does not carry over its map
-    // anterior.
+// Only variables from the selected model: switching models does not carry over the
+    // previous map.
     const keys = variablesFrom(next.templateId).map((v) => v.chave);
     const map =
       approved.data === undefined
@@ -383,9 +383,9 @@ export function ActionForm({
       {mode === "text" ? (
         <div className="space-y-2">
           {/*
-            O CAMPO COM VARIÁVEIS (#3687) — o MESMO da automação, da campanha e
-            da resposta rápida. Até aqui o follow-up não oferecia variável
-            nenhuma: quem escrevia tinha de adivinhar `{{primeiro_nome}}`.
+            THE VARIABLE-AWARE FIELD (#3687) — the SAME as in automation, campaigns and
+            quick replies. Previously follow-up offered no variables:
+            authors had to guess `{{primeiro_nome}}`.
           */}
           <CampoComVariaveis
             id="action-body"
@@ -419,8 +419,8 @@ export function ActionForm({
             </p>
             {variacoes.map((copy, idx) => (
               <div key={idx} className="flex items-start gap-2">
-                {/* Cada redação usa o MESMO campo com variáveis do texto principal
-                    (#3687): mesmo seletor, mesma prévia, mesmos atalhos da volta. */}
+                {/* Each variation uses the SAME variable-aware field as the main text
+                    (#3687): same selector, preview and return shortcuts. */}
                 <div className="min-w-0 flex-1">
                   <CampoComVariaveis
                     id={`action-variacao-${idx}`}

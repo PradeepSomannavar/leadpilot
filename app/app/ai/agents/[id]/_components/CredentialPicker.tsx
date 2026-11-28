@@ -62,10 +62,10 @@ export function CredentialPicker({
         </SelectTrigger>
         <SelectContent>
           {/*
-            A chave do `.env` é o caso MAIS COMUM do produto — quem instala pelo
-            kit cola a chave no terminal e nunca abre a tela de Credenciais. O
-            runtime sempre soube usá-la; só esta tela não deixava escolhê-la, e o
-            resultado era um editor onde o dono não conseguia salvar nada.
+            The `.env` key is the product's MOST COMMON case — kit users paste
+            the key into the terminal and never open Credentials. The
+            runtime has always supported it; only this screen prevented selection,
+            leaving the owner unable to save anything in the editor.
           */}
           {installationHasKey ? (
             <SelectItem value={CHAVE_DA_INSTALACAO}>

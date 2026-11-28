@@ -20,7 +20,7 @@ import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
 import { useSkill, useSalvarSkill, useSkillVersions, useRestaurarSkill } from "@/hooks/ai/useSkills";
 
-/** Mesmo teto do backend (`MAX_SKILL_BODY_LINES` em lib/agent-engine/agent/skills.ts). */
+/** Same limit as the backend (`MAX_SKILL_BODY_LINES` in lib/agent-engine/agent/skills.ts). */
 const MAX_ROWS = 200;
 
 interface Props {

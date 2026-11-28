@@ -345,8 +345,8 @@ describe("PainelDeProvedores — fixed-menu point", () => {
 });
 
 describe("PainelDeProvedores — agent voice (#4260, item 2)", () => {
-  // O Radix Select usa pointer capture e `scrollIntoView`; o jsdom não os tem
-  // (mesmos dublês de `components/ui/select.test.tsx`).
+  // Radix Select uses pointer capture and `scrollIntoView`; jsdom has neither
+  // (the same test doubles as `components/ui/select.test.tsx`).
   beforeAll(() => {
     Element.prototype.hasPointerCapture ??= () => false;
     Element.prototype.setPointerCapture ??= () => {};

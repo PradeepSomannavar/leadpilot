@@ -21,7 +21,7 @@ import { lerEstadoDosRoteadores, rotuloDoNumero } from "./estado-dos-numeros";
 import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
 
-/** O `RoutersClient` do JSX (o componente é `null`; o que interessa são as props). */
+/** The JSX `RoutersClient` (the component is `null`; only its props matter). */
 function clientProps(no: unknown): Record<string, unknown> | null {
   if (no === null || typeof no !== "object") return null;
   const element = no as { props?: Record<string, unknown> };

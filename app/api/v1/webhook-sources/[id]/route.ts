@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/webhook-sources/[id] — atualiza campos (inclui is_active — switch da UI).
- * DELETE /api/v1/webhook-sources/[id] — remove a fonte.
+ * PATCH  /api/v1/webhook-sources/[id] — updates fields (including is_active — the UI switch).
+ * DELETE /api/v1/webhook-sources/[id] — removes the source.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

@@ -1,5 +1,5 @@
 "use client";
-/** TestPanel — dry-run de uma version (S-13.12). */
+/** TestPanel — dry run of a version (S-13.12). */
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -139,7 +139,7 @@ function Checks({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
   const t = useT();
   return (
     <div className="space-y-2" data-testid="teste-verificacoes">
-      {/* Sem texto não há veredito: nem "limpo", nem "vazou". */}
+      {/* No text means no verdict: neither "limpo" nor "vazou". */}
       {g.avaliado === false ? null : g.passou ? (
         <p
           data-testid="teste-vazamento-limpo"
@@ -162,7 +162,7 @@ function Checks({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
         </div>
       )}
 
-      {/* Esta lista descreve somente o alcance da checagem textual adicional. */}
+      {/* This list describes only the scope of the additional text check. */}
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer" data-testid="teste-nao-verificado">
           {t("The text check doesn't re-evaluate every rule (")}
@@ -446,9 +446,9 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
                     {x.message}
                   </p>
                 ))}
-                {/* #4592 — os vetos saem no card do TURNO que os levou
-                    (`TurnoDoTesteCard`), com o código da trava; repetir aqui a
-                    mesma frase do último turno só duplicava o aviso na tela. */}
+                {/* #4592 — vetoes appear in the affected TURN's card
+                    (`TurnoDoTesteCard`) with the guard code; repeating the
+                    last turn's sentence here only duplicated the warning. */}
               </div>
             ) : result.guardrails ? (
               <Checks g={result.guardrails} />
