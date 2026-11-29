@@ -152,27 +152,27 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const numbers: NumeroDoNegocio[] = [];
   const seen = new Set<string>();
-  const empurrar = (contactId: string, role: "principal" | "relacionado", linkRole: string | null) => {
+  const appendNumber = (contactId: string, role: "principal" | "relacionado", linkRole: string | null) => {
     if (seen.has(contactId)) return;
     const contact = byId.get(contactId);
     // Deleted target (or another organization's forged link): without a contact row it isn't included
     // — and without inclusion, its id never goes into any conversation `.in()`.
     if (!contact || contact.organization_id !== orgId) return;
     seen.add(contactId);
-    const anonimizado = contact.is_anonymized === true;
+    const anonymized = contact.is_anonymized === true;
     numbers.push({
       contact_id: contact.id,
       nome: nomeDoContato(contact),
       papel: role,
       papel_do_vinculo: linkRole,
-      ...(!anonimizado && contact.phone_number ? { telefone: contact.phone_number } : {}),
+      ...(!anonymized && contact.phone_number ? { telefone: contact.phone_number } : {}),
     });
   };
 
   // Primary contact first: that's the card's number, and the screen opens on it.
-  if (primaryId) empurrar(primaryId, "principal", null);
-  for (const vinculo of links) {
-    empurrar(vinculo.target_id, "relacionado", roleOf(vinculo.metadata));
+  if (primaryId) appendNumber(primaryId, "principal", null);
+  for (const link of links) {
+    appendNumber(link.target_id, "relacionado", roleOf(link.metadata));
   }
 
   const ids = numbers.map((n) => n.contact_id);
