@@ -66,8 +66,8 @@ function comQuery(ui: ReactNode) {
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe("importar na tela do Cold Call atualiza a fila", () => {
-  it("depois de importar, a fila é lida de novo e mostra quem entrou", async () => {
+describe("importing on the Cold Call screen updates the queue", () => {
+  it("after importing, the queue is read again and shows the new entries", async () => {
     vi.mocked(apiClient.get)
       .mockResolvedValueOnce({ data: { funil: FUNIL, roteiro: "", leads: [] } })
       .mockResolvedValue({ data: { funil: FUNIL, roteiro: "", leads: [lead(1)] } });
@@ -82,8 +82,8 @@ describe("importar na tela do Cold Call atualiza a fila", () => {
   });
 });
 
-describe("a lixeira de cada linha tem alvo de 44 px no celular", () => {
-  it("size-11 abaixo de lg, compacta só a partir de lg", async () => {
+describe("each row's delete button has a 44 px target on mobile", () => {
+  it("size-11 below lg, compact only from lg upward", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { funil: FUNIL, roteiro: "", leads: [lead(1)] } });
     render(comQuery(<ColdCall />));
     const lixeira = await screen.findByRole("button", { name: "Remove from the queue: Lead 1" });
@@ -95,7 +95,7 @@ describe("a lixeira de cada linha tem alvo de 44 px no celular", () => {
   });
 });
 
-describe("o resultado de quem não recebe ligação", () => {
+describe("the outcome for a person who does not receive calls", () => {
   for (const motivo of ["bloqueado", "pessoal", "anonimizado"] as const) {
     it(`${motivo}: o seletor fica desabilitado, com o motivo escrito`, () => {
       const aoMudar = vi.fn();
@@ -107,7 +107,7 @@ describe("o resultado de quem não recebe ligação", () => {
     });
   }
 
-  it("controle: contato comum escolhe o resultado normalmente", () => {
+  it("control: a regular contact selects the outcome normally", () => {
     const aoMudar = vi.fn();
     render(<SeletorDoResultado valor={null} aoMudar={aoMudar} naoLigar={null} />);
     const seletor = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
@@ -118,12 +118,12 @@ describe("o resultado de quem não recebe ligação", () => {
   });
 });
 
-describe("quem não recebe ligação chega sem telefone, e a fila segue funcionando", () => {
+describe("a person who does not receive calls arrives without a phone, and the queue keeps working", () => {
   // Como a rota devolve: nome e motivo, sem telefone, e-mail, endereço nem conversa.
   const bloqueado = { ...lead(1), nao_ligar: "bloqueado", telefone: null, email: null, endereco: null, conversa_id: null };
   const dados = { data: { funil: FUNIL, roteiro: "", leads: [bloqueado, lead(2)] } };
 
-  it('a linha diz "Não ligar" e o motivo, nunca "Sem telefone", e a contagem conta os dois', async () => {
+  it("the row says \"Não ligar\" and the reason, never \"Sem telefone\", and the count includes both", async () => {
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     render(comQuery(<ColdCall />));
     expect(await screen.findByText("Lead 1")).toBeTruthy();
@@ -132,7 +132,7 @@ describe("quem não recebe ligação chega sem telefone, e a fila segue funciona
     expect(screen.getByRole("option", { name: "Call queue (2)" })).toBeTruthy();
   });
 
-  it('"Tirar da fila" tira o lead sem telefone', async () => {
+  it("\"Tirar da fila\" removes the lead without a phone", async () => {
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     vi.mocked(apiClient.post).mockResolvedValue({});
     render(comQuery(<ColdCall />));
@@ -144,7 +144,7 @@ describe("quem não recebe ligação chega sem telefone, e a fila segue funciona
     );
   });
 
-  it('"Vamos começar" pula quem não recebe ligação e abre no lead comum', async () => {
+  it("\"Vamos começar\" skips the person who does not receive calls and opens the regular lead", async () => {
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     render(comQuery(<ColdCall />));
     fireEvent.click(await screen.findByTestId("vamos-comecar"));
@@ -153,14 +153,14 @@ describe("quem não recebe ligação chega sem telefone, e a fila segue funciona
   });
 });
 
-describe('Cold call: "sao joao" acha o lead "São João"', () => {
+describe("Cold call: \"sao joao\" finds the lead \"São João\"", () => {
   // #4167: a busca fazia `l.titulo.toLowerCase().includes(termo)` nos dois lados
   // crus — ignora caixa e não ignora acento. O telefone já funcionava e continua.
   const saoJoao = { ...lead(1), titulo: "Padaria São João", telefone: "+5511987654321" };
   const outro = { ...lead(2), titulo: "Mercado Central", telefone: "+5511911112222" };
   const dados = { data: { funil: FUNIL, roteiro: "", leads: [saoJoao, outro] } };
 
-  it("sem acento, o negócio acentuado continua na fila", async () => {
+  it("without an accent, the accented deal stays in the queue", async () => {
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     render(comQuery(<ColdCall />));
     await screen.findByText("Padaria São João");
@@ -172,7 +172,7 @@ describe('Cold call: "sao joao" acha o lead "São João"', () => {
     expect(screen.queryByText("Mercado Central")).toBeNull();
   });
 
-  it("o telefone continua achando, mesmo agora que o termo passa pela régua", async () => {
+  it("the phone still matches after the search term goes through the rule", async () => {
     vi.mocked(apiClient.get).mockResolvedValue(dados);
     render(comQuery(<ColdCall />));
     await screen.findByText("Padaria São João");

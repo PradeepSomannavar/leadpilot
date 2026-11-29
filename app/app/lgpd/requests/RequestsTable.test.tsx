@@ -36,20 +36,20 @@ vi.mock("@/hooks/useLgpdRequests", () => ({
 
 import { RequestsTable } from "./RequestsTable";
 
-describe("RequestsTable: para onde o Ver leva", () => {
-  it("por padrão, abre o detalhe em /app", () => {
+describe("RequestsTable: where Ver leads", () => {
+  it("by default, opens the detail under /app", () => {
     render(<RequestsTable />);
     expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", `/app/lgpd/requests/${PEDIDO}`);
   });
 
-  it("no hub da suspensão, abre no próprio hub, porque o layout de /app devolveria a pessoa para lá", () => {
+  it("in the suspension hub, opens inside that hub because the /app layout would send the person back there", () => {
     render(<RequestsTable baseDoPedido="/account-suspended?pedido=" />);
     expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", `/account-suspended?pedido=${PEDIDO}`);
   });
 });
 
-describe("RequestsTable: o Ver no celular", () => {
-  it("abaixo de md fica com 44×44px; de md para cima, a altura de antes: 28px entre md e lg e 32px de lg para cima (o lg:h-8 do size vence)", () => {
+describe("RequestsTable: Ver on mobile", () => {
+  it("below md, uses 44×44px; from md upward, keeps the previous height: 28px between md and lg and 32px from lg upward (size's lg:h-8 wins)", () => {
     render(<RequestsTable />);
     const ver = screen.getByRole("link", { name: "View" });
     // `h-7` sem prefixo derrubava o `h-11` do size="sm" no tailwind-merge.

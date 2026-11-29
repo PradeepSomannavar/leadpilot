@@ -92,8 +92,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Receitas prontas — tabela direta", () => {
-  it("escolher a receita tabela-direta abre o editor da tabela", async () => {
+describe("Ready-made recipes — direct table", () => {
+  it("choosing the tabela-direta recipe opens the table editor", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     // O editor da tabela direta pede tabela, coluna do id e coluna do título.
@@ -104,7 +104,7 @@ describe("Receitas prontas — tabela direta", () => {
     expect(screen.queryByLabelText("Post type")).not.toBeInTheDocument();
   });
 
-  it("o modelo JetEngine CCT preenche tabela, colunas e campos com 1 clique", async () => {
+  it("the JetEngine CCT template fills table, columns and fields in 1 click", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
@@ -117,7 +117,7 @@ describe("Receitas prontas — tabela direta", () => {
     expect(screen.getByDisplayValue("Selling price")).toBeInTheDocument();
   });
 
-  it("aplicar o modelo pergunta antes de apagar o que já foi digitado", async () => {
+  it("applying the template asks before clearing existing input", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     // Digita algo na tabela.
@@ -134,7 +134,7 @@ describe("Receitas prontas — tabela direta", () => {
     expect(screen.getByLabelText("Table")).toHaveValue("minha_tabela");
   });
 
-  it("adicionar e remover campo da tabela", async () => {
+  it("add and remove a table field", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
@@ -153,7 +153,7 @@ describe("Receitas prontas — tabela direta", () => {
     expect(gruposDepois).toHaveLength(1);
   });
 
-  it("o PUT leva tabela, coluna_id, coluna_titulo, campos, so_mostrar_quando e esconder_quando", async () => {
+  it("the PUT carries tabela, coluna_id, coluna_titulo, campos, so_mostrar_quando and esconder_quando", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {
@@ -207,7 +207,7 @@ describe("Receitas prontas — tabela direta", () => {
     });
   });
 
-  it("editar uma instância salva carrega o editor da tabela direta", async () => {
+  it("editing a saved instance loads the direct-table editor", async () => {
     renderComQuery([INSTANCIA_TABELA], true);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Edit/i }));
@@ -217,7 +217,7 @@ describe("Receitas prontas — tabela direta", () => {
     expect(screen.getByLabelText("Title column")).toHaveValue("titulo");
   });
 
-  it("o filtro Igual aparece para campo de texto e não para número", async () => {
+  it("the Igual filter appears for a text field, not for a number", async () => {
     renderComQuery([], true);
     await adicionarReceitaTabelaDireta();
     await act(async () => {

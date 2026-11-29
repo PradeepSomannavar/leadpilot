@@ -13,12 +13,12 @@ import {
 import { AvisoDoTeste } from "./AvisoDoTeste";
 
 describe("AvisoDoTeste", () => {
-  it("sem aviso, não renderiza nada", () => {
+  it("without a warning, renders nothing", () => {
     const { container } = render(<AvisoDoTeste aviso={null} />);
     expect(container.firstChild).toBeNull();
   });
 
-  it("cada frase conhecida vira uma linha própria, na ordem do servidor", () => {
+  it("each known sentence becomes its own line in server order", () => {
     render(<AvisoDoTeste aviso={`${AVISO_ESCRITA} ${AVISO_LEITURA_AMPLA}`} />);
     expect(screen.getByText(AVISO_ESCRITA)).toBeTruthy();
     expect(screen.getByText(AVISO_LEITURA_AMPLA)).toBeTruthy();
@@ -26,14 +26,14 @@ describe("AvisoDoTeste", () => {
     expect(screen.queryByText(AVISO_SEM_CONFERIR)).toBeNull();
   });
 
-  it("as quatro frases juntas aparecem as quatro", () => {
+  it("all four sentences appear when supplied together", () => {
     render(<AvisoDoTeste aviso={[AVISO_ESCRITA, AVISO_LEITURA_AMPLA, AVISO_ROLE, AVISO_SEM_CONFERIR].join(" ")} />);
     for (const frase of [AVISO_ESCRITA, AVISO_LEITURA_AMPLA, AVISO_ROLE, AVISO_SEM_CONFERIR]) {
       expect(screen.getByText(frase)).toBeTruthy();
     }
   });
 
-  it("texto que não é nenhuma frase conhecida aparece como veio (nunca some em silêncio)", () => {
+  it("text matching no known sentence appears unchanged and never silently disappears", () => {
     render(<AvisoDoTeste aviso="algo que o servidor disse" />);
     expect(screen.getByText("algo que o servidor disse")).toBeTruthy();
   });

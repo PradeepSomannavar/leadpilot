@@ -103,8 +103,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Receitas prontas — escolher a receita ao adicionar", () => {
-  it("clicar em Adicionar abre a ESCOLHA (não cria a primeira da lista)", async () => {
+describe("Ready-made recipes — choose the recipe when adding", () => {
+  it("clicking Adicionar opens the CHOICE instead of creating the first item in the list", async () => {
     renderComQuery([], true);
 
     await act(async () => {
@@ -119,7 +119,7 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
     expect(deps.salvarReceitas).not.toHaveBeenCalled();
   });
 
-  it("escolher o conteúdo do WordPress abre o formulário de campos e categorias", async () => {
+  it("choosing WordPress content opens the fields and categories form", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -129,7 +129,7 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
     expect(screen.getByText("Hide items")).toBeInTheDocument();
   });
 
-  it("escolher o WooCommerce NÃO abre o formulário do WordPress", async () => {
+  it("choosing WooCommerce does NOT open the WordPress form", async () => {
     renderComQuery([], true);
     await adicionarReceita("woocommerce");
 
@@ -140,7 +140,7 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
     expect(fixos.prefixo).toBe("wp_");
   });
 
-  it("editar uma instância salva NÃO mostra a escolha de receita", async () => {
+  it("editing a saved instance does NOT show the recipe choice", async () => {
     renderComQuery([INSTANCIA_WORDPRESS], true);
 
     await act(async () => {
@@ -154,8 +154,8 @@ describe("Receitas prontas — escolher a receita ao adicionar", () => {
   });
 });
 
-describe("Receitas prontas — o modelo Imóveis", () => {
-  it("aplicar o modelo preenche a lista de campos e a de categorias", async () => {
+describe("Ready-made recipes — the Imóveis template", () => {
+  it("applying the template fills the fields and categories lists", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -176,7 +176,7 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     expect(screen.getByLabelText("Values to hide")).toHaveValue("vendido, alugado");
   });
 
-  it("o modelo traz o tipo de post e a configuração no PUT", async () => {
+  it("the template carries the post type and configuration in the PUT", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -196,7 +196,7 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     expect(fixos.esconder).toEqual({ meta_key: "status_imovel", valores: ["vendido", "alugado"] });
   });
 
-  it("trocar de modelo com algo preenchido pede confirmação", async () => {
+  it("switching templates with existing input asks for confirmation", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     await act(async () => {
@@ -210,7 +210,7 @@ describe("Receitas prontas — o modelo Imóveis", () => {
     expect(screen.getByText("Switching templates erases what you filled in. Do you want to continue?")).toBeInTheDocument();
   });
 
-  it("aplicar o modelo com o TIPO DE POST digitado pergunta antes de trocar", async () => {
+  it("applying a template with a POST TYPE entered asks before replacing it", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     await act(async () => {
@@ -227,8 +227,8 @@ describe("Receitas prontas — o modelo Imóveis", () => {
   });
 });
 
-describe("Receitas prontas — a lista de campos", () => {
-  it("dá para adicionar e remover campo", async () => {
+describe("Ready-made recipes — the fields list", () => {
+  it("a field can be added and removed", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -246,7 +246,7 @@ describe("Receitas prontas — a lista de campos", () => {
     expect(screen.getAllByRole("group")).toHaveLength(1);
   });
 
-  it("dá para adicionar e remover categoria", async () => {
+  it("a category can be added and removed", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -262,7 +262,7 @@ describe("Receitas prontas — a lista de campos", () => {
     expect(screen.getAllByRole("group")).toHaveLength(1);
   });
 
-  it("a chave nasce do rótulo (o leigo não digita a chave)", async () => {
+  it("the key comes from the label (a nontechnical user does not type the key)", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -280,7 +280,7 @@ describe("Receitas prontas — a lista de campos", () => {
     expect(screen.getByLabelText("Key")).toHaveValue("quilometragem");
   });
 
-  it("a chave RESERVADA da saída não nasce do rótulo (o 'Título' vira 'titulo_2')", async () => {
+  it("the RESERVED output key does not come from the label ('Título' becomes 'titulo_2')", async () => {
     // `titulo` já é coluna da saída: um dado com o mesmo nome colidiria com
     // ela, e o servidor recusaria com um erro que a pessoa não entende.
     renderComQuery([], true);
@@ -297,7 +297,7 @@ describe("Receitas prontas — a lista de campos", () => {
     expect(screen.getByLabelText("Key")).toHaveValue("titulo_2");
   });
 
-  it("um rótulo que NÃO vira chave recusa a gravação, dizendo o que escrever", async () => {
+  it("a label that does NOT produce a key rejects saving and explains what to enter", async () => {
     // "!!!" não vira chave nenhuma: o dado ficaria sem nome na saída. A tela
     // recusa ANTES do clique, com frase legível — não com erro de validação.
     renderComQuery([], true);
@@ -328,8 +328,8 @@ describe("Receitas prontas — a lista de campos", () => {
   });
 });
 
-describe("Receitas prontas — o que vai para o PUT", () => {
-  it("leva prefixo, post_type, campos, categorias e o que esconder", async () => {
+describe("Ready-made recipes — what goes into the PUT", () => {
+  it("carries prefixo, post_type, campos, categorias and the hidden items", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
 
@@ -382,7 +382,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     expect(fixos.esconder).toEqual({ meta_key: "status_veiculo", valores: ["vendido"] });
   });
 
-  it("sem o tipo de post, a tela não grava (e diz o que falta)", async () => {
+  it("without the post type, the screen does not save and says what is missing", async () => {
     renderComQuery([], true);
     await adicionarReceita("wordpress");
     const grupo = screen.getByRole("group", { name: "Field" });
@@ -405,7 +405,7 @@ describe("Receitas prontas — o que vai para o PUT", () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith("Write the site's post type.");
   });
 
-  it("campo apagado e não preenchido não grava: a tela recusa e diz o que falta", async () => {
+  it("a cleared, unfilled field does not save: the screen rejects it and says what is missing", async () => {
     renderComQuery([INSTANCIA_WORDPRESS], true);
 
     await act(async () => {
@@ -429,8 +429,8 @@ describe("Receitas prontas — o que vai para o PUT", () => {
   });
 });
 
-describe("Receitas prontas — o filtro de campo do WordPress", () => {
-  it("campo de TEXTO oferece só Nenhum e Contém (o schema da receita recusa 'Igual')", async () => {
+describe("Ready-made recipes — the WordPress field filter", () => {
+  it("a TEXT field offers only Nenhum and Contém (the recipe schema rejects 'Igual')", async () => {
     renderComQuery([INSTANCIA_WORDPRESS], true);
 
     await act(async () => {

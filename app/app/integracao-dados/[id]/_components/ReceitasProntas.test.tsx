@@ -120,8 +120,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Receitas prontas — comportamento da lista", () => {
-  it("com 0 salvas: adicionar → escolher → aparece na lista → salvar chama o PUT com a nova (não apaga nada)", async () => {
+describe("Ready-made recipes — list behavior", () => {
+  it("with 0 saved: add → choose → appears in the list → save calls PUT with the new item without deleting anything", async () => {
     renderComQuery([], true);
 
     await adicionarReceita(/WooCommerce store products/);
@@ -143,7 +143,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(args[0]!.rotulo).toBe("WooCommerce store products");
   });
 
-  it("adicionar NÃO cria a primeira receita da lista sem perguntar (o defeito da tela)", async () => {
+  it("adding does NOT create the first recipe in the list without asking (the screen defect)", async () => {
     renderComQuery([], true);
 
     await act(async () => {
@@ -155,13 +155,13 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(screen.queryByLabelText(/Recipe name/i)).toBeNull();
   });
 
-  it("woocommerce mostra o campo Prefixo das tabelas (regressão da R3: só ACF e JetEngine o tinham)", async () => {
+  it("woocommerce shows the Prefixo das tabelas field (R3 regression: only ACF and JetEngine had it)", async () => {
     renderComQuery([], true);
     await adicionarReceita(/WooCommerce store products/);
     expect(screen.getByLabelText(/Table prefix/i)).toHaveValue("wp_");
   });
 
-  it("monta em carregando, depois a query resolve com 1 receita → ela aparece; adicionar outra e salvar → PUT recebe as 2", async () => {
+  it("mounts while loading, then the query resolves with 1 recipe → it appears; add another and save → PUT receives both", async () => {
     // Primeira renderização: query ainda carregando (data undefined)
     deps.useReceitasDaConexao.mockReturnValue({
       data: undefined,
@@ -214,7 +214,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(args.map((a) => a.receita)).toContain("woocommerce-clientes");
   });
 
-  it("em carregando, não há como adicionar: salvar antes da lista chegar apagaria as receitas salvas", () => {
+  it("while loading, adding is unavailable: saving before the list arrives would erase saved recipes", () => {
     deps.useReceitasDaConexao.mockReturnValue({
       data: undefined,
       isError: false,
@@ -229,7 +229,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(screen.queryByRole("button", { name: /Add recipe/i })).toBeNull();
   });
 
-  it("com 1 salva: adicionar outra → salvar chama o PUT com as 2", async () => {
+  it("with 1 saved: add another → save calls PUT with both", async () => {
     renderComQuery([INSTANCIA_SALVA], true);
 
     await adicionarReceita(/Clientes WooCommerce/);
@@ -247,7 +247,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(args.map((a) => a.receita)).toContain("woocommerce-clientes");
   });
 
-  it("com 2 salvas: remover 1 → o PUT recebe a outra (não [])", async () => {
+  it("with 2 saved: remove 1 → PUT receives the other, not []", async () => {
     const inst2: InstanciaDeReceita = {
       id: "inst-salva-2",
       receita: "woocommerce-produtos",
@@ -274,7 +274,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(ultima[0]!.id).toBe("inst-salva-2");
   });
 
-  it("adicionar → o rótulo padrão é o da receita e getByLabelText acha o campo", async () => {
+  it("add → the default label comes from the recipe and getByLabelText finds the field", async () => {
     renderComQuery([], true);
 
     await adicionarReceita(/WooCommerce store products/);
@@ -283,7 +283,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(inputRotulo).toHaveValue("WooCommerce store products");
   });
 
-  it("pré-visualizar chama previewReceita com parâmetros de busca, nunca com fixos", async () => {
+  it("preview calls previewReceita with search parameters, never fixed values", async () => {
     renderComQuery([INSTANCIA_SALVA], true);
 
     const botoesPreview = screen.getAllByRole("button", { name: /Preview/i });
@@ -294,7 +294,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(args).not.toHaveProperty("prefixo");
   });
 
-  it("canWrite=false → nenhum botão de mudar", () => {
+  it("canWrite=false → no mutation buttons", () => {
     renderComQuery([INSTANCIA_SALVA], false);
 
     expect(screen.queryByRole("button", { name: /Add recipe/i })).toBeNull();
@@ -303,7 +303,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(screen.queryByRole("button", { name: /Save/i })).toBeNull();
   });
 
-  it("adicionar e salvar sem editar envia descricao com no máximo 300 caracteres", async () => {
+  it("adding and saving without editing sends descricao with at most 300 characters", async () => {
     renderComQuery([], true);
 
     await adicionarReceita(/WooCommerce store products/);
@@ -316,7 +316,7 @@ describe("Receitas prontas — comportamento da lista", () => {
     expect(args[0]!.descricao.length).toBeLessThanOrEqual(300);
   });
 
-  it("salvar com 422 mostra o campo que falhou (não o genérico)", async () => {
+  it("saving with 422 shows the failed field, not the generic message", async () => {
     renderComQuery([], true);
     deps.salvarReceitas.mockRejectedValueOnce(
       new ApiError(

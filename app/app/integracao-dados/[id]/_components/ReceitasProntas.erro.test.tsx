@@ -59,8 +59,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("ReceitasProntas — erro na leitura", () => {
-  it("query com erro: mostra mensagem e 'Tentar de novo', 'Carregando…' some", () => {
+describe("ReceitasProntas — read error", () => {
+  it("query error: shows a message and 'Tentar de novo', and 'Carregando…' disappears", () => {
     renderReceitasProntas({
       isError: true,
       data: undefined,
@@ -73,8 +73,8 @@ describe("ReceitasProntas — erro na leitura", () => {
   });
 });
 
-describe("ReceitasProntas — o 422 da gravação", () => {
-  it("mostra o rótulo legível do caminho que falhou (não o caminho cru)", async () => {
+describe("ReceitasProntas — save returns 422", () => {
+  it("shows the readable label of the failed path, not the raw path", async () => {
     mockUseReceitas.mockReturnValue({
       data: { receitas: [INSTANCIA_WORDPRESS] },
       isError: false,
@@ -116,7 +116,7 @@ describe("ReceitasProntas — o 422 da gravação", () => {
     expect(texto).not.toContain("esconder.meta_key");
   });
 
-  it("os valores a esconder mostram 'Valores a esconder' (não o caminho cru)", async () => {
+  it("values to hide show 'Valores a esconder', not the raw path", async () => {
     mockUseReceitas.mockReturnValue({
       data: { receitas: [INSTANCIA_WORDPRESS] },
       isError: false,

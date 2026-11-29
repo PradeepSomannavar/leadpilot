@@ -43,8 +43,8 @@ beforeEach(() => {
   pendingMock.value = false;
 });
 
-describe("estado do catálogo na tela da Nuvemshop", () => {
-  it("com a fonte preparada, mostra os trechos e quando foi preparada", () => {
+describe("catalog status on the Nuvemshop screen", () => {
+  it("with a prepared source, shows the chunks and when it was prepared", () => {
     sourcesMock.mockReturnValue({ data: [FONTE], isError: false, isLoading: false });
 
     montar(<EstadoDoCatalogo podePreparar />);
@@ -55,7 +55,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     expect(screen.getByText("Prepared on")).toBeTruthy();
   });
 
-  it("com a fonte falhando, mostra o erro que o índice registrou", () => {
+  it("with a failing source, shows the error recorded by the index", () => {
     sourcesMock.mockReturnValue({
       data: [
         {
@@ -74,7 +74,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     expect(screen.getByText("Limite de embeddings da organização atingido.")).toBeTruthy();
   });
 
-  it("sem fonte, o estado vazio é honesto: não afirma que a integração quebrou", () => {
+  it("without a source, the empty state is honest and does not claim the integration broke", () => {
     sourcesMock.mockReturnValue({ data: [], isError: false, isLoading: false });
 
     montar(<EstadoDoCatalogo podePreparar />);
@@ -85,7 +85,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     expect(vazio.textContent?.toLowerCase()).not.toMatch(/quebrad|falh|erro/);
   });
 
-  it("se a leitura do estado falhar, diz que não conseguiu ler — e não que a integração caiu", () => {
+  it("if reading the status fails, says it could not read it, not that the integration is down", () => {
     sourcesMock.mockReturnValue({ data: undefined, isError: true, isLoading: false });
 
     montar(<EstadoDoCatalogo podePreparar />);
@@ -95,7 +95,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     expect(erro.textContent?.toLowerCase()).not.toMatch(/quebrad/);
   });
 
-  it("'Preparar de novo' reindexa a fonte que está na tela", () => {
+  it("'Preparar de novo' reindexes the source shown on screen", () => {
     sourcesMock.mockReturnValue({ data: [FONTE], isError: false, isLoading: false });
 
     montar(<EstadoDoCatalogo podePreparar />);
@@ -104,7 +104,7 @@ describe("estado do catálogo na tela da Nuvemshop", () => {
     expect(mutateMock).toHaveBeenCalledWith(FONTE.id);
   });
 
-  it("controle positivo: quem não pode preparar vê o estado, sem botão que não obedece", () => {
+  it("positive control: users who cannot prepare see the status without a button they cannot use", () => {
     sourcesMock.mockReturnValue({ data: [FONTE], isError: false, isLoading: false });
 
     montar(<EstadoDoCatalogo podePreparar={false} />);

@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 
 describe("PainelDeFontes", () => {
-  it("1. quem só lê vê a lista, sem caixas nem Salvar, e NEM chama o catálogo", () => {
+  it("1. read-only users see the list without checkboxes or Salvar, and NEVER call the catalog", () => {
     preparar({ fontes: [{ schema: "public", tabela: "pedidos", colunas: ["id"], descricao: "pedidos dos clientes" }] });
     montar({ canWrite: false });
     expect(screen.getByText("public.pedidos")).toBeTruthy();
@@ -92,13 +92,13 @@ describe("PainelDeFontes", () => {
     expect(useCatalogoCompletoMock).toHaveBeenCalledWith("conn-1", { enabled: false });
   });
 
-  it("2. modo lista sem nenhuma fonte avisa que o assistente não enxerga nada", () => {
+  it("2. list mode with no sources warns that the assistant cannot see anything", () => {
     preparar({ fontes: [] });
     montar();
     expect(screen.getByText("You still need to choose what the assistant can read. Until then, it doesn't see anything in this database.")).toBeTruthy();
   });
 
-  it("3. marcar uma tabela e salvar manda as colunas EXPLÍCITAS", async () => {
+  it("3. selecting a table and saving sends EXPLICIT columns", async () => {
     preparar({ fontes: [] });
     salvarMock.mockResolvedValue({ source_mode: "list", sources: [] });
     montar();
@@ -113,7 +113,7 @@ describe("PainelDeFontes", () => {
     });
   });
 
-  it("4. a coluna do cliente fica marcada e travada", async () => {
+  it("4. the customer's column stays selected and locked", async () => {
     preparar({ fontes: [] });
     montar({ colunaDoCliente: "telefone" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
@@ -123,7 +123,7 @@ describe("PainelDeFontes", () => {
     expect(coluna.disabled).toBe(true);
   });
 
-  it("5. 'todas, inclusive as futuras' mostra o aviso e grava null", async () => {
+  it("5. 'todas, inclusive as futuras' shows the warning and saves null", async () => {
     preparar({ fontes: [{ schema: "public", tabela: "pedidos", colunas: ["id", "telefone", "total"], descricao: "" }] });
     salvarMock.mockResolvedValue({ source_mode: "list", sources: [] });
     montar();
@@ -137,7 +137,7 @@ describe("PainelDeFontes", () => {
     });
   });
 
-  it("6. fonte que sumiu do banco aparece como não encontrada e pode ser removida", async () => {
+  it("6. a source missing from the database appears as not found and can be removed", async () => {
     preparar({ fontes: [{ schema: "public", tabela: "apagada", colunas: ["id"], descricao: "" }] });
     montar();
     expect(screen.getByText("Checked, but not found in the database")).toBeTruthy();
@@ -146,14 +146,14 @@ describe("PainelDeFontes", () => {
     expect(screen.queryByText("public.apagada")).toBeNull();
   });
 
-  it("7. modo 'tudo' mostra o aviso forte e esconde a árvore", () => {
+  it("7. 'tudo' mode shows the strong warning and hides the tree", () => {
     preparar({ modo: "all" });
     montar();
     expect(screen.getByText(/The assistant sees all the tables the database user sees/)).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: "Liberar public.pedidos" })).toBeNull();
   });
 
-  it("8. sem alteração o Salvar fica desligado, e Descartar volta ao salvo", async () => {
+  it("8. without changes, Salvar stays disabled, and Descartar restores the saved state", async () => {
     preparar({ fontes: [] });
     montar();
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.pedidos" }));
@@ -163,7 +163,7 @@ describe("PainelDeFontes", () => {
     expect((screen.getByRole("checkbox", { name: "Liberar public.pedidos" }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it("9. catálogo fora do ar: mensagem + Tentar de novo, e a lista salva continua visível", async () => {
+  it("9. catalog unavailable: message + Tentar de novo, and the saved list stays visible", async () => {
     preparar({ fontes: [{ schema: "public", tabela: "pedidos", colunas: ["id"], descricao: "" }], catalogoErro: true });
     montar();
     expect(screen.getByText("We couldn't read the database catalog right now. Check the connection and try again.")).toBeTruthy();
@@ -172,7 +172,7 @@ describe("PainelDeFontes", () => {
     expect(screen.getByText("1 table allowed")).toBeTruthy();
   });
 
-  it("10. tabela sem a coluna do cliente mostra aviso, não bloqueio", async () => {
+  it("10. a table without the customer's column shows a warning, not a blocker", async () => {
     preparar({ fontes: [] });
     montar({ colunaDoCliente: "telefone" });
     await userEvent.click(screen.getByRole("checkbox", { name: "Liberar public.wp_users" }));

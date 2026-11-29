@@ -33,29 +33,29 @@ const funil = (id: string): FunilDaLista => ({
 describe("vizinhoAoMover", () => {
   const lista = [funil("a"), funil("b"), funil("c"), funil("d")];
 
-  it("subir troca com quem está acima — o novo vizinho de cima é quem estava DUAS casas acima", () => {
+  it("moving up swaps with the item above — the new upper neighbor was TWO positions above", () => {
     expect(vizinhoAoMover(lista, 2, "subir")).toBe("a");
   });
 
-  it("subir da segunda posição leva ao topo (sem vizinho de cima)", () => {
+  it("moving up from second position reaches the top without an upper neighbor", () => {
     expect(vizinhoAoMover(lista, 1, "subir")).toBeNull();
   });
 
-  it("descer põe o funil logo abaixo do vizinho de baixo", () => {
+  it("moving down places the pipeline immediately below its lower neighbor", () => {
     expect(vizinhoAoMover(lista, 0, "descer")).toBe("b");
   });
 
-  it("descer do penúltimo aponta para o último", () => {
+  it("moving down from the penultimate position points to the last item", () => {
     expect(vizinhoAoMover(lista, 2, "descer")).toBe("d");
   });
 
-  it("não inventa vizinho fora da lista", () => {
+  it("does not invent a neighbor outside the list", () => {
     expect(vizinhoAoMover(lista, 0, "subir")).toBeNull();
     expect(vizinhoAoMover(lista, 3, "descer")).toBeNull();
   });
 });
 
-describe("gaveta do arquivo (#979)", () => {
+describe("archive drawer (#979)", () => {
   const vivo: FunilDaLista = {
     id: "f-vivo",
     name: "Orders",
@@ -91,7 +91,7 @@ describe("gaveta do arquivo (#979)", () => {
     );
   }
 
-  it("começa FECHADA e, ao abrir, mostra as duas saídas do funil arquivado", async () => {
+  it("starts CLOSED and, when opened, shows both actions for the archived pipeline", async () => {
     const user = userEvent.setup();
     tela();
 
@@ -106,7 +106,7 @@ describe("gaveta do arquivo (#979)", () => {
     expect(screen.getByTestId("excluir-arquivado-f-arq")).toBeInTheDocument();
   });
 
-  it("«Tirar do arquivo» manda SÓ { is_archived: false } — o único pedido que o PATCH aceita", async () => {
+  it("«Tirar do arquivo» sends ONLY { is_archived: false } — the only request PATCH accepts", async () => {
     const user = userEvent.setup();
     tela();
     await user.click(screen.getByTestId("arquivados-abrir"));
@@ -120,7 +120,7 @@ describe("gaveta do arquivo (#979)", () => {
     expect(arquivar).not.toHaveBeenCalled();
   });
 
-  it("«Excluir de vez» pede confirmação e só então manda definitivo: true", async () => {
+  it("«Excluir de vez» asks for confirmation and only then sends definitivo: true", async () => {
     const user = userEvent.setup();
     tela();
     await user.click(screen.getByTestId("arquivados-abrir"));
@@ -135,12 +135,12 @@ describe("gaveta do arquivo (#979)", () => {
     expect(arquivar).toHaveBeenCalledWith({ id: "f-arq", definitivo: true }, expect.anything());
   });
 
-  it("sem nada arquivado não há gaveta — gaveta vazia é ruído permanente", () => {
+  it("without archived items there is no drawer — an empty drawer is permanent noise", () => {
     tela({ arquivados: [] });
     expect(screen.queryByTestId("arquivados")).not.toBeInTheDocument();
   });
 
-  it("quem não gerencia não vê a gaveta — tirar do arquivo e excluir são manager+", () => {
+  it("users without management access do not see the drawer — unarchiving and deleting require manager+", () => {
     tela({ podeGerenciar: false });
     expect(screen.queryByTestId("arquivados")).not.toBeInTheDocument();
   });

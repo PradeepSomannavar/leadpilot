@@ -110,12 +110,12 @@ function classesDoLayout(): string[] {
   return screen.getByTestId("negocio-colunas").className.split(/\s+/).filter(Boolean);
 }
 
-describe("a página do negócio (#4151)", () => {
+describe("the deal page (#4151)", () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it("⭐ o negócio é o título da página, e o cabeçalho traz a etapa", () => {
+  it("⭐ the deal is the page title, and the header shows the stage", () => {
     montar();
 
     expect(screen.getByRole("heading", { level: 1, name: "Viagem Rio" })).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe("a página do negócio (#4151)", () => {
     expect(screen.getByTestId("dossie-etapa")).toBeInTheDocument();
   });
 
-  it("⭐ monta os blocos do negócio — contato, campos, tarefas e linha do tempo", () => {
+  it("⭐ mounts the deal sections — contact, fields, tasks and timeline", () => {
     montar();
 
     for (const peca of ["contato", "campos", "tarefas", "linha-do-tempo", "propostas"]) {
@@ -132,7 +132,7 @@ describe("a página do negócio (#4151)", () => {
     }
   });
 
-  it("⭐ o voltar aponta para o quadro COM o filtro, e a página não tem expandir", () => {
+  it("⭐ back points to the board WITH the filter, and the page has no expand action", () => {
     montar();
 
     const voltar = screen.getByTestId("negocio-voltar");
@@ -142,7 +142,7 @@ describe("a página do negócio (#4151)", () => {
     expect(screen.queryByTestId("dossie-expandir")).toBeNull();
   });
 
-  it("⭐ nasce de UMA coluna e vira duas só no desktop", () => {
+  it("⭐ starts with ONE column and becomes two only on desktop", () => {
     montar();
 
     const classes = classesDoLayout();
@@ -156,7 +156,7 @@ describe("a página do negócio (#4151)", () => {
     expect(classes).toContain("lg:grid-cols-2");
   });
 
-  it("dados e descrição à esquerda; tarefas e linha do tempo à direita", () => {
+  it("data and description on the left; tasks and timeline on the right", () => {
     montar();
 
     const colunas = screen.getByTestId("negocio-colunas");
