@@ -8,7 +8,7 @@ import { SQL_MYSQL_CRIAR_E_LIBERAR_VIEW, SQL_MYSQL_CRIAR_USUARIO } from "@/lib/e
 import { ComoCriarAcesso } from "./ComoCriarAcesso";
 
 describe("ComoCriarAcesso", () => {
-  it("no MySQL mostra o guia com os dois blocos de comando", () => {
+  it("MySQL shows the guide with both command blocks", () => {
     const { container } = render(<ComoCriarAcesso motor="mysql" />);
     expect(screen.getByTestId("como-criar-acesso")).toBeTruthy();
     expect(screen.getByText("How to create read-only access (quick guide)")).toBeTruthy();
@@ -16,7 +16,7 @@ describe("ComoCriarAcesso", () => {
     expect(container.textContent).toContain(SQL_MYSQL_CRIAR_E_LIBERAR_VIEW);
   });
 
-  it("no PostgreSQL não aparece (não há comando medido para ele)", () => {
+  it("PostgreSQL does not show it (there is no verified command for it)", () => {
     const { container } = render(<ComoCriarAcesso motor="postgres" />);
     expect(container.firstChild).toBeNull();
   });

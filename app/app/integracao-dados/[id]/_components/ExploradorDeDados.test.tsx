@@ -75,8 +75,8 @@ beforeEach(() => {
   window.HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
 });
 
-describe("ExploradorDeDados — visão compacta e redimensionável", () => {
-  it("começa compacta: valor truncado numa linha, sem alongar a célula", async () => {
+describe("ExploradorDeDados — compact and resizable view", () => {
+  it("starts compact: value truncated on one line without stretching the cell", async () => {
     await abrirGrade();
     expect(screen.getByText("descricao")).toBeInTheDocument();
     const celulaLonga = screen.getByText(DESCRICAO);
@@ -84,13 +84,13 @@ describe("ExploradorDeDados — visão compacta e redimensionável", () => {
     expect(celulaLonga.className).not.toContain("whitespace-pre-wrap");
   });
 
-  it("não quebra quando a PK chega crua (string) em vez de lista", async () => {
+  it("does not break when the PK arrives as a raw string instead of a list", async () => {
     render(<ExploradorDeDados connectionId="conn-1" />);
     await userEvent.click(screen.getByRole("button", { name: "legado" }));
     expect(await screen.findByText(DESCRICAO)).toBeInTheDocument();
   });
 
-  it("alarga a coluna pela seta do teclado na alça de redimensionamento", async () => {
+  it("widens the column using the keyboard arrow on the resize handle", async () => {
     await abrirGrade();
     const antes = larguraDaColuna(1);
     alcaDeColuna(1).focus();
@@ -98,7 +98,7 @@ describe("ExploradorDeDados — visão compacta e redimensionável", () => {
     expect(larguraDaColuna(1)).toBe(antes + 24);
   });
 
-  it("alarga a coluna arrastando a borda do cabeçalho, como numa planilha", async () => {
+  it("widens the column by dragging the header edge, as in a spreadsheet", async () => {
     await abrirGrade();
     const antes = larguraDaColuna(1);
     fireEvent.pointerDown(alcaDeColuna(1), { button: 0, clientX: 200, pointerId: 1 });
@@ -107,7 +107,7 @@ describe("ExploradorDeDados — visão compacta e redimensionável", () => {
     expect(larguraDaColuna(1)).toBe(antes + 60);
   });
 
-  it("aumenta a altura da linha arrastando a borda inferior e mostra o conteúdo quebrado", async () => {
+  it("increases row height by dragging the bottom edge and shows wrapped content", async () => {
     await abrirGrade();
     fireEvent.pointerDown(alcaDaLinha(0), { button: 0, clientY: 100, pointerId: 1 });
     fireEvent.pointerMove(document, { clientY: 160 });
@@ -119,7 +119,7 @@ describe("ExploradorDeDados — visão compacta e redimensionável", () => {
     expect(window.localStorage.getItem(CHAVE_ALTURAS)).toBeTruthy();
   });
 
-  it("guarda os ajustes de largura e altura por tabela no navegador", async () => {
+  it("stores width and height adjustments per table in the browser", async () => {
     await abrirGrade();
     alcaDeColuna(1).focus();
     await userEvent.keyboard("{ArrowRight}");

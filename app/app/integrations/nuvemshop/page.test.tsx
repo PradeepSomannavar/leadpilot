@@ -67,8 +67,8 @@ beforeEach(() => {
   createAdminClientMock.mockReturnValue({ from: () => builder });
 });
 
-describe("a promessa da tela aponta para o lugar certo", () => {
-  it("em português: o catálogo vai para Agente de IA › Conhecimento, não para CRM › Produtos", async () => {
+describe("the screen's promise points to the right place", () => {
+  it("in Portuguese: the catalog goes to Agente de IA › Conhecimento, not CRM › Produtos", async () => {
     loadAuthUserMock.mockResolvedValue(usuario("pt-BR"));
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
@@ -82,7 +82,7 @@ describe("a promessa da tela aponta para o lugar certo", () => {
     expect(html).not.toContain("Sincroniza pedidos, produtos e clientes");
   });
 
-  it("em espanhol: a mesma promessa, traduzida", async () => {
+  it("in Spanish: the same promise, translated", async () => {
     loadAuthUserMock.mockResolvedValue(usuario("es"));
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
@@ -91,7 +91,7 @@ describe("a promessa da tela aponta para o lugar certo", () => {
     expect(html).not.toContain("Sincroniza pedidos, produtos e clientes");
   });
 
-  it("controle positivo: organização que nunca conectou não ganha cartão de catálogo e a tela não quebra", async () => {
+  it("positive control: an organization that never connected gets no catalog card and the screen does not break", async () => {
     loadAuthUserMock.mockResolvedValue(usuario("pt-BR"));
     maybeSingleMock.mockResolvedValue({ data: null });
 

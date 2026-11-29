@@ -48,8 +48,8 @@ function prepararSessao() {
   });
 }
 
-describe("#3062 — a rota estável do negócio", () => {
-  it("redireciona para o quadro do funil COM o negócio no `?lead=`", async () => {
+describe("#3062 — the stable deal route", () => {
+  it("redirects to the pipeline board WITH the deal in `?lead=`", async () => {
     prepararSessao();
     maybeSingleMock.mockResolvedValue({ data: { id: "l-1", pipeline_id: "p-1" } });
 
@@ -59,7 +59,7 @@ describe("#3062 — a rota estável do negócio", () => {
     expect(notFoundMock).not.toHaveBeenCalled();
   });
 
-  it("filtra pela ORGANIZAÇÃO ativa — o negócio de outra org não é encontrado", async () => {
+  it("filters by the active ORGANIZATION — another org's deal is not found", async () => {
     prepararSessao();
     // A RLS enxerga as organizações do usuário; é este filtro que separa uma da
     // outra. Sem a linha da organização ativa, a resposta é `notFound()`.
@@ -74,7 +74,7 @@ describe("#3062 — a rota estável do negócio", () => {
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
-  it("negócio sem funil também responde `notFound()`", async () => {
+  it("a deal without a pipeline also returns `notFound()`", async () => {
     prepararSessao();
     maybeSingleMock.mockResolvedValue({ data: { id: "l-2", pipeline_id: null } });
 

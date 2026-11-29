@@ -76,8 +76,8 @@ function prepararSessao() {
   });
 }
 
-describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
-  it("monta a página do negócio em vez de redirecionar para o quadro", async () => {
+describe("#4151 — the full deal page route RENDERS", () => {
+  it("mounts the deal page instead of redirecting to the board", async () => {
     prepararSessao();
     maybeSingleMock
       .mockResolvedValueOnce({ data: { id: "l-1", title: "Viagem Rio", pipeline_id: "p-1" } })
@@ -99,7 +99,7 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
     expect(el.props.voltarHref).toBe("/app/pipelines/p-1");
   });
 
-  it("o `?voltar=` do quadro de origem chega à página, e é validado", async () => {
+  it("the source board's `?voltar=` reaches the page and is validated", async () => {
     prepararSessao();
     maybeSingleMock
       .mockResolvedValueOnce({ data: { id: "l-1", title: "Viagem Rio", pipeline_id: "p-1" } })
@@ -114,7 +114,7 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
     expect(el.props.voltarHref).toBe("/app/pipelines/p-1?tag=quente");
   });
 
-  it("a linha entregue ao componente cliente não leva a prova interna de `source_metadata`", async () => {
+  it("the row delivered to the client component excludes the internal `source_metadata` proof", async () => {
     prepararSessao();
     maybeSingleMock
       .mockResolvedValueOnce({
@@ -137,7 +137,7 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
     expect(JSON.stringify(el.props)).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
   });
 
-  it("filtra pela ORGANIZAÇÃO ativa — o negócio de outra org não é encontrado", async () => {
+  it("filters by the active ORGANIZATION — another org's deal is not found", async () => {
     prepararSessao();
     // A RLS enxerga as organizações do usuário; é este filtro que separa uma da
     // outra. Sem a linha da organização ativa, a resposta é `notFound()`.
@@ -152,7 +152,7 @@ describe("#4151 — a rota da página inteira do negócio RENDERIZA", () => {
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
-  it("negócio sem funil também responde `notFound()`", async () => {
+  it("a deal without a pipeline also returns `notFound()`", async () => {
     prepararSessao();
     maybeSingleMock
       .mockResolvedValueOnce({ data: { id: "l-2", title: "Sem funil", pipeline_id: null } })

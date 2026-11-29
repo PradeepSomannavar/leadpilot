@@ -53,19 +53,19 @@ vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
 
 const AVISO = /bateu o teto de 20\.000 negócios desta prévia/;
 
-describe("prévia da edição de campanha: o aviso do teto de 20.000", () => {
+describe("campaign edit preview: the 20.000 limit warning", () => {
   beforeEach(() => {
     previa.data.truncado = false;
     previa.isPending = false;
   });
 
-  it("recorte truncado: a edição mostra o aviso", async () => {
+  it("truncated selection: editing shows the warning", async () => {
     previa.data.truncado = true;
     render(<EditarCampanha id="c1" />);
     expect(await screen.findByText(AVISO)).toBeInTheDocument();
   });
 
-  it("recorte inteiro: nenhum aviso", async () => {
+  it("complete selection: no warning", async () => {
     render(<EditarCampanha id="c1" />);
     expect(await screen.findByDisplayValue("Reativação de clientes parados")).toBeInTheDocument();
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();

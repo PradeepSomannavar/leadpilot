@@ -38,26 +38,26 @@ vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
 
 const AVISO = /bateu o teto de 20\.000 negócios desta prévia/;
 
-describe("prévia da nova campanha: o aviso do teto de 20.000", () => {
+describe("new campaign preview: the 20.000 limit warning", () => {
   beforeEach(() => {
     previa.data.truncado = false;
     previa.isPending = false;
   });
 
-  it("recorte truncado: o operador VÊ o aviso na prévia", () => {
+  it("truncated selection: the operator SEES the warning in the preview", () => {
     previa.data.truncado = true;
     render(<NovaCampanha />);
     expect(screen.getByText(AVISO)).toBeInTheDocument();
   });
 
-  it("recorte inteiro: nenhum aviso — o campo não vira ruído", () => {
+  it("complete selection: no warning — the field does not become noise", () => {
     render(<NovaCampanha />);
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
   });
 });
 
-describe("nova campanha: a opção E-mail segue o módulo campanha_por_email", () => {
-  it("desligado (o padrão): não há escolha de canal nem campo de assunto", () => {
+describe("new campaign: the E-mail option follows the campanha_por_email module", () => {
+  it("disabled (the default): no channel choice or subject field", () => {
     render(<NovaCampanha />);
     expect(screen.queryByRole("radio", { name: "Email" })).not.toBeInTheDocument();
     expect(screen.queryByText("How the campaign reaches people")).not.toBeInTheDocument();
@@ -66,7 +66,7 @@ describe("nova campanha: a opção E-mail segue o módulo campanha_por_email", (
     expect(screen.getByLabelText("Send via the number")).toBeInTheDocument();
   });
 
-  it("ligado: a opção aparece, e escolhê-la troca o número pelo assunto", () => {
+  it("enabled: the option appears, and selecting it replaces the number with the subject", () => {
     render(<NovaCampanha emailLigado />);
     const radio = screen.getByRole("radio", { name: "Email" });
     expect(radio).not.toBeChecked();

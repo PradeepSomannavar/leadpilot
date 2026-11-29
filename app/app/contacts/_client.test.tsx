@@ -75,15 +75,15 @@ beforeEach(() => {
   podeEditar = true;
 });
 
-describe("caixas de seleção da lista de contatos", () => {
-  it("quem pode editar vê uma caixa por linha mais o 'selecionar todas'", () => {
+describe("contact list checkboxes", () => {
+  it("an editor sees a checkbox per row plus 'selecionar todas'", () => {
     renderLista();
     // Controle positivo: a consulta acha as caixas quando elas existem, então
     // o zero do caso de baixo é ausência, e não sonda cega.
     expect(caixas()).toHaveLength(3);
   });
 
-  it("sem contact.update (viewer), nenhuma caixa — nem de linha, nem 'todas'", () => {
+  it("without contact.update (viewer), no checkboxes — neither per-row nor 'todas'", () => {
     podeEditar = false;
     renderLista();
     expect(screen.getByText("Joana Prado")).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe("caixas de seleção da lista de contatos", () => {
 
   // Abaixo de `md` o cabeçalho da tabela some (lista em cartão), e com ele a
   // caixa "selecionar todas": o botão é a porta que a substitui.
-  it("o botão 'Selecionar todos' do celular marca todas as linhas", async () => {
+  it("the mobile 'Selecionar todos' button selects every row", async () => {
     const user = userEvent.setup();
     renderLista();
     await user.click(screen.getByRole("button", { name: "Select all visible contacts" }));
