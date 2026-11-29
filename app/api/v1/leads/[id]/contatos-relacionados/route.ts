@@ -142,15 +142,15 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (contact.organization_id !== orgId) continue;
     if (seen.has(contact.id)) continue;
     seen.add(contact.id);
-    const anonimizado = contact.is_anonymized === true;
+    const anonymized = contact.is_anonymized === true;
     result.push({
       contact_id: contact.id,
       nome: nomeDoContato(contact),
       papel: roleFromMetadata(link.metadata),
-      anonimizado,
+      anonimizado: anonymized,
             // The LGPD cascade already redacted the anonymized person's number; the route won't
             // show it anyway, so this doesn't depend on redaction having run.
-      ...(!anonimizado && contact.phone_number ? { telefone: contact.phone_number } : {}),
+      ...(!anonymized && contact.phone_number ? { telefone: contact.phone_number } : {}),
     });
   }
 

@@ -133,12 +133,12 @@ async function handle(req: NextRequest): Promise<Response> {
       puladas++;
       continue;
     }
-    const agora = new Date();
+    const lockedAt = new Date();
     const { data: locked, error: lockError } = await admin
       .from("importacoes_de_historico")
       .update({
-        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(agora.getTime() + LOCK_MS).toISOString() },
-        updated_at: agora.toISOString(),
+        cursor: { ...(l.cursor ?? {}), trava_ate: new Date(lockedAt.getTime() + LOCK_MS).toISOString() },
+        updated_at: lockedAt.toISOString(),
       } as never)
       .eq("id", l.id)
       .eq("organization_id", l.organization_id)

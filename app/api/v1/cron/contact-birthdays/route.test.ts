@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { diasDeAniversarioAgora, HORA_DE_PARABENIZAR } from "./route";
 
 /** 12:00 UTC is 09:00 in São Paulo (UTC-3), the time to congratulate. */
-const AS_NOVE_EM_SP = new Date("2026-09-14T12:00:00.000Z");
+const NINE_AM_IN_SAO_PAULO = new Date("2026-09-14T12:00:00.000Z");
 
 describe("diasDeAniversarioAgora", () => {
   it("on the exact hour, returns the local day", () => {
-    expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "America/Sao_Paulo")).toEqual([914]);
+    expect(diasDeAniversarioAgora(NINE_AM_IN_SAO_PAULO, "America/Sao_Paulo")).toEqual([914]);
   });
 
   it("outside the exact hour it returns nothing — which is what makes the hourly sweep act once", () => {
@@ -18,8 +18,8 @@ describe("diasDeAniversarioAgora", () => {
   it("the SAME instant acts in one timezone and not in another", () => {
     // It's the whole rule in one assertion: at 09:00 in São Paulo it's 14:00 in
     // Lisbon, and there nobody is congratulated yet.
-    expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "America/Sao_Paulo")).toEqual([914]);
-    expect(diasDeAniversarioAgora(AS_NOVE_EM_SP, "Europe/Lisbon")).toEqual([]);
+    expect(diasDeAniversarioAgora(NINE_AM_IN_SAO_PAULO, "America/Sao_Paulo")).toEqual([914]);
+    expect(diasDeAniversarioAgora(NINE_AM_IN_SAO_PAULO, "Europe/Lisbon")).toEqual([]);
   });
 
   it("the day is the LOCAL one, not UTC's", () => {

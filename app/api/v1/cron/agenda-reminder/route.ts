@@ -211,11 +211,11 @@ export function montarLembrete(input: {
 /** An eve-of appointment that falls on the SAME LOCAL DAY it was scheduled, in the organization's timezone. */
 export function vesperaNoDiaDaMarcacao(
   starts: Date,
-  degrauMin: number,
-  marcadoEm: Date | null | undefined,
+  offsetMinutes: number,
+  scheduledAt: Date | null | undefined,
   timezone: string | null | undefined,
 ): boolean {
-  if (!marcadoEm || !timezone || degrauMin < 1440) return false;
+  if (!scheduledAt || !timezone || offsetMinutes < 1440) return false;
   // `organizations.timezone` is free text (Zod only limits its length):
   let day: Intl.DateTimeFormat;
   try {
@@ -223,7 +223,7 @@ export function vesperaNoDiaDaMarcacao(
   } catch {
     return false;
   }
-  return day.format(new Date(starts.getTime() - degrauMin * 60_000)) === day.format(marcadoEm);
+  return day.format(new Date(starts.getTime() - offsetMinutes * 60_000)) === day.format(scheduledAt);
 }
 
 /** Which reminder steps are overdue and have not been sent yet. */

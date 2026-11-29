@@ -209,10 +209,10 @@ describe("POST /api/v1/leads/[id]/move", () => {
     it("pipeline without obrigatorio_em behaves exactly as today (control for criterion 3)", async () => {
     // The field has `required: true` (the old asterisk) but NO rule for
     // when to require it: the move still succeeds with an empty field.
-    const soAsterisco = {
+    const asteriskOnly = {
       fields: [{ key: "concorrente", label: "Concorrente", type: "text", required: true }],
     };
-    vi.mocked(createClient).mockResolvedValue(fakeDatabase(soAsterisco) as never);
+    vi.mocked(createClient).mockResolvedValue(fakeDatabase(asteriskOnly) as never);
     const { POST } = await import("./route");
 
     const response = await POST(

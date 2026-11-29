@@ -92,7 +92,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .select("id", { count: "exact", head: true })
       .eq("organization_id", org);
     if (disabledIds.length > 0) q = q.not("channel_session_id", "in", `(${disabledIds.join(",")})`);
-    for (const [coluna, value] of tabFilters) q = q.eq(coluna, value);
+    for (const [column, value] of tabFilters) q = q.eq(column, value);
     // The marker enters through the LIST rule — the same function, not a second one.
     q = aplicarMarcadores(q, markers, mode);
     if (personalIds.length > 0) q = q.not("contact_id", "in", `(${personalIds.join(",")})`);
@@ -133,10 +133,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     // Mine IGNORES the assignee chosen by the manager: the tab list requests
     // `assigned_to=me`, which wins over the choice.
     (participatedIds.length > 0
-      ? countExact(auxiliares.filter(([coluna]) => coluna !== "assigned_to_user_id")).or(
+      ? countExact(auxiliares.filter(([column]) => column !== "assigned_to_user_id")).or(
           `assigned_to_user_id.eq.${user.id},id.in.(${participatedIds.join(",")})`,
         )
-      : countExact(auxiliares.filter(([coluna]) => coluna !== "assigned_to_user_id")).eq(
+      : countExact(auxiliares.filter(([column]) => column !== "assigned_to_user_id")).eq(
           "assigned_to_user_id",
           user.id,
         ))

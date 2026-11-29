@@ -210,8 +210,8 @@ export async function devolverConversasAoRodizio(
     rows.map((l) => l.id),
   );
 
-  let devolvidas = 0;
-  let falhas = 0;
+  let returned = 0;
+  let failures = 0;
   for (const row of rows) {
     const event = events.get(row.id);
     const conversation: ConversaEntregueAoRodizio = {
@@ -222,16 +222,16 @@ export async function devolverConversasAoRodizio(
 
         // Cheap gate first: only those that pass it cost a query for the
     // message.
-    const portao = avaliarEntregaAoRodizio(conversation, { prazoPorOrg: deadlineByOrg, agoraMs: now.getTime() });
-    if (!portao.candidata) continue;
+    const gate = avaliarEntregaAoRodizio(conversation, { prazoPorOrg: deadlineByOrg, agoraMs: now.getTime() });
+    if (!gate.candidata) continue;
 
     const reply = await lastHumanReply(admin, conversation.organization_id, conversation.id);
     if (!reply.lido) continue;
-    if (houveRespostaHumanaDepoisDaEntrega(portao.entregueEm, reply.em)) continue;
+    if (houveRespostaHumanaDepoisDaEntrega(gate.entregueEm, reply.em)) continue;
 
-    const r = await returnToRotation(admin, conversation, portao.minutos, now);
+    const r = await returnToRotation(admin, conversation, gate.minutos, now);
     if (r.ok) {
-      devolvidas++;
+      returned++;
             // One row per conversation: the RUN row says the cron ran; this says
             // WHAT happened and to whom.
       await audit({
@@ -244,9 +244,9 @@ export async function devolverConversasAoRodizio(
         metadata: {
           actor_type: CRON_ACTOR.type,
           user_id: conversation.assigned_to_user_id,
-          apos_minutos: portao.minutos,
+          apos_minutos: gate.minutos,
           devolucoes: r.devolucoes,
-          entregue_em: portao.entregueEm,
+          entregue_em: gate.entregueEm,
         },
       });
       continue;
@@ -254,7 +254,7 @@ export async function devolverConversasAoRodizio(
         // Benign race: the person took over the conversation between read and write and
         // won — the final state is what we wanted (the conversation has an owner).
     if (r.erro === "assignment_conflict") continue;
-    falhas++;
+    failures++;
     logger.error("[rodizio-devolucao] devolução ao rodízio falhou", {
       conversation_id: conversation.id,
       organization_id: conversation.organization_id,
@@ -264,7 +264,7 @@ export async function devolverConversasAoRodizio(
     });
   }
 
-  return { organizacoes: deadlineByOrg.size, examinadas: rows.length, devolvidas, falhas };
+  return { organizacoes: deadlineByOrg.size, examinadas: rows.length, devolvidas: returned, falhas: failures };
 }
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */

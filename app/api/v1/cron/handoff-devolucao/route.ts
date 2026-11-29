@@ -125,15 +125,15 @@ export async function devolverHandoffsVencidos(
     agoraMs: now.getTime(),
   });
 
-  let devolvidas = 0;
-  let falhas = 0;
+  let returned = 0;
+  let failures = 0;
   for (const { conversa: conversation, minutos: minutes } of overdue) {
     const r = await devolverAtendimentoAoAgente(
       { supabase: admin, organizationId: conversation.organization_id, actor: CRON_ACTOR, requestId },
       { conversationId: conversation.id, origem: { automatica: { minutos: minutes } } },
     );
     if (r.ok) {
-      devolvidas++;
+      returned++;
       continue;
     }
     // `assignment_conflict` comes out of FOUR points of `devolverAtendimentoAoAgente`
@@ -149,7 +149,7 @@ export async function devolverHandoffsVencidos(
       });
       continue;
     }
-    falhas++;
+    failures++;
     logger.error("[handoff-devolucao] devolução falhou", {
       conversation_id: conversation.id,
       organization_id: conversation.organization_id,
@@ -159,7 +159,7 @@ export async function devolverHandoffsVencidos(
     });
   }
 
-  return { organizacoes: deadlineByOrg.size, examinadas: conversations.length, devolvidas, falhas };
+  return { organizacoes: deadlineByOrg.size, examinadas: conversations.length, devolvidas: returned, falhas: failures };
 }
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
