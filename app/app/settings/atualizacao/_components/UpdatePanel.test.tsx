@@ -44,8 +44,8 @@ const CHANGELOG_LONGO: SystemVersion = {
   run: null,
 };
 
-describe("tela de atualização — o botão não fica atrás do changelog", () => {
-  it("'Atualizar agora' aparece ANTES de 'O que muda', mesmo com changelog extenso", () => {
+describe("update screen — the button is not hidden behind the changelog", () => {
+  it("'Atualizar agora' appears BEFORE 'O que muda', even with a long changelog", () => {
     renderTela(CHANGELOG_LONGO);
 
     const botao = screen.getByRole("button", { name: "Update now" });
@@ -56,7 +56,7 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
     ).toBe(true);
   });
 
-  it("o aviso 'Requer atenção' continua ANTES do botão — ele pesa na decisão de clicar", () => {
+  it("the 'Requer atenção' warning stays BEFORE the button — it informs the decision to click", () => {
     renderTela({
       ...CHANGELOG_LONGO,
       notes: {
@@ -73,7 +73,7 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
     );
   });
 
-  it("o aviso de histórico incompleto continua ANTES do botão — com ele, o 'Requer atenção' pode estar faltando itens", () => {
+  it("the incomplete-history warning stays BEFORE the button — 'Requer atenção' may be missing items", () => {
     renderTela({
       ...CHANGELOG_LONGO,
       notes: { ...CHANGELOG_LONGO.notes!, complete: false },
@@ -88,7 +88,7 @@ describe("tela de atualização — o botão não fica atrás do changelog", () 
   });
 });
 
-describe("tela de atualização — o aviso de 'sem SMTP'", () => {
+describe("update screen — the 'sem SMTP' warning", () => {
   const SEM_SMTP: SystemVersion = {
     current_version: "1.0.0",
     is_owner: true,
@@ -100,7 +100,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     run: null,
   };
 
-  it("⭐ sem SMTP: o aviso aparece, diz o que não sai e onde configurar", () => {
+  it("⭐ without SMTP: the warning appears, explains what cannot be sent and where to configure it", () => {
     renderTela(SEM_SMTP);
 
     expect(screen.getByTestId("aviso-sem-smtp")).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     expect(screen.getByTestId("aviso-sem-smtp").textContent).not.toMatch(/e-mail nenhum/);
   });
 
-  it("o aviso vem ANTES do conteúdo — ele é da instalação, não do estado da atualização", () => {
+  it("the warning comes BEFORE the content — it belongs to the installation, not the update state", () => {
     renderTela(SEM_SMTP);
 
     const aviso = screen.getByTestId("aviso-sem-smtp");
@@ -127,7 +127,7 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     ).toBe(true);
   });
 
-  it("atravessa o estado de espera: o dono vê o aviso mesmo com atualização em curso", () => {
+  it("persists through waiting: the owner sees the warning even while an update is running", () => {
     renderTela({
       ...SEM_SMTP,
       latest_version: "1.5.0",
@@ -147,13 +147,13 @@ describe("tela de atualização — o aviso de 'sem SMTP'", () => {
     expect(screen.getByTestId("aviso-sem-smtp")).toBeInTheDocument();
   });
 
-  it("⭐ CONTROLE — COM SMTP configurado: nenhum aviso", () => {
+  it("⭐ CONTROL — WITH SMTP configured: no warning", () => {
     renderTela({ ...SEM_SMTP, smtp_configured: true });
 
     expect(screen.queryByTestId("aviso-sem-smtp")).toBeNull();
   });
 
-  it("campo ausente (quem não é dono, ou fora do servidor único): a tela não afirma nada", () => {
+  it("field absent (not the owner or not single-server): the screen makes no assertion", () => {
     const semCampo: SystemVersion = { ...SEM_SMTP };
     delete semCampo.smtp_configured;
 
@@ -185,8 +185,8 @@ function rodada(overrides: Partial<NonNullable<SystemVersion["run"]>> = {}): Sys
   };
 }
 
-describe("tela de atualização — a rodada conta a disputa do banco", () => {
-  it("terminou com disputa: a tela mostra o resumo em português de gente", () => {
+describe("update screen — the run reports database contention", () => {
+  it("finished with contention: the screen shows the summary in plain Portuguese", () => {
     renderTela(rodada());
 
     // Não é log cru nem código: é frase. Os números vêm do estado persistido.
@@ -197,14 +197,14 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
     ).toBeInTheDocument();
   });
 
-  it("e diz ONDE está o detalhe — o .update.log, que até aqui era o único lugar que sabia", () => {
+  it("also says WHERE the details are — .update.log, previously the only place that knew", () => {
     renderTela(rodada());
 
     const ponteiro = screen.getByText(/\.update\.log/);
     expect(ponteiro.textContent).toContain("The detail of each run is in the .update.log file, in the project folder on the server.");
   });
 
-  it("o resumo e o ponteiro vêm JUNTOS — apontar o log sem contar o resumo seria jogar o problema pra trás da tela", () => {
+  it("summary and pointer appear TOGETHER — pointing to the log without a summary would hide the problem behind the screen", () => {
     renderTela(rodada());
 
     const resumo = screen.getByText(/two passes/);
@@ -214,7 +214,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
     ).toBe(true);
   });
 
-  it("rodada medida SEM disputa: conta que foi de uma vez e não aponta log nenhum", () => {
+  it("run measured WITHOUT contention: reports a single attempt and points to no log", () => {
     // O controle do issue: aviso sem motivo vira ruído, e quem para de ler o
     // ruído para de ler o aviso. Endereço de log é linha só quando há o que ler.
     renderTela(rodada({ rodada_do_banco: { disputa: false, retentativas: 0, passada: 1 } }));
@@ -223,14 +223,14 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
     expect(screen.queryByText(/\.update\.log/)).not.toBeInTheDocument();
   });
 
-  it("ninguém mediu a rodada: a tela fica calada — nem resumo, nem ponteiro", () => {
+  it("nobody measured the run: the screen stays silent — no summary or pointer", () => {
     renderTela(rodada({ rodada_do_banco: null }));
 
     expect(screen.queryByText(/contention with the live system/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\.update\.log/)).not.toBeInTheDocument();
   });
 
-  it("no desfecho em que o servidor voltou atrás também: quem clicou tem o direito de saber", () => {
+  it("also in the outcome where the server rolled back: the person who clicked has the right to know", () => {
     renderTela({
       ...rodada({
         status: "failed_rolled_back",
@@ -245,7 +245,7 @@ describe("tela de atualização — a rodada conta a disputa do banco", () => {
   });
 });
 
-describe("tela de atualização — o aviso da volta automática (#2757)", () => {
+describe("update screen — automatic rollback warning (#2757)", () => {
   const QUANDO = "2026-10-16T17:10:00.000Z";
 
   function volta(overrides: Partial<NonNullable<SystemVersion["run"]>> = {}): SystemVersion {
@@ -270,7 +270,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     };
   }
 
-  it("⭐ diz para onde voltou, a hora e o porquê — em linguagem de gente", () => {
+  it("⭐ reports the rollback destination, time and reason — in plain language", () => {
     renderTela(volta());
 
     const aviso = screen.getByTestId("volta-automatica");
@@ -288,7 +288,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     expect(texto).not.toMatch(/healthcheck|update\.sh|exit|rc=/);
   });
 
-  it("sem a hora (run antigo, sem finished_at): o aviso sai sem inventar horário", () => {
+  it("without a time (legacy run, no finished_at): the warning invents no timestamp", () => {
     renderTela(volta({ finished_at: null }));
 
     const texto = screen.getByTestId("volta-automatica").textContent ?? "";
@@ -296,7 +296,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     expect(texto).not.toMatch(/\d{2}h\d{2}/);
   });
 
-  it("CONTROLE — volta pedida pela tela: nenhum aviso de 'sozinho'", () => {
+  it("CONTROL — rollback requested through the screen: no 'sozinho' warning", () => {
     renderTela(volta({ volta_automatica: false }));
 
     expect(screen.queryByTestId("volta-automatica")).toBeNull();
@@ -305,14 +305,14 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
     ).toBeInTheDocument();
   });
 
-  it("⭐ a volta que TERMINOU não oferece o botão de voltar — o alvo dele já é a versão no ar", () => {
+  it("⭐ COMPLETED rollback offers no rollback button — its target is already the running version", () => {
     renderTela(volta());
 
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
     expect(screen.getByText(/which is the one now live, and your data is intact\./)).toBeInTheDocument();
   });
 
-  it("⭐ a volta que NÃO terminou mantém o botão e para de afirmar que a versão está no ar", () => {
+  it("⭐ INCOMPLETE rollback keeps the button and stops claiming the version is running", () => {
     renderTela(volta({ status: "failed" }));
 
     expect(
@@ -323,7 +323,7 @@ describe("tela de atualização — o aviso da volta automática (#2757)", () =>
   });
 });
 
-describe("tela de atualização — retrato velho do host (#3488)", () => {
+describe("update screen — stale host snapshot (#3488)", () => {
   const ULTIMA_BATIDA = "2026-10-26T14:45:02.000Z";
 
   /** O estado exato de produção durante a janela das 4h15 de silêncio. */
@@ -342,7 +342,7 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     run: null,
   };
 
-  it("⭐ (a) retrato velho NÃO diz 'é a mais recente' — diz que não sabe", () => {
+  it("⭐ (a) stale snapshot does NOT say 'é a mais recente' — says it does not know", () => {
     renderTela(RETRATO_VELHO);
 
     expect(screen.queryByText("It's the latest. There's nothing to do.")).toBeNull();
@@ -360,7 +360,7 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     expect(screen.getByText(/If it takes a while, check the server's internet connection or ask whoever looks after it for help\./)).toBeInTheDocument();
   });
 
-  it("agente offline preserva o caminho manual, mesmo com retrato velho", () => {
+  it("offline agent preserves the manual path, even with a stale snapshot", () => {
     renderTela({ ...RETRATO_VELHO, agent_online: false });
 
     expect(screen.getByText("Automatic update unavailable")).toBeInTheDocument();
@@ -368,14 +368,14 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     expect(screen.queryByText("I don't know if there's a new version")).toBeNull();
   });
 
-  it("⭐ (b) CONTROLE — retrato fresco PODE dizer 'é a mais recente'", () => {
+  it("⭐ (b) CONTROL — fresh snapshot MAY say 'é a mais recente'", () => {
     renderTela({ ...RETRATO_VELHO, agent_stale: false });
 
     expect(screen.getByText("It's the latest. There's nothing to do.")).toBeInTheDocument();
     expect(screen.queryByText("I don't know if there's a new version")).toBeNull();
   });
 
-  it("(c) CONTROLE — retrato velho com versão nova anunciada mantém o botão", () => {
+  it("(c) CONTROL — stale snapshot with a newly announced version keeps the button", () => {
     renderTela({
       ...RETRATO_VELHO,
       latest_version: "1.90.0",
@@ -386,14 +386,14 @@ describe("tela de atualização — retrato velho do host (#3488)", () => {
     expect(screen.queryByText("I don't know if there's a new version")).toBeNull();
   });
 
-  it("retrato velho ainda diz qual é a versão instalada — só não afirma que ela é a última", () => {
+  it("a stale snapshot still reports the installed version — just does not claim it is the latest", () => {
     renderTela(RETRATO_VELHO);
 
     expect(screen.getByText(/Installed version:/)).toBeInTheDocument();
   });
 });
 
-describe("tela de atualização — recusa por falta do código leva ao desafio", () => {
+describe("update screen — rejection for a missing code leads to the challenge", () => {
   const SEM_CODIGO = new ApiError(403, "mfa_required", undefined, "req-1", "Confirme o código.");
 
   const FALHOU: SystemVersion = {
@@ -421,7 +421,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
     vi.mocked(apiClient.post).mockRejectedValue(erro);
   }
 
-  it("⭐ 'Atualizar agora' recusado por mfa_required leva ao código", async () => {
+  it("⭐ 'Atualizar agora' rejected with mfa_required leads to the code", async () => {
     recusar(SEM_CODIGO);
     renderTela(CHANGELOG_LONGO);
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
@@ -430,7 +430,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
     expect(screen.queryByText("Não consegui iniciar a atualização", { exact: false })).toBeNull();
   });
 
-  it("⭐ 'Voltar para a versão anterior' recusado por mfa_required leva ao código", async () => {
+  it("⭐ 'Voltar para a versão anterior' rejected with mfa_required leads to the code", async () => {
     recusar(SEM_CODIGO);
     renderTela(FALHOU);
     fireEvent.click(screen.getByRole("button", { name: "Go back to the previous version" }));
@@ -439,7 +439,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
     expect(screen.queryByText("Não consegui pedir a volta", { exact: false })).toBeNull();
   });
 
-  it("CONTROLE: outra falha mostra a frase e fica na tela", async () => {
+  it("CONTROL: another failure shows the sentence and stays on screen", async () => {
     recusar(new ApiError(500, "internal_error", undefined, "req-2", "boom"));
     renderTela(CHANGELOG_LONGO);
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
@@ -449,7 +449,7 @@ describe("tela de atualização — recusa por falta do código leva ao desafio"
   });
 });
 
-describe("tela de atualização — o botão de força (#2756)", () => {
+describe("update screen — force button (#2756)", () => {
   function falha(overrides: Partial<NonNullable<SystemVersion["run"]>> = {}): SystemVersion {
     return {
       current_version: "1.5.0",
@@ -485,7 +485,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     vi.mocked(apiClient.post).mockReset();
   }
 
-  it("⭐ estado de falha: 'Forçar atualização' fica JUNTO do comando de copia", () => {
+  it("⭐ failure state: 'Forçar atualização' stays BESIDE the copyable command", () => {
     renderTela(falha());
 
     const botao = screen.getByRole("button", { name: "Force update" });
@@ -501,7 +501,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
   });
 
-  it("⭐ o clique manda SÓ { force: true } — nenhum caminho vem do cliente", async () => {
+  it("⭐ clicking sends ONLY { force: true } — no path comes from the client", async () => {
     semMfa();
     vi.mocked(apiClient.post).mockResolvedValue({});
     renderTela(falha());
@@ -515,7 +515,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(vi.mocked(apiClient.post).mock.calls[0]?.[1]).toEqual({ force: true });
   });
 
-  it("fora de release: o comando é o `--force` puro e o botão continua — é o caso em que a volta recusa", () => {
+  it("outside a release: the command is plain `--force` and the button remains — the case where rollback refuses", () => {
     renderTela(falha({ from_version: "dev-abc1234" }));
 
     expect(screen.getByRole("button", { name: "Force update" })).toBeInTheDocument();
@@ -523,14 +523,14 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
 
-  it("a volta que TERMINOU também ganha o força — ali o comando é a saída clicável", () => {
+  it("COMPLETED rollback also gets the force action — the command is the clickable way forward", () => {
     renderTela(falha({ status: "failed_rolled_back", volta_automatica: true }));
 
     expect(screen.getByRole("button", { name: "Force update" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
 
-  it("CONTROLE — estado normal: nenhum 'Forçar', o 'Atualizar agora' de sempre", () => {
+  it("CONTROL — normal state: no 'Forçar', just the usual 'Atualizar agora'", () => {
     renderTela(CHANGELOG_LONGO);
 
     expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
@@ -538,7 +538,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(screen.queryByText("bash hostgator-setup-kit/update.sh --force")).toBeNull();
   });
 
-  it("⭐ 'Forçar atualização' recusado por mfa_required leva ao código", async () => {
+  it("⭐ 'Forçar atualização' rejected with mfa_required leads to the code", async () => {
     semMfa();
     vi.mocked(apiClient.post).mockRejectedValue(
       new ApiError(403, "mfa_required", undefined, "req-3", "Confirme o código."),
@@ -551,7 +551,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(screen.queryByText("Não consegui iniciar a atualização", { exact: false })).toBeNull();
   });
 
-  it("outra falha mostra a frase UMA vez — o força não repete o que o 'Voltar' já diz", async () => {
+  it("another failure shows the sentence ONCE — force does not repeat what 'Voltar' already says", async () => {
     semMfa();
     vi.mocked(apiClient.post).mockRejectedValue(
       new ApiError(500, "internal_error", undefined, "req-4", "boom"),
@@ -566,7 +566,7 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     ).toHaveLength(1);
     expect(irAoDesafioDeMfa).not.toHaveBeenCalled();
   });
-  it("agente legado não recebe promessa de força pela tela", () => {
+  it("a legacy agent is not promised a force action through the screen", () => {
     renderTela({ ...falha(), identity: undefined, force_update_supported: undefined });
     expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
     expect(
@@ -574,12 +574,12 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     ).toBeInTheDocument();
   });
 
-  it("sem anúncio do host confirmado não oferece força", () => {
+  it("without a confirmed host announcement, offers no force action", () => {
     renderTela({ ...falha(), force_update_supported: false });
     expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
   });
 
-  it("personalização não ganha força mesmo com capacidade anunciada", () => {
+  it("customization gets no force action even with the capability announced", () => {
     const dados = falha();
     renderTela({
       ...dados,
@@ -589,13 +589,13 @@ describe("tela de atualização — o botão de força (#2756)", () => {
     expect(screen.queryByRole("button", { name: "Force update" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
-  it("origem com sufixo usa o comando sem tag e não oferece volta para uma imagem inexistente", () => {
+  it("an origin with a suffix uses the untagged command and offers no rollback to a nonexistent image", () => {
     renderTela(falha({ from_version: "1.4.2-dev" }));
     expect(screen.getByText("bash hostgator-setup-kit/update.sh --force")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Go back to the previous version" })).toBeNull();
   });
 
-  it("identidade moderna preserva o destino, a hora e o motivo da volta automática", () => {
+  it("modern identity preserves the automatic rollback destination, time and reason", () => {
     const quando = "2026-10-20T12:13:00.000Z";
     renderTela(
       falha({ status: "failed_rolled_back", volta_automatica: true, finished_at: quando }),
