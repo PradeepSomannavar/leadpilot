@@ -1,5 +1,5 @@
 "use client";
-/** Configuração de campanhas — as três coisas que valem para TODAS elas. */
+/** Campaign settings — the three things that apply to ALL campaigns. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -43,38 +43,38 @@ export function ConfiguracaoDeCampanhas() {
         </p>
       </header>
 
-      <Padroes />
-      <TextosSalvos />
-      <ListaDeExclusao />
+      <Defaults />
+      <SavedTexts />
+      <SuppressionList />
     </div>
   );
 }
 
-function Padroes() {
+function Defaults() {
   const t = useT();
   const q = useConfiguracaoDeCampanhas();
-  const salvar = useSalvarConfiguracao();
-  const [atribuicao, setAtribuicao] = useState("");
-  const [intervalo, setIntervalo] = useState("");
-  const [tetoDia, setTetoDia] = useState("");
-  const [tetoHora, setTetoHora] = useState("");
-  const [inicio, setInicio] = useState("");
-  const [fim, setFim] = useState("");
-  const [carregado, setCarregado] = useState(false);
+  const save = useSalvarConfiguracao();
+  const [assignment, setAssignment] = useState("");
+  const [interval, campaignSetInterval] = useState("");
+  const [dailyCap, setDailyCap] = useState("");
+  const [hourlyCap, setHourlyCap] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const c = q.data?.configuracao;
-    if (!c || carregado) return;
-    setAtribuicao(String(c.atribuicao_horas));
-    setIntervalo(txt(c.intervalo_segundos));
-    setTetoDia(txt(c.teto_diario));
-    setTetoHora(txt(c.teto_horario));
-    setInicio(txt(c.janela_inicio_hora));
-    setFim(txt(c.janela_fim_hora));
-    setCarregado(true);
-  }, [q.data, carregado]);
+    if (!c || loaded) return;
+    setAssignment(String(c.atribuicao_horas));
+    campaignSetInterval(txt(c.intervalo_segundos));
+    setDailyCap(txt(c.teto_diario));
+    setHourlyCap(txt(c.teto_horario));
+    setStart(txt(c.janela_inicio_hora));
+    setEnd(txt(c.janela_fim_hora));
+    setLoaded(true);
+  }, [q.data, loaded]);
 
-  if (q.isLoading || !carregado) return <Skeleton className="h-64 w-full" />;
+  if (q.isLoading || !loaded) return <Skeleton className="h-64 w-full" />;
 
   return (
     <Card className="space-y-4 p-4">
@@ -92,8 +92,8 @@ function Padroes() {
           type="number"
           min={1}
           max={720}
-          value={atribuicao}
-          onChange={(e) => setAtribuicao(e.target.value)}
+          value={assignment}
+          onChange={(e) => setAssignment(e.target.value)}
         />
         <p className="text-sm text-muted-foreground">
           {t("A message that arrives after this deadline is a new conversation, not a reply to the campaign. This changes the number of replies the screen shows, including for campaigns already sent.")}
@@ -101,12 +101,12 @@ function Padroes() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="p-intervalo" rotulo={t("Minimum interval between messages (seconds)")} valor={intervalo} onChange={setIntervalo} />
-        <Campo id="p-dia" rotulo={t("Maximum per day")} valor={tetoDia} onChange={setTetoDia} />
-        <Campo id="p-hora" rotulo={t("Maximum per hour")} valor={tetoHora} onChange={setTetoHora} />
+        <Field id="p-intervalo" rotulo={t("Minimum interval between messages (seconds)")} valor={interval} onChange={campaignSetInterval} />
+        <Field id="p-dia" rotulo={t("Maximum per day")} valor={dailyCap} onChange={setDailyCap} />
+        <Field id="p-hora" rotulo={t("Maximum per hour")} valor={hourlyCap} onChange={setHourlyCap} />
         <div />
-        <Campo id="p-inicio" rotulo={t("Send only starting at (time)")} valor={inicio} onChange={setInicio} />
-        <Campo id="p-fim" rotulo={t("Stop sending at (time)")} valor={fim} onChange={setFim} />
+        <Field id="p-inicio" rotulo={t("Send only starting at (time)")} valor={start} onChange={setStart} />
+        <Field id="p-fim" rotulo={t("Stop sending at (time)")} valor={end} onChange={setEnd} />
       </div>
 
       <p className="text-sm text-muted-foreground">
@@ -120,21 +120,21 @@ function Padroes() {
       <div className="flex items-center gap-3">
         <Button
           size="sm"
-          disabled={salvar.isPending}
+          disabled={save.isPending}
           onClick={() =>
-            salvar.mutate({
-              atribuicao_horas: Number(atribuicao) || 72,
-              intervalo_segundos: num(intervalo),
-              teto_diario: num(tetoDia),
-              teto_horario: num(tetoHora),
-              janela_inicio_hora: num(inicio),
-              janela_fim_hora: num(fim),
+            save.mutate({
+              atribuicao_horas: Number(assignment) || 72,
+              intervalo_segundos: num(interval),
+              teto_diario: num(dailyCap),
+              teto_horario: num(hourlyCap),
+              janela_inicio_hora: num(start),
+              janela_fim_hora: num(end),
             })
           }
         >
-          {salvar.isPending ? t("Saving…") : t("Save defaults")}
+          {save.isPending ? t("Saving…") : t("Save defaults")}
         </Button>
-        {salvar.isSuccess && !salvar.isPending && (
+        {save.isSuccess && !save.isPending && (
           <span className="text-sm text-success-fg">{t("Defaults saved.")}</span>
         )}
       </div>
@@ -142,13 +142,13 @@ function Padroes() {
   );
 }
 
-function TextosSalvos() {
+function SavedTexts() {
   const t = useT();
   const q = useTextosSalvos();
-  const salvar = useSalvarTexto();
-  const apagar = useApagarTexto();
-  const [nome, setNome] = useState("");
-  const [corpo, setCorpo] = useState("");
+  const save = useSalvarTexto();
+  const remove = useApagarTexto();
+  const [campaignName, setName] = useState("");
+  const [body, setBody] = useState("");
 
   return (
     <Card className="space-y-4 p-4">
@@ -161,30 +161,30 @@ function TextosSalvos() {
 
       <div className="space-y-2">
         <Label htmlFor="t-nome">{t("Name")}</Label>
-        <Input id="t-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={t("E.g.: First contact — producer")} />
+        <Input id="t-nome" value={campaignName} onChange={(e) => setName(e.target.value)} placeholder={t("E.g.: First contact — producer")} />
         <Label htmlFor="t-corpo">{t("Text")}</Label>
-        <Textarea id="t-corpo" rows={4} value={corpo} onChange={(e) => setCorpo(e.target.value)} />
+        <Textarea id="t-corpo" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
         <Button
           size="sm"
-          disabled={nome.trim() === "" || corpo.trim() === "" || salvar.isPending}
+          disabled={campaignName.trim() === "" || body.trim() === "" || save.isPending}
           onClick={async () => {
-            await salvar.mutateAsync({ name: nome.trim(), body: corpo.trim() });
-            setNome("");
-            setCorpo("");
+            await save.mutateAsync({ name: campaignName.trim(), body: body.trim() });
+            setName("");
+            setBody("");
           }}
         >
-          {salvar.isPending ? t("Saving…") : t("Save text")}
+          {save.isPending ? t("Saving…") : t("Save text")}
         </Button>
       </div>
 
       <div className="divide-y divide-border">
-        {(q.data ?? []).map((texto) => (
-          <div key={texto.id} className="flex items-start justify-between gap-3 py-2">
+        {(q.data ?? []).map((text) => (
+          <div key={text.id} className="flex items-start justify-between gap-3 py-2">
             <div className="min-w-0">
-              <p className="font-medium">{texto.name}</p>
-              <p className="truncate text-sm text-muted-foreground">{texto.body}</p>
+              <p className="font-medium">{text.name}</p>
+              <p className="truncate text-sm text-muted-foreground">{text.body}</p>
             </div>
-            <Button size="sm" variant="outline" disabled={apagar.isPending} onClick={() => apagar.mutate(texto.id)}>
+            <Button size="sm" variant="outline" disabled={remove.isPending} onClick={() => remove.mutate(text.id)}>
               {t("Delete")}
             </Button>
           </div>
@@ -197,14 +197,14 @@ function TextosSalvos() {
   );
 }
 
-function ListaDeExclusao() {
+function SuppressionList() {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const examplePhone = useTelefoneExemplo();
   const q = useExclusoes();
-  const excluir = useExcluirNumero();
-  const tirar = useTirarDaExclusao();
-  const [telefone, setTelefone] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const deleteItem = useExcluirNumero();
+  const removeItem = useTirarDaExclusao();
+  const [phone, setPhone] = useState("");
+  const [reason, setReason] = useState("");
 
   return (
     <Card className="space-y-4 p-4">
@@ -218,34 +218,34 @@ function ListaDeExclusao() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="x-tel">{t("Phone with country and area code")}</Label>
-          <Input id="x-tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder={telefoneExemplo} />
+          <Input id="x-tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={examplePhone} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="x-motivo">{t("Reason (optional)")}</Label>
-          <Input id="x-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          <Input id="x-motivo" value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       </div>
       <Button
         size="sm"
-        disabled={telefone.trim() === "" || excluir.isPending}
+        disabled={phone.trim() === "" || deleteItem.isPending}
         onClick={async () => {
-          await excluir.mutateAsync({ address: telefone.trim(), reason: motivo.trim() || null });
-          setTelefone("");
-          setMotivo("");
+          await deleteItem.mutateAsync({ address: phone.trim(), reason: reason.trim() || null });
+          setPhone("");
+          setReason("");
         }}
       >
-        {excluir.isPending ? t("Saving…") : t("Exclude from campaigns")}
+        {deleteItem.isPending ? t("Saving…") : t("Exclude from campaigns")}
       </Button>
 
       <div className="divide-y divide-border">
         {(q.data ?? []).map((e) => (
           <div key={e.id} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span>
-              {/* Só os últimos dígitos: o número inteiro não volta do servidor. */}
+                  {/* Only the last digits: the server does not return the complete number. */}
               {t("ends in")} {e.address_tail ?? "—"}
               {e.reason ? ` · ${e.reason}` : ""}
             </span>
-            <Button size="sm" variant="outline" disabled={tirar.isPending} onClick={() => tirar.mutate(e.id)}>
+            <Button size="sm" variant="outline" disabled={removeItem.isPending} onClick={() => removeItem.mutate(e.id)}>
               {t("Remove from list")}
             </Button>
           </div>
@@ -258,10 +258,10 @@ function ListaDeExclusao() {
   );
 }
 
-function Campo({
+function Field({
   id,
-  rotulo,
-  valor,
+  rotulo: label,
+  valor: value,
   onChange,
 }: {
   id: string;
@@ -271,19 +271,19 @@ function Campo({
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{rotulo}</Label>
-      <Input id={id} type="number" min={0} value={valor} onChange={(e) => onChange(e.target.value)} />
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
 
-function txt(valor: number | null): string {
-  return valor === null || valor === undefined ? "" : String(valor);
+function txt(value: number | null): string {
+  return value === null || value === undefined ? "" : String(value);
 }
 
-function num(valor: string): number | null {
-  const limpo = valor.trim();
-  if (limpo === "") return null;
-  const n = Number(limpo);
+function num(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
   return Number.isFinite(n) ? n : null;
 }
