@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("Export", () => {
-  it("baixa o arquivo e diz quantas mídias ficaram de fora", async () => {
+  it("downloads the file and reports how many media items were excluded", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("{}", {
         status: 200,
@@ -51,7 +51,7 @@ describe("Export", () => {
     );
   });
 
-  it("recusa do servidor vira a frase dele, sem baixar nada", async () => {
+  it("server rejection becomes its sentence without downloading anything", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -86,7 +86,7 @@ describe("Import", () => {
     fireEvent.click(botao);
   }
 
-  it("mostra quantas entraram e quantas só de áudio ficaram de fora", async () => {
+  it("shows how many were imported and how many audio-only items were excluded", async () => {
     h.post.mockResolvedValue({ data: { importadas: 4, midias_importadas: 0, sem_texto: 1 } });
 
     await escolherEImportar('{"formato":"respostas-rapidas.blueprint"}');
@@ -102,7 +102,7 @@ describe("Import", () => {
     });
   });
 
-  it("o 409 do servidor aparece como frase no diálogo", async () => {
+  it("the server's 409 appears as a sentence in the dialog", async () => {
     const frase = "Esta organização já tem respostas rápidas compartilhadas.";
     h.post.mockRejectedValue(new ApiError(409, "state_conflict", undefined, "r", frase));
 
@@ -111,7 +111,7 @@ describe("Import", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(frase);
   });
 
-  it("arquivo que não é JSON não sobe", async () => {
+  it("a non-JSON file is not uploaded", async () => {
     await escolherEImportar("isto não é json");
 
     expect((await screen.findByRole("alert")).textContent).toBe("The file isn't valid JSON.");

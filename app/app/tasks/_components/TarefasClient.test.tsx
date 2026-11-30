@@ -56,8 +56,8 @@ const corposDosPosts = () =>
     .filter(([, init]) => init?.method === "POST")
     .map(([, init]) => JSON.parse(String(init!.body)) as Record<string, unknown>);
 
-describe("TarefasClient — seletor Responsável", () => {
-  it("⭐ aberta pelo lembrete, a busca leva assigned_to=me e o seletor mostra 'Minhas'", async () => {
+describe("TarefasClient — Responsável selector", () => {
+  it("⭐ opened from a reminder, the query carries assigned_to=me and the selector shows 'Minhas'", async () => {
     renderTela(true);
 
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
@@ -65,7 +65,7 @@ describe("TarefasClient — seletor Responsável", () => {
     expect(screen.getByRole("combobox", { name: "Owner" }).textContent).toContain("Mine");
   });
 
-  it("escolher 'Todos' faz a próxima busca sair sem o filtro", async () => {
+  it("choosing 'Todos' removes the filter from the next query", async () => {
     renderTela(true);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
 
@@ -76,7 +76,7 @@ describe("TarefasClient — seletor Responsável", () => {
     expect(urls().at(-1)).toContain("aberto=true");
   });
 
-  it("aberta pelo menu, mostra todas", async () => {
+  it("opened from the menu, shows all tasks", async () => {
     renderTela(false);
 
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
@@ -84,8 +84,8 @@ describe("TarefasClient — seletor Responsável", () => {
   });
 });
 
-describe("TarefasClient — seletor Funil", () => {
-  it("⭐ escolher um funil faz a busca sair com pipeline_id; 'Todos os funis' tira o filtro", async () => {
+describe("TarefasClient — Funil selector", () => {
+  it("⭐ choosing a pipeline sends pipeline_id in the query; 'Todos os funis' removes the filter", async () => {
     renderTela(false, FUNIS);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     expect(urls()[0]).not.toContain("pipeline_id");
@@ -103,7 +103,7 @@ describe("TarefasClient — seletor Funil", () => {
     expect(urls().filter((u) => u.includes("pipeline_id"))).toHaveLength(1);
   });
 
-  it("combina com o responsável: 'Minhas' + funil saem na mesma busca", async () => {
+  it("combines with the assignee: 'Minhas' and pipeline go into the same query", async () => {
     renderTela(true, FUNIS);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
 
@@ -113,7 +113,7 @@ describe("TarefasClient — seletor Funil", () => {
     expect(urls().at(-1)).toContain("assigned_to=me");
   });
 
-  it("com um funil só (ou nenhum) o seletor não aparece — não há o que escolher", async () => {
+  it("with one pipeline or none, the selector is absent — there is nothing to choose", async () => {
     const { unmount } = renderTela(false, [FUNIS[0]!]);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     expect(screen.queryByRole("combobox", { name: "Pipeline" })).toBeNull();
@@ -124,7 +124,7 @@ describe("TarefasClient — seletor Funil", () => {
   });
 });
 
-describe("TarefasClient — criar a partir de 'Minhas'", () => {
+describe("TarefasClient — create from 'Minhas'", () => {
   async function criaSemTocarNoResponsavel() {
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "New task" }));
@@ -134,19 +134,19 @@ describe("TarefasClient — criar a partir de 'Minhas'", () => {
     return corposDosPosts()[0]!;
   }
 
-  it("⭐ com 'Minhas' ligado, a tarefa nova nasce minha — senão some da lista que a pessoa vê", async () => {
+  it("⭐ with 'Minhas' enabled, a new task is assigned to me — otherwise it disappears from the visible list", async () => {
     renderTela(true);
     expect(await criaSemTocarNoResponsavel()).toMatchObject({ assigned_to: "u-eu" });
   });
 
-  it("com 'Todos', a tarefa nova segue nascendo sem responsável", async () => {
+  it("with 'Todos', a new task still starts unassigned", async () => {
     renderTela(false);
     expect(await criaSemTocarNoResponsavel()).toMatchObject({ assigned_to: null });
   });
 });
 
-describe("TarefasClient — o calendário não prende o celular", () => {
-  it("no modo calendário, a lista continua montada para abaixo de md e o calendário só vale de md para cima", async () => {
+describe("TarefasClient — the calendar does not trap mobile users", () => {
+  it("in calendar mode, the list stays mounted below md and the calendar applies only from md upward", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "Calendar" }));
@@ -161,8 +161,8 @@ describe("TarefasClient — o calendário não prende o celular", () => {
   });
 });
 
-describe("TarefasClient — o quadro também não prende o celular", () => {
-  it("no modo quadro, a lista continua montada para abaixo de md e o quadro só vale de md para cima", async () => {
+describe("TarefasClient — the board does not trap mobile users either", () => {
+  it("in board mode, the list stays mounted below md and the board applies only from md upward", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
@@ -174,7 +174,7 @@ describe("TarefasClient — o quadro também não prende o celular", () => {
     expect(quadro.className).toContain("md:block");
   });
 
-  it("o quadro faz a SUA consulta, com teto próprio — não a lista de 500 linhas", async () => {
+  it("the board makes its OWN query with its own limit — not the 500-row list", async () => {
     renderTela(false);
     await waitFor(() => expect(fetchEspiao).toHaveBeenCalled());
     await userEvent.click(screen.getByRole("button", { name: "Board" }));

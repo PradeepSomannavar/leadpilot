@@ -39,7 +39,7 @@ describe("EditorDeModelo", () => {
     post.mockResolvedValue({ data: { slug: "empresa_portal" } });
   });
 
-  it("modelo da plataforma abre só leitura (sem botão Salvar modelo)", async () => {
+  it("a platform template opens read-only (no Salvar modelo button)", async () => {
     get.mockResolvedValue({
       data: { ...MODELO_EMPRESA, origem: "plataforma", nome: "E-commerce" },
     });
@@ -48,7 +48,7 @@ describe("EditorDeModelo", () => {
     expect(screen.queryByRole("button", { name: "Save template" })).not.toBeInTheDocument();
   });
 
-  it("editar título e salvar chama PATCH com section_order na ordem da tela", async () => {
+  it("editing the title and saving calls PATCH with section_order in screen order", async () => {
     render(<EditorDeModelo slug="ecommerce" />);
     const titulo = await screen.findByDisplayValue("Summary");
     fireEvent.change(titulo, { target: { value: "Resumo novo" } });
@@ -63,7 +63,7 @@ describe("EditorDeModelo", () => {
     expect(corpo.sections[0]?.title).toBe("Resumo novo");
   });
 
-  it("↓ troca a ordem enviada", async () => {
+  it("↓ changes the submitted order", async () => {
     render(<EditorDeModelo slug="ecommerce" />);
     await screen.findByDisplayValue("Summary");
     fireEvent.click(screen.getAllByRole("button", { name: "Move section down" })[0]!);
@@ -76,7 +76,7 @@ describe("EditorDeModelo", () => {
     );
   });
 
-  it("com slug novo e sessionStorage preenchido, salvar chama POST acao novo", async () => {
+  it("with a new slug and populated sessionStorage, saving calls POST acao novo", async () => {
     window.sessionStorage.setItem(
       CHAVE_DO_MODELO_IMPORTADO,
       JSON.stringify({ nome: "Portal", sections: MODELO_EMPRESA.sections, sectionOrder: ["summary", "terms"] }),
@@ -93,7 +93,7 @@ describe("EditorDeModelo", () => {
     );
   });
 
-  it("salvar com sucesso volta para a lista com ?salvo=", async () => {
+  it("successful saving returns to the list with ?salvo=", async () => {
     render(<EditorDeModelo slug="ecommerce" />);
     await screen.findByDisplayValue("Summary");
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
@@ -104,7 +104,7 @@ describe("EditorDeModelo", () => {
     );
   });
 
-  it("modelo que só tem {{investment.total_formatted}} avisa que quase não pede nada", async () => {
+  it("a template containing only {{investment.total_formatted}} warns that it asks for almost nothing", async () => {
     get.mockResolvedValue({
       data: {
         ...MODELO_EMPRESA,
@@ -122,7 +122,7 @@ describe("EditorDeModelo", () => {
     expect(screen.queryByText("This template will ask the client for:")).toBeNull();
   });
 
-  it("{{scope.pages_list}} entra no quadro de perguntas com o rótulo legível", async () => {
+  it("{{scope.pages_list}} appears in the questions panel with a readable label", async () => {
     get.mockResolvedValue({
       data: {
         ...MODELO_EMPRESA,

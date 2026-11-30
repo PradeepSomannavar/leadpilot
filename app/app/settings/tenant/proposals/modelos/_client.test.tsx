@@ -33,14 +33,14 @@ describe("ModelosDeProposta", () => {
     post.mockResolvedValue({ data: { slug: "ecommerce" } });
   });
 
-  it("lista mostra Da plataforma e Personalizar", async () => {
+  it("the list shows Da plataforma and Personalizar", async () => {
     render(<ModelosDeProposta />);
     await waitFor(() => expect(screen.getByText("Site institucional")).toBeInTheDocument());
     expect(screen.getByText(/Platform's/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Customize" })).toBeInTheDocument();
   });
 
-  it("Personalizar chama POST com acao personalizar e base_slug", async () => {
+  it("Personalizar calls POST with acao personalizar and base_slug", async () => {
     render(<ModelosDeProposta />);
     fireEvent.click(await screen.findByRole("button", { name: "Customize" }));
     await waitFor(() =>
@@ -51,7 +51,7 @@ describe("ModelosDeProposta", () => {
     );
   });
 
-  it("Voltar ao modelo da plataforma com confirm falso não chama DELETE", async () => {
+  it("Voltar ao modelo da plataforma with false confirmation does not call DELETE", async () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
     try {
       render(<ModelosDeProposta />);
@@ -63,7 +63,7 @@ describe("ModelosDeProposta", () => {
     }
   });
 
-  it("modelo da plataforma tem botão Não usar, que chama POST ocultar", async () => {
+  it("a platform template has a Não usar button that calls POST ocultar", async () => {
     render(<ModelosDeProposta />);
     const botoes = await screen.findAllByRole("button", { name: "Don't use" });
     fireEvent.click(botoes[0]!);
@@ -75,7 +75,7 @@ describe("ModelosDeProposta", () => {
     );
   });
 
-  it("modelo oculto mostra Desligado e botão Usar, que chama POST mostrar", async () => {
+  it("a hidden template shows Desligado and a Usar button that calls POST mostrar", async () => {
     get.mockResolvedValue({
       data: [{ slug: "ecommerce", nome: "E-commerce", origem: "plataforma", secoes: 3, version: 1, oculto: true }],
     });
@@ -92,7 +92,7 @@ describe("ModelosDeProposta", () => {
     );
   });
 
-  it("modelo da empresa não tem botão Não usar", async () => {
+  it("a company template has no Não usar button", async () => {
     get.mockResolvedValue({
       data: [{ slug: "empresa_locacao", nome: "Locação", origem: "empresa", secoes: 1, version: 1 }],
     });
@@ -102,7 +102,7 @@ describe("ModelosDeProposta", () => {
     expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
   });
 
-  it("importar com resposta que não é JSON avisa que a leitura demorou demais", async () => {
+  it("importing with a non-JSON response warns that reading took too long", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({ ok: true, json: () => Promise.reject(new Error("Unexpected token")) }),
@@ -126,7 +126,7 @@ describe("ModelosDeProposta", () => {
     }
   });
 
-  it("com ?salvo= na URL mostra a faixa do modelo salvo, e Fechar a esconde", async () => {
+  it("with ?salvo= in the URL, shows the saved-template banner and Fechar hides it", async () => {
     consulta.params = "salvo=Portal";
     render(<ModelosDeProposta />);
     const faixa = await screen.findByRole("status");
@@ -136,7 +136,7 @@ describe("ModelosDeProposta", () => {
     await waitFor(() => expect(screen.queryByText("Template «Portal» saved.")).toBeNull());
   });
 
-  it("com as propostas desligadas (404 not_found) mostra estado próprio com o caminho, não fica em Carregando…", async () => {
+  it("with proposals disabled (404 not_found), shows a dedicated state with the path instead of staying at Carregando…", async () => {
     get.mockRejectedValue(new ApiError(404, "not_found", undefined, "req-1889", "Not found."));
     render(<ModelosDeProposta />);
 
@@ -145,7 +145,7 @@ describe("ModelosDeProposta", () => {
     expect(screen.getByRole("link", { name: /Go to Settings › Proposals/ })).toBeInTheDocument();
   });
 
-  it("um erro que NÃO é not_found segue mostrando o erro via showApiError, não o estado de desligado", async () => {
+  it("an error other than not_found still shows the error through showApiError, not the disabled state", async () => {
     get.mockRejectedValue(new ApiError(500, "internal_error", undefined, "req-1889", "Unexpected error."));
     render(<ModelosDeProposta />);
 

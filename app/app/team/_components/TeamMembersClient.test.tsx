@@ -79,8 +79,8 @@ beforeEach(() => {
   vi.mocked(apiClient.get).mockResolvedValue({ data: members() });
 });
 
-describe("TeamMembersClient — seletor de papel (G2-02)", () => {
-  it("não-admin não vê seletor de papel (só badge)", async () => {
+describe("TeamMembersClient — role selector (G2-02)", () => {
+  it("a non-admin sees no role selector (badge only)", async () => {
     const rows = members();
     rows[1]!.interface_settings = { preset: "completa", destinos: ["/app/tasks"] };
     vi.mocked(apiClient.get).mockResolvedValue({ data: rows });
@@ -91,7 +91,7 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
     expect(screen.getByText("Custom")).toBeInTheDocument();
   });
 
-  it("admin seleciona novo papel → PATCH /api/v1/team/[user_id] com estado otimista", async () => {
+  it("admin selects a new role → PATCH /api/v1/team/[user_id] with optimistic state", async () => {
     let resolvePatch!: (v: unknown) => void;
     vi.mocked(apiClient.patch).mockImplementation(
       () => new Promise((resolve) => (resolvePatch = resolve)),
@@ -115,7 +115,7 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Role updated."));
   });
 
-  it("erro no PATCH → rollback do papel e toast de erro", async () => {
+  it("PATCH error → role rollback and error toast", async () => {
     vi.mocked(apiClient.patch).mockRejectedValue(
       new ApiError(
         409,
@@ -140,8 +140,8 @@ describe("TeamMembersClient — seletor de papel (G2-02)", () => {
   });
 });
 
-describe("TeamMembersClient — cartão no celular", () => {
-  it("o cabeçalho some abaixo de md e Última atividade leva o rótulo no atributo", async () => {
+describe("TeamMembersClient — mobile card", () => {
+  it("the header disappears below md and Última atividade carries the label in the attribute", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({
       data: members().map((m) => ({ ...m, last_sign_in_at: "2026-10-20T12:00:00Z" })),
     });
