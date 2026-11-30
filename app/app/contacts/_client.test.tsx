@@ -6,11 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContactsListClient } from "@/app/app/contacts/_client";
 import type { Contact } from "@/lib/types/contacts";
 
-let podeEditar = true;
+let canEdit = true;
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ orgId: "org-1", role: "viewer", cliente_pela_agenda: false }),
-  usePermission: () => podeEditar,
+  usePermission: () => canEdit,
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -22,7 +22,7 @@ vi.mock("@/components/contacts/NewContactDialog", () => ({ NewContactDialog: () 
 vi.mock("@/components/contacts/ImportContactsDialog", () => ({ ImportContactsDialog: () => null }));
 vi.mock("@/components/contacts/MergeDialog", () => ({ MergeDialog: () => null }));
 
-const CONTATO = {
+const CONTACT = {
   id: "c-1",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -55,12 +55,12 @@ vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({
     isLoading: false,
     isError: false,
-    data: { pages: [{ data: [CONTATO, { ...CONTATO, id: "c-2", name: "Rui Lima" }] }] },
+    data: { pages: [{ data: [CONTACT, { ...CONTACT, id: "c-2", name: "Rui Lima" }] }] },
     hasNextPage: false,
   }),
 }));
 
-function renderLista() {
+function renderList() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -69,25 +69,25 @@ function renderLista() {
   );
 }
 
-const caixas = () => screen.queryAllByRole("checkbox", { name: /^Select/ });
+const checkboxes = () => screen.queryAllByRole("checkbox", { name: /^Select/ });
 
 beforeEach(() => {
-  podeEditar = true;
+  canEdit = true;
 });
 
 describe("contact list checkboxes", () => {
   it("an editor sees a checkbox per row plus 'selecionar todas'", () => {
-    renderLista();
+    renderList();
     // Positive control: the query finds checkboxes when present, so
     // zero in the case below means absence, not a blind probe.
-    expect(caixas()).toHaveLength(3);
+    expect(checkboxes()).toHaveLength(3);
   });
 
   it("without contact.update (viewer), no checkboxes — neither per-row nor 'todas'", () => {
-    podeEditar = false;
-    renderLista();
+    canEdit = false;
+    renderList();
     expect(screen.getByText("Joana Prado")).toBeInTheDocument();
-    expect(caixas()).toHaveLength(0);
+    expect(checkboxes()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Select all visible contacts" })).toBeNull();
   });
 
@@ -95,9 +95,9 @@ describe("contact list checkboxes", () => {
     // "selecionar todas" checkbox: the button is the replacement entry point.
   it("the mobile 'Selecionar todos' button selects every row", async () => {
     const user = userEvent.setup();
-    renderLista();
+    renderList();
     await user.click(screen.getByRole("button", { name: "Select all visible contacts" }));
-    expect(caixas()).toHaveLength(3);
-    for (const caixa of caixas()) expect(caixa).toHaveAttribute("aria-checked", "true");
+    expect(checkboxes()).toHaveLength(3);
+    for (const checkbox of checkboxes()) expect(checkbox).toHaveAttribute("aria-checked", "true");
   });
 });

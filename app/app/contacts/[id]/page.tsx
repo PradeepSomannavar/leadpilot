@@ -30,18 +30,18 @@ export default async function ContactDetailPage({
   if (!contact) notFound();
   // Resolved on the server: the module-panel list needs no public route of its own, and the
   // function never throws — contact records are a CORE journey independent of extensions (nn.1). …
-  const paineisDeModulo = await paineisDaEntidade("contato", activeOrg.orgId);
+  const modulePanels = await paineisDaEntidade("contato", activeOrg.orgId);
   // Optional `mcp_por_agente` module (doc 252): when disabled, the contact's access
   // list for external MCP servers is absent from the LGPD tab.
-  const acessosMcp = await moduloLigado(createAdminClient(), "mcp_por_agente");
+  const mcpAccessEnabled = await moduloLigado(createAdminClient(), "mcp_por_agente");
   // Optional `crm_b2b` module (doc 68, issue #3198): when disabled, the record gets
   // no "Pessoa" card and calls no company/people route.
   const b2b = await moduloLigado(createAdminClient(), "crm_b2b");
   return (
     <ContactDetailClient
       contactId={id}
-      paineisDeModulo={paineisDeModulo}
-      acessosMcp={acessosMcp}
+      paineisDeModulo={modulePanels}
+      acessosMcp={mcpAccessEnabled}
       b2b={b2b}
     />
   );

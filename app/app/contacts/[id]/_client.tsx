@@ -80,50 +80,50 @@ interface Props {
 
 export function ContactDetailClient({
   contactId,
-  paineisDeModulo = [],
-  acessosMcp = false,
+  paineisDeModulo: modulePanels = [],
+  acessosMcp: mcpAccessEnabled = false,
   b2b = false,
 }: Props) {
-  const localeDaData = useLocaleDeData();
+  const dateLocale = useLocaleDeData();
   const t = useT();
   const q = useContact(contactId);
   const { user, activeOrg } = useAuth();
-  const clientesLigado = activeOrg?.cliente_pela_agenda === true;
+  const customerRuleEnabled = activeOrg?.cliente_pela_agenda === true;
   // DEFINITIONS remain in the pipeline (`crm_pipelines.settings.fields[]`) — only the
   // VALUE lives on the contact. `camposDoFunil` is the same reader Kanban uses.
   const pipelineQuery = useDefaultPipeline(Boolean(activeOrg));
   // Both tag-autocomplete sources (issue #2732). Both hooks
-  // come BEFORE early returns for the same reason as `desbloquear` below …
-  const vocabularioDeEtiquetas = useContactTagVocabulary(activeOrg?.orgId ?? null);
+  // come BEFORE early returns for the same reason as `unblock` below …
+  const tagVocabulary = useContactTagVocabulary(activeOrg?.orgId ?? null);
   const canonicalTags = canonicalTagsDoFunil(pipelineQuery.data?.pipeline.settings ?? null);
   const [editOpen, setEditOpen] = useState(false);
   const [anonOpen, setAnonOpen] = useState(false);
   // Merge with another record (spec 31, PR A): manager, same gate as merging. Placed
   // before early returns for the same reason as the hooks above.
-  const podeJuntar = roleAtLeast(activeOrg?.role, "manager");
-  const [juntarOpen, setJuntarOpen] = useState(false);
+  const canMerge = roleAtLeast(activeOrg?.role, "manager");
+  const [mergeOpen, setMergeOpen] = useState(false);
   // Undoing opt-out is the W-02 override — admin only, and audited.
   // The hook comes BEFORE early returns:
-  const desbloquear = useUnblockContact(contactId);
+  const unblock = useUnblockContact(contactId);
   // Mark/unmark personal (spec 21, stage 15): these hooks belong here for the
-  // same reason as `desbloquear` above.
-  const marcarPessoal = useMarkPersonalContact(contactId);
-  const desmarcarPessoal = useUnmarkPersonalContact(contactId);
+  // same reason as `unblock` above.
+  const markPersonal = useMarkPersonalContact(contactId);
+  const unmarkPersonal = useUnmarkPersonalContact(contactId);
   // The PERMANENT "sempre atendimento humano" mark (issue 2379). These hooks
   // belong here for the SAME reasons as the personal-contact hooks:
-  const marcarSempreHumano = useMarkAlwaysHumanContact(contactId);
-  const desmarcarSempreHumano = useUnmarkAlwaysHumanContact(contactId);
+  const markAlwaysHuman = useMarkAlwaysHumanContact(contactId);
+  const unmarkAlwaysHuman = useUnmarkAlwaysHumanContact(contactId);
   // "Não tem interesse" (decision D3): undoing from the LGPD tab. Marking belongs to
   // `BotaoMarcarSemInteresse`, the same component as in the conversation panel.
-  const desfazerSemInteresse = useDesfazerSemInteresse(contactId);
+  const undoNotInterested = useDesfazerSemInteresse(contactId);
 
   /* Request the campaign name ONLY when an ad exists and its name is still missing. */
-  const metadataDoContato = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
-  const temAnuncio =
-    typeof metadataDoContato.ad_id === "string" && metadataDoContato.ad_id.trim() !== "";
-  const jaTemNome = typeof metadataDoContato.campaign_name === "string";
-  const origemGoogle = (metadataDoContato.ad_platform ?? q.data?.data.source) === "google_ads";
-  const hierarquia = useHierarquiaDoAnuncio(contactId, !origemGoogle && temAnuncio && !jaTemNome);
+  const contactMetadata = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
+  const hasAd =
+    typeof contactMetadata.ad_id === "string" && contactMetadata.ad_id.trim() !== "";
+  const hasName = typeof contactMetadata.campaign_name === "string";
+  const isGoogleSource = (contactMetadata.ad_platform ?? q.data?.data.source) === "google_ads";
+  const hierarchy = useHierarquiaDoAnuncio(contactId, !isGoogleSource && hasAd && !hasName);
 
   if (q.isLoading) {
     return (
@@ -143,12 +143,12 @@ export function ContactDetailClient({
   }
 
   const contact = q.data.data;
-  const linksDoContato = linksParaExibir(contact.custom_fields);
+  const contactLinks = linksParaExibir(contact.custom_fields);
   const isAdmin =
     (user.is_platform_admin && !user.support) || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin);
   // Managers and owners mark/unmark personal (spec 21, decision 1, D3) — this
   // gate sits BESIDE the unblocking `isAdmin`, each with its own …
-  const podeMarcarPessoal =
+  const canMarkPersonal =
     (user.is_platform_admin && !user.support) ||
     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
@@ -158,18 +158,18 @@ export function ContactDetailClient({
 
   // Offer refusal, read from `consent` using the SAME rule as the sending guards
   // (`recusaRegistrada`). The button disappears for an existing refusal from any source:
-  const recusaDeOfertas = lerRecusaSemInteresse(contact.consent);
-  const semInteresse = recusaDeOfertas !== null;
-  const recusouOfertas = recusaRegistrada(contact.consent, "marketing");
-  const podeMarcarSemInteresse =
+  const offerRefusal = lerRecusaSemInteresse(contact.consent);
+  const notInterested = offerRefusal !== null;
+  const hasDeclinedOffers = recusaRegistrada(contact.consent, "marketing");
+  const canMarkNotInterested =
     (user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
 
   // The four levels traffic operators read. The jsonb already received them from both
   // inbound paths — website and click-to-WhatsApp — but no screen exposed them.
-  const origem = origemDoContato(
-    !origemGoogle && hierarquia.data
-      ? { ...(contact.source_metadata ?? {}), ...hierarquia.data }
+  const source = origemDoContato(
+    !isGoogleSource && hierarchy.data
+      ? { ...(contact.source_metadata ?? {}), ...hierarchy.data }
       : contact.source_metadata,
     contact.source,
   );
@@ -185,7 +185,7 @@ export function ContactDetailClient({
           <span>
             {t("Anonymized contact (LGPD)")}
             {contact.anonymized_at &&
-              ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy", { locale: localeDaData })}`}
+              ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy", { locale: dateLocale })}`}
             {t(" — editing locked.")}
           </span>
         </div>
@@ -221,7 +221,7 @@ export function ContactDetailClient({
                 "Bloqueado" and "Pessoal" — returning does not erase it, so the badge
                 stays truthful even after the conversation returns to automatic handling. */}
             {contact.ai_opt_out && <Badge variant="secondary">{t("Always human support")}</Badge>}
-            {semInteresse && <Badge variant="secondary">{t("Not interested in offers")}</Badge>}
+            {notInterested && <Badge variant="secondary">{t("Not interested in offers")}</Badge>}
             {contact.is_anonymized && <Badge variant="destructive">{t("Anonymized")}</Badge>}
           </div>
         </div>
@@ -245,7 +245,7 @@ export function ContactDetailClient({
             {contact.is_blocked && isAdmin && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" disabled={desbloquear.isPending} className="shrink-0">
+                  <Button variant="outline" disabled={unblock.isPending} className="shrink-0">
                     <LockOpen size={16} weight="bold" aria-hidden />
                     <span>{t("Unblock")}</span>
                   </Button>
@@ -259,7 +259,7 @@ export function ContactDetailClient({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => desbloquear.mutate()}>
+                    <AlertDialogAction onClick={() => unblock.mutate()}>
                       {t("Unblock")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
@@ -269,12 +269,12 @@ export function ContactDetailClient({
             {/* PERSONAL (spec 21, stage 15): managers mark and unmark; no
                 sending exceptions — personal contacts receive nothing through any path.
                 Marking requires confirmation (hides from operations); unmarking is direct. */}
-            {!contact.is_personal && podeMarcarPessoal && (
+            {!contact.is_personal && canMarkPersonal && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
                     variant="outline"
-                    disabled={marcarPessoal.isPending}
+                    disabled={markPersonal.isPending}
                     className="shrink-0"
                     data-testid="marcar-pessoal"
                   >
@@ -290,23 +290,23 @@ export function ContactDetailClient({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => marcarPessoal.mutate()}>
+                    <AlertDialogAction onClick={() => markPersonal.mutate()}>
                       {t("Mark as personal")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {contact.is_personal && podeMarcarPessoal && (
+            {contact.is_personal && canMarkPersonal && (
               <Button
                 variant="outline"
-                disabled={desmarcarPessoal.isPending}
+                disabled={unmarkPersonal.isPending}
                 className="shrink-0"
                 data-testid="desmarcar-pessoal"
-                onClick={() => desmarcarPessoal.mutate()}
+                onClick={() => unmarkPersonal.mutate()}
               >
                 <span>
-                  {desmarcarPessoal.isPending ? t("Unmarking...") : t("Unmark personal")}
+                  {unmarkPersonal.isPending ? t("Unmarking...") : t("Unmark personal")}
                 </span>
               </Button>
             )}
@@ -315,12 +315,12 @@ export function ContactDetailClient({
                 requires confirmation (AI stops permanently); removal is direct and does NOT return
                 handling to automatic mode, which remains the action of the "Devolver ao
                 automático" button. Same personal-contact gate: an operational decision. */}
-            {!contact.ai_opt_out && podeMarcarPessoal && (
+            {!contact.ai_opt_out && canMarkPersonal && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
                     variant="outline"
-                    disabled={marcarSempreHumano.isPending}
+                    disabled={markAlwaysHuman.isPending}
                     className="shrink-0"
                     data-testid="marcar-sempre-humano"
                   >
@@ -338,23 +338,23 @@ export function ContactDetailClient({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => marcarSempreHumano.mutate()}>
+                    <AlertDialogAction onClick={() => markAlwaysHuman.mutate()}>
                       {t("Mark as always human")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {contact.ai_opt_out && podeMarcarPessoal && (
+            {contact.ai_opt_out && canMarkPersonal && (
               <Button
                 variant="outline"
-                disabled={desmarcarSempreHumano.isPending}
+                disabled={unmarkAlwaysHuman.isPending}
                 className="shrink-0"
                 data-testid="desmarcar-sempre-humano"
-                onClick={() => desmarcarSempreHumano.mutate()}
+                onClick={() => unmarkAlwaysHuman.mutate()}
               >
                 <span>
-                  {desmarcarSempreHumano.isPending
+                  {unmarkAlwaysHuman.isPending
                     ? t("Removing...")
                     : t("Remove human-only mark")}
                 </span>
@@ -362,12 +362,12 @@ export function ContactDetailClient({
             )}
             {/* NOT INTERESTED (decision D3): whoever heard "não" records it. Confirm first,
                 because only an administrator can undo it (LGPD tab). Does not block the contact. */}
-            {!recusouOfertas && podeMarcarSemInteresse && <BotaoMarcarSemInteresse contactId={contactId} />}
+            {!hasDeclinedOffers && canMarkNotInterested && <BotaoMarcarSemInteresse contactId={contactId} />}
             <DialButton contactId={contactId} hasPhone={!!contact.phone_number} />
-            {podeJuntar && (
+            {canMerge && (
               <Button
                 variant="outline"
-                onClick={() => setJuntarOpen(true)}
+                onClick={() => setMergeOpen(true)}
                 className="shrink-0"
                 data-testid="juntar-com-outra-ficha"
               >
@@ -438,11 +438,11 @@ export function ContactDetailClient({
                 contato={contact}
                 podeEditar={Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent)}
               />
-              {linksDoContato.length > 0 && (
+              {contactLinks.length > 0 && (
                 <div>
                   <dt className="text-xs uppercase text-muted-foreground">{t("Links")}</dt>
                   <dd className="mt-1">
-                    <ListaDeLinks links={linksDoContato} />
+                    <ListaDeLinks links={contactLinks} />
                   </dd>
                 </div>
               )}
@@ -482,9 +482,9 @@ export function ContactDetailClient({
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
                 <dd className="mt-1">
-                  {origem.origem === ORIGEM_AGENDA_DO_CELULAR ? t("Phone contacts") : origem.origem}
+                  {source.origem === ORIGEM_AGENDA_DO_CELULAR ? t("Phone contacts") : source.origem}
                 </dd>
-                {origem.inferidaPorHorario && (
+                {source.inferidaPorHorario && (
                   <dd className="mt-1 text-sm text-muted-foreground">
                     {t(
                       "Likely: inferred from the click time. The message arrived without the link's code.",
@@ -492,13 +492,13 @@ export function ContactDetailClient({
                   </dd>
                 )}
               </div>
-              <NiveisDaOrigem origem={origem} />
+              <NiveisDaOrigem origem={source} />
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Last activity")}</dt>
                 <dd className="mt-1">
                   {contact.last_activity_at
                     ? format(new Date(contact.last_activity_at), "dd/MM/yyyy HH:mm", {
-                        locale: localeDaData,
+                        locale: dateLocale,
                       })
                     : "—"}
                 </dd>
@@ -506,7 +506,7 @@ export function ContactDetailClient({
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Created on")}</dt>
                 <dd className="mt-1">
-                  {format(new Date(contact.created_at), "dd/MM/yyyy", { locale: localeDaData })}
+                  {format(new Date(contact.created_at), "dd/MM/yyyy", { locale: dateLocale })}
                 </dd>
               </div>
               {/*
@@ -515,14 +515,14 @@ export function ContactDetailClient({
                 row would suggest incomplete registration. Also hidden when the
                 "Clientes pela agenda" rule is disabled: the date is frozen.
               */}
-              {clientesLigado && contact.first_service_at && (
+              {customerRuleEnabled && contact.first_service_at && (
                 <div>
                   <dt className="text-xs uppercase text-muted-foreground">
                     {t("Client since")}
                   </dt>
                   <dd className="mt-1">
                     {format(new Date(contact.first_service_at), "dd/MM/yyyy", {
-                      locale: localeDaData,
+                      locale: dateLocale,
                     })}
                   </dd>
                 </div>
@@ -588,11 +588,11 @@ export function ContactDetailClient({
             is empty when no module has a contact record — users who installed nothing see
             nothing extra, a first-class state under non-negotiable 1.
           */}
-          {paineisDeModulo.map((painel) => (
-            <div className="mt-4" key={`${painel.modulo}:${painel.objeto}`}>
+          {modulePanels.map((panel) => (
+            <div className="mt-4" key={`${panel.modulo}:${panel.objeto}`}>
               <FichasDoModulo
-                modulo={painel.modulo}
-                objeto={painel.objeto}
+                modulo={panel.modulo}
+                objeto={panel.objeto}
                 contatoId={contactId}
               />
             </div>
@@ -618,20 +618,20 @@ export function ContactDetailClient({
         {isAdmin && (
           <TabsContent value="lgpd" className="mt-4 space-y-4">
             {/* The contact's OAuth access to external MCP servers (9095). */}
-            {acessosMcp && <AcessosMcpDoContato contactId={contactId} />}
+            {mcpAccessEnabled && <AcessosMcpDoContato contactId={contactId} />}
             {/* Undoing the "sem interesse" refusal (decision D3). Only refusals recorded by the product:
                 revocation received through capture cannot be undone here. */}
-            {semInteresse && (
+            {notInterested && (
               <Card className="space-y-4 p-4" data-testid="recusa-de-ofertas">
                 <div>
                   <h2 className="text-lg font-semibold">{t("Offers declined")}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {/* Without a readable date (`declinedAt: null`), remove "em" and the comma:
                         "Recusa registrada pela equipe.", never "Recusa registrada em, pela equipe." */}
-                    {recusaDeOfertas?.declinedAt
-                      ? `${t("Refusal recorded on")} ${format(new Date(recusaDeOfertas.declinedAt), "dd/MM/yyyy", { locale: localeDaData })}, `
+                    {offerRefusal?.declinedAt
+                      ? `${t("Refusal recorded on")} ${format(new Date(offerRefusal.declinedAt), "dd/MM/yyyy", { locale: dateLocale })}, `
                       : `${t("Refusal recorded")} `}
-                    {recusaDeOfertas?.origem === "conversa_de_prospeccao"
+                    {offerRefusal?.origem === "conversa_de_prospeccao"
                       ? t("in the prospecting conversation")
                       : t("by the team")}
                     {". "}
@@ -645,7 +645,7 @@ export function ContactDetailClient({
                     <AlertDialogTrigger asChild>
                       <Button
                         variant="outline"
-                        disabled={desfazerSemInteresse.isPending}
+                        disabled={undoNotInterested.isPending}
                         data-testid="desfazer-sem-interesse"
                       >
                         {t("Undo refusal")}
@@ -660,7 +660,7 @@ export function ContactDetailClient({
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => desfazerSemInteresse.mutate()}>
+                        <AlertDialogAction onClick={() => undoNotInterested.mutate()}>
                           {t("Undo refusal")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
@@ -682,7 +682,7 @@ export function ContactDetailClient({
                 <p className="text-sm text-muted-foreground">
                   {t("This contact has already been anonymized")}
                   {contact.anonymized_at &&
-                    ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy HH:mm", { locale: localeDaData })}`}
+                    ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy HH:mm", { locale: dateLocale })}`}
                   .
                 </p>
               ) : (
@@ -703,15 +703,15 @@ export function ContactDetailClient({
           camposDoFunil(pipelineQuery.data?.pipeline.settings ?? null),
           "contato",
         )}
-        vocabulario={vocabularioDeEtiquetas.data}
+        vocabulario={tagVocabulary.data}
         canonicalTags={canonicalTags}
       />
       <AnonymizeDialog contactId={contactId} open={anonOpen} onOpenChange={setAnonOpen} />
-      {podeJuntar && (
+      {canMerge && (
         <JuntarComOutraFicha
           contatoAtual={contact}
-          open={juntarOpen}
-          onOpenChange={setJuntarOpen}
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
         />
       )}
     </div>

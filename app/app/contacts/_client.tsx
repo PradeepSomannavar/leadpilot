@@ -54,8 +54,8 @@ const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 
 export function ContactsListClient() {
   const t = useT();
-  const orgAtiva = useActiveOrg();
-  const clientesLigado = orgAtiva?.cliente_pela_agenda === true;
+  const activeOrg = useActiveOrg();
+  const customerRuleEnabled = activeOrg?.cliente_pela_agenda === true;
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   // MULTIPLE tags with AND/OR (#1274). State is the LIST, and one tag is
@@ -65,14 +65,14 @@ export function ContactsListClient() {
   const [source, setSource] = useState<string | undefined>(undefined);
   // Personal only (spec 21, stage 15 — "Pessoais" filter): enabled lists ONLY
   // personal contacts (`?pessoais=true`, stage 13); disabled is the excluding default.
-  const [soPessoais, setSoPessoais] = useState(false);
+  const [personalOnly, setPersonalOnly] = useState(false);
   const [orderBy, setOrderBy] = useState<ContactOrderBy>("last_activity_at");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("desc");
   const [limit, setLimit] = useState<number>(25);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
-  const [duplicadosOpen, setDuplicadosOpen] = useState(false);
+  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput), 250);
@@ -85,34 +85,34 @@ export function ContactsListClient() {
       tag: tags.length > 0 ? tags : undefined,
       tagMode,
       source,
-      pessoais: soPessoais || undefined,
+      pessoais: personalOnly || undefined,
       order_by: orderBy,
       order_dir: orderDir,
       limit,
     }),
-    [search, tags, tagMode, source, soPessoais, orderBy, orderDir, limit],
+    [search, tags, tagMode, source, personalOnly, orderBy, orderDir, limit],
   );
   const q = useContactList(filters);
 
   // BULK (#2484, slice F3): contact multiselection and action bar.
-  const podeAgirEmLote = usePermission("contact.update");
-  const podeMudarResponsavel = usePermission("contact.carteira");
-  const selecao = useSelecaoEmLote();
-  const lote = useBulkContacts();
+  const canBulkAct = usePermission("contact.update");
+  const canChangeOwner = usePermission("contact.carteira");
+  const selection = useSelecaoEmLote();
+  const bulk = useBulkContacts();
 
-  const rodarLote = useCallback(
+  const runBulk = useCallback(
     (args: AcaoEmLoteDeContatos) => {
-      const ids = Array.from(selecao.selecionados);
+      const ids = Array.from(selection.selecionados);
       if (ids.length === 0) return;
-      lote.mutate(
+      bulk.mutate(
         { ids, ...args },
         {
           // Clear the selection after the bulk operation, whatever happens:
-          onSuccess: () => selecao.limpar(),
+          onSuccess: () => selection.limpar(),
         },
       );
     },
-    [lote, selecao],
+    [bulk, selection],
   );
 
   const allContacts = useMemo(
@@ -125,9 +125,9 @@ export function ContactsListClient() {
     for (const c of allContacts) for (const tag of c.tags) set.add(tag);
     // Include `cliente` even if no contact on the loaded page has it —
     // WITH THE RULE ENABLED.
-    if (clientesLigado) set.add(TAG_DE_CLIENTE);
+    if (customerRuleEnabled) set.add(TAG_DE_CLIENTE);
     return Array.from(set).sort();
-  }, [allContacts, clientesLigado]);
+  }, [allContacts, customerRuleEnabled]);
 
   const handleSort = useCallback(
     (column: ContactOrderBy) => {
@@ -143,20 +143,20 @@ export function ContactsListClient() {
 
   // The SAME gate as the route (`requireRole("manager")`): a button only returning
   // 403 is a trap — read-only users do not even see the entry point.
-  const podeExportar = roleAtLeast(orgAtiva?.role, "manager");
+  const canExport = roleAtLeast(activeOrg?.role, "manager");
 
   /**
    * Export means exporting WHAT THE SCREEN SHOWS: the same list filters
    * travel in the query (search, AND/OR tags, source, personal), without `cursor` …
    */
-  const exportar = useCallback(
-    (formato: FormatoDeExport) => {
-      const qs = queryDaExportacao(formato, {
+  const exportContacts = useCallback(
+    (format: FormatoDeExport) => {
+      const qs = queryDaExportacao(format, {
         search,
         tags,
         tagMode,
         source,
-        pessoais: soPessoais,
+        pessoais: personalOnly,
         order_by: orderBy,
         order_dir: orderDir,
       });
@@ -164,7 +164,7 @@ export function ContactsListClient() {
       // not navigate — the same action as "Exportar CSV" on the audit screen.
       window.location.href = `/api/v1/contacts/export?${qs}`;
     },
-    [search, tags, tagMode, source, soPessoais, orderBy, orderDir],
+    [search, tags, tagMode, source, personalOnly, orderBy, orderDir],
   );
 
   return (
@@ -194,7 +194,7 @@ export function ContactsListClient() {
             by looking at the list, and the sidebar need not grow for
             an occasional task.
           */}
-          <Button variant="outline" onClick={() => setDuplicadosOpen(true)}>
+          <Button variant="outline" onClick={() => setDuplicatesOpen(true)}>
             <UsersThree size={16} weight="bold" aria-hidden />
             <span>{t("Duplicates")}</span>
           </Button>
@@ -220,7 +220,7 @@ export function ContactsListClient() {
             for two different destinations, and one button per format
             would double the header width on a 390px screen.
           */}
-          {podeExportar && (
+          {canExport && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
@@ -229,10 +229,10 @@ export function ContactsListClient() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => exportar("csv")}>
+                <DropdownMenuItem onClick={() => exportContacts("csv")}>
                   {t("Export CSV")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => exportar("vcf")}>
+                <DropdownMenuItem onClick={() => exportContacts("vcf")}>
                   {t("Export vCard")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -294,7 +294,7 @@ export function ContactsListClient() {
                 <DropdownMenuSeparator />
                 <DropdownMenuRadioGroup
                   value={tagMode === "ou" ? "ou" : "e"}
-                  onValueChange={(modo) => setTagMode(modo === "ou" ? "ou" : undefined)}
+                  onValueChange={(mode) => setTagMode(mode === "ou" ? "ou" : undefined)}
                 >
                   <DropdownMenuRadioItem value="e">{t("All (AND)")}</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="ou">{t("Any (OR)")}</DropdownMenuRadioItem>
@@ -311,14 +311,14 @@ export function ContactsListClient() {
                 key={tagOption}
                 checked={tags.includes(tagOption)}
                 onCheckedChange={() => {
-                  const escolhida = tags.includes(tagOption);
-                  const proximas = escolhida
+                  const selected = tags.includes(tagOption);
+                  const nextTags = selected
                     ? tags.filter((et) => et !== tagOption)
                     : [...tags, tagOption];
-                  setTags(proximas);
+                  setTags(nextTags);
                   // The mode matters only with TWO: with one, it does not change
                   // the result, and `&modo=ou` in the URL would be noise.
-                  setTagMode(proximas.length > 1 ? tagMode : undefined);
+                  setTagMode(nextTags.length > 1 ? tagMode : undefined);
                 }}
                 onSelect={(e) => e.preventDefault()}
               >
@@ -348,11 +348,11 @@ export function ContactsListClient() {
             mentally grouped deselection (open each record and deselect individually). The
             `data-testid` is part of the spec's e2e contract. */}
         <Button
-          variant={soPessoais ? "default" : "outline"}
+          variant={personalOnly ? "default" : "outline"}
           size="sm"
           data-testid="filtro-pessoais"
-          aria-pressed={soPessoais}
-          onClick={() => setSoPessoais((v) => !v)}
+          aria-pressed={personalOnly}
+          onClick={() => setPersonalOnly((v) => !v)}
         >
           {t("Personal")}
         </Button>
@@ -374,7 +374,7 @@ export function ContactsListClient() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {(search || tags.length > 0 || source || soPessoais) && (
+        {(search || tags.length > 0 || source || personalOnly) && (
           <Button
             variant="ghost"
             size="sm"
@@ -384,7 +384,7 @@ export function ContactsListClient() {
               setTags([]);
               setTagMode(undefined);
               setSource(undefined);
-              setSoPessoais(false);
+              setPersonalOnly(false);
             }}
           >
             {t("Clear filters")}
@@ -392,20 +392,20 @@ export function ContactsListClient() {
         )}
       </div>
 
-      {podeAgirEmLote && (
+      {canBulkAct && (
         <BarraDeContatosEmLote
-          quantidade={selecao.quantidade}
-          pendente={lote.isPending}
-          onAdicionarEtiqueta={(tag) => rodarLote({ action: "tag", op: "add", tag })}
-          onRemoverEtiqueta={(tag) => rodarLote({ action: "tag", op: "remove", tag })}
+          quantidade={selection.quantidade}
+          pendente={bulk.isPending}
+          onAdicionarEtiqueta={(tag) => runBulk({ action: "tag", op: "add", tag })}
+          onRemoverEtiqueta={(tag) => runBulk({ action: "tag", op: "remove", tag })}
           onMudarResponsavel={
-            podeMudarResponsavel
-              ? (donoUserId) =>
-                  rodarLote({ action: "carteira", dono_user_id: donoUserId, origem: "manual" })
+            canChangeOwner
+              ? (ownerUserId) =>
+                  runBulk({ action: "carteira", dono_user_id: ownerUserId, origem: "manual" })
               : undefined
           }
-          onPreencherCampo={(chave, valor) => rodarLote({ action: "custom-field", chave, valor })}
-          onLimpar={selecao.limpar}
+          onPreencherCampo={(key, value) => runBulk({ action: "custom-field", chave: key, valor: value })}
+          onLimpar={selection.limpar}
         />
       )}
 
@@ -435,12 +435,12 @@ export function ContactsListClient() {
         <>
           {/* Below `md`, the table becomes cards and the header disappears with its
               "selecionar todas" checkbox: this button is the replacement entry point. */}
-          {podeAgirEmLote && (
+          {canBulkAct && (
             <Button
               size="sm"
               variant="outline"
               className="md:hidden"
-              onClick={() => selecao.selecionarTodos(allContacts.map((c) => c.id))}
+              onClick={() => selection.selecionarTodos(allContacts.map((c) => c.id))}
             >
               {t("Select all visible contacts")}
             </Button>
@@ -453,11 +453,11 @@ export function ContactsListClient() {
               onSort={handleSort}
               // Without `contact.update` there is no bar, so checkboxes would be a
               // control that selects without leading to anything:
-              selecionados={podeAgirEmLote ? selecao.selecionados : undefined}
-              onAlternarSelecao={podeAgirEmLote ? selecao.alternar : undefined}
+              selecionados={canBulkAct ? selection.selecionados : undefined}
+              onAlternarSelecao={canBulkAct ? selection.alternar : undefined}
               onSelecionarTodosVisiveis={
-                podeAgirEmLote
-                  ? () => selecao.selecionarTodos(allContacts.map((c) => c.id))
+                canBulkAct
+                  ? () => selection.selecionarTodos(allContacts.map((c) => c.id))
                   : undefined
               }
             />
@@ -484,7 +484,7 @@ export function ContactsListClient() {
       <NewContactDialog open={createOpen} onOpenChange={setCreateOpen} />
       <ImportContactsDialog open={importOpen} onOpenChange={setImportOpen} />
       <SyncPhoneContactsDialog open={syncOpen} onOpenChange={setSyncOpen} />
-      <MergeDialog open={duplicadosOpen} onOpenChange={setDuplicadosOpen} />
+      <MergeDialog open={duplicatesOpen} onOpenChange={setDuplicatesOpen} />
     </div>
   );
 }
