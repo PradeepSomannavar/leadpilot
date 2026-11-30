@@ -35,19 +35,19 @@ const ORG: TenantOrganization = {
 const COUNTS = {} as TenantCounts;
 const EXPLICACAO = /não pode ser excluída enquanto houver cobrança pendente/;
 
-describe("TenantActions — excluir", () => {
-  it("suspensão administrativa: o botão aparece", () => {
+describe("TenantActions — delete", () => {
+  it("administrative suspension: the button appears", () => {
     render(<TenantActions organization={ORG} counts={COUNTS} />);
     expect(screen.getByRole("button", { name: "Delete tenant" })).toBeInTheDocument();
     expect(screen.queryByText(EXPLICACAO)).toBeNull();
   });
 
-  it("suspensão sem tipo (nula) vale como administrativa", () => {
+  it("suspension without a type (null) counts as administrative", () => {
     render(<TenantActions organization={{ ...ORG, suspended_kind: null }} counts={COUNTS} />);
     expect(screen.getByRole("button", { name: "Delete tenant" })).toBeInTheDocument();
   });
 
-  it("suspensão por cobrança: sem botão, com a explicação", () => {
+  it("billing suspension: no button, with an explanation", () => {
     render(<TenantActions organization={{ ...ORG, suspended_kind: "cobranca" }} counts={COUNTS} />);
     expect(screen.queryByRole("button", { name: "Delete tenant" })).toBeNull();
     expect(screen.getByText(EXPLICACAO)).toBeInTheDocument();

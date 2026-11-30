@@ -28,8 +28,8 @@ beforeEach(() => {
   cena.usuario = null;
 });
 
-describe("/ — a página inicial pública", () => {
-  it("sem sessão: mostra o nome da marca, o que o produto faz e os links legais", async () => {
+describe("/ — the public home page", () => {
+  it("without a session: shows the brand name, what the product does and legal links", async () => {
     await montar();
 
     expect(screen.getByRole("heading", { level: 1, name: "Marca da Revenda" })).toBeInTheDocument();
@@ -46,12 +46,12 @@ describe("/ — a página inicial pública", () => {
     expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
   });
 
-  it("o nome vem da marca resolvida, não de texto fixo", async () => {
+  it("the name comes from resolved branding, not fixed text", async () => {
     await montar();
     expect(document.body.textContent).toContain("Marca da Revenda");
   });
 
-  it("com sessão: segue direto para o painel, como sempre foi", async () => {
+  it("with a session: goes directly to the dashboard, as always", async () => {
     cena.usuario = { id: "11111111-1111-4111-8111-111111111111" };
     await expect(montar()).rejects.toThrow("NEXT_REDIRECT:/app");
   });

@@ -23,8 +23,8 @@ function escondeNoCelular(dia: string) {
   return col.className.includes("max-md:hidden");
 }
 
-describe("grade da semana no celular", () => {
-  it("mostra só o dia âncora (quarta) e esconde os outros seis da semana", () => {
+describe("weekly grid on mobile", () => {
+  it("shows only the anchor day (Wednesday) and hides the other six days", () => {
     grade("semana");
 
     // a âncora fica
@@ -43,12 +43,12 @@ describe("grade da semana no celular", () => {
     }
   });
 
-  it("na visão de dia não esconde nada — já é uma coluna só", () => {
+  it("day view hides nothing — it is already a single column", () => {
     grade("dia");
     expect(escondeNoCelular("2026-09-16")).toBe(false);
   });
 
-  it("o desktop continua com a semana inteira", () => {
+  it("desktop still shows the whole week", () => {
     grade("semana");
     // Todas as sete colunas existem no DOM: o que muda é só a classe de
     // visibilidade. Esconder por desmontagem quebraria a rolagem e o arraste.

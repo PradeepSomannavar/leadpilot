@@ -31,7 +31,7 @@ describe("GET /email-templates/[modelo]", () => {
     vi.mocked(marcaDaSaida).mockResolvedValue(MARCA);
   });
 
-  it("serve o molde de confirmação com o link que fecha a sessão", async () => {
+  it("serves the confirmation template with the link that completes the session", async () => {
     const res = await chamar("confirmation");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
@@ -40,13 +40,13 @@ describe("GET /email-templates/[modelo]", () => {
     expect(corpo).toContain("Acme");
   });
 
-  it("serve o molde de recuperação", async () => {
+  it("serves the recovery template", async () => {
     const res = await chamar("recovery");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("{{ .TokenHash }}");
   });
 
-  it("modelo desconhecido é 404, não um HTML qualquer", async () => {
+  it("an unknown template returns 404, not arbitrary HTML", async () => {
     // Sem isto, um typo na variável do GoTrue devolveria 200 com corpo errado —
     // e o cliente receberia isso por e-mail em vez de nada.
     const res = await chamar("../../etc/passwd");
@@ -54,12 +54,12 @@ describe("GET /email-templates/[modelo]", () => {
     expect(vi.mocked(marcaDaSaida)).not.toHaveBeenCalled();
   });
 
-  it("resolve a marca da INSTALAÇÃO — não há organização neste momento", async () => {
+  it("resolves INSTALLATION branding — there is no organization at this point", async () => {
     await chamar("confirmation");
     expect(vi.mocked(marcaDaSaida)).toHaveBeenCalledWith(null);
   });
 
-  it("pede cache curto — a troca de marca tem de chegar", async () => {
+  it("requests a short cache — branding changes must arrive", async () => {
     const res = await chamar("confirmation");
     expect(res.headers.get("cache-control")).toMatch(/max-age=\d+/);
     expect(res.headers.get("x-robots-tag")).toContain("noindex");

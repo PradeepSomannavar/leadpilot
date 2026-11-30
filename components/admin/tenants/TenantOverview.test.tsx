@@ -72,15 +72,15 @@ function classeDaVariante(
   return cn(badgeVariants({ variant: variante }));
 }
 
-describe("TenantOverview — status da Nuvemshop", () => {
-  it("integração saudável lê 'Conectado', não a string do banco", () => {
+describe("TenantOverview — Nuvemshop status", () => {
+  it("a healthy integration reads 'Conectado', not the database string", () => {
     const badge = badgeNuvemshop("healthy");
     expect(badge).toHaveTextContent("Connected");
     expect(badge.textContent).not.toContain("healthy");
     expect(badge.className).toBe(classeDaVariante("success"));
   });
 
-  it("token vencido é erro visível, o ramo que era inalcançável", () => {
+  it("an expired token is a visible error, the previously unreachable branch", () => {
     const badge = badgeNuvemshop("token_expired");
     expect(badge).toHaveTextContent("Token expired");
     expect(badge.className).toBe(classeDaVariante("error"));
@@ -89,13 +89,13 @@ describe("TenantOverview — status da Nuvemshop", () => {
     expect(badge.className).not.toBe(classeDaVariante("warning"));
   });
 
-  it("tenant sem integração diz 'Não integrado' em tom neutro", () => {
+  it("a tenant without an integration says 'Não integrado' in a neutral tone", () => {
     const badge = badgeNuvemshop(null);
     expect(badge).toHaveTextContent("Not integrated");
     expect(badge.className).toBe(classeDaVariante("neutral"));
   });
 
-  it("nenhum status que o banco aceita vaza cru para a tela", () => {
+  it("no status accepted by the database leaks raw onto the screen", () => {
     for (const status of STATUS_NO_BANCO) {
       const texto = (badgeNuvemshop(status).textContent ?? "").trim();
       expect(texto, `status '${status}' sem rótulo em NUVEMSHOP_LABEL`).not.toBe(
@@ -105,7 +105,7 @@ describe("TenantOverview — status da Nuvemshop", () => {
     }
   });
 
-  it("os mapas cobrem o CHECK do banco — rótulo E variante", () => {
+  it("the maps cover the database CHECK — label AND variant", () => {
     // Rótulo e variante são mapas independentes: um status com rótulo e sem
     // variante sai com o fallback de alerta, e isso não aparece no texto.
     for (const status of STATUS_NO_BANCO) {
@@ -114,7 +114,7 @@ describe("TenantOverview — status da Nuvemshop", () => {
     }
   });
 
-  it("status fora do vocabulário aparece cru, mas nunca com cara de saudável", () => {
+  it("a status outside the vocabulary appears raw but never looks healthy", () => {
     const badge = badgeNuvemshop("quota_exceeded");
     expect(badge).toHaveTextContent("quota_exceeded");
     expect(STATUS_NO_BANCO).not.toContain("quota_exceeded");

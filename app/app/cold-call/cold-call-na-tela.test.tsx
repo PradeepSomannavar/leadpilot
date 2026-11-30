@@ -97,7 +97,7 @@ describe("each row's delete button has a 44 px target on mobile", () => {
 
 describe("the outcome for a person who does not receive calls", () => {
   for (const motivo of ["bloqueado", "pessoal", "anonimizado"] as const) {
-    it(`${motivo}: o seletor fica desabilitado, com o motivo escrito`, () => {
+    it(`${motivo}: the selector stays disabled with the reason shown`, () => {
       const aoMudar = vi.fn();
       render(<SeletorDoResultado valor={null} aoMudar={aoMudar} naoLigar={motivo} />);
       const seletor = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;

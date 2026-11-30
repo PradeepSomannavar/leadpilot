@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("VinculoDaMarcacao", () => {
-  it("oferece criar quando a busca não encontra ninguém", async () => {
+  it("offers creation when search finds nobody", async () => {
     responderCom([]);
     const user = userEvent.setup();
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
@@ -57,7 +57,7 @@ describe("VinculoDaMarcacao", () => {
     expect(screen.getByRole("button", { name: /Joana/ })).toBeInTheDocument();
   });
 
-  it("NÃO oferece criar quando a busca encontra alguém", async () => {
+  it("does NOT offer creation when search finds someone", async () => {
     responderCom([{ id: "c-1", name: "Joana Prado" }]);
     const user = userEvent.setup();
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
@@ -68,7 +68,7 @@ describe("VinculoDaMarcacao", () => {
     expect(screen.queryByRole("button", { name: /Create/i })).not.toBeInTheDocument();
   });
 
-  it("leva o nome digitado e devolve o contato JÁ SELECIONADO", async () => {
+  it("takes the entered name and returns the contact ALREADY SELECTED", async () => {
     responderCom([]);
     const onChange = vi.fn();
     const user = userEvent.setup();
@@ -87,7 +87,7 @@ describe("VinculoDaMarcacao", () => {
     expect(onChange).toHaveBeenCalledWith("c-99", "");
   });
 
-  it("não oferece criar antes de digitar", async () => {
+  it("does not offer creation before typing", async () => {
     responderCom([]);
     envolver(<VinculoDaMarcacao contactId="" conversationId="" onChange={vi.fn()} />);
 
@@ -95,13 +95,13 @@ describe("VinculoDaMarcacao", () => {
     expect(screen.queryByLabelText(/Search client/i)).not.toBeInTheDocument();
   });
 
-  it("o rótulo aponta para o input que carrega o id do contato", () => {
+  it("the label points to the input holding the contact id", () => {
     responderCom([]);
     envolver(<VinculoDaMarcacao contactId="c-1" conversationId="" onChange={vi.fn()} />);
     expect(screen.getByLabelText(/Who will be attended to/i)).toHaveAttribute("data-contact-id", "c-1");
   });
 
-  it("escolher na lista vincula o contato", async () => {
+  it("choosing from the list links the contact", async () => {
     responderCom([{ id: "c-1", name: "Joana Prado" }]);
     const onChange = vi.fn();
     const user = userEvent.setup();
