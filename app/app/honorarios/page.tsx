@@ -9,8 +9,8 @@ import { Honorarios } from "./_client";
 export const dynamic = "force-dynamic";
 
 /**
- * HONORÁRIOS — módulo opcional (ADR-0002): contrato de cobrança do caso (fixo,
- * êxito ou misto) e o calendário de parcelas que dele decorre.
+ * FEES — optional module (ADR-0002): the case's billing agreement (fixed,
+ * success-based or mixed) and the resulting installment schedule.
  */
 export default async function Page() {
   const user = await requireAuth();

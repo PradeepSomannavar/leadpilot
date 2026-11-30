@@ -1,5 +1,5 @@
 "use client";
-/** Contratos de honorários — o modelo de cobrança do caso. */
+/** Fee agreements — the case's billing model. */
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 

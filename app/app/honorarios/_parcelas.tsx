@@ -1,5 +1,5 @@
 "use client";
-/** Parcelas de um contrato de honorários — o calendário de pagamento. */
+/** Fee agreement installments — the payment schedule. */
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,7 +18,7 @@ type Parcela = {
   numero: number;
   vencimento: string;
   valor_cents: number;
-  /** A moeda da própria parcela (#3379): a da organização quando ela nasceu. */
+  /** The installment's own currency (#3379): the organization's currency when it was created. */
   currency: string;
   financial_entry_id: string | null;
   status: "pendente" | "pago";
@@ -64,7 +64,7 @@ export function Parcelas({
     onError: showApiError,
   });
 
-  // Uma chave por (parcela, conta) enquanto o pagamento não termina:
+  // One key per (installment, account) until payment finishes:
   const chavesDoPagamento = useRef(new Map<string, string>());
   const chaveDoPagamento = (id: string) => {
     const alvo = `${id}:${contaId}`;
@@ -175,8 +175,8 @@ function FormularioDeParcela({
   const [vencimento, setVencimento] = useState("");
   const [valor, setValor] = useState("");
 
-  // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
-  // é mil e trezentos.
+  // The organization's currency governs the entered amount (#3367): in dollars, `1,300`
+  // is one thousand three hundred.
   const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
   const cents = parseReaisToCents(valor, moeda);
   const pode = !criando && Number(numero) > 0 && vencimento !== "" && cents !== null;
