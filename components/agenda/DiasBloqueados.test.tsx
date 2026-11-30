@@ -33,13 +33,13 @@ function corpoEnviado(): Record<string, unknown> {
   return post.mock.calls[0]?.[1] as Record<string, unknown>;
 }
 
-describe("Dias fora da rotina — fechar e abrir", () => {
+describe("days outside the routine — close and open", () => {
   beforeEach(() => {
     post.mockClear();
     jaCadastrado = [];
   });
 
-  it("fechar continua mandando o dia INTEIRO", async () => {
+  it("closing still sends the ENTIRE day", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -55,7 +55,7 @@ describe("Dias fora da rotina — fechar e abrir", () => {
     });
   });
 
-  it("abrir manda is_unavailable false COM a faixa escolhida", async () => {
+  it("opening sends is_unavailable false WITH the chosen interval", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -76,7 +76,7 @@ describe("Dias fora da rotina — fechar e abrir", () => {
     });
   });
 
-  it("faixa invertida não chega a sair", async () => {
+  it("an inverted interval is never submitted", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -91,7 +91,7 @@ describe("Dias fora da rotina — fechar e abrir", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("repete semanalmente até a data limite, um POST por dia", async () => {
+  it("repeats weekly until the end date, one POST per day", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -119,7 +119,7 @@ describe("Dias fora da rotina — fechar e abrir", () => {
     expect(await screen.findByTestId("resultado-do-lote")).toHaveTextContent("4");
   });
 
-  it("não repete além de um ano, por mais longe que a data peça", async () => {
+  it("does not repeat beyond one year, however distant the requested date", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -133,7 +133,7 @@ describe("Dias fora da rotina — fechar e abrir", () => {
     expect(post.mock.calls.length).toBe(53);
   });
 
-  it("pula o que já está cadastrado em vez de duplicar a linha", async () => {
+  it("skips existing entries instead of duplicating rows", async () => {
     jaCadastrado = [
       {
         id: "ja-existe",
@@ -167,13 +167,13 @@ describe("Dias fora da rotina — fechar e abrir", () => {
   });
 });
 
-describe("Dias fora da rotina — fechar só algumas horas", () => {
+describe("days outside the routine — close only some hours", () => {
   beforeEach(() => {
     post.mockClear();
     jaCadastrado = [];
   });
 
-  it("manda is_unavailable true COM a faixa escolhida, e diz que o resto do dia segue", async () => {
+  it("sends is_unavailable true WITH the chosen interval and explains the rest of the day remains available", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -197,7 +197,7 @@ describe("Dias fora da rotina — fechar só algumas horas", () => {
     });
   });
 
-  it("faixa invertida também não sai ao fechar horas", async () => {
+  it("an inverted interval is also not submitted when closing hours", async () => {
     const u = userEvent.setup();
     montar();
 
@@ -212,7 +212,7 @@ describe("Dias fora da rotina — fechar só algumas horas", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it("repete toda semana pulando só a MESMA faixa já FECHADA — a aberta igual não conta", async () => {
+  it("repeats weekly, skipping only the SAME already CLOSED interval — an identical open interval does not count", async () => {
     jaCadastrado = [
       // A mesma faixa, mas ABERTA: é outra coisa, não é duplicata.
       { id: "aberta", exception_date: "2026-11-03", is_unavailable: false, start_minute: 720, end_minute: 780, reason: null },
@@ -242,7 +242,7 @@ describe("Dias fora da rotina — fechar só algumas horas", () => {
     }
   });
 
-  it("a lista diz quando a faixa está FECHADA; o dia inteiro fechado segue sem rótulo", async () => {
+  it("the list reports when the interval is CLOSED; a fully closed day remains unlabeled", async () => {
     jaCadastrado = [
       { id: "1", exception_date: "2026-11-03", is_unavailable: true, start_minute: 840, end_minute: 900, reason: "Bank" },
       { id: "2", exception_date: "2026-11-04", is_unavailable: true, start_minute: 0, end_minute: 1440, reason: null },

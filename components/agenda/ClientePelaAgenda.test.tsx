@@ -39,18 +39,18 @@ beforeEach(() => {
 });
 
 describe("ClientePelaAgenda", () => {
-  it("quem não é admin vê o interruptor desabilitado e a razão", () => {
+  it("a non-admin sees the switch disabled and the reason", () => {
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar={false} />);
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toBeDisabled();
     expect(screen.getByText("Only an administrator can change this rule.")).toBeInTheDocument();
   });
 
-  it("desligada diz o que acontece desligada", () => {
+  it("when disabled, explains what happens while disabled", () => {
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
     expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^Off:/);
   });
 
-  it("ligar abre o diálogo, e cancelar não chama a action", async () => {
+  it("enabling opens the dialog, and canceling does not call the action", async () => {
     const user = userEvent.setup();
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
 
@@ -69,7 +69,7 @@ describe("ClientePelaAgenda", () => {
     expect(screen.getByTestId("cliente-pela-agenda-interruptor")).toHaveAttribute("aria-checked", "false");
   });
 
-  it("confirmar mostra quantos contatos ganharam a etiqueta, a partir do corpo da action", async () => {
+  it("confirmation shows how many contacts received the tag, from the action body", async () => {
     definir.mockResolvedValue(corpo({ ganharam: 3, clientes: 3 }));
     const user = userEvent.setup();
     render(<ClientePelaAgenda ligadoInicial={false} podeLigar />);
@@ -87,7 +87,7 @@ describe("ClientePelaAgenda", () => {
     expect(screen.getByTestId("cliente-pela-agenda-estado")).toHaveTextContent(/^On:/);
   });
 
-  it("nenhum contato com horário: diz que quem marcar daqui em diante ganha", async () => {
+  it("no contacts with appointments: says future bookings will receive the tag", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0 }));
     await waitFor(() =>
       expect(resultado).toHaveTextContent(
@@ -96,7 +96,7 @@ describe("ClientePelaAgenda", () => {
     );
   });
 
-  it("a agenda só tem cancelamento: NÃO diz que ninguém tinha horário marcado", async () => {
+  it("the calendar has only cancellations: does NOT say nobody had an appointment", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0, soCancelados: 1 }));
     expect(resultado).toHaveTextContent(
       "No contact became a client: the existing appointments are canceled or marked as no-show.",
@@ -104,20 +104,20 @@ describe("ClientePelaAgenda", () => {
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
   });
 
-  it("religar sem nada novo, com clientes: diz quantos já eram, e NUNCA que ninguém tinha horário", async () => {
+  it("reenabling with nothing new and existing customers reports how many already were customers, NEVER that nobody had an appointment", async () => {
     // O corpo medido na sonda P5 da revisão: desligar e religar sem mudança.
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 2 }));
     expect(resultado).toHaveTextContent("No new contact got the tag: 2 contacts were already clients.");
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
   });
 
-  it("ligar com um cliente que já tinha a etiqueta à mão: o singular", async () => {
+  it("enabling with one customer already manually tagged: the singular", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 1 }));
     expect(resultado).toHaveTextContent("No new contact got the tag: 1 contact was already a client.");
     expect(resultado).not.toHaveTextContent(/Nenhum contato tinha horário/);
   });
 
-  it("religar quando o único cliente perdeu os horários: diz a perda, no singular, e não que ninguém tinha horário", async () => {
+  it("reenabling after the only customer lost appointments reports the loss in singular, not that nobody had an appointment", async () => {
     // O corpo da sonda P6: o único horário cancelado com a regra desligada.
     const resultado = await ligarCom(corpo({ ganharam: 0, clientes: 0, perderam: 1 }));
     expect(resultado).toHaveTextContent("No contact got the tag.");
@@ -126,13 +126,13 @@ describe("ClientePelaAgenda", () => {
     expect(resultado).not.toHaveTextContent(/1 contatos/);
   });
 
-  it("religar diz também quem perdeu a etiqueta, no plural", async () => {
+  it("reenabling also reports who lost the tag, in plural", async () => {
     const resultado = await ligarCom(corpo({ ganharam: 1, clientes: 4, perderam: 2 }));
     expect(resultado).toHaveTextContent("1 contact got the “client” tag.");
     expect(resultado).toHaveTextContent(/ contacts lost the “client” tag:/);
   });
 
-  it("desligar não pede confirmação, e a recusa do banco aparece traduzida", async () => {
+  it("disabling requests no confirmation, and database rejection appears translated", async () => {
     definir.mockResolvedValue({ ok: false, erro: "mfa" });
     const user = userEvent.setup();
     render(<ClientePelaAgenda ligadoInicial podeLigar />);

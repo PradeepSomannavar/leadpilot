@@ -30,8 +30,8 @@ vi.mock("@/lib/legal/operador", () => ({
 
 import PrivacyPage from "./page";
 
-describe("/legal/privacy — seção dos dados do Google", () => {
-  it("declara o que é lido, para quê, que não se vende nem treina modelo, e como desfazer", async () => {
+describe("/legal/privacy — Google data section", () => {
+  it("states what is read, why, that it is neither sold nor used to train models, and how to revoke", async () => {
     const { container } = render(await PrivacyPage());
     const texto = container.textContent ?? "";
 
@@ -53,7 +53,7 @@ describe("/legal/privacy — seção dos dados do Google", () => {
     expect(revogar).not.toBeNull();
   });
 
-  it("a política continua sendo a mesma LGPD de antes: as oito seções originais seguem", async () => {
+  it("the policy remains the same LGPD policy: all eight original sections remain", async () => {
     const { container } = render(await PrivacyPage());
     const titulos = Array.from(container.querySelectorAll("h2")).map((h) => h.textContent);
     expect(titulos.slice(0, 8)).toEqual([

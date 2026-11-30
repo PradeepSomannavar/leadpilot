@@ -42,8 +42,8 @@ function grade(lista: Agendamento[]) {
   );
 }
 
-describe("convidados da equipe no card do compromisso", () => {
-  it("mostra o nome de quem foi convidado", () => {
+describe("team guests on the appointment card", () => {
+  it("shows the invited person's name", () => {
     grade([agendamento({ convidadosDaEquipe: [ANA, BRUNO] })]);
 
     const linha = screen.getByTestId("convidados-do-compromisso-a1");
@@ -51,13 +51,13 @@ describe("convidados da equipe no card do compromisso", () => {
     expect(linha.textContent).toContain("Bruno");
   });
 
-  it("não desenha a linha quando não há convidado", () => {
+  it("renders no row when there are no guests", () => {
     grade([agendamento()]);
 
     expect(screen.queryByTestId("convidados-do-compromisso-a1")).toBeNull();
   });
 
-  it("id que não é mais da equipe não vira nome inventado", () => {
+  it("an id no longer on the team does not become an invented name", () => {
     grade([agendamento({ convidadosDaEquipe: [ANA, DE_FORA] })]);
 
     const linha = screen.getByTestId("convidados-do-compromisso-a1");
@@ -66,7 +66,7 @@ describe("convidados da equipe no card do compromisso", () => {
     expect(linha.textContent?.trim().endsWith(",")).toBe(false);
   });
 
-  it("o rótulo acessível leva a equipe mesmo no bloco curto", () => {
+  it("the accessible label includes the team even in a short block", () => {
     grade([
       agendamento({
         termina: "2026-09-16T13:30:00-03:00",

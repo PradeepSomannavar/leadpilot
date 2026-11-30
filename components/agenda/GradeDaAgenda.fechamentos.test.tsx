@@ -47,8 +47,8 @@ function grade(
 
 const coluna = (dia: string) => within(screen.getByTestId(`coluna-dia-${dia}`));
 
-describe("a faixa fechada na semana", () => {
-  it("cai na hora certa, com o motivo, só na coluna do dia", () => {
+describe("the closed interval in the week", () => {
+  it("appears at the correct time with the reason, only in that day's column", () => {
     grade([PARCIAL]);
     const faixa = coluna("2026-11-03").getByTestId("fechamento-parcial");
     // 48px por hora, a grade começa às 07h: 14:00 → 7h × 48 = 336px; 1h30 → 72px.
@@ -59,7 +59,7 @@ describe("a faixa fechada na semana", () => {
     expect(screen.getAllByTestId("fechamento-parcial")).toHaveLength(1);
   });
 
-  it("o dia inteiro cobre a janela desenhada, recortado nas 07h–22h", () => {
+  it("the whole day covers the drawn window, clipped to 07h–22h", () => {
     grade([DIA_TODO]);
     const faixa = coluna("2026-11-05").getByTestId("fechamento-dia-todo");
     expect(faixa.style.top).toBe("0px");
@@ -69,7 +69,7 @@ describe("a faixa fechada na semana", () => {
     expect(faixa).toHaveTextContent("all day");
   });
 
-  it("um 'dia todo' de outro fuso vira dois pedaços, um em cada dia da grade", () => {
+  it("an 'all-day' interval in another timezone becomes two pieces, one per grid day", () => {
     // 03/11 inteiro em Tóquio = 02/11 12:00 → 03/11 12:00 em São Paulo.
     grade([{ ...DIA_TODO, id: "toquio", comeca: "2026-11-02T15:00:00.000Z", termina: "2026-11-03T15:00:00.000Z" }]);
     const segunda = coluna("2026-11-02").getByTestId("fechamento-toquio");
@@ -80,13 +80,13 @@ describe("a faixa fechada na semana", () => {
     expect([terca.style.top, terca.style.height]).toEqual(["0px", "240px"]);
   });
 
-  it("fechamento todo fora da janela desenhada não vira faixa de altura zero", () => {
+  it("a closure entirely outside the drawn window does not become a zero-height interval", () => {
     // 22:30–23:30 em São Paulo: depois da última hora da grade.
     grade([{ ...PARCIAL, comeca: "2026-11-04T01:30:00.000Z", termina: "2026-11-04T02:30:00.000Z" }]);
     expect(screen.queryByTestId("fechamento-parcial")).toBeNull();
   });
 
-  it("não intercepta o ponteiro e fica ABAIXO do card que já estava marcado ali", () => {
+  it("does not intercept the pointer and stays BELOW the existing appointment card", () => {
     const card: Agendamento = {
       id: "c1",
       titulo: "Consultation",
@@ -104,19 +104,19 @@ describe("a faixa fechada na semana", () => {
     expect(faixa.compareDocumentPosition(bloco) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("com duas pessoas na grade, a faixa diz de quem é o fechamento", () => {
+  it("with two people on the grid, the interval identifies whose closure it is", () => {
     grade([PARCIAL], { pessoas: [ANA, BRUNO] });
     expect(coluna("2026-11-03").getByTestId("fechamento-parcial")).toHaveTextContent("Closed · Ana · Bank");
   });
 
-  it("com uma pessoa só, o nome não aparece (todo fechamento é dela)", () => {
+  it("with one person, no name appears (all closures belong to that person)", () => {
     grade([PARCIAL]);
     expect(coluna("2026-11-03").getByTestId("fechamento-parcial")).not.toHaveTextContent("Ana");
   });
 });
 
-describe("a faixa fechada no mês", () => {
-  it("a célula do dia diz que está fechado, com a faixa quando é só uma parte", () => {
+describe("the closed interval in the month", () => {
+  it("the day cell reports closure, including the interval for a partial day", () => {
     grade([PARCIAL, DIA_TODO], { visao: "mes" });
     expect(within(screen.getByTestId("celula-mes-2026-11-03")).getByTestId("fechamento-mes-parcial")).toHaveTextContent(
       "14:00–15:30 Closed",

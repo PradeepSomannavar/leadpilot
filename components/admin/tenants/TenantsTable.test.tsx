@@ -41,8 +41,8 @@ function montar(...data: AdminTenantRow[]) {
   );
 }
 
-describe("atalhos da linha — os três botões", () => {
-  it("aparecem em toda linha, cada um com aria-label e title em português", () => {
+describe("row shortcuts — the three buttons", () => {
+  it("appear on every row, each with aria-label and title in Portuguese", () => {
     montar(
       linha({}),
       linha({ id: "22222222-2222-4222-8222-222222222222", display_name: "Beta" }),
@@ -65,7 +65,7 @@ describe("atalhos da linha — os três botões", () => {
     expect(suspensao.tagName).toBe("BUTTON");
   });
 
-  it("Acompanhar e Editar NAVEGAM: são links para a página certa do tenant", () => {
+  it("Acompanhar and Editar NAVIGATE: links to the correct tenant page", () => {
     montar(linha({}));
 
     const acompanhamento = screen.getByLabelText("Check the health of Acme");
@@ -76,8 +76,8 @@ describe("atalhos da linha — os três botões", () => {
   });
 });
 
-describe("o botão de ciclo de vida reage ao status da linha", () => {
-  it("tenant suspenso mostra Reativar e não mostra Suspender", () => {
+describe("the lifecycle button responds to the row's status", () => {
+  it("a suspended tenant shows Reativar, not Suspender", () => {
     montar(
       linha({
         id: "33333333-3333-4333-8333-333333333333",
@@ -91,7 +91,7 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
     expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
   });
 
-  it("suspensão por falta de pagamento NÃO oferece Reativar: o atalho leva à ficha", () => {
+  it("suspension for nonpayment does NOT offer Reativar: the shortcut leads to the record", () => {
     // A rota /reactivate recusa esta com 409 `suspensao_de_cobranca`; a saída é
     // o card Cobrança da ficha (Dar prazo / Tornar isenta).
     montar(
@@ -112,7 +112,7 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
     );
   });
 
-  it("tenant ativo mantém Suspender (e a lista continua com os outros dois)", () => {
+  it("an active tenant keeps Suspender (and the list retains the other two)", () => {
     montar(linha({}));
 
     expect(screen.getByLabelText(/^Suspend e/)).toBeInTheDocument();
@@ -122,8 +122,8 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
   });
 });
 
-describe("tenant redigido", () => {
-  it("não oferece nenhum dos três atalhos", () => {
+describe("redacted tenant", () => {
+  it("offers none of the three shortcuts", () => {
     montar(
       linha({
         id: "44444444-4444-4444-8444-444444444444",
@@ -139,7 +139,7 @@ describe("tenant redigido", () => {
     expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
   });
 
-  it("continua alcançável: a linha mantém o link para a ficha", () => {
+  it("remains reachable: the row retains the record link", () => {
     montar(
       linha({
         id: "44444444-4444-4444-8444-444444444444",
@@ -157,8 +157,8 @@ describe("tenant redigido", () => {
   });
 });
 
-describe("suspender sem sair da listagem", () => {
-  it("abre o diálogo com o display_name e cancelar não dispara a mutation", async () => {
+describe("suspend without leaving the list", () => {
+  it("opens the dialog with display_name, and canceling does not trigger the mutation", async () => {
     const user = userEvent.setup();
     const urlAntes = window.location.href;
     montar(linha({ id: "55555555-5555-4555-8555-555555555555", display_name: "Delta" }));
@@ -178,7 +178,7 @@ describe("suspender sem sair da listagem", () => {
     expect(screen.getByText("Delta")).toBeInTheDocument();
   });
 
-  it("confirmar com motivo válido dispara a mutation certa — ação, não navegação", async () => {
+  it("confirming with a valid reason triggers the correct mutation — action, not navigation", async () => {
     const user = userEvent.setup();
     montar(linha({ id: "66666666-6666-4666-8666-666666666666", display_name: "Épsilon" }));
 

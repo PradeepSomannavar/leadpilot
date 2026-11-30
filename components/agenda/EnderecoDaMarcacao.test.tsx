@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("EnderecoDaMarcacao", () => {
-  it("filtra os endereços já usados ao digitar", async () => {
+  it("filters previously used addresses while typing", async () => {
     const user = userEvent.setup();
     envolver(<Campo />);
 
@@ -48,7 +48,7 @@ describe("EnderecoDaMarcacao", () => {
     expect(screen.queryByRole("option", { name: "Unidade Centro" })).not.toBeInTheDocument();
   });
 
-  it("oferece salvar quando o texto ainda não está na lista", async () => {
+  it("offers saving when the text is not yet in the list", async () => {
     get.mockResolvedValue({ data: { addresses: ["Sala 1"] } });
     const user = userEvent.setup();
     envolver(<Campo />);
@@ -60,7 +60,7 @@ describe("EnderecoDaMarcacao", () => {
     );
   });
 
-  it("NÃO oferece salvar quando o texto já é um endereço conhecido", async () => {
+  it("does NOT offer saving when the text is already a known address", async () => {
     const user = userEvent.setup();
     envolver(<Campo />);
 
@@ -70,7 +70,7 @@ describe("EnderecoDaMarcacao", () => {
     expect(screen.queryByTestId("salvar-endereco")).not.toBeInTheDocument();
   });
 
-  it("escolher na lista preenche o campo", async () => {
+  it("choosing from the list fills the field", async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     envolver(<Campo onChange={onChange} />);
@@ -82,7 +82,7 @@ describe("EnderecoDaMarcacao", () => {
     expect(onChange).toHaveBeenCalledWith("Sala 1");
   });
 
-  it("salvar grava o texto digitado e devolve o endereço escolhido", async () => {
+  it("saving records the entered text and returns the chosen address", async () => {
     get.mockResolvedValue({ data: { addresses: [] } });
     const onChange = vi.fn();
     const user = userEvent.setup();
