@@ -6,8 +6,8 @@ import { EditorDeAtalhos } from "./_atalhos-do-card";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 
-describe("EditorDeAtalhos — a forma da discagem", () => {
-  it("atalho `tel:` oferece a escolha, com `completo` como padrão", () => {
+describe("EditorDeAtalhos — dialing format", () => {
+  it("a `tel:` shortcut offers the choice with `completo` as default", () => {
     render(
       <EditorDeAtalhos
         valor={[{ rotulo: "Turn on", icone: "telefone", url: "tel:{{telefone}}" }]}
@@ -18,7 +18,7 @@ describe("EditorDeAtalhos — a forma da discagem", () => {
     expect(discagem).toHaveTextContent("With the country code");
   });
 
-  it("atalho `tel:` já escolhido mostra a forma gravada", () => {
+  it("an existing `tel:` shortcut shows the saved format", () => {
     render(
       <EditorDeAtalhos
         valor={[
@@ -32,7 +32,7 @@ describe("EditorDeAtalhos — a forma da discagem", () => {
     );
   });
 
-  it("atalho `https://` não mostra a escolha — ali o telefone é dado, não alvo de discagem", () => {
+  it("an `https://` shortcut hides the choice — the phone is data, not a dialing target", () => {
     render(
       <EditorDeAtalhos
         valor={[
