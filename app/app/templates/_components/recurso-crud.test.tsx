@@ -314,8 +314,8 @@ beforeEach(() => {
   h.apoio.mockResolvedValue(null);
 });
 
-describe("criar o recurso pela tela (#2833)", () => {
-  it("(1) recurso de TEXTO: nasce na lista e o botão com o TÍTULO aparece na barra do Inbox", async () => {
+describe("create the resource through the screen (#2833)", () => {
+  it("(1) TEXT resource: appears in the list and the button with its TITLE appears in the Inbox bar", async () => {
     montarTela();
     await waitFor(() => expect(screen.getByText("No quick replies yet.")).toBeInTheDocument());
 
@@ -351,7 +351,7 @@ describe("criar o recurso pela tela (#2833)", () => {
     expect(payloadDeUso(lista[0]!, { name: "Ana Paula" }).texto).toBe("Hi Ana, how are you?");
   });
 
-  it("(2) recurso de ÁUDIO: linha sem texto + mídia de áudio, e NADA é enviado", async () => {
+  it("(2) AUDIO resource: row without text plus audio media, and NOTHING is sent", async () => {
     montarTela();
     await waitFor(() => expect(screen.getByText("No quick replies yet.")).toBeInTheDocument());
 
@@ -384,8 +384,8 @@ describe("criar o recurso pela tela (#2833)", () => {
   });
 });
 
-describe("editar e desativar pela tela (#2833)", () => {
-  it("(3) editar muda o que a barra ENTREGA (o corpo interpolado é o novo)", async () => {
+describe("edit and deactivate through the screen (#2833)", () => {
+  it("(3) editing changes what the bar DELIVERS (the interpolated body is the new one)", async () => {
     h.linhas = [linha("a", 1000, { title: "Saudação", body: "Oi {{primeiro_nome}}" })];
     montarTela();
     await waitFor(() => expect(screen.getByText("Saudação")).toBeInTheDocument());
@@ -407,7 +407,7 @@ describe("editar e desativar pela tela (#2833)", () => {
     );
   });
 
-  it("(4) desativar: some da barra, a linha CONTINUA (e o `/` continua listando)", async () => {
+  it("(4) deactivating: disappears from the bar, the row REMAINS (and `/` still lists it)", async () => {
     h.linhas = [linha("a", 1000, { title: "Saudação" })];
     montarTela();
     await waitFor(() => expect(screen.getByText("Saudação")).toBeInTheDocument());
@@ -432,8 +432,8 @@ describe("editar e desativar pela tela (#2833)", () => {
   });
 });
 
-describe("recurso de OUTRA organização (#2833: isolamento)", () => {
-  it("(5) não aparece na lista da tela nem na barra", async () => {
+describe("resource from ANOTHER organization (#2833: isolation)", () => {
+  it("(5) appears in neither the screen's list nor the bar", async () => {
     h.linhas = [
       linha("alheia", 1000, {
         organization_id: OUTRA_ORG,
@@ -452,7 +452,7 @@ describe("recurso de OUTRA organização (#2833: isolamento)", () => {
     expect(recursosDaBarra(lista)).toHaveLength(0);
   });
 
-  it("(6) PATCH de outra organização: 404 e NADA gravado", async () => {
+  it("(6) PATCH from another organization: 404 and NOTHING saved", async () => {
     h.linhas = [
       linha("alheia", 1000, {
         organization_id: OUTRA_ORG,
@@ -472,7 +472,7 @@ describe("recurso de OUTRA organização (#2833: isolamento)", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("(7) DELETE de outra organização: 404 e a linha continua lá", async () => {
+  it("(7) DELETE from another organization: 404 and the row remains", async () => {
     h.linhas = [
       linha("alheia", 1000, {
         organization_id: OUTRA_ORG,

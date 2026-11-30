@@ -72,7 +72,7 @@ describe("GET /auth/confirm", () => {
     );
   }
 
-  it("abrir o link (GET com token_hash) NÃO gasta o token: leva à tela de confirmação", async () => {
+  it("opening the link (GET with token_hash) does NOT consume the token: leads to the confirmation screen", async () => {
     const supabase = stubSupabase({
       verifyOtp: { data: { user: USUARIO }, error: null },
       getUser: { data: { user: null } },
@@ -91,7 +91,7 @@ describe("GET /auth/confirm", () => {
     expect(alvo.searchParams.get("token_hash")).toBe("pkce_abc");
   });
 
-  it("o botão Continuar (POST) gasta o token e redireciona com 303, nunca reenviando o POST", async () => {
+  it("the Continuar button (POST) consumes the token and redirects with 303, never resending POST", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
 
     const { POST } = await import("./route");
@@ -102,14 +102,14 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).toBe("/login/reset");
   });
 
-  it("GET sem token nenhum: continua recusando", async () => {
+  it("GET without a token: still rejects", async () => {
     const { GET } = await import("./route");
     const res = await GET(requisicao(""));
 
     expect(destino(res)).toBe("/login?error=link_invalido");
   });
 
-  it("POST sem token nenhum: recusa, não chama o provedor", async () => {
+  it("POST without a token: rejects without calling the provider", async () => {
     const supabase = stubSupabase({
       verifyOtp: { data: { user: null }, error: null },
       getUser: { data: { user: null } },
@@ -123,7 +123,7 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).toBe("/login?error=link_invalido");
   });
 
-  it("convite válido: grava o vínculo e entra no app, sem tela intermediária", async () => {
+  it("valid invitation: saves membership and enters the app without an intermediate screen", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
     vi.mocked(decidirConviteDoSignup).mockReturnValue({
       tipo: "convite",
@@ -142,7 +142,7 @@ describe("GET /auth/confirm", () => {
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("segundo clique no mesmo link: mantém quem já está logado, não manda pro login", async () => {
+  it("second click on the same link: preserves an already signed-in user instead of sending to login", async () => {
     comSupabase({
       verifyOtp: { data: { user: null }, error: { message: "Email link is invalid or has expired" } },
       getUser: { data: { user: USUARIO } },
@@ -160,7 +160,7 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).not.toContain("/login");
   });
 
-  it("link inválido E sem sessão: continua sendo recusa", async () => {
+  it("invalid link AND no session: still rejects", async () => {
     comSupabase({
       verifyOtp: { data: { user: null }, error: { message: "Email link is invalid or has expired" } },
       getUser: { data: { user: null } },
@@ -173,7 +173,7 @@ describe("GET /auth/confirm", () => {
     expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
   });
 
-  it("template padrão (formato code) sem sessão: mantém o diagnóstico próprio", async () => {
+  it("default template (code format) without a session: preserves the dedicated diagnostic", async () => {
     comSupabase({
       verifyOtp: { data: { user: null }, error: { message: "PKCE code verifier not found in storage" } },
       getUser: { data: { user: null } },
@@ -185,7 +185,7 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).toBe("/login?error=template_padrao");
   });
 
-  it("vínculo falhou: degrada para a tela de aceite, nunca deixa sem saída", async () => {
+  it("membership failed: falls back to the acceptance screen, never leaves a dead end", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
     vi.mocked(decidirConviteDoSignup).mockReturnValue({
       tipo: "convite",
@@ -200,7 +200,7 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).toBe("/team/accept-invite/tok-123");
   });
 
-  it("sem convite: segue provisionando a própria organização, como antes", async () => {
+  it("without an invitation: still provisions the user's organization as before", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
     vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" });
 
@@ -214,7 +214,7 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).toBe("/onboarding/welcome");
   });
 
-  it("sem convite em instalação com_aprovacao: e-mail confirmado, mas a empresa espera o pedido", async () => {
+  it("without an invitation on a com_aprovacao installation: email confirmed, but the company awaits a request", async () => {
     // Recorte do PR #714 (migration 0383). O e-mail acabou de ser provado pelo
     // `verifyOtp` do provedor; a empresa só nasce na aprovação do administrador.
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
@@ -228,7 +228,7 @@ describe("GET /auth/confirm", () => {
     expect(destino(res)).toBe("/get-started");
   });
 
-  it("convite válido em instalação com_aprovacao: entra direto, o convite já é a aprovação", async () => {
+  it("valid invitation on a com_aprovacao installation: enters directly, the invitation already grants approval", async () => {
     comSupabase({ verifyOtp: { data: { user: USUARIO }, error: null }, getUser: { data: { user: null } } });
     vi.mocked(decidirConviteDoSignup).mockReturnValue({
       tipo: "convite",

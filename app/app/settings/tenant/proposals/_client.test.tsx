@@ -32,13 +32,13 @@ describe("ProposalsSettingsClient", () => {
     patch.mockReset();
   });
 
-  it("mostra o link Modelos de proposta quando as propostas estão ligadas", async () => {
+  it("shows the Modelos de proposta link when proposals are enabled", async () => {
     get.mockResolvedValue(config(true));
     render(<ProposalsSettingsClient />);
     await waitFor(() => expect(screen.getByRole("link", { name: "Proposal templates" })).toBeInTheDocument());
   });
 
-  it("esconde o link Modelos de proposta enquanto as propostas estão desligadas (empresa não habilitou)", async () => {
+  it("hides the Modelos de proposta link while proposals are disabled (company has not enabled them)", async () => {
     get.mockResolvedValue(config(false));
     render(<ProposalsSettingsClient />);
     // A tela carrega a config e renderiza o estado salvo.
@@ -54,7 +54,7 @@ describe("ProposalsSettingsClient", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: "Proposal templates" })).toBeInTheDocument());
   });
 
-  it("ligar o switch e salvar mantém o comportamento de salvar no estado atual", async () => {
+  it("enabling the switch and saving preserves saving behavior in the current state", async () => {
     get.mockResolvedValue(config(false));
     patch.mockResolvedValue({ data: {} });
     render(<ProposalsSettingsClient />);

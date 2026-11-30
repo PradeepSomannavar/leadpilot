@@ -66,8 +66,8 @@ function cartao(dados: DadosNaTela) {
 
 const frase = () => screen.getByText(/Lead name/).textContent;
 
-describe("painel da caixa — operador sem valor não pede valor", () => {
-  it.each(["is_empty", "is_not_empty"] as const)("não desenha o campo de valor em %s", (op) => {
+describe("box panel — a valueless operator does not request a value", () => {
+  it.each(["is_empty", "is_not_empty"] as const)("does not render the value field for %s", (op) => {
     painel([{ field: CAMPO.field, op, value: "" }]);
 
     expect(screen.queryByLabelText("Value")).toBeNull();
@@ -76,22 +76,22 @@ describe("painel da caixa — operador sem valor não pede valor", () => {
     expect(screen.getByLabelText("Field")).toBeTruthy();
   });
 
-  it("continua desenhando o campo de valor para o operador que PEDE um valor", () => {
+  it("still renders the value field for an operator that REQUIRES a value", () => {
     painel([{ field: CAMPO.field, op: "eq", value: "Maria" }]);
 
     expect((screen.getByLabelText("Value") as HTMLInputElement).value).toBe("Maria");
   });
 });
 
-describe("frase da caixa — operador sem valor não carrega trecho de valor", () => {
-  it("« esta vazio » termina no operador, sem aspas de valor", () => {
+describe("box sentence — a valueless operator carries no value fragment", () => {
+  it("« esta vazio » ends at the operator without value quotes", () => {
     cartao({ kind: "condicoes", linhas: [{ field: CAMPO.field, op: "is_empty", value: "" }], eventoDaRegra: EVENTO });
 
     expect(frase()).toBe(`${CAMPO.rotulo} está vazio`);
     expect(frase()).not.toContain("“");
   });
 
-  it("« está preenchido » também não monta o trecho de valor", () => {
+  it("« está preenchido » also builds no value fragment", () => {
     cartao({
       kind: "condicoes",
       linhas: [{ field: CAMPO.field, op: "is_not_empty", value: "" }],
@@ -101,15 +101,15 @@ describe("frase da caixa — operador sem valor não carrega trecho de valor", (
     expect(frase()).toBe(`${CAMPO.rotulo} está preenchido`);
   });
 
-  it("o operador que pede valor continua mostrando o valor entre aspas", () => {
+  it("an operator requiring a value still shows the value in quotes", () => {
     cartao({ kind: "condicoes", linhas: [{ field: CAMPO.field, op: "eq", value: "Maria" }], eventoDaRegra: EVENTO });
 
     expect(frase()).toBe(`${CAMPO.rotulo} é “Maria”`);
   });
 });
 
-describe("painel do grupo preservado — o campo aparece pelo rótulo, não pela chave", () => {
-  it("mostra « Nome do lead », e não « lead.title », nas condições do grupo", () => {
+describe("preserved group panel — the field appears by label, not key", () => {
+  it("shows « Nome do lead », not « lead.title », in group conditions", () => {
     const linhas: LinhaDeCondicao[] = [
       { field: CAMPO.field, op: "contains", value: "A" },
       { field: CAMPO.field, op: "contains", value: "B" },
