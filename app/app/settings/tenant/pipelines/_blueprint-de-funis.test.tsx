@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe("Export pipelines", () => {
-  it("baixa o arquivo e avisa", async () => {
+  it("downloads the file and reports it", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("{}", {
         status: 200,
@@ -49,7 +49,7 @@ describe("Export pipelines", () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   });
 
-  it("recusa do servidor vira a frase dele, sem baixar nada", async () => {
+  it("server rejection becomes its sentence without downloading anything", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({ error: { code: "state_conflict", message: "There are no pipelines to export." } }),
@@ -78,7 +78,7 @@ describe("Import pipelines", () => {
     fireEvent.click(botao);
   }
 
-  it("mostra criados, cópias e os que já estavam aqui, e recarrega a lista", async () => {
+  it("shows created items, copies and existing items, and reloads the list", async () => {
     h.post.mockResolvedValue({ data: { importados: 2, etapas: 8, renomeados: 1, ja_existiam: 3 } });
 
     await escolherEImportar('{"tipo":"funis"}');
@@ -94,7 +94,7 @@ describe("Import pipelines", () => {
     expect(h.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("reaplicar sem criar nada não recarrega a lista", async () => {
+  it("reapplying without creating anything does not reload the list", async () => {
     h.post.mockResolvedValue({ data: { importados: 0, etapas: 0, renomeados: 0, ja_existiam: 1 } });
 
     await escolherEImportar("{}");
@@ -103,7 +103,7 @@ describe("Import pipelines", () => {
     expect(h.refresh).not.toHaveBeenCalled();
   });
 
-  it("Fechar e reabrir volta ao formulário, sem o resultado anterior", async () => {
+  it("closing and reopening restores the form without the previous result", async () => {
     h.post.mockResolvedValue({ data: { importados: 1, etapas: 4, renomeados: 0, ja_existiam: 0 } });
 
     await escolherEImportar("{}");
@@ -116,7 +116,7 @@ describe("Import pipelines", () => {
     expect(screen.queryByText("Pipelines created: 1.")).toBeNull();
   });
 
-  it("a recusa do servidor aparece como frase no diálogo", async () => {
+  it("server rejection appears as a sentence in the dialog", async () => {
     const frase = "This blueprint isn't for pipelines.";
     h.post.mockRejectedValue(new ApiError(422, "validation_failed", undefined, "r", frase));
 

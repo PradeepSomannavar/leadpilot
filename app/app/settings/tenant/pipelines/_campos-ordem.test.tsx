@@ -85,10 +85,10 @@ beforeEach(() => {
   vi.mocked(toast.error).mockClear();
 });
 
-describe("moverCampo — a conta que o arrasto e as setas compartilham", () => {
+describe("moverCampo — the calculation shared by dragging and arrows", () => {
   const lista = [AEREO, HOTEIS, SEGURO];
 
-  it("sobe e desce uma casa, devolvendo lista NOVA sem tocar nos campos", () => {
+  it("moves one position up or down, returning a NEW list without modifying fields", () => {
     const subiu = moverCampo(lista, 2, 1);
     expect(subiu.map((c) => c.key)).toEqual(["aereo", "seguro", "hospedagem"]);
     // O campo é o MESMO objeto: mover não clona, não reescreve chave nem rótulo.
@@ -99,7 +99,7 @@ describe("moverCampo — a conta que o arrasto e as setas compartilham", () => {
     expect(desceu[1]).toBe(AEREO);
   });
 
-  it("posição fora da lista devolve a MESMA lista — nunca um recorte", () => {
+  it("a position outside the list returns the SAME list — never a slice", () => {
     // O `splice` de um índice inválido apagaria justamente o campo que a pessoa
     // está movendo, e o save seguiria com o array truncado.
     expect(moverCampo(lista, 0, -1)).toBe(lista);
@@ -111,8 +111,8 @@ describe("moverCampo — a conta que o arrasto e as setas compartilham", () => {
   });
 });
 
-describe("o editor do funil reordena os campos (#4043)", () => {
-  it("as setas sobem e descem, e o campo leva junto rótulo e opções", () => {
+describe("the pipeline editor reorders fields (#4043)", () => {
+  it("arrows move up and down, and the field retains its label and options", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
@@ -131,7 +131,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     expect(screen.getByLabelText(/^Field label 3$/)).toHaveValue("Hospedagem");
   });
 
-  it("grava a ordem nova no `fields` do patch, pela updatePipelineConfig", async () => {
+  it("saves the new order in the patch's `fields` through updatePipelineConfig", async () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
@@ -150,7 +150,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     expect(patch?.fields).toEqual([AEREO, SEGURO, HOTEIS]);
   });
 
-  it("campo novo continua entrando no FIM da lista", async () => {
+  it("a new field still goes at the END of the list", async () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
@@ -167,7 +167,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     ]);
   });
 
-  it("recusa chave repetida com o nome da chave, sem chamar a porta de escrita", async () => {
+  it("rejects a duplicate key with the key's name without calling the write entry point", async () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
@@ -182,7 +182,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     expect(updatePipelineConfig).not.toHaveBeenCalled();
   });
 
-  it("o primeiro não sobe e o último não desce — a seta que não faz nada fica desligada", () => {
+  it("the first cannot move up and the last cannot move down — an ineffective arrow is disabled", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
@@ -192,7 +192,7 @@ describe("o editor do funil reordena os campos (#4043)", () => {
     expect(screen.getByTestId("descer-campo-2")).toBeEnabled();
   });
 
-  it("cada campo tem alça de arrasto focável — arrastar sozinho exclui quem usa teclado", () => {
+  it("every field has a focusable drag handle — drag-only excludes keyboard users", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditor();
 
@@ -209,8 +209,8 @@ describe("o editor do funil reordena os campos (#4043)", () => {
   });
 });
 
-describe("camposDoFunilPatchSchema — a lista inteira, na ordem da tela", () => {
-  it("aceita a lista reordenada e a lê na ordem recebida", () => {
+describe("camposDoFunilPatchSchema — the full list in screen order", () => {
+  it("accepts the reordered list and reads it in the received order", () => {
     const recebida = camposDoFunilPatchSchema.safeParse([SEGURO, AEREO, HOTEIS]);
     expect(recebida.success).toBe(true);
     // A ordem não é normalizada no caminho: o que a tela mandou é o que o card
@@ -222,14 +222,14 @@ describe("camposDoFunilPatchSchema — a lista inteira, na ordem da tela", () =>
     ]);
   });
 
-  it("recusa chave repetida — uma issue só, mesmo com três cópias", () => {
+  it("rejects a duplicate key — only one issue, even with three copies", () => {
     const r = camposDoFunilPatchSchema.safeParse([AEREO, SEGURO, AEREO, AEREO]);
     expect(r.success).toBe(false);
     expect(r.error?.issues).toHaveLength(1);
     expect(r.error?.issues[0]?.message).toBe(MENSAGEM_DE_CHAVE_REPETIDA("aereo"));
   });
 
-  it("aceita a lista vazia: remover o último campo é uma decisão legítima", () => {
+  it("accepts an empty list: removing the last field is a legitimate decision", () => {
     expect(camposDoFunilPatchSchema.safeParse([]).success).toBe(true);
   });
 });

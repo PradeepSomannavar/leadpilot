@@ -52,8 +52,8 @@ beforeEach(() => {
   vi.mocked(irAoDesafioDeMfa).mockReset();
 });
 
-describe("cadastro: a chave só aparece na criação", () => {
-  it("salvar manda endereço e chave para a action, revela os quatro últimos e limpa o campo", async () => {
+describe("registration: the key appears only during creation", () => {
+  it("saving sends address and key to the action, reveals the last four characters and clears the field", async () => {
     abrir();
     // ANTES de salvar não existe bloco de chave nenhum: é esta metade que torna
     // a promessa "só na criação" verdadeira.
@@ -82,8 +82,8 @@ describe("cadastro: a chave só aparece na criação", () => {
   });
 });
 
-describe("a lista de escrita JÁ GRAVADA abre preenchida (doc de decisão 347)", () => {
-  it("trocar só endereço e chave salva a lista que já estava lá, e não a apaga", async () => {
+describe("the ALREADY SAVED write list opens prefilled (decision doc 347)", () => {
+  it("changing only address and key saves the existing list without erasing it", async () => {
     // Antes, o campo abria em branco: salvar o endereço de novo mandava "" e a
     // action, que trata "" como revogar, apagava as liberações.
     render(<CadastroDoServidorMcpExterno liberadasIniciais="criar_titulo" />);
@@ -101,15 +101,15 @@ describe("a lista de escrita JÁ GRAVADA abre preenchida (doc de decisão 347)",
     );
   });
 
-  it("não há campo de liberação para toda conexão da empresa", () => {
+  it("there is no field granting access to every company connection", () => {
     abrir();
     expect(screen.queryByTestId("escritas-organizacao")).toBeNull();
     expect(screen.queryByText("Para toda conexão MCP desta empresa")).toBeNull();
   });
 });
 
-describe("recusa do anti-SSRF: a tela diz o motivo, e nada mais", () => {
-  it("endpoint inseguro aparece como erro claro e não anuncia salvo nem revela chave", async () => {
+describe("anti-SSRF rejection: the screen states the reason and nothing else", () => {
+  it("an unsafe endpoint appears as a clear error without announcing a save or revealing a key", async () => {
     cadastro().mockResolvedValue({ ok: false, error: "endpoint_inseguro" });
     abrir();
     digitar(ENDERECO_INSEGURO);
@@ -133,8 +133,8 @@ describe("recusa do anti-SSRF: a tela diz o motivo, e nada mais", () => {
   });
 });
 
-describe("teste: a tela pergunta ao servidor salvo o que ele oferece", () => {
-  it("testar conexão chama a listagem e conta as ferramentas anunciadas", async () => {
+describe("test: the screen asks the saved server what it offers", () => {
+  it("testing the connection calls the listing and counts the advertised tools", async () => {
     listagem().mockResolvedValue({
       ok: true,
       host: "erp.loja:8443",
@@ -164,7 +164,7 @@ describe("teste: a tela pergunta ao servidor salvo o que ele oferece", () => {
     expect(screen.queryByTestId("erro")).toBeNull();
   });
 
-  it("servidor que não responde é recusa com frase própria — não silêncio nem sucesso", async () => {
+  it("an unresponsive server is a rejection with a dedicated sentence — neither silence nor success", async () => {
     listagem().mockResolvedValue({ ok: false, error: "sem_servidor" });
     abrir();
     fireEvent.click(screen.getByTestId("testar"));
@@ -175,11 +175,11 @@ describe("teste: a tela pergunta ao servidor salvo o que ele oferece", () => {
   });
 });
 
-describe("salvar com um campo vazio não vira remoção", () => {
+describe("saving with an empty field does not become removal", () => {
   it.each([
     ["chave vazia", ENDERECO, ""],
     ["endereço vazio", "", CHAVE],
-  ])("%s: não chama a action e diz o que falta", async (_caso, endpoint, chave) => {
+  ])("%s: does not call the action and says what is missing", async (_caso, endpoint, chave) => {
     abrir();
     digitar(endpoint, chave);
     fireEvent.click(screen.getByTestId("salvar"));
@@ -191,8 +191,8 @@ describe("salvar com um campo vazio não vira remoção", () => {
   });
 });
 
-describe("remoção: a mesma action, com o contrato de apagar", () => {
-  it("remover manda endereço e chave vazios, avisa o desfecho e não revela chave nenhuma", async () => {
+describe("removal: the same action with the deletion contract", () => {
+  it("removal sends empty address and key, reports the outcome and reveals no key", async () => {
     abrir();
     digitar(ENDERECO);
     fireEvent.click(screen.getByTestId("remover"));
@@ -206,8 +206,8 @@ describe("remoção: a mesma action, com o contrato de apagar", () => {
   });
 });
 
-describe("recusa por falta do código: a tela leva ao desafio", () => {
-  it("mfa_required ao salvar leva ao código (entrar de novo não o pediria a quem confiou no dispositivo)", async () => {
+describe("rejection for a missing code: the screen leads to the challenge", () => {
+  it("mfa_required when saving leads to the code (signing in again would not ask users who trusted the device)", async () => {
     cadastro().mockResolvedValue({ ok: false, error: "mfa_required" });
     abrir();
     digitar(ENDERECO);
@@ -216,7 +216,7 @@ describe("recusa por falta do código: a tela leva ao desafio", () => {
     await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
   });
 
-  it("CONTROLE: outra recusa mostra a frase e fica na tela", async () => {
+  it("CONTROL: another rejection shows the sentence and stays on screen", async () => {
     cadastro().mockResolvedValue({ ok: false, error: "endpoint_inseguro" });
     abrir();
     digitar(ENDERECO_INSEGURO);

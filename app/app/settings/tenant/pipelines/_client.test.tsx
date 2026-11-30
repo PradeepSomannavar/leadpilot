@@ -111,14 +111,14 @@ const FUNIL: PipelineRow = {
   },
 };
 
-describe("tipos de campo que a tela do funil oferece", () => {
-  it("oferece TODO tipo que o schema aceita — lista menor deixa campo salvo sem seletor", () => {
+describe("field types offered by the pipeline screen", () => {
+  it("offers EVERY type accepted by the schema — a shorter list leaves a saved field without a selector", () => {
     const doSchema = [...customFieldSchema.shape.type.options].sort();
     const daTela = [...TIPOS_DE_CAMPO].sort();
     expect(daTela).toEqual(doSchema);
   });
 
-  it("mostra as opções para toda lista fechada, não só para `select`", () => {
+  it("shows options for every closed list, not just `select`", () => {
     expect(tipoTemOpcoes("select")).toBe(true);
     expect(tipoTemOpcoes("multiselect")).toBe(true);
     // Um tipo de texto livre não tem lista para editar.
@@ -127,8 +127,8 @@ describe("tipos de campo que a tela do funil oferece", () => {
   });
 });
 
-describe("rótulos dos tipos de campo (#3037)", () => {
-  it("o mapa cobre TODO tipo do schema, e nenhum rótulo é o nome técnico", () => {
+describe("field-type labels (#3037)", () => {
+  it("the map covers EVERY schema type, and no label is the technical name", () => {
     const doSchema = [...customFieldSchema.shape.type.options].sort();
     expect(Object.keys(ROTULOS_DO_TIPO).sort()).toEqual(doSchema);
 
@@ -139,7 +139,7 @@ describe("rótulos dos tipos de campo (#3037)", () => {
     }
   });
 
-  it("o gatilho mostra o RÓTULO — inclusive os dois que se confundiam", () => {
+  it("the trigger shows the LABEL — including the two previously confused", () => {
     const FUNIL_DE_TIPOS: PipelineRow = {
       id: "44444444-4444-4444-8444-444444444444",
       name: "Tipos",
@@ -168,8 +168,8 @@ describe("rótulos dos tipos de campo (#3037)", () => {
   });
 });
 
-describe("a coluna do tipo não corta o rótulo (#3099)", () => {
-  it("declara 13rem para a coluna, e não os 8rem que cortavam", () => {
+describe("the type column does not truncate the label (#3099)", () => {
+  it("declares 13rem for the column, not the truncating 8rem", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
@@ -178,7 +178,7 @@ describe("a coluna do tipo não corta o rótulo (#3099)", () => {
     expect(linha?.className).not.toContain("8rem");
   });
 
-  it("só divide a linha em colunas a partir de lg — em md, Chave e Rótulo ficavam com 46 px", () => {
+  it("splits the row into columns only from lg — at md, Chave and Rótulo had 46 px", () => {
     // Medido pela tela a 768 px com a barra lateral aberta: com `md:`, a coluna de
     // 13rem sobrava ~46 px para cada input. Abaixo de 1024 px os campos empilham.
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
@@ -192,7 +192,7 @@ describe("a coluna do tipo não corta o rótulo (#3099)", () => {
     expect(linha?.querySelector('[class*="lg:col-span-4"]')).not.toBeNull();
   });
 
-  it("o gatilho carrega o rótulo INTEIRO no title", () => {
+  it("the trigger carries the FULL label in title", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
@@ -202,8 +202,8 @@ describe("a coluna do tipo não corta o rótulo (#3099)", () => {
   });
 });
 
-describe("um campo multiselect já gravado", () => {
-  it("abre com o tipo à mostra, e não com o seletor em branco", () => {
+describe("an already saved multiselect field", () => {
+  it("opens with the type visible, not an empty selector", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
 
@@ -213,7 +213,7 @@ describe("um campo multiselect já gravado", () => {
     expect(seletor.textContent?.trim()).toBe("Multiple-choice list");
   });
 
-  it("deixa editar as opções — sem isso o campo fica só de leitura", () => {
+  it("allows editing options — otherwise the field becomes read-only", () => {
     render(<PipelinesClient pipelines={[FUNIL]} podeEditarConfig />);
     abrirEditores();
     abrirOpcoes(1);
@@ -239,8 +239,8 @@ function digitar(input: HTMLInputElement, texto: string): void {
   }
 }
 
-describe("o input de opções de um campo de lista fechada", () => {
-  it("não apaga a vírgula recém-digitada — sem ela não há como criar a segunda opção", () => {
+describe("the options input for a closed-list field", () => {
+  it("does not erase a newly typed comma — without it, the second option cannot be created", () => {
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
     abrirOpcoes(1);
@@ -251,7 +251,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     expect(opcoes).toHaveValue("Dor, ");
   });
 
-  it("mantém o separador entre TODAS as opções ao digitar a lista tecla a tecla", () => {
+  it("keeps the separator between ALL options when typing the list key by key", () => {
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
     abrirOpcoes(1);
@@ -264,7 +264,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     expect(opcoes).toHaveValue("Dor, Orçamento, Prazo");
   });
 
-  it("não apaga o espaço DENTRO de uma opção de duas palavras ao digitar", () => {
+  it("does not erase the space INSIDE a two-word option while typing", () => {
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
     abrirOpcoes(1);
@@ -277,7 +277,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     expect(opcoes).toHaveValue("Clareamento Dental, Implantes");
   });
 
-  it("grava a lista inteira e descarta só o vazio do fim", async () => {
+  it("saves the full list, discarding only the empty trailing item", async () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
@@ -295,7 +295,7 @@ describe("o input de opções de um campo de lista fechada", () => {
     expect(patch?.fields?.[0]?.options?.map((o) => o.label)).toEqual(["Dor", "Budget"]);
   });
 
-  it("grava cada opção aparada, com o espaço de dentro e sem o do fim", async () => {
+  it("saves each trimmed option with its internal space and without trailing space", async () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
@@ -317,7 +317,7 @@ describe("o input de opções de um campo de lista fechada", () => {
   });
 });
 
-describe("lista pesquisável: editar as opções à mão depois de importar (#2521)", () => {
+describe("searchable list: manually editing options after importing (#2521)", () => {
   const FUNIL_DESTINO: PipelineRow = {
     id: "33333333-3333-4333-8333-333333333333",
     name: "Viagens",
@@ -326,7 +326,7 @@ describe("lista pesquisável: editar as opções à mão depois de importar (#25
     settings: { fields: [{ key: "destino", label: "Destino", type: "searchable_select" }] },
   };
 
-  it("acrescentar uma opção não troca o `value` nem apaga os apelidos da que veio do CSV", async () => {
+  it("adding an option does not change `value` or erase aliases from the CSV option", async () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(<PipelinesClient pipelines={[FUNIL_DESTINO]} podeEditarConfig />);
     abrirEditores();
@@ -354,7 +354,7 @@ describe("lista pesquisável: editar as opções à mão depois de importar (#25
   });
 });
 
-describe("editor de obrigatorio_em do funil (#1536)", () => {
+describe("pipeline obrigatorio_em editor (#1536)", () => {
   const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const ETAPA_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const FUNIL_MARCADO_ID = "33333333-3333-4333-8333-333333333333";
@@ -394,7 +394,7 @@ describe("editor de obrigatorio_em do funil (#1536)", () => {
 
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
 
-  it("oferece as etapas do funil + ao ganhar + ao perder, e nada vem marcado", () => {
+  it("offers pipeline stages plus winning and losing, with nothing selected", () => {
     tela(FUNIL);
 
     expect(
@@ -407,7 +407,7 @@ describe("editor de obrigatorio_em do funil (#1536)", () => {
     expect(screen.getByLabelText("Ao perder — Procedimentos de interesse")).not.toBeChecked();
   });
 
-  it("a marca vira `obrigatorio_em` no patch da porta única de escrita", () => {
+  it("the selection becomes `obrigatorio_em` in the single write entry point's patch", () => {
     tela(FUNIL);
 
     fireEvent.click(screen.getByLabelText("Exigir em Avaliação — Procedimentos de interesse"));
@@ -421,7 +421,7 @@ describe("editor de obrigatorio_em do funil (#1536)", () => {
     });
   });
 
-  it("desmarcar tudo apaga a chave — o funil volta ao comportamento de antes", () => {
+  it("deselecting everything removes the key — the pipeline returns to its previous behavior", () => {
     tela(FUNIL_MARCADO);
     expect(screen.getByLabelText("Exigir em Avaliação — Dor")).toBeChecked();
     expect(screen.getByLabelText("Ao perder — Dor")).toBeChecked();
@@ -433,7 +433,7 @@ describe("editor de obrigatorio_em do funil (#1536)", () => {
     expect(patchSalvo().fields?.[0]).not.toHaveProperty("obrigatorio_em");
   });
 
-  it("a etapa ARQUIVADA fica visível e marcável — o que alguém já marcou não some", () => {
+  it("the ARCHIVED stage stays visible and selectable — existing selections do not disappear", () => {
     tela(FUNIL_MARCADO);
     // A regra gravada aponta para ETAPA_A; ETAPA_B (arquivada) também aparece.
     const antiga = screen.getByLabelText("Exigir em Proposta (antiga) — Dor");
@@ -444,12 +444,12 @@ describe("editor de obrigatorio_em do funil (#1536)", () => {
   });
 });
 
-describe("retomada de negócio encerrado (#1538)", () => {
+describe("resuming a closed deal (#1538)", () => {
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
   const salvar = () =>
     fireEvent.click(screen.getByRole("button", { name: "Save vocabulary and fields" }));
 
-  it("nasce desligada e ligar grava `reabertura: novo_negocio` na porta única de escrita", () => {
+  it("starts disabled and enabling saves `reabertura: novo_negocio` through the single write entry point", () => {
     render(<PipelinesClient pipelines={[FUNIL]} etapas={{}} podeEditarConfig />);
     abrirEditores();
     const caixa = screen.getByLabelText("A closed deal that comes back opens a new deal");
@@ -461,7 +461,7 @@ describe("retomada de negócio encerrado (#1538)", () => {
     expect(vi.mocked(updatePipelineConfig).mock.calls.at(-1)![1].reabertura).toBe("novo_negocio");
   });
 
-  it("funil já ligado abre marcado, e desligar volta a `mesmo_registro`", () => {
+  it("an enabled pipeline opens selected, and disabling restores `mesmo_registro`", () => {
     const ligado: PipelineRow = {
       ...FUNIL,
       settings: { ...FUNIL.settings, reabertura: "novo_negocio" },
@@ -478,13 +478,13 @@ describe("retomada de negócio encerrado (#1538)", () => {
   });
 });
 
-describe("comanda do ganho (#1477)", () => {
+describe("order on winning (#1477)", () => {
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
   const salvar = () =>
     fireEvent.click(screen.getByRole("button", { name: "Save vocabulary and fields" }));
   const ROTULO = "Open a service order when a deal is won in this pipeline";
 
-  it("nasce desligada e ligar grava `comanda_no_ganho: true` na porta única de escrita", () => {
+  it("starts disabled and enabling saves `comanda_no_ganho: true` through the single write entry point", () => {
     render(<PipelinesClient pipelines={[FUNIL]} etapas={{}} podeEditarConfig comandaDisponivel />);
     abrirEditores();
     const caixa = screen.getByLabelText(ROTULO);
@@ -496,7 +496,7 @@ describe("comanda do ganho (#1477)", () => {
     expect(vi.mocked(updatePipelineConfig).mock.calls.at(-1)![1].comanda_no_ganho).toBe(true);
   });
 
-  it("funil já ligado abre marcado, e desligar grava `false`", () => {
+  it("an enabled pipeline opens selected, and disabling saves `false`", () => {
     const ligado: PipelineRow = {
       ...FUNIL,
       settings: { ...FUNIL.settings, comanda_no_ganho: true },
@@ -512,7 +512,7 @@ describe("comanda do ganho (#1477)", () => {
     expect(vi.mocked(updatePipelineConfig).mock.calls.at(-1)![1].comanda_no_ganho).toBe(false);
   });
 
-  it("sem o módulo financeiro (#1907) o interruptor some, e salvar não mexe no valor gravado", () => {
+  it("without the finance module (#1907), the switch disappears and saving preserves the recorded value", () => {
     const ligado: PipelineRow = {
       ...FUNIL,
       settings: { ...FUNIL.settings, comanda_no_ganho: true },
@@ -527,8 +527,8 @@ describe("comanda do ganho (#1477)", () => {
   });
 });
 
-describe("escreveMostrarQuando — o item 'ainda não escolhi' não vira valor", () => {
-  it("escolher o item vazio do seletor de valor deixa a condição meio montada, e ela não grava", async () => {
+describe("escreveMostrarQuando — the 'ainda não escolhi' item does not become a value", () => {
+  it("choosing the empty value-selector item leaves the condition incomplete, so it is not saved", async () => {
     const { escreveMostrarQuando, normalizaMostrarQuando, SEM_VALOR_DA_CONDICAO } =
       await import("./_client");
     const meio = escreveMostrarQuando(
@@ -540,11 +540,11 @@ describe("escreveMostrarQuando — o item 'ainda não escolhi' não vira valor",
   });
 });
 
-describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
+describe("multiple conditions in 'mostrar quando' (#4041)", () => {
   const AEREO = { campo: "tipo_servico", operador: "contem" as const, valor: "Passagem aérea" };
   const PACOTE = { campo: "tipo_servico", operador: "contem" as const, valor: "Pacote" };
 
-  it("'+ condição' acrescenta a linha em branco e o seletor de campo a preenche", async () => {
+  it("'+ condição' adds a blank row and the field selector fills it", async () => {
     const { adicionaCondicao, escreveCondicaoNoIndice } = await import("./_client");
 
     const duas = adicionaCondicao(AEREO);
@@ -563,7 +563,7 @@ describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
     expect(completa).toEqual({ modo: "qualquer", condicoes: [AEREO, PACOTE] });
   });
 
-  it("o modo escolhido sobrevive à edição de uma linha", async () => {
+  it("the selected mode survives editing a row", async () => {
     const { escreveCondicaoNoIndice, escreveModoMostrarQuando } = await import("./_client");
     const lista = { modo: "qualquer" as const, condicoes: [AEREO, PACOTE] };
     const todas = escreveModoMostrarQuando(lista, "todas");
@@ -574,7 +574,7 @@ describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
     });
   });
 
-  it("o 'todas' escolhido com uma linha ainda incompleta não volta a ser 'qualquer'", async () => {
+  it("'todas' selected with an incomplete row does not revert to 'qualquer'", async () => {
     const {
       adicionaCondicao,
       escreveCondicaoNoIndice,
@@ -606,7 +606,7 @@ describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
     });
   });
 
-  it("remover a segunda linha volta ao formato de condição ÚNICA (o JSON de sempre)", async () => {
+  it("removing the second row restores the SINGLE-condition format (the existing JSON)", async () => {
     const { removeCondicaoNoIndice } = await import("./_client");
     expect(removeCondicaoNoIndice({ modo: "qualquer", condicoes: [AEREO, PACOTE] }, 1)).toEqual(
       AEREO,
@@ -615,7 +615,7 @@ describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
     expect(removeCondicaoNoIndice(AEREO, 0)).toBeUndefined();
   });
 
-  it("salvar: a linha meio montada sai, as completas ficam, e a condição única volta intacta", async () => {
+  it("saving: the incomplete row is removed, complete rows stay, and the single condition returns intact", async () => {
     const { normalizaMostrarQuando } = await import("./_client");
 
     // (a) o JSON antigo volta BYTE A BYTE — é o que impede o save de todo funil
@@ -645,7 +645,7 @@ describe("mais de uma condição no 'mostrar quando' (#4041)", () => {
   });
 });
 
-describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
+describe("editor: two display conditions on the same field (#4041)", () => {
   // O mock é compartilhado com os outros blocos deste arquivo: sem limpar, o
   // "chamado uma vez" mede o arquivo inteiro, e não este save.
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
@@ -689,7 +689,7 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
     },
   };
 
-  it("abre com as duas linhas e o modo, e '+ condição' acrescenta a terceira", () => {
+  it("opens with both rows and the mode, and '+ condição' adds the third", () => {
     render(<PipelinesClient pipelines={[COM_OU]} etapas={{}} podeEditarConfig />);
     abrirEditores();
 
@@ -702,7 +702,7 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
     expect(screen.getByLabelText("Campo da condição Localizador do voo 3")).toBeDefined();
   });
 
-  it("salvar grava a lista como veio, e não uma condição por campo", async () => {
+  it("saving records the list as received, not one condition per field", async () => {
     render(<PipelinesClient pipelines={[COM_OU]} etapas={{}} podeEditarConfig />);
     abrirEditores();
     fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
@@ -718,7 +718,7 @@ describe("editor: duas condições de mostrar no mesmo campo (#4041)", () => {
   });
 });
 
-describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
+describe("'Este campo pertence a' only in the default pipeline (#2791)", () => {
   const campo = (escopo?: "contato") => ({
     fields: [{ key: "cpf", label: "CPF", type: "text", ...(escopo ? { escopo } : {}) }],
   });
@@ -733,14 +733,14 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
   const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-  it("sem nenhum funil marcado, o padrão é o primeiro — o seletor aparece só nele", () => {
+  it("without a marked pipeline, the first is the default — the selector appears only there", () => {
     render(<PipelinesClient pipelines={[funil(A, "Sales"), funil(B, "Pos")]} podeEditarConfig />);
     abrirEditores();
     expect(screen.getAllByLabelText(/Field scope 1/i)).toHaveLength(1);
     expect(screen.getAllByText("This field belongs to:")).toHaveLength(1);
   });
 
-  it("com is_default no segundo, o seletor sai do primeiro e vai para ele", () => {
+  it("with is_default on the second, the selector moves from the first to it", () => {
     const { container } = render(
       <PipelinesClient
         pipelines={[
@@ -758,7 +758,7 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
     expect(cardDoPos?.textContent).toContain("This field belongs to:");
   });
 
-  it("num funil secundário, um campo JÁ marcado Contato mantém o seletor para desfazer", () => {
+  it("in a secondary pipeline, a field ALREADY marked Contato retains the selector to undo it", () => {
     render(
       <PipelinesClient
         pipelines={[funil(A, "Sales"), funil(B, "Pos", { settings: campo("contato") })]}
@@ -770,7 +770,7 @@ describe("'Este campo pertence a' só no funil padrão (#2791)", () => {
   });
 });
 
-describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)", () => {
+describe("searchable list: the pipeline's multiple-choice control (#3182)", () => {
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
   const salvar = () =>
     fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
@@ -789,7 +789,7 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
     settings: { fields: [CAMPO_FORNECEDORES] },
   };
 
-  it("nasce desligado e ligar grava `multiple: true` no patch salvo", () => {
+  it("starts disabled and enabling saves `multiple: true` in the patch", () => {
     render(<PipelinesClient pipelines={[FUNIL_FORNECEDORES]} podeEditarConfig />);
     abrirEditores();
     const caixa = screen.getByLabelText(/Allow multiple choices 1/i);
@@ -805,7 +805,7 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
     ]);
   });
 
-  it("campo JÁ múltiplo abre marcado, e desmarcar apaga a chave", () => {
+  it("an ALREADY multiple-choice field opens selected, and deselecting removes the key", () => {
     const jaMultiplo: PipelineRow = {
       ...FUNIL_FORNECEDORES,
       // O campo JÁ gravado como múltiplo: é o estado de quem abre para desligar.
@@ -824,7 +824,7 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
     );
   });
 
-  it("o controle é só do `searchable_select` — num `select` comum ele não existe", () => {
+  it("the control belongs only to `searchable_select` — it is absent on a regular `select`", () => {
     render(<PipelinesClient pipelines={[FUNIL_SEM_OPCOES]} podeEditarConfig />);
     abrirEditores();
     // controle: o editor ABRIU — sem isto o `toBeNull` abaixo passa com a tela fechada.
@@ -833,7 +833,7 @@ describe("lista pesquisável: o controle de múltipla escolha no funil (#3182)",
   });
 });
 
-describe("o botão de acrescentar campo e a cota do negócio (#3111)", () => {
+describe("the add-field button and deal quota (#3111)", () => {
   function funilCom(negocio: number, contato: number): PipelineRow {
     return {
       ...FUNIL,
@@ -855,20 +855,20 @@ describe("o botão de acrescentar campo e a cota do negócio (#3111)", () => {
     };
   }
 
-  it("os campos do contato não escondem o botão: 20 do negócio + 30 do contato ainda acrescenta", () => {
+  it("contact fields do not hide the button: 20 deal fields plus 30 contact fields still allows adding", () => {
     render(<PipelinesClient pipelines={[funilCom(20, 30)]} podeEditarConfig />);
     abrirEditores();
     expect(screen.getByRole("button", { name: /Add field/i })).toBeInTheDocument();
   });
 
-  it("50 campos do negócio escondem o botão, com ou sem contato junto", () => {
+  it("50 deal fields hide the button, with or without contact fields", () => {
     render(<PipelinesClient pipelines={[funilCom(50, 5)]} podeEditarConfig />);
     abrirEditores();
     expect(screen.queryByRole("button", { name: /Add field/i })).toBeNull();
   });
 });
 
-describe("Configurações › Funis com listas longas (#3176)", () => {
+describe("Configurações › Funis with long lists (#3176)", () => {
   const VIAGENS_1 = funilDeViagens(1, "Viagens 1");
   const VIAGENS_2 = funilDeViagens(2, "Viagens 2");
   const telaDeViagens = () =>
@@ -882,7 +882,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     settings: { fields: [{ key: "destino", label: "Destino", type: "searchable_select" }] },
   };
 
-  it("o editor de um funil só monta quando expandido — a contagem de nós prova", () => {
+  it("a pipeline editor mounts only when expanded — node count proves it", () => {
     const { container } = telaDeViagens();
     const recolhido = container.querySelectorAll("*").length;
 
@@ -902,7 +902,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     expect(screen.getByTestId(`area-do-editor-${VIAGENS_1.id}`).hidden).toBe(true);
   });
 
-  it("recolher e reabrir o editor não perde o que foi editado e ainda não salvo", () => {
+  it("collapsing and reopening the editor preserves unsaved edits", () => {
     telaDeViagens();
     const botao = () => screen.getByTestId(`abrir-editor-${VIAGENS_1.id}`);
     fireEvent.click(botao());
@@ -916,7 +916,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     expect(rotulo().value).toBe(`${original} EDITADO`);
   });
 
-  it("com centenas de opções em mais de um funil, as listas nascem RECOLHIDAS com o resumo", () => {
+  it("with hundreds of options in multiple pipelines, lists start COLLAPSED with the summary", () => {
     const { container } = telaDeViagens();
     abrirEditores();
 
@@ -939,7 +939,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     expect(container.textContent).not.toContain("destino 296");
   });
 
-  it("abrir a lista mostra as opções DAQUELE campo, com busca, e não mais que uma página", () => {
+  it("opening a list shows THAT field's options with search and no more than one page", () => {
     const { container } = telaDeViagens();
     abrirEditores();
     abrirOpcoes(2); // Hospedagem, do primeiro funil
@@ -966,7 +966,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     expect(container.querySelectorAll("li").length).toBeLessThan(756);
   });
 
-  it("três funis com listas longas: nenhuma opção montada antes de alguém pedir", () => {
+  it("three pipelines with long lists: no options mounted before someone requests them", () => {
     const { container } = render(
       <PipelinesClient
         pipelines={[funilDeViagens(1, "Um"), funilDeViagens(2, "Dois"), funilDeViagens(3, "Três")]}
@@ -978,7 +978,7 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
     expect(screen.queryAllByTestId(/^lista-opcoes-/)).toHaveLength(0);
   });
 
-  it("exportar CSV sai ao lado do importar, no MESMO dialeto, e o arquivo volta pelo Importar", () => {
+  it("CSV export appears beside import in the SAME dialect, and the file returns through Importar", () => {
     const semObjectURL = (URL as { createObjectURL?: unknown }).createObjectURL;
     (URL as { createObjectURL?: unknown }).createObjectURL = undefined;
     const links: string[] = [];
@@ -1015,8 +1015,8 @@ describe("Configurações › Funis com listas longas (#3176)", () => {
   });
 });
 
-describe("organização sem nenhum funil", () => {
-  it("manda criar em Funis, com link — e não para quem instalou o sistema", () => {
+describe("an organization without pipelines", () => {
+  it("directs creation in Funis with a link — not to the person who installed the system", () => {
     render(<PipelinesClient pipelines={[]} podeEditarConfig />);
     const vazio = screen.getByTestId("sem-funil-configuracao");
     expect(vazio.textContent).not.toMatch(/banco|quem instalou/i);
@@ -1028,7 +1028,7 @@ describe("organização sem nenhum funil", () => {
   });
 });
 
-describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
+describe("Inbox conversation entry stage on screen (#3011)", () => {
   const ETAPA_ABERTA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const OUTRA_ABERTA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const ETAPA_ARQUIVADA = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -1068,7 +1068,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
 
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
 
-  it("o seletor só aparece no funil que o servidor lê: o padrão e o de clientes, nunca um secundário", () => {
+  it("the selector appears only in pipelines read by the server: default and customer, never secondary", () => {
     // `funilDeEntrada` consulta `entrada_do_inbox` só no `is_default` e no
     // `is_client_pipeline`. Num secundário a escolha seria salva e nunca usada.
     const SECUNDARIO: PipelineRow = {
@@ -1111,14 +1111,14 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(screen.queryAllByLabelText(rotulo)).toHaveLength(1);
   });
 
-  it("abre na primeira etapa quando o funil não declara nada, e sem aviso", () => {
+  it("opens on the first stage when the pipeline declares nothing, without a warning", () => {
     montar(FUNIL);
 
     expect(seletor().textContent?.trim()).toBe("First pipeline stage (default)");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("o admin ESCOLHE a etapa na tela e a escolha vai no patch do updatePipelineConfig", async () => {
+  it("the admin CHOOSES the stage on screen and the choice reaches the updatePipelineConfig patch", async () => {
     const user = userEvent.setup();
     montar(FUNIL);
 
@@ -1132,7 +1132,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(patchSalvo().entrada_do_inbox).toEqual({ ativa: true, stage_id: ETAPA_ABERTA });
   });
 
-  it("a tela reabre mostrando a escolha feita, e salvar mantém a decisão", async () => {
+  it("the screen reopens with the saved choice, and saving preserves the decision", async () => {
     montar(funilCom({ entrada_do_inbox: { ativa: true, stage_id: ETAPA_ABERTA } }));
 
     expect(seletor().textContent?.trim()).toBe("In progress");
@@ -1142,7 +1142,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(patchSalvo().entrada_do_inbox).toEqual({ ativa: true, stage_id: ETAPA_ABERTA });
   });
 
-  it("não oferece etapa arquivada nem de ganho — a gravação no banco as recusaria", async () => {
+  it("offers neither archived nor winning stages — the database would reject saving them", async () => {
     const user = userEvent.setup();
     montar(FUNIL);
 
@@ -1152,7 +1152,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(screen.queryByRole("option", { name: /Closed/ })).toBeNull();
   });
 
-  it("funil que nunca declarou nada NÃO ganha a chave morta no patch", async () => {
+  it("a pipeline that never declared anything does NOT gain a dead key in the patch", async () => {
     montar(FUNIL);
 
     salvar();
@@ -1162,7 +1162,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(patchSalvo()).not.toHaveProperty("entrada_do_inbox");
   });
 
-  it("desligar GUARDA a etapa escolhida: religar não obriga a escolher de novo", async () => {
+  it("disabling RETAINS the chosen stage: reenabling does not require selecting again", async () => {
     const user = userEvent.setup();
     montar(funilCom({ entrada_do_inbox: { ativa: true, stage_id: ETAPA_ABERTA } }));
 
@@ -1176,14 +1176,14 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(patchSalvo().entrada_do_inbox).toEqual({ ativa: false, stage_id: ETAPA_ABERTA });
   });
 
-  it("etapa que deixou de valer: AVISO visível, e a escolha continua à mostra", () => {
+  it("a stage that is no longer valid: visible WARNING and the choice stays visible", () => {
     montar(funilCom({ entrada_do_inbox: { ativa: true, stage_id: ETAPA_ARQUIVADA } }));
 
     expect(screen.getByRole("alert").textContent).toContain("pipeline's first stage");
     expect(seletor().textContent?.trim()).toBe("Antiga (unavailable)");
   });
 
-  it("etapa apagada (nem aparece na lista) também avisa, como removida", () => {
+  it("a deleted stage (absent even from the list) also warns, as removed", () => {
     montar(
       funilCom({
         entrada_do_inbox: { ativa: true, stage_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" },
@@ -1194,7 +1194,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
     expect(seletor().textContent?.trim()).toBe("Stage removed (unavailable)");
   });
 
-  it("ajuste DESLIGADO com etapa lembrada não avisa — não há queda acontecendo", () => {
+  it("setting DISABLED with a remembered stage shows no warning — no fallback is happening", () => {
     montar(funilCom({ entrada_do_inbox: { ativa: false, stage_id: ETAPA_ABERTA } }));
 
     expect(screen.queryByRole("alert")).toBeNull();
@@ -1202,7 +1202,7 @@ describe("etapa de entrada das conversas do Inbox na tela (#3011)", () => {
   });
 });
 
-describe("o recorte de encerrados antigos do quadro (#2995)", () => {
+describe("filtering old closed deals from the board (#2995)", () => {
   const comRecorte = (settings: Record<string, unknown>): PipelineRow => ({
     id: "55555555-5555-4555-8555-555555555555",
     name: "Orders",
@@ -1218,7 +1218,7 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
   const salvar = () =>
     fireEvent.click(screen.getByRole("button", { name: /Save vocabulary and fields/i }));
 
-  it("relê o que está salvo: caixa marcada e os dias do settings", () => {
+  it("rereads saved data: selected checkbox and days from settings", () => {
     render(
       <PipelinesClient
         pipelines={[comRecorte({ ocultar_encerrados_dias: 45 })]}
@@ -1231,7 +1231,7 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
     expect(campoDeDias()).toHaveValue(45);
   });
 
-  it("funil sem a opção nasce DESMARCADO, com a sugestão no campo", () => {
+  it("a pipeline without the option starts UNSELECTED with the suggestion in the field", () => {
     render(<PipelinesClient pipelines={[comRecorte({})]} podeEditarConfig />);
     abrirEditores();
 
@@ -1241,7 +1241,7 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
     expect(campoDeDias()).toHaveValue(30);
   });
 
-  it("salvar com a opção ligada manda os dias escolhidos", async () => {
+  it("saving with the option enabled sends the chosen days", async () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(<PipelinesClient pipelines={[comRecorte({})]} podeEditarConfig />);
     abrirEditores();
@@ -1254,7 +1254,7 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
     expect(vi.mocked(updatePipelineConfig).mock.calls[0]?.[1].ocultar_encerrados_dias).toBe(15);
   });
 
-  it("desligar manda 0 EXPLÍCITO — a chave não pode ficar com o número antigo", async () => {
+  it("disabling sends an EXPLICIT 0 — the key must not retain the old number", async () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(
       <PipelinesClient
@@ -1274,7 +1274,7 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
     expect(patch?.ocultar_encerrados_dias).toBe(0);
   });
 
-  it("dias fora da faixa não salvam nada", () => {
+  it("days outside the range save nothing", () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(<PipelinesClient pipelines={[comRecorte({})]} podeEditarConfig />);
     abrirEditores();
@@ -1289,12 +1289,12 @@ describe("o recorte de encerrados antigos do quadro (#2995)", () => {
   });
 });
 
-describe("o vocabulário do funil fala português (doc 249, resposta B)", () => {
+describe("pipeline vocabulary speaks Portuguese (doc 249, answer B)", () => {
   // Os rótulos eram "Lead/Deal/Won/Lost" em inglês, e um funil sem vocabulário
   // gravado abria a caixa do card com "Deal". O card se chama "Negócio".
   const SEM_VOCABULARIO: PipelineRow = { ...FUNIL, vocabulary: null };
 
-  it("os quatro rótulos estão em português, e nenhum em inglês", () => {
+  it("all four labels are Portuguese, none English", () => {
     render(<PipelinesClient pipelines={[SEM_VOCABULARIO]} etapas={{}} podeEditarConfig />);
     abrirEditores();
     for (const rotulo of ["Contact", "Deal", "Won", "Lost"]) {
@@ -1305,7 +1305,7 @@ describe("o vocabulário do funil fala português (doc 249, resposta B)", () => 
     }
   });
 
-  it("sem vocabulário gravado, as caixas abrem e salvam os nomes neutros", () => {
+  it("without saved vocabulary, inputs open and save the neutral names", () => {
     vi.mocked(updatePipelineConfig).mockClear();
     render(<PipelinesClient pipelines={[SEM_VOCABULARIO]} etapas={{}} podeEditarConfig />);
     abrirEditores();
@@ -1320,7 +1320,7 @@ describe("o vocabulário do funil fala português (doc 249, resposta B)", () => 
   });
 });
 
-describe("a janela do negócio perdido que volta (#4076)", () => {
+describe("the return window for a lost deal (#4076)", () => {
   const comJanela = (settings: Record<string, unknown>): PipelineRow => ({
     id: "77777777-7777-4777-8777-777777777777",
     name: "Sales",
@@ -1342,7 +1342,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
 
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
 
-  it("relê o que está salvo: caixa marcada e os dias do settings", () => {
+  it("rereads saved data: selected checkbox and days from settings", () => {
     render(
       <PipelinesClient pipelines={[comJanela({ reabrir_perdido_dias: 45 })]} podeEditarConfig />,
     );
@@ -1352,7 +1352,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
     expect(campoDeDias()).toHaveValue(45);
   });
 
-  it("funil sem a opção nasce DESMARCADO, com a sugestão no campo — o padrão não muda", () => {
+  it("a pipeline without the option starts UNSELECTED with the suggestion in the field — default unchanged", () => {
     render(<PipelinesClient pipelines={[comJanela({})]} podeEditarConfig />);
     abrirEditores();
 
@@ -1361,7 +1361,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
     expect(campoDeDias()).toBeDisabled();
   });
 
-  it("marcar e escolher 10 dias manda a janela no patch", () => {
+  it("selecting and choosing 10 days sends the window in the patch", () => {
     render(<PipelinesClient pipelines={[comJanela({})]} podeEditarConfig />);
     abrirEditores();
 
@@ -1372,7 +1372,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
     expect(patchSalvo().reabrir_perdido_dias).toBe(10);
   });
 
-  it("DESMARCAR manda `0`, e não omite a chave — senão a janela antiga continuaria valendo", () => {
+  it("DESELECTING sends `0`, not an omitted key — otherwise the old window would still apply", () => {
     render(
       <PipelinesClient pipelines={[comJanela({ reabrir_perdido_dias: 45 })]} podeEditarConfig />,
     );
@@ -1384,7 +1384,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
     expect(patchSalvo().reabrir_perdido_dias).toBe(0);
   });
 
-  it("janela sem dia nenhum é barrada na tela, com o campo certo no aviso", () => {
+  it("a window with no days is blocked on screen with the correct field in the warning", () => {
     render(<PipelinesClient pipelines={[comJanela({})]} podeEditarConfig />);
     abrirEditores();
 
@@ -1397,7 +1397,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
     expect(updatePipelineConfig).not.toHaveBeenCalled();
   });
 
-  it("só no funil que o servidor lê: o padrão e o de clientes, nunca um secundário", () => {
+  it("only in pipelines read by the server: default and customer, never secondary", () => {
     const SECUNDARIO: PipelineRow = {
       ...comJanela({}),
       id: "88888888-8888-4888-8888-888888888888",
@@ -1423,7 +1423,7 @@ describe("a janela do negócio perdido que volta (#4076)", () => {
   });
 });
 
-describe("mostrar no resumo da passagem (#4303)", () => {
+describe("show in the handoff summary (#4303)", () => {
   const FUNIL_DO_RESUMO: PipelineRow = {
     id: "66666666-6666-4666-8666-666666666666",
     name: "Energia",
@@ -1455,14 +1455,14 @@ describe("mostrar no resumo da passagem (#4303)", () => {
 
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
 
-  it("vem DESLIGADO — o funil de hoje não muda de comportamento", () => {
+  it("starts DISABLED — the current pipeline does not change behavior", () => {
     tela(FUNIL_DO_RESUMO);
     expect(
       screen.getByLabelText("Mostrar no resumo da passagem — Consumo (kWh)"),
     ).not.toBeChecked();
   });
 
-  it("marcar grava a opção no campo", () => {
+  it("selecting saves the option in the field", () => {
     tela(FUNIL_DO_RESUMO);
     fireEvent.click(screen.getByLabelText("Mostrar no resumo da passagem — Consumo (kWh)"));
     fireEvent.click(screen.getByRole("button", { name: "Save vocabulary and fields" }));
@@ -1470,7 +1470,7 @@ describe("mostrar no resumo da passagem (#4303)", () => {
     expect(patchSalvo().fields?.[0]?.mostrar_no_resumo_da_passagem).toBe(true);
   });
 
-  it("desmarcar APAGA a chave — o jsonb não guarda opção morta", () => {
+  it("deselecting REMOVES the key — jsonb does not retain a dead option", () => {
     tela(FUNIL_DO_RESUMO_LIGADO);
     const caixa = screen.getByLabelText("Mostrar no resumo da passagem — Consumo (kWh)");
     expect(caixa).toBeChecked();
@@ -1481,7 +1481,7 @@ describe("mostrar no resumo da passagem (#4303)", () => {
     expect(patchSalvo().fields?.[0]).not.toHaveProperty("mostrar_no_resumo_da_passagem");
   });
 
-  it("campo do CONTATO não oferece o interruptor — o valor dele não está no card", () => {
+  it("a CONTACT field offers no switch — its value is not on the card", () => {
     tela({
       ...FUNIL_DO_RESUMO,
       settings: { fields: [{ key: "cpf", label: "CPF", type: "text", escopo: "contato" }] },
@@ -1490,7 +1490,7 @@ describe("mostrar no resumo da passagem (#4303)", () => {
   });
 });
 
-describe("categorias de perda do funil (#4437)", () => {
+describe("pipeline loss categories (#4437)", () => {
   const FUNIL_DA_LOJA: PipelineRow = {
     id: "55555555-5555-4555-8555-555555555555",
     name: "Store",
@@ -1521,7 +1521,7 @@ describe("categorias de perda do funil (#4437)", () => {
 
   beforeEach(() => vi.mocked(updatePipelineConfig).mockClear());
 
-  it("funil que nunca declarou abre com as cinco de FÁBRICA e com a que já está em uso", () => {
+  it("a pipeline with no declaration opens with the five DEFAULT categories plus the one already in use", () => {
     tela(FUNIL_DA_LOJA);
     for (const categoria of ["Client", "Concorrência", "Mérito", "Nós", "Ausência", "Risk"]) {
       expect(screen.getByTestId(`categoria-${categoria}`)).toBeInTheDocument();
@@ -1530,7 +1530,7 @@ describe("categorias de perda do funil (#4437)", () => {
     expect(screen.getByTestId("categoria-Risco").textContent).toContain("in use 1");
   });
 
-  it("o menu do motivo oferece as categorias DO FUNIL, não a lista fixa", async () => {
+  it("the reason menu offers the PIPELINE'S categories, not the fixed list", async () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
 
     await userEvent.click(screen.getByLabelText("Categoria do motivo É fornecedor"));
@@ -1540,7 +1540,7 @@ describe("categorias de perda do funil (#4437)", () => {
     expect(screen.queryByRole("option", { name: "Mérito" })).toBeNull();
   });
 
-  it("renomear o motivo na caixa MANTÉM a categoria dele", () => {
+  it("renaming the reason in the input PRESERVES its category", () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
 
     fireEvent.change(motivos(), { target: { value: "É fornecedor, Fraude confirmada" } });
@@ -1552,7 +1552,7 @@ describe("categorias de perda do funil (#4437)", () => {
     ]);
   });
 
-  it("esconder categoria tira do menu sem apagar o vínculo de quem já a usa", () => {
+  it("hiding a category removes it from the menu without unlinking existing users", () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
 
     fireEvent.click(screen.getByLabelText("Esconder categoria Risco"));
@@ -1565,7 +1565,7 @@ describe("categorias de perda do funil (#4437)", () => {
     expect(patch.lost_reasons).toContainEqual({ label: "Possível fraude", categoria: "Risk" });
   });
 
-  it("acrescentar categoria grava a lista do funil", () => {
+  it("adding a category saves the pipeline's list", () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
 
     const nova = screen.getByLabelText("New category") as HTMLInputElement;
@@ -1581,7 +1581,7 @@ describe("categorias de perda do funil (#4437)", () => {
     ]);
   });
 
-  it("salvar sem tocar nas categorias NÃO reescreve a lista do funil", () => {
+  it("saving without touching categories does NOT rewrite the pipeline's list", () => {
     tela(FUNIL_DA_LOJA_DECLARADO);
     salvar();
     // Funil que não declarou nada continua sem a chave: a fábrica + o que os
