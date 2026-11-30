@@ -4,8 +4,8 @@ import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Empresas, pessoas e importação são módulo opcional da instalação, desligado
- * por padrão (doc 68). Desligado, estas telas não existem para ninguém:
+ * Companies, people and imports are an optional installation module, disabled
+ * by default (doc 68). When disabled, these screens do not exist for anyone:
  */
 export default async function Layout({ children }: { children: React.ReactNode }) {
   if (!(await moduloLigado(createAdminClient(), "crm_b2b"))) notFound();

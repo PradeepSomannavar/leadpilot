@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: "Extensions" };
 
 export default async function ExtensionsPage() {
   const user = await requireAuth();
-  // As ações da instalação aqui exigem o código provado nesta sessão
-  // (`regraPlatformAdmin`); quem as tem vai ao código antes, como no `/admin`.
+  // Installation actions here require the code to have been verified in this session
+  // (`regraPlatformAdmin`); users with these actions verify it first, as in `/admin`.
   if (user.is_platform_admin && !user.support) await exigirProvaDeMfa(mfaEmDividaEstrita);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
