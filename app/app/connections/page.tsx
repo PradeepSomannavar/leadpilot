@@ -20,24 +20,24 @@ export default async function ConnectionsPage() {
   if (!(user.is_platform_admin && !user.support) && ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {
     redirect("/403");
   }
-  const idioma = user.idioma;
+  const language = user.idioma;
 
   const key = process.env.WAHA_API_KEY;
   const wahaConfigured = Boolean(
     process.env.WAHA_API_BASE_URL && key && key !== "dev_plaintext_change_me",
   );
   const wacallsConfigured = Boolean(process.env.WACALLS_API_BASE_URL);
-  // Doc 216 (A): o robô de mensagens é módulo opcional, ligado em /admin/sistema.
-  const roboLigado = await moduloLigado(createAdminClient(), "canal_bot");
+  // Doc 216 (A): the messaging bot is an optional module, enabled in /admin/sistema.
+  const botEnabled = await moduloLigado(createAdminClient(), "canal_bot");
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Connections", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Connections", language)}</h1>
         <p className="text-sm text-muted-foreground">
           {traduzir(
             "Where your business talks to your clients. Connect numbers by QR code or Meta's official number, and track the health of each one.",
-            idioma,
+            language,
           )}
         </p>
       </header>
@@ -45,7 +45,7 @@ export default async function ConnectionsPage() {
         wahaConfigured={wahaConfigured}
         wacallsConfigured={wacallsConfigured}
         graphParceiro={canalGraphParceiroLigado() ? { label: GRAPH_PARTNER_LABEL } : null}
-        bot={roboLigado ? { label: ROTULO_DO_ROBO } : null}
+        bot={botEnabled ? { label: ROTULO_DO_ROBO } : null}
       />
     </div>
   );
