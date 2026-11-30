@@ -84,8 +84,8 @@ beforeEach(() => {
   estado.funisFrescos = null;
 });
 
-describe("campo já cadastrado", () => {
-  it("aparece pelo rótulo do funil, sem botão de cadastrar", () => {
+describe("already registered field", () => {
+  it("appears under the pipeline label without a register button", () => {
     abrir(captura({ servico: "projeto_customizado" }));
     expect(screen.getByText("Serviço que precisa")).toBeTruthy();
     expect(screen.queryByText("servico")).toBeNull();
@@ -93,21 +93,21 @@ describe("campo já cadastrado", () => {
   });
 });
 
-describe("campo novo", () => {
-  it("oferece cadastrar, com rótulo e tipo sugeridos pelo que chegou", () => {
+describe("new field", () => {
+  it("offers registration with a label and type suggested by the received data", () => {
     abrir(captura({ contato_email: "maria@example.com" }));
     fireEvent.click(screen.getByText("Add as a lead field"));
     expect((screen.getByLabelText("Label") as HTMLInputElement).value).toBe("Contato email");
   });
 
-  it("o tipo sugerido usa o MESMO rótulo dos Funis (#3095)", () => {
+  it("the suggested type uses the SAME label as Funis (#3095)", () => {
     abrir(captura({ cidade: "Goiânia" }));
     fireEvent.click(screen.getByText("Add as a lead field"));
 
     expect(screen.getByRole("combobox").textContent?.trim()).toBe("Short text");
   });
 
-  it("grava o que já existia MAIS o campo novo", async () => {
+  it("saves existing fields PLUS the new field", async () => {
     abrir(captura({ cidade: "Goiânia" }));
     fireEvent.click(screen.getByText("Add as a lead field"));
     fireEvent.change(screen.getByLabelText("Label"), { target: { value: "City" } });
@@ -121,7 +121,7 @@ describe("campo novo", () => {
     });
   });
 
-  it("parte da leitura FRESCA: o campo que outro admin acabou de cadastrar não some", async () => {
+  it("starts from a FRESH read: a field another admin just registered does not disappear", async () => {
     estado.funisFrescos = [
       {
         id: FUNIL,
@@ -141,7 +141,7 @@ describe("campo novo", () => {
     expect(fields.map((f) => f.key)).toEqual(["servico", "orcamento", "cidade"]);
   });
 
-  it("rótulo vazio não grava nada", async () => {
+  it("an empty label saves nothing", async () => {
     abrir(captura({ cidade: "Goiânia" }));
     fireEvent.click(screen.getByText("Add as a lead field"));
     fireEvent.change(screen.getByLabelText("Label"), { target: { value: "   " } });
@@ -151,19 +151,19 @@ describe("campo novo", () => {
   });
 });
 
-describe("quando NÃO se oferece o botão", () => {
-  it("nome de campo que a API recusaria (hífen, colchete…)", () => {
+describe("when the button is NOT offered", () => {
+  it("a field name the API would reject (hyphen, bracket…)", () => {
     abrir(captura({ "e-mail-2": "x", "fields[x][value]": "y" }));
     expect(screen.queryByText("Add as a lead field")).toBeNull();
   });
 
-  it("funil ilegível para quem abre (sem papel de manager)", () => {
+  it("pipeline unreadable to the viewer (no manager role)", () => {
     estado.funis = [];
     abrir(captura({ cidade: "Goiânia" }));
     expect(screen.queryByText("Add as a lead field")).toBeNull();
   });
 
-  it("fonte que não existe mais", () => {
+  it("a source that no longer exists", () => {
     estado.fontes = [];
     abrir(captura({ cidade: "Goiânia" }));
     expect(screen.queryByText("Add as a lead field")).toBeNull();
