@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// No celular cabe uma coluna: o esqueleto é o da lista, como a tela que vem.
+// Mobile fits one column: the skeleton shows the list, like the screen that follows.
 export default function InboxLoading() {
   return (
     <div className="flex h-full">

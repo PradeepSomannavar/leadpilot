@@ -21,49 +21,49 @@ export default async function InboxPage({
   if (!user) redirect("/login");
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) {
-    const idioma = user.idioma;
-    // As duas saídas que a frase anterior oferecia — "aceite um convite" e
-    // "contate o admin" — não existem para quem INSTALOU o sistema:
+    const language = user.idioma;
+    // The two options the previous message offered — "accept an invitation" and
+    // "contact the admin" — do not exist for the person who INSTALLED the system:
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
         <p>
           {traduzir(
             "You don't have any active organization. Set up your organization or accept an invite.",
-            idioma,
+            language,
           )}
         </p>
         <Link className="text-primary underline underline-offset-4" href="/get-started">
-          {traduzir("Set up my organization", idioma)}
+          {traduzir("Set up my organization", language)}
         </Link>
       </div>
     );
   }
-  const { id, rascunho } = await searchParams;
-  // A preferência do painel do contato recolhido é lida AQUI, no servidor, pelo
-  // mesmo motivo do `sidebar_collapsed` (`app/app/layout.tsx`):
-  const painelRecolhido = (await cookies()).get("inbox_painel_recolhido")?.value === "1";
-  // A LATERAL DESTA PESSOA (#3008): quais módulos e em que ordem.
-  const { modulos: modulosDaLateral } = await carregarModulosDaLateral();
-  // ?rascunho= é a ponta da caixa de entrada da issue #1611: o texto mora no
-  // servidor, e a URL só carrega o ID.
-  let avisoDeRascunho: AvisoDeRascunho | null = null;
-  if (rascunho && id) {
+  const { id, rascunho: draft } = await searchParams;
+  // The collapsed contact-panel preference is read HERE, on the server, for the
+  // same reason as `sidebar_collapsed` (`app/app/layout.tsx`):
+  const panelCollapsed = (await cookies()).get("inbox_painel_recolhido")?.value === "1";
+  // THIS PERSON'S SIDEBAR (#3008): which modules and in what order.
+  const { modulos: sidebarModules } = await carregarModulosDaLateral();
+  // ?rascunho= is the inbox endpoint of issue #1611: the text lives on the
+  // server, and the URL carries only the ID.
+  let draftNotice: AvisoDeRascunho | null = null;
+  if (draft && id) {
     const db = await createClient();
-    avisoDeRascunho = {
+    draftNotice = {
       conversationId: id,
       leitura: await lerRascunho(db, {
         organizationId: activeOrg.orgId,
         conversationId: id,
-        draftId: rascunho,
+        draftId: draft,
       }),
     };
   }
   return (
     <InboxLayout
       initialSelectedId={id ?? null}
-      rascunho={avisoDeRascunho}
-      painelRecolhidoInicial={painelRecolhido}
-      modulosDaLateral={modulosDaLateral}
+      rascunho={draftNotice}
+      painelRecolhidoInicial={panelCollapsed}
+      modulosDaLateral={sidebarModules}
     />
   );
 }
