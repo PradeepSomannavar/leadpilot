@@ -1,5 +1,5 @@
 "use client";
-/** ATENDIMENTOS QUE ACONTECERAM E FICARAM SEM COMANDA. */
+/** APPOINTMENTS THAT TOOK PLACE WITHOUT A TAB. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,59 +13,59 @@ export type Pendente = {
   contact_id: string | null;
   service_name: string | null;
   suggested_price_cents: number | null;
-  /** A moeda do preço sugerido (#1531). */
+  /** The suggested price's currency (#1531). */
   currency?: string | null;
 };
 
 export type FormaDePagamento = { id: string; name: string; account_id: string | null };
 
 export function AtendimentosSemComanda({
-  pendentes,
-  formas,
-  moeda,
-  podeLancar,
-  pendenteDeEnvio,
-  onFaturar,
+  pendentes: pendingAppointments,
+  formas: paymentMethods,
+  moeda: currency,
+  podeLancar: canPost,
+  pendenteDeEnvio: sending,
+  onFaturar: onBill,
 }: {
   pendentes: Pendente[];
   formas: FormaDePagamento[];
   /**
-   * A moeda da organização (#1531): é a de TODO preço sugerido de hoje
-   * (`calendar_event_types` não tem coluna de moeda — 0358) e a régua do …
+   * The organization's currency (#1531): used for EVERY current suggested price
+   * (`calendar_event_types` has no currency column — 0358) and the rule for …
    */
   moeda: string;
   podeLancar: boolean;
   pendenteDeEnvio: boolean;
-  onFaturar: (corpo: { appointment_ids: string[]; payment_method_id: string }) => void;
+  onFaturar: (body: { appointment_ids: string[]; payment_method_id: string }) => void;
 }) {
   const t = useT();
-  const [marcados, setMarcados] = useState<Set<string>>(new Set());
-  const [formaId, setFormaId] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [paymentMethodId, setPaymentMethodId] = useState("");
 
-  if (pendentes.length === 0) return null;
+  if (pendingAppointments.length === 0) return null;
 
-  const alternar = (id: string) => {
-    setMarcados((atual) => {
-      const novo = new Set(atual);
-      if (novo.has(id)) novo.delete(id);
-      else novo.add(id);
-      return novo;
+  const toggle = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
   };
 
-  const faturaveis = pendentes.filter((p) => p.suggested_price_cents !== null);
-  const marcadosComPreco = pendentes.filter(
-    (p) => marcados.has(p.appointment_id) && p.suggested_price_cents !== null,
+  const billable = pendingAppointments.filter((p) => p.suggested_price_cents !== null);
+  const selectedWithPrice = pendingAppointments.filter(
+    (p) => selectedIds.has(p.appointment_id) && p.suggested_price_cents !== null,
   );
-  // SOMA POR MOEDA (#1531): R$ 5.000,00 mais 5.000,00 € não são 10.000 de
-  // nada.
+  // SUM BY CURRENCY (#1531): R$ 5.000,00 plus 5.000,00 € is not 10.000 of
+  // anything.
   const total = somaPorMoeda(
-    marcadosComPreco,
+    selectedWithPrice,
     (p) => p.suggested_price_cents,
-    (p) => p.currency ?? moeda,
+    (p) => p.currency ?? currency,
   );
 
-  const escolhida = formas.find((f) => f.id === formaId);
+  const selected = paymentMethods.find((f) => f.id === paymentMethodId);
 
   return (
     <section className="rounded-md border border-border p-3">
@@ -75,15 +75,15 @@ export function AtendimentosSemComanda({
       </p>
 
       <ul className="mb-3 space-y-1">
-        {pendentes.map((p) => {
-          const semPreco = p.suggested_price_cents === null;
+        {pendingAppointments.map((p) => {
+          const withoutPrice = p.suggested_price_cents === null;
           return (
             <li key={p.appointment_id} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={marcados.has(p.appointment_id)}
-                disabled={semPreco || !podeLancar}
-                onChange={() => alternar(p.appointment_id)}
+                checked={selectedIds.has(p.appointment_id)}
+                disabled={withoutPrice || !canPost}
+                onChange={() => toggle(p.appointment_id)}
                 data-testid={`pendente-${p.appointment_id}`}
                 className="size-4 rounded-sm border-border accent-accent disabled:opacity-40"
               />
@@ -94,10 +94,10 @@ export function AtendimentosSemComanda({
                 </span>
               </span>
               <span className="tabular-nums">
-                {semPreco ? (
+                {withoutPrice ? (
                   <span className="text-xs text-danger">{t("no price set on the service")}</span>
                 ) : (
-                  formatCents(p.suggested_price_cents ?? 0, p.currency ?? moeda)
+                  formatCents(p.suggested_price_cents ?? 0, p.currency ?? currency)
                 )}
               </span>
             </li>
@@ -105,17 +105,17 @@ export function AtendimentosSemComanda({
         })}
       </ul>
 
-      {podeLancar && faturaveis.length > 0 ? (
+      {canPost && billable.length > 0 ? (
         <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
           <select
             aria-label={t("Payment method")}
-            value={formaId}
+            value={paymentMethodId}
             data-testid="forma-do-lote"
-            onChange={(e) => setFormaId(e.target.value)}
+            onChange={(e) => setPaymentMethodId(e.target.value)}
             className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           >
             <option value="">{t("Payment method")}</option>
-            {formas.map((f) => (
+            {paymentMethods.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
@@ -123,26 +123,26 @@ export function AtendimentosSemComanda({
           </select>
 
           <Button
-            disabled={marcados.size === 0 || !formaId || pendenteDeEnvio}
+            disabled={selectedIds.size === 0 || !paymentMethodId || sending}
             data-testid="faturar-lote"
             onClick={() =>
-              onFaturar({
-                appointment_ids: [...marcados],
-                payment_method_id: formaId,
+              onBill({
+                appointment_ids: [...selectedIds],
+                payment_method_id: paymentMethodId,
               })
             }
           >
             {t("Bill")}{" "}
             {total.size > 0
-              ? `(${formatSomaPorMoeda(total, formatCents, { primeira: moeda })})`
+              ? `(${formatSomaPorMoeda(total, formatCents, { primeira: currency })})`
               : ""}
           </Button>
 
           {/*
-            O mesmo aviso do fechamento avulso, e pela mesma razão — só que aqui
-            ele evita um erro multiplicado por trinta.
+            The same warning as standalone closing, for the same reason — but here
+            it prevents an error multiplied by thirty.
           */}
-          {escolhida && !escolhida.account_id ? (
+          {selected && !selected.account_id ? (
             <p className="w-full text-xs text-danger">
               {t(
                 "This payment method doesn't have a destination account yet. Set it in Settings › Finance.",
