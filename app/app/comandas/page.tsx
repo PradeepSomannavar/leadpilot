@@ -16,10 +16,10 @@ export default async function Page() {
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
 
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
   // The organization's currency is the rule for pending appointments (#1531): the suggested price
   // has no currency column of its own and originates in that currency.
-  const moedaDaOrg = await moedaDaOrganizacao(await createClient(), org.orgId);
+  const orgCurrency = await moedaDaOrganizacao(await createClient(), org.orgId);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -32,7 +32,7 @@ export default async function Page() {
       <Comandas
         podeLancar={ROLE_RANK[org.role] >= ROLE_RANK.agent}
         podeEstornar={ROLE_RANK[org.role] >= ROLE_RANK.manager}
-        moedaDaOrg={moedaDaOrg}
+        moedaDaOrg={orgCurrency}
       />
     </div>
   );
