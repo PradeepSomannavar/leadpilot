@@ -31,7 +31,7 @@ interface Props {
  * Editable company fields (issue #1937). The backend already accepted PATCH from
  * the start — what was missing was an action on the screen.
  */
-const CAMPOS = [
+const FIELDS = [
   "legal_name",
   "trade_name",
   "cnpj",
@@ -46,29 +46,29 @@ const CAMPOS = [
   "zip_code",
 ] as const;
 
-type Campo = (typeof CAMPOS)[number];
-type Formulario = Record<Campo, string>;
+type Field = (typeof FIELDS)[number];
+type CompanyForm = Record<Field, string>;
 
-function opcaoDePessoa(linha: Record<string, unknown>): Opcao {
+function personOption(row: Record<string, unknown>): Opcao {
   return {
-    id: linha.id as string,
-    titulo: linha.full_name as string,
+    id: row.id as string,
+    titulo: row.full_name as string,
     detalhe:
-      (Array.isArray(linha.emails) ? (linha.emails as string[]).join(" · ") : null) ||
-      (linha.email as string) ||
+      (Array.isArray(row.emails) ? (row.emails as string[]).join(" · ") : null) ||
+      (row.email as string) ||
       null,
   };
 }
 
-function formularioVazio(): Formulario {
-  return Object.fromEntries(CAMPOS.map((c) => [c, ""])) as Formulario;
+function emptyForm(): CompanyForm {
+  return Object.fromEntries(FIELDS.map((c) => [c, ""])) as CompanyForm;
 }
 
-function formularioDaEmpresa(empresa: Record<string, unknown>): Formulario {
-  const f = formularioVazio();
-  for (const campo of CAMPOS) {
-    const valor = empresa[campo];
-    f[campo] = typeof valor === "string" ? valor : "";
+function companyForm(company: Record<string, unknown>): CompanyForm {
+  const f = emptyForm();
+  for (const field of FIELDS) {
+    const value = company[field];
+    f[field] = typeof value === "string" ? value : "";
   }
   return f;
 }
@@ -84,17 +84,17 @@ export function CompanyDetailClient({ id }: Props) {
   } | null>(null);
   const [enriching, setEnriching] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [form, setForm] = useState<Formulario>(formularioVazio);
+  const [form, setForm] = useState<CompanyForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [pessoaAberto, setPessoaAberto] = useState(false);
-  const [contatoAberto, setContatoAberto] = useState(false);
-  const [vinculo, setVinculo] = useState<Vinculo>(VINCULO_VAZIO);
-  const [erroDasPessoas, setErroDasPessoas] = useState<string | null>(null);
-  const [emEdicao, setEmEdicao] = useState<VinculoEmEdicao | null>(null);
+  const [personOpen, setPersonOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [companyLink, setCompanyLink] = useState<Vinculo>(VINCULO_VAZIO);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [editedLink, setEditedLink] = useState<VinculoEmEdicao | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/v1/companies/${id}`);
@@ -113,20 +113,20 @@ export function CompanyDetailClient({ id }: Props) {
     void load();
   }
 
-  function abrirEdicao() {
+  function openEdit() {
     if (!data) return;
-    setForm(formularioDaEmpresa(data.company));
+    setForm(companyForm(data.company));
     setEditError(null);
     setEditOpen(true);
   }
 
-  async function salvar() {
+  async function save() {
     setSaving(true);
     setEditError(null);
     // `""` fails the schema (`min(1)`): an empty value becomes null, which the
     // handler stores as a null column.
     const body: Record<string, unknown> = {};
-    for (const campo of CAMPOS) body[campo] = form[campo] === "" ? null : form[campo];
+    for (const field of FIELDS) body[field] = form[field] === "" ? null : form[field];
     const res = await fetch(`/api/v1/companies/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -135,15 +135,15 @@ export function CompanyDetailClient({ id }: Props) {
     const json = await res.json().catch(() => null);
     setSaving(false);
     if (!res.ok) {
-      const dica = json?.error?.details?.dica;
-      setEditError([json?.error?.message, dica].filter(Boolean).join(" ") || t("Couldn't save."));
+      const hint = json?.error?.details?.dica;
+      setEditError([json?.error?.message, hint].filter(Boolean).join(" ") || t("Couldn't save."));
       return;
     }
     setEditOpen(false);
     void load();
   }
 
-  async function excluir() {
+  async function deleteCompany() {
     setDeleting(true);
     setDeleteError(null);
     const res = await fetch(`/api/v1/companies/${id}`, { method: "DELETE" });
@@ -161,62 +161,62 @@ export function CompanyDetailClient({ id }: Props) {
 
   // Same tiers as app/app/contacts/[id]: `agent` to edit, `manager`
   // to delete — the same requireRole() minimum as the routes.
-  const podeEditar =
+  const canEdit =
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
-  const podeExcluir =
+  const canDelete =
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
   // Correcting the role/decision-maker uses PATCH company-people/:id, minimum `agent`.
-  const podeEditarVinculo =
+  const canEditLink =
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
 
-  async function ligarPessoa(pessoa: Opcao) {
+  async function linkPerson(person: Opcao) {
     const res = await fetch("/api/v1/company-people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         company_id: id,
-        person_id: pessoa.id,
-        job_title: vinculo.job_title.trim() || null,
-        is_decision_maker: vinculo.is_decision_maker,
+        person_id: person.id,
+        job_title: companyLink.job_title.trim() || null,
+        is_decision_maker: companyLink.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Couldn't save."));
-    if (!falha) {
-      setVinculo(VINCULO_VAZIO);
+    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    if (!failure) {
+      setCompanyLink(VINCULO_VAZIO);
       void load();
     }
-    return falha;
+    return failure;
   }
 
   /** Creates the person already linked to this company: the people POST accepts `company_id`. */
-  async function criarPessoa(nome: string) {
+  async function createPerson(displayName: string) {
     const res = await fetch("/api/v1/people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        full_name: nome,
+        full_name: displayName,
         company_id: id,
-        job_title: vinculo.job_title.trim() || null,
-        is_decision_maker: vinculo.is_decision_maker,
+        job_title: companyLink.job_title.trim() || null,
+        is_decision_maker: companyLink.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Couldn't save."));
-    if (!falha) {
-      setVinculo(VINCULO_VAZIO);
+    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    if (!failure) {
+      setCompanyLink(VINCULO_VAZIO);
       void load();
     }
-    return falha;
+    return failure;
   }
 
-  async function desligarPessoa(vinculoId: string) {
-    setErroDasPessoas(null);
-    const res = await fetch(`/api/v1/company-people/${vinculoId}`, { method: "DELETE" });
-    const falha = await mensagemDeErro(res, t("Couldn't save."));
-    if (falha) setErroDasPessoas(falha);
+  async function unlinkPerson(linkId: string) {
+    setPeopleError(null);
+    const res = await fetch(`/api/v1/company-people/${linkId}`, { method: "DELETE" });
+    const failure = await mensagemDeErro(res, t("Couldn't save."));
+    if (failure) setPeopleError(failure);
     void load();
   }
 
@@ -242,12 +242,12 @@ export function CompanyDetailClient({ id }: Props) {
           <Button variant="outline" onClick={() => void enrich()} disabled={enriching}>
             {enriching ? t("Enriching…") : t("Enrich by CNPJ")}
           </Button>
-          {podeEditar ? (
-            <Button variant="outline" onClick={abrirEdicao}>
+          {canEdit ? (
+            <Button variant="outline" onClick={openEdit}>
               {t("Edit company")}
             </Button>
           ) : null}
-          {podeExcluir ? (
+          {canDelete ? (
             <Button
               variant="destructive"
               onClick={() => {
@@ -293,20 +293,20 @@ export function CompanyDetailClient({ id }: Props) {
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-medium">{t("People / decision-makers")}</h2>
             {/* Minimum `agent` to ADD (migration 9370); removing the link still requires `manager`. */}
-            {podeEditarVinculo ? (
+            {canEditLink ? (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setContatoAberto(true)}>
+                <Button size="sm" onClick={() => setContactOpen(true)}>
                   {t("Add person with contact")}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setPessoaAberto(true)}>
+                <Button size="sm" variant="outline" onClick={() => setPersonOpen(true)}>
                   {t("Add person")}
                 </Button>
               </div>
             ) : null}
           </div>
-          {erroDasPessoas ? (
+          {peopleError ? (
             <p className="text-sm text-destructive" role="alert">
-              {erroDasPessoas}
+              {peopleError}
             </p>
           ) : null}
           {data.people.length === 0 ? (
@@ -334,13 +334,13 @@ export function CompanyDetailClient({ id }: Props) {
                       {p.is_decision_maker ? (
                         <Badge variant="secondary">{t("Decision maker")}</Badge>
                       ) : null}
-                      {podeEditarVinculo ? (
+                      {canEditLink ? (
                         <Button
                           size="sm"
                           variant="ghost"
                           aria-label={`${t("Edit link")}: ${person?.full_name ?? ""}`}
                           onClick={() =>
-                            setEmEdicao({
+                            setEditedLink({
                               id: p.id as string,
                               nome: person?.full_name ?? "",
                               job_title: (p.job_title as string | null) ?? null,
@@ -351,11 +351,11 @@ export function CompanyDetailClient({ id }: Props) {
                           {t("Edit")}
                         </Button>
                       ) : null}
-                      {podeExcluir ? (
+                      {canDelete ? (
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => void desligarPessoa(p.id as string)}
+                          onClick={() => void unlinkPerson(p.id as string)}
                         >
                           {t("Remove")}
                         </Button>
@@ -381,10 +381,10 @@ export function CompanyDetailClient({ id }: Props) {
               {data.people.map((p) => {
                 const person = p.people as { id: string; full_name: string; email?: string } | null;
                 if (!person) return null;
-                const dela = data.contacts.filter((ct) => ct.person_id === person.id);
-                const emailDaFicha =
+                const personContacts = data.contacts.filter((ct) => ct.person_id === person.id);
+                const recordEmail =
                   person.email &&
-                  !dela.some(
+                  !personContacts.some(
                     (ct) => String(ct.email ?? "").toLowerCase() === person.email!.toLowerCase(),
                   )
                     ? person.email
@@ -403,11 +403,11 @@ export function CompanyDetailClient({ id }: Props) {
                         <span className="text-xs text-muted-foreground">{p.job_title as string}</span>
                       ) : null}
                     </div>
-                    {dela.length === 0 && !emailDaFicha ? (
+                    {personContacts.length === 0 && !recordEmail ? (
                       <p className="text-muted-foreground">{t("No phone or email.")}</p>
                     ) : (
                       <ul className="space-y-1">
-                        {dela.map((ct) => (
+                        {personContacts.map((ct) => (
                           <li key={ct.id as string}>
                             <Link href={`/app/contacts/${ct.id}`} className="font-mono hover:underline">
                               {(ct.phone_number as string) || (ct.email as string) || "—"}
@@ -422,7 +422,7 @@ export function CompanyDetailClient({ id }: Props) {
                             ) : null}
                           </li>
                         ))}
-                        {emailDaFicha ? (
+                        {recordEmail ? (
                           // Not yet a contact: opens the person's record, where
                           // "Juntar ao contato" moves it to their phone.
                           <li>
@@ -430,7 +430,7 @@ export function CompanyDetailClient({ id }: Props) {
                               href={`/app/people/${person.id}`}
                               className="font-mono hover:underline"
                             >
-                              {emailDaFicha}
+                              {recordEmail}
                             </Link>
                             <span className="ml-2 text-xs text-muted-foreground">
                               {t("from the person's record")}
@@ -448,44 +448,44 @@ export function CompanyDetailClient({ id }: Props) {
       </div>
 
       <BuscarEEscolher
-        aberto={pessoaAberto}
+        aberto={personOpen}
         onAbertoChange={(a) => {
-          setPessoaAberto(a);
-          if (!a) setVinculo(VINCULO_VAZIO);
+          setPersonOpen(a);
+          if (!a) setCompanyLink(VINCULO_VAZIO);
         }}
         titulo={t("Add person")}
         endpoint="/api/v1/people"
-        mapear={opcaoDePessoa}
+        mapear={personOption}
         ocultar={data.people
           .map((p) => (p.people as { id: string } | null)?.id)
           .filter((x): x is string => Boolean(x))}
         placeholder={t("Search person by name or email")}
         rotuloConfirmar={t("Add")}
-        onConfirmar={ligarPessoa}
-        criarNovo={{ rotulo: t("Create new person"), acao: criarPessoa }}
+        onConfirmar={linkPerson}
+        criarNovo={{ rotulo: t("Create new person"), acao: createPerson }}
       >
-        <CamposDoVinculo valor={vinculo} onChange={setVinculo} />
+        <CamposDoVinculo valor={companyLink} onChange={setCompanyLink} />
       </BuscarEEscolher>
 
       <AdicionarPessoaComContato
         empresaId={id}
-        aberto={contatoAberto}
-        onAbertoChange={setContatoAberto}
+        aberto={contactOpen}
+        onAbertoChange={setContactOpen}
         onSalvo={() => void load()}
       />
 
       <EditarVinculo
-        key={emEdicao ? `vinculo|${emEdicao.id}` : "vinculo-fechado"}
-        vinculo={emEdicao}
-        onFechar={() => setEmEdicao(null)}
+        key={editedLink ? `vinculo|${editedLink.id}` : "vinculo-fechado"}
+        vinculo={editedLink}
+        onFechar={() => setEditedLink(null)}
         onSalvo={() => void load()}
       />
 
       <Dialog
         open={editOpen}
-        onOpenChange={(aberto) => {
-          setEditOpen(aberto);
-          if (!aberto) setEditError(null);
+        onOpenChange={(isOpen) => {
+          setEditOpen(isOpen);
+          if (!isOpen) setEditError(null);
         }}
       >
         <DialogContent>
@@ -609,7 +609,7 @@ export function CompanyDetailClient({ id }: Props) {
             <Button variant="outline" onClick={() => setEditOpen(false)}>
               {t("Cancel")}
             </Button>
-            <Button onClick={() => void salvar()} disabled={saving}>
+            <Button onClick={() => void save()} disabled={saving}>
               {saving ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
@@ -618,9 +618,9 @@ export function CompanyDetailClient({ id }: Props) {
 
       <Dialog
         open={deleteOpen}
-        onOpenChange={(aberto) => {
-          setDeleteOpen(aberto);
-          if (!aberto) setDeleteError(null);
+        onOpenChange={(isOpen) => {
+          setDeleteOpen(isOpen);
+          if (!isOpen) setDeleteError(null);
         }}
       >
         <DialogContent>
@@ -647,7 +647,7 @@ export function CompanyDetailClient({ id }: Props) {
             <Button variant="outline" onClick={() => setDeleteOpen(false)}>
               {t("Cancel")}
             </Button>
-            <Button variant="destructive" onClick={() => void excluir()} disabled={deleting}>
+            <Button variant="destructive" onClick={() => void deleteCompany()} disabled={deleting}>
               {deleting ? t("Deleting…") : t("Delete")}
             </Button>
           </DialogFooter>

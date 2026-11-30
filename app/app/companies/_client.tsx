@@ -61,12 +61,12 @@ export function CompaniesListClient() {
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   // Registration step 2: the company already exists and the dialog asks for its first person.
-  const [criada, setCriada] = useState<{ id: string; nome: string } | null>(null);
-  const [salvandoPessoa, setSalvandoPessoa] = useState(false);
+  const [createdCompany, setCreatedCompany] = useState<{ id: string; nome: string } | null>(null);
+  const [savingPerson, setSavingPerson] = useState(false);
   const [consulting, setConsulting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** A warning that is NOT an error: lookup succeeded, but there is something the user needs to see. */
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput), 250);
@@ -90,24 +90,24 @@ export function CompaniesListClient() {
    * Lookup BEFORE creation (#1937): the CNPJ goes to BrasilAPI, public data
    * fills the form, and the person creating the company reviews it.
    */
-  async function consultar() {
+  async function lookup() {
     setConsulting(true);
     setError(null);
-    setAviso(null);
+    setWarning(null);
     const res = await fetch(`/api/v1/companies/lookup?cnpj=${encodeURIComponent(cnpj)}`);
     const json = await res.json().catch(() => null);
     setConsulting(false);
     if (!res.ok) {
-      const dica = json?.error?.details?.dica;
+      const hint = json?.error?.details?.dica;
       setError(
-        [json?.error?.message ?? t("We couldn't look up the tax ID (CNPJ)."), dica]
+        [json?.error?.message ?? t("We couldn't look up the tax ID (CNPJ)."), hint]
           .filter(Boolean)
           .join(" "),
       );
       return;
     }
-    const dados = json?.data ?? {};
-    const f = dados.fields ?? {};
+    const lookupData = json?.data ?? {};
+    const f = lookupData.fields ?? {};
     setLegalName((f.legal_name as string) || legalName);
     setTradeName((f.trade_name as string) || tradeName);
     setStreet((f.street as string) || "");
@@ -119,9 +119,9 @@ export function CompaniesListClient() {
     setZipCode((f.zip_code as string) || "");
     setEmail((f.email as string) || "");
     setPhone((f.phone as string) || "");
-    if (dados.cnpj) setCnpj(dados.cnpj);
-    setAviso(
-      dados.already_registered
+    if (lookupData.cnpj) setCnpj(lookupData.cnpj);
+    setWarning(
+      lookupData.already_registered
         ? t("A company with this tax ID (CNPJ) already exists in this organization. Review before creating.")
         : t("Public data filled in. Review before creating."),
     );
@@ -155,7 +155,7 @@ export function CompaniesListClient() {
       setError(json.error?.message ?? t("Could not create."));
       return;
     }
-    const nome = tradeName || legalName || cnpj;
+    const displayName = tradeName || legalName || cnpj;
     setLegalName("");
     setTradeName("");
     setCnpj("");
@@ -168,12 +168,12 @@ export function CompaniesListClient() {
     setZipCode("");
     setEmail("");
     setPhone("");
-    setAviso(null);
+    setWarning(null);
     // Continued registration: the dialog does NOT close. It becomes step 2 ("who speaks for it?")
     // and only then opens the company's page.
-    const novoId = (json?.data as { id?: string } | undefined)?.id;
-    if (novoId) {
-      setCriada({ id: novoId, nome });
+    const newId = (json?.data as { id?: string } | undefined)?.id;
+    if (newId) {
+      setCreatedCompany({ id: newId, nome: displayName });
       return;
     }
     setCreateOpen(false);
@@ -181,10 +181,10 @@ export function CompaniesListClient() {
   }
 
   /** Every exit from step 2 (Salvar, Pular, Esc, X) ends on the company's page. */
-  function irParaEmpresa() {
-    const id = criada?.id;
+  function goToCompany() {
+    const id = createdCompany?.id;
     setCreateOpen(false);
-    setCriada(null);
+    setCreatedCompany(null);
     if (id) router.push(`/app/companies/${id}`);
     else void load();
   }
@@ -267,23 +267,23 @@ export function CompaniesListClient() {
 
       <Dialog
         open={createOpen}
-        onOpenChange={(aberto) => {
-          if (!aberto && criada) {
-            if (!salvandoPessoa) irParaEmpresa();
+        onOpenChange={(isOpen) => {
+          if (!isOpen && createdCompany) {
+            if (!savingPerson) goToCompany();
             return;
           }
-          setCreateOpen(aberto);
-          if (aberto) {
+          setCreateOpen(isOpen);
+          if (isOpen) {
             setError(null);
-            setAviso(null);
+            setWarning(null);
           }
         }}
       >
         <DialogContent
-          onInteractOutside={(e) => criada && e.preventDefault()}
-          onEscapeKeyDown={(e) => salvandoPessoa && e.preventDefault()}
+          onInteractOutside={(e) => createdCompany && e.preventDefault()}
+          onEscapeKeyDown={(e) => savingPerson && e.preventDefault()}
         >
-          {criada ? (
+          {createdCompany ? (
             <>
               <DialogHeader>
                 <DialogTitle>{t("Company created — who speaks for it?")}</DialogTitle>
@@ -291,17 +291,17 @@ export function CompaniesListClient() {
                   <CheckCircle className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
                   <span role="status">
                     {t("Company created")}
-                    {criada.nome ? `: ${criada.nome}` : ""}
+                    {createdCompany.nome ? `: ${createdCompany.nome}` : ""}
                   </span>
                 </DialogDescription>
               </DialogHeader>
               <FormPessoaComContato
-                key={criada.id}
-                empresaId={criada.id}
+                key={createdCompany.id}
+                empresaId={createdCompany.id}
                 rotuloSecundario={t("Skip for now")}
-                onSecundario={irParaEmpresa}
-                onSalvandoChange={setSalvandoPessoa}
-                onSalvo={irParaEmpresa}
+                onSecundario={goToCompany}
+                onSalvandoChange={setSavingPerson}
+                onSalvo={goToCompany}
               />
             </>
           ) : (
@@ -330,7 +330,7 @@ export function CompaniesListClient() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => void consultar()}
+                  onClick={() => void lookup()}
                   disabled={consulting || !cnpj.trim()}
                 >
                   {consulting ? t("Checking…") : t("Look up tax ID (CNPJ)")}
@@ -406,12 +406,12 @@ export function CompaniesListClient() {
                 />
               </div>
             </div>
-            {aviso ? (
+            {warning ? (
               <p
                 role="status"
                 className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg"
               >
-                {aviso}
+                {warning}
               </p>
             ) : null}
             {error ? (
