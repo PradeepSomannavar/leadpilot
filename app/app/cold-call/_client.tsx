@@ -70,7 +70,7 @@ import {
 } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 
-interface Tentativa {
+interface Attempt {
   resultado: ResultadoDaLigacao | null;
   em: string;
 }
@@ -95,40 +95,40 @@ interface Lead {
   tentativas: number;
   ultima_tentativa_em: string | null;
   ultimo_resultado: ResultadoDaLigacao | null;
-  historico: Tentativa[];
+  historico: Attempt[];
   criado_em: string;
 }
 
-interface Dados {
+interface Data {
   funil: { id: string; name: string; slug: string; description: string | null; position: number; is_default: boolean } | null;
   roteiro: string;
   leads: Lead[];
 }
 
-const CHAVE = ["cold-call"];
-const POR_PAGINA = 12;
+const QUERY_KEY = ["cold-call"];
+const PAGE_SIZE = 12;
 
-function dataEHora(iso: string, idioma: string): string {
+function formatDateTime(iso: string, idioma: string): string {
   return new Date(iso).toLocaleString(idioma, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function hora(iso: string, idioma: string): string {
+function formatTime(iso: string, idioma: string): string {
   return new Date(iso).toLocaleTimeString(idioma, { hour: "2-digit", minute: "2-digit" });
 }
 
 /** How the caller introduces themselves in the script: first name or the start of their email. */
-function primeiroNome(usuario: { full_name: string | null; email: string }): string {
+function firstName(usuario: { full_name: string | null; email: string }): string {
   const nome = (usuario.full_name ?? "").trim() || usuario.email.split("@")[0]!;
   const primeiro = nome.split(/[\s._-]+/)[0]!;
   return primeiro.charAt(0).toUpperCase() + primeiro.slice(1);
 }
 
-function iniciais(nome: string): string {
+function initials(nome: string): string {
   const partes = nome.trim().split(/\s+/);
   return ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-function Iniciais({ nome, tamanho = "size-8" }: { nome: string; tamanho?: string }) {
+function Initials({ nome, tamanho = "size-8" }: { nome: string; tamanho?: string }) {
   return (
     <span
       className={cn(
@@ -137,7 +137,7 @@ function Iniciais({ nome, tamanho = "size-8" }: { nome: string; tamanho?: string
       )}
       aria-hidden
     >
-      {iniciais(nome)}
+      {initials(nome)}
     </span>
   );
 }
@@ -188,18 +188,18 @@ export function SeletorDoResultado({
 }
 
 /** Contacts who cannot receive calls arrive without a phone (omitted by the route): show "Não ligar", not "Sem telefone". */
-function telefoneNaTela(lead: Lead, t: (texto: string) => string): string {
+function displayPhone(lead: Lead, t: (texto: string) => string): string {
   return lead.nao_ligar ? t("Do not call") : (lead.telefone ?? t("No phone number"));
 }
 
-function FotoDoLead({ lead, tamanho = "size-8" }: { lead: Lead; tamanho?: string }) {
+function LeadPhoto({ lead, tamanho = "size-8" }: { lead: Lead; tamanho?: string }) {
   return (
     <Avatar className={cn("shrink-0", tamanho)}>
       {lead.tem_foto && lead.contato_id ? (
         <AvatarImage src={`/api/v1/contacts/${lead.contato_id}/avatar`} alt="" className="object-cover" />
       ) : null}
       <AvatarFallback className="bg-transparent">
-        <Iniciais nome={lead.titulo} tamanho={tamanho} />
+        <Initials nome={lead.titulo} tamanho={tamanho} />
       </AvatarFallback>
     </Avatar>
   );
@@ -220,13 +220,13 @@ export function ColdCall() {
   }, []);
 
   const consulta = useQuery({
-    queryKey: CHAVE,
-    queryFn: async () => (await apiClient.get<{ data: Dados }>("/api/v1/cold-call")).data,
+    queryKey: QUERY_KEY,
+    queryFn: async () => (await apiClient.get<{ data: Data }>("/api/v1/cold-call")).data,
   });
 
   const criar = useMutation({
     mutationFn: () => apiClient.post("/api/v1/cold-call", {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY }),
     onError: showApiError,
   });
 
@@ -308,7 +308,7 @@ function Fila({
   aoAbrirGuia,
 }: {
   leads: Lead[];
-  funil: NonNullable<Dados["funil"]>;
+  funil: NonNullable<Data["funil"]>;
   podeGerenciar: boolean;
   aoComecar: (ids: string[]) => void;
   aoEditarRoteiro: () => void;
@@ -345,9 +345,9 @@ function Fila({
     return filtrarLigacoes(base, busca).filter((l) => !titular || l.responsavel_id === titular);
   }, [busca, etapa, fila, leads, titular]);
 
-  const paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  const paginas = Math.max(1, Math.ceil(visiveis.length / PAGE_SIZE));
   const atual = Math.min(pagina, paginas - 1);
-  const daPagina = visiveis.slice(atual * POR_PAGINA, (atual + 1) * POR_PAGINA);
+  const daPagina = visiveis.slice(atual * PAGE_SIZE, (atual + 1) * PAGE_SIZE);
   const tudoMarcado = daPagina.length > 0 && daPagina.every((l) => marcados.has(l.id));
 
   const remover = useMutation({
@@ -355,7 +355,7 @@ function Fila({
       apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead.id, resultado: "removido" }),
     onSuccess: () => {
       setRemovendo(null);
-      void qc.invalidateQueries({ queryKey: CHAVE });
+      void qc.invalidateQueries({ queryKey: QUERY_KEY });
     },
     onError: showApiError,
   });
@@ -389,7 +389,7 @@ function Fila({
         <div className="ml-auto">
           {/* QueryClient does not refetch on focus, and staleTime is 30 s: without this, the queue
               stayed at "(0)" after importing until the page was reloaded. */}
-          <ImportarLeads funis={[funil]} onImportado={() => void qc.invalidateQueries({ queryKey: CHAVE })} />
+          <ImportarLeads funis={[funil]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
         </div>
       </header>
 
@@ -539,11 +539,11 @@ function Fila({
                             aoComecar([lead.id, ...resto]);
                           }}
                         >
-                          <FotoDoLead lead={lead} />
+                          <LeadPhoto lead={lead} />
                           <span>
                             <span className="block">{lead.titulo}</span>
                             <span className="block text-xs font-normal tabular-nums text-text-muted">
-                              {telefoneNaTela(lead, t)}
+                              {displayPhone(lead, t)}
                             </span>
                           </span>
                         </button>
@@ -556,7 +556,7 @@ function Fila({
                       <td className="px-3 py-2.5 text-text">
                         {dono ? (
                           <span className="inline-flex items-center gap-2">
-                            <Iniciais nome={dono} tamanho="size-6" /> {dono}
+                            <Initials nome={dono} tamanho="size-6" /> {dono}
                           </span>
                         ) : (
                           <span className="text-text-muted">—</span>
@@ -577,7 +577,7 @@ function Fila({
                           <span className="ml-1.5 text-xs tabular-nums text-text-muted">· {lead.tentativas}x</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums text-text-muted">{dataEHora(lead.criado_em, idioma)}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-text-muted">{formatDateTime(lead.criado_em, idioma)}</td>
                       <td className="px-3 py-2.5">
                         <button
                           type="button"
@@ -644,7 +644,7 @@ function EditorDoRoteiro({ roteiro, aoFechar }: { roteiro: string; aoFechar: () 
   const salvar = useMutation({
     mutationFn: () => apiClient.patch("/api/v1/cold-call", { roteiro: texto }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: CHAVE });
+      void qc.invalidateQueries({ queryKey: QUERY_KEY });
       toast.success(t("Script saved."));
       aoFechar();
     },
@@ -803,7 +803,7 @@ function Sessao({
       apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead!.id, resultado: r, nota: nota.trim() || undefined }),
     onSuccess: (_d, r) => {
       if (r !== "removido") setFeitas((n) => n + 1);
-      void qc.invalidateQueries({ queryKey: CHAVE });
+      void qc.invalidateQueries({ queryKey: QUERY_KEY });
       proximo();
     },
     onError: showApiError,
@@ -815,7 +815,7 @@ function Sessao({
   };
 
   const linhas = useMemo(
-    () => (lead ? linhasDoRoteiro(roteiro, { negocio: lead.titulo, quemLiga: primeiroNome(usuario), suaEmpresa: organizacao?.name }) : []),
+    () => (lead ? linhasDoRoteiro(roteiro, { negocio: lead.titulo, quemLiga: firstName(usuario), suaEmpresa: organizacao?.name }) : []),
     [lead, roteiro, usuario, organizacao?.name],
   );
   const linhasDaAba = useMemo(() => {
@@ -919,14 +919,14 @@ function Sessao({
             </button>
             <div className="flex items-center gap-3">
               <span className="relative">
-                <FotoDoLead lead={lead} tamanho="size-14" />
+                <LeadPhoto lead={lead} tamanho="size-14" />
                 <span className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
               </span>
               <div className="min-w-0">
                 <p className="truncate font-bold text-text" title={lead.titulo}>
                   {lead.titulo}
                 </p>
-                <p className="text-sm tabular-nums text-text-muted">{telefoneNaTela(lead, t)}</p>
+                <p className="text-sm tabular-nums text-text-muted">{displayPhone(lead, t)}</p>
               </div>
             </div>
             <span
@@ -1018,7 +1018,7 @@ function Sessao({
         <section className={cn(CARTAO, "flex min-h-[480px] min-w-0 flex-col overflow-hidden lg:min-h-0")} data-testid="conversa-do-lead">
           <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
             <span className="relative">
-              <FotoDoLead lead={lead} tamanho="size-10" />
+              <LeadPhoto lead={lead} tamanho="size-10" />
               <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full border-2 border-surface bg-accent text-accent-foreground" aria-hidden>
                 <WhatsappLogo size={9} weight="fill" />
               </span>
@@ -1028,7 +1028,7 @@ function Sessao({
                 {lead.titulo}
               </h2>
               <p className="flex items-center gap-1 text-xs tabular-nums text-text-muted">
-                <Phone size={12} aria-hidden /> {telefoneNaTela(lead, t)}
+                <Phone size={12} aria-hidden /> {displayPhone(lead, t)}
               </p>
             </div>
           </header>
@@ -1039,7 +1039,7 @@ function Sessao({
                 <li key={h.em} className="flex items-center gap-1.5 rounded-lg border border-border/60 px-2 py-1 text-xs text-text">
                   <Phone size={12} weight="fill" className="text-accent" aria-hidden />
                   {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
-                  <span className="tabular-nums text-text-muted">{hora(h.em, idioma)}</span>
+                  <span className="tabular-nums text-text-muted">{formatTime(h.em, idioma)}</span>
                 </li>
               ))}
             </ul>
@@ -1112,7 +1112,7 @@ function Sessao({
                 <div className="min-w-0">
                   <p className="text-sm font-semibold leading-snug text-text">{lead.titulo}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-xs tabular-nums text-text-muted">
-                    <Phone size={12} aria-hidden /> {telefoneNaTela(lead, t)}
+                    <Phone size={12} aria-hidden /> {displayPhone(lead, t)}
                   </p>
                 </div>
               </div>
@@ -1329,7 +1329,7 @@ function Sessao({
                         <p className="font-medium text-text">
                           {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
                         </p>
-                        <p className="text-xs tabular-nums text-text-muted">{dataEHora(h.em, idioma)}</p>
+                        <p className="text-xs tabular-nums text-text-muted">{formatDateTime(h.em, idioma)}</p>
                       </li>
                     ))}
                   </ul>
@@ -1396,7 +1396,7 @@ function TarefasDoContato({ contatoId }: { contatoId: string | null }) {
           {tarefas.map((tarefa) => (
             <li key={tarefa.id} className="rounded-lg border border-border/60 px-3 py-2 text-text">
               {tarefa.title}
-              {tarefa.due_date && <p className="text-xs text-text-muted">{dataEHora(tarefa.due_date, idioma)}</p>}
+              {tarefa.due_date && <p className="text-xs text-text-muted">{formatDateTime(tarefa.due_date, idioma)}</p>}
             </li>
           ))}
         </ul>
