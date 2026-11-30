@@ -26,8 +26,8 @@ vi.mock("next/link", () => ({
     <a href={typeof href === "string" ? href : ""}>{children as never}</a>
   ),
 }));
-// O toast lê `useSearchParams`; o estado do catálogo tem teste próprio. Aqui o
-// recorte é a promessa escrita na página.
+// The toast reads `useSearchParams`; catalog status has its own test. Here the
+// focus is the promise written on the page.
 vi.mock("./_components/StatusToast", () => ({ StatusToast: () => null }));
 vi.mock("./_components/ConnectButton", () => ({
   ConnectButton: () => <button>conectar</button>,
@@ -41,7 +41,7 @@ import NuvemshopIntegrationPage from "./page";
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 
-const INTEGRACAO = {
+const INTEGRATION = {
   id: "22222222-2222-4222-8222-222222222222",
   status: "healthy",
   scopes: ["read_products", "read_orders"],
@@ -50,7 +50,7 @@ const INTEGRACAO = {
   last_sync_at: "2026-11-01T12:00:00.000Z",
 };
 
-function usuario(locale: string) {
+function userFixture(locale: string) {
   return { id: "u1", locale, is_platform_admin: false, support: false };
 }
 
@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   isConfiguredMock.mockReturnValue(true);
   resolveActiveOrgMock.mockResolvedValue({ orgId: ORG_ID, role: "admin" });
-  maybeSingleMock.mockResolvedValue({ data: INTEGRACAO });
+  maybeSingleMock.mockResolvedValue({ data: INTEGRATION });
   const builder = {
     select: () => builder,
     eq: () => builder,
@@ -69,21 +69,21 @@ beforeEach(() => {
 
 describe("the screen's promise points to the right place", () => {
   it("in Portuguese: the catalog goes to Agente de IA › Conhecimento, not CRM › Produtos", async () => {
-    loadAuthUserMock.mockResolvedValue(usuario("pt-BR"));
+    loadAuthUserMock.mockResolvedValue(userFixture("pt-BR"));
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
 
-    // O destino real, com o NOME da fonte que a pessoa vai encontrar na tela do acervo.
+    // The actual destination, with the source NAME users will find on the library screen.
     expect(html).toContain("Agente de IA › Conhecimento");
     expect(html).toContain("Product catalog");
-    // O link para onde o texto manda.
+    // The link to where the text directs users.
     expect(html).toContain('href="/app/ai/knowledge/sources"');
-    // A promessa antiga não aparece mais: era ela que mandava procurar errado.
+    // The old promise no longer appears: it sent users looking in the wrong place.
     expect(html).not.toContain("Sincroniza pedidos, produtos e clientes");
   });
 
   it("in Spanish: the same promise, translated", async () => {
-    loadAuthUserMock.mockResolvedValue(usuario("es"));
+    loadAuthUserMock.mockResolvedValue(userFixture("es"));
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
 
@@ -92,16 +92,16 @@ describe("the screen's promise points to the right place", () => {
   });
 
   it("positive control: an organization that never connected gets no catalog card and the screen does not break", async () => {
-    loadAuthUserMock.mockResolvedValue(usuario("pt-BR"));
+    loadAuthUserMock.mockResolvedValue(userFixture("pt-BR"));
     maybeSingleMock.mockResolvedValue({ data: null });
 
     const html = renderToStaticMarkup(await NuvemshopIntegrationPage());
 
     expect(html).toContain("Connect Nuvemshop");
-    // A promessa corrigida continua visível antes de conectar — é ela que
-    // explica para onde os produtos vão quando a loja for ligada.
+    // The corrected promise remains visible before connecting — it
+    // explains where products go when the store is connected.
     expect(html).toContain("Agente de IA › Conhecimento");
-    // Sem integração não há fonte para mostrar; o cartão não é renderizado.
+    // Without an integration there is no source to show; the card is not rendered.
     expect(html).not.toContain('data-testid="estado-catalogo"');
   });
 });

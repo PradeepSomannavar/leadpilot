@@ -15,7 +15,7 @@ vi.mock("@/hooks/ai/useKnowledgeSources", () => ({
 
 import { EstadoDoCatalogo } from "./EstadoDoCatalogo";
 
-const FONTE = {
+const SOURCE = {
   id: "33333333-3333-4333-8333-333333333333",
   agent_id: null,
   organization_id: "11111111-1111-4111-8111-111111111111",
@@ -33,7 +33,7 @@ const FONTE = {
   updated_at: "2026-11-09T14:30:00.000Z",
 };
 
-function montar(ui: React.ReactNode) {
+function renderWithQuery(ui: React.ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
@@ -45,9 +45,9 @@ beforeEach(() => {
 
 describe("catalog status on the Nuvemshop screen", () => {
   it("with a prepared source, shows the chunks and when it was prepared", () => {
-    sourcesMock.mockReturnValue({ data: [FONTE], isError: false, isLoading: false });
+    sourcesMock.mockReturnValue({ data: [SOURCE], isError: false, isLoading: false });
 
-    montar(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<EstadoDoCatalogo podePreparar />);
 
     expect(screen.getByTestId("catalogo-nuvemshop")).toBeTruthy();
     expect(screen.getByText("42")).toBeTruthy();
@@ -59,7 +59,7 @@ describe("catalog status on the Nuvemshop screen", () => {
     sourcesMock.mockReturnValue({
       data: [
         {
-          ...FONTE,
+          ...SOURCE,
           last_index_status: "failed",
           last_index_error: "Limite de embeddings da organização atingido.",
           chunks_count: 0,
@@ -69,7 +69,7 @@ describe("catalog status on the Nuvemshop screen", () => {
       isLoading: false,
     });
 
-    montar(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<EstadoDoCatalogo podePreparar />);
 
     expect(screen.getByText("Limite de embeddings da organização atingido.")).toBeTruthy();
   });
@@ -77,37 +77,37 @@ describe("catalog status on the Nuvemshop screen", () => {
   it("without a source, the empty state is honest and does not claim the integration broke", () => {
     sourcesMock.mockReturnValue({ data: [], isError: false, isLoading: false });
 
-    montar(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<EstadoDoCatalogo podePreparar />);
 
-    const vazio = screen.getByTestId("catalogo-vazio");
-    expect(vazio.textContent).toContain("The catalog hasn't been prepared yet.");
-    // O que NÃO pode estar escrito: a conclusão errada que a issue relata.
-    expect(vazio.textContent?.toLowerCase()).not.toMatch(/quebrad|falh|erro/);
+    const empty = screen.getByTestId("catalogo-vazio");
+    expect(empty.textContent).toContain("The catalog hasn't been prepared yet.");
+    // What must NOT be written: the incorrect conclusion reported in the issue.
+    expect(empty.textContent?.toLowerCase()).not.toMatch(/quebrad|falh|erro/);
   });
 
   it("if reading the status fails, says it could not read it, not that the integration is down", () => {
     sourcesMock.mockReturnValue({ data: undefined, isError: true, isLoading: false });
 
-    montar(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<EstadoDoCatalogo podePreparar />);
 
-    const erro = screen.getByTestId("catalogo-erro-leitura");
-    expect(erro.textContent).toContain("I couldn't read the catalog status right now.");
-    expect(erro.textContent?.toLowerCase()).not.toMatch(/quebrad/);
+    const error = screen.getByTestId("catalogo-erro-leitura");
+    expect(error.textContent).toContain("I couldn't read the catalog status right now.");
+    expect(error.textContent?.toLowerCase()).not.toMatch(/quebrad/);
   });
 
   it("'Preparar de novo' reindexes the source shown on screen", () => {
-    sourcesMock.mockReturnValue({ data: [FONTE], isError: false, isLoading: false });
+    sourcesMock.mockReturnValue({ data: [SOURCE], isError: false, isLoading: false });
 
-    montar(<EstadoDoCatalogo podePreparar />);
+    renderWithQuery(<EstadoDoCatalogo podePreparar />);
 
     fireEvent.click(screen.getByTestId("catalogo-preparar-de-novo"));
-    expect(mutateMock).toHaveBeenCalledWith(FONTE.id);
+    expect(mutateMock).toHaveBeenCalledWith(SOURCE.id);
   });
 
   it("positive control: users who cannot prepare see the status without a button they cannot use", () => {
-    sourcesMock.mockReturnValue({ data: [FONTE], isError: false, isLoading: false });
+    sourcesMock.mockReturnValue({ data: [SOURCE], isError: false, isLoading: false });
 
-    montar(<EstadoDoCatalogo podePreparar={false} />);
+    renderWithQuery(<EstadoDoCatalogo podePreparar={false} />);
 
     expect(screen.getByText("42")).toBeTruthy();
     expect(screen.queryByTestId("catalogo-preparar-de-novo")).toBeNull();
