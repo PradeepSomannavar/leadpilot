@@ -10,14 +10,14 @@ import { Faturamento } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/** O FATURAMENTO — a terceira ponta do módulo financeiro. */
+/** BILLING — the third part of the finance module. */
 export default async function Page() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
 
-  const t = (texto: string) => traduzir(texto, user.idioma);
-  const moedaDaOrg = await moedaDaOrganizacao(await createClient(), org.orgId);
+  const t = (text: string) => traduzir(text, user.idioma);
+  const orgCurrency = await moedaDaOrganizacao(await createClient(), org.orgId);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -27,7 +27,7 @@ export default async function Page() {
           {t("How much came in, in what form, and how much each person has to receive.")}
         </p>
       </div>
-      <Faturamento podeLancar={ROLE_RANK[org.role] >= ROLE_RANK.agent} moedaDaOrg={moedaDaOrg} />
+      <Faturamento podeLancar={ROLE_RANK[org.role] >= ROLE_RANK.agent} moedaDaOrg={orgCurrency} />
     </div>
   );
 }

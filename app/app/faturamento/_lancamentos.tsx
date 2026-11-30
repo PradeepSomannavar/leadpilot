@@ -1,5 +1,5 @@
 "use client";
-/** Os lançamentos do período — o dinheiro que não veio de comanda. */
+/** Entries for the period — money that did not come from a tab. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ export type Lancamento = {
   id: string;
   direction: "in" | "out";
   amount_cents: number;
-  /** A moeda da própria linha: o valor é escrito nela, nunca numa moeda fixa (#1531). */
+  /** The row's own currency: the amount is displayed in it, never in a fixed currency (#1531). */
   currency: string;
   description: string | null;
   entry_date: string;
@@ -22,73 +22,73 @@ export type Lancamento = {
 export type Conta = { id: string; name: string };
 
 /**
- * O dia de HOJE no calendário de quem usa a tela (#2935) — a data que o campo
- * "data" do lançamento novo recebe.
+ * TODAY in the screen user's calendar (#2935) — the date assigned to the
+ * new entry's "data" field.
  */
 export const hoje = () => diaDeHojeLocal();
 
 export function ListaDeLancamentos({
-  lancamentos,
-  contas,
-  moeda,
-  podeLancar,
-  onCriar,
-  onPagar,
-  onRemover,
+  lancamentos: entries,
+  contas: accounts,
+  moeda: currency,
+  podeLancar: canPost,
+  onCriar: onCreate,
+  onPagar: onPay,
+  onRemover: onRemove,
 }: {
   lancamentos: Lancamento[];
   contas: Conta[];
   /**
-   * A moeda em que o valor é digitado (#3367): a da organização, que é a régua
-   * do valor digitado.
+   * The currency in which the amount is entered (#3367): the organization's currency, which governs
+   * the entered amount.
    */
   moeda: string;
   podeLancar: boolean;
-  onCriar: (corpo: Record<string, unknown>) => void;
+  onCriar: (body: Record<string, unknown>) => void;
   onPagar: (id: string) => void;
   onRemover: (id: string) => void;
 }) {
   const t = useT();
-  const [descricao, setDescricao] = useState("");
-  const [valor, setValor] = useState("");
-  const [direcao, setDirecao] = useState<"in" | "out">("out");
-  const [contaId, setContaId] = useState("");
-  const [data, setData] = useState(hoje);
-  const [jaPago, setJaPago] = useState(true);
+  const [description, setDescription] = useState("");
+  const [value, setValue] = useState("");
+  const [direction, setDirection] = useState<"in" | "out">("out");
+  const [accountId, setAccountId] = useState("");
+  const [date, setDate] = useState(hoje);
+  const [alreadyPaid, setAlreadyPaid] = useState(true);
 
-  // Digitado na moeda da organização, viram centavos aqui (#3367): em dólar
-  // `1,300` é mil e trezentos, e em real continua um e trinta.
-  const cents = parseReaisToCents(valor, moeda);
-  const pode = podeLancar && descricao.trim().length > 0 && cents !== null && contaId !== "";
+  // Entered in the organization's currency, amounts become cents here (#3367): in dollars
+  // `1,300` is one thousand three hundred, and in reais it remains one and thirty cents.
+  const cents = parseReaisToCents(value, currency);
+  const canSubmit = canPost && description.trim().length > 0 && cents !== null && accountId !== "";
 
   return (
     <section className="rounded-md border border-border p-3">
       <h2 className="mb-2 text-sm font-semibold">{t("Entries for the period")}</h2>
 
-      {podeLancar ? (
+      {canPost ? (
         <form
           className="mb-3 flex flex-wrap items-end gap-2 border-b border-border pb-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!pode) return;
-            onCriar({
-              account_id: contaId,
-              direction: direcao,
+            if (!canSubmit) return;
+            onCreate({
+              account_id: accountId,
+              direction: direction,
               amount_cents: cents,
-              description: descricao.trim(),
-              entry_date: data,
-              status: jaPago ? "paid" : "pending",
+              description: description.trim(),
+              entry_date: date,
+              status: alreadyPaid ? "paid" : "pending",
             });
-            setDescricao("");
-            setValor("");
+            setDescription("");
+            setValue("");
           }}
         >
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             {t("Type")}
             <select
-              value={direcao}
+              value={direction}
               data-testid="lancamento-direcao"
-              onChange={(e) => setDirecao(e.target.value as "in" | "out")}
+              onChange={(e) => setDirection(e.target.value as "in" | "out")}
               className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
             >
               <option value="out">{t("Expense")}</option>
@@ -99,13 +99,13 @@ export function ListaDeLancamentos({
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             {t("Account")}
             <select
-              value={contaId}
+              value={accountId}
               data-testid="lancamento-conta"
-              onChange={(e) => setContaId(e.target.value)}
+              onChange={(e) => setAccountId(e.target.value)}
               className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
             >
               <option value="">{t("Choose")}</option>
-              {contas.map((c) => (
+              {accounts.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -116,9 +116,9 @@ export function ListaDeLancamentos({
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             {t("Description")}
             <input
-              value={descricao}
+              value={description}
               data-testid="lancamento-descricao"
-              onChange={(e) => setDescricao(e.target.value)}
+              onChange={(e) => setDescription(e.target.value)}
               className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
             />
           </label>
@@ -126,11 +126,11 @@ export function ListaDeLancamentos({
           <label className="flex flex-col gap-1 text-xs text-text-muted">
             {t("Value")}
             <input
-              value={valor}
+              value={value}
               inputMode="decimal"
               placeholder="0,00"
               data-testid="lancamento-valor"
-              onChange={(e) => setValor(e.target.value)}
+              onChange={(e) => setValue(e.target.value)}
               className="w-28 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
             />
           </label>
@@ -139,9 +139,9 @@ export function ListaDeLancamentos({
             {t("Date")}
             <input
               type="date"
-              value={data}
+              value={date}
               data-testid="lancamento-data"
-              onChange={(e) => setData(e.target.value)}
+              onChange={(e) => setDate(e.target.value)}
               className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
             />
           </label>
@@ -149,26 +149,26 @@ export function ListaDeLancamentos({
           <label className="flex items-center gap-2 text-xs text-text-muted max-md:min-h-11">
             <input
               type="checkbox"
-              checked={jaPago}
+              checked={alreadyPaid}
               data-testid="lancamento-ja-pago"
-              onChange={(e) => setJaPago(e.target.checked)}
+              onChange={(e) => setAlreadyPaid(e.target.checked)}
               className="size-4 rounded-sm border-border accent-accent"
             />
             {t("Already paid")}
           </label>
 
-          <Button type="submit" disabled={!pode} data-testid="incluir-lancamento">
+          <Button type="submit" disabled={!canSubmit} data-testid="incluir-lancamento">
             {t("Record")}
           </Button>
         </form>
       ) : null}
 
-      {lancamentos.length === 0 ? (
+      {entries.length === 0 ? (
         <p className="text-sm text-text-muted">{t("No entries in the period.")}</p>
       ) : (
         <table className="w-full text-sm max-md:block">
           <tbody className="max-md:block">
-            {lancamentos.map((l) => (
+            {entries.map((l) => (
               <tr
                 key={l.id}
                 className="border-b border-border/60 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:py-2"
@@ -188,11 +188,11 @@ export function ListaDeLancamentos({
                   {l.status === "paid" ? t("paid") : t("pending")}
                 </td>
                 <td className="py-1 text-right max-md:ml-auto md:w-24">
-                  {podeLancar && l.status === "pending" ? (
+                  {canPost && l.status === "pending" ? (
                     <>
                       <button
                         type="button"
-                        onClick={() => onPagar(l.id)}
+                        onClick={() => onPay(l.id)}
                         className="text-xs text-accent max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
                         data-testid={`pagar-${l.id}`}
                       >
@@ -202,7 +202,7 @@ export function ListaDeLancamentos({
                         <button
                           type="button"
                           aria-label={t("Remove entry")}
-                          onClick={() => onRemover(l.id)}
+                          onClick={() => onRemove(l.id)}
                           className="ml-2 text-text-muted hover:text-text max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
                         >
                           ×
