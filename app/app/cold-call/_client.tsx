@@ -108,36 +108,36 @@ interface Data {
 const QUERY_KEY = ["cold-call"];
 const PAGE_SIZE = 12;
 
-function formatDateTime(iso: string, idioma: string): string {
-  return new Date(iso).toLocaleString(idioma, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function formatDateTime(iso: string, language: string): string {
+  return new Date(iso).toLocaleString(language, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function formatTime(iso: string, idioma: string): string {
-  return new Date(iso).toLocaleTimeString(idioma, { hour: "2-digit", minute: "2-digit" });
+function formatTime(iso: string, language: string): string {
+  return new Date(iso).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
 }
 
 /** How the caller introduces themselves in the script: first name or the start of their email. */
-function firstName(usuario: { full_name: string | null; email: string }): string {
-  const nome = (usuario.full_name ?? "").trim() || usuario.email.split("@")[0]!;
-  const primeiro = nome.split(/[\s._-]+/)[0]!;
-  return primeiro.charAt(0).toUpperCase() + primeiro.slice(1);
+function firstName(user: { full_name: string | null; email: string }): string {
+  const displayName = (user.full_name ?? "").trim() || user.email.split("@")[0]!;
+  const first = displayName.split(/[\s._-]+/)[0]!;
+  return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
-function initials(nome: string): string {
-  const partes = nome.trim().split(/\s+/);
-  return ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase() || "?";
+function initials(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-function Initials({ nome, tamanho = "size-8" }: { nome: string; tamanho?: string }) {
+function Initials({ nome: displayName, tamanho: size = "size-8" }: { nome: string; tamanho?: string }) {
   return (
     <span
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full border border-accent/30 bg-accent-soft text-[11px] font-bold text-accent",
-        tamanho,
+        size,
       )}
       aria-hidden
     >
-      {initials(nome)}
+      {initials(displayName)}
     </span>
   );
 }
@@ -147,16 +147,16 @@ function Initials({ nome, tamanho = "size-8" }: { nome: string; tamanho?: string
  * personal, anonymized), it is disabled and explains why: the server would reject it with 403.
  */
 export function SeletorDoResultado({
-  valor,
-  aoMudar,
-  naoLigar,
+  valor: value,
+  aoMudar: onChange,
+  naoLigar: doNotCall,
 }: {
   valor: ResultadoDaLigacao | null;
-  aoMudar: (resultado: ResultadoDaLigacao | null) => void;
+  aoMudar: (outcome: ResultadoDaLigacao | null) => void;
   naoLigar: MotivoParaNaoLigar | null;
 }) {
   const t = useT();
-  const aceita = aceitaResultadoDaLigacao(naoLigar);
+  const acceptsOutcome = aceitaResultadoDaLigacao(doNotCall);
   return (
     <>
       <label className="mt-3 block text-xs text-text-muted" htmlFor="resultado-cold-call">
@@ -164,10 +164,10 @@ export function SeletorDoResultado({
       </label>
       <select
         id="resultado-cold-call"
-        value={aceita ? (valor ?? "") : ""}
-        disabled={!aceita}
-        aria-describedby={naoLigar ? "resultado-cold-call-motivo" : undefined}
-        onChange={(e) => aoMudar((e.target.value || null) as ResultadoDaLigacao | null)}
+        value={acceptsOutcome ? (value ?? "") : ""}
+        disabled={!acceptsOutcome}
+        aria-describedby={doNotCall ? "resultado-cold-call-motivo" : undefined}
+        onChange={(e) => onChange((e.target.value || null) as ResultadoDaLigacao | null)}
         className="mt-1 h-10 w-full rounded-xl border border-border bg-surface-elevated/40 px-2 text-sm text-text outline-hidden transition-colors focus:border-accent disabled:opacity-50"
         data-testid="resultado-cold-call"
       >
@@ -178,9 +178,9 @@ export function SeletorDoResultado({
           </option>
         ))}
       </select>
-      {naoLigar && (
+      {doNotCall && (
         <p id="resultado-cold-call-motivo" className="mt-1 text-xs font-medium text-error" data-testid="motivo-sem-resultado">
-          {t("Do not call")} · {t(ROTULO_DE_NAO_LIGAR[naoLigar])}
+          {t("Do not call")} · {t(ROTULO_DE_NAO_LIGAR[doNotCall])}
         </p>
       )}
     </>
@@ -188,18 +188,18 @@ export function SeletorDoResultado({
 }
 
 /** Contacts who cannot receive calls arrive without a phone (omitted by the route): show "Não ligar", not "Sem telefone". */
-function displayPhone(lead: Lead, t: (texto: string) => string): string {
+function displayPhone(lead: Lead, t: (text: string) => string): string {
   return lead.nao_ligar ? t("Do not call") : (lead.telefone ?? t("No phone number"));
 }
 
-function LeadPhoto({ lead, tamanho = "size-8" }: { lead: Lead; tamanho?: string }) {
+function LeadPhoto({ lead, tamanho: size = "size-8" }: { lead: Lead; tamanho?: string }) {
   return (
-    <Avatar className={cn("shrink-0", tamanho)}>
+    <Avatar className={cn("shrink-0", size)}>
       {lead.tem_foto && lead.contato_id ? (
         <AvatarImage src={`/api/v1/contacts/${lead.contato_id}/avatar`} alt="" className="object-cover" />
       ) : null}
       <AvatarFallback className="bg-transparent">
-        <Initials nome={lead.titulo} tamanho={tamanho} />
+        <Initials nome={lead.titulo} tamanho={size} />
       </AvatarFallback>
     </Avatar>
   );
@@ -209,30 +209,30 @@ export function ColdCall() {
   const t = useT();
   const org = useActiveOrg();
   const qc = useQueryClient();
-  const podeGerenciar = !!org && ROLE_RANK[org.role] >= ROLE_RANK.manager;
-  const [sessao, setSessao] = useState<string[] | null>(null);
-  const [editando, setEditando] = useState(false);
-  const [guia, setGuia] = useState(false);
+  const canManage = !!org && ROLE_RANK[org.role] >= ROLE_RANK.manager;
+  const [session, setSession] = useState<string[] | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [guide, setGuide] = useState(false);
 
     // After mounting: the server cannot access browser storage.
   useEffect(() => {
-    if (!guiaJaVisto()) setGuia(true);
+    if (!guiaJaVisto()) setGuide(true);
   }, []);
 
-  const consulta = useQuery({
+  const query = useQuery({
     queryKey: QUERY_KEY,
     queryFn: async () => (await apiClient.get<{ data: Data }>("/api/v1/cold-call")).data,
   });
 
-  const criar = useMutation({
+  const create = useMutation({
     mutationFn: () => apiClient.post("/api/v1/cold-call", {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY }),
     onError: showApiError,
   });
 
-  const dados = consulta.data;
+  const data = query.data;
 
-  if (consulta.isPending) {
+  if (query.isPending) {
     return (
       <div className="flex flex-col gap-4">
         <h1>{t("Cold Call")}</h1>
@@ -241,19 +241,19 @@ export function ColdCall() {
     );
   }
 
-  if (consulta.isError || !dados) {
+  if (query.isError || !data) {
     return (
       <div className="flex flex-col items-start gap-3">
         <h1>{t("Cold Call")}</h1>
         <p className="text-sm text-text-muted">{t("I couldn't load the call queue.")}</p>
-        <Button variant="outline" onClick={() => void consulta.refetch()}>
+        <Button variant="outline" onClick={() => void query.refetch()}>
           {t("Try again")}
         </Button>
       </div>
     );
   }
 
-  if (!dados.funil) {
+  if (!data.funil) {
     return (
       <div className="flex flex-col gap-4">
         <h1>{t("Cold Call")}</h1>
@@ -267,8 +267,8 @@ export function ColdCall() {
               {t("We created a pipeline just for cold calling, with the stages and a script you can edit. Then import the list and start calling, one lead at a time.")}
             </p>
           </div>
-          {podeGerenciar ? (
-            <Button onClick={() => criar.mutate()} disabled={criar.isPending} data-testid="criar-funil-cold-call">
+          {canManage ? (
+            <Button onClick={() => create.mutate()} disabled={create.isPending} data-testid="criar-funil-cold-call">
               {t("Create cold call pipeline")}
             </Button>
           ) : (
@@ -279,33 +279,33 @@ export function ColdCall() {
     );
   }
 
-  if (sessao) {
-    return <Sessao roteiro={dados.roteiro} leads={dados.leads} ordemInicial={sessao} aoSair={() => setSessao(null)} />;
+  if (session) {
+    return <Session roteiro={data.roteiro} leads={data.leads} ordemInicial={session} aoSair={() => setSession(null)} />;
   }
 
   return (
     <>
-      <Fila
-        leads={dados.leads}
-        funil={dados.funil}
-        podeGerenciar={podeGerenciar}
-        aoComecar={setSessao}
-        aoEditarRoteiro={() => setEditando(true)}
-        aoAbrirGuia={() => setGuia(true)}
+      <Queue
+        leads={data.leads}
+        funil={data.funil}
+        podeGerenciar={canManage}
+        aoComecar={setSession}
+        aoEditarRoteiro={() => setEditing(true)}
+        aoAbrirGuia={() => setGuide(true)}
       />
-      {editando && <EditorDoRoteiro roteiro={dados.roteiro} aoFechar={() => setEditando(false)} />}
-      {guia && <GuiaDoColdCall aoFechar={() => setGuia(false)} />}
+      {editing && <ScriptEditor roteiro={data.roteiro} aoFechar={() => setEditing(false)} />}
+      {guide && <GuiaDoColdCall aoFechar={() => setGuide(false)} />}
     </>
   );
 }
 
-function Fila({
+function Queue({
   leads,
-  funil,
-  podeGerenciar,
-  aoComecar,
-  aoEditarRoteiro,
-  aoAbrirGuia,
+  funil: pipeline,
+  podeGerenciar: canManage,
+  aoComecar: onStart,
+  aoEditarRoteiro: onEditScript,
+  aoAbrirGuia: onOpenGuide,
 }: {
   leads: Lead[];
   funil: NonNullable<Data["funil"]>;
@@ -315,57 +315,57 @@ function Fila({
   aoAbrirGuia: () => void;
 }) {
   const t = useT();
-  const idioma = useTagDeIdioma();
+  const language = useTagDeIdioma();
   const qc = useQueryClient();
-  const [etapa, setEtapa] = useState("fila");
-  const [busca, setBusca] = useState("");
-  const [titular, setTitular] = useState("");
-  const [pagina, setPagina] = useState(0);
-  const [marcados, setMarcados] = useState<Set<string>>(new Set());
-  const [removendo, setRemovendo] = useState<Lead | null>(null);
-  const membros = useTeamMembers({ enabled: podeGerenciar });
+  const [stage, setStage] = useState("fila");
+  const [search, setSearch] = useState("");
+  const [ownerId, setOwner] = useState("");
+  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState<Lead | null>(null);
+  const members = useTeamMembers({ enabled: canManage });
 
-  const nomes = useMemo(() => {
-    const mapa = new Map<string, string>();
-    for (const m of membros.data?.data ?? []) mapa.set(m.user_id, m.full_name || m.email || "");
-    return mapa;
-  }, [membros.data]);
+  const names = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of members.data?.data ?? []) map.set(m.user_id, m.full_name || m.email || "");
+    return map;
+  }, [members.data]);
 
-  const fila = useMemo(() => ordenarFila(leads), [leads]);
-  const etapas = useMemo(() => {
-    const vistas = new Map<string, string>();
-    for (const l of leads) vistas.set(l.etapa, l.etapa_nome);
-    return [...vistas.entries()];
+  const queue = useMemo(() => ordenarFila(leads), [leads]);
+  const stages = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const l of leads) seen.set(l.etapa, l.etapa_nome);
+    return [...seen.entries()];
   }, [leads]);
 
-  const visiveis = useMemo(() => {
-    const base = etapa === "fila" ? fila : etapa === "todos" ? leads : leads.filter((l) => l.etapa === etapa);
+  const visible = useMemo(() => {
+    const base = stage === "fila" ? queue : stage === "todos" ? leads : leads.filter((l) => l.etapa === stage);
   // #4167: term matching belongs to `lib/cold-call/filtrar-ligacoes.ts`, outside
   // the component. Filtering by stage and owner still belongs to the screen.
-    return filtrarLigacoes(base, busca).filter((l) => !titular || l.responsavel_id === titular);
-  }, [busca, etapa, fila, leads, titular]);
+    return filtrarLigacoes(base, search).filter((l) => !ownerId || l.responsavel_id === ownerId);
+  }, [search, stage, queue, leads, ownerId]);
 
-  const paginas = Math.max(1, Math.ceil(visiveis.length / PAGE_SIZE));
-  const atual = Math.min(pagina, paginas - 1);
-  const daPagina = visiveis.slice(atual * PAGE_SIZE, (atual + 1) * PAGE_SIZE);
-  const tudoMarcado = daPagina.length > 0 && daPagina.every((l) => marcados.has(l.id));
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const pageItems = visible.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+  const allSelected = pageItems.length > 0 && pageItems.every((l) => selected.has(l.id));
 
-  const remover = useMutation({
+  const remove = useMutation({
     mutationFn: (lead: Lead) =>
       apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead.id, resultado: "removido" }),
     onSuccess: () => {
-      setRemovendo(null);
+      setRemoving(null);
       void qc.invalidateQueries({ queryKey: QUERY_KEY });
     },
     onError: showApiError,
   });
 
-  const comecar = () => {
-    const ordem = fila.filter((l) => !l.nao_ligar && (marcados.size === 0 || marcados.has(l.id))).map((l) => l.id);
-    if (ordem.length > 0) aoComecar(ordem);
+  const start = () => {
+    const order = queue.filter((l) => !l.nao_ligar && (selected.size === 0 || selected.has(l.id))).map((l) => l.id);
+    if (order.length > 0) onStart(order);
   };
 
-  const classeDoFiltro =
+  const filterClass =
     "h-10 rounded-lg border border-border bg-surface-elevated/40 px-3 text-sm text-text outline-hidden focus:border-accent";
 
   return (
@@ -374,22 +374,22 @@ function Fila({
         <h1>{t("Cold Call")}</h1>
         <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label={t("Cold Call")}>
           <span className="border-b-2 border-accent px-3 py-1.5 font-semibold text-accent">{t("Manual actions")}</span>
-          {podeGerenciar && (
-            <button type="button" onClick={aoEditarRoteiro} className="px-3 py-1.5 text-text-muted hover:text-text" data-testid="editar-roteiro">
+          {canManage && (
+            <button type="button" onClick={onEditScript} className="px-3 py-1.5 text-text-muted hover:text-text" data-testid="editar-roteiro">
               {t("Script")}
             </button>
           )}
-          <Link href={`/app/pipelines/${funil.id}`} className="px-3 py-1.5 text-text-muted hover:text-text">
+          <Link href={`/app/pipelines/${pipeline.id}`} className="px-3 py-1.5 text-text-muted hover:text-text">
             {t("Pipeline")}
           </Link>
-          <button type="button" onClick={aoAbrirGuia} className="px-3 py-1.5 text-text-muted hover:text-text" data-testid="abrir-guia">
+          <button type="button" onClick={onOpenGuide} className="px-3 py-1.5 text-text-muted hover:text-text" data-testid="abrir-guia">
             {t("How to set up")}
           </button>
         </nav>
         <div className="ml-auto">
           {/* QueryClient does not refetch on focus, and staleTime is 30 s: without this, the queue
               stayed at "(0)" after importing until the page was reloaded. */}
-          <ImportarLeads funis={[funil]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
+          <ImportarLeads funis={[pipeline]} onImportado={() => void qc.invalidateQueries({ queryKey: QUERY_KEY })} />
         </div>
       </header>
 
@@ -400,7 +400,7 @@ function Fila({
             {t("Calls to make, one contact at a time, with the script and the outcome of each one.")}
           </p>
         </div>
-        <Button onClick={comecar} disabled={!fila.some((l) => !l.nao_ligar)} data-testid="vamos-comecar">
+        <Button onClick={start} disabled={!queue.some((l) => !l.nao_ligar)} data-testid="vamos-comecar">
           <Play size={16} className="mr-2" weight="fill" aria-hidden /> {t("Let's start")}
         </Button>
       </section>
@@ -408,62 +408,62 @@ function Fila({
       <section className="overflow-hidden rounded-2xl border border-border/70 bg-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-border/60 p-3">
           <select
-            value={etapa}
+            value={stage}
             onChange={(e) => {
-              setEtapa(e.target.value);
-              setPagina(0);
+              setStage(e.target.value);
+              setPage(0);
             }}
             aria-label={t("Stage")}
-            className={classeDoFiltro}
+            className={filterClass}
             data-testid="filtro-etapa"
           >
-            <option value="fila">{t("Call queue")} ({fila.length})</option>
+            <option value="fila">{t("Call queue")} ({queue.length})</option>
             <option value="todos">{t("All")} ({leads.length})</option>
-            {etapas.map(([slug, nome]) => (
+            {stages.map(([slug, displayName]) => (
               <option key={slug} value={slug}>
-                {nome} ({leads.filter((l) => l.etapa === slug).length})
+                {displayName} ({leads.filter((l) => l.etapa === slug).length})
               </option>
             ))}
           </select>
           <div className="relative min-w-52 flex-1 sm:max-w-72">
             <MagnifyingGlass size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-text-muted" aria-hidden />
             <Input
-              value={busca}
+              value={search}
               onChange={(e) => {
-                setBusca(e.target.value);
-                setPagina(0);
+                setSearch(e.target.value);
+                setPage(0);
               }}
               placeholder={t("Search by name or phone")}
               aria-label={t("Search by name or phone")}
               className="h-10 pl-9"
             />
           </div>
-          {podeGerenciar && (
+          {canManage && (
             <select
-              value={titular}
+              value={ownerId}
               onChange={(e) => {
-                setTitular(e.target.value);
-                setPagina(0);
+                setOwner(e.target.value);
+                setPage(0);
               }}
               aria-label={t("Select owner")}
-              className={classeDoFiltro}
+              className={filterClass}
             >
               <option value="">{t("Select owner")}</option>
-              {[...nomes.entries()].map(([id, nome]) => (
+              {[...names.entries()].map(([id, displayName]) => (
                 <option key={id} value={id}>
-                  {nome}
+                  {displayName}
                 </option>
               ))}
             </select>
           )}
-          {marcados.size > 0 && (
+          {selected.size > 0 && (
             <span className="ml-auto text-sm text-text-muted">
-              {marcados.size} {t("selected")}
+              {selected.size} {t("selected")}
             </span>
           )}
         </div>
 
-        {visiveis.length === 0 ? (
+        {visible.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
             <Phone size={32} className="text-text-muted" weight="duotone" aria-hidden />
             <p className="font-semibold text-text">
@@ -483,17 +483,17 @@ function Fila({
                   <th className="w-10 py-3 pl-4">
                     <input
                       type="checkbox"
-                      checked={tudoMarcado}
+                      checked={allSelected}
                       aria-label={t("Select all")}
                       className="size-4 accent-[var(--color-accent)]"
                       onChange={() =>
-                        setMarcados((atuais) => {
-                          const novo = new Set(atuais);
-                          for (const l of daPagina) {
-                            if (tudoMarcado) novo.delete(l.id);
-                            else novo.add(l.id);
+                        setSelected((currentItems) => {
+                          const next = new Set(currentItems);
+                          for (const l of pageItems) {
+                            if (allSelected) next.delete(l.id);
+                            else next.add(l.id);
                           }
-                          return novo;
+                          return next;
                         })
                       }
                     />
@@ -508,23 +508,23 @@ function Fila({
                 </tr>
               </thead>
               <tbody>
-                {daPagina.map((lead) => {
-                  const naFila = ETAPAS_DA_FILA.includes(lead.etapa);
-                  const dono = lead.responsavel_id ? nomes.get(lead.responsavel_id) : null;
+                {pageItems.map((lead) => {
+                  const inQueue = ETAPAS_DA_FILA.includes(lead.etapa);
+                  const ownerName = lead.responsavel_id ? names.get(lead.responsavel_id) : null;
                   return (
                     <tr key={lead.id} className="border-b border-border/40 last:border-0 hover:bg-surface-elevated/50" data-testid="linha-da-fila">
                       <td className="py-2.5 pl-4">
                         <input
                           type="checkbox"
-                          checked={marcados.has(lead.id)}
+                          checked={selected.has(lead.id)}
                           aria-label={`${t("Select")} ${lead.titulo}`}
                           className="size-4 accent-[var(--color-accent)]"
                           onChange={() =>
-                            setMarcados((atuais) => {
-                              const novo = new Set(atuais);
-                              if (novo.has(lead.id)) novo.delete(lead.id);
-                              else novo.add(lead.id);
-                              return novo;
+                            setSelected((currentItems) => {
+                              const next = new Set(currentItems);
+                              if (next.has(lead.id)) next.delete(lead.id);
+                              else next.add(lead.id);
+                              return next;
                             })
                           }
                         />
@@ -532,11 +532,11 @@ function Fila({
                       <td className="px-3 py-2.5">
                         <button
                           type="button"
-                          disabled={!naFila}
+                          disabled={!inQueue}
                           className="flex items-center gap-2.5 text-left font-medium text-text enabled:hover:text-accent"
                           onClick={() => {
-                            const resto = fila.filter((l) => l.id !== lead.id && !l.nao_ligar).map((l) => l.id);
-                            aoComecar([lead.id, ...resto]);
+                            const rest = queue.filter((l) => l.id !== lead.id && !l.nao_ligar).map((l) => l.id);
+                            onStart([lead.id, ...rest]);
                           }}
                         >
                           <LeadPhoto lead={lead} />
@@ -554,9 +554,9 @@ function Fila({
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-text">
-                        {dono ? (
+                        {ownerName ? (
                           <span className="inline-flex items-center gap-2">
-                            <Initials nome={dono} tamanho="size-6" /> {dono}
+                            <Initials nome={ownerName} tamanho="size-6" /> {ownerName}
                           </span>
                         ) : (
                           <span className="text-text-muted">—</span>
@@ -577,13 +577,13 @@ function Fila({
                           <span className="ml-1.5 text-xs tabular-nums text-text-muted">· {lead.tentativas}x</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums text-text-muted">{formatDateTime(lead.criado_em, idioma)}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-text-muted">{formatDateTime(lead.criado_em, language)}</td>
                       <td className="px-3 py-2.5">
                         <button
                           type="button"
                           title={t("Remove from the queue")}
                           aria-label={`${t("Remove from the queue")}: ${lead.titulo}`}
-                          onClick={() => setRemovendo(lead)}
+                          onClick={() => setRemoving(lead)}
   // 44 px target on mobile, like Button size="icon"; compact only from lg upward.
                           className="flex size-11 items-center justify-center rounded-md text-text-muted hover:text-error lg:size-8"
                         >
@@ -598,35 +598,35 @@ function Fila({
           </div>
         )}
 
-        {visiveis.length > 0 && (
+        {visible.length > 0 && (
           <footer className="flex items-center justify-end gap-2 border-t border-border/60 p-3">
             <span className="mr-auto pl-1 text-xs tabular-nums text-text-muted">
-              {t("Page")} {atual + 1} {t("of")} {paginas}
+              {t("Page")} {current + 1} {t("of")} {pages}
             </span>
-            <Button variant="outline" size="sm" disabled={atual === 0} onClick={() => setPagina(atual - 1)}>
+            <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>
               <CaretLeft size={14} className="mr-1" aria-hidden /> {t("Previous")}
             </Button>
-            <Button variant="outline" size="sm" disabled={atual >= paginas - 1} onClick={() => setPagina(atual + 1)}>
+            <Button variant="outline" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
               {t("Next")} <CaretRight size={14} className="ml-1" aria-hidden />
             </Button>
           </footer>
         )}
       </section>
 
-      {removendo && (
-        <Dialog open onOpenChange={(aberto) => !aberto && setRemovendo(null)}>
+      {removing && (
+        <Dialog open onOpenChange={(isOpen) => !isOpen && setRemoving(null)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>{t("Remove from the queue?")}</DialogTitle>
             </DialogHeader>
             <p className="text-sm text-text-muted">
-              «{removendo.titulo}» {t("leaves the queue and the lead is marked as lost in the pipeline. Nothing is deleted, and the history stays there.")}
+              «{removing.titulo}» {t("leaves the queue and the lead is marked as lost in the pipeline. Nothing is deleted, and the history stays there.")}
             </p>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setRemovendo(null)}>
+              <Button variant="ghost" onClick={() => setRemoving(null)}>
                 {t("Cancel")}
               </Button>
-              <Button onClick={() => remover.mutate(removendo)} disabled={remover.isPending} data-testid="confirmar-remocao">
+              <Button onClick={() => remove.mutate(removing)} disabled={remove.isPending} data-testid="confirmar-remocao">
                 {t("Remove from the queue")}
               </Button>
             </div>
@@ -637,21 +637,21 @@ function Fila({
   );
 }
 
-function EditorDoRoteiro({ roteiro, aoFechar }: { roteiro: string; aoFechar: () => void }) {
+function ScriptEditor({ roteiro: script, aoFechar: onClose }: { roteiro: string; aoFechar: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const [texto, setTexto] = useState(roteiro);
-  const salvar = useMutation({
-    mutationFn: () => apiClient.patch("/api/v1/cold-call", { roteiro: texto }),
+  const [text, setText] = useState(script);
+  const save = useMutation({
+    mutationFn: () => apiClient.patch("/api/v1/cold-call", { roteiro: text }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: QUERY_KEY });
       toast.success(t("Script saved."));
-      aoFechar();
+      onClose();
     },
     onError: showApiError,
   });
   return (
-    <Dialog open onOpenChange={(aberto) => !aberto && aoFechar()}>
+    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Cold call script")}</DialogTitle>
@@ -663,17 +663,17 @@ function EditorDoRoteiro({ roteiro, aoFechar }: { roteiro: string; aoFechar: () 
           {t("Use # for headings, [Mark] at the start of a line for the situation, and the blanks [business name] and [your name].")}
         </p>
         <Textarea
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
           rows={16}
           aria-label={t("Cold call script")}
           data-testid="texto-do-roteiro"
         />
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={aoFechar}>
+          <Button variant="ghost" onClick={onClose}>
             {t("Cancel")}
           </Button>
-          <Button onClick={() => salvar.mutate()} disabled={salvar.isPending || !texto.trim()} data-testid="salvar-roteiro">
+          <Button onClick={() => save.mutate()} disabled={save.isPending || !text.trim()} data-testid="salvar-roteiro">
             {t("Save")}
           </Button>
         </div>
@@ -682,33 +682,33 @@ function EditorDoRoteiro({ roteiro, aoFechar }: { roteiro: string; aoFechar: () 
   );
 }
 
-function Sanfona({ titulo, icone, aberta = false, children }: { titulo: string; icone?: ReactNode; aberta?: boolean; children: ReactNode }) {
-  const [aberto, setAberto] = useState(aberta);
+function Accordion({ titulo: title, icone: icon, aberta: initiallyOpen = false, children }: { titulo: string; icone?: ReactNode; aberta?: boolean; children: ReactNode }) {
+  const [isOpen, setOpen] = useState(initiallyOpen);
   return (
     <section>
       <button
         type="button"
-        aria-expanded={aberto}
-        onClick={() => setAberto(!aberto)}
+        aria-expanded={isOpen}
+        onClick={() => setOpen(!isOpen)}
         className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-sm font-semibold text-text transition-colors hover:text-accent"
       >
         <span className="flex items-center gap-1.5">
-          {icone}
-          {titulo}
+          {icon}
+          {title}
         </span>
-        <CaretDown size={15} className={cn("text-text-muted transition-transform duration-200", aberto && "rotate-180")} aria-hidden />
+        <CaretDown size={15} className={cn("text-text-muted transition-transform duration-200", isOpen && "rotate-180")} aria-hidden />
       </button>
-      {aberto && <div className="pt-2 text-sm">{children}</div>}
+      {isOpen && <div className="pt-2 text-sm">{children}</div>}
     </section>
   );
 }
 
-function CampoDoContato({ rotulo, valor }: { rotulo: string; valor: string | null }) {
-  if (!valor) return null;
+function ContactField({ rotulo: label, valor: value }: { rotulo: string; valor: string | null }) {
+  if (!value) return null;
   return (
     <div className="mb-2.5 last:mb-0">
-      <p className="text-xs text-text-muted">{rotulo}</p>
-      <p className="break-words text-text">{valor}</p>
+      <p className="text-xs text-text-muted">{label}</p>
+      <p className="break-words text-text">{value}</p>
     </div>
   );
 }
@@ -717,36 +717,36 @@ function CampoDoContato({ rotulo, valor }: { rotulo: string; valor: string | nul
  * Temperature comes from actual call history, not a guess: requesting a meeting
  * is hot, follow-up is warm, and contacts not yet attempted are new.
  */
-function temperaturaDoLead(lead: Lead): { rotulo: string; destaque: boolean } {
+function leadTemperature(lead: Lead): { rotulo: string; destaque: boolean } {
   if (lead.etapa === "reuniao-pedida") return { rotulo: "Lead quente", destaque: true };
   if (lead.etapa === "follow-up") return { rotulo: "Lead morno", destaque: true };
   if (lead.tentativas > 0) return { rotulo: "Lead frio", destaque: false };
   return { rotulo: "Lead novo", destaque: false };
 }
 
-const CARTAO = "rounded-2xl border border-border/60 bg-surface";
+const CARD = "rounded-2xl border border-border/60 bg-surface";
 
 /** Height of each waveform bar: fixed so the drawing does not change on every render. */
-const ONDAS = Array.from({ length: 41 }, (_, i) => {
-  const centro = 1 - Math.abs(i - 20) / 21;
-  return Math.round(12 + centro * 62 * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7))));
+const WAVES = Array.from({ length: 41 }, (_, i) => {
+  const center = 1 - Math.abs(i - 20) / 21;
+  return Math.round(12 + center * 62 * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7))));
 });
 
-function OndasDeAudio({ ativa }: { ativa: boolean }) {
+function AudioWaves({ ativa: active }: { ativa: boolean }) {
   return (
-    <div className={cn("cc-ondas flex h-14 items-center justify-center gap-[3px]", ativa && "cc-ondas-ativa")} aria-hidden>
-      {ONDAS.map((altura, i) => (
+    <div className={cn("cc-ondas flex h-14 items-center justify-center gap-[3px]", active && "cc-ondas-ativa")} aria-hidden>
+      {WAVES.map((height, i) => (
         <span
           key={i}
           className="cc-onda w-[2px] rounded-full bg-accent"
-          style={{ height: `${altura}%`, animationDelay: `${(i % 9) * 90}ms`, opacity: ativa ? 0.95 : 0.3 }}
+          style={{ height: `${height}%`, animationDelay: `${(i % 9) * 90}ms`, opacity: active ? 0.95 : 0.3 }}
         />
       ))}
     </div>
   );
 }
 
-const ICONES_DOS_RESULTADOS: Record<string, typeof Phone> = {
+const OUTCOME_ICONS: Record<string, typeof Phone> = {
   nao_atendeu: PhoneX,
   caixa_postal: Voicemail,
   follow_up: CalendarCheck,
@@ -755,13 +755,13 @@ const ICONES_DOS_RESULTADOS: Record<string, typeof Phone> = {
   numero_errado: Warning,
 };
 
-type AbaDoRoteiro = "roteiro" | "abertura" | "tarefas" | "historico";
+type ScriptTab = "roteiro" | "abertura" | "tarefas" | "historico";
 
-function Sessao({
-  roteiro,
+function Session({
+  roteiro: script,
   leads,
-  ordemInicial,
-  aoSair,
+  ordemInicial: initialOrder,
+  aoSair: onExit,
 }: {
   roteiro: string;
   leads: Lead[];
@@ -769,108 +769,108 @@ function Sessao({
   aoSair: () => void;
 }) {
   const t = useT();
-  const idioma = useTagDeIdioma();
+  const language = useTagDeIdioma();
   const qc = useQueryClient();
-  const usuario = useUser();
-  const { data: voz } = useVoiceSessionStatus();
+  const user = useUser();
+  const { data: voice } = useVoiceSessionStatus();
   // Freeze the order at the start: a just-attempted contact must not jump to the front mid-session.
-  const [ordem] = useState(ordemInicial);
-  const [posicao, setPosicao] = useState(0);
-  const [resultado, setResultado] = useState<ResultadoDaLigacao | null>(null);
-  const [nota, setNota] = useState("");
-  const [feitas, setFeitas] = useState(0);
-  const [abaDoRoteiro, setAbaDoRoteiro] = useState<AbaDoRoteiro>("roteiro");
+  const [order] = useState(initialOrder);
+  const [position, setPosition] = useState(0);
+  const [outcome, setOutcome] = useState<ResultadoDaLigacao | null>(null);
+  const [note, setNote] = useState("");
+  const [completed, setCompleted] = useState(0);
+  const [scriptTab, setScriptTab] = useState<ScriptTab>("roteiro");
   // Four columns do not fit on a laptop: Resumo and Roteiro share the same space through tabs.
-  const [ladoDireito, setLadoDireito] = useState<"resumo" | "roteiro">("resumo");
-  const [resumoAberto, setResumoAberto] = useState(true);
-  const [removendo, setRemovendo] = useState(false);
-  const lead = leads.find((l) => l.id === ordem[posicao]) ?? null;
-  const organizacao = useActiveOrg();
+  const [rightSide, setRightSide] = useState<"resumo" | "roteiro">("resumo");
+  const [summaryOpen, setSummaryOpen] = useState(true);
+  const [removing, setRemoving] = useState(false);
+  const lead = leads.find((l) => l.id === order[position]) ?? null;
+  const organization = useActiveOrg();
 
-  const ligacao = useLigacao(lead);
+  const callState = useCallState(lead);
 
-  const proximo = () => {
-    ligacao.limpar();
-    setResultado(null);
-    setNota("");
-    setAbaDoRoteiro("roteiro");
-    setRemovendo(false);
-    setPosicao((p) => p + 1);
+  const next = () => {
+    callState.limpar();
+    setOutcome(null);
+    setNote("");
+    setScriptTab("roteiro");
+    setRemoving(false);
+    setPosition((p) => p + 1);
   };
 
-  const salvar = useMutation({
+  const save = useMutation({
     mutationFn: (r: ResultadoDaLigacao) =>
-      apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead!.id, resultado: r, nota: nota.trim() || undefined }),
+      apiClient.post("/api/v1/cold-call/resultado", { lead_id: lead!.id, resultado: r, nota: note.trim() || undefined }),
     onSuccess: (_d, r) => {
-      if (r !== "removido") setFeitas((n) => n + 1);
+      if (r !== "removido") setCompleted((n) => n + 1);
       void qc.invalidateQueries({ queryKey: QUERY_KEY });
-      proximo();
+      next();
     },
     onError: showApiError,
   });
 
-  const seguir = () => {
-    if (resultado && aceitaResultadoDaLigacao(lead?.nao_ligar)) salvar.mutate(resultado);
-    else proximo();
+  const proceed = () => {
+    if (outcome && aceitaResultadoDaLigacao(lead?.nao_ligar)) save.mutate(outcome);
+    else next();
   };
 
-  const linhas = useMemo(
-    () => (lead ? linhasDoRoteiro(roteiro, { negocio: lead.titulo, quemLiga: firstName(usuario), suaEmpresa: organizacao?.name }) : []),
-    [lead, roteiro, usuario, organizacao?.name],
+  const lines = useMemo(
+    () => (lead ? linhasDoRoteiro(script, { negocio: lead.titulo, quemLiga: firstName(user), suaEmpresa: organization?.name }) : []),
+    [lead, script, user, organization?.name],
   );
-  const linhasDaAba = useMemo(() => {
-    if (abaDoRoteiro !== "abertura") return linhas;
-    const segundoTitulo = linhas.findIndex((l, i) => i > 0 && l.tipo === "titulo");
-    return segundoTitulo > 0 ? linhas.slice(0, segundoTitulo) : linhas;
-  }, [abaDoRoteiro, linhas]);
+  const tabLines = useMemo(() => {
+    if (scriptTab !== "abertura") return lines;
+    const secondHeading = lines.findIndex((l, i) => i > 0 && l.tipo === "titulo");
+    return secondHeading > 0 ? lines.slice(0, secondHeading) : lines;
+  }, [scriptTab, lines]);
 
-  const conversao = useMemo(() => {
-    const tentados = leads.filter((l) => l.tentativas > 0).length;
-    const reunioes = leads.filter((l) => l.etapa === "reuniao-pedida").length;
-    return tentados > 0 ? Math.round((reunioes / tentados) * 100) : 0;
+  const conversion = useMemo(() => {
+    const attempted = leads.filter((l) => l.tentativas > 0).length;
+    const meetings = leads.filter((l) => l.etapa === "reuniao-pedida").length;
+    return attempted > 0 ? Math.round((meetings / attempted) * 100) : 0;
   }, [leads]);
 
   if (!lead) {
     return (
       <div className="flex flex-col items-start gap-3" data-testid="sessao-concluida">
         <h1>{t("Cold Call")}</h1>
-        <section className={cn(CARTAO, "flex w-full max-w-xl flex-col items-start gap-3 p-6")}>
+        <section className={cn(CARD, "flex w-full max-w-xl flex-col items-start gap-3 p-6")}>
           <h2 className="text-xl font-bold tracking-tight text-text">{t("Queue finished")}</h2>
           <p className="text-sm text-text-muted">
-            {feitas} {t("calls recorded in this session.")}
+            {completed} {t("calls recorded in this session.")}
           </p>
-          <Button onClick={aoSair}>{t("Back to the queue")}</Button>
+          <Button onClick={onExit}>{t("Back to the queue")}</Button>
         </section>
       </div>
     );
   }
 
-  const naLinha = ligacao.fase === "discando" || ligacao.fase === "na-linha";
-  const temperatura = temperaturaDoLead(lead);
-  const tempo = `${String(Math.floor(ligacao.segundos / 60)).padStart(2, "0")}:${String(ligacao.segundos % 60).padStart(2, "0")}`;
-  const vozPronta = !!voz?.configured && !!voz.paired;
+  const onCall = callState.fase === "discando" || callState.fase === "na-linha";
+  const temperature = leadTemperature(lead);
+  const time = `${String(Math.floor(callState.segundos / 60)).padStart(2, "0")}:${String(callState.segundos % 60).padStart(2, "0")}`;
+  const voiceReady = !!voice?.configured && !!voice.paired;
 
-  const trocaDeLado = (
+  const switchSide = (
     <div className="hidden shrink-0 rounded-lg bg-surface-elevated/60 p-0.5 lg:flex 2xl:hidden" role="tablist" aria-label={t("Dashboard")}>
       {(
         [
           ["resumo", t("Summary")],
           ["roteiro", t("Script")],
         ] as const
-      ).map(([id, rotulo]) => (
+      ).map(([id, label]) => (
         <button
           key={id}
           type="button"
           role="tab"
-          aria-selected={ladoDireito === id}
-          onClick={() => setLadoDireito(id)}
+          aria-selected={rightSide === id}
+          onClick={() => setRightSide(id)}
           data-testid={`lado-${id}`}
           className={cn(
             "flex-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-            ladoDireito === id ? "bg-accent text-accent-foreground" : "text-text-muted hover:text-text",
+            rightSide === id ? "bg-accent text-accent-foreground" : "text-text-muted hover:text-text",
           )}
         >
-          {rotulo}
+          {label}
         </button>
       ))}
     </div>
@@ -885,26 +885,26 @@ function Sessao({
         <h1 className="!text-2xl">{t("Cold Call")}</h1>
         <span className="border-b-2 border-accent px-1 pb-1 text-sm font-semibold text-accent">{t("Turning on")}</span>
         <span className="pb-1 text-sm tabular-nums text-text-muted">
-          {t("Lead")} {posicao + 1} {t("of")} {ordem.length}
+          {t("Lead")} {position + 1} {t("of")} {order.length}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="flex h-10 items-center gap-2 rounded-xl border border-border/70 bg-surface px-3 text-sm text-text" data-testid="status-no-topo">
-            <Waveform size={18} className={naLinha ? "text-accent" : "text-text-muted"} aria-hidden />
-            <span className={cn("size-2 rounded-full", vozPronta ? "bg-accent" : "bg-text-muted")} aria-hidden />
-            {ligacao.fase === "pronta" ? (vozPronta ? t("Online") : t("Device dialer")) : t(ligacao.rotulo)}
+            <Waveform size={18} className={onCall ? "text-accent" : "text-text-muted"} aria-hidden />
+            <span className={cn("size-2 rounded-full", voiceReady ? "bg-accent" : "bg-text-muted")} aria-hidden />
+            {callState.fase === "pronta" ? (voiceReady ? t("Online") : t("Device dialer")) : t(callState.rotulo)}
           </span>
           <Button
             variant="outline"
             size="icon"
             className="transition-transform active:scale-95"
-            onClick={aoSair}
+            onClick={onExit}
             title={t("Pause")}
             aria-label={t("Pause")}
             data-testid="pausar-sessao"
           >
             <Pause size={16} weight="fill" aria-hidden />
           </Button>
-          <Button onClick={seguir} disabled={salvar.isPending} className="transition-transform active:scale-[.98]" data-testid="seguir-no-topo">
+          <Button onClick={proceed} disabled={save.isPending} className="transition-transform active:scale-[.98]" data-testid="seguir-no-topo">
             {t("Next")} <ArrowRight size={16} className="ml-2" aria-hidden />
           </Button>
         </div>
@@ -913,8 +913,8 @@ function Sessao({
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(230px,250px)_minmax(0,1fr)_minmax(280px,24vw)] 2xl:grid-cols-[minmax(250px,280px)_minmax(0,1fr)_minmax(280px,300px)_minmax(320px,22vw)]">
         {/* Column 1: the contact */}
         <aside className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto [scrollbar-width:thin]">
-          <section className={cn(CARTAO, "p-4")}>
-            <button type="button" onClick={aoSair} className="mb-3 flex items-center gap-2 text-sm font-semibold text-text transition-colors hover:text-accent">
+          <section className={cn(CARD, "p-4")}>
+            <button type="button" onClick={onExit} className="mb-3 flex items-center gap-2 text-sm font-semibold text-text transition-colors hover:text-accent">
               <Users size={16} aria-hidden /> {t("Contact Info")}
             </button>
             <div className="flex items-center gap-3">
@@ -932,11 +932,11 @@ function Sessao({
             <span
               className={cn(
                 "mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-                temperatura.destaque ? "border-accent/40 text-accent" : "border-border text-text-muted",
+                temperature.destaque ? "border-accent/40 text-accent" : "border-border text-text-muted",
               )}
               data-testid="temperatura-do-lead"
             >
-              <Fire size={13} weight="fill" aria-hidden /> {t(temperatura.rotulo)}
+              <Fire size={13} weight="fill" aria-hidden /> {t(temperature.rotulo)}
             </span>
             {lead.tags.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-1.5">
@@ -949,10 +949,10 @@ function Sessao({
             )}
 
             <div className="mt-3 flex flex-col gap-1 border-t border-border/50 pt-2">
-              <Sanfona titulo={t("Contact")}>
-                <CampoDoContato rotulo={t("Name")} valor={lead.contato_nome ?? lead.titulo} />
-                <CampoDoContato rotulo={t("Email")} valor={lead.email} />
-                <CampoDoContato rotulo={t("Address")} valor={lead.endereco} />
+              <Accordion titulo={t("Contact")}>
+                <ContactField rotulo={t("Name")} valor={lead.contato_nome ?? lead.titulo} />
+                <ContactField rotulo={t("Email")} valor={lead.email} />
+                <ContactField rotulo={t("Address")} valor={lead.endereco} />
                 {lead.descricao && (
                   <p className="mb-2 whitespace-pre-wrap break-words leading-relaxed text-text-muted">{lead.descricao}</p>
                 )}
@@ -961,7 +961,7 @@ function Sessao({
                     {t("View contact")}
                   </Link>
                 )}
-              </Sanfona>
+              </Accordion>
             </div>
 
             <div className="mt-2 rounded-xl border border-border/60 bg-surface-elevated/30 px-3 py-2.5">
@@ -974,13 +974,13 @@ function Sessao({
                 </span>
               </p>
             </div>
-            <SeletorDoResultado valor={resultado} aoMudar={setResultado} naoLigar={lead.nao_ligar} />
+            <SeletorDoResultado valor={outcome} aoMudar={setOutcome} naoLigar={lead.nao_ligar} />
             <p className="mt-2 text-xs tabular-nums text-text-muted">
               {t("Attempts")}: {lead.tentativas}
             </p>
           </section>
 
-          <section className={cn(CARTAO, "grid grid-cols-3 divide-x divide-border/50 py-3 text-center")} data-testid="metricas-da-ligacao">
+          <section className={cn(CARD, "grid grid-cols-3 divide-x divide-border/50 py-3 text-center")} data-testid="metricas-da-ligacao">
             <div className="px-1">
               <Phone size={18} className="mx-auto text-accent" aria-hidden />
               <p className="mt-1 text-lg font-bold tabular-nums text-text">{lead.tentativas}</p>
@@ -988,12 +988,12 @@ function Sessao({
             </div>
             <div className="px-1">
               <Clock size={18} className="mx-auto text-accent" aria-hidden />
-              <p className="mt-1 text-lg font-bold tabular-nums text-text">{tempo}</p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-text">{time}</p>
               <p className="text-[11px] text-text-muted">{t("Duration")}</p>
             </div>
             <div className="px-1" title={t("Queue leads who asked for a meeting, among those already attempted")}>
               <Check size={18} className="mx-auto text-accent" aria-hidden />
-              <p className="mt-1 text-lg font-bold tabular-nums text-text">{conversao}%</p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-text">{conversion}%</p>
               <p className="text-[11px] text-text-muted">{t("Conversion")}</p>
             </div>
           </section>
@@ -1001,21 +1001,21 @@ function Sessao({
           <section
             className={cn(
               "shrink-0 rounded-2xl border p-4 text-center transition-colors duration-300",
-              naLinha ? "border-accent/40 bg-accent-soft" : "border-border/60 bg-surface",
+              onCall ? "border-accent/40 bg-accent-soft" : "border-border/60 bg-surface",
             )}
             data-testid="cartao-da-ligacao"
           >
-            <Waveform size={22} className={cn("mx-auto", naLinha ? "text-accent" : "text-text-muted")} aria-hidden />
-            <p className="mt-1 text-sm font-semibold text-text">{naLinha ? t("Call in progress") : t(ligacao.rotulo)}</p>
+            <Waveform size={22} className={cn("mx-auto", onCall ? "text-accent" : "text-text-muted")} aria-hidden />
+            <p className="mt-1 text-sm font-semibold text-text">{onCall ? t("Call in progress") : t(callState.rotulo)}</p>
             <p className="text-xs text-text-muted">
-              {naLinha ? t("Stay focused and follow the script.") : t("When you call, the progress shows up here.")}
+              {onCall ? t("Stay focused and follow the script.") : t("When you call, the progress shows up here.")}
             </p>
-            <OndasDeAudio ativa={naLinha} />
+            <AudioWaves ativa={onCall} />
           </section>
         </aside>
 
         {/* Column 2: the conversation */}
-        <section className={cn(CARTAO, "flex min-h-[480px] min-w-0 flex-col overflow-hidden lg:min-h-0")} data-testid="conversa-do-lead">
+        <section className={cn(CARD, "flex min-h-[480px] min-w-0 flex-col overflow-hidden lg:min-h-0")} data-testid="conversa-do-lead">
           <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
             <span className="relative">
               <LeadPhoto lead={lead} tamanho="size-10" />
@@ -1039,7 +1039,7 @@ function Sessao({
                 <li key={h.em} className="flex items-center gap-1.5 rounded-lg border border-border/60 px-2 py-1 text-xs text-text">
                   <Phone size={12} weight="fill" className="text-accent" aria-hidden />
                   {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
-                  <span className="tabular-nums text-text-muted">{formatTime(h.em, idioma)}</span>
+                  <span className="tabular-nums text-text-muted">{formatTime(h.em, language)}</span>
                 </li>
               ))}
             </ul>
@@ -1066,7 +1066,7 @@ function Sessao({
                 contactName={lead.contato_nome}
                 contactDisplayName={lead.contato_nome}
                 currentContactId={lead.contato_id}
-                usuarioId={usuario.id}
+                usuarioId={user.id}
               />
             ) : (
               <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface-elevated/40 px-4 py-3 text-sm text-text-muted">
@@ -1079,10 +1079,10 @@ function Sessao({
 
         {/* Column 3: the call summary */}
         <section
-          className={cn(CARTAO, "min-h-0 flex-col gap-3 p-4 max-lg:order-first lg:overflow-y-auto [scrollbar-width:thin]", ladoDireito === "resumo" ? "flex" : "flex lg:hidden 2xl:flex")}
+          className={cn(CARD, "min-h-0 flex-col gap-3 p-4 max-lg:order-first lg:overflow-y-auto [scrollbar-width:thin]", rightSide === "resumo" ? "flex" : "flex lg:hidden 2xl:flex")}
           data-testid="painel-de-chamada"
         >
-          {trocaDeLado}
+          {switchSide}
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex min-w-0 items-center gap-2 font-bold text-text">
               <span className="flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
@@ -1093,17 +1093,17 @@ function Sessao({
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setResumoAberto(!resumoAberto)}
-                aria-label={resumoAberto ? t("Collapse summary") : t("Open summary")}
-                title={resumoAberto ? t("Collapse summary") : t("Open summary")}
+                onClick={() => setSummaryOpen(!summaryOpen)}
+                aria-label={summaryOpen ? t("Collapse summary") : t("Open summary")}
+                title={summaryOpen ? t("Collapse summary") : t("Open summary")}
                 className="rounded-md p-1 text-text-muted transition-colors hover:text-text"
               >
-                <CaretDown size={15} className={cn("transition-transform duration-200", resumoAberto && "rotate-180")} aria-hidden />
+                <CaretDown size={15} className={cn("transition-transform duration-200", summaryOpen && "rotate-180")} aria-hidden />
               </button>
             </div>
           </div>
 
-          {resumoAberto && (
+          {summaryOpen && (
             <div className="rounded-xl border border-border/60 bg-surface-elevated/30 p-3">
               <div className="flex gap-3">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
@@ -1120,23 +1120,23 @@ function Sessao({
                 <span
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium",
-                    ligacao.fase === "encerrada" ? "border-border text-text-muted" : "border-accent/40 text-accent",
+                    callState.fase === "encerrada" ? "border-border text-text-muted" : "border-accent/40 text-accent",
                   )}
                 >
-                  <span className={cn("size-2 rounded-full", ligacao.fase === "encerrada" ? "bg-text-muted" : "bg-accent", naLinha && "animate-pulse")} aria-hidden />
-                  {t(ligacao.rotulo)}
+                  <span className={cn("size-2 rounded-full", callState.fase === "encerrada" ? "bg-text-muted" : "bg-accent", onCall && "animate-pulse")} aria-hidden />
+                  {t(callState.rotulo)}
                 </span>
-                {ligacao.fase !== "pronta" && <span className="text-sm font-bold tabular-nums text-text">{tempo}</span>}
-                {ligacao.motivo && <span className="text-xs text-text-muted">{ligacao.motivo}</span>}
+                {callState.fase !== "pronta" && <span className="text-sm font-bold tabular-nums text-text">{time}</span>}
+                {callState.motivo && <span className="text-xs text-text-muted">{callState.motivo}</span>}
               </p>
-              {!ligacao.viaCrm && !lead.nao_ligar && ligacao.fase === "pronta" && (
+              {!callState.viaCrm && !lead.nao_ligar && callState.fase === "pronta" && (
                 <p className="mt-2 text-center text-[11px] leading-relaxed text-text-muted" data-testid="aviso-sem-telefonia">
                   {t("Calling from the CRM isn't turned on yet. For now, the button opens your device's dialer.")}
                 </p>
               )}
               <div className="mt-3 flex gap-2">
-                {naLinha ? (
-                  <Button variant="outline" className="flex-1 border-error/50 text-error transition-transform active:scale-[.98]" onClick={ligacao.desligar} data-testid="desligar">
+                {onCall ? (
+                  <Button variant="outline" className="flex-1 border-error/50 text-error transition-transform active:scale-[.98]" onClick={callState.desligar} data-testid="desligar">
                     <PhoneX size={16} className="mr-2" aria-hidden /> {t("Turn off")}
                   </Button>
                 ) : lead.nao_ligar ? (
@@ -1151,9 +1151,9 @@ function Sessao({
                     </span>
                   </div>
                 ) : lead.telefone ? (
-                  <Button className="flex-1 transition-transform active:scale-[.98]" onClick={() => void ligacao.ligar()} data-testid="ligar">
+                  <Button className="flex-1 transition-transform active:scale-[.98]" onClick={() => void callState.ligar()} data-testid="ligar">
                     <Phone size={16} className="mr-2" weight="fill" aria-hidden />
-                    {ligacao.fase === "encerrada" ? t("Redial") : t("Turn on")}
+                    {callState.fase === "encerrada" ? t("Redial") : t("Turn on")}
                   </Button>
                 ) : (
                   <span className="flex-1 text-center text-xs text-text-muted">{t("This lead has no phone number.")}</span>
@@ -1165,8 +1165,8 @@ function Sessao({
                     title={t("Copy number")}
                     aria-label={t("Copy number")}
                     onClick={() => {
-                      void copyToClipboard(lead.telefone!).then((copiou) =>
-                        copiou ? toast.success(t("Number copied.")) : toast.error(t("I couldn't copy the number.")),
+                      void copyToClipboard(lead.telefone!).then((copied) =>
+                        copied ? toast.success(t("Number copied.")) : toast.error(t("I couldn't copy the number.")),
                       );
                     }}
                   >
@@ -1181,23 +1181,23 @@ function Sessao({
             <h3 className="mb-2 text-sm font-semibold text-text">{t("Quick Actions")}</h3>
             <div className="grid grid-cols-2 gap-2">
               {RESULTADOS_DA_LIGACAO.map((id) => {
-                const Icone = ICONES_DOS_RESULTADOS[id] ?? Phone;
+                const Icon = OUTCOME_ICONS[id] ?? Phone;
                 return (
                   <button
                     key={id}
                     type="button"
-                    aria-pressed={resultado === id}
+                    aria-pressed={outcome === id}
                     disabled={!aceitaResultadoDaLigacao(lead.nao_ligar)}
-                    onClick={() => setResultado(resultado === id ? null : id)}
+                    onClick={() => setOutcome(outcome === id ? null : id)}
                     data-testid={`resultado-${id}`}
                     className={cn(
                       "flex min-h-11 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-left text-xs font-medium transition-all duration-150 active:scale-[.97] disabled:pointer-events-none disabled:opacity-50",
-                      resultado === id
+                      outcome === id
                         ? "border-transparent bg-accent text-accent-foreground"
                         : "border-border/70 bg-surface-elevated/30 text-text hover:border-accent/50 hover:bg-surface-elevated/60",
                     )}
                   >
-                    <Icone size={17} className="shrink-0" aria-hidden />
+                    <Icon size={17} className="shrink-0" aria-hidden />
                     {t(RESULTADOS[id].rotulo)}
                   </button>
                 );
@@ -1211,8 +1211,8 @@ function Sessao({
             </label>
             <Textarea
               id="anotacao-da-ligacao"
-              value={nota}
-              onChange={(e) => setNota(e.target.value)}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
               rows={3}
               placeholder={t("Add a note...")}
               className="min-h-20"
@@ -1222,8 +1222,8 @@ function Sessao({
           <div className="mt-auto flex items-center gap-2">
             <Button
               className="flex-1 transition-transform active:scale-[.98]"
-              onClick={() => resultado && salvar.mutate(resultado)}
-              disabled={!resultado || salvar.isPending || !aceitaResultadoDaLigacao(lead.nao_ligar)}
+              onClick={() => outcome && save.mutate(outcome)}
+              disabled={!outcome || save.isPending || !aceitaResultadoDaLigacao(lead.nao_ligar)}
               data-testid="salvar-e-seguir"
             >
               <Check size={16} className="mr-2" aria-hidden /> {t("Save")}
@@ -1233,13 +1233,13 @@ function Sessao({
               size="icon"
               title={t("Remove from the queue")}
               aria-label={t("Remove from the queue")}
-              onClick={() => setRemovendo(true)}
+              onClick={() => setRemoving(true)}
               data-testid="tirar-da-fila"
             >
               <Trash size={16} aria-hidden />
             </Button>
           </div>
-          {resultado === "reuniao" && (
+          {outcome === "reuniao" && (
             <Link href="/app/agenda" target="_blank" className="text-center text-sm text-accent hover:underline">
               {t("Open the calendar to book the meeting")}
             </Link>
@@ -1248,29 +1248,29 @@ function Sessao({
 
         {/* Column 4: the script */}
         <aside
-          className={cn(CARTAO, "min-h-[320px] min-w-0 flex-col overflow-hidden lg:min-h-0 lg:col-start-3 2xl:col-start-auto", ladoDireito === "roteiro" ? "flex" : "flex lg:hidden 2xl:flex", ladoDireito === "roteiro" && "lg:row-start-1")}
+          className={cn(CARD, "min-h-[320px] min-w-0 flex-col overflow-hidden lg:min-h-0 lg:col-start-3 2xl:col-start-auto", rightSide === "roteiro" ? "flex" : "flex lg:hidden 2xl:flex", rightSide === "roteiro" && "lg:row-start-1")}
           data-testid="coluna-do-roteiro"
         >
-          <div className="shrink-0 px-3 pt-3 empty:hidden lg:block 2xl:hidden max-lg:hidden">{trocaDeLado}</div>
+          <div className="shrink-0 px-3 pt-3 empty:hidden lg:block 2xl:hidden max-lg:hidden">{switchSide}</div>
           <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-3 pt-2">
             {(
               [
                 ["roteiro", t("Script")],
                 ["abertura", t("Opening")],
               ] as const
-            ).map(([id, rotulo]) => (
+            ).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
-                onClick={() => setAbaDoRoteiro(id)}
-                aria-pressed={abaDoRoteiro === id}
+                onClick={() => setScriptTab(id)}
+                aria-pressed={scriptTab === id}
                 data-testid={`aba-${id}`}
                 className={cn(
                   "border-b-2 px-2 py-2 text-sm font-medium transition-colors",
-                  abaDoRoteiro === id ? "border-accent text-accent" : "border-transparent text-text-muted hover:text-text",
+                  scriptTab === id ? "border-accent text-accent" : "border-transparent text-text-muted hover:text-text",
                 )}
               >
-                {rotulo}
+                {label}
               </button>
             ))}
             <div className="ml-auto flex items-center gap-0.5 pb-1">
@@ -1279,45 +1279,45 @@ function Sessao({
                   ["tarefas", ListChecks, t("Tasks")],
                   ["historico", ClockCounterClockwise, t("Calls")],
                 ] as const
-              ).map(([id, Icone, rotulo]) => (
+              ).map(([id, Icon, label]) => (
                 <button
                   key={id}
                   type="button"
-                  aria-pressed={abaDoRoteiro === id}
-                  aria-label={rotulo}
-                  title={rotulo}
-                  onClick={() => setAbaDoRoteiro(id)}
+                  aria-pressed={scriptTab === id}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => setScriptTab(id)}
                   data-testid={`aba-${id}`}
                   className={cn(
                     "flex size-7 items-center justify-center rounded-md transition-colors",
-                    abaDoRoteiro === id ? "bg-accent-soft text-accent" : "text-text-muted hover:text-text",
+                    scriptTab === id ? "bg-accent-soft text-accent" : "text-text-muted hover:text-text",
                   )}
                 >
-                  <Icone size={16} aria-hidden />
+                  <Icon size={16} aria-hidden />
                 </button>
               ))}
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4 [scrollbar-width:thin]">
-            {(abaDoRoteiro === "roteiro" || abaDoRoteiro === "abertura") && (
+            {(scriptTab === "roteiro" || scriptTab === "abertura") && (
               <div className="flex flex-col gap-4" data-testid="roteiro">
-                {linhasDaAba.map((linha, i) =>
-                  linha.tipo === "titulo" ? (
+                {tabLines.map((line, i) =>
+                  line.tipo === "titulo" ? (
                     <h3 key={i} className="mt-3 flex items-center gap-2 text-lg font-bold text-text first:mt-0">
                       {i === 0 && <span className="size-2 rounded-full bg-accent" aria-hidden />}
-                      {linha.texto}
+                      {line.texto}
                     </h3>
                   ) : (
                     <p key={i} className="text-base leading-relaxed text-text sm:text-[17px]">
-                      {linha.marca && <span className="mr-1 font-semibold text-accent">[{linha.marca}]</span>}
-                      {linha.texto}
+                      {line.marca && <span className="mr-1 font-semibold text-accent">[{line.marca}]</span>}
+                      {line.texto}
                     </p>
                   ),
                 )}
               </div>
             )}
-            {abaDoRoteiro === "tarefas" && <TarefasDoContato contatoId={lead.contato_id} />}
-            {abaDoRoteiro === "historico" && (
+            {scriptTab === "tarefas" && <ContactTasks contatoId={lead.contato_id} />}
+            {scriptTab === "historico" && (
               <div>
                 <h2 className="mb-3 font-bold text-text">{t("Calls")}</h2>
                 {lead.historico.length === 0 ? (
@@ -1329,7 +1329,7 @@ function Sessao({
                         <p className="font-medium text-text">
                           {h.resultado && RESULTADOS[h.resultado] ? t(RESULTADOS[h.resultado].rotulo) : t("Connection")}
                         </p>
-                        <p className="text-xs tabular-nums text-text-muted">{formatDateTime(h.em, idioma)}</p>
+                        <p className="text-xs tabular-nums text-text-muted">{formatDateTime(h.em, language)}</p>
                       </li>
                     ))}
                   </ul>
@@ -1340,8 +1340,8 @@ function Sessao({
         </aside>
       </div>
 
-      {removendo && (
-        <Dialog open onOpenChange={(aberto) => !aberto && setRemovendo(false)}>
+      {removing && (
+        <Dialog open onOpenChange={(isOpen) => !isOpen && setRemoving(false)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>{t("Remove from the queue?")}</DialogTitle>
@@ -1350,10 +1350,10 @@ function Sessao({
               «{lead.titulo}» {t("leaves the queue and the lead is marked as lost in the pipeline. Nothing is deleted, and the history stays there.")}
             </p>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setRemovendo(false)}>
+              <Button variant="ghost" onClick={() => setRemoving(false)}>
                 {t("Cancel")}
               </Button>
-              <Button onClick={() => salvar.mutate("removido")} disabled={salvar.isPending} data-testid="confirmar-remocao">
+              <Button onClick={() => save.mutate("removido")} disabled={save.isPending} data-testid="confirmar-remocao">
                 {t("Remove from the queue")}
               </Button>
             </div>
@@ -1364,20 +1364,20 @@ function Sessao({
   );
 }
 
-function TarefasDoContato({ contatoId }: { contatoId: string | null }) {
+function ContactTasks({ contatoId: contactId }: { contatoId: string | null }) {
   const t = useT();
-  const idioma = useTagDeIdioma();
-  const consulta = useQuery({
-    enabled: !!contatoId,
-    queryKey: ["cold-call", "tarefas", contatoId],
+  const language = useTagDeIdioma();
+  const query = useQuery({
+    enabled: !!contactId,
+    queryKey: ["cold-call", "tarefas", contactId],
     queryFn: async () =>
       (
         await apiClient.get<{ data: { id: string; title: string; due_date: string | null; status: string }[] }>(
-          `/api/v1/tasks?contact_id=${contatoId}`,
+          `/api/v1/tasks?contact_id=${contactId}`,
         )
       ).data,
   });
-  const tarefas = consulta.data ?? [];
+  const tasks = query.data ?? [];
   return (
     <div data-testid="tarefas-do-contato">
       <div className="mb-3 flex items-center justify-between gap-2">
@@ -1386,17 +1386,17 @@ function TarefasDoContato({ contatoId }: { contatoId: string | null }) {
           + {t("Add")}
         </Link>
       </div>
-      {tarefas.length === 0 ? (
+      {tasks.length === 0 ? (
         <div className="flex flex-col items-center gap-1 py-8 text-center">
           <ListChecks size={26} className="text-text-muted" aria-hidden />
           <p className="text-sm font-medium text-text">{t("No tasks yet")}</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
-          {tarefas.map((tarefa) => (
-            <li key={tarefa.id} className="rounded-lg border border-border/60 px-3 py-2 text-text">
-              {tarefa.title}
-              {tarefa.due_date && <p className="text-xs text-text-muted">{formatDateTime(tarefa.due_date, idioma)}</p>}
+          {tasks.map((task) => (
+            <li key={task.id} className="rounded-lg border border-border/60 px-3 py-2 text-text">
+              {task.title}
+              {task.due_date && <p className="text-xs text-text-muted">{formatDateTime(task.due_date, language)}</p>}
             </li>
           ))}
         </ul>
@@ -1405,10 +1405,10 @@ function TarefasDoContato({ contatoId }: { contatoId: string | null }) {
   );
 }
 
-type Fase = "pronta" | "discando" | "na-linha" | "encerrada";
+type Phase = "pronta" | "discando" | "na-linha" | "encerrada";
 
-interface Ligacao {
-  fase: Fase;
+interface CallState {
+  fase: Phase;
   rotulo: string;
   segundos: number;
   viaCrm: boolean;
@@ -1422,113 +1422,113 @@ interface Ligacao {
  * A single call: through the CRM voice channel when paired, otherwise through the
  * device's dialer.
  */
-function useLigacao(lead: Lead | null): Ligacao {
-  const { data: voz, refetch: conferirVoz } = useVoiceSessionStatus();
+function useCallState(lead: Lead | null): CallState {
+  const { data: voice, refetch: checkVoice } = useVoiceSessionStatus();
   const t = useT();
-  const { call, startCall, hangUp, ultimoFim } = useVoiceCall();
-  const viaCrm = caminhoDaLigacao(voz, lead?.contato_id, lead?.nao_ligar) === "crm";
+  const { call, startCall, hangUp, ultimoFim: lastEnd } = useVoiceCall();
+  const viaCrm = caminhoDaLigacao(voice, lead?.contato_id, lead?.nao_ligar) === "crm";
   const [local, setLocal] = useState<{ inicio: number; fim: number | null } | null>(null);
-  const [agora, setAgora] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
-  const daLigacao = call && lead?.contato_id && call.contact_id === lead.contato_id ? call : null;
-  const statusVoz = daLigacao?.status;
-  const encerradaVoz = statusVoz === "ended";
+  const matchingCall = call && lead?.contato_id && call.contact_id === lead.contato_id ? call : null;
+  const voiceStatus = matchingCall?.status;
+  const voiceEnded = voiceStatus === "ended";
 
-  let fase: Fase = "pronta";
-  let rotulo = "Ready to call";
-  let inicioDoRelogio: number | null = null;
-  let fimDoRelogio: number | null = null;
-  if (daLigacao) {
-    if (encerradaVoz) {
-      fase = "encerrada";
-      rotulo = "Call ended";
-    } else if (daLigacao.answered_at) {
-      fase = "na-linha";
-      rotulo = "On a call";
-      inicioDoRelogio = Date.parse(daLigacao.answered_at);
+  let phase: Phase = "pronta";
+  let label = "Ready to call";
+  let clockStart: number | null = null;
+  let clockEnd: number | null = null;
+  if (matchingCall) {
+    if (voiceEnded) {
+      phase = "encerrada";
+      label = "Call ended";
+    } else if (matchingCall.answered_at) {
+      phase = "na-linha";
+      label = "On a call";
+      clockStart = Date.parse(matchingCall.answered_at);
     } else {
-      fase = "discando";
-      rotulo = "Discando...";
+      phase = "discando";
+      label = "Discando...";
     }
   } else if (local) {
-    inicioDoRelogio = local.inicio;
-    fimDoRelogio = local.fim;
-    fase = local.fim ? "encerrada" : "na-linha";
-    rotulo = local.fim ? "Call ended" : "Dialer open";
+    clockStart = local.inicio;
+    clockEnd = local.fim;
+    phase = local.fim ? "encerrada" : "na-linha";
+    label = local.fim ? "Call ended" : "Dialer open";
   }
 
   useEffect(() => {
-    if (inicioDoRelogio === null || fimDoRelogio !== null) return;
-    const tique = window.setInterval(() => setAgora(Date.now()), 1000);
-    return () => window.clearInterval(tique);
-  }, [inicioDoRelogio, fimDoRelogio]);
+    if (clockStart === null || clockEnd !== null) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [clockStart, clockEnd]);
 
   // Only for CRM calls: when using the device dialer, the phone itself plays the sound.
-  const faseDoSom = daLigacao ? fase : null;
-  const faseAnterior = useRef<Fase | null>(null);
+  const soundPhase = matchingCall ? phase : null;
+  const previousPhase = useRef<Phase | null>(null);
   useEffect(() => {
-    const antes = faseAnterior.current;
-    faseAnterior.current = faseDoSom;
-    if (faseDoSom === "discando") return tocarDiscando();
-    if (faseDoSom === "na-linha" && antes === "discando") tocarAtendeu();
-  }, [faseDoSom]);
+    const before = previousPhase.current;
+    previousPhase.current = soundPhase;
+    if (soundPhase === "discando") return tocarDiscando();
+    if (soundPhase === "na-linha" && before === "discando") tocarAtendeu();
+  }, [soundPhase]);
 
     // The outcome arrives separately from the phase: the call row disappears as soon as it ends.
-  const contatoDoLead = lead?.contato_id;
+  const leadContactId = lead?.contato_id;
   useEffect(() => {
-    if (!ultimoFim || ultimoFim.contact_id !== contatoDoLead) return;
-    const desfecho = comoTerminou(ultimoFim);
-    if (desfecho === "recusada") {
+    if (!lastEnd || lastEnd.contact_id !== leadContactId) return;
+    const ending = comoTerminou(lastEnd);
+    if (ending === "recusada") {
       tocarRecusada();
       toast.error(t("The lead declined the call."));
     } else {
       tocarEncerrou();
-      if (desfecho === "sem_resposta") toast(t("The phone rang and nobody answered."));
+      if (ending === "sem_resposta") toast(t("The phone rang and nobody answered."));
     }
     // One ending, one sound: changing the lead or language afterward must not play it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ultimoFim]);
+  }, [lastEnd]);
 
-  const segundos = inicioDoRelogio === null ? 0 : Math.max(0, Math.floor(((fimDoRelogio ?? agora) - inicioDoRelogio) / 1000));
+  const seconds = clockStart === null ? 0 : Math.max(0, Math.floor(((clockEnd ?? now) - clockStart) / 1000));
 
-  const ligar = useCallback(async () => {
+  const dial = useCallback(async () => {
     if (!lead?.telefone || lead.nao_ligar) return;
     liberarSons();
     // Screen data may be stale: the SIM may have just connected, or the status
     // may not have returned yet. Check again before falling back to the dialer.
-    let caminho = caminhoDaLigacao(voz, lead.contato_id, lead.nao_ligar);
-    if (caminho !== "crm") {
-      const { data: conferida } = await conferirVoz();
-      caminho = caminhoDaLigacao(conferida, lead.contato_id, lead.nao_ligar);
+    let path = caminhoDaLigacao(voice, lead.contato_id, lead.nao_ligar);
+    if (path !== "crm") {
+      const { data: checked } = await checkVoice();
+      path = caminhoDaLigacao(checked, lead.contato_id, lead.nao_ligar);
     }
-    if (caminho === "indefinido") {
+    if (path === "indefinido") {
       toast.error(t("I couldn't confirm the voice channel. Try calling again."));
       return;
     }
-    if (caminho === "crm" && lead.contato_id) {
+    if (path === "crm" && lead.contato_id) {
       void Promise.resolve(startCall(lead.contato_id)).catch(showApiError);
       return;
     }
     // The `tel:` dialer bypasses the voice route: its rejection must apply here too.
-    if (caminho !== "discador") return;
-    setAgora(Date.now());
+    if (path !== "discador") return;
+    setNow(Date.now());
     setLocal({ inicio: Date.now(), fim: null });
-    const discador = document.createElement("a");
-    discador.href = `tel:${lead.telefone}`;
-    discador.click();
-    // `t` and `conferirVoz` make no new decisions: the lead and status determine the call.
+    const dialer = document.createElement("a");
+    dialer.href = `tel:${lead.telefone}`;
+    dialer.click();
+    // `t` and `checkVoice` make no new decisions: the lead and status determine the call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lead, startCall, voz]);
+  }, [lead, startCall, voice]);
 
-  const desligar = useCallback(() => {
-    if (daLigacao) {
+  const endCall = useCallback(() => {
+    if (matchingCall) {
       void Promise.resolve(hangUp()).catch(showApiError);
       return;
     }
-    setLocal((atual) => (atual ? { ...atual, fim: Date.now() } : atual));
-  }, [daLigacao, hangUp]);
+    setLocal((current) => (current ? { ...current, fim: Date.now() } : current));
+  }, [matchingCall, hangUp]);
 
-  const limpar = useCallback(() => setLocal(null), []);
+  const clear = useCallback(() => setLocal(null), []);
 
-  return { fase, rotulo, segundos, viaCrm, motivo: daLigacao?.end_reason ?? null, ligar, desligar, limpar };
+  return { fase: phase, rotulo: label, segundos: seconds, viaCrm, motivo: matchingCall?.end_reason ?? null, ligar: dial, desligar: endCall, limpar: clear };
 }
