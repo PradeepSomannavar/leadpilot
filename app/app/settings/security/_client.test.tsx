@@ -58,8 +58,8 @@ function renderTela(props: Partial<React.ComponentProps<typeof SecurityClient>> 
   );
 }
 
-describe("Configurações › Segurança — confirmação por AlertDialog", () => {
-  it("desligar o MFA pede confirmação nomeada e só desliga no clique de dentro", async () => {
+describe("Configurações › Segurança — confirmation through AlertDialog", () => {
+  it("disabling MFA requests named confirmation and only disables on the inner click", async () => {
     const user = userEvent.setup();
     renderTela();
 
@@ -80,7 +80,7 @@ describe("Configurações › Segurança — confirmação por AlertDialog", () 
     await waitFor(() => expect(desligarMfa).toHaveBeenCalledTimes(1));
   });
 
-  it("regenerar códigos só invalida os atuais depois de confirmar dentro do diálogo", async () => {
+  it("regenerating codes invalidates current codes only after confirmation inside the dialog", async () => {
     const user = userEvent.setup();
     renderTela();
 
@@ -93,7 +93,7 @@ describe("Configurações › Segurança — confirmação por AlertDialog", () 
     await waitFor(() => expect(regenerar).toHaveBeenCalledTimes(1));
   });
 
-  it("sair de todos os dispositivos só acontece depois de confirmar dentro do diálogo", async () => {
+  it("signing out of all devices happens only after confirmation inside the dialog", async () => {
     const user = userEvent.setup();
     renderTela();
 
@@ -107,8 +107,8 @@ describe("Configurações › Segurança — confirmação por AlertDialog", () 
   });
 });
 
-describe("Configurações › Segurança — regenerar sem o código desta sessão leva ao desafio", () => {
-  it("mfa_required ao regenerar leva ao código (o dispositivo confiável não emite códigos novos)", async () => {
+describe("Configurações › Segurança — regenerating without this session's code leads to the challenge", () => {
+  it("mfa_required when regenerating leads to the code (a trusted device does not issue new codes)", async () => {
     vi.mocked(irAoDesafioDeMfa).mockReset();
     regenerar.mockResolvedValue({ ok: false, error: "mfa_required" });
     const user = userEvent.setup();
@@ -122,8 +122,8 @@ describe("Configurações › Segurança — regenerar sem o código desta sess�
   });
 });
 
-describe("Configurações › Segurança — Exigir da equipe no celular (ADR-0006, F4)", () => {
-  it("Nível mínimo e Dias de carência têm 44px de altura abaixo de md", () => {
+describe("Configurações › Segurança — Exigir da equipe on mobile (ADR-0006, F4)", () => {
+  it("Nível mínimo and Dias de carência are 44px tall below md", () => {
     // Contrato de classe: o jsdom não aplica media query, e nenhuma spec mede esta tela.
     renderTela({ podeExigirDaEquipe: true });
     expect(screen.getByLabelText("Minimum level")).toHaveClass("max-md:min-h-11");
@@ -131,10 +131,10 @@ describe("Configurações › Segurança — Exigir da equipe no celular (ADR-00
   });
 });
 
-describe("Configurações › Segurança — sem códigos de recuperação válidos (doc 195)", () => {
+describe("Configurações › Segurança — no valid recovery codes (doc 195)", () => {
   const AVISO = /You have no valid recovery codes:/;
 
-  it("com a verificação ligada e zero códigos, a tela pede para gerar novos, e o aviso sai depois de gerar", async () => {
+  it("with verification enabled and zero codes, the screen requests new codes and the warning disappears after generation", async () => {
     const user = userEvent.setup();
     renderTela({ semCodigos: true });
 
@@ -149,7 +149,7 @@ describe("Configurações › Segurança — sem códigos de recuperação váli
     await waitFor(() => expect(screen.queryByText(AVISO)).toBeNull());
   });
 
-  it("quem tem códigos, ou não tem a verificação ligada, não vê o aviso", () => {
+  it("users with codes or without verification enabled see no warning", () => {
     const { unmount } = renderTela({ semCodigos: false });
     expect(screen.queryByText(AVISO)).toBeNull();
     unmount();
