@@ -13,65 +13,65 @@ import { formatCents } from "@/lib/money";
 
 import { Parcelas } from "./_parcelas";
 
-type Modelo = "fixo" | "exito" | "misto";
+type BillingModel = "fixo" | "exito" | "misto";
 
 export type Contrato = {
   id: string;
   lead_id: string | null;
-  modelo: Modelo;
+  modelo: BillingModel;
   valor_fixo_cents: number | null;
   percentual_exito: number | null;
   repasse_advogado_pct: number | null;
   created_at: string;
 };
 
-function rotuloDoModelo(modelo: Modelo, t: (s: string) => string): string {
-  if (modelo === "fixo") return t("Flat");
-  if (modelo === "exito") return t("Contingency");
+function modelLabel(model: BillingModel, t: (s: string) => string): string {
+  if (model === "fixo") return t("Flat");
+  if (model === "exito") return t("Contingency");
   return t("Mixed");
 }
 
-function resumoDoValor(c: Contrato, t: (s: string) => string): string {
-  const partes: string[] = [];
-  if (c.valor_fixo_cents != null) partes.push(formatCents(c.valor_fixo_cents, "BRL"));
-  if (c.percentual_exito != null) partes.push(`${c.percentual_exito}% ${t("contingency")}`);
-  return partes.join(" + ") || "—";
+function amountSummary(c: Contrato, t: (s: string) => string): string {
+  const parts: string[] = [];
+  if (c.valor_fixo_cents != null) parts.push(formatCents(c.valor_fixo_cents, "BRL"));
+  if (c.percentual_exito != null) parts.push(`${c.percentual_exito}% ${t("contingency")}`);
+  return parts.join(" + ") || "—";
 }
 
-export function Honorarios({ podeGerenciar }: { podeGerenciar: boolean }) {
+export function Honorarios({ podeGerenciar: canManage }: { podeGerenciar: boolean }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const languageTag = useTagDeIdioma();
   const qc = useQueryClient();
-  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const contratos = useQuery({
+  const agreements = useQuery({
     queryKey: ["honorarios", "contratos"],
     queryFn: async () => (await apiClient.get<{ data: Contrato[] }>("/api/v1/honorarios/contratos")).data,
     retry: false,
   });
 
-  const criar = useMutation({
-    mutationFn: (corpo: Record<string, unknown>) =>
-      apiClient.post<{ data: Contrato }>("/api/v1/honorarios/contratos", corpo),
+  const create = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiClient.post<{ data: Contrato }>("/api/v1/honorarios/contratos", body),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ["honorarios", "contratos"] });
-      setSelecionado(res.data.id);
+      setSelectedId(res.data.id);
     },
     onError: showApiError,
   });
 
-  const naoInstalado =
-    contratos.error instanceof ApiError && contratos.error.code === "module_not_installed";
+  const notInstalled =
+    agreements.error instanceof ApiError && agreements.error.code === "module_not_installed";
 
-  if (naoInstalado) {
+  if (notInstalled) {
     return (
       <p className="rounded-md border border-border p-3 text-sm text-text-muted" role="status">
-        {(contratos.error as ApiError).message}
+        {(agreements.error as ApiError).message}
       </p>
     );
   }
 
-  if (contratos.isError) {
+  if (agreements.isError) {
     return (
       <p className="text-sm text-danger">{t("Could not load the contracts.")}</p>
     );
@@ -79,33 +79,33 @@ export function Honorarios({ podeGerenciar }: { podeGerenciar: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {podeGerenciar ? (
-        <FormularioDeContrato
-          criando={criar.isPending}
-          onCriar={(corpo) => criar.mutate(corpo)}
+      {canManage ? (
+        <AgreementForm
+          criando={create.isPending}
+          onCriar={(body) => create.mutate(body)}
         />
       ) : null}
 
       <section className="rounded-md border border-border p-3">
         <h2 className="mb-2 text-sm font-semibold">{t("Contracts")}</h2>
-        {(contratos.data ?? []).length === 0 ? (
+        {(agreements.data ?? []).length === 0 ? (
           <p className="text-sm text-text-muted">{t("No contracts yet.")}</p>
         ) : (
           <table className="w-full text-sm">
             <tbody>
-              {(contratos.data ?? []).map((c) => (
+              {(agreements.data ?? []).map((c) => (
                 <tr
                   key={c.id}
                   className={`cursor-pointer border-b border-border/60 ${
-                    selecionado === c.id ? "bg-surface-elevated" : ""
+                    selectedId === c.id ? "bg-surface-elevated" : ""
                   }`}
-                  onClick={() => setSelecionado(c.id)}
+                  onClick={() => setSelectedId(c.id)}
                   data-testid={`contrato-${c.id}`}
                 >
-                  <td className="py-2">{rotuloDoModelo(c.modelo, t)}</td>
-                  <td className="py-2 tabular-nums">{resumoDoValor(c, t)}</td>
+                  <td className="py-2">{modelLabel(c.modelo, t)}</td>
+                  <td className="py-2 tabular-nums">{amountSummary(c, t)}</td>
                   <td className="py-2 text-right text-xs text-text-muted">
-                    {new Date(c.created_at).toLocaleDateString(tagDoIdioma)}
+                    {new Date(c.created_at).toLocaleDateString(languageTag)}
                   </td>
                 </tr>
               ))}
@@ -114,60 +114,60 @@ export function Honorarios({ podeGerenciar }: { podeGerenciar: boolean }) {
         )}
       </section>
 
-      {selecionado ? <Parcelas contratoId={selecionado} podeGerenciar={podeGerenciar} /> : null}
+      {selectedId ? <Parcelas contratoId={selectedId} podeGerenciar={canManage} /> : null}
     </div>
   );
 }
 
-function FormularioDeContrato({
-  criando,
-  onCriar,
+function AgreementForm({
+  criando: creating,
+  onCriar: onCreate,
 }: {
   criando: boolean;
-  onCriar: (corpo: Record<string, unknown>) => void;
+  onCriar: (body: Record<string, unknown>) => void;
 }) {
   const t = useT();
   const [leadId, setLeadId] = useState("");
-  const [modelo, setModelo] = useState<Modelo>("fixo");
-  const [valorFixo, setValorFixo] = useState("");
-  const [percentual, setPercentual] = useState("");
-  const [repasse, setRepasse] = useState("");
+  const [model, setModel] = useState<BillingModel>("fixo");
+  const [fixedAmount, setFixedAmount] = useState("");
+  const [percentage, setPercentage] = useState("");
+  const [lawyerShare, setLawyerShare] = useState("");
 
-  const precisaFixo = modelo === "fixo" || modelo === "misto";
-  const precisaExito = modelo === "exito" || modelo === "misto";
-  const valorFixoCents = valorFixo ? Math.round(Number(valorFixo.replace(",", ".")) * 100) : null;
-  const percentualExito = percentual ? Number(percentual.replace(",", ".")) : null;
+  const needsFixedAmount = model === "fixo" || model === "misto";
+  const needsContingency = model === "exito" || model === "misto";
+  const fixedAmountCents = fixedAmount ? Math.round(Number(fixedAmount.replace(",", ".")) * 100) : null;
+  const contingencyPercentage = percentage ? Number(percentage.replace(",", ".")) : null;
 
-  const pode =
-    !criando &&
-    (!precisaFixo || (valorFixoCents !== null && valorFixoCents > 0)) &&
-    (!precisaExito || (percentualExito !== null && percentualExito > 0));
+  const canSubmit =
+    !creating &&
+    (!needsFixedAmount || (fixedAmountCents !== null && fixedAmountCents > 0)) &&
+    (!needsContingency || (contingencyPercentage !== null && contingencyPercentage > 0));
 
   return (
     <form
       className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!pode) return;
-        onCriar({
+        if (!canSubmit) return;
+        onCreate({
           lead_id: leadId.trim() || null,
-          modelo,
-          valor_fixo_cents: precisaFixo ? valorFixoCents : null,
-          percentual_exito: precisaExito ? percentualExito : null,
-          repasse_advogado_pct: repasse ? Number(repasse.replace(",", ".")) : null,
+          modelo: model,
+          valor_fixo_cents: needsFixedAmount ? fixedAmountCents : null,
+          percentual_exito: needsContingency ? contingencyPercentage : null,
+          repasse_advogado_pct: lawyerShare ? Number(lawyerShare.replace(",", ".")) : null,
         });
         setLeadId("");
-        setValorFixo("");
-        setPercentual("");
-        setRepasse("");
+        setFixedAmount("");
+        setPercentage("");
+        setLawyerShare("");
       }}
     >
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {t("Model")}
         <select
-          value={modelo}
+          value={model}
           data-testid="contrato-modelo"
-          onChange={(e) => setModelo(e.target.value as Modelo)}
+          onChange={(e) => setModel(e.target.value as BillingModel)}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         >
           <option value="fixo">{t("Flat")}</option>
@@ -176,29 +176,29 @@ function FormularioDeContrato({
         </select>
       </label>
 
-      {precisaFixo ? (
+      {needsFixedAmount ? (
         <label className="flex flex-col gap-1 text-xs text-text-muted">
           {t("Flat amount")}
           <input
-            value={valorFixo}
+            value={fixedAmount}
             inputMode="decimal"
             placeholder="0,00"
             data-testid="contrato-valor-fixo"
-            onChange={(e) => setValorFixo(e.target.value)}
+            onChange={(e) => setFixedAmount(e.target.value)}
             className="w-28 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           />
         </label>
       ) : null}
 
-      {precisaExito ? (
+      {needsContingency ? (
         <label className="flex flex-col gap-1 text-xs text-text-muted">
           {t("% contingency")}
           <input
-            value={percentual}
+            value={percentage}
             inputMode="decimal"
             placeholder="10"
             data-testid="contrato-percentual-exito"
-            onChange={(e) => setPercentual(e.target.value)}
+            onChange={(e) => setPercentage(e.target.value)}
             className="w-20 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           />
         </label>
@@ -207,11 +207,11 @@ function FormularioDeContrato({
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {t("Payout to the lawyer (%)")}
         <input
-          value={repasse}
+          value={lawyerShare}
           inputMode="decimal"
           placeholder={t("optional")}
           data-testid="contrato-repasse"
-          onChange={(e) => setRepasse(e.target.value)}
+          onChange={(e) => setLawyerShare(e.target.value)}
           className="w-24 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
@@ -227,7 +227,7 @@ function FormularioDeContrato({
         />
       </label>
 
-      <Button type="submit" disabled={!pode} data-testid="criar-contrato">
+      <Button type="submit" disabled={!canSubmit} data-testid="criar-contrato">
         {t("Create contract")}
       </Button>
     </form>

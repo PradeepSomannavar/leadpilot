@@ -17,7 +17,7 @@ export default async function Page() {
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
 
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => traduzir(text, user.idioma);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">

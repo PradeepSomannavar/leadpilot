@@ -27,95 +27,95 @@ type Parcela = {
 type Conta = { id: string; name: string };
 
 export function Parcelas({
-  contratoId,
-  podeGerenciar,
+  contratoId: agreementId,
+  podeGerenciar: canManage,
 }: {
   contratoId: string;
   podeGerenciar: boolean;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const languageTag = useTagDeIdioma();
   const qc = useQueryClient();
-  const [contaId, setContaId] = useState("");
+  const [accountId, setAccountId] = useState("");
 
-  const parcelas = useQuery({
-    queryKey: ["honorarios", "parcelas", contratoId],
+  const installments = useQuery({
+    queryKey: ["honorarios", "parcelas", agreementId],
     queryFn: async () =>
       (
         await apiClient.get<{ data: Parcela[] }>(
-          `/api/v1/honorarios/contratos/${contratoId}/parcelas`,
+          `/api/v1/honorarios/contratos/${agreementId}/parcelas`,
         )
       ).data,
   });
 
-  const contas = useQuery({
+  const accounts = useQuery({
     queryKey: ["financeiro", "catalogo", "contas"],
     queryFn: async () => (await apiClient.get<{ data: Conta[] }>("/api/v1/financeiro/catalogo/contas")).data,
-    enabled: podeGerenciar,
+    enabled: canManage,
   });
 
-  const recarregar = () =>
-    qc.invalidateQueries({ queryKey: ["honorarios", "parcelas", contratoId] });
+  const reload = () =>
+    qc.invalidateQueries({ queryKey: ["honorarios", "parcelas", agreementId] });
 
-  const criar = useMutation({
-    mutationFn: (corpo: Record<string, unknown>) =>
-      apiClient.post(`/api/v1/honorarios/contratos/${contratoId}/parcelas`, corpo),
-    onSuccess: recarregar,
+  const create = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiClient.post(`/api/v1/honorarios/contratos/${agreementId}/parcelas`, body),
+    onSuccess: reload,
     onError: showApiError,
   });
 
   // One key per (installment, account) until payment finishes:
-  const chavesDoPagamento = useRef(new Map<string, string>());
-  const chaveDoPagamento = (id: string) => {
-    const alvo = `${id}:${contaId}`;
-    let chave = chavesDoPagamento.current.get(alvo);
-    if (!chave) {
-      chave = randomId();
-      chavesDoPagamento.current.set(alvo, chave);
+  const paymentKeys = useRef(new Map<string, string>());
+  const paymentKey = (id: string) => {
+    const target = `${id}:${accountId}`;
+    let key = paymentKeys.current.get(target);
+    if (!key) {
+      key = randomId();
+      paymentKeys.current.set(target, key);
     }
-    return chave;
+    return key;
   };
 
-  const pagar = useMutation({
+  const pay = useMutation({
     mutationFn: (id: string) =>
       apiClient.post(
         `/api/v1/honorarios/parcelas/${id}/pagar`,
-        { account_id: contaId },
-        { idempotencyKey: chaveDoPagamento(id) },
+        { account_id: accountId },
+        { idempotencyKey: paymentKey(id) },
       ),
-    onSuccess: (_resposta, id) => {
-      chavesDoPagamento.current.delete(`${id}:${contaId}`);
-      return recarregar();
+    onSuccess: (_response, id) => {
+      paymentKeys.current.delete(`${id}:${accountId}`);
+      return reload();
     },
     onError: showApiError,
   });
 
-  const lista = parcelas.data ?? [];
-  const proximoNumero = lista.reduce((max, p) => Math.max(max, p.numero), 0) + 1;
+  const list = installments.data ?? [];
+  const nextNumber = list.reduce((max, p) => Math.max(max, p.numero), 0) + 1;
 
   return (
     <section className="rounded-md border border-border p-3">
       <h2 className="mb-2 text-sm font-semibold">{t("Installments")}</h2>
 
-      {podeGerenciar ? (
-        <FormularioDeParcela
-          proximoNumero={proximoNumero}
-          criando={criar.isPending}
-          onCriar={(corpo) => criar.mutate(corpo)}
+      {canManage ? (
+        <InstallmentForm
+          proximoNumero={nextNumber}
+          criando={create.isPending}
+          onCriar={(body) => create.mutate(body)}
         />
       ) : null}
 
-      {podeGerenciar ? (
+      {canManage ? (
         <label className="mb-2 flex flex-col gap-1 text-xs text-text-muted">
           {t("Account to receive the payment")}
           <select
-            value={contaId}
+            value={accountId}
             data-testid="parcela-conta"
-            onChange={(e) => setContaId(e.target.value)}
+            onChange={(e) => setAccountId(e.target.value)}
             className="w-64 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           >
             <option value="">{t("Choose")}</option>
-            {(contas.data ?? []).map((c) => (
+            {(accounts.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -124,15 +124,15 @@ export function Parcelas({
         </label>
       ) : null}
 
-      {lista.length === 0 ? (
+      {list.length === 0 ? (
         <p className="text-sm text-text-muted">{t("No installments yet.")}</p>
       ) : (
         <table className="w-full text-sm">
           <tbody>
-            {lista.map((p) => (
+            {list.map((p) => (
               <tr key={p.id} className="border-b border-border/60" data-testid={`parcela-${p.id}`}>
                 <td className="py-1 text-text-muted">#{p.numero}</td>
-                <td className="py-1">{new Date(p.vencimento).toLocaleDateString(tagDoIdioma)}</td>
+                <td className="py-1">{new Date(p.vencimento).toLocaleDateString(languageTag)}</td>
                 <td className="py-1 text-right tabular-nums">
                   {formatCents(p.valor_cents, p.currency)}
                 </td>
@@ -140,11 +140,11 @@ export function Parcelas({
                   {p.status === "pago" ? t("paid") : t("pending")}
                 </td>
                 <td className="w-24 py-1 text-right">
-                  {podeGerenciar && p.status === "pendente" ? (
+                  {canManage && p.status === "pendente" ? (
                     <button
                       type="button"
-                      disabled={!contaId || pagar.isPending}
-                      onClick={() => pagar.mutate(p.id)}
+                      disabled={!accountId || pay.isPending}
+                      onClick={() => pay.mutate(p.id)}
                       className="text-xs text-accent disabled:opacity-50"
                       data-testid={`pagar-parcela-${p.id}`}
                     >
@@ -161,46 +161,46 @@ export function Parcelas({
   );
 }
 
-function FormularioDeParcela({
-  proximoNumero,
-  criando,
-  onCriar,
+function InstallmentForm({
+  proximoNumero: nextNumber,
+  criando: creating,
+  onCriar: onCreate,
 }: {
   proximoNumero: number;
   criando: boolean;
-  onCriar: (corpo: Record<string, unknown>) => void;
+  onCriar: (body: Record<string, unknown>) => void;
 }) {
   const t = useT();
-  const [numero, setNumero] = useState(String(proximoNumero));
-  const [vencimento, setVencimento] = useState("");
-  const [valor, setValor] = useState("");
+  const [number, setNumber] = useState(String(nextNumber));
+  const [dueDate, setDueDate] = useState("");
+  const [amount, setAmount] = useState("");
 
   // The organization's currency governs the entered amount (#3367): in dollars, `1,300`
   // is one thousand three hundred.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
-  const cents = parseReaisToCents(valor, moeda);
-  const pode = !criando && Number(numero) > 0 && vencimento !== "" && cents !== null;
+  const currency = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const cents = parseReaisToCents(amount, currency);
+  const canSubmit = !creating && Number(number) > 0 && dueDate !== "" && cents !== null;
 
   return (
     <form
       className="mb-3 flex flex-wrap items-end gap-2 border-b border-border pb-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!pode) return;
-        onCriar({ numero: Number(numero), vencimento, valor_cents: cents });
-        setNumero(String(proximoNumero + 1));
-        setVencimento("");
-        setValor("");
+        if (!canSubmit) return;
+        onCreate({ numero: Number(number), vencimento: dueDate, valor_cents: cents });
+        setNumber(String(nextNumber + 1));
+        setDueDate("");
+        setAmount("");
       }}
     >
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {t("Number")}
         <input
-          value={numero}
+          value={number}
           type="number"
           min={1}
           data-testid="parcela-numero"
-          onChange={(e) => setNumero(e.target.value)}
+          onChange={(e) => setNumber(e.target.value)}
           className="w-16 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
@@ -209,9 +209,9 @@ function FormularioDeParcela({
         {t("Due date")}
         <input
           type="date"
-          value={vencimento}
+          value={dueDate}
           data-testid="parcela-vencimento"
-          onChange={(e) => setVencimento(e.target.value)}
+          onChange={(e) => setDueDate(e.target.value)}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
@@ -219,16 +219,16 @@ function FormularioDeParcela({
       <label className="flex flex-col gap-1 text-xs text-text-muted">
         {t("Value")}
         <input
-          value={valor}
+          value={amount}
           inputMode="decimal"
           placeholder="0,00"
           data-testid="parcela-valor"
-          onChange={(e) => setValor(e.target.value)}
+          onChange={(e) => setAmount(e.target.value)}
           className="w-28 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
 
-      <Button type="submit" disabled={!pode} data-testid="criar-parcela">
+      <Button type="submit" disabled={!canSubmit} data-testid="criar-parcela">
         {t("Add installment")}
       </Button>
     </form>
