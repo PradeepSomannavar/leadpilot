@@ -28,8 +28,8 @@ interface Props {
 }
 
 /**
- * Campos editáveis da empresa (issue #1937). O backend já aceitava PATCH desde
- * o início — o que faltava era uma ação na tela.
+ * Editable company fields (issue #1937). The backend already accepted PATCH from
+ * the start — what was missing was an action on the screen.
  */
 const CAMPOS = [
   "legal_name",
@@ -123,8 +123,8 @@ export function CompanyDetailClient({ id }: Props) {
   async function salvar() {
     setSaving(true);
     setEditError(null);
-    // `""` não passa pelo schema (`min(1)`): o valor vazio vira null, que o
-    // handler grava como coluna nula.
+    // `""` fails the schema (`min(1)`): an empty value becomes null, which the
+    // handler stores as a null column.
     const body: Record<string, unknown> = {};
     for (const campo of CAMPOS) body[campo] = form[campo] === "" ? null : form[campo];
     const res = await fetch(`/api/v1/companies/${id}`, {
@@ -150,8 +150,8 @@ export function CompanyDetailClient({ id }: Props) {
     const json = await res.json().catch(() => null);
     setDeleting(false);
     if (!res.ok) {
-      // O motivo vem do servidor: 409 é vínculo que impede a exclusão, 403 é
-      // papel insuficiente. A tela não inventa frase para isso.
+      // The reason comes from the server: 409 means a link prevents deletion; 403 means
+      // an insufficient role. The screen does not invent wording for this.
       setDeleteError(json?.error?.message || t("We couldn't delete."));
       return;
     }
@@ -159,8 +159,8 @@ export function CompanyDetailClient({ id }: Props) {
     router.push("/app/companies");
   }
 
-  // Mesmos degraus de app/app/contacts/[id]: `agent` para editar, `manager`
-  // para excluir — o mesmo piso de requireRole() nas rotas.
+  // Same tiers as app/app/contacts/[id]: `agent` to edit, `manager`
+  // to delete — the same requireRole() minimum as the routes.
   const podeEditar =
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
@@ -168,7 +168,7 @@ export function CompanyDetailClient({ id }: Props) {
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
-  // Corrigir cargo/decisor é o PATCH company-people/:id, piso `agent`.
+  // Correcting the role/decision-maker uses PATCH company-people/:id, minimum `agent`.
   const podeEditarVinculo =
     Boolean(user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
@@ -192,7 +192,7 @@ export function CompanyDetailClient({ id }: Props) {
     return falha;
   }
 
-  /** Cadastra a pessoa já ligada a esta empresa: o POST de pessoas aceita `company_id`. */
+  /** Creates the person already linked to this company: the people POST accepts `company_id`. */
   async function criarPessoa(nome: string) {
     const res = await fetch("/api/v1/people", {
       method: "POST",
@@ -292,7 +292,7 @@ export function CompanyDetailClient({ id }: Props) {
         <Card className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-medium">{t("People / decision-makers")}</h2>
-            {/* Piso `agent` para ADICIONAR (migration 9370); remover o vínculo segue `manager`. */}
+            {/* Minimum `agent` to ADD (migration 9370); removing the link still requires `manager`. */}
             {podeEditarVinculo ? (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => setContatoAberto(true)}>
@@ -368,8 +368,8 @@ export function CompanyDetailClient({ id }: Props) {
           )}
         </Card>
 
-        {/* Telefones e e-mails AGRUPADOS por pessoa: antes era uma lista solta,
-            e não dava para saber de quem era cada número (issue #3198). */}
+        {/* Phone numbers and emails GROUPED by person: previously an ungrouped list,
+            with no way to tell whose number each one was (issue #3198). */}
         <Card className="space-y-2 p-4 md:col-span-2">
           <h2 className="font-medium">{t("Phones and emails")}</h2>
           {data.people.length === 0 ? (
@@ -423,8 +423,8 @@ export function CompanyDetailClient({ id }: Props) {
                           </li>
                         ))}
                         {emailDaFicha ? (
-                          // Ainda não é contato: leva à ficha da pessoa, onde
-                          // "Juntar ao contato" o passa para o telefone dela.
+                          // Not yet a contact: opens the person's record, where
+                          // "Juntar ao contato" moves it to their phone.
                           <li>
                             <Link
                               href={`/app/people/${person.id}`}

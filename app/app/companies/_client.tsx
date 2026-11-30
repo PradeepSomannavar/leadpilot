@@ -60,12 +60,12 @@ export function CompaniesListClient() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
-  // 2º passo do cadastro: a empresa já existe e o diálogo pede a primeira pessoa.
+  // Registration step 2: the company already exists and the dialog asks for its first person.
   const [criada, setCriada] = useState<{ id: string; nome: string } | null>(null);
   const [salvandoPessoa, setSalvandoPessoa] = useState(false);
   const [consulting, setConsulting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Aviso que NÃO é erro: consulta ok, mas algo o usuário precisa ver. */
+  /** A warning that is NOT an error: lookup succeeded, but there is something the user needs to see. */
   const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,8 +87,8 @@ export function CompaniesListClient() {
   }, [load]);
 
   /**
-   * Consulta ANTES de criar (#1937): o CNPJ vai pra BrasilAPI, os dados públicos
-   * preenchem o formulário e quem cria revisa.
+   * Lookup BEFORE creation (#1937): the CNPJ goes to BrasilAPI, public data
+   * fills the form, and the person creating the company reviews it.
    */
   async function consultar() {
     setConsulting(true);
@@ -169,8 +169,8 @@ export function CompaniesListClient() {
     setEmail("");
     setPhone("");
     setAviso(null);
-    // Cadastro seguido: o diálogo NÃO fecha. Vira o 2º passo ("quem fala por ela?")
-    // e só depois leva à página da empresa.
+    // Continued registration: the dialog does NOT close. It becomes step 2 ("who speaks for it?")
+    // and only then opens the company's page.
     const novoId = (json?.data as { id?: string } | undefined)?.id;
     if (novoId) {
       setCriada({ id: novoId, nome });
@@ -180,7 +180,7 @@ export function CompaniesListClient() {
     void load();
   }
 
-  /** Toda saída do 2º passo (Salvar, Pular, Esc, X) termina na página da empresa. */
+  /** Every exit from step 2 (Salvar, Pular, Esc, X) ends on the company's page. */
   function irParaEmpresa() {
     const id = criada?.id;
     setCreateOpen(false);
