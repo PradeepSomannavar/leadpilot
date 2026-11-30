@@ -29,20 +29,20 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import LeadPage from "./page";
 
-/** O `.eq().eq().maybeSingle()` da consulta — o mesmo objeto em toda a corrente. */
-const consulta = {
+/** The query's `.eq().eq().maybeSingle()` — the same object throughout the chain. */
+const query = {
   eq: eqMock,
   maybeSingle: maybeSingleMock,
 };
 
 afterEach(() => vi.clearAllMocks());
 
-function prepararSessao() {
+function prepareSession() {
   requireAuthMock.mockResolvedValue({ id: "u-1" });
   resolveActiveOrgMock.mockResolvedValue({ orgId: "org-1", role: "admin" });
-  eqMock.mockReturnValue(consulta);
-  // No Next, `notFound()` LANÇA — a execução para ali. Um mock silencioso
-  // deixaria a página seguir para o `redirect()` e o teste mediria o mock.
+  eqMock.mockReturnValue(query);
+  // In Next, `notFound()` THROWS — execution stops there. A silent mock
+  // would let the page continue to `redirect()`, making the test measure the mock.
   notFoundMock.mockImplementation(() => {
     throw new Error("NEXT_NOT_FOUND");
   });
@@ -50,7 +50,7 @@ function prepararSessao() {
 
 describe("#3062 — the stable deal route", () => {
   it("redirects to the pipeline board WITH the deal in `?lead=`", async () => {
-    prepararSessao();
+    prepareSession();
     maybeSingleMock.mockResolvedValue({ data: { id: "l-1", pipeline_id: "p-1" } });
 
     await LeadPage({ params: Promise.resolve({ id: "l-1" }) });
@@ -60,9 +60,9 @@ describe("#3062 — the stable deal route", () => {
   });
 
   it("filters by the active ORGANIZATION — another org's deal is not found", async () => {
-    prepararSessao();
-    // A RLS enxerga as organizações do usuário; é este filtro que separa uma da
-    // outra. Sem a linha da organização ativa, a resposta é `notFound()`.
+    prepareSession();
+    // RLS sees the user's organizations; this filter separates one from
+    // another. Without the active-organization line, the response is `notFound()`.
     maybeSingleMock.mockResolvedValue({ data: null });
 
     await expect(LeadPage({ params: Promise.resolve({ id: "l-de-outra-org" }) })).rejects.toThrow(
@@ -75,7 +75,7 @@ describe("#3062 — the stable deal route", () => {
   });
 
   it("a deal without a pipeline also returns `notFound()`", async () => {
-    prepararSessao();
+    prepareSession();
     maybeSingleMock.mockResolvedValue({ data: { id: "l-2", pipeline_id: null } });
 
     await expect(LeadPage({ params: Promise.resolve({ id: "l-2" }) })).rejects.toThrow(

@@ -1,4 +1,4 @@
-/** A PÁGINA INTEIRA DE UM NEGÓCIO (#4151). */
+/** THE FULL PAGE FOR A DEAL (#4151). */
 import { notFound } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -17,8 +17,8 @@ export default async function LeadPage({
 }: {
   params: Promise<{ id: string }>;
   /**
-   * Opcional de propósito: no Next ele SEMPRE vem (mesmo que `{}`), e o teste da
-   * rota monta a página sem ele.
+   * Deliberately optional: Next ALWAYS provides it (even as `{}`), but the route
+   * test renders the page without it.
    */
   searchParams?: Promise<{ voltar?: string }>;
 }) {
@@ -27,11 +27,11 @@ export default async function LeadPage({
   if (!activeOrg) notFound();
 
   const { id } = await params;
-  const voltar = (await searchParams)?.voltar;
+  const back = (await searchParams)?.voltar;
 
   const supabase = await createClient();
-  // A RLS enxerga TODAS as organizações do usuário (`fn_user_org_ids()`), então
-  // sem este filtro um link para lead de outra org abriria a ficha de lá …
+  // RLS sees ALL of the user's organizations (`fn_user_org_ids()`), so
+  // without this filter, a link to another org's lead would open its record …
   const { data: lead } = await supabase
     .from("crm_leads")
     .select("*")
@@ -41,32 +41,32 @@ export default async function LeadPage({
 
   if (!lead) notFound();
 
-  // A mesma projeção das rotas irmãs (quadro, mover, clonar): tudo o que sai
-  // daqui vira prop de componente cliente, isto é, vai para o navegador.
-  const linha = ocultarProvaMetaNaResposta(
+  // The same projection as sibling routes (board, move, clone): everything returned
+  // here becomes a client-component prop, meaning it goes to the browser.
+  const row = ocultarProvaMetaNaResposta(
     lead as unknown as Record<string, unknown>,
   ) as unknown as Lead;
   const { data: pipeline } = await supabase
     .from("crm_pipelines")
     .select("*")
     .eq("organization_id", activeOrg.orgId)
-    .eq("id", linha.pipeline_id)
+    .eq("id", row.pipeline_id)
     .maybeSingle();
 
   if (!pipeline) notFound();
 
-  // As etapas vivas, na mesma leitura leve da página do funil: é o que alimenta
-  // o seletor de etapa do cabeçalho (`EtapaNoDossie`).
-  const { data: etapas } = await supabase
+  // Active stages, using the same lightweight read as the pipeline page: this feeds
+  // the header's stage selector (`EtapaNoDossie`).
+  const { data: stages } = await supabase
     .from("crm_stages")
     .select("*")
     .eq("organization_id", activeOrg.orgId)
-    .eq("pipeline_id", linha.pipeline_id)
+    .eq("pipeline_id", row.pipeline_id)
     .eq("is_archived", false)
     .order("position");
 
   /**
-   * O SCORE e a CONVERSA vêm junto, pelos MESMOS critérios da rota do quadro
+   * The SCORE and CONVERSATION come along, using the SAME criteria as the board route
    * (`app/api/v1/pipelines/[id]/board/route.ts`):
    */
   const { data: score } = await supabase
@@ -75,24 +75,24 @@ export default async function LeadPage({
       "ai_probability, ai_probability_reason, ai_probability_band, ai_probability_evidence, ai_probability_at",
     )
     .eq("organization_id", activeOrg.orgId)
-    .eq("lead_id", linha.id)
+    .eq("lead_id", row.id)
     .maybeSingle();
 
-  const conversa = linha.contact_id
+  const conversation = row.contact_id
     ? (
         await supabase
           .from("conversations")
           .select("id, last_message_preview, last_message_at, unread_count_for_assignee")
           .eq("organization_id", activeOrg.orgId)
-          .eq("contact_id", linha.contact_id)
+          .eq("contact_id", row.contact_id)
           .order("last_message_at", { ascending: false, nullsFirst: false })
           .limit(1)
           .maybeSingle()
       ).data
     : null;
 
-  const negocio: Lead = {
-    ...linha,
+  const deal: Lead = {
+    ...row,
     ...(score && score.ai_probability !== null && score.ai_probability_band !== null
       ? {
           score: {
@@ -109,16 +109,16 @@ export default async function LeadPage({
           },
         }
       : {}),
-    // `null`, nunca ausente, para contato sem conversa: é assim que o bloco
-    // sabe mostrar "Abrir conversa" em vez de sumir (#1993).
-    ...(linha.contact_id
+    // `null`, never absent, for a contact without a conversation: this tells the block
+    // to show "Abrir conversa" instead of disappearing (#1993).
+    ...(row.contact_id
       ? {
-          conversa: conversa
+          conversa: conversation
             ? {
-                id: conversa.id,
-                preview: conversa.last_message_preview,
-                last_message_at: conversa.last_message_at,
-                unread: conversa.unread_count_for_assignee ?? 0,
+                id: conversation.id,
+                preview: conversation.last_message_preview,
+                last_message_at: conversation.last_message_at,
+                unread: conversation.unread_count_for_assignee ?? 0,
               }
             : null,
         }
@@ -127,10 +127,10 @@ export default async function LeadPage({
 
   return (
     <PaginaDoNegocio
-      lead={negocio}
+      lead={deal}
       pipeline={pipeline as unknown as Pipeline}
-      etapas={(etapas ?? []) as unknown as Stage[]}
-      voltarHref={hrefDeVoltar(voltar, linha.pipeline_id)}
+      etapas={(stages ?? []) as unknown as Stage[]}
+      voltarHref={hrefDeVoltar(back, row.pipeline_id)}
     />
   );
 }

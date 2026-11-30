@@ -7,7 +7,7 @@ import { PaginaDoNegocio } from "./_pagina";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useTagDeIdioma: () => "pt-BR" }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useUser: () => ({ id: "u1", is_platform_admin: false, support: false }),
@@ -25,8 +25,8 @@ vi.mock("@/hooks/leads/useLeadTimeline", () => ({
     seguranca: { divergencias: 0 },
   }),
 }));
-// A seção dos números (#3669) lê as pessoas relacionadas por react-query; aqui
-// o negócio não tem relacionado, que é o caso em que a seção nem é montada.
+// The numbers section (#3669) reads related people through react-query; here
+// the deal has none, which is the case where the section is not even mounted.
 vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
   chaveDosContatosRelacionados: (leadId: string | null) => ["contatos-relacionados", leadId],
   useContatosRelacionados: () => ({ data: { data: [] }, isLoading: false, isError: false }),
@@ -34,8 +34,8 @@ vi.mock("@/hooks/leads/useContatosRelacionados", () => ({
 vi.mock("@/hooks/inbox/useAssignableMembers", () => ({
   useAssignableMembers: () => ({ data: [{ user_id: "u1", full_name: "Ana" }] }),
 }));
-// A mutação de etapa é do quadro e tem teste próprio (`useMoveCard`); aqui ela
-// só precisa existir para o cabeçalho ser vivo.
+// The stage mutation belongs to the board and has its own test (`useMoveCard`); here it
+// only needs to exist for the header to be interactive.
 vi.mock("@/hooks/kanban/useMoveCard", () => ({
   useMoveCard: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -82,31 +82,31 @@ const LEAD = {
   updated_at: "2026-11-08T12:00:00.000Z",
 } as unknown as Lead;
 
-const ETAPAS = [
+const STAGES = [
   { id: "etapa-1", name: "New" },
   { id: "etapa-2", name: "Negociação" },
 ] as unknown as Stage[];
 
 const PIPELINE = { id: "funil-1", settings: {} } as unknown as Pipeline;
 
-function montar() {
-  // A camada de dados (react-query) é exigida pelos diálogos que a página monta
-  // fechados — o motivo da perda e os campos obrigatórios.
+function renderPage() {
+  // The data layer (react-query) is required by the dialogs the page mounts
+  // closed — loss reason and required fields.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <PaginaDoNegocio
         lead={LEAD}
         pipeline={PIPELINE}
-        etapas={ETAPAS}
+        etapas={STAGES}
         voltarHref="/app/pipelines/funil-1?tag=quente"
       />
     </QueryClientProvider>,
   );
 }
 
-/** Os tokens de classe, para não confundir `grid-cols-2` com `lg:grid-cols-2`. */
-function classesDoLayout(): string[] {
+/** Class tokens, to avoid confusing `grid-cols-2` with `lg:grid-cols-2`. */
+function layoutClasses(): string[] {
   return screen.getByTestId("negocio-colunas").className.split(/\s+/).filter(Boolean);
 }
 
@@ -116,60 +116,60 @@ describe("the deal page (#4151)", () => {
   });
 
   it("⭐ the deal is the page title, and the header shows the stage", () => {
-    montar();
+    renderPage();
 
     expect(screen.getByRole("heading", { level: 1, name: "Viagem Rio" })).toBeInTheDocument();
-    // O seletor de etapa do dossiê, montado com as etapas do funil: "mudar
-    // etapa" funciona na página pelo MESMO bloco do painel.
+    // The dossier's stage selector, mounted with pipeline stages: "change
+    // stage" works on the page through the SAME panel block.
     expect(screen.getByTestId("dossie-etapa")).toBeInTheDocument();
   });
 
   it("⭐ mounts the deal sections — contact, fields, tasks and timeline", () => {
-    montar();
+    renderPage();
 
-    for (const peca of ["contato", "campos", "tarefas", "linha-do-tempo", "propostas"]) {
-      expect(document.querySelector(`[data-peca="${peca}"]`), `falta a peça ${peca}`).not.toBeNull();
+    for (const element of ["contato", "campos", "tarefas", "linha-do-tempo", "propostas"]) {
+      expect(document.querySelector(`[data-peca="${element}"]`), `falta a peça ${element}`).not.toBeNull();
     }
   });
 
   it("⭐ back points to the board WITH the filter, and the page has no expand action", () => {
-    montar();
+    renderPage();
 
-    const voltar = screen.getByTestId("negocio-voltar");
-    expect(voltar).toHaveAttribute("href", "/app/pipelines/funil-1?tag=quente");
-    expect(voltar).toHaveTextContent("Back");
-    // Expandir é do PAINEL; numa página inteira o botão não teria destino.
+    const back = screen.getByTestId("negocio-voltar");
+    expect(back).toHaveAttribute("href", "/app/pipelines/funil-1?tag=quente");
+    expect(back).toHaveTextContent("Back");
+    // Expand belongs to the PANEL; on a full page, the button would have no destination.
     expect(screen.queryByTestId("dossie-expandir")).toBeNull();
   });
 
   it("⭐ starts with ONE column and becomes two only on desktop", () => {
-    montar();
+    renderPage();
 
-    const classes = classesDoLayout();
-    // Uma coluna por padrão — é o comportamento de hoje, preservado na tela
-    // estreita (e é o que o `grid-cols-1` garante, não o acaso do conteúdo).
+    const classes = layoutClasses();
+    // One column by default — today's behavior, preserved on narrow
+    // screens (guaranteed by `grid-cols-1`, not by the content happening to fit).
     expect(classes).toContain("grid-cols-1");
-    for (const duasColunas of ["grid-cols-2", "sm:grid-cols-2", "md:grid-cols-2"]) {
-      expect(classes, `duas colunas em tela estreita por ${duasColunas}`).not.toContain(duasColunas);
+    for (const twoColumns of ["grid-cols-2", "sm:grid-cols-2", "md:grid-cols-2"]) {
+      expect(classes, `duas colunas em tela estreita por ${twoColumns}`).not.toContain(twoColumns);
     }
-    // Duas, a partir do breakpoint grande.
+    // Two, starting at the large breakpoint.
     expect(classes).toContain("lg:grid-cols-2");
   });
 
   it("data and description on the left; tasks and timeline on the right", () => {
-    montar();
+    renderPage();
 
-    const colunas = screen.getByTestId("negocio-colunas");
-    const esquerda = colunas.children[0] as HTMLElement;
-    const direita = colunas.children[1] as HTMLElement;
+    const columns = screen.getByTestId("negocio-colunas");
+    const left = columns.children[0] as HTMLElement;
+    const right = columns.children[1] as HTMLElement;
 
-    expect(within(esquerda).getByText("Contact")).toBeInTheDocument();
-    expect(within(esquerda).getByText("Deal details")).toBeInTheDocument();
-    expect(within(esquerda).queryByText("Timeline")).toBeNull();
-    expect(within(direita).queryByText("Deal details")).toBeNull();
-    // Tarefas e propostas são blocos próprios (aqui substituídos por
-    // marcadores); a linha do tempo tem o título da seção.
-    expect(direita.querySelector('[data-peca="tarefas"]')).not.toBeNull();
-    expect(within(direita).getByText("Timeline")).toBeInTheDocument();
+    expect(within(left).getByText("Contact")).toBeInTheDocument();
+    expect(within(left).getByText("Deal details")).toBeInTheDocument();
+    expect(within(left).queryByText("Timeline")).toBeNull();
+    expect(within(right).queryByText("Deal details")).toBeNull();
+    // Tasks and proposals have their own blocks (replaced here with
+    // markers); the timeline has the section title.
+    expect(right.querySelector('[data-peca="tarefas"]')).not.toBeNull();
+    expect(within(right).getByText("Timeline")).toBeInTheDocument();
   });
 });
