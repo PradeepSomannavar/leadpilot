@@ -94,74 +94,74 @@ beforeEach(() => {
   vi.mocked(apiClient.get).mockResolvedValue({ data: estado() });
 });
 
-describe("patchDePapel — só o que muda viaja", () => {
-  it("marcar fechamento numa etapa comum manda só is_won", () => {
+describe("patchDePapel — only changes are sent", () => {
+  it("marking an ordinary stage as winning sends only is_won", () => {
     expect(patchDePapel(ETAPAS[0]!, "won")).toEqual({ is_won: true });
   });
 
-  it("marcar fechamento na etapa de PERDA solta o papel antigo junto", () => {
+  it("marking the LOSING stage as winning also releases the old role", () => {
     expect(patchDePapel(ETAPAS[3]!, "won")).toEqual({ is_won: true, is_lost: false });
   });
 
-  it("«nada especial» numa etapa comum não gera pedido nenhum", () => {
+  it("«nada especial» on an ordinary stage sends no request", () => {
     // Um PATCH vazio seria 422 «Nada para alterar» — erro na cara de quem
     // reabriu a lista e escolheu o que já estava lá.
     expect(patchDePapel(ETAPAS[0]!, "nenhum")).toEqual({});
   });
 
-  it("«nada especial» na etapa de fechamento pede a desmarcação (e a API recusa)", () => {
+  it("«nada especial» on the winning stage requests deselection (and the API rejects it)", () => {
     expect(patchDePapel(ETAPAS[2]!, "nenhum")).toEqual({ is_won: false });
     expect(papelDaEtapa(ETAPAS[2]!)).toBe("won");
   });
 });
 
-describe("destinosPossiveis — para onde os negócios podem ir", () => {
-  it("exclui a própria etapa, a de fechamento e a de perda", () => {
+describe("destinosPossiveis — where deals can go", () => {
+  it("excludes the stage itself, the winning stage and the losing stage", () => {
     expect(destinosPossiveis(ETAPAS, "e1").map((e) => e.id)).toEqual(["e2"]);
   });
 
-  it("funil sem etapa comum sobrando não oferece destino nenhum", () => {
+  it("a pipeline without another ordinary stage offers no destination", () => {
     expect(destinosPossiveis([ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!], "e1")).toEqual([]);
   });
 
-  it("a etapa de PERDA sozinha já é excluída", () => {
+  it("the LOSING stage alone is already excluded", () => {
     const semGanho = [ETAPAS[0]!, ETAPAS[1]!, ETAPAS[3]!];
     expect(destinosPossiveis(semGanho, "e1").map((e) => e.id)).toEqual(["e2"]);
   });
 
-  it("a etapa de GANHO sozinha já é excluída", () => {
+  it("the WINNING stage alone is already excluded", () => {
     const semPerda = [ETAPAS[0]!, ETAPAS[1]!, ETAPAS[2]!];
     expect(destinosPossiveis(semPerda, "e1").map((e) => e.id)).toEqual(["e2"]);
   });
 });
 
-describe("contagemDeNegocios — a tela recompõe a frase, então pluraliza", () => {
-  it("um negócio não vira «1 negócios»", () => {
+describe("contagemDeNegocios — the screen rebuilds the sentence, so it pluralizes", () => {
+  it("one deal does not become «1 negócios»", () => {
     expect(contagemDeNegocios(1)).toBe("1 deal");
   });
 
-  it("zero e muitos ficam no plural", () => {
+  it("zero and many use the plural", () => {
     expect(contagemDeNegocios(0)).toBe("0 deals");
     expect(contagemDeNegocios(38)).toBe("38 deals");
   });
 });
 
-describe("vizinhoAoMover — a coluna da esquerda depois do passo", () => {
-  it("subir a terceira coluna a deixa depois da PRIMEIRA", () => {
+describe("vizinhoAoMover — the left column after the move", () => {
+  it("moving the third column up places it after the FIRST", () => {
     expect(vizinhoAoMover(ETAPAS, 2, "subir")).toBe("e1");
   });
 
-  it("subir a segunda coluna a deixa em primeiro (sem vizinha à esquerda)", () => {
+  it("moving the second column up places it first (no left neighbor)", () => {
     expect(vizinhoAoMover(ETAPAS, 1, "subir")).toBeNull();
   });
 
-  it("descer a primeira coluna a deixa depois da segunda", () => {
+  it("moving the first column down places it after the second", () => {
     expect(vizinhoAoMover(ETAPAS, 0, "descer")).toBe("e2");
   });
 });
 
-describe("StagesSection — a linha se explica sozinha", () => {
-  it("cada controle tem rótulo NOS DOIS layouts — cabeçalho no desktop, na linha no celular", async () => {
+describe("StagesSection — the row explains itself", () => {
+  it("every control has a label in BOTH layouts — desktop header, mobile row", async () => {
     montar();
     await screen.findByTestId("nome-e1");
 
@@ -182,8 +182,8 @@ describe("StagesSection — a linha se explica sozinha", () => {
   });
 });
 
-describe("StagesSection — renomear, criar e reordenar", () => {
-  it("renomear salva ao CONFIRMAR, nunca a cada tecla", async () => {
+describe("StagesSection — rename, create and reorder", () => {
+  it("renaming saves on CONFIRMATION, never on each keystroke", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -202,7 +202,7 @@ describe("StagesSection — renomear, criar e reordenar", () => {
     ]);
   });
 
-  it("sair do campo sem mudar nada não manda pedido nenhum", async () => {
+  it("leaving an unchanged field sends no request", async () => {
     const user = userEvent.setup();
     montar();
     const campo = await screen.findByTestId("nome-e1");
@@ -211,7 +211,7 @@ describe("StagesSection — renomear, criar e reordenar", () => {
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
-  it("acrescentar etapa manda o nome para o fim do funil e relê", async () => {
+  it("adding a stage sends the name to the pipeline's end and rereads", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.post).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -230,7 +230,7 @@ describe("StagesSection — renomear, criar e reordenar", () => {
     await waitFor(() => expect(leiturasDoFunil()).toHaveLength(2));
   });
 
-  it("subir uma coluna manda a VIZINHA DA ESQUERDA, não um número de posição", async () => {
+  it("moving a column up sends its LEFT NEIGHBOR, not a position number", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -241,7 +241,7 @@ describe("StagesSection — renomear, criar e reordenar", () => {
     expect(vi.mocked(apiClient.patch).mock.calls[0]![1]).toEqual({ depois_de: "e1" });
   });
 
-  it("a primeira coluna não sobe e a última não desce", async () => {
+  it("the first column cannot move up and the last cannot move down", async () => {
     montar();
     await screen.findByTestId("nome-e1");
     expect(screen.getByTestId("subir-e1")).toBeDisabled();
@@ -250,8 +250,8 @@ describe("StagesSection — renomear, criar e reordenar", () => {
   });
 });
 
-describe("StagesSection — a marcação de fechamento", () => {
-  it("avisa CITANDO A ETAPA que perde a marcação, e não envia antes de confirmar", async () => {
+describe("StagesSection — marking the winning stage", () => {
+  it("warns by NAMING THE STAGE losing the mark and sends nothing before confirmation", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -271,7 +271,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     expect(vi.mocked(apiClient.patch).mock.calls[0]![1]).toEqual({ is_won: true });
   });
 
-  it("cancelar o aviso não grava nada", async () => {
+  it("canceling the warning saves nothing", async () => {
     const user = userEvent.setup();
     montar();
     await screen.findByTestId("nome-e1");
@@ -284,7 +284,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     expect(apiClient.patch).not.toHaveBeenCalled();
   });
 
-  it("funil SEM etapa de fechamento não inventa aviso — marca direto", async () => {
+  it("a pipeline WITHOUT a winning stage invents no warning — marks directly", async () => {
     const user = userEvent.setup();
     const semGanho: EtapaDoFunil[] = [
       { id: "e1", name: "First contact", is_won: false, is_lost: false },
@@ -303,7 +303,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await waitFor(() => expect(apiClient.patch).toHaveBeenCalledTimes(1));
   });
 
-  it("tirar a marcação: a recusa do servidor chega inteira e o seletor não mente", async () => {
+  it("removing the mark: server rejection arrives in full and the selector does not lie", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockRejectedValue(
       new ApiError(
@@ -333,7 +333,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     await waitFor(() => expect(leiturasDoFunil()).toHaveLength(2));
   });
 
-  it("recusa de NOME não oferece o mapeamento do assistente", async () => {
+  it("a NAME rejection does not offer assistant mapping", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ won: "e3" }) });
     vi.mocked(apiClient.patch).mockRejectedValue(
@@ -350,7 +350,7 @@ describe("StagesSection — a marcação de fechamento", () => {
     expect(within(aviso).queryByRole("link")).toBeNull();
   });
 
-  it("etapa que representa um passo do assistente oferece o caminho para desfazer o vínculo", async () => {
+  it("a stage representing an assistant step offers the path to unlink it", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ won: "e3" }) });
     montar();
     const linha = await screen.findByTestId("passo-de-e3");
@@ -359,8 +359,8 @@ describe("StagesSection — a marcação de fechamento", () => {
   });
 });
 
-describe("StagesSection — arquivar", () => {
-  it("pede confirmação antes de tirar a coluna do quadro", async () => {
+describe("StagesSection — archive", () => {
+  it("requests confirmation before removing the column from the board", async () => {
     const user = userEvent.setup();
     montar();
     await screen.findByTestId("nome-e1");
@@ -383,7 +383,7 @@ describe("StagesSection — arquivar", () => {
     );
   });
 
-  it("com negócios: pergunta o destino com a CONTAGEM do servidor e não deixa arquivar sem ele", async () => {
+  it("with deals: requests a destination with the server's COUNT and blocks archiving without it", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValueOnce(
       new ApiError(
@@ -422,7 +422,7 @@ describe("StagesSection — arquivar", () => {
     );
   });
 
-  it("com negócios e SEM destino possível: diz o beco em vez de oferecer um seletor vazio", async () => {
+  it("with deals and NO possible destination: explains the dead end instead of offering an empty selector", async () => {
     const user = userEvent.setup();
     const soDesfecho: EtapaDoFunil[] = [ETAPAS[0]!, ETAPAS[2]!, ETAPAS[3]!];
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, soDesfecho) });
@@ -442,7 +442,7 @@ describe("StagesSection — arquivar", () => {
     expect(screen.queryByTestId("arquivar-confirmar-e1")).not.toBeInTheDocument();
   });
 
-  it("arquivar a etapa de fechamento COM negócios: explica, e não pergunta destino nenhum", async () => {
+  it("archiving a winning stage WITH deals: explains without requesting a destination", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValue(
       new ApiError(
@@ -466,7 +466,7 @@ describe("StagesSection — arquivar", () => {
     expect(screen.queryByTestId("arquivar-pergunta-e3")).not.toBeInTheDocument();
   });
 
-  it("⭐ avisa que arquivar desliga o passo do assistente — citando o passo", async () => {
+  it("⭐ warns that archiving disables the assistant step — naming the step", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({ negotiating: "e2" }) });
     montar();
@@ -479,7 +479,7 @@ describe("StagesSection — arquivar", () => {
     expect(within(aviso).getByRole("link")).toHaveAttribute("href", `#mapeamento-${PIPE}`);
   });
 
-  it("etapa sem vínculo com o assistente não ganha aviso que não se aplica", async () => {
+  it("a stage without an assistant link gets no inapplicable warning", async () => {
     const user = userEvent.setup();
     montar();
     await screen.findByTestId("nome-e1");
@@ -488,7 +488,7 @@ describe("StagesSection — arquivar", () => {
     expect(screen.queryByTestId("arquivar-perde-passo-e1")).not.toBeInTheDocument();
   });
 
-  it("com UM negócio a frase não vira «1 negócios estão»", async () => {
+  it("with ONE deal, the sentence does not become «1 negócios estão»", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValue(
       new ApiError(422, "unprocessable_entity", { negocios: 1, precisa_destino: true }, "r", "…tem 1 negócio…"),
@@ -503,7 +503,7 @@ describe("StagesSection — arquivar", () => {
     expect(pergunta).not.toHaveTextContent("1 negócios");
   });
 
-  it("recusa que NÃO pede destino chega inteira, mesmo com negócios na etapa", async () => {
+  it("a rejection that does NOT request a destination arrives in full, even with deals in the stage", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValue(
       new ApiError(
@@ -523,7 +523,7 @@ describe("StagesSection — arquivar", () => {
     expect(screen.queryByTestId("arquivar-pergunta-e1")).not.toBeInTheDocument();
   });
 
-  it("erro 500 não vaza texto do Postgres para o dono da clínica", async () => {
+  it("a 500 error does not leak Postgres text to the clinic owner", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.delete).mockRejectedValue(
       new ApiError(
@@ -547,8 +547,8 @@ describe("StagesSection — arquivar", () => {
   });
 });
 
-describe("StagesSection — a etapa que avisa na Central (migration 0440)", () => {
-  it("a chave vem desligada e ligá-la manda só `avisar_na_central: true` para AQUELA etapa", async () => {
+describe("StagesSection — the stage that notifies Central (migration 0440)", () => {
+  it("the switch starts disabled and enabling sends only `avisar_na_central: true` for THAT stage", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -564,7 +564,7 @@ describe("StagesSection — a etapa que avisa na Central (migration 0440)", () =
     expect(vi.mocked(apiClient.patch).mock.calls[0]![1]).toEqual({ avisar_na_central: true });
   });
 
-  it("a etapa marcada no servidor aparece ligada, e desligar manda `false`", async () => {
+  it("a stage marked on the server appears enabled, and disabling sends `false`", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.get).mockResolvedValue({
       data: estado({}, ETAPAS.map((e) => (e.id === "e2" ? { ...e, avisar_na_central: true } : e))),
@@ -581,14 +581,14 @@ describe("StagesSection — a etapa que avisa na Central (migration 0440)", () =
   });
 });
 
-describe("StagesSection — a janela de esfriando, em dias e horas (#1532)", () => {
+describe("StagesSection — cooling-off window in days and hours (#1532)", () => {
   /** A primeira etapa, já com uma janela gravada (ou sem nenhuma). */
   function comJanela(horas: number | null) {
     const etapas = ETAPAS.map((e) => (e.id === "e1" ? { ...e, expected_duration_hours: horas } : e));
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, etapas) });
   }
 
-  it("2 dias e 6 horas vão como 54 horas, num PATCH só — passar de um campo ao outro não grava", async () => {
+  it("2 days and 6 hours are sent as 54 hours in one PATCH — moving between fields does not save", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comJanela(null);
@@ -611,7 +611,7 @@ describe("StagesSection — a janela de esfriando, em dias e horas (#1532)", () 
     ]);
   });
 
-  it("esvaziar os dois campos de uma janela gravada manda null — a etapa volta ao padrão", async () => {
+  it("clearing both fields of a saved window sends null — the stage returns to default", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comJanela(48);
@@ -630,7 +630,7 @@ describe("StagesSection — a janela de esfriando, em dias e horas (#1532)", () 
   it.each([
     ["0 dias e 0 horas", "0", "0"],
     ["366 dias", "366", ""],
-  ])("%s fica fora da régua: não grava e avisa", async (_rotulo, d, h) => {
+  ])("%s falls outside the allowed range: does not save and warns", async (_rotulo, d, h) => {
     const user = userEvent.setup();
     comJanela(null);
     montar();
@@ -645,7 +645,7 @@ describe("StagesSection — a janela de esfriando, em dias e horas (#1532)", () 
     expect(screen.getByTestId("janela-dias-e1")).toHaveValue(null);
   });
 
-  it("Escape desfaz o rascunho e não grava", async () => {
+  it("Escape discards the draft without saving", async () => {
     const user = userEvent.setup();
     comJanela(48);
     montar();
@@ -659,8 +659,8 @@ describe("StagesSection — a janela de esfriando, em dias e horas (#1532)", () 
   });
 });
 
-describe("StagesSection — Escape descarta o rascunho do nome e da chance (#2164)", () => {
-  it("no nome: Escape desfaz o rascunho e NÃO manda PATCH", async () => {
+describe("StagesSection — Escape discards name and probability drafts (#2164)", () => {
+  it("name: Escape discards the draft and does NOT send PATCH", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -675,7 +675,7 @@ describe("StagesSection — Escape descarta o rascunho do nome e da chance (#216
     expect(screen.getByTestId("nome-e1")).toHaveValue("Carrinho abandonado");
   });
 
-  it("na chance: Escape desfaz o rascunho e NÃO manda PATCH", async () => {
+  it("probability: Escape discards the draft and does NOT send PATCH", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -687,7 +687,7 @@ describe("StagesSection — Escape descarta o rascunho do nome e da chance (#216
     expect(screen.getByTestId("probabilidade-e1")).toHaveValue(null);
   });
 
-  it("controle: sem Escape, Enter no nome segue gravando", async () => {
+  it("control: without Escape, Enter in the name still saves", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -702,7 +702,7 @@ describe("StagesSection — Escape descarta o rascunho do nome e da chance (#216
     ]);
   });
 
-  it("controle: sem Escape, sair do campo da chance segue gravando", async () => {
+  it("control: without Escape, leaving the probability field still saves", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
@@ -717,7 +717,7 @@ describe("StagesSection — Escape descarta o rascunho do nome e da chance (#216
     ]);
   });
 
-  it("apagar a chance gravada manda null (#2999: só funciona se a leitura trouxer o valor)", async () => {
+  it("clearing the saved probability sends null (#2999: works only if reading returns the value)", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     const etapas = ETAPAS.map((e) => (e.id === "e1" ? { ...e, win_probability: 40 } : e));
@@ -736,7 +736,7 @@ describe("StagesSection — Escape descarta o rascunho do nome e da chance (#216
   });
 });
 
-describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", () => {
+describe("historical rate by stage — the count beside the field (#1753)", () => {
   const ETAPAS_TAXA: EtapaDoFunil[] = [
     { id: "e1", name: "New", is_won: false, is_lost: false },
     { id: "e2", name: "Proposal", is_won: false, is_lost: false },
@@ -790,14 +790,14 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     );
   }
 
-  it("lê a taxa pela rota nova, e não pela leitura do funil", async () => {
+  it("reads the rate through the new route, not the pipeline read", async () => {
     montarTaxa();
     await screen.findByTestId("taxa-e1");
     const urls = vi.mocked(apiClient.get).mock.calls.map(([rota]) => String(rota));
     expect(urls.some((u) => u.includes(`/api/v1/pipelines/${PIPE}/stages/win-rates`))).toBe(true);
   });
 
-  it("mostra G/N na etapa certa, com a origem do número (o período)", async () => {
+  it("shows G/N at the correct stage with the number's source (the period)", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("taxa-e1");
     expect(linha).toHaveTextContent(
@@ -809,7 +809,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     expect(screen.getByTestId("taxa-e2")).not.toHaveTextContent("20 deals");
   });
 
-  it("abaixo da amostra a contagem fica e o convite some", async () => {
+  it("below the sample threshold, the count stays and the invitation disappears", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("taxa-e2");
     expect(linha).toHaveTextContent(
@@ -819,7 +819,7 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     expect(screen.getByTestId("usar-taxa-e1")).toBeInTheDocument();
   });
 
-  it("etapa sem histórico diz «sem dados», nunca 0%", async () => {
+  it("a stage without history says «sem dados», never 0%", async () => {
     montarTaxa();
     const semDados = await screen.findByTestId("taxa-e5");
     expect(semDados).toHaveTextContent(
@@ -829,14 +829,14 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     expect(screen.queryByTestId("usar-taxa-e5")).not.toBeInTheDocument();
   });
 
-  it("leitura truncada avisa que o número é amostra", async () => {
+  it("a truncated read warns that the number is a sample", async () => {
     montarTaxa({ ...RESPOSTA, truncado: true });
     expect(await screen.findByTestId("taxa-e1")).toHaveTextContent(
       "Limited sample: this number covers only part of the period.",
     );
   });
 
-  it("mostra quem está NA etapa agora, com a fonte escrita, e só nas colunas de espera", async () => {
+  it("shows who is IN the stage now with the source stated, only in waiting columns", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("tempo-etapa-e1");
     expect(linha).toHaveTextContent(
@@ -850,34 +850,34 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
     expect(screen.getByTestId("taxa-e1")).toHaveTextContent("20 deals closed went through");
   });
 
-  it("bloco truncado avisa que cobre só parte dos negócios abertos, sem falar em período", async () => {
+  it("a truncated block warns it covers only some open deals without mentioning a period", async () => {
     montarTaxa({ ...RESPOSTA, tempo_na_etapa: { ...RESPOSTA.tempo_na_etapa, truncado: true } });
     const linha = await screen.findByTestId("tempo-etapa-e1");
     expect(linha).toHaveTextContent("Limited sample: this figure covers only part of the pipeline's open deals.");
     expect(linha).not.toHaveTextContent("period");
   });
 
-  it("bloco inteiro não fala em amostra limitada", async () => {
+  it("a complete block does not mention a limited sample", async () => {
     montarTaxa();
     const linha = await screen.findByTestId("tempo-etapa-e1");
     expect(linha).not.toHaveTextContent("Limited sample");
   });
 
   /** Corpo de uma leitura em cache anterior a este PR: sem o bloco, sem erro. */
-  it("sem o bloco tempo_na_etapa a tela segue mostrando a taxa", async () => {
+  it("without the tempo_na_etapa block, the screen still shows the rate", async () => {
     montarTaxa({ ...RESPOSTA, tempo_na_etapa: undefined });
     await screen.findByTestId("taxa-e1");
     expect(screen.queryByTestId("tempo-etapa-e1")).not.toBeInTheDocument();
   });
 
-  it("ganho e perda não recebem sugestão: lá a chance vale 100 e 0 na regra", async () => {
+  it("winning and losing receive no suggestion: their probabilities are 100 and 0 by rule", async () => {
     montarTaxa();
     await screen.findByTestId("taxa-e1");
     expect(screen.queryByTestId("taxa-e3")).not.toBeInTheDocument();
     expect(screen.queryByTestId("taxa-e4")).not.toBeInTheDocument();
   });
 
-  it("aceitar grava pelo caminho de edição que já existe — e só assim", async () => {
+  it("accepting saves only through the existing editing path", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montarTaxa();
@@ -898,14 +898,14 @@ describe("taxa histórica por etapa — a contagem ao lado do campo (#1753)", ()
   });
 });
 
-describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", () => {
+describe("StagesSection — flows armed on the stage, read-only (#3603)", () => {
   /** O funil com o campo `fluxos` preenchido etapa por etapa. */
   function comFluxos(porEtapa: Record<string, EtapaDoFunil["fluxos"]>) {
     const etapas = ETAPAS.map((e) => ({ ...e, fluxos: porEtapa[e.id] }));
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado({}, etapas) });
   }
 
-  it("mostra o NOME do fluxo armado na etapa e diz quando não há nenhum", async () => {
+  it("shows the NAME of the flow armed on the stage and says when none exists", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comFluxos({ e1: [{ id: "f1", name: "Retomada da proposta", sem_agente: false }], e2: [] });
     montar();
@@ -918,7 +918,7 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     );
   });
 
-  it("marca o fluxo que nenhum agente com follow-up ligado arma", async () => {
+  it("marks a flow that no agent with follow-up enabled arms", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comFluxos({
       e1: [
@@ -935,7 +935,7 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     );
   });
 
-  it("é LEITURA: a linha não traz campo, seletor nem botão", async () => {
+  it("READ-ONLY: the row contains no field, selector or button", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     comFluxos({ e1: [{ id: "f1", name: "Retomada da proposta", sem_agente: false }], e2: [] });
     montar();
@@ -952,7 +952,7 @@ describe("StagesSection — os fluxos armados na etapa, só leitura (#3603)", ()
     expect(apiClient.delete).not.toHaveBeenCalled();
   });
 
-  it("sem o campo, a tela não diz nem «tem» nem «não tem»", async () => {
+  it("without the field, the screen claims neither «tem» nor «não tem»", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     vi.mocked(apiClient.get).mockResolvedValue({ data: estado() });
     montar();
