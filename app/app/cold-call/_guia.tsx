@@ -5,26 +5,26 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useT } from "@/hooks/i18n/useT";
 import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
 
-const CHAVE_DO_GUIA = "cold-call-guia-visto";
+const GUIDE_STORAGE_KEY = "cold-call-guia-visto";
 
 /** Viewer convenience: without storage, the guide simply opens automatically again. */
 export function guiaJaVisto(): boolean {
   try {
-    return window.localStorage.getItem(CHAVE_DO_GUIA) === "1";
+    return window.localStorage.getItem(GUIDE_STORAGE_KEY) === "1";
   } catch {
     return false;
   }
 }
 
-function marcarGuiaComoVisto(): void {
+function markGuideAsSeen(): void {
   try {
-    window.localStorage.setItem(CHAVE_DO_GUIA, "1");
+    window.localStorage.setItem(GUIDE_STORAGE_KEY, "1");
   } catch {
     // Without storage, the guide simply opens again on the next visit.
   }
 }
 
-const PASSOS: readonly { titulo: string; texto: string; link?: { href: string; rotulo: string } }[] = [
+const STEPS: readonly { titulo: string; texto: string; link?: { href: string; rotulo: string } }[] = [
   {
     titulo: "Connect the voice channel",
     texto: "In Connections, on the voice tab, scan the QR code with the WhatsApp of the number that will make calls. Without this, the Call button opens your device's dialer.",
@@ -40,18 +40,18 @@ const PASSOS: readonly { titulo: string; texto: string; link?: { href: string; r
   },
 ];
 
-export function GuiaDoColdCall({ aoFechar }: { aoFechar: () => void }) {
+export function GuiaDoColdCall({ aoFechar: onClose }: { aoFechar: () => void }) {
   const t = useT();
-  const { data: voz } = useVoiceSessionStatus();
-  const conectado = !!voz?.configured && !!voz.paired;
+  const { data: voice } = useVoiceSessionStatus();
+  const connected = !!voice?.configured && !!voice.paired;
 
-  const fechar = () => {
-    marcarGuiaComoVisto();
-    aoFechar();
+  const guideClose = () => {
+    markGuideAsSeen();
+    onClose();
   };
 
   return (
-    <Dialog open onOpenChange={(aberto) => !aberto && fechar()}>
+    <Dialog open onOpenChange={(guideOpen) => !guideOpen && guideClose()}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto" data-testid="guia-do-cold-call">
         <DialogHeader>
           <DialogTitle>{t("How to get Cold Call working")}</DialogTitle>
@@ -59,20 +59,20 @@ export function GuiaDoColdCall({ aoFechar }: { aoFechar: () => void }) {
         <p className="text-sm text-text-muted">{t("It only takes a few steps, and you do it once on each device.")}</p>
 
         <ol className="flex flex-col gap-3">
-          {PASSOS.map((passo, i) => (
-            <li key={passo.titulo} className="flex gap-3">
+          {STEPS.map((step, i) => (
+            <li key={step.titulo} className="flex gap-3">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-foreground">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1 pt-0.5">
-                <h3 className="text-sm font-semibold text-text">{t(passo.titulo)}</h3>
-                <p className="mt-0.5 text-sm leading-relaxed text-text-muted">{t(passo.texto)}</p>
-                {passo.link && (
+                <h3 className="text-sm font-semibold text-text">{t(step.titulo)}</h3>
+                <p className="mt-0.5 text-sm leading-relaxed text-text-muted">{t(step.texto)}</p>
+                {step.link && (
                   <a
-                    href={passo.link.href}
+                    href={step.link.href}
                                         className="mt-1 inline-block text-sm font-medium text-accent hover:underline"
                   >
-                    {t(passo.link.rotulo)}
+                    {t(step.link.rotulo)}
                   </a>
                 )}
               </div>
@@ -85,8 +85,8 @@ export function GuiaDoColdCall({ aoFechar }: { aoFechar: () => void }) {
           data-testid="status-do-canal-de-voz"
         >
           {t("Voice channel")}:{" "}
-          <strong className={conectado ? "text-accent" : "text-warning"}>
-            {conectado ? t("connected") : t("waiting for the number to be connected")}
+          <strong className={connected ? "text-accent" : "text-warning"}>
+            {connected ? t("connected") : t("waiting for the number to be connected")}
           </strong>
         </p>
 
@@ -95,7 +95,7 @@ export function GuiaDoColdCall({ aoFechar }: { aoFechar: () => void }) {
         </p>
 
         <div className="flex justify-end">
-          <Button onClick={fechar} data-testid="guia-entendi">
+          <Button onClick={guideClose} data-testid="guia-entendi">
             {t("Got it")}
           </Button>
         </div>

@@ -23,14 +23,14 @@ vi.mock("@/components/voice/VoiceCallContext", () => ({
 }));
 // The real ImportarLeads uploads a file; here it is only the button that reports "importei".
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({
-  ImportarLeads: ({ onImportado }: { onImportado?: () => void }) => (
-    <button type="button" onClick={() => onImportado?.()}>
+  ImportarLeads: ({ onImportado: onImported }: { onImportado?: () => void }) => (
+    <button type="button" onClick={() => onImported?.()}>
       importar-falso
     </button>
   ),
 }));
 
-const FUNIL = { id: "funil", name: "Cold Call", slug: "cold-call", description: null, position: 1, is_default: false };
+const PIPELINE = { id: "funil", name: "Cold Call", slug: "cold-call", description: null, position: 1, is_default: false };
 
 function lead(i: number) {
   return {
@@ -57,7 +57,7 @@ function lead(i: number) {
   };
 }
 
-function comQuery(ui: ReactNode) {
+function withQuery(ui: ReactNode) {
 // The production settings that hide the defect: no refetch on focus and staleTime of 30 s.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
@@ -69,9 +69,9 @@ afterEach(cleanup);
 describe("importing on the Cold Call screen updates the queue", () => {
   it("after importing, the queue is read again and shows the new entries", async () => {
     vi.mocked(apiClient.get)
-      .mockResolvedValueOnce({ data: { funil: FUNIL, roteiro: "", leads: [] } })
-      .mockResolvedValue({ data: { funil: FUNIL, roteiro: "", leads: [lead(1)] } });
-    render(comQuery(<ColdCall />));
+      .mockResolvedValueOnce({ data: { funil: PIPELINE, roteiro: "", leads: [] } })
+      .mockResolvedValue({ data: { funil: PIPELINE, roteiro: "", leads: [lead(1)] } });
+    render(withQuery(<ColdCall />));
     await screen.findByText("importar-falso");
     expect(screen.queryByText("Lead 1")).toBeNull();
 
@@ -84,10 +84,10 @@ describe("importing on the Cold Call screen updates the queue", () => {
 
 describe("each row's delete button has a 44 px target on mobile", () => {
   it("size-11 below lg, compact only from lg upward", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue({ data: { funil: FUNIL, roteiro: "", leads: [lead(1)] } });
-    render(comQuery(<ColdCall />));
-    const lixeira = await screen.findByRole("button", { name: "Remove from the queue: Lead 1" });
-    const classes = lixeira.className.split(/\s+/);
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { funil: PIPELINE, roteiro: "", leads: [lead(1)] } });
+    render(withQuery(<ColdCall />));
+    const deleteButton = await screen.findByRole("button", { name: "Remove from the queue: Lead 1" });
+    const classes = deleteButton.className.split(/\s+/);
     expect(classes).toContain("size-11");
     expect(classes).toContain("lg:size-8");
     // Nothing overrides size-11 to shrink the mobile target.
@@ -96,36 +96,36 @@ describe("each row's delete button has a 44 px target on mobile", () => {
 });
 
 describe("the outcome for a person who does not receive calls", () => {
-  for (const motivo of ["bloqueado", "pessoal", "anonimizado"] as const) {
-    it(`${motivo}: the selector stays disabled with the reason shown`, () => {
-      const aoMudar = vi.fn();
-      render(<SeletorDoResultado valor={null} aoMudar={aoMudar} naoLigar={motivo} />);
-      const seletor = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
-      expect(seletor.disabled).toBe(true);
+  for (const reason of ["bloqueado", "pessoal", "anonimizado"] as const) {
+    it(`${reason}: the selector stays disabled with the reason shown`, () => {
+      const onChange = vi.fn();
+      render(<SeletorDoResultado valor={null} aoMudar={onChange} naoLigar={reason} />);
+      const selector = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
+      expect(selector.disabled).toBe(true);
       expect(screen.getByTestId("motivo-sem-resultado").textContent).toContain("Do not call");
-      expect(seletor.getAttribute("aria-describedby")).toBe("resultado-cold-call-motivo");
+      expect(selector.getAttribute("aria-describedby")).toBe("resultado-cold-call-motivo");
     });
   }
 
   it("control: a regular contact selects the outcome normally", () => {
-    const aoMudar = vi.fn();
-    render(<SeletorDoResultado valor={null} aoMudar={aoMudar} naoLigar={null} />);
-    const seletor = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
-    expect(seletor.disabled).toBe(false);
+    const onChange = vi.fn();
+    render(<SeletorDoResultado valor={null} aoMudar={onChange} naoLigar={null} />);
+    const selector = screen.getByTestId("resultado-cold-call") as HTMLSelectElement;
+    expect(selector.disabled).toBe(false);
     expect(screen.queryByTestId("motivo-sem-resultado")).toBeNull();
-    fireEvent.change(seletor, { target: { value: "nao_atendeu" } });
-    expect(aoMudar).toHaveBeenCalledWith("nao_atendeu");
+    fireEvent.change(selector, { target: { value: "nao_atendeu" } });
+    expect(onChange).toHaveBeenCalledWith("nao_atendeu");
   });
 });
 
 describe("a person who does not receive calls arrives without a phone, and the queue keeps working", () => {
 // As returned by the route: name and reason, without phone, email, address or conversation.
-  const bloqueado = { ...lead(1), nao_ligar: "bloqueado", telefone: null, email: null, endereco: null, conversa_id: null };
-  const dados = { data: { funil: FUNIL, roteiro: "", leads: [bloqueado, lead(2)] } };
+  const blocked = { ...lead(1), nao_ligar: "bloqueado", telefone: null, email: null, endereco: null, conversa_id: null };
+  const data = { data: { funil: PIPELINE, roteiro: "", leads: [blocked, lead(2)] } };
 
   it("the row says \"Não ligar\" and the reason, never \"Sem telefone\", and the count includes both", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue(dados);
-    render(comQuery(<ColdCall />));
+    vi.mocked(apiClient.get).mockResolvedValue(data);
+    render(withQuery(<ColdCall />));
     expect(await screen.findByText("Lead 1")).toBeTruthy();
     expect(screen.getByTestId("nao-ligar").textContent).toBe("Do not call · Asked not to be contacted");
     expect(screen.queryByText("No phone number")).toBeNull();
@@ -133,20 +133,20 @@ describe("a person who does not receive calls arrives without a phone, and the q
   });
 
   it("\"Tirar da fila\" removes the lead without a phone", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue(dados);
+    vi.mocked(apiClient.get).mockResolvedValue(data);
     vi.mocked(apiClient.post).mockResolvedValue({});
-    render(comQuery(<ColdCall />));
+    render(withQuery(<ColdCall />));
     fireEvent.click(await screen.findByRole("button", { name: "Remove from the queue: Lead 1" }));
-    const confirmar = screen.getAllByRole("button", { name: "Remove from the queue" }).at(-1)!;
-    fireEvent.click(confirmar);
+    const coldCallConfirm = screen.getAllByRole("button", { name: "Remove from the queue" }).at(-1)!;
+    fireEvent.click(coldCallConfirm);
     await vi.waitFor(() =>
       expect(apiClient.post).toHaveBeenCalledWith("/api/v1/cold-call/resultado", { lead_id: "lead-1", resultado: "removido" }),
     );
   });
 
   it("\"Vamos começar\" skips the person who does not receive calls and opens the regular lead", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue(dados);
-    render(comQuery(<ColdCall />));
+    vi.mocked(apiClient.get).mockResolvedValue(data);
+    render(withQuery(<ColdCall />));
     fireEvent.click(await screen.findByTestId("vamos-comecar"));
     expect((await screen.findAllByText("+55119000002")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Lead 1")).toBeNull();
@@ -157,28 +157,28 @@ describe("Cold call: \"sao joao\" finds the lead \"São João\"", () => {
 // #4167: search applied `l.titulo.toLowerCase().includes(termo)` to both raw sides
 // — ignoring case but not accents. Phone matching already worked and still does.
   const saoJoao = { ...lead(1), titulo: "Padaria São João", telefone: "+5511987654321" };
-  const outro = { ...lead(2), titulo: "Mercado Central", telefone: "+5511911112222" };
-  const dados = { data: { funil: FUNIL, roteiro: "", leads: [saoJoao, outro] } };
+  const other = { ...lead(2), titulo: "Mercado Central", telefone: "+5511911112222" };
+  const data = { data: { funil: PIPELINE, roteiro: "", leads: [saoJoao, other] } };
 
   it("without an accent, the accented deal stays in the queue", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue(dados);
-    render(comQuery(<ColdCall />));
+    vi.mocked(apiClient.get).mockResolvedValue(data);
+    render(withQuery(<ColdCall />));
     await screen.findByText("Padaria São João");
 
-    const campo = screen.getByRole("textbox", { name: "Search by name or phone" });
-    fireEvent.change(campo, { target: { value: "sao joao" } });
+    const field = screen.getByRole("textbox", { name: "Search by name or phone" });
+    fireEvent.change(field, { target: { value: "sao joao" } });
 
     expect(screen.getByText("Padaria São João")).toBeTruthy();
     expect(screen.queryByText("Mercado Central")).toBeNull();
   });
 
   it("the phone still matches after the search term goes through the rule", async () => {
-    vi.mocked(apiClient.get).mockResolvedValue(dados);
-    render(comQuery(<ColdCall />));
+    vi.mocked(apiClient.get).mockResolvedValue(data);
+    render(withQuery(<ColdCall />));
     await screen.findByText("Padaria São João");
 
-    const campo = screen.getByRole("textbox", { name: "Search by name or phone" });
-    fireEvent.change(campo, { target: { value: "8765" } });
+    const field = screen.getByRole("textbox", { name: "Search by name or phone" });
+    fireEvent.change(field, { target: { value: "8765" } });
 
     expect(screen.getByText("Padaria São João")).toBeTruthy();
     expect(screen.queryByText("Mercado Central")).toBeNull();
