@@ -69,11 +69,11 @@ import { podeEditarDiagnostico } from "@/lib/contacts/diagnostico-do-contato";
 
 interface Props {
   contactId: string;
-  /** Painéis de módulo de dados que declaram referência a contato. Resolvido no servidor. */
+  /** Data-module panels declaring a contact reference. Resolved on the server. */
   paineisDeModulo?: { modulo: string; objeto: string }[];
-  /** Módulo opcional `mcp_por_agente` ligado (doc 252). Ausente = desligado. */
+  /** Optional `mcp_por_agente` module enabled (doc 252). Absent = disabled. */
   acessosMcp?: boolean;
-  /** Módulo opcional `crm_b2b` ligado (doc 68, issue #3198). Ausente = desligado. */
+  /** Optional `crm_b2b` module enabled (doc 68, issue #3198). Absent = disabled. */
   b2b?: boolean;
 }
 
@@ -89,35 +89,35 @@ export function ContactDetailClient({
   const q = useContact(contactId);
   const { user, activeOrg } = useAuth();
   const clientesLigado = activeOrg?.cliente_pela_agenda === true;
-  // As DEFINIÇÕES continuam no funil (`crm_pipelines.settings.fields[]`) — só o
-  // VALOR mora no contato. `camposDoFunil` é o mesmo leitor que o Kanban usa.
+  // DEFINITIONS remain in the pipeline (`crm_pipelines.settings.fields[]`) — only the
+  // VALUE lives on the contact. `camposDoFunil` is the same reader Kanban uses.
   const pipelineQuery = useDefaultPipeline(Boolean(activeOrg));
-  // As duas fontes do autocompletar de etiquetas (issue #2732). Os dois hooks
-  // ficam ANTES dos early returns pelo mesmo motivo do `desbloquear` abaixo …
+  // Both tag-autocomplete sources (issue #2732). Both hooks
+  // come BEFORE early returns for the same reason as `desbloquear` below …
   const vocabularioDeEtiquetas = useContactTagVocabulary(activeOrg?.orgId ?? null);
   const canonicalTags = canonicalTagsDoFunil(pipelineQuery.data?.pipeline.settings ?? null);
   const [editOpen, setEditOpen] = useState(false);
   const [anonOpen, setAnonOpen] = useState(false);
-  // Juntar com outra ficha (spec 31, PR A): gestor, mesmo gate da fusão. Fica
-  // antes dos early returns pelo mesmo motivo dos hooks acima.
+  // Merge with another record (spec 31, PR A): manager, same gate as merging. Placed
+  // before early returns for the same reason as the hooks above.
   const podeJuntar = roleAtLeast(activeOrg?.role, "manager");
   const [juntarOpen, setJuntarOpen] = useState(false);
-  // Desfazer o descadastro é o override da regra W-02 — só admin, e auditado.
-  // O hook fica ANTES dos early returns:
+  // Undoing opt-out is the W-02 override — admin only, and audited.
+  // The hook comes BEFORE early returns:
   const desbloquear = useUnblockContact(contactId);
-  // Marcar/desmarcar pessoal (spec 21, etapa 15): os hooks ficam aqui pelo
-  // mesmo motivo do `desbloquear` acima.
+  // Mark/unmark personal (spec 21, stage 15): these hooks belong here for the
+  // same reason as `desbloquear` above.
   const marcarPessoal = useMarkPersonalContact(contactId);
   const desmarcarPessoal = useUnmarkPersonalContact(contactId);
-  // A marca PERMANENTE "sempre atendimento humano" (issue 2379). Os hooks
-  // ficam aqui pelos MESMOS motivos dos de pessoal:
+  // The PERMANENT "sempre atendimento humano" mark (issue 2379). These hooks
+  // belong here for the SAME reasons as the personal-contact hooks:
   const marcarSempreHumano = useMarkAlwaysHumanContact(contactId);
   const desmarcarSempreHumano = useUnmarkAlwaysHumanContact(contactId);
-  // "Não tem interesse" (decisão D3): o desfazer da aba LGPD. O marcar mora em
-  // `BotaoMarcarSemInteresse`, o mesmo do painel da conversa.
+  // "Não tem interesse" (decision D3): undoing from the LGPD tab. Marking belongs to
+  // `BotaoMarcarSemInteresse`, the same component as in the conversation panel.
   const desfazerSemInteresse = useDesfazerSemInteresse(contactId);
 
-  /* Pede o nome da campanha SÓ quando há um anúncio e ainda não há nome. */
+  /* Request the campaign name ONLY when an ad exists and its name is still missing. */
   const metadataDoContato = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
   const temAnuncio =
     typeof metadataDoContato.ad_id === "string" && metadataDoContato.ad_id.trim() !== "";
@@ -146,18 +146,18 @@ export function ContactDetailClient({
   const linksDoContato = linksParaExibir(contact.custom_fields);
   const isAdmin =
     (user.is_platform_admin && !user.support) || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin);
-  // Gerente e dono marcam/desmarcam pessoal (spec 21, decisão 1, D3) — e este
-  // gate fica LADO A LADO com o `isAdmin` do desbloquear, cada um com seu …
+  // Managers and owners mark/unmark personal (spec 21, decision 1, D3) — this
+  // gate sits BESIDE the unblocking `isAdmin`, each with its own …
   const podeMarcarPessoal =
     (user.is_platform_admin && !user.support) ||
     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
-  // Uma decisão, um lugar (lib/contacts/rotulo-do-contato.ts). Esta tela era
-  // uma das DUAS que ignoravam o telefone:
+  // One decision, one place (lib/contacts/rotulo-do-contato.ts). This screen was
+  // one of TWO that ignored the phone number:
   const displayName = rotuloParaAEquipe(contact, t);
 
-  // A recusa de ofertas, lida do `consent` com a MESMA régua das guardas de envio
-  // (`recusaRegistrada`). O botão some quando já há recusa de qualquer origem:
+  // Offer refusal, read from `consent` using the SAME rule as the sending guards
+  // (`recusaRegistrada`). The button disappears for an existing refusal from any source:
   const recusaDeOfertas = lerRecusaSemInteresse(contact.consent);
   const semInteresse = recusaDeOfertas !== null;
   const recusouOfertas = recusaRegistrada(contact.consent, "marketing");
@@ -165,8 +165,8 @@ export function ContactDetailClient({
     (user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
 
-  // Os quatro níveis que quem opera tráfego lê. O jsonb já os recebia dos dois
-  // caminhos de entrada — site e clique-para-WhatsApp — e nenhuma tela o abria.
+  // The four levels traffic operators read. The jsonb already received them from both
+  // inbound paths — website and click-to-WhatsApp — but no screen exposed them.
   const origem = origemDoContato(
     !origemGoogle && hierarquia.data
       ? { ...(contact.source_metadata ?? {}), ...hierarquia.data }
@@ -193,9 +193,9 @@ export function ContactDetailClient({
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          {/* Sem truncar: nome é dado que a tela existe pra mostrar, e cortar
-              com reticências sem um jeito de ver o resto violaria o princípio
-              de nunca esconder informação crítica. Deixa quebrar linha. */}
+          {/* No truncation: names are data this screen exists to show, and truncating
+              with ellipses without a way to see the rest would violate the principle
+              of never hiding critical information. Allow wrapping. */}
           <h1 className="break-words text-2xl font-semibold tracking-tight">{displayName}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {contact.email && <span>{contact.email}</span>}
@@ -207,19 +207,19 @@ export function ContactDetailClient({
               <ChipDeEtiqueta key={t} tag={t} />
             ))}
             {contact.is_blocked && <Badge variant="warning">{t("Blocked")}</Badge>}
-            {/* Selo lido da COLUNA, nunca da etiqueta (critério 5): editar
-                etiquetas não apaga o selo — mesma regra do "Bloqueado" acima. */}
+            {/* Badge read from the COLUMN, never the tag (criterion 5): editing
+                tags does not remove the badge — same rule as "Bloqueado" above. */}
             {contact.is_personal && <Badge variant="secondary">{t("Personal")}</Badge>}
-            {/* O TIPO DO CONTATO (issue 3005, fatia 1): selo lido da COLUNA
-                (`contacts.contact_type`), mesma regra dos de cima — a etiqueta
-                `fornecedor` é de trabalho e removível; o selo não. Só o
-                fornecedor aparece: cliente é o padrão da coluna. */}
+            {/* CONTACT TYPE (issue 3005, slice 1): badge read from the COLUMN
+                (`contacts.contact_type`), same rule as above — the
+                `fornecedor` tag is operational and removable; the badge is not. Only the
+                supplier appears: customer is the column default. */}
             {contact.contact_type === "fornecedor" && (
               <Badge variant="secondary">{t("Supplier")}</Badge>
             )}
-            {/* A marca PERMANENTE (issue 2379): lida da COLUNA, mesma régua do
-                "Bloqueado" e do "Pessoal" — a devolução não a apaga, então o selo
-                continua a verdade mesmo quando a conversa já voltou ao automático. */}
+            {/* The PERMANENT mark (issue 2379): read from the COLUMN, same rule as
+                "Bloqueado" and "Pessoal" — returning does not erase it, so the badge
+                stays truthful even after the conversation returns to automatic handling. */}
             {contact.ai_opt_out && <Badge variant="secondary">{t("Always human support")}</Badge>}
             {semInteresse && <Badge variant="secondary">{t("Not interested in offers")}</Badge>}
             {contact.is_anonymized && <Badge variant="destructive">{t("Anonymized")}</Badge>}
@@ -227,21 +227,21 @@ export function ContactDetailClient({
         </div>
         {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {/* O CAMINHO DE VOLTA do descadastro. Sem ele, o contato que pediu
-                para sair — ou que caiu num falso positivo — ficava preso para
-                sempre: `before-send` recusa todo envio, o funil não cria lead,
-                o follow-up não retoma. A regra W-02 previu o override
-                ("Tenant admin pode desbloquear manualmente; ação auditada") e o
-                produto não tinha porta nenhuma para exercê-lo.
+            {/* The RETURN PATH for opt-out. Without it, a contact requesting
+                to leave — or caught by a false positive — remained trapped
+                forever: `before-send` rejects every send, the pipeline creates no lead,
+                and follow-up does not resume. Rule W-02 provided the override
+                ("Tenant admins may unblock manually; audited action"), but the
+                product had no entry point to exercise it.
 
-                Só ADMIN, como a regra nomeia: desfazer um pedido de descadastro
-                não é editar cadastro, é reabrir um canal que o cliente fechou —
-                e quem clica responde pela decisão. */}
-            {/* Confirmação antes do clique: nenhum caminho do produto bloqueia
-                de novo à mão (o único escritor de is_blocked=true é o STOP do
-                próprio cliente, em lib/channels/pos-entrada.ts), então um clique
-                errado ao lado do "Editar" reabriria um canal que só o cliente
-                consegue fechar outra vez. */}
+                ADMIN only, as the rule states: undoing an opt-out
+                is not editing a record, but reopening a channel the customer closed —
+                and the person clicking is accountable for the decision. */}
+            {/* Confirmation before clicking: no product path manually blocks
+                again (the only writer of is_blocked=true is the customer's own STOP,
+                in lib/channels/pos-entrada.ts), so a mistaken click
+                beside "Editar" would reopen a channel only the customer
+                can close again. */}
             {contact.is_blocked && isAdmin && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -266,9 +266,9 @@ export function ContactDetailClient({
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {/* PESSOAL (spec 21, etapa 15): gerente marca e desmarca; sem
-                exceção de envio — quem é pessoal não recebe por nenhum caminho.
-                Marcar confirma (esconde da operação); desmarcar é direto. */}
+            {/* PERSONAL (spec 21, stage 15): managers mark and unmark; no
+                sending exceptions — personal contacts receive nothing through any path.
+                Marking requires confirmation (hides from operations); unmarking is direct. */}
             {!contact.is_personal && podeMarcarPessoal && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -310,11 +310,11 @@ export function ContactDetailClient({
                 </span>
               </Button>
             )}
-            {/* SEMPRE ATENDIMENTO HUMANO (issue 2379): a marca que a devolução
-                NÃO desfaz — nem a manual, nem a automática do cron. Marcar
-                confirma (a IA para de vez); remover é direto e NÃO devolve o
-                atendimento, que continua sendo gesto do botão "Devolver ao
-                automático". Mesmo gate de pessoal: decisão operacional. */}
+            {/* ALWAYS HUMAN SERVICE (issue 2379): the mark that returning
+                DOES NOT undo — neither manually nor automatically through cron. Marking
+                requires confirmation (AI stops permanently); removal is direct and does NOT return
+                handling to automatic mode, which remains the action of the "Devolver ao
+                automático" button. Same personal-contact gate: an operational decision. */}
             {!contact.ai_opt_out && podeMarcarPessoal && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -360,8 +360,8 @@ export function ContactDetailClient({
                 </span>
               </Button>
             )}
-            {/* SEM INTERESSE (decisão D3): quem ouviu o "não" registra. Confirma antes,
-                porque só um administrador desfaz (aba LGPD). Não bloqueia o contato. */}
+            {/* NOT INTERESTED (decision D3): whoever heard "não" records it. Confirm first,
+                because only an administrator can undo it (LGPD tab). Does not block the contact. */}
             {!recusouOfertas && podeMarcarSemInteresse && <BotaoMarcarSemInteresse contactId={contactId} />}
             <DialButton contactId={contactId} hasPhone={!!contact.phone_number} />
             {podeJuntar && (
@@ -384,10 +384,10 @@ export function ContactDetailClient({
 
       <ConversaNoDossie conversa={contact.conversa} />
 
-      {/* ANTES das abas, e não dentro de uma delas: é o único conteúdo desta
-          tela que PEDE uma ação. Enterrado numa aba, viraria pendência que só
-          quem já sabe que existe encontra — e a fila deixaria de ser fila.
-          Some sozinho quando não há nada aguardando. */}
+      {/* BEFORE the tabs, not inside one: this is the only screen content
+          that REQUESTS action. Buried in a tab, it would become a pending item only
+          people already aware of it could find — and the queue would cease to be a queue.
+          Disappears automatically when nothing is waiting. */}
       {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
         <PropostasDeDado
           contactId={contactId}
@@ -417,7 +417,7 @@ export function ContactDetailClient({
               </div>
               {contact.address_book_name && (
                 <div>
-                  {/* Só a equipe vê: nenhuma mensagem usa este nome (PR #2439). */}
+                  {/* Team-only: no message uses this name (PR #2439). */}
                   <dt className="text-xs uppercase text-muted-foreground">{t("Name in the phone's contacts")}</dt>
                   <dd className="mt-1">{contact.address_book_name}</dd>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -430,9 +430,9 @@ export function ContactDetailClient({
                 <dd className="mt-1">{contact.email ?? "—"}</dd>
               </div>
               {/*
-                Os telefones da ficha (Spec 31). Sem extra, a linha segue como hoje
-                ("Telefone", com o tipo ao lado); com extra, "Telefones" lista o
-                principal e os extras. Quem tem papel `agent` ou acima edita aqui.
+                Record phone numbers (Spec 31). Without extras, the row stays as today
+                ("Telefone", with the type beside it); with extras, "Telefones" lists the
+                primary and extra numbers. Users with `agent` or higher edit here.
               */}
               <TelefonesDaFicha
                 contato={contact}
@@ -447,12 +447,12 @@ export function ContactDetailClient({
                 </div>
               )}
               {/*
-                A data gravada pelo "Editar contato" (e pela proposta aprovada),
-                enxergada aqui — é ela que o cron `contact-birthdays` lê para
-                emitir `contact.birthday`. A string vira `dd/MM/yyyy` PELOS
-                PEDAÇOS: `new Date("1990-09-14")` nasce à meia-noite em UTC, e
-                `format` no fuso da tela (UTC-3) devolveria 13/09 — o
-                aniversário de ontem para quem olha.
+                The date saved by "Editar contato" (and an approved proposal),
+                shown here — the `contact-birthdays` cron reads it to
+                emit `contact.birthday`. Convert the string to `dd/MM/yyyy` BY
+                PARTS: `new Date("1990-09-14")` starts at midnight UTC, and
+                `format` in the screen's timezone (UTC-3) would return 13/09 —
+                yesterday's birthday to the viewer.
               */}
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">
@@ -473,11 +473,11 @@ export function ContactDetailClient({
                 </div>
               )}
               {/*
-                A origem sai do `source_metadata` quando ele tem algo melhor a
-                dizer, e cai na coluna `source` quando não tem. Antes esta linha
-                lia só a coluna, e a resposta era `site` para quem chegou pelo
-                link do site, ou o nome da plataforma para quem clicou num
-                anúncio — mesmo com o `utm_source` da campanha gravado ao lado.
+                Source comes from `source_metadata` when it has more useful information,
+                falling back to the `source` column otherwise. Previously, this row
+                read only the column, yielding `site` for website-link arrivals,
+                or the platform name for ad clicks — even with the
+                campaign's `utm_source` saved alongside it.
               */}
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
@@ -510,10 +510,10 @@ export function ContactDetailClient({
                 </dd>
               </div>
               {/*
-                Escondido quando nulo, em vez de mostrar "—": aqui a ausência não
-                é dado faltando, é "ainda não é cliente". Um travessão nesta
-                linha leria como falha de cadastro. E escondido com a regra
-                "Clientes pela agenda" desligada: a data está congelada.
+                Hidden when null instead of showing "—": absence here does not mean
+                missing data, but "not yet a customer". A dash on this
+                row would suggest incomplete registration. Also hidden when the
+                "Clientes pela agenda" rule is disabled: the date is frozen.
               */}
               {clientesLigado && contact.first_service_at && (
                 <div>
@@ -539,11 +539,11 @@ export function ContactDetailClient({
               </div>
             </dl>
           </Card>
-          {/* DE QUEM É ESTE TELEFONE (issue #3198): só com o módulo "Empresas e
-              pessoas" ligado. Desligado, nada é montado e nenhuma rota B2B é
-              chamada — a ficha fica exatamente como era. Logo abaixo dos dados do
-              contato, antes da Carteira: no B2B, "quem é e de que empresa" vem
-              antes de "quem atende". */}
+          {/* WHOSE PHONE IS THIS (issue #3198): only with the "Empresas e
+              pessoas" module enabled. When disabled, nothing mounts and no B2B route is
+              called — the record stays exactly as before. Immediately below contact
+              data, before Carteira: in B2B, "who and which company" comes
+              before "who handles the customer". */}
           {b2b && !contact.is_anonymized && (
             <div className="mt-4">
               <PessoaDoContato
@@ -560,13 +560,13 @@ export function ContactDetailClient({
               />
             </div>
           )}
-          {/* CARTEIRA DO CLIENTE (#2591): de quem é este cliente. Fica na Visão
-              geral, junto dos dados que dizem "quem é esta pessoa" — quem atende
-              responde a pergunta antes de prometer o negócio, e o seletor de dono
-              aparece para quem o servidor autoriza NAQUELE cliente: `manager`+ e o
-              Atendente que atende o cliente (#3746). Quem decide é o `pode_alterar`
-              do GET, não o papel lido aqui. Só de `agent` para cima: é o piso do
-              GET da carteira, e o `viewer` receberia 403. */}
+          {/* CUSTOMER OWNERSHIP (#2591): whose customer this is. Located in Visão
+              geral beside the data explaining "who this person is" — the attendant
+              answers this before promising a deal, and the owner selector
+              appears for users authorized by the server for THAT customer: `manager`+ and the
+              attendant handling the customer (#3746). The GET's `pode_alterar`
+              decides, not the role read here. Only `agent` and higher: the ownership
+              GET's minimum, since `viewer` would receive 403. */}
           {activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent && (
             <div className="mt-4">
               <CartaoDaCarteira contactId={contactId} />
@@ -575,18 +575,18 @@ export function ContactDetailClient({
           <div className="mt-4">
             <RoteirosDoContato contactId={contactId} />
           </div>
-          {/* AS ÚLTIMAS COMPRAS (issue #3179): a MESMA seção do painel do Inbox,
-              na ficha do contato — negócios ganhos em todos os funis, com data,
-              título, valor, campos escolhidos pela organização e atalho. */}
+          {/* RECENT PURCHASES (issue #3179): the SAME section as in the Inbox panel,
+              on the contact record — won deals across all pipelines with date,
+              title, value, organization-selected fields and a shortcut. */}
           {!contact.is_anonymized && (
             <div className="mt-4">
               <UltimasComprasDoContato contactId={contactId} />
             </div>
           )}
           {/*
-            O que os módulos de dados instalados guardam sobre esta pessoa. A lista vem do servidor e
-            é vazia quando não há módulo com ficha de contato — então quem não instalou nada não vê
-            nada a mais, que é o estado de primeira classe do não-negociável 1.
+            What installed data modules store about this person. The list comes from the server and
+            is empty when no module has a contact record — users who installed nothing see
+            nothing extra, a first-class state under non-negotiable 1.
           */}
           {paineisDeModulo.map((painel) => (
             <div className="mt-4" key={`${painel.modulo}:${painel.objeto}`}>
@@ -603,8 +603,8 @@ export function ContactDetailClient({
           <TimelineView contactId={contactId} />
         </TabsContent>
 
-        {/* Os dados da EMPRESA que a prospecção usa (segmento, CNPJ, links,
-            diagnóstico e oferta). Lidos e gravados só pelo esquema central,
+        {/* COMPANY data used by prospecting (segment, CNPJ, links,
+            diagnostic and offer). Read and written only through the central schema,
             lib/contacts/diagnostico-do-contato.ts. */}
         <TabsContent value="diagnostico" className="mt-4">
           <DiagnosticoDoContato
@@ -617,17 +617,17 @@ export function ContactDetailClient({
 
         {isAdmin && (
           <TabsContent value="lgpd" className="mt-4 space-y-4">
-            {/* Acessos OAuth do contato a servidores MCP externos (9095). */}
+            {/* The contact's OAuth access to external MCP servers (9095). */}
             {acessosMcp && <AcessosMcpDoContato contactId={contactId} />}
-            {/* A volta da recusa "sem interesse" (decisão D3). Só a que o produto gravou:
-                a revogação vinda da captação não se desfaz por aqui. */}
+            {/* Undoing the "sem interesse" refusal (decision D3). Only refusals recorded by the product:
+                revocation received through capture cannot be undone here. */}
             {semInteresse && (
               <Card className="space-y-4 p-4" data-testid="recusa-de-ofertas">
                 <div>
                   <h2 className="text-lg font-semibold">{t("Offers declined")}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {/* Sem data legível (`declinedAt: null`), a frase perde o "em" e a vírgula:
-                        "Recusa registrada pela equipe.", nunca "Recusa registrada em, pela equipe." */}
+                    {/* Without a readable date (`declinedAt: null`), remove "em" and the comma:
+                        "Recusa registrada pela equipe.", never "Recusa registrada em, pela equipe." */}
                     {recusaDeOfertas?.declinedAt
                       ? `${t("Refusal recorded on")} ${format(new Date(recusaDeOfertas.declinedAt), "dd/MM/yyyy", { locale: localeDaData })}, `
                       : `${t("Refusal recorded")} `}
@@ -638,8 +638,8 @@ export function ContactDetailClient({
                     {t("This contact said they are not interested and is left out of prospecting and campaigns.")}
                   </p>
                 </div>
-                {/* Só administrador desfaz (a rota cobra `requireRole("admin")`): a aba
-                    LGPD inteira já só aparece para `isAdmin`. */}
+                {/* Only administrators can undo (the route enforces `requireRole("admin")`): the
+                    entire LGPD tab is already visible only to `isAdmin`. */}
                 {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>

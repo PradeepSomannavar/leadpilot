@@ -44,8 +44,8 @@ const SOURCE_OPTIONS = [
   { value: "nuvemshop", label: "Nuvemshop" },
   { value: "import_csv", label: "Imported (CSV)" },
   { value: ORIGEM_AGENDA_DO_CELULAR, label: "Phone contacts" },
-  // Os dois valores que a atribuição de anúncio grava em `contacts.source`
-  // (`PlataformaDeAnuncio` em lib/leads/atribuicao-de-anuncio.ts).
+  // The two values ad attribution writes to `contacts.source`
+  // (`PlataformaDeAnuncio` in lib/leads/atribuicao-de-anuncio.ts).
   { value: "meta_ads", label: "Meta ad" },
   { value: "google_ads", label: "Google ad" },
 ];
@@ -58,13 +58,13 @@ export function ContactsListClient() {
   const clientesLigado = orgAtiva?.cliente_pela_agenda === true;
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  // VÁRIAS etiquetas com E/OU (#1274). O estado é a LISTA, e uma etiqueta só é
-  // a lista de um — o que faz "nenhuma escolha" e "vip escolhida" passarem pelo …
+  // MULTIPLE tags with AND/OR (#1274). State is the LIST, and one tag is
+  // a one-item list — making "nenhuma escolha" and "vip escolhida" go through …
   const [tags, setTags] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState<ModoDeEtiqueta | undefined>(undefined);
   const [source, setSource] = useState<string | undefined>(undefined);
-  // Só pessoais (spec 21, etapa 15 — filtro "Pessoais"): ligado lista SÓ
-  // pessoais (`?pessoais=true`, etapa 13); desligado é o padrão que exclui.
+  // Personal only (spec 21, stage 15 — "Pessoais" filter): enabled lists ONLY
+  // personal contacts (`?pessoais=true`, stage 13); disabled is the excluding default.
   const [soPessoais, setSoPessoais] = useState(false);
   const [orderBy, setOrderBy] = useState<ContactOrderBy>("last_activity_at");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("desc");
@@ -94,7 +94,7 @@ export function ContactsListClient() {
   );
   const q = useContactList(filters);
 
-  // LOTE (#2484, fatia F3): a seleção múltipla e a barra de ações dos contatos.
+  // BULK (#2484, slice F3): contact multiselection and action bar.
   const podeAgirEmLote = usePermission("contact.update");
   const podeMudarResponsavel = usePermission("contact.carteira");
   const selecao = useSelecaoEmLote();
@@ -107,7 +107,7 @@ export function ContactsListClient() {
       lote.mutate(
         { ids, ...args },
         {
-          // A seleção é limpa depois do lote, aconteça o que acontecer:
+          // Clear the selection after the bulk operation, whatever happens:
           onSuccess: () => selecao.limpar(),
         },
       );
@@ -123,8 +123,8 @@ export function ContactsListClient() {
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
     for (const c of allContacts) for (const tag of c.tags) set.add(tag);
-    // `cliente` na lista mesmo que nenhum contato da página carregada a tenha —
-    // COM A REGRA LIGADA.
+    // Include `cliente` even if no contact on the loaded page has it —
+    // WITH THE RULE ENABLED.
     if (clientesLigado) set.add(TAG_DE_CLIENTE);
     return Array.from(set).sort();
   }, [allContacts, clientesLigado]);
@@ -141,13 +141,13 @@ export function ContactsListClient() {
     [orderBy],
   );
 
-  // O MESMO gate da rota (`requireRole("manager")`): um botão que só devolve
-  // 403 é armadilha — quem tem papel de leitura nem vê a porta.
+  // The SAME gate as the route (`requireRole("manager")`): a button only returning
+  // 403 is a trap — read-only users do not even see the entry point.
   const podeExportar = roleAtLeast(orgAtiva?.role, "manager");
 
   /**
-   * Exportar é exportar o QUE A TELA ESTÁ MOSTRANDO: os mesmos filtros da lista
-   * viajam na query (busca, etiquetas em E/OU, origem, pessoais), sem `cursor` …
+   * Export means exporting WHAT THE SCREEN SHOWS: the same list filters
+   * travel in the query (search, AND/OR tags, source, personal), without `cursor` …
    */
   const exportar = useCallback(
     (formato: FormatoDeExport) => {
@@ -160,8 +160,8 @@ export function ContactsListClient() {
         order_by: orderBy,
         order_dir: orderDir,
       });
-      // `Content-Disposition: attachment` na resposta faz o navegador baixar,
-      // não navegar — o mesmo gesto do "Exportar CSV" da tela de auditoria.
+      // `Content-Disposition: attachment` makes the browser download the response,
+      // not navigate — the same action as "Exportar CSV" on the audit screen.
       window.location.href = `/api/v1/contacts/export?${qs}`;
     },
     [search, tags, tagMode, source, soPessoais, orderBy, orderDir],
@@ -177,22 +177,22 @@ export function ContactsListClient() {
           </p>
         </div>
         {/*
-          A estrutura é a da main (o "Importar CSV" do PR #313). Os botões
-          QUEBRAM linha em vez de passar da tela: o `whitespace-nowrap` do
-          Button impede o rótulo de comprimir, e sem `flex-wrap` a fila
-          estourava em 390px (medido: "Novo contato" em 446–585). O `shrink-0`
-          do PR #267 saiu por outro motivo: com o header em linha (sm+), ele
-          esmagava o título até largura 0. O `flex-wrap` do header faz o mesmo
-          um nível acima: quando título e botões não cabem lado a lado, os
-          botões descem de linha e o título não é espremido. Onde cabem
-          (1280px), nada muda.
+          Structure follows main ("Importar CSV" from PR #313). Buttons
+          WRAP instead of overflowing: Button's `whitespace-nowrap`
+          prevents labels from shrinking, and without `flex-wrap` the row
+          overflowed at 390px (measured: "Novo contato" at 446–585). The `shrink-0`
+          from PR #267 was removed for another reason: with a row header (sm+), it
+          squeezed the title to width 0. Header `flex-wrap` does the same
+          one level up: when title and buttons cannot fit side by side, the
+          buttons wrap and the title is not squeezed. Where they fit
+          (1280px), nothing changes.
         */}
         <div className="flex flex-wrap items-center gap-2">
           {/*
-            A porta do recurso de duplicados fica AQUI, na tela que já existe, e
-            não num item de menu novo: quem descobre que tem contato repetido
-            descobre olhando a lista, e a barra lateral não precisa crescer para
-            um trabalho que se faz de vez em quando.
+            The duplicates entry point belongs HERE, on the existing screen, not
+            in a new menu item: users discover duplicate contacts
+            by looking at the list, and the sidebar need not grow for
+            an occasional task.
           */}
           <Button variant="outline" onClick={() => setDuplicadosOpen(true)}>
             <UsersThree size={16} weight="bold" aria-hidden />
@@ -203,22 +203,22 @@ export function ContactsListClient() {
             <span>{t("Import CSV")}</span>
           </Button>
           {/*
-            O lado de cá do mesmo gesto (#2736): a base que a equipe já tem
-            mora na agenda do celular pareado, e ela não passa por CSV nenhum.
-            Colado ao "Importar CSV" de propósito — os dois são "trazer base de
-            fora", e separá-los em cantos diferentes da tela faria cada um
-            parecer um recurso que o outro não é.
+            This side of the same action (#2736): the team's existing contacts
+            live in the paired phone's address book and never pass through CSV.
+            Deliberately beside "Importar CSV" — both bring contacts
+            from outside, and placing them in different corners would make each
+            seem like a capability the other lacks.
           */}
           <Button variant="outline" onClick={() => setSyncOpen(true)}>
             <ArrowsClockwise size={16} weight="bold" aria-hidden />
             <span>{t("Sync contacts")}</span>
           </Button>
           {/*
-            A porta de VOLTA do mesmo dado: importar sem exportar deixava o CRM
-            como saída única (SSH + psql), e o celular nem importa CSV — importa
-            vCard. Os dois formatos moram num menu porque são dois arquivos
-            diferentes para dois destinos diferentes, e um botão por formato
-            dobraria a largura do header numa tela de 390px.
+            The RETURN path for the same data: importing without exporting left the CRM
+            with only one exit (SSH + psql), and phones do not import CSV — they import
+            vCard. Both formats share a menu because they are two different files
+            for two different destinations, and one button per format
+            would double the header width on a 390px screen.
           */}
           {podeExportar && (
             <DropdownMenu>
@@ -265,9 +265,9 @@ export function ContactsListClient() {
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" disabled={tagOptions.length === 0}>
               {tags[0] ? <PontoDaEtiqueta tag={tags[0]} className="mr-2" /> : null}
-              {/* Resumo, e não a lista inteira: o gatilho tem a largura do filtro de
-                  origem ao lado. Uma etiqueta mostra o nome; duas mostram a
-                  primeira e o resto em contagem. */}
+              {/* Summary, not the full list: the trigger matches the adjacent
+                  source filter's width. One tag shows its name; two show the
+                  first and a count of the rest. */}
               {tags.length === 0
                 ? `${t("Tag")}: ${t("all")}`
                 : tags.length === 1
@@ -286,9 +286,9 @@ export function ContactsListClient() {
             >
               {t("All")}
             </DropdownMenuItem>
-            {/* O E/OU so aparece com DUAS etiquetas: com uma so o parametro nao
-                muda o resultado, e um controle que nao muda nada e pior do que
-                nenhum. */}
+            {/* AND/OR appears only with TWO tags: with one, the parameter does not
+                change the result, and a control that changes nothing is worse than
+                none. */}
             {tags.length > 1 && (
               <>
                 <DropdownMenuSeparator />
@@ -302,10 +302,10 @@ export function ContactsListClient() {
               </>
             )}
             <DropdownMenuSeparator />
-            {/* `DropdownMenuCheckboxItem` marca e NAO fecha o menu — e o
-                `onSelect` com `preventDefault` trava esse comportamento, porque
-                o item de checkbox fecha por padrao. Sem isso, escolher a segunda
-                etiqueta exigiria reabrir o menu. */}
+            {/* `DropdownMenuCheckboxItem` selects WITHOUT closing the menu — and
+                `onSelect` with `preventDefault` ensures this behavior, because
+                checkbox items close by default. Otherwise, choosing a second
+                tag would require reopening the menu. */}
             {tagOptions.map((tagOption) => (
               <DropdownMenuCheckboxItem
                 key={tagOption}
@@ -316,8 +316,8 @@ export function ContactsListClient() {
                     ? tags.filter((et) => et !== tagOption)
                     : [...tags, tagOption];
                   setTags(proximas);
-                  // O modo so faz sentido com DUAS: com uma so ele nao muda o
-                  // resultado, e o `&modo=ou` na URL seria ruido.
+                  // The mode matters only with TWO: with one, it does not change
+                  // the result, and `&modo=ou` in the URL would be noise.
                   setTagMode(proximas.length > 1 ? tagMode : undefined);
                 }}
                 onSelect={(e) => e.preventDefault()}
@@ -344,9 +344,9 @@ export function ContactsListClient() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Só pessoais: o filtro que acha quem saiu da operação — e a porta do
-            desmarcar em lote mental (abre a ficha e desmarca um a um). O
-            `data-testid` é contrato do e2e da spec. */}
+        {/* Personal only: finds contacts removed from operations — and enables
+            mentally grouped deselection (open each record and deselect individually). The
+            `data-testid` is part of the spec's e2e contract. */}
         <Button
           variant={soPessoais ? "default" : "outline"}
           size="sm"
@@ -433,8 +433,8 @@ export function ContactsListClient() {
         </Card>
       ) : (
         <>
-          {/* Abaixo de `md` a tabela vira cartão e o cabeçalho some, levando a
-              caixa "selecionar todas": este botão é a porta que a substitui. */}
+          {/* Below `md`, the table becomes cards and the header disappears with its
+              "selecionar todas" checkbox: this button is the replacement entry point. */}
           {podeAgirEmLote && (
             <Button
               size="sm"
@@ -451,8 +451,8 @@ export function ContactsListClient() {
               orderBy={orderBy}
               orderDir={orderDir}
               onSort={handleSort}
-              // Sem `contact.update` não há barra, então as caixas seriam um
-              // controle que marca e não leva a nada:
+              // Without `contact.update` there is no bar, so checkboxes would be a
+              // control that selects without leading to anything:
               selecionados={podeAgirEmLote ? selecao.selecionados : undefined}
               onAlternarSelecao={podeAgirEmLote ? selecao.alternar : undefined}
               onSelecionarTodosVisiveis={

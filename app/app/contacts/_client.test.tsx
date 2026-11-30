@@ -78,8 +78,8 @@ beforeEach(() => {
 describe("contact list checkboxes", () => {
   it("an editor sees a checkbox per row plus 'selecionar todas'", () => {
     renderLista();
-    // Controle positivo: a consulta acha as caixas quando elas existem, então
-    // o zero do caso de baixo é ausência, e não sonda cega.
+    // Positive control: the query finds checkboxes when present, so
+    // zero in the case below means absence, not a blind probe.
     expect(caixas()).toHaveLength(3);
   });
 
@@ -91,8 +91,8 @@ describe("contact list checkboxes", () => {
     expect(screen.queryByRole("button", { name: "Select all visible contacts" })).toBeNull();
   });
 
-  // Abaixo de `md` o cabeçalho da tabela some (lista em cartão), e com ele a
-  // caixa "selecionar todas": o botão é a porta que a substitui.
+    // Below `md`, the table header disappears (card list), along with its
+    // "selecionar todas" checkbox: the button is the replacement entry point.
   it("the mobile 'Selecionar todos' button selects every row", async () => {
     const user = userEvent.setup();
     renderLista();

@@ -19,8 +19,8 @@ export default async function ContactDetailPage({
 
   const { id } = await params;
   const supabase = await createClient();
-  // Filtra a org ATIVA, não só a RLS: para quem é membro de duas organizações a
-  // policy deixa passar as duas, e a tela abriria o contato da org que não está …
+  // Filter the ACTIVE org, not just RLS: for members of two organizations, the
+  // policy permits both, and the screen would open a contact from the org that is not …
   const { data: contact } = await supabase
     .from("contacts")
     .select("id, organization_id")
@@ -28,14 +28,14 @@ export default async function ContactDetailPage({
     .eq("id", id)
     .maybeSingle();
   if (!contact) notFound();
-  // Resolvido no servidor: a lista de painéis de módulo não precisa de rota pública própria, e a
-  // função nunca lança — ficha de contato é jornada do NÚCLEO, e não depende de extensão (nn.1). …
+  // Resolved on the server: the module-panel list needs no public route of its own, and the
+  // function never throws — contact records are a CORE journey independent of extensions (nn.1). …
   const paineisDeModulo = await paineisDaEntidade("contato", activeOrg.orgId);
-  // Módulo opcional `mcp_por_agente` (doc 252): desligado, a lista de acessos do
-  // contato a servidores MCP externos não aparece na aba LGPD.
+  // Optional `mcp_por_agente` module (doc 252): when disabled, the contact's access
+  // list for external MCP servers is absent from the LGPD tab.
   const acessosMcp = await moduloLigado(createAdminClient(), "mcp_por_agente");
-  // Módulo opcional `crm_b2b` (doc 68, issue #3198): desligado, a ficha não
-  // ganha o cartão "Pessoa" nem chama rota de empresas e pessoas.
+  // Optional `crm_b2b` module (doc 68, issue #3198): when disabled, the record gets
+  // no "Pessoa" card and calls no company/people route.
   const b2b = await moduloLigado(createAdminClient(), "crm_b2b");
   return (
     <ContactDetailClient
