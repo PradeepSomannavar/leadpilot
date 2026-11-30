@@ -60,8 +60,8 @@ async function hidratar(permissao: NotificationPermissionState) {
   return { container, errosDeHidratacao, divergencias, pushes };
 }
 
-describe("Configurações › Notificações hidrata sem divergir da permissão do navegador", () => {
-  it("permissão concedida: depois de recarregar, os interruptores de Push ficam habilitados", async () => {
+describe("Configurações › Notificações hydrates without diverging from browser permission", () => {
+  it("permission granted: after reloading, Push switches are enabled", async () => {
     const { errosDeHidratacao, divergencias, pushes } = await hidratar("granted");
     expect(pushes).toHaveLength(8);
     expect(
@@ -72,7 +72,7 @@ describe("Configurações › Notificações hidrata sem divergir da permissão 
     expect(divergencias).toEqual([]);
   });
 
-  it("permissão negada: o aviso de bloqueio aparece sem erro de hidratação (#418)", async () => {
+  it("permission denied: the blocked warning appears without a hydration error (#418)", async () => {
     const { container, errosDeHidratacao, divergencias, pushes } = await hidratar("denied");
     expect(errosDeHidratacao).toEqual([]);
     expect(divergencias).toEqual([]);
@@ -80,7 +80,7 @@ describe("Configurações › Notificações hidrata sem divergir da permissão 
     expect(pushes.every((b) => b.disabled)).toBe(true);
   });
 
-  it("controle: sem `Notification` no navegador, tudo segue desabilitado e sem aviso de bloqueio", async () => {
+  it("control: without `Notification` in the browser, everything stays disabled without a blocked warning", async () => {
     const { container, errosDeHidratacao, pushes } = await hidratar("unsupported");
     expect(errosDeHidratacao).toEqual([]);
     expect(pushes.every((b) => b.disabled)).toBe(true);

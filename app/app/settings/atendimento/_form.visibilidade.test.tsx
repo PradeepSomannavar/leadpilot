@@ -42,8 +42,8 @@ function textoDaOpcao(valor: string): string {
 
 const MODOS_RESTRITIVOS = ["own_and_unassigned", "own"] as const;
 
-describe("#4381 — o texto dos modos diz o que fica de fora E o que continua visível", () => {
-  it("em português, as três opções avisam que Contatos, empresas e pessoas continuam visíveis", () => {
+describe("#4381 — mode descriptions explain what is excluded AND what remains visible", () => {
+  it("in Portuguese, all three options explain that Contatos, companies and people remain visible", () => {
     renderizar("pt-BR");
 
     expect(textoDaOpcao("all")).toContain("Contacts, companies and people remain visible to the whole company.");
@@ -55,7 +55,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     }
   });
 
-  it("em português, o que cada modo esconde fica limitado a conversas e negócios", () => {
+  it("in Portuguese, each mode hides only conversations and deals", () => {
     renderizar("pt-BR");
 
     // O modo estrito continua dizendo o que some (conversa e negócio) e o
@@ -74,7 +74,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     }
   });
 
-  it("em espanhol, as três opções saem traduzidas e dizem a mesma coisa", () => {
+  it("in Spanish, all three options are translated and say the same thing", () => {
     renderizar("es");
 
     for (const modo of ["all", ...MODOS_RESTRITIVOS] as const) {
@@ -86,7 +86,7 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     }
   });
 
-  it("a promessa do texto casa com a policy: a leitura de contacts é por empresa, não por modo", () => {
+  it("the text's promise matches the policy: reading contacts is per company, not per mode", () => {
     const pasta = join(__dirname, "..", "..", "..", "..", "supabase", "migrations");
     const comAPolicy = readdirSync(pasta)
       .filter((arquivo) => arquivo.endsWith(".sql"))
@@ -110,14 +110,14 @@ describe("#4381 — o texto dos modos diz o que fica de fora E o que continua vi
     expect(policy).toContain("fn_user_org_ids");
   });
 
-  it("controle positivo: os títulos das opções não mudaram", () => {
+  it("positive control: option titles have not changed", () => {
     renderizar("pt-BR");
     expect(screen.getByText("Everyone sees everything")).toBeInTheDocument();
     expect(screen.getByText("Their own, plus the ones that don't have an owner yet")).toBeInTheDocument();
     expect(screen.getByText("Only their own")).toBeInTheDocument();
   });
 
-  it("controle positivo: escolher cada opção continua salvando o mesmo valor", async () => {
+  it("positive control: choosing each option still saves the same value", async () => {
     renderizar("pt-BR");
 
     for (const modo of ["own_and_unassigned", "own"] as const) {

@@ -33,8 +33,8 @@ function corpoDoPatch(): Record<string, unknown> {
   return JSON.parse((chamada![1] as { body: string }).body) as Record<string, unknown>;
 }
 
-describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
-  it("desligado por padrão: sem campo de minutos, e o corpo salvo leva null", async () => {
+describe("Customer service distribution — return to the agent automatically", () => {
+  it("disabled by default: no minutes field, and the saved body carries null", async () => {
     render(<AtendimentoForm initial={{ ...inicial, mode: "round_robin" }} />);
     expect(screen.getByTestId("devolver-sozinho")).not.toBeChecked();
     expect(screen.queryByLabelText("Minutes without a reply from the team")).not.toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
     expect(corpoDoPatch()).toMatchObject({ mode: "manual", handoff_return_after_minutes: null });
   });
 
-  it("ligar sugere 60 min, aceita outro valor e o corpo salvo leva os minutos", async () => {
+  it("enabling suggests 60 min, accepts another value and saves the minutes in the body", async () => {
     render(<AtendimentoForm initial={inicial} />);
     fireEvent.click(screen.getByTestId("devolver-sozinho"));
 
@@ -59,7 +59,7 @@ describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
     expect(corpoDoPatch()).toMatchObject({ handoff_return_after_minutes: 45 });
   });
 
-  it("desligar de novo volta a null — não guarda o número escondido", async () => {
+  it("disabling again restores null — does not retain a hidden number", async () => {
     render(<AtendimentoForm initial={{ ...inicial, handoff_return_after_minutes: 90 }} />);
     expect(screen.getByLabelText("Minutes without a reply from the team")).toHaveValue(90);
     fireEvent.click(screen.getByTestId("devolver-sozinho"));
@@ -70,7 +70,7 @@ describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
     expect(corpoDoPatch()).toMatchObject({ handoff_return_after_minutes: null });
   });
 
-  it("aceita 5.000 minutos: salva 5.000 no corpo e o campo anuncia o teto de 30 dias", async () => {
+  it("accepts 5.000 minutes: saves 5.000 in the body and the field reports the 30-day cap", async () => {
     render(<AtendimentoForm initial={inicial} />);
     fireEvent.click(screen.getByTestId("devolver-sozinho"));
 
@@ -83,12 +83,12 @@ describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
     expect(corpoDoPatch()).toMatchObject({ handoff_return_after_minutes: 5000 });
   });
 
-  it("empresa com 5.000 minutos salvos vê 5.000 no campo ao recarregar", () => {
+  it("a company with 5.000 saved minutes sees 5.000 in the field after reloading", () => {
     render(<AtendimentoForm initial={{ ...inicial, handoff_return_after_minutes: 5000 }} />);
     expect(screen.getByLabelText("Minutes without a reply from the team")).toHaveValue(5000);
   });
 
-  it("controle do outro knob: o silêncio do celular continua com teto de 24 h", () => {
+  it("control for the other setting: mobile silence still has a 24 h cap", () => {
     render(<AtendimentoForm initial={inicial} />);
     expect(screen.getByLabelText("Minutes of AI silence after a reply from the phone")).toHaveAttribute(
       "max",
@@ -97,8 +97,8 @@ describe("Distribuição de atendimento — devolver ao agente sozinho", () => {
   });
 });
 
-describe("Distribuição de atendimento — a conversa fica com quem atendeu", () => {
-  it("desligado por padrão, e salvar outra coisa manda false", async () => {
+describe("Customer service distribution — the conversation stays with the person who handled it", () => {
+  it("disabled by default, and saving another setting sends false", async () => {
     render(<AtendimentoForm initial={inicial} />);
     expect(screen.getByTestId("fica-com-quem-atendeu")).not.toBeChecked();
     fireEvent.click(screen.getByTestId("opcao-modo-round_robin"));
@@ -107,7 +107,7 @@ describe("Distribuição de atendimento — a conversa fica com quem atendeu", (
     expect(corpoDoPatch()).toMatchObject({ conversation_stays_with_attendant: false });
   });
 
-  it("ligar manda true", async () => {
+  it("enabling sends true", async () => {
     render(<AtendimentoForm initial={inicial} />);
     fireEvent.click(screen.getByTestId("fica-com-quem-atendeu"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -115,16 +115,16 @@ describe("Distribuição de atendimento — a conversa fica com quem atendeu", (
     expect(corpoDoPatch()).toMatchObject({ conversation_stays_with_attendant: true });
   });
 
-  it("empresa com o ajuste ligado vê a caixa marcada", () => {
+  it("a company with the setting enabled sees the checkbox selected", () => {
     render(<AtendimentoForm initial={{ ...inicial, conversation_stays_with_attendant: true }} />);
     expect(screen.getByTestId("fica-com-quem-atendeu")).toBeChecked();
   });
 });
 
-describe("Distribuição de atendimento — silêncio da IA depois de resposta pelo celular (#2005)", () => {
+describe("Customer service distribution — AI silence after a mobile reply (#2005)", () => {
   const ROTULO = "Minutes of AI silence after a reply from the phone";
 
-  it("empresa sem ajuste vê o padrão de 60, e salvar outra coisa não grava número nenhum", async () => {
+  it("a company without a setting sees the default 60, and saving another setting records no number", async () => {
     render(<AtendimentoForm initial={inicial} />);
     expect(screen.getByLabelText(ROTULO)).toHaveValue(60);
     fireEvent.click(screen.getByTestId("opcao-modo-round_robin"));
@@ -133,7 +133,7 @@ describe("Distribuição de atendimento — silêncio da IA depois de resposta p
     expect(corpoDoPatch()).toMatchObject({ manual_reply_silence_minutes: null });
   });
 
-  it("digitar 15 manda 15 no corpo salvo", async () => {
+  it("entering 15 sends 15 in the saved body", async () => {
     render(<AtendimentoForm initial={inicial} />);
     fireEvent.change(screen.getByLabelText(ROTULO), { target: { value: "15" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -141,23 +141,23 @@ describe("Distribuição de atendimento — silêncio da IA depois de resposta p
     expect(corpoDoPatch()).toMatchObject({ manual_reply_silence_minutes: 15 });
   });
 
-  it("empresa com 15 min salvos vê 15 no campo", () => {
+  it("a company with 15 min saved sees 15 in the field", () => {
     render(<AtendimentoForm initial={{ ...inicial, manual_reply_silence_minutes: 15 }} />);
     expect(screen.getByLabelText(ROTULO)).toHaveValue(15);
   });
 });
 
-describe("O que cada atendente enxerga — o modo do setor é do módulo de setores (#4022)", () => {
+describe("What each attendant sees — sector mode belongs to the sectors module (#4022)", () => {
   const TITULO = "Yours and your department's";
-  it("módulo desligado: o modo do setor não é oferecido", () => {
+  it("module disabled: sector mode is not offered", () => {
     render(<AtendimentoForm initial={inicial} />);
     expect(screen.queryByText(TITULO)).toBeNull();
   });
-  it("módulo ligado: o modo do setor aparece", () => {
+  it("module enabled: sector mode appears", () => {
     render(<AtendimentoForm initial={inicial} setoresLigado />);
     expect(screen.getByText(TITULO)).toBeInTheDocument();
   });
-  it("módulo desligado com o modo JÁ gravado: continua visível, para a empresa poder trocar", () => {
+  it("module disabled with the mode ALREADY saved: stays visible so the company can change it", () => {
     render(<AtendimentoForm initial={{ ...inicial, visibility_mode: "own_and_sector" }} />);
     expect(screen.getByText(TITULO)).toBeInTheDocument();
   });

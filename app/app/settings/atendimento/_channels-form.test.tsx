@@ -12,8 +12,8 @@ const initial={
  ],
  members:[{id:"ana",name:"Ana"},{id:"bruno",name:"Bruno"}]};
 const corpo=()=>JSON.parse(fetcher.mock.calls[0]![1].body);
-describe("responsáveis por número na tela",()=>{
- it("salvar lista vazia é explícito e não altera o número vizinho",async()=>{
+describe("per-number owners on screen",()=>{
+ it("saving an empty list is explicit and does not change the neighboring number",async()=>{
   render(<ChannelRoutingForm initial={initial}/>);
   const a=within(screen.getByRole("group",{name:"Número A"}));
   fireEvent.click(a.getByRole("checkbox",{name:"Ana"}));fireEvent.click(a.getByRole("button",{name:"Save owners"}));
@@ -21,7 +21,7 @@ describe("responsáveis por número na tela",()=>{
   expect(corpo()).toEqual({channel_session_id:"a",user_ids:[],reset:false,distribution_mode:"round_robin",default_assignee_user_id:"ana"});
   expect(within(screen.getByRole("group",{name:"Número B"})).getByText("Uses all eligible agents in the organization.")).toBeVisible();
  });
- it("voltar ao padrão envia reset; erro não anuncia salvo",async()=>{
+ it("restoring the default sends reset; an error does not announce a successful save",async()=>{
   fetcher.mockResolvedValue({ok:false,json:async()=>({error:{message:"A equipe mudou."}})});
   render(<ChannelRoutingForm initial={initial}/>);
   fireEvent.click(within(screen.getByRole("group",{name:"Número A"})).getByRole("button",{name:"Revert to the organization's default"}));
@@ -30,7 +30,7 @@ describe("responsáveis por número na tela",()=>{
   expect(screen.queryByText("Owners saved.")).not.toBeInTheDocument();
  });
  // ─── Issue #2331: modo e destino padrão POR NÚMERO ───
- it("número sem regra própria sai do formulário sem regra (herda a organização)",async()=>{
+ it("a number without its own rule leaves the form without a rule (inherits the organization)",async()=>{
   render(<ChannelRoutingForm initial={initial}/>);
   const b=within(screen.getByRole("group",{name:"Número B"}));
   expect(b.getByTestId("modo-do-numero-b")).toHaveValue("");
@@ -38,7 +38,7 @@ describe("responsáveis por número na tela",()=>{
   await waitFor(()=>expect(fetcher).toHaveBeenCalled());
   expect(corpo()).toEqual({channel_session_id:"b",user_ids:[],reset:false,distribution_mode:null,default_assignee_user_id:null});
  });
- it("escolher modo e destino de UM número não encosta no outro",async()=>{
+ it("choosing the mode and destination for ONE number does not affect another",async()=>{
   render(<ChannelRoutingForm initial={initial}/>);
   const b=within(screen.getByRole("group",{name:"Número B"}));
   // O destino só destrava depois de o número ter modo próprio: sem modo não há
@@ -55,7 +55,7 @@ describe("responsáveis por número na tela",()=>{
   expect(a.getByTestId("modo-do-numero-a")).toHaveValue("round_robin");
   expect(a.getByTestId("destino-do-numero-a")).toHaveValue("ana");
  });
- it("voltar o modo para o padrão da organização limpa o destino padrão junto",async()=>{
+ it("restoring the organization's default mode also clears the default destination",async()=>{
   render(<ChannelRoutingForm initial={initial}/>);
   const a=within(screen.getByRole("group",{name:"Número A"}));
   fireEvent.change(a.getByTestId("modo-do-numero-a"),{target:{value:""}});
@@ -64,7 +64,7 @@ describe("responsáveis por número na tela",()=>{
   await waitFor(()=>expect(fetcher).toHaveBeenCalled());
   expect(corpo()).toEqual({channel_session_id:"a",user_ids:["ana"],reset:false,distribution_mode:null,default_assignee_user_id:null});
  });
- it("o prazo de espera pela IA é do número: digitado vai no corpo, apagado desliga (#3966)",async()=>{
+ it("AI waiting time belongs to the number: entered value goes into the body, clearing disables it (#3966)",async()=>{
   render(<ChannelRoutingForm initial={initial}/>);
   const a=within(screen.getByRole("group",{name:"Número A"}));
   // Desligado de fábrica: o campo nasce vazio.
