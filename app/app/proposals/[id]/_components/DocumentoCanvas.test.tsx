@@ -41,13 +41,13 @@ describe("DocumentoCanvas", () => {
     post.mockReset();
   });
 
-  it("sem modelo escolhido, mostra aviso em vez de tela vazia ou erro (Review Focus)", async () => {
+  it("without a selected template, shows a warning instead of an empty screen or error (Review Focus)", async () => {
     responderDocumento(docBase());
     render(<DocumentoCanvas propostaId="p1" />);
     await waitFor(() => expect(screen.getByText(/No template chosen for this proposal yet\./i)).toBeInTheDocument());
   });
 
-  it("com seções, mostra o título e o corpo de cada uma", async () => {
+  it("with sections, shows each title and body", async () => {
     responderDocumento(docBase({
         modeloSlug: "site_institucional",
         secoes: [{ id: "resumo", title: "Summary", body: "Projeto: Site Catálogo", faltantes: [] }],
@@ -58,7 +58,7 @@ describe("DocumentoCanvas", () => {
     expect(screen.getByText("Projeto: Site Catálogo")).toBeInTheDocument();
   });
 
-  it("com pendências, mostra a lista do que falta", async () => {
+  it("with pending items, shows the list of what is missing", async () => {
     responderDocumento(docBase({
         modeloSlug: "site_institucional",
         secoes: [{ id: "resumo", title: "Summary", body: "Projeto: [a definir]", faltantes: ["project.name"] }],
@@ -69,14 +69,14 @@ describe("DocumentoCanvas", () => {
     await waitFor(() => expect(screen.getByText(/1 pendência/i)).toBeInTheDocument());
   });
 
-  it("mostra a sugestão da IA com botão de confirmar, quando não há modelo confirmado", async () => {
+  it("shows the AI suggestion with a confirmation button when no template is confirmed", async () => {
     responderDocumento(docBase({ modeloSlugSugerido: "site_institucional" }));
     render(<DocumentoCanvas propostaId="p1" />);
     expect(await screen.findByText(/The AI suggested the template/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Use this template/i })).toBeInTheDocument();
   });
 
-  it("ao confirmar, chama PATCH /modelo com o slug sugerido", async () => {
+  it("confirming calls PATCH /modelo with the suggested slug", async () => {
     responderDocumento(docBase({ modeloSlugSugerido: "site_institucional" }));
     patch.mockResolvedValue({ data: { template_slug: "site_institucional" } });
     render(<DocumentoCanvas propostaId="p1" />);
@@ -86,7 +86,7 @@ describe("DocumentoCanvas", () => {
     );
   });
 
-  it("PATCH de modelo bem-sucedido chama onModeloConfirmado com o slug", async () => {
+  it("successful template PATCH calls onModeloConfirmado with the slug", async () => {
     responderDocumento(docBase({ modeloSlugSugerido: "site_institucional" }));
     patch.mockResolvedValue({ data: { template_slug: "site_institucional" } });
     const onModeloConfirmado = vi.fn();
@@ -95,7 +95,7 @@ describe("DocumentoCanvas", () => {
     await waitFor(() => expect(onModeloConfirmado).toHaveBeenCalledWith("site_institucional"));
   });
 
-  it("PATCH de modelo que falha NÃO chama onModeloConfirmado", async () => {
+  it("failed template PATCH does NOT call onModeloConfirmado", async () => {
     responderDocumento(docBase({ modeloSlugSugerido: "site_institucional" }));
     patch.mockRejectedValue(new Error("falha de rede"));
     const onModeloConfirmado = vi.fn();
@@ -109,7 +109,7 @@ describe("DocumentoCanvas", () => {
     expect(onModeloConfirmado).not.toHaveBeenCalled();
   });
 
-  it("sem sugestão e sem modelo, mostra um seletor manual com os modelos da organização", async () => {
+  it("without a suggestion or template, shows a manual selector with the organization's templates", async () => {
     responderDocumento(docBase());
     render(<DocumentoCanvas propostaId="p1" />);
     const seletor = await screen.findByRole("combobox");
@@ -117,13 +117,13 @@ describe("DocumentoCanvas", () => {
     expect(screen.getByRole("option", { name: "Site institucional" })).toBeInTheDocument();
   });
 
-  it("o seletor mostra o modelo da empresa", async () => {
+  it("the selector shows the company's template", async () => {
     responderDocumento(docBase());
     render(<DocumentoCanvas propostaId="p1" />);
     expect(await screen.findByRole("option", { name: "Locação" })).toBeInTheDocument();
   });
 
-  it("o seletor esconde o modelo desligado", async () => {
+  it("the selector hides the disabled template", async () => {
     get.mockImplementation(async (url: string) =>
       url.includes("/settings/proposal-templates")
         ? { data: [{ slug: "site_institucional", nome: "Site institucional", oculto: true }, { slug: "empresa_locacao", nome: "Locação" }] }
@@ -135,7 +135,7 @@ describe("DocumentoCanvas", () => {
     expect(screen.getByRole("option", { name: "Locação" })).toBeInTheDocument();
   });
 
-  it("o modelo atual desligado continua no seletor, marcado (desligado)", async () => {
+  it("the current disabled template stays in the selector, marked (desligado)", async () => {
     get.mockImplementation(async (url: string) =>
       url.includes("/settings/proposal-templates")
         ? { data: [{ slug: "site_institucional", nome: "Site institucional", oculto: true }, { slug: "empresa_locacao", nome: "Locação" }] }
@@ -155,7 +155,7 @@ describe("DocumentoCanvas", () => {
   });
 });
 
-describe("DocumentoCanvas — P1 (edição)", () => {
+describe("DocumentoCanvas — P1 (editing)", () => {
   beforeEach(() => {
     get.mockReset();
     patch.mockReset();
@@ -177,14 +177,14 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     temSecaoEditada: true,
   });
 
-  it("sem papel de revisão, nada é editável", async () => {
+  it("without a review role, nothing is editable", async () => {
     responderDocumento(COM_MODELO);
     render(<DocumentoCanvas propostaId="p1" emRascunho />);
     await screen.findByText("Summary");
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("salvar seção chama PATCH /documento com o texto", async () => {
+  it("saving a section calls PATCH /documento with the text", async () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
@@ -196,7 +196,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     );
   });
 
-  it("voltar ao texto do modelo só aparece na seção reescrita, e manda texto null", async () => {
+  it("restoring template text appears only for a rewritten section and sends null text", async () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
@@ -206,7 +206,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith("/api/v1/proposals/p1/documento", { secaoId: "terms", texto: null }));
   });
 
-  it("campo do briefing tem caixa; prazo aponta para o campo de prazo", async () => {
+  it("a briefing field has an input; the deadline points to the deadline field", async () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
@@ -219,7 +219,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     expect(screen.getByText("Fill it in the Deadline (business days) field, below.")).toBeInTheDocument();
   });
 
-  it("trocar o modelo com seção reescrita: cancelar a confirmação não chama nada", async () => {
+  it("switching templates with a rewritten section: canceling confirmation calls nothing", async () => {
     responderDocumento(COM_MODELO);
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
@@ -229,7 +229,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     confirmar.mockRestore();
   });
 
-  it("trocar o modelo confirmando manda descartar_reescritas", async () => {
+  it("confirming a template switch sends descartar_reescritas", async () => {
     responderDocumento(COM_MODELO);
     patch.mockResolvedValue({ data: {} });
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -241,21 +241,21 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     confirmar.mockRestore();
   });
 
-  it("botão 'Preencher com a conversa' só aparece com campo de briefing faltando e papel de revisão", async () => {
+  it("the 'Preencher com a conversa' button appears only with a missing briefing field and a review role", async () => {
     responderDocumento(COM_MODELO);
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);
     await screen.findByText("Summary");
     expect(screen.getByRole("button", { name: "Fill in from the conversation" })).toBeInTheDocument();
   });
 
-  it("sem papel de revisão, o botão não aparece", async () => {
+  it("without a review role, the button does not appear", async () => {
     responderDocumento(COM_MODELO);
     render(<DocumentoCanvas propostaId="p1" emRascunho />);
     await screen.findByText("Summary");
     expect(screen.queryByRole("button", { name: "Fill in from the conversation" })).toBeNull();
   });
 
-  it("clicar em 'Preencher com a conversa' pré-preenche a caixa do campo sugerido, sem gravar nada", async () => {
+  it("clicking 'Preencher com a conversa' prefills the suggested field's input without saving anything", async () => {
     responderDocumento(COM_MODELO);
     post.mockResolvedValue({
       data: { disponivel: true, motivo: null, sugestoes: [{ campo: "project.name", rotulo: "Project name", valor: "Site da Imobiliária Rio" }] },
@@ -269,7 +269,7 @@ describe("DocumentoCanvas — P1 (edição)", () => {
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it("nenhuma sugestão: mostra aviso, não mexe nas caixas", async () => {
+  it("no suggestions: shows a warning without changing the inputs", async () => {
     responderDocumento(COM_MODELO);
     post.mockResolvedValue({ data: { disponivel: true, motivo: null, sugestoes: [] } });
     render(<DocumentoCanvas propostaId="p1" podeRevisar emRascunho />);

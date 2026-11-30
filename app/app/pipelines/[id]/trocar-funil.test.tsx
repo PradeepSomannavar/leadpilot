@@ -115,8 +115,8 @@ beforeEach(() => {
   useLeadsPaginados.mockReturnValue({ data: PAGINA, isLoading: false, error: null });
 });
 
-describe("troca rápida de funil", () => {
-  it("com um funil só, mostra o h1 e nenhum seletor", () => {
+describe("quick pipeline switching", () => {
+  it("with one pipeline, shows the h1 and no selector", () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
@@ -132,7 +132,7 @@ describe("troca rápida de funil", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("com vários funis, o título vira seletor com os funis vivos", async () => {
+  it("with multiple pipelines, the title becomes a selector of active pipelines", async () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
@@ -155,7 +155,7 @@ describe("troca rápida de funil", () => {
     expect(screen.getByRole("option", { name: "Parcerias" })).toBeTruthy();
   });
 
-  it("escolher outro funil navega para o quadro dele, sem query string", async () => {
+  it("choosing another pipeline navigates to its board without a query string", async () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
@@ -174,7 +174,7 @@ describe("troca rápida de funil", () => {
     expect(push).toHaveBeenCalledWith("/app/pipelines/p-2");
   });
 
-  it("escolher o funil atual não navega", async () => {
+  it("choosing the current pipeline does not navigate", async () => {
     render(
       <PipelinePageClient
         pipelineId="p-1"
@@ -193,7 +193,7 @@ describe("troca rápida de funil", () => {
   });
 });
 
-describe("a terceira aba do funil (Lista)", () => {
+describe("the pipeline's third tab (Lista)", () => {
   const montar = (visoes = FUNIS) =>
     render(
       <PipelinePageClient
@@ -206,7 +206,7 @@ describe("a terceira aba do funil (Lista)", () => {
       />,
     );
 
-  it("as três visões convivem no interruptor, e o Quadro continua sendo o padrão", () => {
+  it("all three views coexist in the switch, and Quadro remains the default", () => {
     montar();
 
     expect(screen.getByTestId("visao-quadro").getAttribute("aria-pressed")).toBe("true");
@@ -216,7 +216,7 @@ describe("a terceira aba do funil (Lista)", () => {
     expect(screen.queryByTestId("lista-do-funil")).toBeNull();
   });
 
-  it("⭐ clicar em Lista monta a lista, com os negócios DA PÁGINA que a rota devolveu", async () => {
+  it("⭐ clicking Lista mounts the list with deals FROM THE PAGE returned by the route", async () => {
     montar();
 
     await userEvent.click(screen.getByTestId("visao-lista"));
@@ -230,7 +230,7 @@ describe("a terceira aba do funil (Lista)", () => {
     expect(screen.getByText("Negócio B")).toBeTruthy();
   });
 
-  it("`Próxima` avança a página — o pedido ao banco muda, não o filtro da lista", async () => {
+  it("`Próxima` advances the page — the database request changes, not the list filter", async () => {
     montar();
 
     await userEvent.click(screen.getByTestId("visao-lista"));
@@ -239,7 +239,7 @@ describe("a terceira aba do funil (Lista)", () => {
     expect(useLeadsPaginados).toHaveBeenLastCalledWith("p-1", 2, {});
   });
 
-  it("⭐ a tela diz a página ATUAL, e não promete um total exato", async () => {
+  it("⭐ the screen reports the CURRENT page without promising an exact total", async () => {
     montar();
 
     await userEvent.click(screen.getByTestId("visao-lista"));
@@ -248,7 +248,7 @@ describe("a terceira aba do funil (Lista)", () => {
     expect(screen.queryByText(/de \d/)).toBeNull();
   });
 
-  it("sem `has_more` não há botão de Próxima — a última página não promete outra", async () => {
+  it("without `has_more` there is no Próxima button — the last page does not promise another", async () => {
     useLeadsPaginados.mockReturnValue({
       data: { ...PAGINA, hasMore: false, page: 1 },
       isLoading: false,
@@ -261,7 +261,7 @@ describe("a terceira aba do funil (Lista)", () => {
     expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
   });
 
-  it("voltar para o Quadro desmonta a lista (a visão é um olhar, não uma pilha)", async () => {
+  it("returning to Quadro unmounts the list (a view is a perspective, not a stack)", async () => {
     montar();
 
     await userEvent.click(screen.getByTestId("visao-lista"));

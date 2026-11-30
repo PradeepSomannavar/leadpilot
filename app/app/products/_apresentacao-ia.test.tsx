@@ -71,8 +71,8 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("preview da apresentação do catálogo usa o plano executável", () => {
-  it("item único de texto combina título e corpo, preserva fotos e termina no preço", async () => {
+describe("catalog presentation preview uses the executable plan", () => {
+  it("a single text item combines title and body, preserves photos and ends with the price", async () => {
     await abrirPreview(apresentacao());
 
     expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("4 estimated physical messages");
@@ -93,7 +93,7 @@ describe("preview da apresentação do catálogo usa o plano executável", () =>
     expect(messages[3]?.textContent).toContain("850.000,00");
   });
 
-  it("áudio segue depois do título e antes das fotos cadastradas", async () => {
+  it("audio follows the title and precedes the registered photos", async () => {
     await abrirPreview(
       apresentacao({
         kind: "audio",
@@ -119,7 +119,7 @@ describe("preview da apresentação do catálogo usa o plano executável", () =>
     );
   });
 
-  it("apresentação desativada representa zero envios e não inventa uma sequência", async () => {
+  it("disabled presentation represents zero sends and does not invent a sequence", async () => {
     await abrirPreview(apresentacao({ enabled: false }));
 
     expect(screen.getByTestId("quantidade-mensagens").textContent).toContain("0 estimated physical messages");

@@ -177,8 +177,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("A4: contador da verificação e o sem-site derivado", () => {
-  it("conta só quem precisa de rede e não deixa o sem-site em 'A verificar'", async () => {
+describe("A4: verification count and derived no-website state", () => {
+  it("counts only entries requiring network access and does not leave no-website entries as 'A verificar'", async () => {
     openPage();
     const botao = await screen.findByRole("button", { name: /Check now/ });
     // c1 (site na web, sem veredito) + c4 (provisório já elegível). c2 é derivado
@@ -191,8 +191,8 @@ describe("A4: contador da verificação e o sem-site derivado", () => {
   });
 });
 
-describe("Completar fichas: o botão ao lado de Verificar agora", () => {
-  it("chama a ação da campanha e mostra quantas fichas foram completadas", async () => {
+describe("Completar fichas: the button beside Verificar agora", () => {
+  it("calls the campaign action and shows how many records were completed", async () => {
     api.post.mockResolvedValueOnce({
       data: { completadas: 2, ja_completas: 0, sem_links: 0, faltam: 0 },
     });
@@ -208,7 +208,7 @@ describe("Completar fichas: o botão ao lado de Verificar agora", () => {
     expect(screen.queryByText(/Clique de novo/)).toBeNull();
   });
 
-  it("com fichas sobrando, pede para clicar de novo", async () => {
+  it("with records remaining, asks the user to click again", async () => {
     api.post.mockResolvedValueOnce({
       data: { completadas: 100, ja_completas: 0, sem_links: 0, faltam: 5 },
     });
@@ -220,8 +220,8 @@ describe("Completar fichas: o botão ao lado de Verificar agora", () => {
   });
 });
 
-describe("A2: o aviso da prévia e a troca de campanha", () => {
-  it("a falha da prévia fica na janela e não vira aviso geral da página", async () => {
+describe("A2: preview warning and campaign switching", () => {
+  it("preview failure stays in the window instead of becoming a general page warning", async () => {
     api.post.mockRejectedValueOnce(new Error("A IA demorou demais."));
     openPage();
     const linha = await screen.findByRole("row", { name: /Com site saudável/ });
@@ -234,7 +234,7 @@ describe("A2: o aviso da prévia e a troca de campanha", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
-  it("trocar de campanha limpa o aviso geral", async () => {
+  it("switching campaigns clears the general warning", async () => {
     api.post.mockRejectedValue(new Error("Falha ao marcar a fila."));
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: "Check all" }));
@@ -244,8 +244,8 @@ describe("A2: o aviso da prévia e a troca de campanha", () => {
   });
 });
 
-describe("A3: painel de configuração por estado do rascunho", () => {
-  it("config parcial (sem agente) mostra o painel e o formulário não fica travado", async () => {
+describe("A3: configuration panel by draft state", () => {
+  it("partial configuration (no agent) shows the panel and leaves the form unlocked", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Imobiliária parcial/ }));
     expect(await screen.findByRole("button", { name: "Configure via conversation" })).toBeVisible();
@@ -255,7 +255,7 @@ describe("A3: painel de configuração por estado do rascunho", () => {
     expect(screen.getByLabelText("What the AI should offer and how to start")).toBeEnabled();
   });
 
-  it("config completa continua travada e sem 'Configurar por conversa'", async () => {
+  it("complete configuration stays locked without 'Configurar por conversa'", async () => {
     openPage();
     expect(await screen.findByLabelText("AI agent")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Configure via conversation" })).toBeNull();
@@ -277,8 +277,8 @@ function estado(candidates: unknown[]) {
   return { ...fixture(), candidates };
 }
 
-describe("H: o preparo automático na lista", () => {
-  it("mostra um TRECHO da prévia (140 caracteres) com o texto inteiro no title", async () => {
+describe("H: automatic preparation in the list", () => {
+  it("shows a preview EXCERPT (140 characters) with the full text in title", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato("p1", COMPLETA, {
@@ -295,7 +295,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(linha).queryByText("Generating preview…")).toBeNull();
   });
 
-  it("'Gerando prévia…' quando a campanha tem agente e o veredito já é definitivo, sem prévia", async () => {
+  it("'Gerando prévia…' when the campaign has an agent and a final verdict but no preview", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato("g1", COMPLETA, empresa("Esperando prévia", "https://saudavel.test/", SITE_OK)),
@@ -313,7 +313,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(g3).queryByText("Generating preview…")).toBeNull();
   });
 
-  it("campanha sem agente: 'Prévia: escolha o agente na etapa 2' e nunca 'Gerando prévia…'", async () => {
+  it("campaign without an agent: 'Prévia: escolha o agente na etapa 2', never 'Gerando prévia…'", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Imobiliária parcial/ }));
     const linha = await screen.findByRole("row", { name: /Da campanha parcial/ });
@@ -321,7 +321,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(linha).queryByText("Generating preview…")).toBeNull();
   });
 
-  it("campanha sem agente MAS com agente padrão na organização: 'Gerando prévia…', não 'escolha o agente'", async () => {
+  it("campaign without an agent BUT with an organization default agent: 'Gerando prévia…', not 'escolha o agente'", async () => {
     api.get.mockImplementation(async () => ({
       data: {
         ...estado([candidato("pp", PARCIAL, empresa("Parcial com veredito", "https://saudavel.test/", SITE_OK))]),
@@ -335,7 +335,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(linha).getByText("Generating preview…")).toBeVisible();
   });
 
-  it("interruptor 'Gerar a prévia' desligado na busca: a linha explica e nunca promete 'Gerando prévia…'", async () => {
+  it("'Gerar a prévia' switch disabled in search: the row explains and never promises 'Gerando prévia…'", async () => {
     api.get.mockImplementation(async () => {
       const base = fixture();
       return {
@@ -358,7 +358,7 @@ describe("H: o preparo automático na lista", () => {
     expect(screen.queryByText(/Previews:/)).toBeNull();
   });
 
-  it("campanha antiga (sem as chaves do preparo): a prévia nasce desligada e o site segue verificado (doc 163, B)", async () => {
+  it("legacy campaign (no preparation keys): preview starts disabled and the website remains verified (doc 163, B)", async () => {
     api.get.mockImplementation(async () => {
       const base = fixture();
       return {
@@ -381,7 +381,7 @@ describe("H: o preparo automático na lista", () => {
     expect(screen.getByText(/Websites checked:/)).toBeVisible();
   });
 
-  it("interruptor 'Avaliar o site' desligado: o contador avisa em vez de prometer verificação", async () => {
+  it("'Avaliar o site' switch disabled: the counter warns instead of promising verification", async () => {
     api.get.mockImplementation(async () => {
       const base = fixture();
       return {
@@ -400,7 +400,7 @@ describe("H: o preparo automático na lista", () => {
     expect(screen.queryByText(/Websites checked:/)).toBeNull();
   });
 
-  it("formulário de busca: os dois interruptores nascem ligados e vão no pedido; sem avaliação a prévia vai desligada", async () => {
+  it("search form: both switches start enabled and are sent in the request; without evaluation, preview is disabled", async () => {
     openPage();
     const avaliar = await screen.findByLabelText("Evaluate each company's website automatically");
     const previa = screen.getByLabelText("Generate the message preview automatically (uses AI credit)");
@@ -418,7 +418,7 @@ describe("H: o preparo automático na lista", () => {
     expect(corpo).toContain('"gerar_previa":false');
   });
 
-  it("prévia que venceu (o site foi verificado de novo) não é mostrada como pronta nem como 'gerando'", async () => {
+  it("an expired preview (website checked again) is not shown as ready or 'gerando'", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato("v1", COMPLETA, {
@@ -434,7 +434,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(linha).getByText(/Preview outdated:/)).toBeVisible();
   });
 
-  it("contadores 'x de y' contam só as empresas marcadas", async () => {
+  it("'x de y' counters count only selected companies", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         // verificada + com prévia
@@ -458,7 +458,7 @@ describe("H: o preparo automático na lista", () => {
     );
   });
 
-  it("campanha sem agente conta só os sites (a prévia não tem como sair)", async () => {
+  it("a campaign without an agent counts only websites (the preview cannot be generated)", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Imobiliária parcial/ }));
     const contador = await screen.findByText(/Websites checked:/);
@@ -466,7 +466,7 @@ describe("H: o preparo automático na lista", () => {
     expect(contador).not.toHaveTextContent("Previews");
   });
 
-  it("campanha antiga (prévia automática desligada): o botão manual 'Prévia da abordagem' segue habilitado (doc 163, B)", async () => {
+  it("legacy campaign (automatic preview disabled): manual 'Prévia da abordagem' button stays enabled (doc 163, B)", async () => {
     api.get.mockImplementation(async () => {
       const base = fixture();
       return {
@@ -487,7 +487,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(modal).queryByText("Choose the agent in step 2 to see the preview.")).toBeNull();
   });
 
-  it("o detalhe mostra a data da verificação e o próximo passo de quem ainda não foi abordado", async () => {
+  it("details show the verification date and the next step for entries not yet approached", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato(
@@ -511,7 +511,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(modal).getByText(/Generate the outreach preview, review it in your tone and send it over WhatsApp; when they reply, continue with the strategy above\./)).toBeVisible();
   });
 
-  it("empresa sem site não mostra data de verificação: o veredito é derivado, ninguém verificou", async () => {
+  it("a company without a website shows no verification date: the verdict is derived, nobody verified it", async () => {
     openPage();
     const linha = await screen.findByRole("row", { name: /Sem site nenhum/ });
     fireEvent.click(within(linha).getByRole("button", { name: "View details" }));
@@ -521,7 +521,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(modal).queryByText(/Checked on/)).toBeNull();
   });
 
-  it("veredito sem-site GRAVADO também não mostra data: vereditoPuro não abre conexão", async () => {
+  it("a SAVED no-website verdict also shows no date: vereditoPuro opens no connection", async () => {
     // A cura de site-enrich.ts grava o sem-site com o instante do UPDATE; a prova
     // de tela de 21/10 mostrou "Verificado em 21/10/2026" numa empresa sem site.
     const semSiteGravado = { ...SITE_OK, classe: "sem-site", checklist: { tem: [], falta: [] }, final_url: null, http_status: null, tempo_ms: 0 };
@@ -538,7 +538,7 @@ describe("H: o preparo automático na lista", () => {
     expect(within(modal).queryByText(/Checked on/)).toBeNull();
   });
 
-  it("o botão manual 'Prévia da abordagem' continua no detalhe", async () => {
+  it("the manual 'Prévia da abordagem' button remains in details", async () => {
     openPage();
     const linha = await screen.findByRole("row", { name: /Com site saudável/ });
     fireEvent.click(within(linha).getByRole("button", { name: "View details" }));
@@ -547,7 +547,7 @@ describe("H: o preparo automático na lista", () => {
   });
 });
 
-describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera", () => {
+describe("H: reloads automatically while preparation remains and stops when nothing remains", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -559,7 +559,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
       await vi.advanceTimersByTimeAsync(ms);
     });
 
-  it("busca nova em andamento com a lista VAZIA recarrega até as empresas chegarem", async () => {
+  it("a new search in progress with an EMPTY list reloads until companies arrive", async () => {
     const buscando = {
       ...estado([]),
       campaigns: fixture().campaigns.map((c) =>
@@ -582,7 +582,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
     expect(api.get).toHaveBeenCalledTimes(2); // busca concluída e nada por preparar: parou
   });
 
-  it("com tudo pronto (sites verificados e prévias geradas) NÃO recarrega", async () => {
+  it("with everything ready (websites verified and previews generated), does NOT reload", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato("r1", COMPLETA, {
@@ -602,7 +602,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 
-  it("com prévia por gerar recarrega a cada 10 s e PARA quando as prévias chegam", async () => {
+  it("with previews pending, reloads every 10 s and STOPS when previews arrive", async () => {
     const pendente = estado([
       candidato("s1", COMPLETA, empresa("S1", "https://saudavel.test/", SITE_OK)),
     ]);
@@ -622,7 +622,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
     expect(api.get).toHaveBeenCalledTimes(2); // e parou: os dois contadores zeraram
   });
 
-  it("com site por verificar recarrega, e para quando o veredito (e a prévia) chegam", async () => {
+  it("with a website pending verification, reloads and stops when the verdict and preview arrive", async () => {
     const pendente = estado([candidato("v1", COMPLETA, empresa("V1", "https://a.test/", null))]);
     const verificado = estado([
       candidato("v1", COMPLETA, {
@@ -639,7 +639,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
     expect(api.get).toHaveBeenCalledTimes(2);
   });
 
-  it("campanha sem agente não fica recarregando à espera de prévia que não vem", async () => {
+  it("a campaign without an agent does not keep reloading for a preview that will never arrive", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato("n1", PARCIAL, empresa("N1", null, null)),
@@ -652,7 +652,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 
-  it("desmarcada e já abordada não seguram o recarregamento", async () => {
+  it("deselected and already approached entries do not keep reloading active", async () => {
     api.get.mockImplementation(async () => ({
       data: estado([
         candidato("d1", COMPLETA, empresa("D1", "https://saudavel.test/", SITE_OK), false),
@@ -669,7 +669,7 @@ describe("H: recarrega sozinha enquanto há o que preparar, e para quando zera",
   });
 });
 
-describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", () => {
+describe("WhatsApp checked before outreach (lib/prospecting/whatsapp.ts)", () => {
   function comWhatsapp() {
     const f = fixture();
     const com = { ...empresa("Tem zap", "https://z.test/", SITE_OK), whatsapp: { existe: true, verificado_em: "2026-11-02T12:00:00Z" } };
@@ -678,7 +678,7 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
     return f;
   }
 
-  it("o contador diz quantos foram conferidos e quantos ficaram fora por não ter WhatsApp", async () => {
+  it("the counter reports how many were checked and how many were excluded for lacking WhatsApp", async () => {
     api.get.mockImplementation(async () => ({ data: comWhatsapp() }));
     openPage();
     // 7 empresas com telefone na campanha (c1–c5, c7, c8); 2 conferidas, 1 sem WhatsApp.
@@ -688,14 +688,14 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
     expect(within(screen.getByRole("row", { name: /Tem zap/ })).getByText("Has WhatsApp")).toBeVisible();
   });
 
-  it("sem nenhum veredito (módulo desligado ou sem conexão por QR), o contador do WhatsApp não aparece", async () => {
+  it("without any verdict (module disabled or no QR connection), the WhatsApp counter is absent", async () => {
     api.get.mockImplementation(async () => ({ data: fixture() }));
     openPage();
     await screen.findByText(/Websites checked:/);
     expect(screen.queryByText(/WhatsApp checked:/)).toBeNull();
   });
 
-  it("quem não tem WhatsApp aparece só nas desmarcadas, com o motivo, e sem caixa para marcar de volta", async () => {
+  it("entries without WhatsApp appear only among deselected entries with a reason and no checkbox to reselect", async () => {
     api.get.mockImplementation(async () => ({ data: comWhatsapp() }));
     openPage();
     await screen.findByText(/WhatsApp checked:/);
@@ -709,11 +709,11 @@ describe("WhatsApp conferido antes da abordagem (lib/prospecting/whatsapp.ts)", 
   });
 });
 
-describe("o aviso do agente (issue #4118)", () => {
+describe("the agent warning (issue #4118)", () => {
   const RECUSA =
     'The published agent doesn\'t have access to the pipeline "Clínicas". Check that pipeline in "Organizes the system" › "Which deals it can work on". The campaign uses the agent\'s published version: the adjustment only applies after publishing.';
 
-  it("traz o link do agente que o servidor apontou, e não o da lista", async () => {
+  it("uses the agent link identified by the server, not the list's agent", async () => {
     api.post.mockRejectedValueOnce(
       new ApiError(422, "prospecting_agent_incompleto", { agent_id: AGENT }, "req-4118", RECUSA),
     );
@@ -728,7 +728,7 @@ describe("o aviso do agente (issue #4118)", () => {
     );
   });
 
-  it("sem `agent_id` no erro, não inventa link: a frase continua sozinha", async () => {
+  it("without `agent_id` in the error, invents no link: the sentence stays on its own", async () => {
     api.post.mockRejectedValueOnce(
       new ApiError(422, "prospecting_agent_incompleto", undefined, "req-4118", RECUSA),
     );
@@ -741,8 +741,8 @@ describe("o aviso do agente (issue #4118)", () => {
   });
 });
 
-describe("voz e vocabulário à vista (issue #4360)", () => {
-  it("o card aparece sem clicar em 'Configurar busca'", async () => {
+describe("voice and vocabulary in view (issue #4360)", () => {
+  it("the card appears without clicking 'Configurar busca'", async () => {
     openPage();
     expect(
       await screen.findByRole("heading", { name: "Voice and vocabulary" }),
@@ -752,7 +752,7 @@ describe("voz e vocabulário à vista (issue #4360)", () => {
     expect(screen.queryByLabelText("Apify key")).toBeNull();
   });
 
-  it("salva pelo MESMO PATCH por organização (sem endpoint novo)", async () => {
+  it("saves through the SAME per-organization PATCH (no new endpoint)", async () => {
     openPage();
     fireEvent.change(await screen.findByLabelText("Your name"), {
       target: { value: "Marcos" },
@@ -768,7 +768,7 @@ describe("voz e vocabulário à vista (issue #4360)", () => {
   });
 });
 
-describe("baixar a lista da campanha (issue #4360)", () => {
+describe("download the campaign list (issue #4360)", () => {
   const RESUMO_URL = `/api/v1/prospecting/${COMPLETA}/exportar?resumo=1`;
   /** A única promessa escrita na tela de que quem pediu para parar não sai no arquivo. */
   const FRASE_DO_CARTAO =
@@ -786,7 +786,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     return user;
   }
 
-  it("campanha concluída: 'Todas (M)' baixa a lista inteira, e a tela diz quantas ficaram de fora", async () => {
+  it("completed campaign: 'Todas (M)' downloads the full list, and the screen reports how many were excluded", async () => {
     const base = fixture();
     const concluida = {
       ...base,
@@ -823,7 +823,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     expect(screen.getByText(FRASE_DO_CARTAO)).toBeInTheDocument();
   });
 
-  it("os números do menu são os do servidor, não um filtro dos candidatos da tela", async () => {
+  it("menu counts come from the server, not a filter of on-screen candidates", async () => {
     // A tela tem 5 não abordadas na COMPLETA; o servidor achou 2 que pediram
     // para parar pelo telefone. O menu mostra o que o arquivo leva.
     api.get.mockImplementation(
@@ -848,14 +848,14 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     );
   });
 
-  it("a contagem só é pedida quando o menu abre", async () => {
+  it("the count is requested only when the menu opens", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Clínicas de estética/ }));
     expect(await screen.findByTestId("baixar-lista")).toHaveTextContent("Download list");
     expect(api.get).not.toHaveBeenCalledWith(RESUMO_URL);
   });
 
-  it("sem conseguir contar, o menu avisa e nenhum dos dois vira link de arquivo", async () => {
+  it("when counting fails, the menu warns and neither item becomes a file link", async () => {
     api.get.mockImplementation(async (url: string) => {
       if (url === RESUMO_URL) throw new Error("falhou");
       return { data: fixture() };
@@ -873,7 +873,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     }
   });
 
-  it("enquanto conta, os dois itens esperam desabilitados", async () => {
+  it("while counting, both items wait disabled", async () => {
     api.get.mockImplementation(async (url: string) => {
       if (url === RESUMO_URL) return new Promise(() => {});
       return { data: fixture() };
@@ -919,7 +919,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     await user.click(screen.getByTestId("baixar-lista"));
   }
 
-  it("ao reabrir, a contagem da abertura anterior não vira link enquanto conta de novo", async () => {
+  it("when reopening, the previous count does not become a link while recounting", async () => {
     const pedidos = resumoNaMao();
     const user = await abrirMenu();
     await waitFor(() => expect(pedidos).toHaveLength(1));
@@ -945,7 +945,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     expect(screen.queryByText("Counting the companies…")).toBeNull();
   });
 
-  it("ao reabrir, se a nova contagem falha, o número antigo não fica clicável ao lado do aviso", async () => {
+  it("when reopening, if the new count fails, the old number is not clickable beside the warning", async () => {
     const pedidos = resumoNaMao();
     const user = await abrirMenu();
     await waitFor(() => expect(pedidos).toHaveLength(1));
@@ -965,7 +965,7 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     }
   });
 
-  it("depois de uma falha, reabrir mostra só 'Contando', sem o aviso de erro junto", async () => {
+  it("after a failure, reopening shows only 'Contando' without the error warning", async () => {
     // Contou, depois falhou: o react-query guarda a contagem velha E o erro, e
     // o erro continua de pé durante a contagem seguinte.
     const pedidos = resumoNaMao();
@@ -991,13 +991,13 @@ describe("baixar a lista da campanha (issue #4360)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("a frase sob o cartão promete que quem pediu para parar não entra no arquivo", async () => {
+  it("the sentence below the card promises that people who requested stopping are excluded from the file", async () => {
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Clínicas de estética/ }));
     expect(await screen.findByText(FRASE_DO_CARTAO)).toBeVisible();
   });
 
-  it("campanha sem nenhuma empresa não mostra o botão nem a frase", async () => {
+  it("a campaign without any companies shows neither the button nor the sentence", async () => {
     api.get.mockImplementation(async () => ({ data: { ...fixture(), candidates: [] } }));
     openPage();
     fireEvent.click(await screen.findByRole("button", { name: /Clínicas de estética/ }));
