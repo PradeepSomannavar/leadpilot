@@ -10,7 +10,7 @@ import { Faturamento } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/** O FATURAMENTO — a terceira ponta do módulo financeiro. */
+/** BILLING — the third part of the finance module. */
 export default async function Page() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);

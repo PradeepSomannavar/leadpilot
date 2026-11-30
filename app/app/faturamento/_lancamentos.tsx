@@ -1,5 +1,5 @@
 "use client";
-/** Os lançamentos do período — o dinheiro que não veio de comanda. */
+/** Entries for the period — money that did not come from a tab. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ export type Lancamento = {
   id: string;
   direction: "in" | "out";
   amount_cents: number;
-  /** A moeda da própria linha: o valor é escrito nela, nunca numa moeda fixa (#1531). */
+  /** The row's own currency: the amount is displayed in it, never in a fixed currency (#1531). */
   currency: string;
   description: string | null;
   entry_date: string;
@@ -22,8 +22,8 @@ export type Lancamento = {
 export type Conta = { id: string; name: string };
 
 /**
- * O dia de HOJE no calendário de quem usa a tela (#2935) — a data que o campo
- * "data" do lançamento novo recebe.
+ * TODAY in the screen user's calendar (#2935) — the date assigned to the
+ * new entry's "data" field.
  */
 export const hoje = () => diaDeHojeLocal();
 
@@ -39,8 +39,8 @@ export function ListaDeLancamentos({
   lancamentos: Lancamento[];
   contas: Conta[];
   /**
-   * A moeda em que o valor é digitado (#3367): a da organização, que é a régua
-   * do valor digitado.
+   * The currency in which the amount is entered (#3367): the organization's currency, which governs
+   * the entered amount.
    */
   moeda: string;
   podeLancar: boolean;
@@ -56,8 +56,8 @@ export function ListaDeLancamentos({
   const [data, setData] = useState(hoje);
   const [jaPago, setJaPago] = useState(true);
 
-  // Digitado na moeda da organização, viram centavos aqui (#3367): em dólar
-  // `1,300` é mil e trezentos, e em real continua um e trinta.
+  // Entered in the organization's currency, amounts become cents here (#3367): in dollars
+  // `1,300` is one thousand three hundred, and in reais it remains one and thirty cents.
   const cents = parseReaisToCents(valor, moeda);
   const pode = podeLancar && descricao.trim().length > 0 && cents !== null && contaId !== "";
 

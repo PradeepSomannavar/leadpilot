@@ -1,5 +1,5 @@
 "use client";
-/** O faturamento na tela. */
+/** Billing on the screen. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 
@@ -19,7 +19,7 @@ type Profissional = { attendant_user_id: string | null; itens: number; comissao_
 type Servico = { nome: string; quantidade: number; total_cents: number };
 type Cliente = { contact_id: string; comandas: number; total_cents: number };
 
-/** O que o relatório devolve no topo e, com as mesmas chaves, para cada moeda. */
+/** What the report returns at the top and, with the same keys, for each currency. */
 type Totais = {
   entradas_cents: number;
   saidas_cents: number;
@@ -40,17 +40,17 @@ type Relatorio = Totais & {
   por_moeda?: Record<string, Totais>;
 };
 
-/** O formato de `/api/v1/team/assignable`: o nome vem em `full_name`. */
+/** The `/api/v1/team/assignable` shape: the name comes in `full_name`. */
 type Pessoa = { user_id: string; full_name: string | null };
 
 /**
- * O período padrão do relatório no calendário de quem usa a tela (#2935).
- * `toISOString()` dava o dia UTC:
+ * The report's default period in the screen user's calendar (#2935).
+ * `toISOString()` returned the UTC day:
  */
 export const hoje = () => diaDeHojeLocal();
 export const primeiroDoMes = () => `${hoje().slice(0, 7)}-01`;
 
-/** Um bloco por moeda, na ordem de `formatSomaPorMoeda` (lib/money.ts): */
+/** One block per currency, in `formatSomaPorMoeda` order (lib/money.ts): */
 function blocosPorMoeda(r: Relatorio, moedaDaOrg: string): Array<[string, Totais]> {
   const blocos = Object.entries(r.por_moeda ?? {});
   if (blocos.length === 0) return [[moedaDaOrg, r]];
@@ -81,8 +81,8 @@ export function Faturamento({
       ).data,
   });
 
-  // Os nomes de quem atendeu não vêm do relatório: ele devolve o id, e juntar
-  // aqui evita que a função no banco precise conhecer a tabela de equipe.
+  // Attendant names do not come from the report: it returns the id, and joining
+  // here keeps the database function from needing to know the team table.
   const equipe = useQuery({
     queryKey: ["team", "assignable"],
     queryFn: async () => (await apiClient.get<{ data: Pessoa[] }>("/api/v1/team/assignable")).data,
@@ -94,8 +94,8 @@ export function Faturamento({
     return p ? rotuloDoMembro(p, t) : t("No owner");
   };
 
-  // Os nomes dos clientes, pelo mesmo motivo dos da equipe: o relatório devolve
-  // id, e resolver aqui evita que a função no banco precise conhecer contatos.
+  // Customer names, for the same reason as team names: the report returns
+  // ids, and resolving them here keeps the database function from needing to know contacts.
   const contatos = useQuery({
     queryKey: ["contacts", "para-relatorio"],
     queryFn: async () =>
@@ -128,7 +128,7 @@ export function Faturamento({
       (await apiClient.get<{ data: Conta[] }>("/api/v1/financeiro/catalogo/contas")).data,
   });
 
-  // O RELATÓRIO ENTRA NA INVALIDAÇÃO junto com a lista, e não só ela:
+  // THE REPORT JOINS THE INVALIDATION along with the list, not just the list alone:
   const recarregar = () => {
     void qc.invalidateQueries({ queryKey: ["lancamentos"] });
     void qc.invalidateQueries({ queryKey: ["relatorio", "financeiro"] });
@@ -194,8 +194,8 @@ export function Faturamento({
       ) : null}
 
       {/*
-        Com UMA moeda o bloco entra sem moldura nem título: a tela fica
-        exatamente como era. A moldura só aparece quando há o que separar.
+        With ONE currency, the block has no frame or title: the screen remains
+        exactly as before. The frame only appears when there is something to separate.
       */}
       {blocos.map(([moeda, totais], i) => {
         const bloco = (
@@ -218,18 +218,18 @@ export function Faturamento({
       })}
 
       {/*
-        Etiquetas que mais vendem e clientes que mais compram (#4280): o MESMO
-        período dos campos acima — o bloco não tem seletor próprio. Fica fora
-        dos blocos por moeda porque soma negócios ganhos na moeda da
-        organização, e não comandas; ele mesmo declara o que deixou de fora.
+        Top-selling tags and top-buying customers (#4280): the SAME
+        period as the fields above — the block has no selector of its own. It stays outside
+        the currency blocks because it sums won deals in the organization's
+        currency, not tabs; it states what it excluded.
       */}
       <RankingsDeNegociosGanhos de={de} ate={ate} />
 
       <ListaDeLancamentos
         lancamentos={lancamentos.data ?? []}
         contas={contas.data ?? []}
-        // A moeda da organização é a régua do valor digitado (#3367) — mesma
-        // moeda que ordena os blocos acima.
+          // The organization's currency governs the entered amount (#3367) — the same
+          // currency that orders the blocks above.
         moeda={moedaDaOrg}
         podeLancar={podeLancar}
         onCriar={(corpo) => criar.mutate(corpo)}
@@ -240,7 +240,7 @@ export function Faturamento({
   );
 }
 
-/** Os números de UMA moeda: cartões, resumo e as quatro listas. */
+/** The numbers for ONE currency: cards, summary and the four lists. */
 function BlocoDaMoeda({
   moeda,
   totais,
@@ -274,12 +274,12 @@ function BlocoDaMoeda({
       </p>
 
       {/*
-        ⚠️ O FATURADO E O QUE ENTROU PODEM DIFERIR, e isso não é defeito: uma
-        comanda fechada hoje pode ter lançamento com data de amanhã, e um
-        lançamento manual (aluguel, material) não veio de comanda nenhuma.
-        Comparar os dois é erro de leitura, e o aviso existe para que ninguém
-        passe a tarde procurando a diferença. Com várias moedas, ele entra só no
-        primeiro bloco: repetido em cada um, viraria ruído que ninguém lê.
+        ⚠️ BILLED AND RECEIVED AMOUNTS MAY DIFFER, and that is not a defect: a
+        tab closed today may have an entry dated tomorrow, and a
+        manual entry (rent, materials) did not come from any tab.
+        Comparing the two is a misreading, and the warning exists so no one
+        spends the afternoon looking for the difference. With multiple currencies, it appears only in the
+        first block: repeated in each one, it would become noise no one reads.
       */}
       {comAviso ? (
         <p className="text-xs text-text-muted">
