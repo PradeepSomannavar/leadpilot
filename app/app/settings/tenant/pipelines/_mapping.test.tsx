@@ -83,8 +83,8 @@ beforeEach(() => {
   vi.mocked(apiClient.get).mockResolvedValue({ data: estado() });
 });
 
-describe("opcoesDoPasso — a recusa do banco vira ausência de opção", () => {
-  it("etapa já escolhida por outro passo some das demais listas", () => {
+describe("opcoesDoPasso — database rejection becomes an unavailable option", () => {
+  it("a stage already chosen by another step disappears from other lists", () => {
     const mapa = { ...VAZIO, contacted: "e1" };
     expect(opcoesDoPasso("qualifying", ETAPAS, mapa).map((e) => e.id)).toEqual(["e2"]);
     // …e continua na lista do passo que a escolheu, senão o seletor ficaria sem
@@ -92,18 +92,18 @@ describe("opcoesDoPasso — a recusa do banco vira ausência de opção", () => 
     expect(opcoesDoPasso("contacted", ETAPAS, mapa).map((e) => e.id)).toEqual(["e1", "e2"]);
   });
 
-  it("desfazer a escolha devolve a etapa às outras listas", () => {
+  it("undoing the choice returns the stage to other lists", () => {
     expect(opcoesDoPasso("qualifying", ETAPAS, { ...VAZIO, contacted: "e1" }).map((e) => e.id))
       .toEqual(["e2"]);
     expect(opcoesDoPasso("qualifying", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e1", "e2"]);
   });
 
-  it("«Ganho» só oferece etapa de fechamento; «Perdido» só a de perda", () => {
+  it("«Ganho» offers only a winning stage; «Perdido» only a losing stage", () => {
     expect(opcoesDoPasso("won", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e3"]);
     expect(opcoesDoPasso("lost", ETAPAS, VAZIO).map((e) => e.id)).toEqual(["e4"]);
   });
 
-  it("os outros cinco passos NUNCA oferecem a etapa de ganho nem a de perda", () => {
+  it("the other five steps NEVER offer the winning or losing stage", () => {
     // O CHECK da 0084 vale nos dois sentidos: etapa de ganho só representa
     // «Ganho». Oferecê-la aqui deixaria o usuário escolher para receber um 422.
     for (const passo of ["new", "contacted", "qualifying", "qualified", "negotiating"] as const) {
@@ -111,27 +111,27 @@ describe("opcoesDoPasso — a recusa do banco vira ausência de opção", () => 
     }
   });
 
-  it("mantém a ordem do funil que o servidor mandou, sem reordenar", () => {
+  it("preserves the pipeline order sent by the server without reordering", () => {
     const embaralhado = [ETAPAS[2]!, ETAPAS[1]!, ETAPAS[0]!, ETAPAS[3]!];
     expect(opcoesDoPasso("new", embaralhado, VAZIO).map((e) => e.id)).toEqual(["e2", "e1"]);
   });
 });
 
-describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
-  it("funil sem etapa de fechamento explica o fato, sem prometer tela que não existe", () => {
+describe("motivoDaListaVazia — an empty list always explains why", () => {
+  it("a pipeline without a winning stage explains the fact without promising a nonexistent screen", () => {
     const t = motivoDaListaVazia("won", [ETAPAS[0]!, ETAPAS[3]!]);
     expect(t).toContain("This pipeline has no stage marked as closing, so there's nowhere to move the card when the person closes.");
     expect(t).not.toContain("The stages that would work for this step are already being used by other steps.");
   });
 
-  it("etapas todas em uso diz que dá para liberar uma — sem apontar direção", () => {
+  it("all stages in use explains that one can be freed — without pointing to a direction", () => {
     const t = motivoDaListaVazia("qualifying", ETAPAS);
     expect(t).toContain("The stages that would work for this step are already being used by other steps.");
     // O passo que segura a etapa pode estar em qualquer linha, inclusive abaixo.
     expect(t).not.toContain("acima");
   });
 
-  it("funil só com ganho e perda NÃO manda liberar uma etapa que não existe", () => {
+  it("a pipeline with only winning and losing stages does NOT ask to free a nonexistent stage", () => {
     // A assimetria que já estava resolvida para won/lost: "já estão em uso" é
     // afirmação, e aqui não há nenhuma etapa comum para estar em uso.
     const t = motivoDaListaVazia("qualifying", [ETAPAS[2]!, ETAPAS[3]!]);
@@ -139,7 +139,7 @@ describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
     expect(t).toContain("This pipeline only has closing and lost stages, so there's no regular stage to receive the card at this step.");
   });
 
-  it("o link para as etapas aparece exatamente quando o conserto NÃO é aqui", () => {
+  it("the stages link appears exactly when the solution is NOT here", () => {
     const casos: Array<[LeadStage, EtapaDoFunil[]]> = [
       ["won", [ETAPAS[0]!, ETAPAS[3]!]],
       ["lost", [ETAPAS[0]!, ETAPAS[2]!]],
@@ -154,15 +154,15 @@ describe("motivoDaListaVazia — lista vazia sempre explica por quê", () => {
   });
 });
 
-describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () => {
-  it("recusa de regra (409/422) chega inteira ao usuário", () => {
+describe("mensagemDeErro — not every server sentence belongs on screen", () => {
+  it("rule rejection (409/422) reaches the user in full", () => {
     const m = mensagemDeErro(
       new ApiError(409, "state_conflict", undefined, "r", "A etapa «Pago» mudou de papel."),
     );
     expect(m).toBe("A etapa «Pago» mudou de papel.");
   });
 
-  it("500 NÃO vaza texto do Postgres em inglês", () => {
+  it("500 does NOT leak English Postgres text", () => {
     const cru = 'new row for relation "crm_stages" violates check constraint';
     const m = mensagemDeErro(new ApiError(500, "internal_error", undefined, "r", cru));
     expect(m).not.toContain("violates");
@@ -170,7 +170,7 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
     expect(m).toContain("Couldn't save right now.");
   });
 
-  it("403 NÃO mostra a palavra «role» ao dono da clínica", () => {
+  it("403 does NOT show the word «role» to the clinic owner", () => {
     const m = mensagemDeErro(
       new ApiError(403, "forbidden_role", undefined, "r", "Insufficient permission. Requires role >= manager."),
     );
@@ -178,15 +178,15 @@ describe("mensagemDeErro — nem toda frase do servidor é texto de tela", () =>
     expect(m).toContain("permission");
   });
 
-  it("401 explica a sessão em vez de repetir «Auth required.»", () => {
+  it("401 explains the session instead of repeating «Auth required.»", () => {
     const m = mensagemDeErro(new ApiError(401, "auth_required", undefined, "r", "Auth required."));
     expect(m).not.toContain("Auth required");
     expect(m).toContain("Your session expired.");
   });
 });
 
-describe("AgentMappingSection — o que a tela oferece e envia", () => {
-  it("«não mover» é a escolha inicial e não é apresentado como erro", async () => {
+describe("AgentMappingSection — what the screen offers and sends", () => {
+  it("«não mover» is the initial choice and is not presented as an error", async () => {
     montar();
     expect(await screen.findByTestId("etapa-new")).toHaveTextContent("Don't move the card");
     expect(screen.getByText(/Leaving it at «don't move» is a valid choice — the card stays where it is and the agent keeps working\./)).toBeInTheDocument();
@@ -195,7 +195,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     expect(screen.getByTestId("salvar-mapeamento")).toBeDisabled();
   });
 
-  it("etapa escolhida some das outras listas e volta quando desfeita", async () => {
+  it("a selected stage disappears from other lists and returns when the choice is undone", async () => {
     const user = userEvent.setup();
     montar();
     await screen.findByTestId("etapa-new");
@@ -226,14 +226,14 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     ]);
   });
 
-  it("«Ganho» não oferece etapa comum — só a de fechamento", async () => {
+  it("«Ganho» offers no ordinary stage — only the winning stage", async () => {
     const user = userEvent.setup();
     montar();
     await screen.findByTestId("etapa-won");
     expect(await opcoesNaTela(user, "won")).toEqual(["Don't move the card", "Pago"]);
   });
 
-  it("salva os SETE passos, com null explícito no que ficou sem etapa", async () => {
+  it("saves all SEVEN steps with explicit null for steps without a stage", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.put).mockResolvedValue({ data: estado({ new: "e1" }) });
     montar();
@@ -262,7 +262,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Choices saved."));
   });
 
-  it("erro 500 não vira toast de sucesso nem texto cru do Postgres na tela", async () => {
+  it("a 500 error becomes neither a success toast nor raw Postgres text on screen", async () => {
     const user = userEvent.setup();
     vi.mocked(apiClient.put).mockRejectedValue(
       new ApiError(500, "internal_error", undefined, "r", 'violates check constraint "crm_stages_hint"'),
@@ -279,7 +279,7 @@ describe("AgentMappingSection — o que a tela oferece e envia", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("depois de um erro, RELÊ o servidor e o rascunho vira o que está gravado", async () => {
+  it("after an error, REREADS the server and replaces the draft with saved data", async () => {
     const user = userEvent.setup();
     // Enquanto o usuário editava, outra pessoa mapeou «Novo lead» para outra
     // etapa. Se a tela mantivesse o rascunho, o segundo envio gravaria por cima.
