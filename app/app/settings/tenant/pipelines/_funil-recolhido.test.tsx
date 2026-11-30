@@ -120,8 +120,8 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", () => {
-  it("com mais de um funil, todos nascem RECOLHIDOS — nome à vista, corpo escondido", async () => {
+describe("pipeline screen — collapsed by default, only one open at a time", () => {
+  it("with multiple pipelines, all start COLLAPSED — name visible, body hidden", async () => {
     montar();
 
     await waitFor(() => expect(screen.getByTestId("nome-d-1")).toBeInTheDocument());
@@ -144,7 +144,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(within(corpoDe(DONO)).getByTestId("mapeamento-do-agente")).not.toBeVisible();
   });
 
-  it("abrir um funil RECOLHE o outro — nunca dois abertos", async () => {
+  it("opening a pipeline COLLAPSES the other — never two open", async () => {
     montar();
     const user = userEvent.setup();
 
@@ -161,7 +161,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect([corpoDe(DONO), corpoDe(FILIAL)].filter((c) => !c.hidden)).toHaveLength(1);
   });
 
-  it("clicar de novo no cabeçalho FECHA — o funil não fica travado aberto", async () => {
+  it("clicking the header again CLOSES it — the pipeline is not stuck open", async () => {
     montar();
     const user = userEvent.setup();
 
@@ -173,7 +173,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(cabecalhoDe(DONO)).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("com UM funil só, ele nasce aberto — e ainda assim fecha no clique", async () => {
+  it("with ONE pipeline, it starts open — and still closes on click", async () => {
     montar([VENDAS]);
     const user = userEvent.setup();
 
@@ -187,7 +187,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(corpoDe(DONO).hidden).toBe(true);
   });
 
-  it("o cabeçalho é botão de verdade: Enter abre, Espaço fecha, aria-expanded acompanha", async () => {
+  it("the header is a real button: Enter opens, Space closes, aria-expanded follows", async () => {
     montar();
     const user = userEvent.setup();
     const botao = cabecalhoDe(DONO);
@@ -206,7 +206,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(corpoDe(DONO).hidden).toBe(true);
   });
 
-  it("com o funil aberto, editar etapa continua gravando (o corpo não vira vitrine)", async () => {
+  it("with the pipeline open, editing a stage still saves (the body is not just a display)", async () => {
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { etapas: [] } });
     montar();
     const user = userEvent.setup();
@@ -228,7 +228,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     ]);
   });
 
-  it("a âncora #mapeamento-<id> ABRE o funil que ela aponta", async () => {
+  it("the #mapeamento-<id> anchor OPENS its target pipeline", async () => {
     // O hash do «Mudar isso» sobrevive a recarregar a página. Recolhido, o alvo
     // estaria `hidden` e o link não levaria a lugar nenhum.
     window.location.hash = `#mapeamento-${FILIAL}`;
@@ -238,7 +238,7 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
     expect(corpoDe(DONO).hidden).toBe(true);
   });
 
-  it("a âncora #etapas-<id> também abre o funil", async () => {
+  it("the #etapas-<id> anchor also opens the pipeline", async () => {
     window.location.hash = `#etapas-${DONO}`;
     montar();
 
@@ -247,8 +247,8 @@ describe("a tela dos funis — recolhido é o padrão, aberto é um por vez", ()
   });
 });
 
-describe("a tela dos funis — o editor de vocabulário não some quando o funil recolhe", () => {
-  it("o botão «Editar vocabulário e campos deste funil» continua na tela", () => {
+describe("pipeline screen — the vocabulary editor remains when the pipeline collapses", () => {
+  it("the «Editar vocabulário e campos deste funil» button stays on screen", () => {
     montar([VENDAS, LOCACAO], { podeEditarConfig: true });
     expect(
       screen.getAllByRole("button", { name: /Edit this pipeline's vocabulary and fields/i }),
@@ -256,8 +256,8 @@ describe("a tela dos funis — o editor de vocabulário não some quando o funil
   });
 });
 
-describe("a tela dos funis — o que acontece depois de abrir", () => {
-  it("salvar o funil (lista nova, hash velho na URL) não troca o funil aberto", async () => {
+describe("pipeline screen — what happens after opening", () => {
+  it("saving the pipeline (new list, old URL hash) does not change the open pipeline", async () => {
     // `updatePipelineConfig` revalida a rota e a lista chega como array NOVO; o
     // hash do «Mudar isso» continua na URL. A âncora vale só na chegada à tela.
     window.location.hash = `#mapeamento-${FILIAL}`;
@@ -280,7 +280,7 @@ describe("a tela dos funis — o que acontece depois de abrir", () => {
     expect(corpoDe(FILIAL).hidden).toBe(true);
   });
 
-  it("nome recusado ao clicar direto no cabeçalho avisa fora do corpo recolhido", async () => {
+  it("a name rejected when clicking the header directly warns outside the collapsed body", async () => {
     // O clique no cabeçalho tira o foco do campo: é esse blur que grava. A
     // recusa chega com o corpo já `hidden`, onde o aviso da linha ninguém vê.
     vi.mocked(apiClient.patch).mockRejectedValue(new Error("recusado"));
@@ -299,7 +299,7 @@ describe("a tela dos funis — o que acontece depois de abrir", () => {
   });
 });
 
-describe("a tela dos funis — chegar por âncora leva até a seção", () => {
+describe("pipeline screen — arriving through an anchor leads to the section", () => {
   const rolagem = vi.mocked(window.HTMLElement.prototype.scrollIntoView);
   /** Quem foi rolado até agora: o `id` de cada elemento alvo de `scrollIntoView`. */
   const alvosDaRolagem = () => rolagem.mock.contexts.map((alvo) => (alvo as HTMLElement).id);
@@ -329,7 +329,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     Reflect.deleteProperty(window, "scrollY");
   });
 
-  it("espera as etapas carregarem e só então rola, uma vez, até o mapeamento", async () => {
+  it("waits for stages to load and only then scrolls once to the mapping", async () => {
     // Só o funil fica preso: a taxa responde antes, e nada mais acorda a rolagem depois
     // dela a não ser o próprio elemento aparecer.
     const soltar = leituraPresa(`${FILIAL}/agent-mapping`);
@@ -346,7 +346,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     expect(rolagem).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
   });
 
-  it("espera também a taxa das etapas, que empurra o mapeamento para baixo", async () => {
+  it("also waits for the stage rate, which pushes the mapping downward", async () => {
     const soltar = leituraPresa(`${FILIAL}/stages/win-rates`);
     window.location.hash = `#mapeamento-${FILIAL}`;
     montar();
@@ -359,7 +359,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     await waitFor(() => expect(alvosDaRolagem()).toEqual([`mapeamento-${FILIAL}`]));
   });
 
-  it("com a taxa de outro funil chegando junto, rola com a taxa deste já na tela", async () => {
+  it("with another pipeline's rate arriving simultaneously, scrolls with this pipeline's rate already on screen", async () => {
     // A resposta do funil vizinho, no mesmo instante, acordava quem escuta a cache
     // inteira antes de as linhas entrarem: a seção parava 309 px longe do topo.
     let soltar = () => {};
@@ -393,14 +393,14 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     await waitFor(() => expect(taxaNaHoraDeRolar).toEqual([true]));
   });
 
-  it("a âncora #etapas-<id> também rola", async () => {
+  it("the #etapas-<id> anchor also scrolls", async () => {
     window.location.hash = `#etapas-${DONO}`;
     montar();
 
     await waitFor(() => expect(alvosDaRolagem()).toEqual([`etapas-${DONO}`]));
   });
 
-  it("com movimento reduzido chega no mesmo lugar, sem o percurso", async () => {
+  it("with reduced motion, reaches the same destination without the animation", async () => {
     comMovimentoReduzido(true);
     window.location.hash = `#mapeamento-${FILIAL}`;
     montar();
@@ -410,7 +410,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     expect(window.matchMedia).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
   });
 
-  it("com o funil já em cache, a chegada por âncora rola do mesmo jeito", async () => {
+  it("with the pipeline cached, anchor arrival scrolls the same way", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     qc.setQueryData(["agent-mapping", DONO], estado(etapas("d")));
     window.location.hash = `#mapeamento-${DONO}`;
@@ -423,7 +423,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     await waitFor(() => expect(alvosDaRolagem()).toEqual([`mapeamento-${DONO}`]));
   });
 
-  it("não rola de novo: lista nova e releitura com o hash velho na URL", async () => {
+  it("does not scroll again: new list and reread with the old URL hash", async () => {
     window.location.hash = `#mapeamento-${FILIAL}`;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tela = (lista: PipelineRow[]) => (
@@ -444,7 +444,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     expect(rolagem).toHaveBeenCalledTimes(1);
   });
 
-  it("quem já rolou a página enquanto carregava não é puxado", async () => {
+  it("users who already scrolled during loading are not pulled back", async () => {
     const soltar = leituraPresa(FILIAL);
     window.location.hash = `#mapeamento-${FILIAL}`;
     montar();
@@ -459,7 +459,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     expect(corpoDe(FILIAL).hidden).toBe(false);
   });
 
-  it("abrir outro funil enquanto carrega cancela: nada recolhe nem rola, nem ao reabrir o da âncora", async () => {
+  it("opening another pipeline during loading cancels: nothing collapses or scrolls, even after reopening the anchor's pipeline", async () => {
     const usuario = userEvent.setup();
     const soltar = leituraPresa(FILIAL);
     window.location.hash = `#mapeamento-${FILIAL}`;
@@ -481,7 +481,7 @@ describe("a tela dos funis — chegar por âncora leva até a seção", () => {
     expect(rolagem).not.toHaveBeenCalled();
   });
 
-  it("sem âncora na URL, abrir um funil não move a página", async () => {
+  it("without a URL anchor, opening a pipeline does not move the page", async () => {
     montar();
     await userEvent.setup().click(cabecalhoDe(FILIAL));
     await screen.findByTestId(`etapas-${FILIAL}`);
