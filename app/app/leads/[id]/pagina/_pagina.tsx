@@ -1,6 +1,6 @@
 "use client";
 
-/** A PÁGINA DO NEGÓCIO, DO LADO DO CLIENTE (#4151). */
+/** THE CLIENT-SIDE DEAL PAGE (#4151). */
 
 import { useCallback, useMemo, useState } from "react";
 
@@ -22,8 +22,8 @@ import { decideMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-/** A leitura fresca de UMA linha — a régua do `updated_at`. */
-async function lerONegocio(leadId: string): Promise<Lead | null> {
+/** A fresh read of ONE row — the reference for `updated_at`. */
+async function readDeal(leadId: string): Promise<Lead | null> {
   try {
     const res = await apiClient.get<{ data?: Lead } | Lead>(`/api/v1/leads/${leadId}`);
     if (res && typeof res === "object" && "data" in res) {
@@ -31,26 +31,26 @@ async function lerONegocio(leadId: string): Promise<Lead | null> {
     }
     return res as Lead;
   } catch {
-    // Sem leitura fresca, a régua é a que a tela tem: o 409 do servidor é uma
-    // resposta clara ("recarregue"), e inventar `updated_at` seria pior.
+    // Without a fresh read, use the screen's reference: the server's 409 is a
+    // clear response ("reload"), and inventing `updated_at` would be worse.
     return null;
   }
 }
 
 export function PaginaDoNegocio({
   lead,
-  pipeline: funil,
-  etapas,
-  voltarHref,
+  pipeline: dealPipeline,
+  etapas: stages,
+  voltarHref: backHref,
 }: {
   lead: Lead;
   pipeline: Pipeline;
   etapas: Stage[];
   voltarHref: string;
 }) {
-  // O estado do negócio começa na leitura do servidor e anda com as escritas
-  // desta tela (mover etapa).
-  const [negocio, setNegocio] = useState<Lead>(lead);
+  // Deal state starts with the server read and advances with writes
+  // from this screen (moving stages).
+  const [deal, setDeal] = useState<Lead>(lead);
 
   const { data: members } = useAssignableMembers(true);
   const ownerNames = useMemo(
@@ -58,88 +58,88 @@ export function PaginaDoNegocio({
     [members],
   );
   /**
-   * Os campos do funil, pela MESMA partição da gaveta: o dossiê recebe
-   * `fieldDefs` pronto e nunca decide sozinho quais campos são do negócio.
+   * Pipeline fields, using the SAME partition as the drawer: the dossier receives
+   * prepared `fieldDefs` and never decides on its own which fields belong to the deal.
    */
   const fieldDefs = useMemo(
-    () => camposPorEscopo(camposDoFunil(funil.settings ?? null), "negocio"),
-    [funil.settings],
+    () => camposPorEscopo(camposDoFunil(dealPipeline.settings ?? null), "negocio"),
+    [dealPipeline.settings],
   );
-  const atalhos = useMemo(() => atalhosDoFunil(funil.settings ?? null), [funil.settings]);
+  const shortcuts = useMemo(() => atalhosDoFunil(dealPipeline.settings ?? null), [dealPipeline.settings]);
 
-  const [recusa, setRecusa] = useState<RecusaDeCampos | null>(null);
-  const [retomada, setRetomada] = useState<RetomadaPendente | null>(null);
-  const [perda, setPerda] = useState<MoveArgs | null>(null);
+  const [rejection, setRejection] = useState<RecusaDeCampos | null>(null);
+  const [resumption, setResumption] = useState<RetomadaPendente | null>(null);
+  const [loss, setLoss] = useState<MoveArgs | null>(null);
 
   /**
-   * O MESMO hook do quadro: recusa por campos obrigatórios abre o diálogo que
-   * coleta e reenvia NA MESMA escrita;
+   * The SAME hook as the board: rejection for required fields opens the dialog that
+   * collects and resubmits IN THE SAME write;
    */
-  const moveCard = useMoveCard(funil.id, {
-    onCamposFaltando: setRecusa,
-    onRetomada: setRetomada,
+  const moveCard = useMoveCard(dealPipeline.id, {
+    onCamposFaltando: setRejection,
+    onRetomada: setResumption,
   });
 
-  const mudarEtapa = useCallback(
+  const changeStage = useCallback(
     async (stageId: string) => {
-      if (stageId === negocio.stage_id) return;
-      const etapa = etapas.find((e) => e.id === stageId);
-      if (!etapa) return;
+      if (stageId === deal.stage_id) return;
+      const stage = stages.find((e) => e.id === stageId);
+      if (!stage) return;
 
-      const fresquinho = await lerONegocio(negocio.id);
-      const regua = fresquinho?.updated_at ?? negocio.updated_at;
-      const motivoAtual =
-        fresquinho && (fresquinho.status === "lost" || fresquinho.stage_id === stageId)
-          ? fresquinho.lost_reason
+      const freshDeal = await readDeal(deal.id);
+      const expectedUpdatedAt = freshDeal?.updated_at ?? deal.updated_at;
+      const currentReason =
+        freshDeal && (freshDeal.status === "lost" || freshDeal.stage_id === stageId)
+          ? freshDeal.lost_reason
           : null;
 
-      // A etapa de PERDA pede o motivo ANTES de escrever, pela mesma decisão do
-      // quadro (`decideMotivoDaPerda`) — e a janela é o MESMO diálogo.
-      if (!decideMotivoDaPerda({ etapaDeDestino: etapa, motivoAtual }).ok) {
-        setPerda({ leadId: negocio.id, stageId, expectedUpdatedAt: regua });
+      // The LOST stage requests a reason BEFORE writing, using the same decision as the
+      // board (`decideMotivoDaPerda`) — and the window is the SAME dialog.
+      if (!decideMotivoDaPerda({ etapaDeDestino: stage, motivoAtual: currentReason }).ok) {
+        setLoss({ leadId: deal.id, stageId, expectedUpdatedAt: expectedUpdatedAt });
         return;
       }
 
-      // Sem `positionInStage`: a página não tem a coluna. O servidor posiciona
-      // pela régua de entrada (#3461) — ver `moveLeadSchema`.
+      // No `positionInStage`: the page has no column. The server positions it
+      // using the entry rule (#3461) — see `moveLeadSchema`.
       moveCard.mutate(
-        { leadId: negocio.id, stageId, expectedUpdatedAt: regua },
+        { leadId: deal.id, stageId, expectedUpdatedAt: expectedUpdatedAt },
         {
           onSuccess: (res) => {
-            setNegocio((atual) => ({ ...atual, ...res.data }));
+            setDeal((current) => ({ ...current, ...res.data }));
           },
         },
       );
     },
-    [etapas, moveCard, negocio.id, negocio.stage_id, negocio.updated_at],
+    [stages, moveCard, deal.id, deal.stage_id, deal.updated_at],
   );
 
   return (
     <>
       <LeadDossier
         variante="pagina"
-        voltarHref={voltarHref}
-        lead={negocio}
-        pipelineId={funil.id}
+        voltarHref={backHref}
+        lead={deal}
+        pipelineId={dealPipeline.id}
         fieldDefs={fieldDefs}
-        stageName={etapas.find((e) => e.id === negocio.stage_id)?.name ?? "—"}
+        stageName={stages.find((e) => e.id === deal.stage_id)?.name ?? "—"}
         ownerNames={ownerNames}
-        etapas={etapas}
-        onMudarEtapa={mudarEtapa}
-        atalhos={atalhos}
+        etapas={stages}
+        onMudarEtapa={changeStage}
+        atalhos={shortcuts}
       />
 
       <CamposObrigatoriosDialog
-        open={recusa !== null}
-        onOpenChange={(aberto) => {
-          if (!aberto) setRecusa(null);
+        open={rejection !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setRejection(null);
         }}
-        recusa={recusa}
+        recusa={rejection}
         isPending={moveCard.isPending}
         onConfirmar={({ customFields, wonReason }) => {
-          if (!recusa) return;
-          const { args } = recusa;
-          setRecusa(null);
+          if (!rejection) return;
+          const { args } = rejection;
+          setRejection(null);
           moveCard.mutate(
             {
               ...args,
@@ -147,44 +147,44 @@ export function PaginaDoNegocio({
               ...(wonReason !== undefined ? { wonReason } : {}),
             },
             {
-              onSuccess: (res) => setNegocio((atual) => ({ ...atual, ...res.data })),
+              onSuccess: (res) => setDeal((current) => ({ ...current, ...res.data })),
             },
           );
         }}
       />
 
-      {/* Uma instância por pendência, como no quadro: o motivo escolhido e
-          cancelado num negócio não volta marcado no seguinte. */}
+      {/* One instance per pending action, as on the board: a reason selected and
+          canceled for one deal is not preselected for the next. */}
       <LoseLeadDialog
-        key={perda?.stageId ?? "fechado"}
-        open={perda !== null}
-        onOpenChange={(aberto) => {
-          if (!aberto) setPerda(null);
+        key={loss?.stageId ?? "fechado"}
+        open={loss !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setLoss(null);
         }}
-        pipelineId={funil.id}
+        pipelineId={dealPipeline.id}
         submitting={moveCard.isPending}
         onConfirm={(lostReason) => {
-          if (!perda) return;
-          const args = perda;
-          setPerda(null);
-          // `onConfirm` (e não `leadId`): a escrita é UMA só — o move com o
-          // motivo dentro, como no quadro.
+          if (!loss) return;
+          const args = loss;
+          setLoss(null);
+          // `onConfirm` (not `leadId`): there is ONE write — the move with the
+          // reason included, as on the board.
           moveCard.mutate(
             { ...args, lostReason },
             {
-              onSuccess: (res) => setNegocio((atual) => ({ ...atual, ...res.data })),
+              onSuccess: (res) => setDeal((current) => ({ ...current, ...res.data })),
             },
           );
         }}
       />
 
-      {retomada && (
+      {resumption && (
         <RetomarComoNovoNegocioDialog
           open
-          onOpenChange={(v: boolean) => !v && setRetomada(null)}
-          leadId={retomada.leadId}
-          stageId={retomada.stageId}
-          pipelineId={funil.id}
+          onOpenChange={(v: boolean) => !v && setResumption(null)}
+          leadId={resumption.leadId}
+          stageId={resumption.stageId}
+          pipelineId={dealPipeline.id}
         />
       )}
     </>

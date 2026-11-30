@@ -10,7 +10,7 @@ const {
   orderMock,
   limitMock,
   maybeSingleMock,
-  paginaMock,
+  paginaMock: pageMock,
 } = vi.hoisted(() => ({
   requireAuthMock: vi.fn(),
   resolveActiveOrgMock: vi.fn(),
@@ -36,7 +36,7 @@ vi.mock("@/lib/auth/server", () => ({
   resolveActiveOrg: resolveActiveOrgMock,
 }));
 
-const corrente = {
+const chain = {
   eq: eqMock,
   order: orderMock,
   limit: limitMock,
@@ -45,13 +45,13 @@ const corrente = {
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    from: () => ({ select: () => corrente }),
+    from: () => ({ select: () => chain }),
   }),
 }));
 
-// A página inteira é client e carrega os blocos do dossiê: aqui o objeto é a
-// ROTA (quem ela acha, o que ela entrega), não o desenho.
-vi.mock("./_pagina", () => ({ PaginaDoNegocio: paginaMock }));
+// The full page is client-side and loads dossier blocks: the subject here is the
+// ROUTE (what it finds, what it returns), not the layout.
+vi.mock("./_pagina", () => ({ PaginaDoNegocio: pageMock }));
 
 import { CHAVE_PROVA_NASCIMENTO_META } from "@/lib/leads/prova-meta-lead-submitted";
 
@@ -59,18 +59,18 @@ import LeadPage from "./page";
 
 afterEach(() => vi.clearAllMocks());
 
-function prepararSessao() {
+function prepareSession() {
   maybeSingleMock.mockReset();
   eqMock.mockReset();
   orderMock.mockReset();
   limitMock.mockReset();
   requireAuthMock.mockResolvedValue({ id: "u-1" });
   resolveActiveOrgMock.mockResolvedValue({ orgId: "org-1", role: "admin" });
-  eqMock.mockReturnValue(corrente);
-  orderMock.mockReturnValue(corrente);
-  limitMock.mockReturnValue(corrente);
-  // No Next, `notFound()` LANÇA — a execução para ali. Um mock silencioso
-  // deixaria a página seguir e o teste mediria o mock.
+  eqMock.mockReturnValue(chain);
+  orderMock.mockReturnValue(chain);
+  limitMock.mockReturnValue(chain);
+  // In Next, `notFound()` THROWS — execution stops there. A silent mock
+  // would let the page continue, making the test measure the mock.
   notFoundMock.mockImplementation(() => {
     throw new Error("NEXT_NOT_FOUND");
   });
@@ -78,7 +78,7 @@ function prepararSessao() {
 
 describe("#4151 — the full deal page route RENDERS", () => {
   it("mounts the deal page instead of redirecting to the board", async () => {
-    prepararSessao();
+    prepareSession();
     maybeSingleMock
       .mockResolvedValueOnce({ data: { id: "l-1", title: "Viagem Rio", pipeline_id: "p-1" } })
       .mockResolvedValueOnce({ data: { id: "p-1", name: "Comercial", settings: {} } })
@@ -91,16 +91,16 @@ describe("#4151 — the full deal page route RENDERS", () => {
 
     expect(redirectMock).not.toHaveBeenCalled();
     expect(notFoundMock).not.toHaveBeenCalled();
-    // A página do negócio é o que a rota DEVOLVE — aqui não há `redirect`.
-    expect(el.type).toBe(paginaMock);
+    // The deal page is what the route RETURNS — there is no `redirect` here.
+    expect(el.type).toBe(pageMock);
     expect(el.props.lead.id).toBe("l-1");
     expect(el.props.lead.title).toBe("Viagem Rio");
-    // Sem `?voltar=` (link direto), o voltar é o quadro DESTE negócio.
+    // Without `?voltar=` (a direct link), back leads to THIS deal's board.
     expect(el.props.voltarHref).toBe("/app/pipelines/p-1");
   });
 
   it("the source board's `?voltar=` reaches the page and is validated", async () => {
-    prepararSessao();
+    prepareSession();
     maybeSingleMock
       .mockResolvedValueOnce({ data: { id: "l-1", title: "Viagem Rio", pipeline_id: "p-1" } })
       .mockResolvedValueOnce({ data: { id: "p-1", name: "Comercial", settings: {} } })
@@ -115,7 +115,7 @@ describe("#4151 — the full deal page route RENDERS", () => {
   });
 
   it("the row delivered to the client component excludes the internal `source_metadata` proof", async () => {
-    prepararSessao();
+    prepareSession();
     maybeSingleMock
       .mockResolvedValueOnce({
         data: {
@@ -132,15 +132,15 @@ describe("#4151 — the full deal page route RENDERS", () => {
       props: { lead: { source_metadata: Record<string, unknown> } };
     };
 
-    // O que é comercial fica; a chave interna não atravessa para o navegador.
+    // Business data stays; the internal key does not cross into the browser.
     expect(el.props.lead.source_metadata).toEqual({ campanha: "ads" });
     expect(JSON.stringify(el.props)).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
   });
 
   it("filters by the active ORGANIZATION — another org's deal is not found", async () => {
-    prepararSessao();
-    // A RLS enxerga as organizações do usuário; é este filtro que separa uma da
-    // outra. Sem a linha da organização ativa, a resposta é `notFound()`.
+    prepareSession();
+    // RLS sees the user's organizations; this filter separates one from
+    // another. Without the active-organization line, the response is `notFound()`.
     maybeSingleMock.mockResolvedValue({ data: null });
 
     await expect(LeadPage({ params: Promise.resolve({ id: "l-de-outra-org" }) })).rejects.toThrow(
@@ -153,10 +153,10 @@ describe("#4151 — the full deal page route RENDERS", () => {
   });
 
   it("a deal without a pipeline also returns `notFound()`", async () => {
-    prepararSessao();
+    prepareSession();
     maybeSingleMock
       .mockResolvedValueOnce({ data: { id: "l-2", title: "Sem funil", pipeline_id: null } })
-      // A consulta do funil com `id: null` não acha linha — que é o caso real.
+      // The pipeline query with `id: null` finds no row — the actual case.
       .mockResolvedValueOnce({ data: null });
 
     await expect(LeadPage({ params: Promise.resolve({ id: "l-2" }) })).rejects.toThrow(

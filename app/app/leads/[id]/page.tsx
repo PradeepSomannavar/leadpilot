@@ -1,4 +1,4 @@
-/** A URL ESTÁVEL DE UM LEAD. */
+/** A LEAD'S STABLE URL. */
 import { notFound, redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -18,8 +18,8 @@ export default async function LeadPage({
   const { id } = await params;
 
   const supabase = await createClient();
-  // A RLS enxerga TODAS as organizações do usuário (`fn_user_org_ids()`), então
-  // sem este filtro um link para lead de outra org redirecionava para o funil de …
+  // RLS sees ALL of the user's organizations (`fn_user_org_ids()`), so
+  // without this filter, a link to another org's lead redirected to the pipeline of …
   const { data: lead } = await supabase
     .from("crm_leads")
     .select("id, pipeline_id")
