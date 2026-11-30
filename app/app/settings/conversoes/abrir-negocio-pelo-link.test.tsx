@@ -39,8 +39,8 @@ const LINHA: LinhaDoHistorico = {
 
 const fonte = (arquivo: string) => readFileSync(new URL(arquivo, import.meta.url), "utf8");
 
-describe("#3062 — 'Abrir negócio' (aba Histórico de envios)", () => {
-  it("aponta para a URL ESTÁVEL do negócio, com o id certo", () => {
+describe("#3062 — 'Abrir negócio' (Histórico de envios tab)", () => {
+  it("points to the deal's STABLE URL with the correct id", () => {
     const { container } = render(
       <HistoricoDeEnvios linhas={[LINHA]} total={1} filtros={FILTROS} regras={[]} idioma="en" />,
     );
@@ -52,7 +52,7 @@ describe("#3062 — 'Abrir negócio' (aba Histórico de envios)", () => {
     expect(container.querySelectorAll('a[href^="/app/kanban"]')).toHaveLength(0);
   });
 
-  it("não deixa nenhum href para a lista de funis com `?lead=` na linha", () => {
+  it("leaves no href to the pipeline list with `?lead=` in the row", () => {
     const { container } = render(
       <HistoricoDeEnvios linhas={[LINHA]} total={1} filtros={FILTROS} regras={[]} idioma="en" />,
     );
@@ -62,15 +62,15 @@ describe("#3062 — 'Abrir negócio' (aba Histórico de envios)", () => {
   });
 });
 
-describe("#3062 — nome do negócio na tabela de pendências (aba Configuração)", () => {
-  it("é o MESMO link estável, e mantém o título do negócio como texto", () => {
+describe("#3062 — deal name in the pending-items table (Configuração tab)", () => {
+  it("uses the SAME stable link and keeps the deal title as text", () => {
     render(<LinkDoNegocio leadId="negocio-pend-1">{LINHA.tituloDoLead}</LinkDoNegocio>);
 
     const link = screen.getByRole("link", { name: "Compra da loja" });
     expect(link).toHaveAttribute("href", "/app/leads/negocio-pend-1");
   });
 
-  it("a página de Conversões monta a coluna com esse link, e não com `/app/kanban`", () => {
+  it("the Conversões page mounts the column with that link, not `/app/kanban`", () => {
     const pagina = fonte("./page.tsx");
     const historico = fonte("./_historico.tsx");
 
@@ -84,8 +84,8 @@ describe("#3062 — nome do negócio na tabela de pendências (aba Configuraçã
   });
 });
 
-describe("#3062 — a URL estável é a única resolução de negócio da tela", () => {
-  it("`caminhoDoNegocio` devolve `/app/leads/<id>` — nunca a lista de funis", () => {
+describe("#3062 — the stable URL is the screen's only deal resolution", () => {
+  it("`caminhoDoNegocio` returns `/app/leads/<id>` — never the pipeline list", () => {
     expect(caminhoDoNegocio("l-9")).toBe("/app/leads/l-9");
     expect(caminhoDoNegocio("l-9")).not.toContain("/app/kanban");
   });

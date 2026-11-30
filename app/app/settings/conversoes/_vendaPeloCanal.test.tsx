@@ -24,8 +24,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
-  it("com um canal que envia a venda, oferece a chave e grava a decisão", async () => {
+describe("channel-based sale switch on the Conversões screen (#4552)", () => {
+  it("with a channel that sends sales, offers the switch and saves the decision", async () => {
     render(<VendaPeloCanal ligada={false} idioma="en" temCanalQueEnvia />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     fireEvent.click(chave);
@@ -33,14 +33,14 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
     expect(screen.queryByText(/Unavailable/)).toBeNull();
   });
 
-  it("sem canal que envie e com a chave desligada, não oferece a chave e aponta a conexão direta", () => {
+  it("without a channel that sends sales and with the switch disabled, hides the switch and points to the direct connection", () => {
     render(<VendaPeloCanal ligada={false} idioma="en" temCanalQueEnvia={false} />);
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText(/Unavailable: no channel in this organization can send the sale\. This send only exists for WhatsApp connected through a brokered provider\. With the number via QR code or the direct official API, the sale goes out through the direct Meta connection \(dataset and token\), just above\./)).toBeTruthy();
     expect(screen.getByText(/With the number via QR code or the direct official API, the sale goes out through the direct Meta connection \(dataset and token\), just above\./)).toBeTruthy();
   });
 
-  it("sem canal que envie mas com a chave já ligada, mantém a chave para desligar e avisa", async () => {
+  it("without a channel that sends sales but with the switch already enabled, keeps it available to disable and warns", async () => {
     render(<VendaPeloCanal ligada idioma="en" temCanalQueEnvia={false} />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     expect(chave.getAttribute("aria-checked")).toBe("true");
@@ -50,7 +50,7 @@ describe("a chave da venda pelo canal na tela de Conversões (#4552)", () => {
   });
 
 
-  it("sem informar o canal, a chave continua à mostra", () => {
+  it("without channel information, the switch stays visible", () => {
     render(<VendaPeloCanal ligada={false} idioma="en" />);
     expect(screen.getByRole("switch", { name: ROTULO })).toBeTruthy();
   });

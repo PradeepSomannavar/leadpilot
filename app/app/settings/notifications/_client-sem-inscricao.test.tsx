@@ -82,8 +82,8 @@ function interruptorDoPush(container: HTMLElement): Element | null {
   return container.querySelector('[aria-label="Nova mensagem via push"]');
 }
 
-describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta (issues #3164 e #3157)", () => {
-  it("navegador não registra o service worker: a frase é a do service worker e o interruptor continua ligado", async () => {
+describe("without a subscription, the screen explains the cause without removing the warning while the tab is open (issues #3164 and #3157)", () => {
+  it("browser does not register the service worker: shows the service-worker sentence and keeps the switch enabled", async () => {
     // `register` resolve SEM `pushManager`: é o navegador que não registra o
     // service worker — o primeiro caminho que a issue nomeia.
     comServiceWorker({});
@@ -107,7 +107,7 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     ).toBe(false);
   });
 
-  it("instalação sem o par VAPID: o interruptor continua ligado e o cliente não repete o cartão da página", async () => {
+  it("installation without the VAPID pair: the switch stays enabled and the client does not repeat the page's card", async () => {
     comServiceWorker(inscricaoValida());
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
@@ -122,7 +122,7 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     expect(container.textContent).not.toContain("O servidor recusou a inscrição");
   });
 
-  it("CONTROLE (#3157): o PUT recusado pelo servidor segue com a frase dele e o interruptor desligado", async () => {
+  it("CONTROL (#3157): PUT rejected by the server keeps its sentence and disables the switch", async () => {
     comServiceWorker(inscricaoValida());
     fetchFalso.mockImplementation(async (...args: unknown[]) => {
       const init = args[1] as RequestInit | undefined;
@@ -149,7 +149,7 @@ describe("sem inscrição, a tela diz a causa sem tirar o aviso com a aba aberta
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
   });
 
-  it("CONTROLE (#3157): com a inscrição aceita, o interruptor fica ligado e nada é dito", async () => {
+  it("CONTROL (#3157): with the subscription accepted, the switch stays enabled and nothing is said", async () => {
     comServiceWorker(inscricaoValida());
     fetchFalso.mockImplementation(async (...args: unknown[]) => {
       const init = args[1] as RequestInit | undefined;

@@ -24,9 +24,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("a chave da origem pelo horário na tela de Conversões (doc 259)", () => {
+describe("time-based source switch on the Conversões screen (doc 259)", () => {
 
-  it("começa desligada e envia a decisão do administrador", async () => {
+  it("starts disabled and sends the administrator's decision", async () => {
     render(<OrigemPorHorario ligada={false} idioma="en" />);
     const chave = screen.getByRole("switch", { name: ROTULO });
     expect(chave.getAttribute("aria-checked")).toBe("false");
@@ -36,7 +36,7 @@ describe("a chave da origem pelo horário na tela de Conversões (doc 259)", () 
     expect(chave.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("reverte a chave se a gravação falhar", async () => {
+  it("reverts the switch if saving fails", async () => {
     deps.definir.mockResolvedValue({ ok: false, error: "erro_ao_gravar" });
     render(<OrigemPorHorario ligada={false} idioma="en" />);
     const chave = screen.getByRole("switch", { name: ROTULO });

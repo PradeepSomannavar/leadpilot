@@ -71,8 +71,8 @@ function montar(): HTMLDivElement {
   return container;
 }
 
-describe("as preferências de notificação não divergem entre o SSR e a primeira renderização do cliente", () => {
-  it("com o push de mensagem desligado, a primeira passada do cliente bate com o servidor", () => {
+describe("notification preferences do not diverge between SSR and the client's first render", () => {
+  it("with message push disabled, the client's first pass matches the server", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
 
     const doServidor = renderizarComoServidor();
@@ -88,7 +88,7 @@ describe("as preferências de notificação não divergem entre o SSR e a primei
     expect(doCliente).toBe(doServidor);
   });
 
-  it("com o interruptor legado `alerts.enabled=0`, a primeira passada do cliente também bate", () => {
+  it("with the legacy `alerts.enabled=0` switch, the client's first pass also matches", () => {
     window.localStorage.setItem("alerts.enabled", "0");
 
     const doServidor = renderizarComoServidor();
@@ -98,13 +98,13 @@ describe("as preferências de notificação não divergem entre o SSR e a primei
     expect(doCliente).toBe(doServidor);
   });
 
-  it("GUARDA DE VACUIDADE: depois do commit, a preferência real aparece", () => {
+  it("VACUITY GUARD: after commit, the actual preference appears", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
 
     expect(montar().innerHTML).toContain('data-testid="alerts-enable"');
   });
 
-  it("gravarCanal avisa os ouvintes: o interruptor reflete a troca sem recarregar", () => {
+  it("gravarCanal notifies listeners: the switch reflects the change without reloading", () => {
     const container = montar();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
 
@@ -116,7 +116,7 @@ describe("as preferências de notificação não divergem entre o SSR e a primei
   });
 });
 
-describe("o interruptor de Push de mensagem liga e desliga a inscrição do aparelho", () => {
+describe("the message Push switch enables and disables the device subscription", () => {
   async function clicar(container: HTMLElement, rotulo: string) {
     const botao = container.querySelector(`[aria-label="${rotulo}"]`) as HTMLElement;
     await act(async () => {
@@ -124,7 +124,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     });
   }
 
-  it("desligar só o de mensagem NÃO encerra o aparelho: regrava a inscrição com o tipo calado", async () => {
+  it("disabling only messages does NOT unsubscribe the device: saves the subscription with that type muted", async () => {
     const container = montar();
     await clicar(container, "Nova mensagem via push");
     expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(prefs.tiposCalados(prefs.lerPrefs())).toEqual(["message"]);
   });
 
-  it("desligar o ÚLTIMO push ligado encerra o push deste aparelho", async () => {
+  it("disabling the LAST enabled push type unsubscribes this device from push", async () => {
     window.localStorage.setItem(
       CHAVE,
       JSON.stringify(
@@ -145,7 +145,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
   });
 
-  it("religar com a permissão concedida reinscreve o aparelho", async () => {
+  it("reenabling with permission granted resubscribes the device", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
     await clicar(container, "Nova mensagem via push");
@@ -153,7 +153,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
   });
 
-  it("inscrição recusada pelo servidor: a mensagem aparece e o interruptor NÃO fica ligado", async () => {
+  it("subscription rejected by the server: the message appears and the switch does NOT stay enabled", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "recusado",
@@ -175,7 +175,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
   });
 
   // Sem rede, a causa dita é a rede — nunca "o servidor recusou".
-  it("sem rede: diz que não falou com o servidor, não que ele recusou, e o interruptor desliga", async () => {
+  it("no network: says it could not reach the server, not that the server rejected it, and disables the switch", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "sem_rede", motivo: "" });
     const container = montar();
@@ -189,7 +189,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(container.innerHTML).not.toContain('data-testid="alerts-toggle"');
   });
 
-  it("navegador sem service worker (`ignorado`): frase própria e o interruptor continua ligado (#3157)", async () => {
+  it("browser without a service worker (`ignorado`): dedicated sentence and the switch stays enabled (#3157)", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "ignorado",
@@ -211,7 +211,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
 
   // Sem VAPID quem fala é o cartão de `page.tsx`; o interruptor fica ligado
   // porque o aviso com a aba aberta funciona sem as chaves (#3157).
-  it("instalação sem o par VAPID (`ignorado`): o interruptor continua ligado e nada é repetido aqui", async () => {
+  it("installation without the VAPID pair (`ignorado`): the switch stays enabled and nothing is repeated here", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "ignorado", motivo: "sem_vapid" });
     const container = montar();
@@ -223,7 +223,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(container.innerHTML).not.toContain('data-testid="alerts-enable"');
   });
 
-  it("as causas com frase: uma frase DIFERENTE para cada, e só as do navegador desligam o interruptor", async () => {
+  it("causes with a sentence: a DIFFERENT sentence for each, and only browser causes disable the switch", async () => {
     // `sem_vapid` não está aqui: a frase dele é o cartão da página (caso acima).
     const desliga = { sem_service_worker: false, inscricao_incompleta: true, navegador_recusou: true } as const;
     const motivos = Object.keys(desliga) as (keyof typeof desliga)[];
@@ -251,7 +251,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     for (const [motivo, frase] of frases) expect(frase.length, motivo).toBeGreaterThan(40);
   });
 
-  it("`ignorado` que é só preferência da pessoa: NÃO desliga o interruptor nem avisa (controle)", async () => {
+  it("`ignorado` due only to personal preference: does NOT disable the switch or warn (control)", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "ignorado",
@@ -267,7 +267,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
   });
 
   // CONTROLE: aceita (ativo), o interruptor segue ligado e nada é dito.
-  it("inscrição aceita: o interruptor fica ligado e nenhuma recusa aparece (controle)", async () => {
+  it("subscription accepted: the switch stays enabled and no rejection appears (control)", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
 
@@ -277,7 +277,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
   });
 
-  it("o in-app não mexe na inscrição; o push de outro tipo regrava os tipos calados", async () => {
+  it("in-app does not change the subscription; another push type saves the muted types again", async () => {
     const container = montar();
     await clicar(container, "Nova mensagem via in_app");
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
@@ -288,7 +288,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
 
   // Até 09/11/2026 o push de mensagem era o interruptor do aparelho, e quem só
   // queria "Lead atribuído a você" não conseguia: desligar mensagem travava os outros.
-  it("com o push de mensagem desligado, os outros pushes seguem ligados e mexíveis, com o porquê", () => {
+  it("with message push disabled, other pushes stay enabled and editable with an explanation", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
     const lead = container.querySelector('[aria-label="Lead atribuído a você via push"]') as HTMLButtonElement;
@@ -299,7 +299,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     );
   });
 
-  it("passagem e etapa que avisa têm Push próprio e nenhum interruptor In-app", () => {
+  it("handoff and notifying stages have dedicated Push and no In-app switch", () => {
     const container = montar();
     for (const rotulo of ["The AI handed a conversation to the team", "Deal entered a stage that alerts"]) {
       expect(container.querySelector(`[aria-label="${rotulo} via push"]`)).not.toBeNull();
@@ -307,7 +307,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     }
   });
 
-  it("com o push de mensagem ligado, os outros pushes seguem a própria preferência (controle)", () => {
+  it("with message push enabled, other pushes follow their own preferences (control)", () => {
     const container = montar();
     const lead = container.querySelector('[aria-label="Lead ganho via push"]') as HTMLButtonElement;
     expect(lead.getAttribute("aria-checked")).toBe("true");

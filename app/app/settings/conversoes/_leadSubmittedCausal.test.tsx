@@ -22,9 +22,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("chave causal na tela de Conversões", () => {
+describe("causal switch on the Conversões screen", () => {
 
-  it("começa desligada e envia a decisão do administrador", async () => {
+  it("starts disabled and sends the administrator's decision", async () => {
     render(<LeadSubmittedCausal ligado={false} idioma="en" />);
     const chave = screen.getByRole("switch", {
       name: "Send LeadSubmitted to Meta for each CTWA click",
@@ -36,7 +36,7 @@ describe("chave causal na tela de Conversões", () => {
     expect(chave.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("reverte o switch se o banco recusar a gravação", async () => {
+  it("reverts the switch if the database rejects saving", async () => {
     deps.definir.mockResolvedValue({ ok: false, error: "erro_ao_gravar" });
     render(<LeadSubmittedCausal ligado={false} idioma="en" />);
     const chave = screen.getByRole("switch", {
@@ -48,7 +48,7 @@ describe("chave causal na tela de Conversões", () => {
     expect(deps.refresh).not.toHaveBeenCalled();
   });
 
-  it("atualiza a chave quando a organização ativa muda", () => {
+  it("updates the switch when the active organization changes", () => {
     const tela = render(<LeadSubmittedCausal key="org-a" ligado={true} idioma="en" />);
     const chave = screen.getByRole("switch", {
       name: "Send LeadSubmitted to Meta for each CTWA click",
