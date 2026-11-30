@@ -14,13 +14,13 @@ import { formatCents } from "@/lib/money";
 import { ListaDeLancamentos, type Conta, type Lancamento } from "./_lancamentos";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-type Forma = { nome: string; quantidade: number; total_cents: number };
-type Profissional = { attendant_user_id: string | null; itens: number; comissao_cents: number };
-type Servico = { nome: string; quantidade: number; total_cents: number };
-type Cliente = { contact_id: string; comandas: number; total_cents: number };
+type PaymentMethodSummary = { nome: string; quantidade: number; total_cents: number };
+type AttendantSummary = { attendant_user_id: string | null; itens: number; comissao_cents: number };
+type ServiceSummary = { nome: string; quantidade: number; total_cents: number };
+type CustomerSummary = { contact_id: string; comandas: number; total_cents: number };
 
 /** What the report returns at the top and, with the same keys, for each currency. */
-type Totais = {
+type Totals = {
   entradas_cents: number;
   saidas_cents: number;
   saldo_cents: number;
@@ -28,20 +28,20 @@ type Totais = {
   comandas_estornadas: number;
   faturado_cents: number;
   ticket_medio_cents: number;
-  por_forma: Forma[];
-  por_profissional: Profissional[];
-  por_servico: Servico[];
-  por_cliente: Cliente[];
+  por_forma: PaymentMethodSummary[];
+  por_profissional: AttendantSummary[];
+  por_servico: ServiceSummary[];
+  por_cliente: CustomerSummary[];
 };
 
-type Relatorio = Totais & {
+type BillingReport = Totals & {
   de: string;
   ate: string;
-  por_moeda?: Record<string, Totais>;
+  por_moeda?: Record<string, Totals>;
 };
 
 /** The `/api/v1/team/assignable` shape: the name comes in `full_name`. */
-type Pessoa = { user_id: string; full_name: string | null };
+type TeamMember = { user_id: string; full_name: string | null };
 
 /**
  * The report's default period in the screen user's calendar (#2935).
@@ -51,52 +51,52 @@ export const hoje = () => diaDeHojeLocal();
 export const primeiroDoMes = () => `${hoje().slice(0, 7)}-01`;
 
 /** One block per currency, in `formatSomaPorMoeda` order (lib/money.ts): */
-function blocosPorMoeda(r: Relatorio, moedaDaOrg: string): Array<[string, Totais]> {
-  const blocos = Object.entries(r.por_moeda ?? {});
-  if (blocos.length === 0) return [[moedaDaOrg, r]];
-  return blocos.sort(([a], [b]) =>
-    a === moedaDaOrg ? -1 : b === moedaDaOrg ? 1 : a.localeCompare(b),
+function blocksByCurrency(r: BillingReport, orgCurrency: string): Array<[string, Totals]> {
+  const blocks = Object.entries(r.por_moeda ?? {});
+  if (blocks.length === 0) return [[orgCurrency, r]];
+  return blocks.sort(([a], [b]) =>
+    a === orgCurrency ? -1 : b === orgCurrency ? 1 : a.localeCompare(b),
   );
 }
 
 export function Faturamento({
-  podeLancar,
-  moedaDaOrg,
+  podeLancar: canPost,
+  moedaDaOrg: orgCurrency,
 }: {
   podeLancar: boolean;
   moedaDaOrg: string;
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const [de, setDe] = useState(primeiroDoMes);
-  const [ate, setAte] = useState(hoje);
+  const [from, setFrom] = useState(primeiroDoMes);
+  const [to, setTo] = useState(hoje);
 
-  const relatorio = useQuery({
-    queryKey: ["relatorio", "financeiro", de, ate],
+  const report = useQuery({
+    queryKey: ["relatorio", "financeiro", from, to],
     queryFn: async () =>
       (
-        await apiClient.get<{ data: Relatorio }>(
-          `/api/v1/reports/financeiro?de=${de}&ate=${ate}`,
+        await apiClient.get<{ data: BillingReport }>(
+          `/api/v1/reports/financeiro?de=${from}&ate=${to}`,
         )
       ).data,
   });
 
   // Attendant names do not come from the report: it returns the id, and joining
   // here keeps the database function from needing to know the team table.
-  const equipe = useQuery({
+  const team = useQuery({
     queryKey: ["team", "assignable"],
-    queryFn: async () => (await apiClient.get<{ data: Pessoa[] }>("/api/v1/team/assignable")).data,
+    queryFn: async () => (await apiClient.get<{ data: TeamMember[] }>("/api/v1/team/assignable")).data,
   });
 
-  const nomeDe = (id: string | null) => {
+  const attendantName = (id: string | null) => {
     if (!id) return t("No owner");
-    const p = (equipe.data ?? []).find((x) => x.user_id === id);
+    const p = (team.data ?? []).find((x) => x.user_id === id);
     return p ? rotuloDoMembro(p, t) : t("No owner");
   };
 
   // Customer names, for the same reason as team names: the report returns
   // ids, and resolving them here keeps the database function from needing to know contacts.
-  const contatos = useQuery({
+  const contacts = useQuery({
     queryKey: ["contacts", "para-relatorio"],
     queryFn: async () =>
       (
@@ -106,57 +106,57 @@ export function Faturamento({
       ).data,
   });
 
-  const nomeDoContato = (id: string) =>
+  const contactName = (id: string) =>
     rotuloDoContato(
-      (contatos.data ?? []).find((x) => x.id === id),
+      (contacts.data ?? []).find((x) => x.id === id),
       t,
     );
 
-  const lancamentos = useQuery({
-    queryKey: ["lancamentos", de, ate],
+  const entries = useQuery({
+    queryKey: ["lancamentos", from, to],
     queryFn: async () =>
       (
         await apiClient.get<{ data: Lancamento[] }>(
-          `/api/v1/financeiro/lancamentos?de=${de}&ate=${ate}`,
+          `/api/v1/financeiro/lancamentos?de=${from}&ate=${to}`,
         )
       ).data,
   });
 
-  const contas = useQuery({
+  const accounts = useQuery({
     queryKey: ["financeiro", "catalogo", "contas"],
     queryFn: async () =>
       (await apiClient.get<{ data: Conta[] }>("/api/v1/financeiro/catalogo/contas")).data,
   });
 
   // THE REPORT JOINS THE INVALIDATION along with the list, not just the list alone:
-  const recarregar = () => {
+  const reload = () => {
     void qc.invalidateQueries({ queryKey: ["lancamentos"] });
     void qc.invalidateQueries({ queryKey: ["relatorio", "financeiro"] });
   };
 
-  const criar = useMutation({
-    mutationFn: (corpo: Record<string, unknown>) =>
-      apiClient.post("/api/v1/financeiro/lancamentos", corpo),
-    onSuccess: recarregar,
+  const create = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiClient.post("/api/v1/financeiro/lancamentos", body),
+    onSuccess: reload,
     onError: showApiError,
   });
 
-  const pagar = useMutation({
+  const pay = useMutation({
     mutationFn: (id: string) =>
       apiClient.patch(`/api/v1/financeiro/lancamentos/${id}`, { pay: true }),
-    onSuccess: recarregar,
+    onSuccess: reload,
     onError: showApiError,
   });
 
-  const remover = useMutation({
+  const remove = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/api/v1/financeiro/lancamentos/${id}`),
-    onSuccess: recarregar,
+    onSuccess: reload,
     onError: showApiError,
   });
 
-  const r = relatorio.data;
-  const blocos = r ? blocosPorMoeda(r, moedaDaOrg) : [];
-  const variasMoedas = blocos.length > 1;
+  const r = report.data;
+  const blocks = r ? blocksByCurrency(r, orgCurrency) : [];
+  const multipleCurrencies = blocks.length > 1;
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,9 +165,9 @@ export function Faturamento({
           {t("Of")}
           <input
             type="date"
-            value={de}
+            value={from}
             data-testid="periodo-de"
-            onChange={(e) => setDe(e.target.value)}
+            onChange={(e) => setFrom(e.target.value)}
             className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
           />
         </label>
@@ -175,19 +175,19 @@ export function Faturamento({
           {t("Until")}
           <input
             type="date"
-            value={ate}
+            value={to}
             data-testid="periodo-ate"
-            onChange={(e) => setAte(e.target.value)}
+            onChange={(e) => setTo(e.target.value)}
             className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text max-md:min-h-11"
           />
         </label>
       </form>
 
-      {relatorio.isError ? (
+      {report.isError ? (
         <p className="text-sm text-danger">{t("Couldn't load the period.")}</p>
       ) : null}
 
-      {variasMoedas ? (
+      {multipleCurrencies ? (
         <p className="text-sm text-text-muted">
           {t("Different currencies aren't added together: each one has its own block.")}
         </p>
@@ -197,23 +197,23 @@ export function Faturamento({
         With ONE currency, the block has no frame or title: the screen remains
         exactly as before. The frame only appears when there is something to separate.
       */}
-      {blocos.map(([moeda, totais], i) => {
-        const bloco = (
-          <BlocoDaMoeda
-            moeda={moeda}
-            totais={totais}
+      {blocks.map(([currency, totals], i) => {
+        const block = (
+          <CurrencyBlock
+            moeda={currency}
+            totais={totals}
             comAviso={i === 0}
-            nomeDe={nomeDe}
-            nomeDoContato={nomeDoContato}
+            nomeDe={attendantName}
+            nomeDoContato={contactName}
           />
         );
-        return variasMoedas ? (
-          <section key={moeda} data-testid={`bloco-${moeda}`} className="flex flex-col gap-4">
-            <h2 className="text-base font-semibold">{moeda}</h2>
-            {bloco}
+        return multipleCurrencies ? (
+          <section key={currency} data-testid={`bloco-${currency}`} className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">{currency}</h2>
+            {block}
           </section>
         ) : (
-          <Fragment key={moeda}>{bloco}</Fragment>
+          <Fragment key={currency}>{block}</Fragment>
         );
       })}
 
@@ -223,33 +223,33 @@ export function Faturamento({
         the currency blocks because it sums won deals in the organization's
         currency, not tabs; it states what it excluded.
       */}
-      <RankingsDeNegociosGanhos de={de} ate={ate} />
+      <RankingsDeNegociosGanhos de={from} ate={to} />
 
       <ListaDeLancamentos
-        lancamentos={lancamentos.data ?? []}
-        contas={contas.data ?? []}
+        lancamentos={entries.data ?? []}
+        contas={accounts.data ?? []}
           // The organization's currency governs the entered amount (#3367) — the same
           // currency that orders the blocks above.
-        moeda={moedaDaOrg}
-        podeLancar={podeLancar}
-        onCriar={(corpo) => criar.mutate(corpo)}
-        onPagar={(id) => pagar.mutate(id)}
-        onRemover={(id) => remover.mutate(id)}
+        moeda={orgCurrency}
+        podeLancar={canPost}
+        onCriar={(body) => create.mutate(body)}
+        onPagar={(id) => pay.mutate(id)}
+        onRemover={(id) => remove.mutate(id)}
       />
     </div>
   );
 }
 
 /** The numbers for ONE currency: cards, summary and the four lists. */
-function BlocoDaMoeda({
-  moeda,
-  totais,
-  comAviso,
-  nomeDe,
-  nomeDoContato,
+function CurrencyBlock({
+  moeda: currency,
+  totais: totals,
+  comAviso: withWarning,
+  nomeDe: attendantName,
+  nomeDoContato: contactName,
 }: {
   moeda: string;
-  totais: Totais;
+  totais: Totals;
   comAviso: boolean;
   nomeDe: (id: string | null) => string;
   nomeDoContato: (id: string) => string;
@@ -258,19 +258,19 @@ function BlocoDaMoeda({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Cartao titulo={t("In")} valor={formatCents(totais.entradas_cents, moeda)} destaque />
-        <Cartao titulo={t("Out")} valor={formatCents(totais.saidas_cents, moeda)} />
-        <Cartao titulo={t("Balance")} valor={formatCents(totais.saldo_cents, moeda)} destaque />
-        <Cartao titulo={t("Average ticket")} valor={formatCents(totais.ticket_medio_cents, moeda)} />
+        <MetricCard titulo={t("In")} valor={formatCents(totals.entradas_cents, currency)} destaque />
+        <MetricCard titulo={t("Out")} valor={formatCents(totals.saidas_cents, currency)} />
+        <MetricCard titulo={t("Balance")} valor={formatCents(totals.saldo_cents, currency)} destaque />
+        <MetricCard titulo={t("Average ticket")} valor={formatCents(totals.ticket_medio_cents, currency)} />
       </div>
 
       <p className="text-sm text-text-muted" data-testid="resumo-de-comandas">
-        {totais.comandas_finalizadas} {t("finalized service order(s)")}
-        {totais.comandas_estornadas > 0
-          ? `, ${totais.comandas_estornadas} ${t("reversed")}`
+        {totals.comandas_finalizadas} {t("finalized service order(s)")}
+        {totals.comandas_estornadas > 0
+          ? `, ${totals.comandas_estornadas} ${t("reversed")}`
           : ""}
         {" · "}
-        {formatCents(totais.faturado_cents, moeda)} {t("billed")}
+        {formatCents(totals.faturado_cents, currency)} {t("billed")}
       </p>
 
       {/*
@@ -281,7 +281,7 @@ function BlocoDaMoeda({
         spends the afternoon looking for the difference. With multiple currencies, it appears only in the
         first block: repeated in each one, it would become noise no one reads.
       */}
-      {comAviso ? (
+      {withWarning ? (
         <p className="text-xs text-text-muted">
           {t(
             "Billed totals up service orders; what came in totals up paid entries. The two don't need to match.",
@@ -289,64 +289,64 @@ function BlocoDaMoeda({
         </p>
       ) : null}
 
-      <Tabela titulo={t("By payment method")} vazio={t("No service orders in the period.")}>
-        {totais.por_forma.map((f) => (
+      <SummaryTable titulo={t("By payment method")} vazio={t("No service orders in the period.")}>
+        {totals.por_forma.map((f) => (
           <tr key={f.nome} className="border-b border-border/60">
             <td className="py-1">{f.nome}</td>
             <td className="py-1 text-right text-text-muted">{f.quantidade}</td>
-            <td className="py-1 text-right tabular-nums">{formatCents(f.total_cents, moeda)}</td>
+            <td className="py-1 text-right tabular-nums">{formatCents(f.total_cents, currency)}</td>
             <td className="py-1 text-right text-text-muted">
-              {totais.faturado_cents > 0
-                ? `${Math.round((f.total_cents / totais.faturado_cents) * 100)}%`
+              {totals.faturado_cents > 0
+                ? `${Math.round((f.total_cents / totals.faturado_cents) * 100)}%`
                 : "—"}
             </td>
           </tr>
         ))}
-      </Tabela>
+      </SummaryTable>
 
-      <Tabela titulo={t("Services that earned the most revenue")} vazio={t("No items in the period.")}>
-        {totais.por_servico.map((sv) => (
+      <SummaryTable titulo={t("Services that earned the most revenue")} vazio={t("No items in the period.")}>
+        {totals.por_servico.map((sv) => (
           <tr key={sv.nome} className="border-b border-border/60">
             <td className="py-1">{sv.nome}</td>
             <td className="py-1 text-right text-text-muted">{sv.quantidade}</td>
             <td className="py-1 text-right tabular-nums" colSpan={2}>
-              {formatCents(sv.total_cents, moeda)}
+              {formatCents(sv.total_cents, currency)}
             </td>
           </tr>
         ))}
-      </Tabela>
+      </SummaryTable>
 
-      <Tabela titulo={t("Clients who spent the most")} vazio={t("No clients in the period.")}>
-        {totais.por_cliente.map((c) => (
+      <SummaryTable titulo={t("Clients who spent the most")} vazio={t("No clients in the period.")}>
+        {totals.por_cliente.map((c) => (
           <tr key={c.contact_id} className="border-b border-border/60">
-            <td className="py-1">{nomeDoContato(c.contact_id)}</td>
+            <td className="py-1">{contactName(c.contact_id)}</td>
             <td className="py-1 text-right text-text-muted">{c.comandas}</td>
             <td className="py-1 text-right tabular-nums" colSpan={2}>
-              {formatCents(c.total_cents, moeda)}
+              {formatCents(c.total_cents, currency)}
             </td>
           </tr>
         ))}
-      </Tabela>
+      </SummaryTable>
 
-      <Tabela titulo={t("Commission by person")} vazio={t("No commissions in the period.")}>
-        {totais.por_profissional.map((p) => (
+      <SummaryTable titulo={t("Commission by person")} vazio={t("No commissions in the period.")}>
+        {totals.por_profissional.map((p) => (
           <tr key={p.attendant_user_id ?? "sem"} className="border-b border-border/60">
-            <td className="py-1">{nomeDe(p.attendant_user_id)}</td>
+            <td className="py-1">{attendantName(p.attendant_user_id)}</td>
             <td className="py-1 text-right text-text-muted">{p.itens}</td>
             <td className="py-1 text-right tabular-nums" colSpan={2}>
-              {formatCents(p.comissao_cents, moeda)}
+              {formatCents(p.comissao_cents, currency)}
             </td>
           </tr>
         ))}
-      </Tabela>
+      </SummaryTable>
     </>
   );
 }
 
-function Cartao({
-  titulo,
-  valor,
-  destaque,
+function MetricCard({
+  titulo: title,
+  valor: value,
+  destaque: highlight,
 }: {
   titulo: string;
   valor: string;
@@ -354,31 +354,31 @@ function Cartao({
 }) {
   return (
     <div className="rounded-md border border-border p-3">
-      <p className="text-xs text-text-muted">{titulo}</p>
-      <p className={`tabular-nums ${destaque ? "text-xl font-semibold" : "text-lg"}`}>{valor}</p>
+      <p className="text-xs text-text-muted">{title}</p>
+      <p className={`tabular-nums ${highlight ? "text-xl font-semibold" : "text-lg"}`}>{value}</p>
     </div>
   );
 }
 
-function Tabela({
-  titulo,
-  vazio,
+function SummaryTable({
+  titulo: title,
+  vazio: empty,
   children,
 }: {
   titulo: string;
   vazio: string;
   children: React.ReactNode;
 }) {
-  const temLinha = Array.isArray(children) ? children.length > 0 : Boolean(children);
+  const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
     <section className="rounded-md border border-border p-3">
-      <h2 className="mb-2 text-sm font-semibold">{titulo}</h2>
-      {temLinha ? (
+      <h2 className="mb-2 text-sm font-semibold">{title}</h2>
+      {hasRows ? (
         <table className="w-full text-sm">
           <tbody>{children}</tbody>
         </table>
       ) : (
-        <p className="text-sm text-text-muted">{vazio}</p>
+        <p className="text-sm text-text-muted">{empty}</p>
       )}
     </section>
   );
