@@ -1,5 +1,5 @@
 "use client";
-/** O balcão. */
+/** The counter. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -53,7 +53,7 @@ export function Comandas({
 }: {
   podeLancar: boolean;
   podeEstornar: boolean;
-  /** A moeda da organização (#1531) — repassada aos pendentes, que não têm outra. */
+/** The organization's currency (#1531) — passed to pending appointments, which have no other. */
   moedaDaOrg: string;
 }) {
   const t = useT();
@@ -86,11 +86,11 @@ export function Comandas({
 
   const recarregar = () => {
     void qc.invalidateQueries({ queryKey: ["comandas"] });
-    // A lista de pendentes encolhe a cada comanda aberta a partir de um
-    // agendamento.
+  // The pending list shrinks with each tab opened from an
+  // appointment.
     void qc.invalidateQueries({ queryKey: ["comandas", "pendentes"] });
-    // A finalização dá o ponto de fidelidade. Sem invalidar, o saldo ao lado do
-    // número da comanda continuaria mostrando o de antes da venda.
+  // Closing awards the loyalty point. Without invalidation, the balance beside the
+  // tab number would keep showing the balance from before the sale.
     void qc.invalidateQueries({ queryKey: ["fidelidade"] });
   };
 
@@ -155,8 +155,8 @@ export function Comandas({
   const comanda = detalhe.data ?? null;
   const moeda = comanda?.currency ?? "BRL";
 
-  // O saldo de pontos do cliente, ao lado da comanda dele. Sem isto, quem está
-  // no balcão teria de abrir a ficha em outra tela para saber se o prêmio já …
+  // The customer's points balance, beside their tab. Without this, the person
+  // at the counter would have to open the record on another screen to see whether the reward already …
   const fidelidade = useQuery({
     queryKey: ["fidelidade", comanda?.contact_id],
     enabled: Boolean(comanda?.contact_id),
@@ -276,8 +276,8 @@ export function Comandas({
             {comanda.status === "open" && podeLancar ? (
               <FormularioDeItem
                 tipos={tipos.data ?? []}
-                // A régua do preço digitado é a da COMANDA aberta, que é a mesma
-                // com que a tela escreve o total ao lado (#3367).
+  // The entered price follows the open TAB's currency, the same one
+  // the screen uses to display the total beside it (#3367).
                 moeda={moeda}
                 onIncluir={(corpo) => incluirItem.mutate(corpo)}
                 pendente={incluirItem.isPending}
@@ -311,7 +311,7 @@ function FormularioDeItem({
   pendente,
 }: {
   tipos: Tipo[];
-  /** A moeda em que o preço é digitado (#3367) — a da comanda aberta. */
+/** The currency in which the price is entered (#3367) — the open tab's currency. */
   moeda: string;
   onIncluir: (corpo: Record<string, unknown>) => void;
   pendente: boolean;
@@ -321,8 +321,8 @@ function FormularioDeItem({
   const [preco, setPreco] = useState("");
   const [tipoId, setTipoId] = useState("");
 
-  // O preço é digitado na moeda da comanda e convertido AQUI. `parseReaisToCents`
-  // lê o separador pela régua dessa moeda (#3367) e devolve null no que não é …
+  // The price is entered in the tab's currency and converted HERE. `parseReaisToCents`
+  // reads the separator according to that currency (#3367) and returns null for anything that is not …
   const cents = parseReaisToCents(preco, moeda);
   const podeIncluir = descricao.trim().length > 0 && cents !== null && !pendente;
 
@@ -350,11 +350,11 @@ function FormularioDeItem({
           data-testid="item-servico"
           onChange={(e) => {
             setTipoId(e.target.value);
-            // A descrição acompanha o serviço escolhido, e continua editável:
+  // The description follows the selected service and remains editable:
             const escolhido = tipos.find((x) => x.id === e.target.value);
             if (escolhido?.name) setDescricao(escolhido.name);
-            // O preço padrão é SEMENTE, e por isso só preenche quando existe e
-            // não sobrescreve o que alguém já digitou:
+    // The default price is a SEED, so it only fills in when present and
+    // does not overwrite anything someone has already entered:
             if (escolhido?.default_price_cents != null && preco.trim() === "") {
               setPreco((escolhido.default_price_cents / 100).toFixed(2));
             }
@@ -417,8 +417,8 @@ function Fechamento({
   const [pontos, setPontos] = useState("");
   const escolhida = formas.find((f) => f.id === formaId);
 
-  // O ponto de fidelidade só existe se a comanda tem cliente: `loyalty_ledger`
-  // exige `contact_id`, e oferecer o campo numa comanda avulsa seria um controle …
+  // The loyalty point only exists when the tab has a customer: `loyalty_ledger`
+  // requires `contact_id`, and offering the field on a standalone tab would be a control …
   const pontosNumero = Number(pontos);
   const pontosValidos = pontos === "" || (Number.isInteger(pontosNumero) && pontosNumero >= 0);
 
@@ -473,9 +473,9 @@ function Fechamento({
       </Button>
 
       {/*
-        O aviso ANTES do erro. Uma forma sem conta faz a finalização recusar com
-        `forma_sem_conta`, e a pessoa no balcão descobriria isso com a cliente na
-        frente. Aqui ela vê antes de tentar, e o texto diz onde resolver.
+        The warning BEFORE the error. A method without an account makes closing fail with
+        `forma_sem_conta`, which the person at the counter would discover with the customer
+        in front of them. Here they see it before trying, and the text says where to fix it.
       */}
       {escolhida && !escolhida.account_id ? (
         <p className="w-full text-xs text-danger" data-testid="aviso-forma-sem-conta">
@@ -510,8 +510,8 @@ function Estorno({
     >
       <label className="flex flex-1 flex-col gap-1 text-xs text-text-muted">
         {/*
-          O motivo é obrigatório na rota, e o rótulo diz por quê: um estorno sem
-          motivo é um buraco no caixa que ninguém explica três meses depois.
+          The reason is required by the route, and the label explains why: a reversal without
+          a reason is a cash discrepancy no one can explain three months later.
         */}
         {t("Reason for the reversal")}
         <input

@@ -1,5 +1,5 @@
 "use client";
-/** ATENDIMENTOS QUE ACONTECERAM E FICARAM SEM COMANDA. */
+/** APPOINTMENTS THAT TOOK PLACE WITHOUT A TAB. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ export type Pendente = {
   contact_id: string | null;
   service_name: string | null;
   suggested_price_cents: number | null;
-  /** A moeda do preço sugerido (#1531). */
+  /** The suggested price's currency (#1531). */
   currency?: string | null;
 };
 
@@ -30,8 +30,8 @@ export function AtendimentosSemComanda({
   pendentes: Pendente[];
   formas: FormaDePagamento[];
   /**
-   * A moeda da organização (#1531): é a de TODO preço sugerido de hoje
-   * (`calendar_event_types` não tem coluna de moeda — 0358) e a régua do …
+   * The organization's currency (#1531): used for EVERY current suggested price
+   * (`calendar_event_types` has no currency column — 0358) and the rule for …
    */
   moeda: string;
   podeLancar: boolean;
@@ -57,8 +57,8 @@ export function AtendimentosSemComanda({
   const marcadosComPreco = pendentes.filter(
     (p) => marcados.has(p.appointment_id) && p.suggested_price_cents !== null,
   );
-  // SOMA POR MOEDA (#1531): R$ 5.000,00 mais 5.000,00 € não são 10.000 de
-  // nada.
+  // SUM BY CURRENCY (#1531): R$ 5.000,00 plus 5.000,00 € is not 10.000 of
+  // anything.
   const total = somaPorMoeda(
     marcadosComPreco,
     (p) => p.suggested_price_cents,
@@ -139,8 +139,8 @@ export function AtendimentosSemComanda({
           </Button>
 
           {/*
-            O mesmo aviso do fechamento avulso, e pela mesma razão — só que aqui
-            ele evita um erro multiplicado por trinta.
+            The same warning as standalone closing, for the same reason — but here
+            it prevents an error multiplied by thirty.
           */}
           {escolhida && !escolhida.account_id ? (
             <p className="w-full text-xs text-danger">
