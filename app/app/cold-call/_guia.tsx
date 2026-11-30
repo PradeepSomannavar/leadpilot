@@ -7,7 +7,7 @@ import { useVoiceSessionStatus } from "@/hooks/voice/useVoiceSessionStatus";
 
 const CHAVE_DO_GUIA = "cold-call-guia-visto";
 
-/** Conveniência de quem está vendo: sem armazenamento, o guia só volta a abrir sozinho. */
+/** Viewer convenience: without storage, the guide simply opens automatically again. */
 export function guiaJaVisto(): boolean {
   try {
     return window.localStorage.getItem(CHAVE_DO_GUIA) === "1";
@@ -20,7 +20,7 @@ function marcarGuiaComoVisto(): void {
   try {
     window.localStorage.setItem(CHAVE_DO_GUIA, "1");
   } catch {
-    // Sem armazenamento o guia só abre de novo na próxima visita.
+    // Without storage, the guide simply opens again on the next visit.
   }
 }
 

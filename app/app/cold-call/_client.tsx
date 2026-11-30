@@ -82,7 +82,7 @@ interface Lead {
   tags: string[];
   contato_id: string | null;
   tem_foto: boolean;
-  /** Bloqueado, pessoal ou anonimizado: fica visível na lista, mas não recebe ligação. */
+/** Blocked, personal or anonymized: stays visible in the list but receives no calls. */
   nao_ligar: MotivoParaNaoLigar | null;
   contato_nome: string | null;
   telefone: string | null;
@@ -116,7 +116,7 @@ function hora(iso: string, idioma: string): string {
   return new Date(iso).toLocaleTimeString(idioma, { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Como quem liga se apresenta no roteiro: o primeiro nome, ou o começo do e-mail. */
+/** How the caller introduces themselves in the script: first name or the start of their email. */
 function primeiroNome(usuario: { full_name: string | null; email: string }): string {
   const nome = (usuario.full_name ?? "").trim() || usuario.email.split("@")[0]!;
   const primeiro = nome.split(/[\s._-]+/)[0]!;
@@ -143,8 +143,8 @@ function Iniciais({ nome, tamanho = "size-8" }: { nome: string; tamanho?: string
 }
 
 /**
- * O resultado da ligação, na coluna do contato. Para quem não recebe ligação (bloqueado,
- * pessoal, anonimizado) ele fica desabilitado e diz por quê: o servidor recusaria com 403.
+ * The call outcome in the contact column. For contacts who cannot receive calls (blocked,
+ * personal, anonymized), it is disabled and explains why: the server would reject it with 403.
  */
 export function SeletorDoResultado({
   valor,
@@ -187,7 +187,7 @@ export function SeletorDoResultado({
   );
 }
 
-/** Quem não recebe ligação chega sem telefone (a rota não manda): a tela diz "Não ligar", não "Sem telefone". */
+/** Contacts who cannot receive calls arrive without a phone (omitted by the route): show "Não ligar", not "Sem telefone". */
 function telefoneNaTela(lead: Lead, t: (texto: string) => string): string {
   return lead.nao_ligar ? t("Do not call") : (lead.telefone ?? t("No phone number"));
 }
@@ -214,7 +214,7 @@ export function ColdCall() {
   const [editando, setEditando] = useState(false);
   const [guia, setGuia] = useState(false);
 
-  // Depois de montar: o servidor não enxerga o armazenamento do navegador.
+    // After mounting: the server cannot access browser storage.
   useEffect(() => {
     if (!guiaJaVisto()) setGuia(true);
   }, []);
@@ -340,8 +340,8 @@ function Fila({
 
   const visiveis = useMemo(() => {
     const base = etapa === "fila" ? fila : etapa === "todos" ? leads : leads.filter((l) => l.etapa === etapa);
-    // #4167: o casamento do termo é de `lib/cold-call/filtrar-ligacoes.ts`, fora
-    // do componente. O recorte por etapa e por titular continua sendo da tela.
+  // #4167: term matching belongs to `lib/cold-call/filtrar-ligacoes.ts`, outside
+  // the component. Filtering by stage and owner still belongs to the screen.
     return filtrarLigacoes(base, busca).filter((l) => !titular || l.responsavel_id === titular);
   }, [busca, etapa, fila, leads, titular]);
 
@@ -387,8 +387,8 @@ function Fila({
           </button>
         </nav>
         <div className="ml-auto">
-          {/* O QueryClient não refaz a consulta no foco, e o staleTime é de 30 s: sem isto a fila
-              seguia "(0)" depois de importar, até recarregar a página. */}
+          {/* QueryClient does not refetch on focus, and staleTime is 30 s: without this, the queue
+              stayed at "(0)" after importing until the page was reloaded. */}
           <ImportarLeads funis={[funil]} onImportado={() => void qc.invalidateQueries({ queryKey: CHAVE })} />
         </div>
       </header>
@@ -584,7 +584,7 @@ function Fila({
                           title={t("Remove from the queue")}
                           aria-label={`${t("Remove from the queue")}: ${lead.titulo}`}
                           onClick={() => setRemovendo(lead)}
-                          // 44 px de alvo no celular, como o Button size="icon"; compacto só a partir de lg.
+  // 44 px target on mobile, like Button size="icon"; compact only from lg upward.
                           className="flex size-11 items-center justify-center rounded-md text-text-muted hover:text-error lg:size-8"
                         >
                           <Trash size={17} aria-hidden />
@@ -714,8 +714,8 @@ function CampoDoContato({ rotulo, valor }: { rotulo: string; valor: string | nul
 }
 
 /**
- * A temperatura sai do que já aconteceu nas ligações, e não de um palpite: pediu reunião
- * é quente, follow-up é morno, quem ainda não foi tentado é novo.
+ * Temperature comes from actual call history, not a guess: requesting a meeting
+ * is hot, follow-up is warm, and contacts not yet attempted are new.
  */
 function temperaturaDoLead(lead: Lead): { rotulo: string; destaque: boolean } {
   if (lead.etapa === "reuniao-pedida") return { rotulo: "Lead quente", destaque: true };
@@ -726,7 +726,7 @@ function temperaturaDoLead(lead: Lead): { rotulo: string; destaque: boolean } {
 
 const CARTAO = "rounded-2xl border border-border/60 bg-surface";
 
-/** Altura de cada barra da onda: fixa, para o desenho não mudar a cada render. */
+/** Height of each waveform bar: fixed so the drawing does not change on every render. */
 const ONDAS = Array.from({ length: 41 }, (_, i) => {
   const centro = 1 - Math.abs(i - 20) / 21;
   return Math.round(12 + centro * 62 * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7))));
@@ -773,14 +773,14 @@ function Sessao({
   const qc = useQueryClient();
   const usuario = useUser();
   const { data: voz } = useVoiceSessionStatus();
-  // A ordem fica presa ao começar: quem acabou de ser tentado não volta para a frente no meio.
+  // Freeze the order at the start: a just-attempted contact must not jump to the front mid-session.
   const [ordem] = useState(ordemInicial);
   const [posicao, setPosicao] = useState(0);
   const [resultado, setResultado] = useState<ResultadoDaLigacao | null>(null);
   const [nota, setNota] = useState("");
   const [feitas, setFeitas] = useState(0);
   const [abaDoRoteiro, setAbaDoRoteiro] = useState<AbaDoRoteiro>("roteiro");
-  // Em notebook não cabem quatro colunas: Resumo e Roteiro dividem o mesmo espaço, por abas.
+  // Four columns do not fit on a laptop: Resumo and Roteiro share the same space through tabs.
   const [ladoDireito, setLadoDireito] = useState<"resumo" | "roteiro">("resumo");
   const [resumoAberto, setResumoAberto] = useState(true);
   const [removendo, setRemovendo] = useState(false);
@@ -911,7 +911,7 @@ function Sessao({
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(230px,250px)_minmax(0,1fr)_minmax(280px,24vw)] 2xl:grid-cols-[minmax(250px,280px)_minmax(0,1fr)_minmax(280px,300px)_minmax(320px,22vw)]">
-        {/* Coluna 1: o contato */}
+        {/* Column 1: the contact */}
         <aside className="flex min-h-0 flex-col gap-3 lg:overflow-y-auto [scrollbar-width:thin]">
           <section className={cn(CARTAO, "p-4")}>
             <button type="button" onClick={aoSair} className="mb-3 flex items-center gap-2 text-sm font-semibold text-text transition-colors hover:text-accent">
@@ -1014,7 +1014,7 @@ function Sessao({
           </section>
         </aside>
 
-        {/* Coluna 2: a conversa */}
+        {/* Column 2: the conversation */}
         <section className={cn(CARTAO, "flex min-h-[480px] min-w-0 flex-col overflow-hidden lg:min-h-0")} data-testid="conversa-do-lead">
           <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
             <span className="relative">
@@ -1077,7 +1077,7 @@ function Sessao({
           </div>
         </section>
 
-        {/* Coluna 3: o resumo da chamada */}
+        {/* Column 3: the call summary */}
         <section
           className={cn(CARTAO, "min-h-0 flex-col gap-3 p-4 max-lg:order-first lg:overflow-y-auto [scrollbar-width:thin]", ladoDireito === "resumo" ? "flex" : "flex lg:hidden 2xl:flex")}
           data-testid="painel-de-chamada"
@@ -1140,7 +1140,7 @@ function Sessao({
                     <PhoneX size={16} className="mr-2" aria-hidden /> {t("Turn off")}
                   </Button>
                 ) : lead.nao_ligar ? (
-                  // Mesma recusa da rota de voz, mostrada antes do clique: o botão existe, e diz por que não liga.
+                // Same rejection as the voice route, shown before clicking: the button exists and explains why it cannot call.
                   <div className="flex flex-1 flex-col items-center gap-1">
                     <Button className="w-full" disabled data-testid="ligar">
                       <Phone size={16} className="mr-2" weight="fill" aria-hidden />
@@ -1246,7 +1246,7 @@ function Sessao({
           )}
         </section>
 
-        {/* Coluna 4: o roteiro */}
+        {/* Column 4: the script */}
         <aside
           className={cn(CARTAO, "min-h-[320px] min-w-0 flex-col overflow-hidden lg:min-h-0 lg:col-start-3 2xl:col-start-auto", ladoDireito === "roteiro" ? "flex" : "flex lg:hidden 2xl:flex", ladoDireito === "roteiro" && "lg:row-start-1")}
           data-testid="coluna-do-roteiro"
@@ -1419,8 +1419,8 @@ interface Ligacao {
 }
 
 /**
- * Uma ligação só: pelo canal de voz do CRM quando ele está pareado, senão pelo discador
- * do aparelho.
+ * A single call: through the CRM voice channel when paired, otherwise through the
+ * device's dialer.
  */
 function useLigacao(lead: Lead | null): Ligacao {
   const { data: voz, refetch: conferirVoz } = useVoiceSessionStatus();
@@ -1463,7 +1463,7 @@ function useLigacao(lead: Lead | null): Ligacao {
     return () => window.clearInterval(tique);
   }, [inicioDoRelogio, fimDoRelogio]);
 
-  // Só na ligação pelo CRM: no discador do aparelho, quem faz o som é o próprio celular.
+  // Only for CRM calls: when using the device dialer, the phone itself plays the sound.
   const faseDoSom = daLigacao ? fase : null;
   const faseAnterior = useRef<Fase | null>(null);
   useEffect(() => {
@@ -1473,7 +1473,7 @@ function useLigacao(lead: Lead | null): Ligacao {
     if (faseDoSom === "na-linha" && antes === "discando") tocarAtendeu();
   }, [faseDoSom]);
 
-  // O desfecho chega separado da fase: a linha da chamada some assim que ela termina.
+    // The outcome arrives separately from the phase: the call row disappears as soon as it ends.
   const contatoDoLead = lead?.contato_id;
   useEffect(() => {
     if (!ultimoFim || ultimoFim.contact_id !== contatoDoLead) return;
@@ -1485,7 +1485,7 @@ function useLigacao(lead: Lead | null): Ligacao {
       tocarEncerrou();
       if (desfecho === "sem_resposta") toast(t("The phone rang and nobody answered."));
     }
-    // Um fim, um som: trocar de lead ou de idioma depois não pode tocar de novo.
+    // One ending, one sound: changing the lead or language afterward must not play it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ultimoFim]);
 
@@ -1494,8 +1494,8 @@ function useLigacao(lead: Lead | null): Ligacao {
   const ligar = useCallback(async () => {
     if (!lead?.telefone || lead.nao_ligar) return;
     liberarSons();
-    // O que está na tela pode estar velho: o chip pode ter sido conectado há pouco, ou o status
-    // ainda não ter voltado. Antes de cair no discador, pergunta de novo.
+    // Screen data may be stale: the SIM may have just connected, or the status
+    // may not have returned yet. Check again before falling back to the dialer.
     let caminho = caminhoDaLigacao(voz, lead.contato_id, lead.nao_ligar);
     if (caminho !== "crm") {
       const { data: conferida } = await conferirVoz();
@@ -1509,14 +1509,14 @@ function useLigacao(lead: Lead | null): Ligacao {
       void Promise.resolve(startCall(lead.contato_id)).catch(showApiError);
       return;
     }
-    // O discador `tel:` não passa pela rota de voz: a recusa dela precisa valer aqui também.
+    // The `tel:` dialer bypasses the voice route: its rejection must apply here too.
     if (caminho !== "discador") return;
     setAgora(Date.now());
     setLocal({ inicio: Date.now(), fim: null });
     const discador = document.createElement("a");
     discador.href = `tel:${lead.telefone}`;
     discador.click();
-    // `t` e `conferirVoz` não decidem nada novo: o que muda a ligação são o lead e o status.
+    // `t` and `conferirVoz` make no new decisions: the lead and status determine the call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead, startCall, voz]);
 
