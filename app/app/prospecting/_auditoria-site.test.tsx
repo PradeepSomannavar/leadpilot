@@ -59,8 +59,8 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
-describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
-  it("sem site mostra só o pendente com esqueleto, sem botões", () => {
+describe("AuditoriaDoCandidato: row summary, full details in the modal", () => {
+  it("without a website, shows only the pending skeleton without buttons", () => {
     render(<AuditoriaDoCandidato {...props(candidato(null))} />);
     expect(screen.getByText("To check")).toBeVisible();
     expect(document.querySelector("[data-esqueleto]")).not.toBeNull();
@@ -68,7 +68,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     expect(screen.queryByText(/Score/)).toBeNull();
   });
 
-  it("com site mostra score + veredito de uma linha, sem o total", () => {
+  it("with a website, shows the score and one-line verdict without full details", () => {
     render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} />);
     // "Score" e o número vivem em nós de texto separados dentro do Badge.
     // site-ok + nota 5.0 + 120 avaliações = 40 + 30 + 10 = 80.
@@ -79,7 +79,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     expect(screen.getByRole("button", { name: "View details" })).toBeVisible();
   });
 
-  it("abrir o modal mostra o total + ações, e a prévia renderiza a mensagem", async () => {
+  it("opening the modal shows full details and actions, and the preview renders the message", async () => {
     const onPrevia = vi.fn(async () => ({
       mensagem: "Olá!",
       estrategia: { cenario: "", angulo: "", ganchos: [], objecoes: [], proximoPasso: "", complementar: null },
@@ -94,7 +94,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     expect(onPrevia).toHaveBeenCalledWith("cand-1");
   });
 
-  it("motivo igual ao veredito não repete na linha", () => {
+  it("a reason identical to the verdict is not repeated in the row", () => {
     const semSite = {
       ver: 1,
       classe: "sem-site",
@@ -120,7 +120,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     score: { valor: 0, motivo: "" },
   };
 
-  it("A1: a prévia pede rolagem para o próprio texto, com block=nearest", async () => {
+  it("A1: the preview requests scrolling to its own text with block=nearest", async () => {
     const rolagem = vi.mocked(Element.prototype.scrollIntoView);
     rolagem.mockClear();
     const onPrevia = vi.fn(async () => PREVIA);
@@ -143,7 +143,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     ).toBe(true);
   });
 
-  it("A2: falha da prévia aparece na janela e não sobe para o aviso geral", async () => {
+  it("A2: preview failure appears in the window, not the general warning", async () => {
     const onPrevia = vi.fn(async () => {
       throw new Error("A IA não respondeu a tempo.");
     });
@@ -157,7 +157,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
-  it("A3: sem agente na campanha, a prévia fica desabilitada com a explicação ao lado", async () => {
+  it("A3: without a campaign agent, the preview is disabled with an adjacent explanation", async () => {
     render(
       <AuditoriaDoCandidato
         {...props(candidato({ ...SITE_OK }))}
@@ -170,7 +170,7 @@ describe("AuditoriaDoCandidato: resumo na linha, total no modal", () => {
     expect(screen.getByText("Choose the agent in step 2 to see the preview.")).toBeVisible();
   });
 
-  it("A3: com agente, a prévia fica habilitada e a frase não aparece", async () => {
+  it("A3: with an agent, the preview is enabled and the sentence is absent", async () => {
     render(<AuditoriaDoCandidato {...props(candidato({ ...SITE_OK }))} temAgente />);
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
     await screen.findByRole("dialog");

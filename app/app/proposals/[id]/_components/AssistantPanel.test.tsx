@@ -10,13 +10,13 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get, post, patch: vi.fn() } })
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 
-describe("AssistantPanel — disponibilidade antes do clique (N5)", () => {
+describe("AssistantPanel — availability before clicking (N5)", () => {
   beforeEach(() => {
     get.mockReset();
     get.mockResolvedValue({ data: { disponivel: true, motivo: null } });
   });
 
-  it("orçamento estourado: campo nasce DESABILITADO com o motivo, antes de qualquer clique", async () => {
+  it("budget exceeded: field starts DISABLED with the reason, before any click", async () => {
     get.mockResolvedValue({
       data: { disponivel: false, motivo: "O orçamento mensal de IA desta organização foi atingido." },
     });
@@ -30,7 +30,7 @@ describe("AssistantPanel — disponibilidade antes do clique (N5)", () => {
     expect(screen.getByRole("button", { name: /^Generate$/i })).toBeDisabled();
   });
 
-  it("orçamento disponível: campo habilitado, sem motivo", async () => {
+  it("budget available: field enabled without a reason", async () => {
     render(<AssistantPanel propostaId="prop-1" revision={1} onAplicado={vi.fn()} />);
     await waitFor(() =>
       expect(get).toHaveBeenCalledWith("/api/v1/proposals/prop-1/assistant/disponibilidade"),
@@ -39,14 +39,14 @@ describe("AssistantPanel — disponibilidade antes do clique (N5)", () => {
   });
 });
 
-describe("AssistantPanel — prévia de mudanças (M4)", () => {
+describe("AssistantPanel — change preview (M4)", () => {
   beforeEach(() => {
     get.mockReset();
     post.mockReset();
     get.mockResolvedValue({ data: { disponivel: true, motivo: null } });
   });
 
-  it("mostra editar_briefing na prévia, com 'de' null virando '(sem valor)'", async () => {
+  it("shows editar_briefing in the preview, with null 'de' becoming '(sem valor)'", async () => {
     post.mockResolvedValue({
       data: {
         disponivel: true,

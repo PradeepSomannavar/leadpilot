@@ -16,12 +16,12 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
 vi.mock("@/hooks/team/useTeamMembers", () => ({ useTeamMembers: () => ({ data: { data: [] } }) }));
 vi.mock("./_guia", () => ({ GuiaDoColdCall: () => null, guiaJaVisto: () => true }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
-// A sessão de ligação lê o canal de voz; aqui ele não está pareado, e a ligação sai pelo discador.
+// The call session reads the voice channel; here it is unpaired, so calls use the dialer.
 vi.mock("@/hooks/voice/useVoiceSessionStatus", () => ({ useVoiceSessionStatus: () => ({ data: undefined, refetch: vi.fn() }) }));
 vi.mock("@/components/voice/VoiceCallContext", () => ({
   useVoiceCall: () => ({ call: null, startCall: vi.fn(), hangUp: vi.fn(), ultimoFim: null }),
 }));
-// O ImportarLeads de verdade sobe arquivo; aqui ele é só o botão que avisa "importei".
+// The real ImportarLeads uploads a file; here it is only the button that reports "importei".
 vi.mock("@/app/app/kanban/_components/ImportarLeads", () => ({
   ImportarLeads: ({ onImportado }: { onImportado?: () => void }) => (
     <button type="button" onClick={() => onImportado?.()}>
@@ -58,7 +58,7 @@ function lead(i: number) {
 }
 
 function comQuery(ui: ReactNode) {
-  // A régua de produção que esconde o defeito: sem refetch no foco e staleTime de 30 s.
+// The production settings that hide the defect: no refetch on focus and staleTime of 30 s.
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } } });
   return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
 }
@@ -90,7 +90,7 @@ describe("each row's delete button has a 44 px target on mobile", () => {
     const classes = lixeira.className.split(/\s+/);
     expect(classes).toContain("size-11");
     expect(classes).toContain("lg:size-8");
-    // Nada que encolha o alvo no celular por cima do size-11.
+    // Nothing overrides size-11 to shrink the mobile target.
     expect(classes.filter((c) => /^(p-1|size-[0-9]|h-[0-9]|w-[0-9])$/.test(c) && c !== "size-11")).toEqual([]);
   });
 });
@@ -119,7 +119,7 @@ describe("the outcome for a person who does not receive calls", () => {
 });
 
 describe("a person who does not receive calls arrives without a phone, and the queue keeps working", () => {
-  // Como a rota devolve: nome e motivo, sem telefone, e-mail, endereço nem conversa.
+// As returned by the route: name and reason, without phone, email, address or conversation.
   const bloqueado = { ...lead(1), nao_ligar: "bloqueado", telefone: null, email: null, endereco: null, conversa_id: null };
   const dados = { data: { funil: FUNIL, roteiro: "", leads: [bloqueado, lead(2)] } };
 
@@ -154,8 +154,8 @@ describe("a person who does not receive calls arrives without a phone, and the q
 });
 
 describe("Cold call: \"sao joao\" finds the lead \"São João\"", () => {
-  // #4167: a busca fazia `l.titulo.toLowerCase().includes(termo)` nos dois lados
-  // crus — ignora caixa e não ignora acento. O telefone já funcionava e continua.
+// #4167: search applied `l.titulo.toLowerCase().includes(termo)` to both raw sides
+// — ignoring case but not accents. Phone matching already worked and still does.
   const saoJoao = { ...lead(1), titulo: "Padaria São João", telefone: "+5511987654321" };
   const outro = { ...lead(2), titulo: "Mercado Central", telefone: "+5511911112222" };
   const dados = { data: { funil: FUNIL, roteiro: "", leads: [saoJoao, outro] } };

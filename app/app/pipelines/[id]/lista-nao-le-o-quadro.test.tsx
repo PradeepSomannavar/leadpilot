@@ -125,8 +125,8 @@ function montar() {
 /** As chamadas ao caminho dado — a régua de "leu o quadro" e "leu a página". */
 const chamadas = (trecho: string) => get.mock.calls.filter(([c]) => String(c).includes(trecho));
 
-describe("a aba Lista abre sem pagar a leitura do quadro", () => {
-  it("⭐ `?visao=lista` abre a lista SEM nenhuma chamada ao quadro", async () => {
+describe("the Lista tab opens without the cost of reading the board", () => {
+  it("⭐ `?visao=lista` opens the list WITHOUT any board request", async () => {
     busca.atual = "visao=lista";
     montar();
 
@@ -146,7 +146,7 @@ describe("a aba Lista abre sem pagar a leitura do quadro", () => {
     expect(seguranca).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
   });
 
-  it("o Quadro lê o quadro (controle: a régua acima mede mesmo)", async () => {
+  it("Quadro reads the board (control: the check above really measures it)", async () => {
     montar();
 
     expect(await screen.findByTestId("quadro")).toBeTruthy();
@@ -155,7 +155,7 @@ describe("a aba Lista abre sem pagar a leitura do quadro", () => {
     expect(screen.queryByTestId("lista-do-funil")).toBeNull();
   });
 
-  it("o Calendário continua lendo o quadro, como hoje", async () => {
+  it("Calendário keeps reading the board, as it does today", async () => {
     busca.atual = "visao=calendario";
     montar();
 
@@ -163,7 +163,7 @@ describe("a aba Lista abre sem pagar a leitura do quadro", () => {
     await waitFor(() => expect(chamadas("/board")).toHaveLength(1));
   });
 
-  it("clicar em Lista escreve a visão na URL, sem levar o filtro junto", async () => {
+  it("clicking Lista writes the view to the URL without carrying the filter", async () => {
     busca.atual = "q=abc";
     montar();
 
@@ -175,7 +175,7 @@ describe("a aba Lista abre sem pagar a leitura do quadro", () => {
     expect(await screen.findByTestId("lista-do-funil")).toBeTruthy();
   });
 
-  it("a visão sobrevive à reescrita do filtro — digitar na busca não devolve o quadro", async () => {
+  it("the view survives filter rewrites — typing in search does not restore the board", async () => {
     busca.atual = "visao=lista";
     montar();
 
