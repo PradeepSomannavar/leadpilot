@@ -1,5 +1,5 @@
 "use client";
-/** A lista de campanhas (PRD §24). */
+/** The campaign list (PRD §24). */
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -16,12 +16,12 @@ import { STATUS_DA_CAMPANHA } from "@/lib/campanhas/tipos";
 
 export function ListaDeCampanhas() {
   const t = useT();
-  // A data segue quem está lendo, não o idioma de quem escreveu a tela.
-  const idioma = useTagDeIdioma();
+// The date follows the reader, not the language used to write the screen.
+  const language = useTagDeIdioma();
   const [status, setStatus] = useState<string>("");
-  const filtros = useMemo(() => ({ status: status || undefined, limit: 30 }), [status]);
-  const q = useCampanhas(filtros);
-  const campanhas = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
+  const filters = useMemo(() => ({ status: status || undefined, limit: 30 }), [status]);
+  const q = useCampanhas(filters);
+  const campaigns = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
 
   return (
     <div className="space-y-4 p-6">
@@ -58,7 +58,7 @@ export function ListaDeCampanhas() {
           <option value="">{t("All")}</option>
           {STATUS_DA_CAMPANHA.map((s) => (
             <option key={s} value={s}>
-              {t(rotulo(s))}
+              {t(label(s))}
             </option>
           ))}
         </select>
@@ -77,7 +77,7 @@ export function ListaDeCampanhas() {
             {t("Try again")}
           </Button>
         </Card>
-      ) : campanhas.length === 0 ? (
+      ) : campaigns.length === 0 ? (
         <Card className="p-2">
           <EmptyState
             icon={Megaphone}
@@ -91,7 +91,7 @@ export function ListaDeCampanhas() {
       ) : (
         <>
           <Card className="divide-y divide-border">
-            {campanhas.map((c) => (
+            {campaigns.map((c) => (
               <Link
                 key={c.id}
                 href={`/app/campaigns/${c.id}`}
@@ -107,7 +107,7 @@ export function ListaDeCampanhas() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                  <span className="text-sm text-muted-foreground">{quando(c, t, idioma)}</span>
+                  <span className="text-sm text-muted-foreground">{when(c, t, language)}</span>
                   <EstadoDaCampanha status={c.status} />
                 </div>
               </Link>
@@ -131,8 +131,8 @@ export function ListaDeCampanhas() {
   );
 }
 
-function rotulo(status: string): string {
-  const mapa: Record<string, string> = {
+function label(status: string): string {
+  const lookup: Record<string, string> = {
     draft: "Draft",
     preparing: "Montando a lista",
     ready: "Ready to start",
@@ -143,17 +143,17 @@ function rotulo(status: string): string {
     cancelled: "Canceled",
     failed: "Failed",
   };
-  return mapa[status] ?? status;
+  return lookup[status] ?? status;
 }
 
-/** A data que importa depende do estado — mostrar "criada em" numa campanha que já terminou é ruído. */
-function quando(
+/** The relevant date depends on the state — showing "criada em" for a finished campaign is noise. */
+function when(
   c: { status: string; scheduled_at: string | null; started_at: string | null; completed_at: string | null; created_at: string },
   t: (s: string) => string,
-  idioma: string,
+  language: string,
 ): string {
   const fmt = (iso: string) =>
-    new Date(iso).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
+    new Date(iso).toLocaleString(language, { dateStyle: "short", timeStyle: "short" });
   if (c.status === "scheduled" && c.scheduled_at) return `${t("starts")} ${fmt(c.scheduled_at)}`;
   if (c.completed_at) return `${t("finished")} ${fmt(c.completed_at)}`;
   if (c.started_at) return `${t("started")} ${fmt(c.started_at)}`;

@@ -1,7 +1,7 @@
 "use client";
 /**
- * A campanha por dentro (PRD §25): resumo, mensagem, público, destinatários e as
- * ações que cabem NO ESTADO ATUAL.
+ * Inside the campaign (PRD §25): summary, message, audience, recipients and the
+ * actions allowed IN THE CURRENT STATE.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -42,15 +42,15 @@ import {
 
 export function DetalheDaCampanha({ id }: { id: string }) {
   const t = useT();
-  const campanha = useCampanha(id);
-  const metricas = useMetricasDaCampanha(id, campanha.data?.status);
-  const [filtroDeStatus, setFiltroDeStatus] = useState("");
-  const destinatarios = useDestinatarios(id, { status: filtroDeStatus || undefined });
-  const acao = useAcaoDeCampanha(id);
-  const [confirmando, setConfirmando] = useState<AcaoDeCampanha | null>(null);
-  const [testando, setTestando] = useState(false);
+  const campaign = useCampanha(id);
+  const metrics = useMetricasDaCampanha(id, campaign.data?.status);
+  const [statusFilter, setStatusFilter] = useState("");
+  const recipients = useDestinatarios(id, { status: statusFilter || undefined });
+  const action = useAcaoDeCampanha(id);
+  const [confirming, setConfirming] = useState<AcaoDeCampanha | null>(null);
+  const [testing, setTesting] = useState(false);
 
-  if (campanha.isLoading) {
+  if (campaign.isLoading) {
     return (
       <div className="space-y-3 p-6">
         <Skeleton className="h-8 w-64" />
@@ -58,12 +58,12 @@ export function DetalheDaCampanha({ id }: { id: string }) {
       </div>
     );
   }
-  if (campanha.isError || !campanha.data) {
+  if (campaign.isError || !campaign.data) {
     return (
       <div className="p-6">
         <Card className="p-6 text-center">
           <p className="text-sm text-error-fg">{t("Could not load the campaign.")}</p>
-          <Button size="sm" variant="outline" className="mt-2" onClick={() => campanha.refetch()}>
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => campaign.refetch()}>
             {t("Try again")}
           </Button>
         </Card>
@@ -71,26 +71,26 @@ export function DetalheDaCampanha({ id }: { id: string }) {
     );
   }
 
-  const c = campanha.data;
-  const m = metricas.data;
-  const linhas = destinatarios.data?.pages.flatMap((p) => p.data) ?? [];
+  const c = campaign.data;
+  const m = metrics.data;
+  const rows = recipients.data?.pages.flatMap((p) => p.data) ?? [];
 
-  // As ações que cabem NO ESTADO — a mesma tabela da máquina de estados do
-  // servidor, que é quem recusa de verdade.
-  const disponiveis: AcaoDeCampanha[] = [];
-  // Cancelar também de rascunho e de preparada: desistir é decisão legítima
-  // antes do fim, e é mais segura quanto mais cedo.
-  if (c.status === "draft") disponiveis.push("preparar", "cancelar");
-  if (c.status === "ready") disponiveis.push("testar", "iniciar", "cancelar");
-  if (c.status === "running") disponiveis.push("pausar", "cancelar");
-  if (c.status === "scheduled") disponiveis.push("pausar", "cancelar");
-  if (c.status === "paused") disponiveis.push("retomar", "cancelar");
-  // Cancelada com gente ainda na fila: o fechamento dos destinatários falhou
-  // depois de a campanha ser gravada. Repetir o cancelamento termina o serviço.
+// Actions allowed IN THIS STATE — the same table as the server's state machine,
+// which performs the actual rejection.
+  const available: AcaoDeCampanha[] = [];
+  // Also cancel from draft and prepared: stopping is a legitimate decision
+  // before completion, and the earlier it happens, the safer it is.
+  if (c.status === "draft") available.push("preparar", "cancelar");
+  if (c.status === "ready") available.push("testar", "iniciar", "cancelar");
+  if (c.status === "running") available.push("pausar", "cancelar");
+  if (c.status === "scheduled") available.push("pausar", "cancelar");
+  if (c.status === "paused") available.push("retomar", "cancelar");
+  // Canceled with people still queued: closing the recipients failed
+  // after the campaign was saved. Repeating cancellation finishes the work.
   if (c.status === "cancelled" && (m?.contagem.pendentes ?? 0) + (m?.contagem.naFila ?? 0) > 0) {
-    disponiveis.push("cancelar");
+    available.push("cancelar");
   }
-  disponiveis.push("duplicar");
+  available.push("duplicar");
 
   return (
     <div className="space-y-4 p-6">
@@ -125,31 +125,31 @@ export function DetalheDaCampanha({ id }: { id: string }) {
               <Link href={`/app/campaigns/${c.id}/edit`}>{t("Edit")}</Link>
             </Button>
           )}
-          {disponiveis.map((a) => (
+          {available.map((a) => (
             <Button
               key={a}
               variant={a === "cancelar" ? "outline" : "default"}
-              disabled={acao.isPending}
+              disabled={action.isPending}
               onClick={() => {
-                // Iniciar e cancelar mexem com gente de verdade: confirmação
-                // explícita (PRD §34). As outras não pedem cerimônia.
-                if (a === "iniciar" || a === "cancelar") setConfirmando(a);
-                // O teste precisa saber PARA QUEM: mandar para o primeiro da
-                // lista transformaria um teste num envio real a um prospect.
-                else if (a === "testar") setTestando(true);
-                else acao.mutate({ acao: a });
+    // Starting and canceling affect real people: explicit
+    // confirmation (PRD §34). The other actions need no ceremony.
+                if (a === "iniciar" || a === "cancelar") setConfirming(a);
+    // The test needs to know TO WHOM: sending to the first person in the
+    // list would turn a test into an actual message to a prospect.
+                else if (a === "testar") setTesting(true);
+                else action.mutate({ acao: a });
               }}
             >
-              {t(ROTULO_DA_ACAO[a])}
+              {t(ACTION_LABEL[a])}
             </Button>
           ))}
         </div>
       </header>
 
-      {confirmando && (
+      {confirming && (
         <Card className="space-y-3 border-warning-fg p-4">
           <p className="text-sm">
-            {confirmando === "iniciar"
+            {confirming === "iniciar"
               ? `${t("Start sending to")} ${c.snapshot_eligible} ${c.snapshot_eligible === 1 ? t("person?") : t("people?")} ${
                   c.velocidade === "transmissao"
                     ? t("Broadcast: the whole list goes to the provider at once and goes out in a few minutes.")
@@ -166,37 +166,37 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           </p>
           <div className="flex gap-2">
             <Button
-              disabled={acao.isPending}
+              disabled={action.isPending}
               onClick={() => {
-                acao.mutate({ acao: confirmando });
-                setConfirmando(null);
+                action.mutate({ acao: confirming });
+                setConfirming(null);
               }}
             >
               {t("Confirm")}
             </Button>
-            <Button variant="outline" onClick={() => setConfirmando(null)}>
+            <Button variant="outline" onClick={() => setConfirming(null)}>
               {t("Back")}
             </Button>
           </div>
         </Card>
       )}
 
-      {testando && (
-        <TesteDaCampanha
-          onCancelar={() => setTestando(false)}
+      {testing && (
+        <CampaignTest
+          onCancelar={() => setTesting(false)}
           onEnviar={(contactId) => {
-            acao.mutate({ acao: "testar", corpo: { contact_id: contactId } });
-            setTestando(false);
+            action.mutate({ acao: "testar", corpo: { contact_id: contactId } });
+            setTesting(false);
           }}
-          enviando={acao.isPending}
+          enviando={action.isPending}
         />
       )}
 
       <div className="grid gap-4 sm:grid-cols-4">
-        <Numero titulo={t("On the list")} valor={c.snapshot_eligible} />
-        <Numero titulo={t("Sent")} valor={m?.contagem.enviados ?? 0} />
-        <Numero titulo={t("Delivered")} valor={m?.contagem.entregues ?? 0} />
-        <Numero titulo={t("Replied")} valor={m?.contagem.responderam ?? 0} />
+        <MetricValue titulo={t("On the list")} valor={c.snapshot_eligible} />
+        <MetricValue titulo={t("Sent")} valor={m?.contagem.enviados ?? 0} />
+        <MetricValue titulo={t("Delivered")} valor={m?.contagem.entregues ?? 0} />
+        <MetricValue titulo={t("Replied")} valor={m?.contagem.responderam ?? 0} />
       </div>
 
       {m && (
@@ -223,11 +223,11 @@ export function DetalheDaCampanha({ id }: { id: string }) {
         </Card>
       )}
 
-      <DestinoDaCampanha campanha={c} />
+      <CampaignDestination campanha={c} />
 
-      <NumerosDaCampanha campanha={c} />
+      <CampaignNumbers campanha={c} />
 
-      <RitmoDaCampanha campanha={c} />
+      <CampaignPacing campanha={c} />
 
       <Card className="space-y-2 p-4">
         <h2 className="font-medium">{t("Message")}</h2>
@@ -255,8 +255,8 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           <h2 className="font-medium">{t("Who's on the list")}</h2>
           <select
             className="h-9 rounded-md border border-border bg-surface px-2 text-sm"
-            value={filtroDeStatus}
-            onChange={(e) => setFiltroDeStatus(e.target.value)}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
             aria-label={t("Filter recipients")}
           >
             <option value="">{t("All")}</option>
@@ -276,13 +276,13 @@ export function DetalheDaCampanha({ id }: { id: string }) {
           </p>
         ) : (
           <div className="divide-y divide-border">
-            {linhas.map((d) => (
+            {rows.map((d) => (
               <div key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="min-w-0 truncate">{rotuloDoContato(d.contacts, t)}</span>
                 <span className="shrink-0 text-right text-muted-foreground">
                   {d.eligibility_status === "excluded"
-                    ? t(d.legenda_da_exclusao ?? rotuloDoMotivo(d.exclusion_reason))
-                    : t(ROTULO_DO_DESTINATARIO[d.status] ?? d.status)}
+                    ? t(d.legenda_da_exclusao ?? reasonLabel(d.exclusion_reason))
+                    : t(RECIPIENT_LABEL[d.status] ?? d.status)}
                   {d.motivo_da_falha && (
                     <span
                       className="block max-w-xs text-xs whitespace-normal text-warning-fg"
@@ -294,13 +294,13 @@ export function DetalheDaCampanha({ id }: { id: string }) {
                 </span>
               </div>
             ))}
-            {destinatarios.hasNextPage && (
+            {recipients.hasNextPage && (
               <div className="pt-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => destinatarios.fetchNextPage()}
-                  disabled={destinatarios.isFetchingNextPage}
+                  onClick={() => recipients.fetchNextPage()}
+                  disabled={recipients.isFetchingNextPage}
                 >
                   {t("Load more")}
                 </Button>
@@ -313,20 +313,20 @@ export function DetalheDaCampanha({ id }: { id: string }) {
   );
 }
 
-/** Para quem vai o teste. */
-function TesteDaCampanha({
-  onCancelar,
-  onEnviar,
-  enviando,
+/** Who receives the test. */
+function CampaignTest({
+  onCancelar: onCancel,
+  onEnviar: onSend,
+  enviando: sending,
 }: {
   onCancelar: () => void;
   onEnviar: (contactId: string) => void;
   enviando: boolean;
 }) {
   const t = useT();
-  const [busca, setBusca] = useState("");
-  const contatos = useContactList({ search: busca || undefined, limit: 10 });
-  const encontrados = contatos.data?.pages.flatMap((p) => p.data) ?? [];
+  const [search, setSearch] = useState("");
+  const contacts = useContactList({ search: search || undefined, limit: 10 });
+  const matches = contacts.data?.pages.flatMap((p) => p.data) ?? [];
 
   return (
     <Card className="space-y-3 p-4">
@@ -337,67 +337,67 @@ function TesteDaCampanha({
         )}
       </p>
       <Input
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
         placeholder={t("Search for the contact by name or phone")}
         aria-label={t("Test contact")}
       />
       <div className="divide-y divide-border">
-        {encontrados.slice(0, 8).map((c) => (
+        {matches.slice(0, 8).map((c) => (
           <div key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
             <span className="min-w-0 truncate">{rotuloDoContato(c, t)}</span>
-            <Button size="sm" variant="outline" disabled={enviando} onClick={() => onEnviar(c.id)}>
+            <Button size="sm" variant="outline" disabled={sending} onClick={() => onSend(c.id)}>
               {t("Send to this one")}
             </Button>
           </div>
         ))}
-        {encontrados.length === 0 && (
+        {matches.length === 0 && (
           <p className="py-2 text-sm text-muted-foreground">{t("No contact found.")}</p>
         )}
       </div>
-      <Button variant="outline" size="sm" onClick={onCancelar}>
+      <Button variant="outline" size="sm" onClick={onCancel}>
         {t("Close")}
       </Button>
     </Card>
   );
 }
 
-/** O que acontece com quem responde: em qual funil o card nasce e quem atende. */
-function DestinoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
+/** What happens to respondents: which pipeline receives the card and who handles it. */
+function CampaignDestination({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
   const t = useT();
-  const funis = useFunis();
-  const agentes = useAgentesPublicados();
-  if (!campanha.pipeline_id && !campanha.agent_id) return null;
+  const pipelines = useFunis();
+  const agents = useAgentesPublicados();
+  if (!campaign.pipeline_id && !campaign.agent_id) return null;
 
-  const funil = (funis.data ?? []).find((f) => f.id === campanha.pipeline_id);
-  const agente = (agentes.data ?? []).find((a) => a.id === campanha.agent_id);
+  const pipeline = (pipelines.data ?? []).find((f) => f.id === campaign.pipeline_id);
+  const agent = (agents.data ?? []).find((a) => a.id === campaign.agent_id);
 
   return (
     <Card className="space-y-2 p-4">
       <h2 className="font-medium">{t("Whoever replies")}</h2>
-      {campanha.pipeline_id && (
+      {campaign.pipeline_id && (
         <p className="text-sm">
-          {t("Becomes a card in the pipeline")}: <strong>{funil?.name ?? t("pipeline removed")}</strong>
+          {t("Becomes a card in the pipeline")}: <strong>{pipeline?.name ?? t("pipeline removed")}</strong>
         </p>
       )}
-      {campanha.agent_id && (
+      {campaign.agent_id && (
         <p className="text-sm">
-          {t("Who handles the reply")}: <strong>{agente?.name ?? t("agent unavailable")}</strong>
+          {t("Who handles the reply")}: <strong>{agent?.name ?? t("agent unavailable")}</strong>
         </p>
       )}
     </Card>
   );
 }
 
-/** Por quais números a campanha fala. */
-function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
+/** Which numbers the campaign sends through. */
+function CampaignNumbers({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
   const t = useT();
-  const canais = useChannelSessions();
-  const extras = campanha.channel_session_ids ?? [];
+  const channels = useChannelSessions();
+  const extras = campaign.channel_session_ids ?? [];
   if (extras.length === 0) return null;
 
-  const nome = (id: string) => {
-    const c = (canais.data ?? []).find((x) => x.id === id);
+  const campaignName = (id: string) => {
+    const c = (channels.data ?? []).find((x) => x.id === id);
     return c ? channelLabel(c, t) : id.slice(0, 8);
   };
 
@@ -410,47 +410,47 @@ function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         )}
       </p>
       <ul className="text-sm">
-        {[campanha.channel_session_id, ...extras].map((id) => (
-          <li key={id}>• {nome(id)}</li>
+        {[campaign.channel_session_id, ...extras].map((id) => (
+          <li key={id}>• {campaignName(id)}</li>
         ))}
       </ul>
     </Card>
   );
 }
 
-/** O ritmo, editável com a campanha EM PÉ. */
-function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
+/** The pace, editable while the campaign is RUNNING. */
+function CampaignPacing({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
   const t = useT();
-  const editar = useEditarCampanha(campanha.id);
-  const [intervalo, setIntervalo] = useState(texto(campanha.intervalo_segundos));
-  const [tetoDia, setTetoDia] = useState(texto(campanha.teto_diario));
-  const [tetoHora, setTetoHora] = useState(texto(campanha.teto_horario));
-  const [inicio, setInicio] = useState(texto(campanha.janela_inicio_hora));
-  const [fim, setFim] = useState(texto(campanha.janela_fim_hora));
-  const [velocidade, setVelocidade] = useState<Velocidade>(campanha.velocidade ?? "gradual");
-  const [emBaloes, setEmBaloes] = useState(campanha.split_messages === true);
-  const ehOficial = campanha.message_mode === "template";
-  // O broadcast só existe quando o provedor do número o faz (migration 0712), e
-  // as variáveis que decidem se ele serve são as do modelo desta campanha.
-  const doCanal = useModelosDaCampanha(ehOficial ? campanha.channel_session_id : "");
-  const transmissaoNoNumero = ehOficial && doCanal.data?.transmissao === true;
-  const modeloDaCampanha =
-    doCanal.data?.modelos.find(
-      (m) => m.name === campanha.provider_template_name && m.language === campanha.provider_template_language,
+  const edit = useEditarCampanha(campaign.id);
+  const [interval, campaignSetInterval] = useState(text(campaign.intervalo_segundos));
+  const [dailyCap, setDailyCap] = useState(text(campaign.teto_diario));
+  const [hourlyCap, setHourlyCap] = useState(text(campaign.teto_horario));
+  const [start, setStart] = useState(text(campaign.janela_inicio_hora));
+  const [end, setEnd] = useState(text(campaign.janela_fim_hora));
+  const [speed, setSpeed] = useState<Velocidade>(campaign.velocidade ?? "gradual");
+  const [inBubbles, setInBubbles] = useState(campaign.split_messages === true);
+  const isOfficial = campaign.message_mode === "template";
+  // Broadcast exists only when the number's provider supports it (migration 0712), and
+  // the variables deciding its suitability come from this campaign's template.
+  const channelData = useModelosDaCampanha(isOfficial ? campaign.channel_session_id : "");
+  const numberBroadcast = isOfficial && channelData.data?.transmissao === true;
+  const campaignTemplate =
+    channelData.data?.modelos.find(
+      (m) => m.name === campaign.provider_template_name && m.language === campaign.provider_template_language,
     ) ?? null;
-  const variaveisDoBroadcast = variaveisParaOBroadcast(modeloDaCampanha, campanha.provider_template_variables);
-  const velocidadeEfetiva: Velocidade = !ehOficial
+  const broadcastVariables = variaveisParaOBroadcast(campaignTemplate, campaign.provider_template_variables);
+  const effectiveSpeed: Velocidade = !isOfficial
     ? "gradual"
-    : velocidade === "transmissao" && !transmissaoNoNumero && !doCanal.isLoading
+    : speed === "transmissao" && !numberBroadcast && !channelData.isLoading
       ? "rapida"
-      : velocidade;
-  const emBroadcast = velocidadeEfetiva === "transmissao";
-  const broadcastTravado = emBroadcast && variaveisQueImpedemOBroadcast(variaveisDoBroadcast).length > 0;
-  // A lista já está com o provedor: a velocidade não muda mais (a rota recusa).
-  const listaEntregue = !!campanha.provider_broadcast_id;
+      : speed;
+  const inBroadcastMode = effectiveSpeed === "transmissao";
+  const broadcastBlocked = inBroadcastMode && variaveisQueImpedemOBroadcast(broadcastVariables).length > 0;
+  // The provider already has the list: speed can no longer change (the route rejects it).
+  const listDelivered = !!campaign.provider_broadcast_id;
 
-  const encerrada = campanha.status === "completed" || campanha.status === "cancelled";
-  if (encerrada) return null;
+  const finished = campaign.status === "completed" || campaign.status === "cancelled";
+  if (finished) return null;
 
   return (
     <Card className="space-y-4 p-4">
@@ -463,62 +463,62 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         </p>
       </div>
       <VelocidadeDaCampanha
-        valor={velocidadeEfetiva}
-        onChange={setVelocidade}
-        ehOficial={ehOficial}
+        valor={effectiveSpeed}
+        onChange={setSpeed}
+        ehOficial={isOfficial}
         nome="r-velocidade"
-        desabilitado={listaEntregue}
-        transmissao={transmissaoNoNumero ? { variaveis: variaveisDoBroadcast } : null}
+        desabilitado={listDelivered}
+        transmissao={numberBroadcast ? { variaveis: broadcastVariables } : null}
       />
-      {listaEntregue && (
+      {listDelivered && (
         <p className="text-sm text-muted-foreground" data-testid="broadcast-entregue">
           {t("The list has already been delivered to the provider by broadcast. To stop sending, cancel the campaign.")}
         </p>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {velocidadeEfetiva === "gradual" && (
-          <CampoDeRitmo
+        {effectiveSpeed === "gradual" && (
+          <PacingField
             id="r-intervalo"
             rotulo={t("Minimum interval between messages (seconds)")}
-            valor={intervalo}
-            onChange={setIntervalo}
+            valor={interval}
+            onChange={campaignSetInterval}
           />
         )}
-        {!emBroadcast && (
-          <CampoDeRitmo
+        {!inBroadcastMode && (
+          <PacingField
             id="r-dia"
             rotulo={t("Maximum per day")}
-            valor={tetoDia}
-            onChange={setTetoDia}
+            valor={dailyCap}
+            onChange={setDailyCap}
           />
         )}
-        {!emBroadcast && (
-          <CampoDeRitmo
+        {!inBroadcastMode && (
+          <PacingField
             id="r-hora"
             rotulo={t("Maximum per hour")}
-            valor={tetoHora}
-            onChange={setTetoHora}
+            valor={hourlyCap}
+            onChange={setHourlyCap}
           />
         )}
-        {/* Na rápida, sem o intervalo, os tetos já ocupam a linha inteira. */}
-        {velocidadeEfetiva === "gradual" && <div />}
-        <CampoDeRitmo
+        {/* In fast mode, without the interval, the caps already fill the entire row. */}
+        {effectiveSpeed === "gradual" && <div />}
+        <PacingField
           id="r-inicio"
           rotulo={t("Send only starting at (time)")}
-          valor={inicio}
-          onChange={setInicio}
+          valor={start}
+          onChange={setStart}
         />
-        <CampoDeRitmo
+        <PacingField
           id="r-fim"
           rotulo={t("Stop sending at (time)")}
-          valor={fim}
-          onChange={setFim}
+          valor={end}
+          onChange={setEnd}
         />
       </div>
-      {/* Modelo aprovado sai como a plataforma aprovou: nunca se divide. */}
-      {!ehOficial && (
+        {/* An approved template is sent as the platform approved it: never split. */}
+      {!isOfficial && (
         <div className="flex items-start gap-3">
-          <Switch id="r-baloes" checked={emBaloes} onCheckedChange={setEmBaloes} />
+          <Switch id="r-baloes" checked={inBubbles} onCheckedChange={setInBubbles} />
           <div className="space-y-1">
             <Label htmlFor="r-baloes">{t("Split the message into bubbles, one per paragraph")}</Label>
             <p className="text-sm text-muted-foreground">
@@ -532,24 +532,24 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
       <div className="flex items-center gap-3">
         <Button
           size="sm"
-          disabled={editar.isPending || broadcastTravado}
+          disabled={edit.isPending || broadcastBlocked}
           onClick={() =>
-            editar.mutate({
-              // Na rápida o intervalo não vale: a rajada tem o próprio espaçamento.
-              // No broadcast a tela não oferece os máximos da campanha:
-              intervalo_segundos: velocidadeEfetiva === "gradual" ? numero(intervalo) : null,
-              ...(ehOficial && !listaEntregue ? { velocidade: velocidadeEfetiva } : {}),
-              teto_diario: emBroadcast ? null : numero(tetoDia),
-              teto_horario: emBroadcast ? null : numero(tetoHora),
-              janela_inicio_hora: numero(inicio),
-              janela_fim_hora: numero(fim),
-              ...(ehOficial ? {} : { split_messages: emBaloes }),
+            edit.mutate({
+  // The interval does not apply in fast mode: the burst has its own spacing.
+  // In broadcast mode the screen does not offer the campaign maximums:
+              intervalo_segundos: effectiveSpeed === "gradual" ? toNumber(interval) : null,
+              ...(isOfficial && !listDelivered ? { velocidade: effectiveSpeed } : {}),
+              teto_diario: inBroadcastMode ? null : toNumber(dailyCap),
+              teto_horario: inBroadcastMode ? null : toNumber(hourlyCap),
+              janela_inicio_hora: toNumber(start),
+              janela_fim_hora: toNumber(end),
+              ...(isOfficial ? {} : { split_messages: inBubbles }),
             })
           }
         >
-          {editar.isPending ? t("Saving…") : t("Save pace")}
+          {edit.isPending ? t("Saving…") : t("Save pace")}
         </Button>
-        {editar.isSuccess && !editar.isPending && (
+        {edit.isSuccess && !edit.isPending && (
           <span className="text-sm text-success-fg">{t("Pace saved.")}</span>
         )}
       </div>
@@ -557,10 +557,10 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   );
 }
 
-function CampoDeRitmo({
+function PacingField({
   id,
-  rotulo,
-  valor,
+  rotulo: label,
+  valor: value,
   onChange,
 }: {
   id: string;
@@ -570,40 +570,40 @@ function CampoDeRitmo({
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{rotulo}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
         type="number"
         min={0}
-        value={valor}
+        value={value}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
   );
 }
 
-/** `null` vira campo vazio — e campo vazio volta a ser `null`, que é "herda o número". */
-function texto(valor: number | null): string {
-  return valor === null || valor === undefined ? "" : String(valor);
+/** `null` becomes an empty field — and an empty field becomes `null`, meaning "herda o número". */
+function text(value: number | null): string {
+  return value === null || value === undefined ? "" : String(value);
 }
 
-function numero(valor: string): number | null {
-  const limpo = valor.trim();
-  if (limpo === "") return null;
-  const n = Number(limpo);
+function toNumber(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
   return Number.isFinite(n) ? n : null;
 }
 
-function Numero({ titulo, valor }: { titulo: string; valor: number }) {
+function MetricValue({ titulo: title, valor: value }: { titulo: string; valor: number }) {
   return (
     <Card className="p-4">
-      <p className="text-sm text-muted-foreground">{titulo}</p>
-      <p className="text-2xl font-semibold">{valor}</p>
+      <p className="text-sm text-muted-foreground">{title}</p>
+      <p className="text-2xl font-semibold">{value}</p>
     </Card>
   );
 }
 
-const ROTULO_DA_ACAO: Record<AcaoDeCampanha, string> = {
+const ACTION_LABEL: Record<AcaoDeCampanha, string> = {
   preparar: "Prepare list",
   iniciar: "Start sending",
   agendar: "Schedule",
@@ -614,7 +614,7 @@ const ROTULO_DA_ACAO: Record<AcaoDeCampanha, string> = {
   testar: "Send test",
 };
 
-const ROTULO_DO_DESTINATARIO: Record<string, string> = {
+const RECIPIENT_LABEL: Record<string, string> = {
   pending: "In queue",
   queued: "In queue",
   sending: "Sending",
@@ -628,7 +628,7 @@ const ROTULO_DO_DESTINATARIO: Record<string, string> = {
   opted_out: "Asked to stop",
 };
 
-function rotuloDoMotivo(motivo: string | null): string {
-  if (!motivo) return "Off the list";
-  return (TEXTO_DA_EXCLUSAO as Record<string, string>)[motivo] ?? motivo;
+function reasonLabel(reason: string | null): string {
+  if (!reason) return "Off the list";
+  return (TEXTO_DA_EXCLUSAO as Record<string, string>)[reason] ?? reason;
 }

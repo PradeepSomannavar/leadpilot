@@ -1,7 +1,7 @@
 "use client";
 /**
- * O conteúdo da campanha num número OFICIAL: o modelo aprovado, de onde sai
- * cada variável, e a prévia de como chega ao cliente (#1330, fatia 4).
+ * Campaign content on an OFFICIAL number: the approved template, each variable's
+ * source, and a preview of what the customer receives (#1330, slice 4).
  */
 import { useMemo } from "react";
 
@@ -30,8 +30,8 @@ export const ROTULO_DA_ORIGEM: Record<FonteDaCampanha["kind"], string> = {
   contact_name: "Contact's full name",
   lead_custom: "Deal field",
   fixed: "Fixed text",
-  // #3687 — a origem nova existe no schema do fluxo (e este tipo a herda), mas
-  // NÃO é oferecida aqui: `origensPermitidas` não a lista.
+// #3687 — the new source exists in the flow schema (and this type inherits it), but
+// is NOT offered here: `origensPermitidas` does not list it.
   variavel: "System variable",
 };
 
@@ -41,49 +41,49 @@ export const ROTULO_DA_CATEGORIA: Record<string, string> = {
   AUTHENTICATION: "Authentication",
 };
 
-function chaveDoModelo(m: { name: string; language: string }): string {
+function templateKey(m: { name: string; language: string }): string {
   return `${m.name}|${m.language}`;
 }
 
-/** O que aparece no lugar da variável na prévia: o texto fixo, ou o nome da origem. */
-function amostraDaOrigem(
-  fonte: FonteDaCampanha | undefined,
+/** What replaces a variable in the preview: fixed text or the source name. */
+function sourceSample(
+  source: FonteDaCampanha | undefined,
   t: (s: string) => string,
 ): string | null {
-  if (!fonte) return null;
-  if (fonte.kind === "fixed") return fonte.value.trim() || null;
-  if (fonte.kind === "lead_custom") return fonte.key.trim() ? `[${fonte.key.trim()}]` : null;
-  return `[${t(ROTULO_DA_ORIGEM[fonte.kind])}]`;
+  if (!source) return null;
+  if (source.kind === "fixed") return source.value.trim() || null;
+  if (source.kind === "lead_custom") return source.key.trim() ? `[${source.key.trim()}]` : null;
+  return `[${t(ROTULO_DA_ORIGEM[source.kind])}]`;
 }
 
 /**
- * A prévia do modelo com o que se sabe ANTES de cada contato: o texto fixo como
- * ele é, e o nome da origem no lugar do resto ("[Primeiro nome do contato]"). …
+ * The template preview with what is known BEFORE each contact: fixed text as
+ * it is, and the source name replacing the rest ("[Primeiro nome do contato]"). …
  */
 export function previaDaEscolha(
-  modelo: ModeloParaCampanha,
-  variaveis: Record<string, FonteDaCampanha>,
+  template: ModeloParaCampanha,
+  variables: Record<string, FonteDaCampanha>,
   t: (s: string) => string,
 ): PreviaDaMensagem {
-  const amostras: Record<string, string> = {};
-  for (const v of modelo.variaveis) {
-    const amostra = amostraDaOrigem(variaveis[v.chave], t);
-    if (amostra) amostras[v.chave] = amostra;
+  const samples: Record<string, string> = {};
+  for (const v of template.variaveis) {
+    const sample = sourceSample(variables[v.chave], t);
+    if (sample) samples[v.chave] = sample;
   }
-  return renderTemplatePreview(modelo.components, amostras, {
-    name: modelo.name,
-    language: modelo.language,
-    ...(modelo.parameter_format ? { parameterFormat: modelo.parameter_format } : {}),
+  return renderTemplatePreview(template.components, samples, {
+    name: template.name,
+    language: template.language,
+    ...(template.parameter_format ? { parameterFormat: template.parameter_format } : {}),
   });
 }
 
-/** Variáveis sem origem completa — a tela mostra e o salvar fica travado. */
+/** Variables without a complete source — the screen shows them and saving stays blocked. */
 export function variaveisIncompletas(
-  modelo: ModeloParaCampanha,
-  variaveis: Record<string, FonteDaCampanha>,
+  template: ModeloParaCampanha,
+  variables: Record<string, FonteDaCampanha>,
 ): VariavelDoModelo[] {
-  return modelo.variaveis.filter((v) => {
-    const f = variaveis[v.chave];
+  return template.variaveis.filter((v) => {
+    const f = variables[v.chave];
     if (!f || !v.origens.includes(f.kind)) return true;
     if (f.kind === "fixed") return f.value.trim() === "";
     if (f.kind === "lead_custom") return f.key.trim() === "";
@@ -91,79 +91,79 @@ export function variaveisIncompletas(
   });
 }
 
-/** Ao escolher um modelo: a mídia do cabeçalho já vem com o link salvo na aba de modelos. */
-function variaveisIniciais(modelo: ModeloParaCampanha): Record<string, FonteDaCampanha> {
-  const saida: Record<string, FonteDaCampanha> = {};
-  for (const v of modelo.variaveis) {
-    const salvo = modelo.saved_values[v.chave];
-    if (v.tipo === "midia" && salvo) saida[v.chave] = { kind: "fixed", value: salvo };
+/** When choosing a template: header media already includes the link saved in the templates tab. */
+function initialVariables(template: ModeloParaCampanha): Record<string, FonteDaCampanha> {
+  const output: Record<string, FonteDaCampanha> = {};
+  for (const v of template.variaveis) {
+    const saved = template.saved_values[v.chave];
+    if (v.tipo === "midia" && saved) output[v.chave] = { kind: "fixed", value: saved };
   }
-  return saida;
+  return output;
 }
 
 export function ModeloDaCampanha({
   channelSessionId,
   provider,
-  valor,
+  valor: value,
   onChange,
 }: {
   channelSessionId: string;
-  /** Só para apontar a tela de modelos certa; a decisão de modo é do servidor. */
+  /** Only points to the correct templates screen; the server decides the mode. */
   provider: string | null | undefined;
   valor: EscolhaDoModelo | null;
-  onChange: (valor: EscolhaDoModelo | null) => void;
+  onChange: (campaignValue: EscolhaDoModelo | null) => void;
 }) {
   const t = useT();
-  const consulta = useModelosDaCampanha(channelSessionId);
-  const modelos = useMemo(() => consulta.data?.modelos ?? [], [consulta.data]);
-  const escolhido = valor
-    ? (modelos.find((m) => chaveDoModelo(m) === chaveDoModelo(valor)) ?? null)
+  const query = useModelosDaCampanha(channelSessionId);
+  const templates = useMemo(() => query.data?.modelos ?? [], [query.data]);
+  const selected = value
+    ? (templates.find((m) => templateKey(m) === templateKey(value)) ?? null)
     : null;
-  const fonte = fonteDeTemplates(provider);
+  const source = fonteDeTemplates(provider);
 
-  const previa = useMemo(
-    () => (escolhido && valor ? previaDaEscolha(escolhido, valor.variables, t) : null),
-    [escolhido, valor, t],
+  const preview = useMemo(
+    () => (selected && value ? previaDaEscolha(selected, value.variables, t) : null),
+    [selected, value, t],
   );
 
-  const incompletas = escolhido && valor ? variaveisIncompletas(escolhido, valor.variables) : [];
+  const incomplete = selected && value ? variaveisIncompletas(selected, value.variables) : [];
 
-  function trocarModelo(chave: string) {
-    const m = modelos.find((x) => chaveDoModelo(x) === chave);
-    onChange(m ? { name: m.name, language: m.language, variables: variaveisIniciais(m) } : null);
+  function changeTemplate(key: string) {
+    const m = templates.find((x) => templateKey(x) === key);
+    onChange(m ? { name: m.name, language: m.language, variables: initialVariables(m) } : null);
   }
 
-  function trocarOrigem(v: VariavelDoModelo, kind: FonteDaCampanha["kind"] | "") {
-    if (!valor) return;
-    const variables = { ...valor.variables };
+  function changeSource(v: VariavelDoModelo, kind: FonteDaCampanha["kind"] | "") {
+    if (!value) return;
+    const variables = { ...value.variables };
     if (kind === "") delete variables[v.chave];
     else if (kind === "fixed")
       variables[v.chave] = {
         kind,
         value:
-          valor.variables[v.chave]?.kind === "fixed"
-            ? (valor.variables[v.chave] as { value: string }).value
+          value.variables[v.chave]?.kind === "fixed"
+            ? (value.variables[v.chave] as { value: string }).value
             : "",
       };
     else if (kind === "lead_custom") variables[v.chave] = { kind, key: "" };
-    // `variavel` nunca chega aqui (`origensPermitidas` não a oferece); o ramo
-    // existe para o union fechar sem `any`.
+  // `variavel` never reaches here (`origensPermitidas` does not offer it); this branch
+  // makes the union exhaustive without `any`.
     else if (kind === "variavel") variables[v.chave] = { kind, chave: "" };
     else variables[v.chave] = { kind };
-    onChange({ ...valor, variables });
+    onChange({ ...value, variables });
   }
 
-  function trocarTexto(v: VariavelDoModelo, texto: string) {
-    if (!valor) return;
-    const atual = valor.variables[v.chave];
-    if (!atual) return;
-    const novo: FonteDaCampanha =
-      atual.kind === "fixed"
-        ? { kind: "fixed", value: texto }
-        : atual.kind === "lead_custom"
-          ? { kind: "lead_custom", key: texto }
-          : atual;
-    onChange({ ...valor, variables: { ...valor.variables, [v.chave]: novo } });
+  function changeText(v: VariavelDoModelo, text: string) {
+    if (!value) return;
+    const current = value.variables[v.chave];
+    if (!current) return;
+    const next: FonteDaCampanha =
+      current.kind === "fixed"
+        ? { kind: "fixed", value: text }
+        : current.kind === "lead_custom"
+          ? { kind: "lead_custom", key: text }
+          : current;
+    onChange({ ...value, variables: { ...value.variables, [v.chave]: next } });
   }
 
   return (
@@ -180,15 +180,15 @@ export function ModeloDaCampanha({
           <select
             id="modelo"
             className="h-9 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-sm"
-            value={valor ? chaveDoModelo(valor) : ""}
-            onChange={(e) => trocarModelo(e.target.value)}
-            disabled={consulta.isLoading}
+            value={value ? templateKey(value) : ""}
+            onChange={(e) => changeTemplate(e.target.value)}
+            disabled={query.isLoading}
           >
             <option value="">
-              {consulta.isLoading ? t("Loading templates…") : t("Choose a template")}
+              {query.isLoading ? t("Loading templates…") : t("Choose a template")}
             </option>
-            {modelos.map((m) => (
-              <option key={chaveDoModelo(m)} value={chaveDoModelo(m)} disabled={!m.aprovado}>
+            {templates.map((m) => (
+              <option key={templateKey(m)} value={templateKey(m)} disabled={!m.aprovado}>
                 {m.name} ({m.language})
                 {m.category ? ` · ${t(ROTULO_DA_CATEGORIA[m.category] ?? m.category)}` : ""}
                 {m.aprovado ? "" : ` · ${m.status}`}
@@ -199,30 +199,30 @@ export function ModeloDaCampanha({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => void consulta.refetch()}
-            disabled={consulta.isFetching}
+            onClick={() => void query.refetch()}
+            disabled={query.isFetching}
           >
-            {consulta.isFetching ? t("Refreshing…") : t("Refresh list")}
+            {query.isFetching ? t("Refreshing…") : t("Refresh list")}
           </Button>
         </div>
-        {fonte && (
+        {source && (
           <p className="text-sm text-muted-foreground">
             {t("Didn't find the template?")}{" "}
-            <a href={telaDeModelos(fonte)} target="_blank" rel="noreferrer" className="underline">
+            <a href={telaDeModelos(source)} target="_blank" rel="noreferrer" className="underline">
               {t("Create or edit templates")}
             </a>
             {" — "}
             {t("the platform needs to approve it before it shows up here.")}
           </p>
         )}
-        {!consulta.isLoading && modelos.length === 0 && (
+        {!query.isLoading && templates.length === 0 && (
           <p className="text-sm text-warning-fg">
             {t(
               "This number has no templates yet. Create one and sync the list on the templates screen.",
             )}
           </p>
         )}
-        {escolhido?.category === "MARKETING" && (
+        {selected?.category === "MARKETING" && (
           <p className="text-sm text-muted-foreground">
             {t(
               "Marketing template: the platform charges for each delivered message and limits how many promotions each person receives — anyone over the limit shows up as a failure with the reason.",
@@ -231,11 +231,11 @@ export function ModeloDaCampanha({
         )}
       </div>
 
-      {escolhido && valor && escolhido.variaveis.length > 0 && (
+      {selected && value && selected.variaveis.length > 0 && (
         <fieldset className="space-y-3" data-testid="variaveis-do-modelo">
           <legend className="text-sm font-medium">{t("Where each variable comes from")}</legend>
-          {escolhido.variaveis.map((v) => {
-            const f = valor.variables[v.chave];
+          {selected.variaveis.map((v) => {
+            const f = value.variables[v.chave];
             return (
               <div key={v.chave} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <div className="min-w-0 text-sm">
@@ -260,7 +260,7 @@ export function ModeloDaCampanha({
                         className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
                         value={f?.kind ?? ""}
                         onChange={(e) =>
-                          trocarOrigem(v, e.target.value as FonteDaCampanha["kind"] | "")
+                          changeSource(v, e.target.value as FonteDaCampanha["kind"] | "")
                         }
                       >
                         <option value="">{t("Choose the source")}</option>
@@ -274,7 +274,7 @@ export function ModeloDaCampanha({
                         <Input
                           aria-label={`${t("Fixed text")}: ${v.rotulo}`}
                           value={f.value}
-                          onChange={(e) => trocarTexto(v, e.target.value)}
+                          onChange={(e) => changeText(v, e.target.value)}
                           placeholder={
                             v.tipo === "midia" ? "https://…" : t("The same text for everyone")
                           }
@@ -284,7 +284,7 @@ export function ModeloDaCampanha({
                         <Input
                           aria-label={`${t("Deal field")}: ${v.rotulo}`}
                           value={f.key}
-                          onChange={(e) => trocarTexto(v, e.target.value)}
+                          onChange={(e) => changeText(v, e.target.value)}
                           placeholder={t("Field key, e.g.: produto")}
                         />
                       )}
@@ -302,13 +302,13 @@ export function ModeloDaCampanha({
         </fieldset>
       )}
 
-      {incompletas.length > 0 && (
+      {incomplete.length > 0 && (
         <p className="text-sm text-warning-fg" data-testid="variaveis-incompletas">
-          {t("Source still to be chosen for:")} {incompletas.map((v) => v.rotulo).join(", ")}
+          {t("Source still to be chosen for:")} {incomplete.map((v) => v.rotulo).join(", ")}
         </p>
       )}
 
-      {previa && <PreviaDoModelo previa={previa} tom="neutro" />}
+      {preview && <PreviaDoModelo previa={preview} tom="neutro" />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 /**
- * O modelo de uma campanha oficial, no detalhe: qual é, de que categoria, de
- * onde sai cada variável e a prévia. Só leitura — mudar é na edição do rascunho.
+ * An official campaign's template details: which template, its category,
+ * each variable's source and the preview. Read-only — changes belong in draft editing.
  */
 import { PreviaDoModelo } from "@/components/channels/PreviaDoModelo";
 import { useModelosDaCampanha, type CampanhaDetalhada } from "@/hooks/campanhas/useCampanhas";
@@ -9,34 +9,34 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { ROTULO_DA_CATEGORIA, ROTULO_DA_ORIGEM, previaDaEscolha } from "./ModeloDaCampanha";
 
-export function ModeloDaCampanhaNoDetalhe({ campanha }: { campanha: CampanhaDetalhada }) {
+export function ModeloDaCampanhaNoDetalhe({ campanha: campaign }: { campanha: CampanhaDetalhada }) {
   const t = useT();
-  const doCanal = useModelosDaCampanha(campanha.channel_session_id);
-  const nome = campanha.provider_template_name ?? "";
-  const idioma = campanha.provider_template_language ?? "";
-  const variaveis = campanha.provider_template_variables ?? {};
-  const modelo =
-    doCanal.data?.modelos.find((m) => m.name === nome && m.language === idioma) ?? null;
+  const channelData = useModelosDaCampanha(campaign.channel_session_id);
+  const campaignName = campaign.provider_template_name ?? "";
+  const language = campaign.provider_template_language ?? "";
+  const variables = campaign.provider_template_variables ?? {};
+  const template =
+    channelData.data?.modelos.find((m) => m.name === campaignName && m.language === language) ?? null;
 
-  if (!nome) {
+  if (!campaignName) {
     return <p className="text-sm text-muted-foreground">{t("No template chosen yet.")}</p>;
   }
 
   return (
     <div className="space-y-2" data-testid="modelo-no-detalhe">
       <p className="text-sm">
-        {t("Approved template")}: <strong>{nome}</strong> ({idioma})
-        {modelo?.category ? ` · ${t(ROTULO_DA_CATEGORIA[modelo.category] ?? modelo.category)}` : ""}
+        {t("Approved template")}: <strong>{campaignName}</strong> ({language})
+        {template?.category ? ` · ${t(ROTULO_DA_CATEGORIA[template.category] ?? template.category)}` : ""}
       </p>
-      {modelo && !modelo.aprovado && (
+      {template && !template.aprovado && (
         <p className="text-sm text-warning-fg">
-          {t("This template isn't approved on the platform right now")} ({modelo.status}).
+          {t("This template isn't approved on the platform right now")} ({template.status}).
         </p>
       )}
-      {modelo && modelo.variaveis.length > 0 && (
+      {template && template.variaveis.length > 0 && (
         <ul className="space-y-1 text-sm text-muted-foreground">
-          {modelo.variaveis.map((v) => {
-            const f = variaveis[v.chave];
+          {template.variaveis.map((v) => {
+            const f = variables[v.chave];
             return (
               <li key={v.chave}>
                 <span className="font-mono text-xs">{v.rotulo}</span> —{" "}
@@ -51,7 +51,7 @@ export function ModeloDaCampanhaNoDetalhe({ campanha }: { campanha: CampanhaDeta
           })}
         </ul>
       )}
-      {modelo && <PreviaDoModelo previa={previaDaEscolha(modelo, variaveis, t)} tom="neutro" />}
+      {template && <PreviaDoModelo previa={previaDaEscolha(template, variables, t)} tom="neutro" />}
     </div>
   );
 }

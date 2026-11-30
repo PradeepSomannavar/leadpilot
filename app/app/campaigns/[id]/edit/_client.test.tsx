@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EditarCampanha } from "./_client";
 
-const previa = vi.hoisted(() => ({
+const preview = vi.hoisted(() => ({
   isPending: false,
   mutate: vi.fn(),
   data: {
@@ -18,7 +18,7 @@ const previa = vi.hoisted(() => ({
   },
 }));
 
-const CAMPANHA = {
+const CAMPAIGN = {
   id: "c1",
   name: "Reativação de clientes parados",
   status: "draft",
@@ -33,12 +33,12 @@ const CAMPANHA = {
 };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/campanhas/useCampanhas", () => ({
-  useCampanha: () => ({ data: CAMPANHA, isLoading: false }),
+  useCampanha: () => ({ data: CAMPAIGN, isLoading: false }),
   useEditarCampanha: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviaDaAudiencia: () => previa,
-  // Número por QR: o formulário mostra o campo de texto, que é o caso deste teste.
+  usePreviaDaAudiencia: () => preview,
+// QR-connected number: the form shows the text field, which is what this test exercises.
   useModelosDaCampanha: () => ({ data: { modo: "text", modelos: [] }, isLoading: false }),
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
@@ -51,23 +51,23 @@ vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useAgentesPublicados: () => ({ data: [], isLoading: false }),
 }));
 
-const AVISO = /bateu o teto de 20\.000 negócios desta prévia/;
+const WARNING = /bateu o teto de 20\.000 negócios desta prévia/;
 
 describe("campaign edit preview: the 20.000 limit warning", () => {
   beforeEach(() => {
-    previa.data.truncado = false;
-    previa.isPending = false;
+    preview.data.truncado = false;
+    preview.isPending = false;
   });
 
   it("truncated selection: editing shows the warning", async () => {
-    previa.data.truncado = true;
+    preview.data.truncado = true;
     render(<EditarCampanha id="c1" />);
-    expect(await screen.findByText(AVISO)).toBeInTheDocument();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
   });
 
   it("complete selection: no warning", async () => {
     render(<EditarCampanha id="c1" />);
     expect(await screen.findByDisplayValue("Reativação de clientes parados")).toBeInTheDocument();
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   });
 });

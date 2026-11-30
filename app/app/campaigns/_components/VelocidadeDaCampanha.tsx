@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A VELOCIDADE DA CAMPANHA (migrations 0711 e 0712): gradual, rápida ou
+ * CAMPAIGN SPEED (migrations 0711 and 0712): gradual, fast or
  * broadcast.
  */
 import { useT } from "@/hooks/i18n/useT";
@@ -9,78 +9,78 @@ import { RAJADA } from "@/lib/campanhas/rajada";
 
 export type Velocidade = "gradual" | "rapida" | "transmissao";
 
-/** Uma variável do modelo escolhido, com a origem que a campanha deu a ela. */
+/** A selected-template variable with the source assigned by the campaign. */
 export interface VariavelParaOBroadcast {
   rotulo: string;
-  /** `fixed` = texto fixo; o resto muda de pessoa para pessoa; `null` = sem origem ainda. */
+  /** `fixed` = fixed text; the rest varies by person; `null` = no source yet. */
   kind: string | null;
   valor: string | null;
 }
 
-/** As variáveis do modelo escolhido, cada uma com a origem que a campanha deu a ela. */
+/** The selected template's variables, each with the source assigned by the campaign. */
 export function variaveisParaOBroadcast(
-  modelo: { variaveis: Array<{ chave: string; rotulo: string }> } | null | undefined,
-  fontes: Record<string, unknown> | null | undefined,
+  template: { variaveis: Array<{ chave: string; rotulo: string }> } | null | undefined,
+  sources: Record<string, unknown> | null | undefined,
 ): VariavelParaOBroadcast[] {
-  return (modelo?.variaveis ?? []).map((v) => {
-    const fonte = (fontes ?? {})[v.chave] as { kind?: unknown; value?: unknown } | undefined;
+  return (template?.variaveis ?? []).map((v) => {
+    const source = (sources ?? {})[v.chave] as { kind?: unknown; value?: unknown } | undefined;
     return {
       rotulo: v.rotulo,
-      kind: typeof fonte?.kind === "string" ? fonte.kind : null,
-      valor: typeof fonte?.value === "string" ? fonte.value : null,
+      kind: typeof source?.kind === "string" ? source.kind : null,
+      valor: typeof source?.value === "string" ? source.value : null,
     };
   });
 }
 
-/** As variáveis que impedem o broadcast: as que mudam de pessoa para pessoa. */
-export function variaveisQueImpedemOBroadcast(variaveis: VariavelParaOBroadcast[]): VariavelParaOBroadcast[] {
-  return variaveis.filter((v) => v.kind !== null && v.kind !== "fixed");
+/** Variables preventing broadcast: those that vary from person to person. */
+export function variaveisQueImpedemOBroadcast(variables: VariavelParaOBroadcast[]): VariavelParaOBroadcast[] {
+  return variables.filter((v) => v.kind !== null && v.kind !== "fixed");
 }
 
-/** Mensagens por segundo da rajada, para a frase da tela. */
+/** Burst messages per second, for the screen's explanatory sentence. */
 export const POR_SEGUNDO_NA_RAPIDA = Math.round(1000 / RAJADA.intervaloEntreIniciosMs);
 
 /**
- * Quanto tempo a lista leva, em minutos inteiros (no mínimo 1): na rápida, o
- * que cabe em cada rodada de um minuto; na gradual, uma por minuto.
+ * How long the list takes, in whole minutes (at least 1): in fast mode, what
+ * fits in each one-minute round; in gradual mode, one per minute.
  */
-export function minutosParaEnviar(pessoas: number, velocidade: Velocidade): number {
-  if (pessoas <= 0) return 0;
-  if (velocidade === "gradual") return pessoas;
-  // O provedor recebe a lista numa chamada e manda em segundos (2 em 1 a 3 s,
-  // medido em 16/10/2026); a primeira rodada do cron é o que mais pesa.
-  if (velocidade === "transmissao") return 1;
-  const porRodada = Math.floor(RAJADA.prazoMs / RAJADA.intervaloEntreIniciosMs);
-  return Math.max(1, Math.ceil(pessoas / porRodada));
+export function minutosParaEnviar(people: number, speed: Velocidade): number {
+  if (people <= 0) return 0;
+  if (speed === "gradual") return people;
+    // The provider receives the list in one call and sends in seconds (2 in 1 to 3 s,
+    // measured on 16/10/2026); the cron's first round is the main contributor.
+  if (speed === "transmissao") return 1;
+  const perRound = Math.floor(RAJADA.prazoMs / RAJADA.intervaloEntreIniciosMs);
+  return Math.max(1, Math.ceil(people / perRound));
 }
 
 export function VelocidadeDaCampanha({
-  valor,
+  valor: value,
   onChange,
-  ehOficial,
-  nome = "velocidade",
-  desabilitado = false,
-  transmissao,
+  ehOficial: isOfficial,
+  nome: campaignName = "velocidade",
+  desabilitado: disabled = false,
+  transmissao: broadcast,
 }: {
   valor: Velocidade;
   onChange: (v: Velocidade) => void;
   ehOficial: boolean;
   nome?: string;
   desabilitado?: boolean;
-  /** Presente quando o provedor do número faz broadcast, com as variáveis do modelo. */
+  /** Present when the number's provider supports broadcast, with the template variables. */
   transmissao?: { variaveis: VariavelParaOBroadcast[] } | null;
 }) {
   const t = useT();
-  const impedem = transmissao ? variaveisQueImpedemOBroadcast(transmissao.variaveis) : [];
-  const fixas = transmissao ? transmissao.variaveis.filter((v) => v.kind === "fixed") : [];
-  if (!ehOficial) {
+  const blockingVariables = broadcast ? variaveisQueImpedemOBroadcast(broadcast.variaveis) : [];
+  const fixedVariables = broadcast ? broadcast.variaveis.filter((v) => v.kind === "fixed") : [];
+  if (!isOfficial) {
     return (
       <p className="text-sm text-muted-foreground" data-testid="velocidade-so-gradual">
         {t("A QR number sends one message per minute: that's the protection against bans. Fast sending is for the official number.")}
       </p>
     );
   }
-  const opcoes: Array<{ v: Velocidade; titulo: string; texto: string; travada?: boolean }> = [
+  const options: Array<{ v: Velocidade; titulo: string; texto: string; travada?: boolean }> = [
     {
       v: "gradual",
       titulo: t("Gradual"),
@@ -95,7 +95,7 @@ export function VelocidadeDaCampanha({
         "All at once: about {n} per second (500 people in 2 to 3 minutes). Replies arrive together, and the agent handles a few at a time.",
       ).replace("{n}", String(POR_SEGUNDO_NA_RAPIDA)),
     },
-    ...(transmissao
+    ...(broadcast
       ? [
           {
             v: "transmissao" as const,
@@ -103,27 +103,27 @@ export function VelocidadeDaCampanha({
             texto: t(
               "The whole list goes to the provider in one call and goes out in seconds. You can also follow it in their broadcast dashboard, with each person's status. The text is the same for everyone.",
             ),
-            travada: impedem.length > 0,
+            travada: blockingVariables.length > 0,
           },
         ]
       : []),
   ];
   return (
-    <fieldset className="space-y-2" data-testid="velocidade-da-campanha" disabled={desabilitado}>
+    <fieldset className="space-y-2" data-testid="velocidade-da-campanha" disabled={disabled}>
       <legend className="text-sm font-medium">{t("Sending speed")}</legend>
-      <div className={`grid gap-2 ${opcoes.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-        {opcoes.map((o) => (
+      <div className={`grid gap-2 ${options.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {options.map((o) => (
           <label
             key={o.v}
             className={`flex items-start gap-2 rounded-md border p-3 text-sm ${
               o.travada ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-            } ${valor === o.v ? "border-primary bg-primary/5" : "border-border"}`}
+            } ${value === o.v ? "border-primary bg-primary/5" : "border-border"}`}
           >
             <input
               type="radio"
-              name={nome}
+              name={campaignName}
               value={o.v}
-              checked={valor === o.v}
+              checked={value === o.v}
               disabled={o.travada}
               onChange={() => onChange(o.v)}
               className="mt-1"
@@ -136,20 +136,20 @@ export function VelocidadeDaCampanha({
           </label>
         ))}
       </div>
-      {transmissao && impedem.length > 0 && (
+      {broadcast && blockingVariables.length > 0 && (
         <p className="text-sm text-warning-fg" data-testid="broadcast-travado">
           {t(
             "Broadcast unavailable with this template: it uses each person's data ({variaveis}), and broadcast sends the same text to everyone. Put fixed text in those variables or use fast sending.",
-          ).replace("{variaveis}", impedem.map((v) => v.rotulo).join(", "))}
+          ).replace("{variaveis}", blockingVariables.map((v) => v.rotulo).join(", "))}
         </p>
       )}
-      {valor === "transmissao" && impedem.length === 0 && fixas.length > 0 && (
+      {value === "transmissao" && blockingVariables.length === 0 && fixedVariables.length > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="broadcast-texto-fixo">
           {t("In a broadcast, variables go out the same for everyone:")}{" "}
-          {fixas.map((v) => `${v.rotulo} = «${v.valor ?? ""}»`).join(" · ")}
+          {fixedVariables.map((v) => `${v.rotulo} = «${v.valor ?? ""}»`).join(" · ")}
         </p>
       )}
-      {valor === "transmissao" && (
+      {value === "transmissao" && (
         <>
           <p className="text-sm text-muted-foreground" data-testid="broadcast-teto">
             {t(

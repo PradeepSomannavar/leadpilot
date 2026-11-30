@@ -1,5 +1,5 @@
 "use client";
-/** Editar o rascunho (Spec 12 §6). */
+/** Edit the draft (Spec 12 §6). */
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -30,46 +30,46 @@ import {
 export function EditarCampanha({ id }: { id: string }) {
   const t = useT();
   const router = useRouter();
-  const campanha = useCampanha(id);
-  const canais = useChannelSessions();
-  const salvar = useEditarCampanha(id);
-  const previa = usePreviaDaAudiencia();
+  const campaign = useCampanha(id);
+  const channels = useChannelSessions();
+  const save = useEditarCampanha(id);
+  const preview = usePreviaDaAudiencia();
 
-  const [nome, setNome] = useState("");
-  const [canal, setCanal] = useState("");
-  const [baseLegal, setBaseLegal] = useState<"consent" | "legitimate_interest">("consent");
+  const [campaignName, setName] = useState("");
+  const [channel, setChannel] = useState("");
+  const [legalBasis, setLegalBasis] = useState<"consent" | "legitimate_interest">("consent");
   const [liaRef, setLiaRef] = useState("");
-  const [comAlgumaTag, setComAlgumaTag] = useState("");
-  const [semTags, setSemTags] = useState("");
-  const [semInteracao, setSemInteracao] = useState("");
-  const [limite, setLimite] = useState("100");
-  const [texto, setTexto] = useState("");
-  const [funil, setFunil] = useState("");
-  const [etapa, setEtapa] = useState("");
-  const [agente, setAgente] = useState("");
-  const [carregado, setCarregado] = useState(false);
-  const [modelo, setModelo] = useState<EscolhaDoModelo | null>(null);
+  const [withAnyTag, setWithAnyTag] = useState("");
+  const [withoutTags, setWithoutTags] = useState("");
+  const [withoutInteraction, setWithoutInteraction] = useState("");
+  const [limit, setLimit] = useState("100");
+  const [text, setText] = useState("");
+  const [pipeline, setPipeline] = useState("");
+  const [stage, setStage] = useState("");
+  const [agent, setAgent] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [template, setTemplate] = useState<EscolhaDoModelo | null>(null);
 
-  const funis = useFunis();
-  const etapas = useEtapas(funil || null);
-  const agentes = useAgentesPublicados();
+  const pipelines = useFunis();
+  const stages = useEtapas(pipeline || null);
+  const agents = useAgentesPublicados();
 
-  // Uma carga só: depois disso quem manda é o que a pessoa está digitando. Sem
-  // a trava, o `refetchInterval` do detalhe apagaria a edição em andamento.
+  // Load only once: afterward, the person's input takes precedence. Without
+  // this lock, the detail's `refetchInterval` would erase the ongoing edit.
   useEffect(() => {
-    const c = campanha.data;
-    if (!c || carregado) return;
+    const c = campaign.data;
+    if (!c || loaded) return;
     const f = (c.audience_filter ?? {}) as Record<string, unknown>;
-    setNome(c.name);
-    setCanal(c.channel_session_id);
-    setBaseLegal(c.base_legal === "legitimate_interest" ? "legitimate_interest" : "consent");
+    setName(c.name);
+    setChannel(c.channel_session_id);
+    setLegalBasis(c.base_legal === "legitimate_interest" ? "legitimate_interest" : "consent");
     setLiaRef(c.lia_ref ?? "");
-    setComAlgumaTag(juntar(f.com_alguma_tag));
-    setSemTags(juntar(f.sem_tags));
-    setSemInteracao(f.sem_interacao_ha_dias == null ? "" : String(f.sem_interacao_ha_dias));
-    setLimite(f.limite == null ? "100" : String(f.limite));
-    setTexto(c.message_body ?? "");
-    setModelo(
+    setWithAnyTag(merge(f.com_alguma_tag));
+    setWithoutTags(merge(f.sem_tags));
+    setWithoutInteraction(f.sem_interacao_ha_dias == null ? "" : String(f.sem_interacao_ha_dias));
+    setLimit(f.limite == null ? "100" : String(f.limite));
+    setText(c.message_body ?? "");
+    setTemplate(
       c.provider_template_name && c.provider_template_language
         ? {
             name: c.provider_template_name,
@@ -78,32 +78,32 @@ export function EditarCampanha({ id }: { id: string }) {
           }
         : null,
     );
-    setFunil(c.pipeline_id ?? "");
-    setEtapa(c.stage_id ?? "");
-    setAgente(c.agent_id ?? "");
-    setCarregado(true);
-  }, [campanha.data, carregado]);
+    setPipeline(c.pipeline_id ?? "");
+    setStage(c.stage_id ?? "");
+    setAgent(c.agent_id ?? "");
+    setLoaded(true);
+  }, [campaign.data, loaded]);
 
-  const filtro = useMemo(
+  const filter = useMemo(
     () => ({
-      com_alguma_tag: listar(comAlgumaTag),
-      sem_tags: listar(semTags),
-      sem_interacao_ha_dias: semInteracao ? Number(semInteracao) : null,
-      limite: Number(limite) || 100,
+      com_alguma_tag: list(withAnyTag),
+      sem_tags: list(withoutTags),
+      sem_interacao_ha_dias: withoutInteraction ? Number(withoutInteraction) : null,
+      limite: Number(limit) || 100,
     }),
-    [comAlgumaTag, semTags, semInteracao, limite],
+    [withAnyTag, withoutTags, withoutInteraction, limit],
   );
 
-  const temCriterio =
-    filtro.com_alguma_tag.length > 0 ||
-    filtro.sem_tags.length > 0 ||
-    filtro.sem_interacao_ha_dias !== null;
+  const hasCriteria =
+    filter.com_alguma_tag.length > 0 ||
+    filter.sem_tags.length > 0 ||
+    filter.sem_interacao_ha_dias !== null;
 
-  // O que o número escolhido aceita: texto livre (QR) ou modelo aprovado (oficial).
-  // Antes dos retornos de carregamento: hook não pode ser condicional.
-  const doCanal = useModelosDaCampanha(canal);
+  // What the selected number accepts: free text (QR) or an approved template (official).
+  // Before loading returns: a hook cannot be conditional.
+  const channelData = useModelosDaCampanha(channel);
 
-  if (campanha.isLoading || !carregado) {
+  if (campaign.isLoading || !loaded) {
     return (
       <div className="space-y-3 p-6">
         <Skeleton className="h-8 w-64" />
@@ -112,7 +112,7 @@ export function EditarCampanha({ id }: { id: string }) {
     );
   }
 
-  const c = campanha.data;
+  const c = campaign.data;
   if (!c) {
     return (
       <div className="p-6">
@@ -144,25 +144,25 @@ export function EditarCampanha({ id }: { id: string }) {
     );
   }
 
-  const ehOficial = doCanal.data?.modo === "template";
-  const providerDoCanal = (canais.data ?? []).find((c) => c.id === canal)?.provider ?? null;
-  const modeloEscolhido =
-    modelo && doCanal.data
-      ? (doCanal.data.modelos.find(
-          (m) => m.name === modelo.name && m.language === modelo.language,
+  const isOfficial = channelData.data?.modo === "template";
+  const channelProvider = (channels.data ?? []).find((c) => c.id === channel)?.provider ?? null;
+  const selectedTemplate =
+    template && channelData.data
+      ? (channelData.data.modelos.find(
+          (m) => m.name === template.name && m.language === template.language,
         ) ?? null)
       : null;
-  const modeloPronto =
-    modelo !== null &&
-    modeloEscolhido !== null &&
-    variaveisIncompletas(modeloEscolhido, modelo.variables).length === 0;
+  const templateReady =
+    template !== null &&
+    selectedTemplate !== null &&
+    variaveisIncompletas(selectedTemplate, template.variables).length === 0;
 
-  const podeSalvar =
-    nome.trim() !== "" &&
-    canal !== "" &&
-    (ehOficial ? modeloPronto : texto.trim() !== "") &&
-    temCriterio &&
-    (baseLegal !== "legitimate_interest" || liaRef.trim() !== "");
+  const canSave =
+    campaignName.trim() !== "" &&
+    channel !== "" &&
+    (isOfficial ? templateReady : text.trim() !== "") &&
+    hasCriteria &&
+    (legalBasis !== "legitimate_interest" || liaRef.trim() !== "");
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
@@ -177,21 +177,21 @@ export function EditarCampanha({ id }: { id: string }) {
         <h2 className="font-medium">{t("Information")}</h2>
         <div className="space-y-2">
           <Label htmlFor="e-nome">{t("Campaign name")}</Label>
-          <Input id="e-nome" value={nome} onChange={(e) => setNome(e.target.value)} />
+          <Input id="e-nome" value={campaignName} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="e-canal">{t("Send via the number")}</Label>
           <select
             id="e-canal"
             className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
-            value={canal}
+            value={channel}
             onChange={(e) => {
-              setCanal(e.target.value);
-              // Cada número tem os próprios modelos: o escolhido no outro não vale aqui.
-              setModelo(null);
+              setChannel(e.target.value);
+                    // Each number has its own templates: the one chosen for another is invalid here.
+              setTemplate(null);
             }}
           >
-            {(canais.data ?? []).map((s) => (
+            {(channels.data ?? []).map((s) => (
               <option key={s.id} value={s.id}>
                 {channelLabel(s, t)}
               </option>
@@ -204,8 +204,8 @@ export function EditarCampanha({ id }: { id: string }) {
             <input
               type="radio"
               name="e-base-legal"
-              checked={baseLegal === "consent"}
-              onChange={() => setBaseLegal("consent")}
+              checked={legalBasis === "consent"}
+              onChange={() => setLegalBasis("consent")}
             />
             {t("Consent — these people asked to receive")}
           </label>
@@ -213,12 +213,12 @@ export function EditarCampanha({ id }: { id: string }) {
             <input
               type="radio"
               name="e-base-legal"
-              checked={baseLegal === "legitimate_interest"}
-              onChange={() => setBaseLegal("legitimate_interest")}
+              checked={legalBasis === "legitimate_interest"}
+              onChange={() => setLegalBasis("legitimate_interest")}
             />
             {t("Legitimate interest — with assessment (LIA) on record")}
           </label>
-          {baseLegal === "legitimate_interest" && (
+          {legalBasis === "legitimate_interest" && (
             <div className="space-y-2">
               <Label htmlFor="e-lia">{t("Assessment reference (LIA)")}</Label>
               <Input id="e-lia" value={liaRef} onChange={(e) => setLiaRef(e.target.value)} />
@@ -234,8 +234,8 @@ export function EditarCampanha({ id }: { id: string }) {
             <Label htmlFor="e-com-tags">{t("With any of these tags")}</Label>
             <Input
               id="e-com-tags"
-              value={comAlgumaTag}
-              onChange={(e) => setComAlgumaTag(e.target.value)}
+              value={withAnyTag}
+              onChange={(e) => setWithAnyTag(e.target.value)}
               placeholder={t("separate with a comma")}
             />
           </div>
@@ -243,8 +243,8 @@ export function EditarCampanha({ id }: { id: string }) {
             <Label htmlFor="e-sem-tags">{t("Without any of these tags")}</Label>
             <Input
               id="e-sem-tags"
-              value={semTags}
-              onChange={(e) => setSemTags(e.target.value)}
+              value={withoutTags}
+              onChange={(e) => setWithoutTags(e.target.value)}
               placeholder={t("separate with a comma")}
             />
           </div>
@@ -254,8 +254,8 @@ export function EditarCampanha({ id }: { id: string }) {
               id="e-silencio"
               type="number"
               min={1}
-              value={semInteracao}
-              onChange={(e) => setSemInteracao(e.target.value)}
+              value={withoutInteraction}
+              onChange={(e) => setWithoutInteraction(e.target.value)}
             />
           </div>
           <div className="space-y-2">
@@ -264,8 +264,8 @@ export function EditarCampanha({ id }: { id: string }) {
               id="e-limite"
               type="number"
               min={1}
-              value={limite}
-              onChange={(e) => setLimite(e.target.value)}
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
             />
           </div>
         </div>
@@ -273,34 +273,34 @@ export function EditarCampanha({ id }: { id: string }) {
           <Button
             type="button"
             variant="outline"
-            disabled={!temCriterio || previa.isPending}
+            disabled={!hasCriteria || preview.isPending}
             onClick={() =>
-              previa.mutate({
-                audience_filter: filtro,
-                message_body: ehOficial ? "" : texto,
+              preview.mutate({
+                audience_filter: filter,
+                message_body: isOfficial ? "" : text,
                 campaign_id: id,
-                ...(ehOficial && modelo
+                ...(isOfficial && template
                   ? {
                       modelo: {
-                        channel_session_id: canal,
-                        name: modelo.name,
-                        language: modelo.language,
-                        variables: modelo.variables,
+                        channel_session_id: channel,
+                        name: template.name,
+                        language: template.language,
+                        variables: template.variables,
                       },
                     }
                   : {}),
               })
             }
           >
-            {previa.isPending ? t("Counting…") : t("See how many people")}
+            {preview.isPending ? t("Counting…") : t("See how many people")}
           </Button>
-          {previa.data && (
+          {preview.data && (
             <p className="text-sm">
-              <strong>{previa.data.elegiveis}</strong> {t("can receive")}
-              {previa.data.excluidos > 0 ? ` · ${previa.data.excluidos} ${t("are left out")}` : ""}
+              <strong>{preview.data.elegiveis}</strong> {t("can receive")}
+              {preview.data.excluidos > 0 ? ` · ${preview.data.excluidos} ${t("are left out")}` : ""}
             </p>
           )}
-          {previa.data?.truncado && (
+          {preview.data?.truncado && (
             <p className="text-sm text-amber-600">
               {t(
                 "The selection hit this preview's 20,000-deal cap — the list may be incomplete. Narrow the filter to see the whole set.",
@@ -323,14 +323,14 @@ export function EditarCampanha({ id }: { id: string }) {
             <select
               id="e-funil"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
-              value={funil}
+              value={pipeline}
               onChange={(ev) => {
-                setFunil(ev.target.value);
-                setEtapa("");
+                setPipeline(ev.target.value);
+                setStage("");
               }}
             >
               <option value="">{t("Number's pipeline (default)")}</option>
-              {(funis.data ?? []).map((f) => (
+              {(pipelines.data ?? []).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
                 </option>
@@ -342,12 +342,12 @@ export function EditarCampanha({ id }: { id: string }) {
             <select
               id="e-etapa"
               className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
-              value={etapa}
-              onChange={(ev) => setEtapa(ev.target.value)}
-              disabled={!funil}
+              value={stage}
+              onChange={(ev) => setStage(ev.target.value)}
+              disabled={!pipeline}
             >
               <option value="">{t("Pipeline's first stage")}</option>
-              {(etapas.data ?? [])
+              {(stages.data ?? [])
                 .filter((x) => !x.is_won && !x.is_lost)
                 .map((x) => (
                   <option key={x.id} value={x.id}>
@@ -362,11 +362,11 @@ export function EditarCampanha({ id }: { id: string }) {
           <select
             id="e-agente"
             className="h-9 w-full rounded-md border border-border bg-surface px-2 text-sm"
-            value={agente}
-            onChange={(ev) => setAgente(ev.target.value)}
+            value={agent}
+            onChange={(ev) => setAgent(ev.target.value)}
           >
             <option value="">{t("Agent published on the number (default)")}</option>
-            {(agentes.data ?? []).map((a) => (
+            {(agents.data ?? []).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
@@ -377,25 +377,25 @@ export function EditarCampanha({ id }: { id: string }) {
 
       <Card className="space-y-4 p-4">
         <h2 className="font-medium">{t("Message")}</h2>
-        {ehOficial ? (
+        {isOfficial ? (
           <ModeloDaCampanha
-            channelSessionId={canal}
-            provider={providerDoCanal}
-            valor={modelo}
-            onChange={setModelo}
+            channelSessionId={channel}
+            provider={channelProvider}
+            valor={template}
+            onChange={setTemplate}
           />
         ) : (
           <>
             <Textarea
               rows={6}
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
               aria-label={t("Message text")}
             />
-            <PreviaComValores texto={texto} fonte="campanha" />
+            <PreviaComValores texto={text} fonte="campanha" />
             <SeletorDeVariavel
               fonte="campanha"
-              onInserir={(token) => setTexto((atual) => `${atual}${token}`)}
+              onInserir={(token) => setText((current) => `${current}${token}`)}
             />
             <p className="text-sm text-muted-foreground">{t('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')}</p>
           </>
@@ -407,43 +407,43 @@ export function EditarCampanha({ id }: { id: string }) {
           {t("Cancel")}
         </Button>
         <Button
-          disabled={!podeSalvar || salvar.isPending}
+          disabled={!canSave || save.isPending}
           onClick={async () => {
-            await salvar.mutateAsync({
-              name: nome.trim(),
-              channel_session_id: canal,
-              ...(ehOficial && modelo
+            await save.mutateAsync({
+              name: campaignName.trim(),
+              channel_session_id: channel,
+              ...(isOfficial && template
                 ? {
                     message_mode: "template",
-                    provider_template_name: modelo.name,
-                    provider_template_language: modelo.language,
-                    provider_template_variables: modelo.variables,
+                    provider_template_name: template.name,
+                    provider_template_language: template.language,
+                    provider_template_variables: template.variables,
                   }
-                : { message_body: texto.trim() }),
-              base_legal: baseLegal,
+                : { message_body: text.trim() }),
+              base_legal: legalBasis,
               lia_ref: liaRef.trim() || null,
-              audience_filter: filtro,
-              pipeline_id: funil || null,
-              stage_id: etapa || null,
-              agent_id: agente || null,
+              audience_filter: filter,
+              pipeline_id: pipeline || null,
+              stage_id: stage || null,
+              agent_id: agent || null,
             });
             router.push(`/app/campaigns/${id}`);
           }}
         >
-          {salvar.isPending ? t("Saving…") : t("Save changes")}
+          {save.isPending ? t("Saving…") : t("Save changes")}
         </Button>
       </div>
     </div>
   );
 }
 
-function listar(bruto: string): string[] {
-  return bruto
+function list(raw: string): string[] {
+  return raw
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 }
 
-function juntar(valor: unknown): string {
-  return Array.isArray(valor) ? valor.filter((v) => typeof v === "string").join(", ") : "";
+function merge(value: unknown): string {
+  return Array.isArray(value) ? value.filter((v) => typeof v === "string").join(", ") : "";
 }

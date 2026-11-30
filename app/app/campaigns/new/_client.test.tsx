@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NovaCampanha } from "./_client";
 
-const previa = vi.hoisted(() => ({
+const preview = vi.hoisted(() => ({
   isPending: false,
   mutate: vi.fn(),
   data: {
@@ -19,11 +19,11 @@ const previa = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/hooks/campanhas/useCampanhas", () => ({
   useCriarCampanha: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviaDaAudiencia: () => previa,
-  // Número por QR: o formulário mostra o campo de texto, que é o caso deste teste.
+  usePreviaDaAudiencia: () => preview,
+// QR-connected number: the form shows the text field, which is what this test exercises.
   useModelosDaCampanha: () => ({ data: { modo: "text", modelos: [] }, isLoading: false }),
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
@@ -36,23 +36,23 @@ vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useAgentesPublicados: () => ({ data: [], isLoading: false }),
 }));
 
-const AVISO = /bateu o teto de 20\.000 negócios desta prévia/;
+const WARNING = /bateu o teto de 20\.000 negócios desta prévia/;
 
 describe("new campaign preview: the 20.000 limit warning", () => {
   beforeEach(() => {
-    previa.data.truncado = false;
-    previa.isPending = false;
+    preview.data.truncado = false;
+    preview.isPending = false;
   });
 
   it("truncated selection: the operator SEES the warning in the preview", () => {
-    previa.data.truncado = true;
+    preview.data.truncado = true;
     render(<NovaCampanha />);
-    expect(screen.getByText(AVISO)).toBeInTheDocument();
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
   });
 
   it("complete selection: no warning — the field does not become noise", () => {
     render(<NovaCampanha />);
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   });
 });
 
@@ -62,7 +62,7 @@ describe("new campaign: the E-mail option follows the campanha_por_email module"
     expect(screen.queryByRole("radio", { name: "Email" })).not.toBeInTheDocument();
     expect(screen.queryByText("How the campaign reaches people")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Email subject")).not.toBeInTheDocument();
-    // O número continua onde sempre esteve.
+    // The number stays where it has always been.
     expect(screen.getByLabelText("Send via the number")).toBeInTheDocument();
   });
 
