@@ -36,7 +36,6 @@ review. Sanitized tracked summaries deliberately omit those values.
 |---|---|---|
 | Full unit | `pnpm test:unit --maxWorkers=2 --testTimeout=60000 --reporter=json --outputFile=.../w1-functional-full-unit.json`; Git Bash first on PATH; Node heap 8192 MB | `w1-functional-full-unit.log` |
 | Database | `CONFERENCIA_KIT_RELEASE=v1.113.0 pnpm test:db`; disposable Docker database | `w1-functional-db-pinned-release.log` |
-| Linux shell | Disposable `node:22-alpine` container using current tracked-file snapshot and `run-w1-linux-shell.sh` | `w1-functional-shell-linux.log` |
 
 The database rerun has already emitted failing assertions, but no final result was recorded at
 capture time. It must not be described as green. The Linux shell snapshot was prepared before the
@@ -45,7 +44,10 @@ evidence commit; no application changes were made between that snapshot and the 
 Default Turbopack build is blocked by the shared external `node_modules` junction. A webpack
 diagnostic build **passed with exit 0**, as confirmed by its completion notification. This does
 **not** establish a default-build pass. Windows shell tests reached two
-mode-600 permission failures; the Linux rerun retains those checks.
+mode-600 permission failures. The Linux rerun has now completed with **exit 1** after reaching
+installer assertions; its log ends with `FALHOU`. Exact assertion diagnosis and baseline comparison
+remain. Do not attribute all shell failures to Windows. The completed Linux log is saved with the
+local evidence snapshot named in `latest.json`; inspect it before rerunning the suite.
 
 ## Remaining scope
 
