@@ -515,14 +515,14 @@ await boss.start();
 
 ### 6.3 `ai-sentiment-worker`
 
-- **Consome:** `message.received` (in).
-- **Faz:** classifica sentiment (modelo barato: Haiku/local). Se `angry|frustrated`, emite `ai.sentiment_alert`. Persiste em `messages.sentiment`.
+- **Consumes:** `message.received` (in).
+- **Does:** classifies sentiment (inexpensive model: Haiku/local). If `angry|frustrated`, emits `ai.sentiment_alert`. Persists in `messages.sentiment`.
 - **Idempotence:** `messages.sentiment IS NOT NULL` → skip.
 - **Non-critical:** non-fatal failure, logs `last_error` but does not block other workers.
 
 ### 6.4 `nuvemshop-sync-worker`
 
-- **Consome:** `nuvemshop.product_synced`, `nuvemshop.order_*`, e job manual `nuvemshop.full_resync` (via pg_boss).
+- **Consumes:** `nuvemshop.product_synced`, `nuvemshop.order_*`, and manual job `nuvemshop.full_resync` (via pg_boss).
 - **Does:** initial sync (paginated GET of products/customers/orders) + incremental sync via NS webhook.
 - **Idempotence:** upsert by `ns_id`.
 - **Rate limit:** respeita NS API (300 req/min). Usa `bottleneck` ou similar.
@@ -557,7 +557,7 @@ await boss.start();
 
 ### 6.8 `rag-indexer-worker`
 
-- **Consome:** `nuvemshop.product_synced`, `contact.created/merged`, `lead.created/updated`, eventos KB-edit.
+- **Consumes:** `nuvemshop.product_synced`, `contact.created/merged`, `lead.created/updated`, KB-edit events.
 - **Does:** chunking + embedding + upsert in `pgvector`. Background, non-critical.
 - **Idempotence:** chunk_id deterministic (content hash).
 

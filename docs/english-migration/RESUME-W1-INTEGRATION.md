@@ -1,5 +1,45 @@
 # W1 integration checkpoint — 2026-12-02
 
+## Updated priorities after resuming
+
+The user explicitly changed the plan to prioritize functionality and shipping over exhaustive
+translation. Further historical-document and SQL/shell comment-only translation is deferred.
+The user approved deleting **unused historical Markdown only**, after dependency checks, while
+preserving operational documentation, specifications, code/test/script dependencies and recovery
+artifacts. This is not permission to remove tests or required product files.
+Parallel workers exhausted their usage limits; do not restart them blindly.
+Functional verification has resumed. Do not describe the release as ready before gates pass.
+
+## Latest functional verification — 2026-12-03
+
+- `pnpm typecheck`: passed.
+- `pnpm lint`: passed with 0 errors and 1,056 warnings.
+- `pnpm lint:channels` and `pnpm lint:role-rank`: passed.
+- Focused 30-file regression run: 432 passed, 8 failed. Remaining failures included scan/process
+  timeouts and known baseline/Windows assertions. Two newly exposed source-comment contracts were
+  restored without changing assertions; their retest passed all 68 cases.
+- Documentation-link tests after cleanup: 4 passed.
+- Full SQL non-comment/literal/manifest preservation proof: passed after restoring the original
+  second EOF newline. Further comment-only translation is deferred.
+- Default production build failed because the shared external `node_modules` junction is outside
+  Turbopack's resolution root. An explicitly labeled `--webpack` diagnostic build is running;
+  success there would not establish that the default build passes.
+- Full unit run is running with Git Bash first on PATH, two workers and a 60-second local test
+  timeout. Assertions and repository test configuration are unchanged.
+
+## Approved historical cleanup
+
+Removed 31 unreferenced historical Markdown files after conservative dependency analysis.
+Preserved referenced documents, README files, operational documentation, specifications and three
+security-review files that were excluded from deletion. Removed 28 obsolete moves from
+`maps/03-paths.json`; structural renames have not yet been applied.
+
+Before deletion, current contents were saved to
+`C:/Users/Asus/AppData/Local/Temp/opencode/historical-docs-before-cleanup.zip`, with exact path/hash
+inventory in `historical-docs-cleanup-manifest.json`. These artifacts and prior checkpoints remain.
+The 31 deletions are staged so Git-based file inventories match the filesystem. No new commit or
+push has been made since checkpoint `3ca32526f`.
+
 This is an explicitly requested **work-in-progress save**, not a verified delivery.
 
 ## Resume here

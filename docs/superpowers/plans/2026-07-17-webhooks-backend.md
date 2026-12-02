@@ -1279,7 +1279,7 @@ export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 export async function runAutomationForEvent(admin: SupabaseClient, row: EventRow): Promise<HandlerResult>;
 ```
 
-- [ ] **Step 1: Test failing** — `tests/invariants/automation-engine.test.ts`. Register fake executors via `registerAction` and assemble `EventRow` by hand (the engine receives the row, it doesn't need a real event in the bank — but the RUNS are recorded, so it needs real org+rule):
+- [ ] **Step 1: Test failing** — `tests/invariants/automation-engine.test.ts`. Register fake executors via `registerAction` and assemble `EventRow` by hand (the engine receives the row, it doesn't need a real event in the database — but the RUNS are recorded, so it needs real org+rule):
 
 ```ts
 // Setup: org de teste + automation_rules via admin:
@@ -1641,7 +1641,7 @@ registerAction({ type: "assign_owner", execute });
 
 Reuse lead handlers with `HandlerCtx` of actor `webhook_source`… no: the actor here is the RULE. Use `{ type: "ai_agent", id: ctx.ruleId, role: "manager" }`? No — enter the correct pattern: handlers accept `Actor`; use `{ type: "webhook_source", id: ctx.ruleId }` (Task 4 variant — semantically "automatic actor"; the audit metadata records actor_type=webhook_source with the rule id). For the `caused_by_rule` in events emitted by the reused handlers, the handlers emit with THEIR metadata (request_id/actor) — without `caused_by_rule`. Minimal solution: after calling the handler, the executor DOES NOT reissue; instead, pass `requestId: \`rule:${ctx.ruleId}\`` into HandlerCtx and adjust ENGINE (Task 8) to also skip events whose `metadata.request_id` starts with `"rule:"`. Implement it like this:
 
-1. Em `lib/automation/engine.ts`, troque o guard anti-loop por:
+1. In `lib/automation/engine.ts`, replace the anti-loop guard with:
 
 ```ts
   const causedByRule =
@@ -2269,7 +2269,7 @@ git commit -m "feat(webhooks): ação send_whatsapp_message com throttle anti-ba
 **Interfaces:**
 - Consumes: `requireRole` from `@/lib/auth/require-role`, `createClient` from `@/lib/supabase/server` (client RLS-scoped — the tables have policy manager_write, but the route gate is `requireRole("manager")` anyway, repo default), `ok`/`fail`, `audit`, actions from Task 6, `executeCallWebhook` from Task 10.
 - Produces: REST contracts consumed by the UI (Part 2 plan):
-  - `GET /api/v1/webhook-sources` → `{data: WebhookSource[]}`; `POST` body `{name, default_pipeline_id, default_stage_id, redirect_to?, field_map?, secret?}` → 201 com a fonte criada (path_token gerado no server: `randomBytes(24).toString("base64url")`).
+  - `GET /api/v1/webhook-sources` → `{data: WebhookSource[]}`; `POST` body `{name, default_pipeline_id, default_stage_id, redirect_to?, field_map?, secret?}` → 201 with the created source (path_token generated on the server: `randomBytes(24).toString("base64url")`).
   - `PATCH /api/v1/webhook-sources/[id]` aceita `{name?, is_active?, redirect_to?, field_map?, default_pipeline_id?, default_stage_id?, secret?}`; `DELETE` → 204.
   - `GET /api/v1/automation-rules` → list; `POST` body `{name, trigger_event, conditions?, actions}` → 201 (is_active NEVER accepted in create — rule is born paused); `PATCH` also accepts `{is_active}` (the UI switch).
   - `GET /api/v1/automation-rules/[id]/runs?limit=50` → runs desc.
@@ -2392,7 +2392,7 @@ const pathToken = randomBytes(24).toString("base64url");
 //    novo com os resultados + audit "automation.run_resent".
 ```
 
-(Exportar `buildContext` exige trocar `async function buildContext` por `export async function buildContext` em `lib/automation/engine.ts`.)
+(Exporting `buildContext` requires replacing `async function buildContext` with `export async function buildContext` in `lib/automation/engine.ts`.)
 
 - [ ] **Step 3: Manual checking of routes** (there is no route-test harness in the repo other than the invariants; E2E from Part 2 covers the flow)
 
@@ -2417,7 +2417,7 @@ git commit -m "feat(webhooks): APIs de gestão de fontes e regras + Zod"
 
 - [ ] **Step 1:** Run ALL new tests at once:
 
-Run: `npx vitest run lib/webhooks lib/automation lib/schemas/webhooks.test.ts` e o comando de invariantes para `tests/invariants/webhooks-*.test.ts tests/invariants/automation-*.test.ts tests/invariants/event-log-drain.test.ts`
+Run: `npx vitest run lib/webhooks lib/automation lib/schemas/webhooks.test.ts` and the invariants command for `tests/invariants/webhooks-*.test.ts tests/invariants/automation-*.test.ts tests/invariants/event-log-drain.test.ts`
 Expected: tudo PASS.
 
 - [ ] **Step 2:** Run the PRE-EXISTING suite of invariants (regression — the RLS of 0035/0036 and the leads/contact handlers were touched):
@@ -2467,6 +2467,5 @@ git push -u origin feat/webhooks-automation
 | §10 security (RLS, rate limit, HMAC, SSRF) | 1, 5, 6, 10 |
 | §11 tests | all + 13 |
 | §6 crontab kit HostGator + §9 UI + E2E Playwright | **Plan Part 2** (`2026-07-17-webhooks-ui.md`) |
-
 
 

@@ -333,7 +333,7 @@ piece that already exercises it.
 ### c.2 — The part: a cron `ai-budget-watcher`, which is also the reset
 
 New route: `app/api/v1/cron/ai-budget-watcher/route.ts`, in the pattern measured in a.6
-(`dynamic = "force-dynamic"`, guard inline fail-closed, `ok()/fail()` com
+(`dynamic = "force-dynamic"`, inline fail-closed guard, `ok()/fail()` with
 `requestId`, constant batch ceiling, `try/catch` per organization, counters
 at `ok()`).
 
@@ -353,7 +353,7 @@ Why does recompute override reset instead of scheduling `runBudgetReset()`:
 first time in the middle of a month (which is the case with every existing installation, as
 `current_period_start` is frozen in the month of installation — a.2), it
 **I would discard the current month's expense** and start undercounting. Swap an error
-para-plus for a para-minus error is not a fix. The derived recomputation does not have
+an overestimate for an underestimate is not a fix. The derived recomputation does not have
 change of month to make a mistake: it is always the current month.
 
 Nice side effect: trigger keeps adding up between ticks, **on a
@@ -539,7 +539,7 @@ by `getBudgetStatus` (`lib/ai/budget/check.ts:64`) → rendered by
 `components/ai/BudgetCard.tsx:57-58` and `:68-70`; and for
 `app/api/v1/admin/dashboard/kpis/route.ts:210` e
 `app/api/v1/admin/tenants/[id]/health/route.ts:185`.
-(iii) `sendEmail` (`lib/email/resend.ts`) com `lib/email/templates/ai-budget-alarm`.
+(iii) `sendEmail` (`lib/email/resend.ts`) with `lib/email/templates/ai-budget-alarm`.
 (iv) `event_log`, via a RPC `emit_event` (`ai-budget-checker.cron.ts:98-104`).
 
 **3. What registration do I issue?**

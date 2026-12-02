@@ -1,13 +1,13 @@
 # Wave 5 — CORE 3 · score with evidence, and the track that cannot blink · 2026-07-25
 
-**Final score: bank 18 green · 0 red · 0 blocked · screen 8 green · 0 red.**
+**Final score: database 18 green · 0 red · 0 blocked · screen 8 green · 0 red.**
 
 > ## The three briefing scenarios, and what each label proves
 >
 > | briefing scenario | status |
 > |---|---|
 > | **15** — card shows meter + number; why a gesture | **DONE** (`T15.*`) |
-> | **16** — recording an unsupported score is rejected by the bank | **DONE** (`C16.*`) |
+> | **16** — recording an unsupported score is rejected by the database | **DONE** (`C16.*`) |
 > | **17** — unsigned lead does not show invented score | **DONE** (`T17`) |
 >
 > My internal labels were `15.a..15.j` and proved scenario **16** — read
@@ -35,7 +35,7 @@ When running against the new table, **six of the eight rows of the truth table
 they remained green** — and they were wrong. The column was gone from `crm_leads`,
 so every write failed with `42703` (non-existent column), and I just asked
 *"the bank refused?"*. A test that states "score without reason is rejected" has become
-green in a bank where the score column no longer existed.
+green in a database where the score column no longer existed.
 
 The assertion now requires the code **`23514`** — CHECK violation. Any other
 code means that the case is poorly assembled, and this is a failure of the instrument, not
@@ -46,9 +46,9 @@ of the product. **"Refused" is not the question; "refused for the right reason" 
 During the wave, `CHECK` counted `activity_ids`/`message_ids`/`checkpoint_ids` and
 the board read `evidence.factors`. **Empty intersection**: a score recorded as the
 constraint required showed *"No evidence recorded"* on the screen, and a recorded
-as the screen read it was rejected by the bank. The law of why it was being charged
+as the screen read it was rejected by the database. The law of why it was being charged
 in a key that the UI never read — and the score could be born *with* evidence for the
-bank and *without* evidence for the human, who is the person for whom the law exists.
+database and *without* evidence for the human, who is the person for whom the law exists.
 
 Proved by A/B with control pair: without the second lead, red would have two
 explanations — "the screen doesn't know how to show evidence" and "the screen reads another key" — and
@@ -65,7 +65,7 @@ anchor can no longer exist without the phrase that explains it.
 
 | fence | Is the bad state still writeable? | consequence |
 |---|---|---|
-| `C16.l` / `C16.m` — anchor outside `factors`, factor without anchor | **no** — the bank refuses | guard the **elimination**: it exists for the day when someone loosens the constraint |
+| `C16.l` / `C16.m` — anchor outside `factors`, factor without anchor | **no** — the database refuses | guard the **elimination**: it exists for the day when someone loosens the constraint |
 | `T15.d2` — recorded evidence appears | **no**, for the same lock | became a fence: lost the original question and gained custody |
 | `H.c` / `H.d` — the strip is never two steps away from the raw ruler | **yes** — it's code, and code comes back | guard **behavior**: always has to keep running |
 | `T15.b` — the displayed track is the persisted one | **yes** — deriving from number is one line | guard behavior |
@@ -89,7 +89,7 @@ that no one exercises.
 
 I recorded a score of 72 in a demo lead, opened the board and looked at the card: none
 number, no meter. The card continues to say only title, value, owner and
-internship. No application files reference `crm_lead_scores` — so
+stage. No application files reference `crm_lead_scores` — so
 three enter as **BLOCKED**, which accuses whoever planned it, and not as a reproof of
 who built it.
 
@@ -114,14 +114,14 @@ exists, and the symptom this test would look for is the card saying "Cold" next 
 | **Keyboard focus does not reveal why** | The hover reveals and so does the click — those who use touch reach it. Keyboard focus **does not open**. This is accessibility, and deserves its own criteria instead of becoming an appendage to hover: embedded here, it would be judged by the wrong ruler and would disappear into the green of the gesture that works. It becomes an item when delivery arrives in accessibility. |
 | **The track had no image until it reached the card** | See section below — no screen recorded as data. |
 
-## A) The law lives in the bank — so the bank is charged
+## A) The law lives in the database — so the database is charged
 
 Reading the migration proves that **someone wrote** the constraint. Doesn't prove she was
 applied, nor does it take the case of the empty array that the migration itself names as
 trap. Eight-line truth table against real Postgres, within
 transaction undone at the end:
 
-| case | bank verdict |
+| case | database verdict |
 |---|---|
 | score with reason and support | **accepted** |
 | score for no reason | refused `23514` |
@@ -143,7 +143,7 @@ this difference would be to disapprove the product due to a defect in the **text
 honestamente: I had two defensible numbers and no criteria to choose from.
 **An assertion that cannot be justified without guessing is not an assertion, it is a preference.**
 
-So I scanned 0..100 per band and read back what the bank accepts. The break
+So I scanned 0..100 per band and read back what the database accepts. The break
 became **exit**, no dispute:
 
 ```
@@ -199,7 +199,7 @@ consertar e voltar a medir.
 It had content: the descent had exchanged one defect for another. It was **old label**
 (it stopped two lanes behind), turned **missing step** (jumped `morno` and went straight to
 `frio`). Only fidelity saw — not non-lying, because `frio` *is* the raw ruler
-there; not writing, because the bank accepts both in 38.
+there; not writing, because the database accepts both in 38.
 
 In the end, the three returned to 0/303, and agreeing is evidence that it was **one**
 defect, not two overlapping.

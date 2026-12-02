@@ -354,7 +354,7 @@ exposes:
 #### Definition of Done
 
 - [ ] All ACs pass
-- [ ] Sidebar atualiza condicional
+- [ ] Sidebar updates conditionally
 - [ ] Commit `feat(EPIC-10): audit page with filters and csv export [wave 2]`
 
 ---
@@ -732,7 +732,7 @@ And topbar mostra novo logo
 |---|---|---|---|
 | t1 | ui | Admin acessa | Playwright |
 | t2 | rls | Operator bloqueado | Playwright |
-| t3 | api | PATCH atualiza vocabulary | curl + DB |
+| t3 | api | PATCH updates vocabulary | curl + DB |
 | t4 | api | Custom fields schema validates type | curl with invalid type → 400 |
 | t5 | event | org.updated emitido | DB query |
 | t6 | revalidate | Vocabulary reflete em kanban | Playwright cross-tab |
@@ -859,7 +859,7 @@ exposes:
 Centralize tenant mutation into a single testable Server Action. Receives a partial patch and:
 1. Validates (Zod) with discriminated union by field type
 2. Applies diff between current state and patch (to emit event with exact fields changed)
-3. Atualiza `organizations` row
+3. Update the `organizations` row
 4. Insert `audit_log` + `event_log` with `org.updated`
 5. `revalidatePath('/app/settings/tenant')` + `revalidateTag('tenant-config')`
 6. Return `{ ok: true, fields: string[] }`

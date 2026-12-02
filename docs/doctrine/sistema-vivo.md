@@ -57,7 +57,7 @@ Every data displayed answers "**why am I seeing this and what do I do next**". B
 - **Check:** each data element has a "so what?" — leads to an action, a prioritization, or an alert.
 
 ### 6. Every configuration has a surface
-Invariants 3 and 5 cover what **happened** and what **is seen**. This one covers what's **worth**: no backend mechanism can depend on configurable state that doesn't have a **screen to see, screen to change, and visible failure path**. A mechanism operable only by whoever reads the bank is not operable.
+Invariants 3 and 5 cover what **happened** and what **is visible**. This one covers what **is in effect**: no backend mechanism may depend on configurable state without a **screen to view it, a screen to change it, and a visible failure path**. A mechanism that can only be operated by someone who reads the database is not operable.
 
 - **Anti-example:** there is template triggering per follow-up without any area to view or configure templates — the mechanism works and is invisible, which is worse than not existing (failure without culprit).
 - **Verification:** for every configurable state there is (a) read route in the UI, (b) write route in the UI, and (c) lack of configuration becomes an inbox or banner item — never a silent `return` in the worker.
@@ -160,7 +160,7 @@ First pass anchored in the graph (`graphify`) + `docs/architecture/`. The doctri
 
 ## Enforcement — how the doctrine perpetuates itself
 
-| Camada | Artefato | Garante |
+| Layer | Artifact | Guarantees |
 |---|---|---|
 | Mindset | Skill `sistema-vivo` (`.claude/skills/`) | Inject the checklist into every feature/refactor |
 | Session Gate | "Living System Checklist" item in DoD (`CLAUDE.md`) | No task closes without completing the checklist |

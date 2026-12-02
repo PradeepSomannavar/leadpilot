@@ -1,6 +1,6 @@
 # Run SQL on installation — the folder, connection string and `psql` that the VPS doesn't have
 
-The bank runbooks ([`supabase-compute-insuficiente-free.md`](./supabase-compute-insuficiente-free.md),
+The database runbooks ([`supabase-compute-insuficiente-free.md`](./supabase-compute-insuficiente-free.md),
 [`custo-e-cota-do-supabase.md`](./custo-e-cota-do-supabase.md),
 [`postgrest-replay-do-gateway.md`](./postgrest-replay-do-gateway.md)) pedem
 queries to `pg_stat_activity`, `pg_settings` and `pg_stat_statements`. This guide is
@@ -55,7 +55,7 @@ apply the schema and back it up, and each piece solves a real stumbling block.
 - **`load_env`** reads `.env` the right way. A `grep | cut` returns the password
 adulterated when it has `$`, quotation marks, backslash or backtick, because the
 installer writes the escaped value, and `psql` refuses authentication.
-- **`psql_run`** roda o `postgres:17-alpine` na rede certa: a `PSQL_DOCKER_NETWORK`
+- **`psql_run`** runs `postgres:17-alpine` on the correct network: `PSQL_DOCKER_NETWORK`
 that the single-server installer writes to `.env` or, without it, the
 `SUPABASE_DOCKER_NETWORK` of one's own Supabase. In the cloud, you don’t need a network
 none. If `.env` declares `SUPABASE_SSL_ROOT_CERT`, it mounts the CA.

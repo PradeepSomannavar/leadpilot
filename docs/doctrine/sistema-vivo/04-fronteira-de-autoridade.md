@@ -54,7 +54,7 @@ Handoff seems like the solution: when automation can't handle it, humans take ov
 
 **Second: this is where the cost accumulates.** Everything that automation did not absorb goes to the resource with the lowest capacity and highest cost in the system. **The human queue is a stock** — and stock without flow management overflows (chapter 1.4).
 
-**Third: it is the least governed.** Almost every system defines *when* to climb and almost none defines *what to do when there is no one to climb*. The entry rule exists; the saturation rule does not.
+**Third: it is the least governed.** Almost every system defines *when* to escalate, and almost none defines *what to do when no one can receive the escalation*. The entry rule exists; the saturation rule does not.
 
 ## 4.4 Load governance
 

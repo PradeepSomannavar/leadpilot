@@ -50,7 +50,7 @@ The original piece is an octopus: it receives and distributes. A feature that on
 
 **Every relevant mutation generates activity — and appears on the screen.**
 
-Don't just record. A record that exists only in the bank is a dead record: no one consults it, it doesn't change any decision, and it continues to cost storage and complexity.
+Do not merely record. A record that exists only in the database is a dead record: no one consults it, it changes no decisions, and it still costs storage and complexity.
 
 *The trap:* confusing auditing with observability. Audit answers “who did what” when someone asks. Observability answers “what’s happening now” for those who need to act. Both are necessary and **not the same artifact**.
 

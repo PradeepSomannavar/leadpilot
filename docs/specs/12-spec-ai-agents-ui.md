@@ -83,7 +83,7 @@ Adds "AI Agents" item to the main sidebar, between "Pipelines" and "Settings", v
 - `<AgentsList />` (Server Component) — fetch via `GET /api/v1/ai/agents` (organization_id do JWT)
 - `<AgentCard />` per line — Server Component
 - `<AgentRowMenu />` (Client) — dropdown with Edit / Duplicate / Pause/Unpause / Rename / Archive
-- `<AgentsListFilters />` (Client, useQueryState para URL persistence)
+- `<AgentsListFilters />` (Client, useQueryState for URL persistence)
 
 ### 2.3 Estados
 
@@ -460,7 +460,7 @@ Side drawer with the same UI trace as the Test Tab, plus:
 
 | Componente | Path | Responsabilidade |
 |---|---|---|
-| `<AgentStatusBadge />` | `app/(app)/ai/agents/_components/` | Render do estado (published/draft/paused/invalid) |
+| `<AgentStatusBadge />` | `app/(app)/ai/agents/_components/` | Render state (published/draft/paused/invalid) |
 | `<AgentCard />` | ditto | List row |
 | `<AgentForm />` | ditto | Main form (configuration) |
 | `<ToolPicker />` | ditto | Checklist of MCP tools, grouped by category |
@@ -470,7 +470,7 @@ Side drawer with the same UI trace as the Test Tab, plus:
 | `<RunTrace />` | same | Render step-by-step trace JSON |
 | `<RunsTable />` | ditto | Realtime runs table |
 | `<VersionDiff />` | ditto | Side-by-side version diff |
-| `<HandoffKeywordsInput />` | idem | Chips input para keywords |
+| `<HandoffKeywordsInput />` | same | Chip input for keywords |
 | `<TokenCounter />` | `lib/ui/` | Contador de tokens reativo (gpt-tokenizer no client) |
 
 ---
@@ -641,7 +641,7 @@ Cliente WhatsApp     WAHA           Webhook handler   event_log    Dispatcher cr
 - Atkinson Hyperlegible is already dyslexia-friendly
 - ARIA labels on status badges
 - Expandable Trace navigable by keyboard (Tab/Shift+Tab + Enter)
-- Toasts com ARIA live region
+- Toasts with an ARIA live region
 - Long forms: skip-link "Jump to action buttons"
 
 ---
@@ -681,7 +681,7 @@ All via `/api/v1/audit` or already captured by Server Actions issuing audit log.
 9. Token counter live no system prompt
 10. Credential deletion modal blocks if in use
 11. Skeleton/loading states on all screens
-12. Mobile: forms colapsam para single column < 768px
+12. Mobile: forms collapse to a single column < 768px
 13. Audit log entries aparecem ao publicar / arquivar
 
 ---

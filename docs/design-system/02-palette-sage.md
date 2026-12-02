@@ -4,7 +4,7 @@
 
 ## Palette philosophy
 
-Sage is a desaturated grassy green: enough to have a vegetal personality, far enough away not to evoke the "wellness/mental health" cliché. DeskcommCRM is an **operational work** tool, and Sage designs:
+Sage is a desaturated grass green: enough to have a botanical character, but far enough removed to avoid the "wellness/mental health" cliché. DeskcommCRM is an **operational work** tool, and Sage conveys:
 
 - **Calm without fragility** — saturation ≤ 30% in accent 500 avoids clinical sensation.
 - **Warm confidence** — greige neutrals (warm-gray, beige/olive base) instead of slate/zinc, which carry a cold corporate tone.

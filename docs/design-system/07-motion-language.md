@@ -48,7 +48,7 @@ Four tests for each animation:
 1. **Can I explain what this animation communicates in one sentence?** If the answer is "it looks beautiful", remove it.
 2. **Is the duration proportional to the visual distance?** 8px translate → 200ms; 100% slide → 320ms+.
 3. **Does the curve match the type of movement?** Smooth entry (`ease-out` sharp), firm exit (`ease-in`), punctual playfulness (`spring`).
-4. **Funciona com `prefers-reduced-motion: reduce`?** Sim ou cai pra fade simples.
+4. **Does it work with `prefers-reduced-motion: reduce`?** Yes, or it falls back to a simple fade.
 
 ## 4 canonical types
 

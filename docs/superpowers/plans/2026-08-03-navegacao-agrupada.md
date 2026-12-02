@@ -99,7 +99,7 @@ export function searchable(isPlatformAdmin: boolean, role: Role | null): NavDest
 | analyze | ANALYSIS | — |
 | organization | ORGANIZATION | `/app/settings` |
 
-Destinos (`minRole` medido em spec §4.2; `S` = `sidebar: true`):
+Destinations (`minRole` measured in spec §4.2; `S` = `sidebar: true`):
 
 ```
 atendimento  S /app/inbox              Inbox              viewer   Tray
@@ -139,7 +139,7 @@ Sections: AI uses `Montar o agente` / `Ensinar o agente` / `Acompanhar o agente`
 - [ ] **Step 1** — add the 5 icons to `lib/ui/icons.ts`, keeping the file section comments.
 - [ ] **Step 2** — write `tests/unit/navegacao-registry.test.ts` covering: (a) `canSee` denies manager in destination admin and always accepts platform admin; (b) `sidebarGroups` returns only `sidebar:true`, in the order of `NAV_GROUPS`, and **omits group that was left empty** due to permission; (c) `hubSections("ia", …)` returns the 3 sections in the declared order; (d) duplicate href in the registry is an error.
 - [ ] **Step 3** — run: `pnpm vitest run tests/unit/navegacao-registry.test.ts`. Expected: **FAIL** (module does not exist).
-- [ ] **Passo 4** — escrever `lib/navigation/registry.ts`.
+- [ ] **Step 4** — write `lib/navigation/registry.ts`.
 - [ ] **Step 5** — run the same command. Expected: **PASS**.
 - [ ] **Step 6** — `pnpm typecheck && pnpm lint`; commit `feat(nav): registro único de navegação`.
 
@@ -167,7 +167,7 @@ Testing is the core of the "I don't want to rearrange every time" request. Two s
 Routes with `[` in the path are ignored by rule, not by allowlist.
 
 - [ ] **Step 1** — write the test.
-- [ ] **Passo 2** — rodar: `pnpm vitest run tests/unit/navegacao-completude.test.ts`. Esperado: **PASS**.
+- [ ] **Step 2** — run: `pnpm vitest run tests/unit/navegacao-completude.test.ts`. Expected: **PASS**.
 - [ ] **Step 3 — prove that it bites.** Comment a registry entry (e.g.: `/app/ai/usage`), run again. Expected: **FAIL** naming route orphaned. Restore. *A test that never turns red proves nothing* — this step is not optional.
 - [ ] **Step 4** — commit `test(nav): CI falha quando nasce tela sem porta`.
 
@@ -187,9 +187,9 @@ Preserve without regression: logo/branding (`branding()`, including `<img>`'s co
 
 - [ ] **Step 1** — test: renders titles in the right order; a `agent` does not see the entire CHANNELS group (all destinations are manager+); collapsed does not render any title.
 - [ ] **Step 2** — run. Expected: **FAIL**.
-- [ ] **Passo 3** — reescrever o Sidebar.
-- [ ] **Passo 4** — rodar. Esperado: **PASS**. `pnpm typecheck && pnpm lint`.
-- [ ] **Passo 5** — commit `feat(nav): sidebar agrupado por objetivo`.
+- [ ] **Step 3** — rewrite the Sidebar.
+- [ ] **Step 4** — run. Expected: **PASS**. `pnpm typecheck && pnpm lint`.
+- [ ] **Step 5** — commit `feat(nav): sidebar agrupado por objetivo`.
 
 ---
 
@@ -213,7 +213,7 @@ Preserve without regression: logo/branding (`branding()`, including `<img>`'s co
 
 ---
 
-### Task 5: ⌘K vivo
+### Task 5: Live ⌘K
 
 **Files:** Create `components/shell/CommandPalette.tsx`; Modify `components/shell/SearchTrigger.tsx`; Create `tests/unit/command-palette.test.tsx`
 
@@ -227,8 +227,8 @@ Accessibility is not optional: `role="dialog"`, focus on input when opening, foc
 
 - [ ] **Step 1** — test: typing "knowledge" finds "Knowledge"; typing "budget" (without accent) finds "Usage and budget"; a `agent` does not see result that requires admin.
 - [ ] **Step 2** — run. Expected: **FAIL**.
-- [ ] **Passo 3** — implementar a paleta; `SearchTrigger` passa a abri-la (o `console.info` e o `eslint-disable` saem juntos).
-- [ ] **Passo 4** — rodar. Esperado: **PASS**. `pnpm typecheck && pnpm lint`.
+- [ ] **Step 3** — implement the palette; `SearchTrigger` now opens it (remove `console.info` and `eslint-disable` together).
+- [ ] **Step 4** — run. Expected: **PASS**. `pnpm typecheck && pnpm lint`.
 - [ ] **Step 5** — commit `feat(nav): ⌘K deixa de ser promessa vazia`.
 
 ---

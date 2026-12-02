@@ -1,4 +1,4 @@
-# Checkpoint G2 — RBAC applied (API + bank + UI + e2e) — 2026-07-16
+# Checkpoint G2 — RBAC applied (API + database + UI + e2e) — 2026-07-16
 Status: COMPLETE
 
 ## 1. Delivered at this stage

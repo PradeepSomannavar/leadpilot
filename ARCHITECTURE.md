@@ -13,7 +13,7 @@
 - **Storage (Supabase Storage)**: bucket `whatsapp-media` privado, URLs assinadas.
 - **WhatsApp (WAHA Plus / engine NOWEB)**: HMAC-SHA512 webhooks; throttle anti-banimento; STOP detection.
 - **Queues (lightweight event sourcing)**: `event_log` table + workers via cron. Postgres triggers NEVER make HTTP calls.
-- **Rate limit (Upstash Redis)**: **fixed window counter** (`INCR` + `EXPIRE`) at `lib/ai/dispatcher/rate-limit.ts`, with in-memory fallback when Redis is missing. Whoever calls him today — retell, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`. See [`docs/threat-model.md`](docs/threat-model.md) §T1.
+- **Rate limit (Upstash Redis)**: **fixed window counter** (`INCR` + `EXPIRE`) at `lib/ai/dispatcher/rate-limit.ts`, with in-memory fallback when Redis is missing. Whoever calls him today — recount, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`. See [`docs/threat-model.md`](docs/threat-model.md) §T1.
 - **AI (Vercel AI Gateway)**: Anthropic primary, OpenAI backup for embeddings.
 - **Observability (Sentry)**: `beforeSend` PII scrubs (CPF/email/phone) and sensitive headers.
 

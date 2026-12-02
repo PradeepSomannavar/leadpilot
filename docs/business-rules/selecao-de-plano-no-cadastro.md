@@ -1,6 +1,6 @@
 # Plan selection via registration link
 
-Destino: core. The common operation without query continues in one piece; It doesn’t depend on a brand.
+Destination: core. Common operation without billing remains intact; it does not depend on a brand.
 
 /signup?plano=<UUID> suggests an ID from the list of active/offered plans that lerCadastroNaTela already resolves to for this installation. Never accept hidden price, range or plan from URL. selecionarPlanoDoLink validates unique UUID with Zod and presence in this list. Invitations take precedence; the native path does not change. Absent Query preserves the pattern; invalid/hidden/repeated shows alert and the existing selector, without silent switching. Without a plan offered, there is no selector: the query is ignored and the screen remains the same as without query, without alert. SignupForm maintains cobranca_plan_id and revalidation at signUp; global default is not changed.
 

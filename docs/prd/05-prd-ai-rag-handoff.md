@@ -157,7 +157,7 @@ Override that shuts down bot completely or punctually. **Per tenant**: admin tur
 > `action_at_100pct: 'throttle'|'disable'`, email alarm and `platform_max_per_tenant`.
 > None of the three existed in the product: the dropdown recorded a field that no one read, the email
 > there was no caller, and the ceiling that the screen edited (`ai_budgets.monthly_limit_cents`) was NOT
-> o campo que o enforcement consultava (`organizations.settings.llm.monthly_budget_cents`) —
+> the field read by enforcement (`organizations.settings.llm.monthly_budget_cents`) —
 > in other words, whoever filled in the screen believed they were protected and they were not.
 
 **The three-state ladder, chosen by `admin` in AI Usage › Budget**
@@ -276,7 +276,7 @@ The layer is **MVP-complete** when:
 | **A5** | Vector store cross-tenant leak | Critical | Filter `organization_id` on every query (programmatic + RLS when feasible); IC insulation test; alert if query without filter |
 | **A6** | Upstream model changes behavior without warning | Medium | Version Pin via Gateway; smoke test in staging; weekly regression monitoring; fast rollback |
 | **A7** | High peak latency (>5s p95) | High | Gateway with regional fallback; context size control; alert in p95 >3.5s sustained; graceful degradation |
-| **A8** | RAG stale (FAQ edited and bot answers old) | High | Synchronous incremental re-indexing; SLA <30s; UI mostra "última indexação"; alerta se lag >5min |
+| **A8** | Stale RAG (FAQ edited but the bot gives old answers) | High | Synchronous incremental re-indexing; SLA <30s; UI shows "última indexação"; alert if lag >5min |
 | **A9** | Bot sends outside the 24h window and tenant is banned | Critical | 24-hour hard window guardrail; pre-dispatch validation; activity `system.window_24h_expired` instead of trying to send |
 | **A10** | Cost of embeddings in initial large catalog sync | Medium | Aggressive batching; smaller embedding model for initial load; sync spread in hours |
 | **A11** | Anonymized conversations leak residual PII in few-shot | High | Automatic validator (regex CPF/email/phone/first name); explicit opt-in; sample review |
@@ -359,7 +359,7 @@ destination does not move already published event. Incompatible changes to the s
 shared or overwriting a remote edit require explicit resolution;
 compatible changes are reconciled while preserving unchanged fields. THE
 cache roof has local window and coolness, without promising full view outside
-delas. A prova de transporte usou receiver HTTP
+them. The transport proof used an HTTP receiver
 controlled and does not prove real Google account, OAuth consent or delivery of
 convite.
 

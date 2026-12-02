@@ -163,7 +163,7 @@ Aplicado ao envio automatizado (`send_whatsapp_message`):
 - Builder in natural language, 3 vertical blocks: **WHEN** (dropdown 4 triggers) → **IF** (field/operator/value lines, optional) → **THEN** (ordered actions, mini-form per action).
 - Rule is born **paused**; switch activates after review.
 
-**Aba 3 — Atividade**:
+**Tab 3 — Activity**:
 - Timeline of `automation_rule_runs` + receipts: "Rule X ran for lead João — ✓ moved, ✓ message sent, ✗ external webhook failed (500) [Resend]".
 
 **Management API** (`/api/v1/webhook-sources`, `/api/v1/automation-rules`, `/api/v1/automation-rules/[id]/runs`): standard CRUD with `requireRole('manager')`, Zod on every input, `ok()`/`fail()`, audit on every mutation (new actions: `webhook.source_created/updated/deleted`, `automation.rule_created/updated/deleted/toggled`, `webhook.lead_received`, `automation.rule_executed` — the latter only on failure, to not inflate audit).

@@ -50,7 +50,7 @@ Aggregate (actual time=102.863..102.878 rows=1 loops=1)
 Two readings, and both matter to #3882:
 
 - **What is already by appointment:** `fn_is_platform_admin()` became `InitPlan 1` and the
-  chamadas a `fn_conversation_scope()` viraram `hashed SubPlan` — ou seja, o
+  calls to `fn_conversation_scope()` became `hashed SubPlan` — in other words, the
 "context once per query" design **already exists** in this policy, and it is because
 This means that the cost of `count(*)` grows little with the number of lines.
 - **What continues per line:** `assigned_to_user_id = auth.uid()`,

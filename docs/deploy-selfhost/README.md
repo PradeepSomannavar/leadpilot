@@ -71,10 +71,10 @@ Edit `.env` and fill in (minimum):
 - **Secrets** (manage with `openssl rand -base64 32` each): `INTERNAL_SECRET`,
   `INTERNAL_CRON_SECRET`, `CPF_ENCRYPTION_KEY`, `AI_CRED_AES_KEY`,
   `WAHA_BYO_ENCRYPTION_KEY`, `IMPERSONATE_COOKIE_SECRET`, `LGPD_SIGNING_KEY`, `SRH_TOKEN`
-- **WAHA**: `WAHA_API_KEY` (invente uma), `WAHA_API_KEY_SHA512`
+- **WAHA**: `WAHA_API_KEY` (create one), `WAHA_API_KEY_SHA512`
   (`echo -n "$WAHA_API_KEY" | shasum -a 512 | awk '{print $1}'`), `WAHA_HMAC_SECRET`
 - **IA**: `ANTHROPIC_API_KEY` (or leave it empty and register the key later in
-`/app/ai/credentials` — is encrypted in the bank)
+`/app/ai/credentials` — is encrypted in the database)
 
 ## 2. Apply the schema to Supabase
 
@@ -170,7 +170,7 @@ docker compose -f docker-compose.prod.yml up -d
 ```
 
 > The app image comes ready from GHCR (`APP_IMAGE` in .env). To build
-> localmente (fork/sem registry): adicione `-f docker-compose.build.yml` e
+> locally (fork/no registry): add `-f docker-compose.build.yml` and
 > run `... build` before `up` (needs ≥4 GB RAM; ~15-25 min).
 
 Sobe: `caddy` (automatic HTTPS via Let's Encrypt) → `app` (CRM) → `worker`
@@ -198,7 +198,7 @@ recorded** to prove that the API accepted. `install.sh` already calls you alone
 when the token is in the environment. Without the token, it prints the manual step and exits
 without breaking anything.
 
-**O caminho manual:** no Dashboard →
+**The manual path:** in the Dashboard →
 
 1. **Authentication → Sign In / Up**: habilite *Allow new users to sign up* e
 keep *Confirm email* turned on. **Exception:** with installation on
@@ -262,7 +262,7 @@ GOTRUE_MAILER_SUBJECTS_CONFIRMATION="Confirme seu e-mail · SUA MARCA"
 GOTRUE_MAILER_SUBJECTS_RECOVERY="Redefinir sua senha · SUA MARCA"
 ```
 
-The app serves the model with the **bank** resolved brand — so change the name,
+The app serves the template with branding resolved from the **database** — so changing the name,
 color or logo in **Settings › Brand** reaches the email alone, within 10
 minutes (`GOTRUE_MAILER_TEMPLATE_MAX_AGE`), without restarting anything and without running
 script.
@@ -307,7 +307,7 @@ appears in **Inbox** with the IA badge.
   `0 3 * * * /caminho/repo/scripts/backup-db.sh /var/backups/deskcomm`
 (restore with
   `pg_restore --clean --no-owner -d "${SUPABASE_DB_ADMIN_URL:-$SUPABASE_DB_URL}" arquivo.dump`
-— `--clean` knocks down and recreates objects, which is the job of the bank owner)
+— `--clean` drops and recreates objects, which requires the database owner)
 - **Flywheel** (auto-melhoria): o worker julga conversas reais a cada 6h
 (`FLYWHEEL_INTERVAL_MS`) and writes prompt improvement PROPOSALS in
 `flywheel_distiller_proposals`. Nothing is applied alone: review and paste the
@@ -328,5 +328,5 @@ bullet in the on-screen agent prompt, publishing a new version.
 |---|---|---|
 | Agent response is `queued` | session mirror diverged from WAHA | watchdog reconciles and resends itself in ≤2 min; see `docker compose logs worker | grep watchdog` |
 | Publish fails with `channel_session_offline` | session is not WORKING | reconnect the number in Connections |
-| Turno duplicado | dois consumidores de dispatch | garanta `AGENT_DISPATCH_CONSUMER=engine` (default) — o cron nativo vira no-op |
+| Duplicate turn | two dispatch consumers | ensure `AGENT_DISPATCH_CONSUMER=engine` (default) — the native cron becomes a no-op |
 | Worker doesn't go up: "absent harness schema" | baseline not applied | run step 2 |

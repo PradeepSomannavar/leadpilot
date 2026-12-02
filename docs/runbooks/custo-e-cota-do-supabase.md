@@ -213,7 +213,7 @@ on the floor, with a warning on the line `agent-engine pronto` — query space i
 acelera a fila.
 
 The indentation count is a pure and tested function (`lib/agent-engine/queue/recuo.ts`):
-com a fila vazia a espera **dobra** por passada (2 s, 4 s, 8 s, 16 s, 32 s, teto)
+with an empty queue, the wait **doubles** on each pass (2 s, 4 s, 8 s, 16 s, 32 s, ceiling)
 and returns to the floor **in the first pass with work** — the floor is the maximum delay
 that a new job pays, and that's what `tests/unit/fila-recuo-simulado.test.ts` proves
 with dubbed clock.
@@ -234,7 +234,7 @@ An installation without any service consults the queue with **one** `select` for
 round — not the entire claim transaction. Measured using the Postgres protocol,
 with an empty queue: clock consultation costs **54 B** for egress versus **638 B**
 of the claim round that existed before issue #258, and is served by the index
-parcial `idx_job_queue_claim` (Index Only Scan, 1 buffer, 0,010 ms com 50 mil
+partial `idx_job_queue_claim` (Index Only Scan, 1 buffer, 0,010 ms with 50 thousand
 rows in table — does not degrade with history).
 
 The worker **is not the only source** of consumption. The `scheduler` container fires the
@@ -339,7 +339,7 @@ purpose: it crashes the table and requires twice the size on free disk, and make
 That alone in the early hours of the morning at a customer bank is worse than the tight quota. Se
 you need the space back NOW and accept the unavailability window
 from that table, run for each table that the ranking in §4 pointed to (for example
-`job_queue`, `api_audit_log`, `llm_calls`, `metrics`, `pacing_ledger`), uma de
+`job_queue`, `api_audit_log`, `llm_calls`, `metrics`, `pacing_ledger`), one of
 each time:
 
 ```bash
@@ -417,7 +417,7 @@ between ~100 and ~164 MB per day, in a kit installation with a low volume of
 
 What produces these calls, in the order in which they usually appear:
 
-- **A fila ociosa.** Com `QUEUE_IDLE_MAX_INTERVAL_MS` desligado — o default da
+- **The idle queue.** With `QUEUE_IDLE_MAX_INTERVAL_MS` disabled — the default for
 §2 —, the stopped installation queries the bank on each floor: 3,880 queries in 2h19
 (~28/min), measured at **#3688**. With `60000`, it drops to ~1/min.
 - **Duplicate cron.** The `event-log-drain` was called by the container `scheduler`

@@ -148,7 +148,7 @@ another did not follow, without complaining.**
 | Where | What was |
 |---|---|
 | trigger × radar | the activity that registered silence reset the silence clock |
-| clock × clock | `since` of the bank against `detected_at` of the process, 2s of drift |
+| clock × clock | `since` of the database against `detected_at` of the process, 2s of drift |
 | upsert × default | the default only applies to INSERT; in UPDATE the column kept the old value |
 | form × handler | the form sends everything, the handler read submission as change |
 | route × contact | `cron_jobs` is contactless, and 26 out of 68 businesses are contactless |
@@ -218,7 +218,7 @@ not have happened. It started to count REPRESENTED SHARES, whether collapsed or 
 
 Fifteen captures appeared with **content changed** at the end of the wave — 8 of the wave
 3, 6 of wave 4 and 1 of wave 6. One of them doubled in size (61KB → 126KB). No
-it was editing: probes were re-executed on a bank that continued to live.
+it was editing: probes were re-executed on a database that continued to live.
 
 I opened the one that changed the most (`wave-3-c11-timeline-veto.png`). The caption promises
 line "Sending blocked — did not send: sending rate limit reached", and it
@@ -245,7 +245,7 @@ paragraph above in the letter, not in the spirit — the difference is **what ch
 
 | | changed | the old test… |
 |---|---|---|
-| at fifteen | the **bank** lived; the code has not changed | …still stood by his verdict. Regenerate exchanges the proof for another photo of the world. |
+| at fifteen | the **database** lived; the code has not changed | …still stood by his verdict. Regenerate exchanges the proof for another photo of the world. |
 | both from the network | the **code** has changed (`9d5b1f5`) in what the assertion depends on | …failed to support any verdict. |
 
 The assertion is "live channel ⇒ 0 divergences". With the ref reading frozen, it

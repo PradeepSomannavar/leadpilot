@@ -16,7 +16,7 @@ In a single autonomous session of ~3 hours, based on approved PRD + Business Rul
 - ✅ **Executive pitch deck** PT-BR (15 slides marp-ready)
 - ✅ **Full scaffolding** Next.js 15 + TypeScript + Tailwind + shadcn/ui (38 files)
 - ✅ **Schema deployed in production** on Supabase sa-east-1: **31 tables with RLS, 7 migrations, 100+ indexes**
-- ✅ **TypeScript types generated** from the bank (2184 lines in `lib/database.types.ts`)
+- ✅ **TypeScript types generated** from the database (2184 lines in `lib/database.types.ts`)
 - ✅ **Repository at GitHub**: https://github.com/melgarafael/DeskcommCRM
 - ✅ **Security advisors** run, hardening applied (search_path, RLS coverage, anon revoke)
 
@@ -108,7 +108,7 @@ Implemented domain triggers:
 1. **Wire up Vercel**: create a Vercel project, connect it to the GitHub repo, add env vars (Supabase URL/keys + Upstash Redis + WAHA + AI Gateway). Auto-deploy on push.
 2. **Implementar Inbox UI** seguindo Spec 04 (3 colunas: ConversationList + ChatThread + CRMSidePanel)
 3. **Subir WAHA local** via `docker-compose up` + ngrok pra testar webhook receiver
-4. **Implementar webhook receiver `/api/wa/webhook`** com HMAC validation (Spec 03 §6)
+4. **Implement webhook receiver `/api/wa/webhook`** with HMAC validation (Spec 03 §6)
 5. **Connect 1st number WhatsApp** via QR code
 
 ### Iteration 2 (next 2 weeks)

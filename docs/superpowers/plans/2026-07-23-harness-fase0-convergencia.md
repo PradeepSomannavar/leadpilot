@@ -172,7 +172,7 @@ git commit -m "feat(harness-f0): PublishedAgentConfig expõe KB ativa e knobs de
 
 **Interfaces:**
 - Consumes: `embedText(content, { organizationId })` of `@/lib/ai/embed` (returns `{ embedding: number[] }`; throws `Error("embed_unavailable: ...")` without provider); RPC SQL `retrieve_top_k_chunks(p_organization_id uuid, p_kb_version_id uuid, p_embedding vector, p_k int, p_threshold real)` → `(chunk_id, knowledge_source_id, content, similarity, metadata)`.
-- Produces (Task 3 consome):
+- Produces (Task 3 consumes):
 
 ```ts
 export interface KnowledgeHit {

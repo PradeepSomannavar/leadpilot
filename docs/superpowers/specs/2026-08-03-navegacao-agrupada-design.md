@@ -48,7 +48,7 @@ The feature has a screen. The screen has no port. The checklist doesn't ask for 
 | D3 | AI in the sidebar: **Agents → Follow-ups → Routers**, in that order of use | user |
 | D4 | **AI evolution leaves the AI group** and goes to Analysis — it is system observability, not agent configuration | user |
 | D5 | Hub needs to be **organized by journey**, not a grid of cards | user |
-| D6 | Scope: registry + nav + hubs + redirects + enforcement test + doctrine + **⌘K vivo** | user |
+| D6 | Scope: registry + nav + hubs + redirects + enforcement test + doctrine + **live ⌘K** | user |
 | D7 | Hub only exists where the group goes beyond 4 screens; smaller groups stay 100% in the sidebar | assistant |
 | D8 | `permission: string` → **`minRole`**, aligned to the real server-side guard of the pages | assistant |
 

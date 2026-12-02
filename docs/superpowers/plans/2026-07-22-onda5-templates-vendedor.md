@@ -110,7 +110,7 @@ create policy "message_templates_write" on message_templates
 | 0060 | 20260722140000_0060_message_templates | Tabela `message_templates` (templates de script do vendedor, pessoal/compartilhado, RLS) — Onda 5. |
 ```
 
-- [ ] **Step 4: Aplicar e provar** — via `supabase db query --linked`. Prova:
+- [ ] **Step 4: Apply and prove** — via `supabase db query --linked`. Proof:
 
 ```sql
 select tablename from pg_tables where tablename='message_templates';

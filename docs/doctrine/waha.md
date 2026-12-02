@@ -12,7 +12,7 @@ project: DeskcommCRM
 - Image NOWEB pinned by architecture: `latest-2026.7.2` on x86 and `noweb-arm-2026.7.2` on ARM64. The local test created two simultaneous CORE sessions up to `SCAN_QR_CODE`; does not prove pairing, two `WORKING` accounts or sending. Do not block second session per tier: check structured response and post-condition of the operation.
 - Engine NOWEB default; WEBJS only if you need animated stickers / buttons
 - Auth: env from WAHA receives **hash SHA512 hex** from api key; client sends plaintext at `X-Api-Key`
-- Webhooks: HMAC SHA512 com `crypto.timingSafeEqual`
+- Webhooks: HMAC SHA512 with `crypto.timingSafeEqual`
 - Anti-ban: throttle 1 msg/1.2s + jitter ≤800ms. Campaign 1 msg/5s. Warm-up 7-14d. Copy spinning. Trigger window 7am-10pm (Sunday RELEASED by default since 2026-08-20; window is knob per channel). RESPONSE window per channel (0495, `channel_knobs.resposta_*`), which inherits the trigger window when empty — only `inbound_turn`/`case_reply_turn` read it
 - STOP detection: the rule lives in `lib/opt-out/deteccao.ts` and is the SAME on both sides —
 the ingestion (which writes `is_blocked=true`) and the agent runtime. **It is no longer the word

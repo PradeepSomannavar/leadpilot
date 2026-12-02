@@ -70,7 +70,7 @@ production was loaded in the build.
 | Verification | Measured result |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `pnpm typecheck`                                         | exit 0                                                                                 |
-| `pnpm lint`                                              | exit 0; zero erros, 507 avisos existentes                                              |
+| `pnpm lint`                                              | exit 0; zero errors, 507 existing warnings                                              |
 | `pnpm lint:channels` | exit 0; 62 known debt files, none new |
 | `pnpm lint:role-rank`                                    | exit 0                                                                                 |
 | `pnpm release:conferir` | exit 0; conference only, no cut release |
@@ -154,5 +154,5 @@ Checker of the five changed code/test files: zero errors and two
 existing warnings. No product changes to accommodate the environment.
 - The security scan of the original diff has completed; report, SARIF generated
 and regression outputs are at `evidence/security/agenda-no-turno/`.
-  O scan fixa `17a67d3da..1adb4ee92`; os dois novos commits foram lidos e testados
+  The scan pins `17a67d3da..1adb4ee92`; both new commits were read and tested
 separately. It is not an audit of the entire repository.

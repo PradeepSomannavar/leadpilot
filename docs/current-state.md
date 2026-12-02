@@ -3,7 +3,7 @@ type: current-state
 project: DeskcommCRM
 status: draft
 last_updated: 2026-07-29
-generated_by: auditoria documental (Claude Code) — leitura de código, HANDOFFs, plan/, loop/, CI
+generated_by: documentation audit (Claude Code) — inspection of code, HANDOFFs, plan/, loop/, CI
 confidence: medium-high (code metrics are CONFIRMED; epic status comes from HANDOFFs, which are self-reported)
 audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 ---
@@ -64,7 +64,7 @@ the project had been publicly developed since April 2026 without tags.
 | Route handlers (`app/api/**/route.ts`) | 169 |
 | Migrations at `supabase/migrations/` | 81 files, up to `0092_stage_names_acentos` |
 | Unit tests (`*.test.ts(x)`) | 221 files |
-| Bank invariants (`tests/invariants/`) | 56 files |
+| Database invariants (`tests/invariants/`) | 56 files |
 | Specs E2E (`tests/e2e/`) | 19 |
 | Documents `.md` in `docs/` | 119 (in 23 subfolders) |
 | Import cycles | **0** (graphify, measured in previous tree) |
@@ -120,7 +120,7 @@ matches located in the repo):
 
 CONFIRMED at `plan/features.json` (31/31 features with `passes: true`) and
 `loop/checkpoints/` (reports G1–G6 + the 6 files `.approved`).
-Guided by 100+ bank invariants. Closed on 2026-07-18.
+Guided by 100+ database invariants. Closed on 2026-07-18.
 
 Entregou: RBAC server-side across API, attribution and transfer audited
 (AI as a first-class assignee), visibility per role via RLS, metrics per
@@ -237,7 +237,7 @@ and the name of the script suggests full coverage which the content doesn't deli
 ### 4.3 Rate limit HTTP praticamente inexistente 🔴
 
 `checkRateLimit` (`lib/ai/dispatcher/rate-limit.ts`) has more than one caller —
-retell, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`. No protection: `/login`, `/signup`,
+recount, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`. No protection: `/login`, `/signup`,
 `/team/accept-invite/:token`, os crons, `/api/mcp`, webhooks WAHA
 and Nuvemshop. Detail and impact in [`threat-model.md`](threat-model.md).
 
@@ -357,7 +357,7 @@ status of the last commit from `main` — while the project was connected, a mes
 - If `pnpm typecheck` / `lint` / `test:unit` pass **today** — the `node_modules` of this checkout
   is incomplete and the audit does not install dependencies.
 - If CI job `invariants` is passing — we know it exists, not that it is green.
-- If E2E passes today — it would require Docker, bank and app running.
+- If E2E passes today — it would require Docker, database and app running.
 - Actual state of the dev/production database — no connections were opened.
 - Test numbers quoted in HANDOFFs (533 unit, 236 db, 547 unit on different dates) —
   self-reported and do not reconcile with each other. I counted **221 unit test files** and

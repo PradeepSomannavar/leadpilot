@@ -379,7 +379,7 @@ otherwise the domain will respond 404.
 | App receives 401 from WAHA | Env var `WAHA_API_KEY` misaligned (`.env` from CRM vs `.env` from WAHA) | Confirm identical plaintext on both sides |
 | WAHA creates session but does not start | `start: true` ignored in some versions | Call `POST /api/sessions/:name/start` explicitly |
 | Webhook not enough | Nginx allowlist blocking, or Cloudflare Proxy ON | `tail -f /var/log/nginx/access.log` + turn off CF proxy |
-| QR expira sempre | RTT alto, ou clock drift no VPS | `timedatectl set-ntp true`, conferir RTT pro `web.whatsapp.com` |
+| QR always expires | High RTT, or clock drift on the VPS | `timedatectl set-ntp true`, check RTT to `web.whatsapp.com` |
 | Container OOMKilled | Too many sessions for the plan | Upgrade Hostgator to a higher plan, or partition tenants on secondary VPS |
 | Session WORKING but messages don't go out | Daily limit reached, or hourly window | Check `channel_sessions.daily_message_limit` + `lib/waha/throttle` |
 

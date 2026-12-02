@@ -199,7 +199,7 @@ Nothing is declared ready without observed evidence. "I ran it and it passed" wi
 
 1. `pnpm typecheck` — zerado
 2. `pnpm lint` — zerado
-3. `pnpm test:unit` — verde
+3. `pnpm test:unit` — green
 4. `pnpm test:db` — green **if schema, RLS or activity issuance touched**
 (`test:unit` DOES NOT include `tests/invariants/**` — conclude "everything is green" only with `test:unit`
 it's fake green; invariants need Postgres real)
@@ -240,8 +240,8 @@ If the change adds a constraint, **correct/deduplicate the data BEFORE** creatin
 otherwise the `update.sh` of a clone with dirty data breaks.
 
 **The installation kit cannot break.** If you move `hostgator-setup-kit/`, validate with Postgres
-disposable (`pgvector/pgvector:pg17`): `install` in new bank with `ON_ERROR_STOP=1`, and `update`
-re-applying to an existing bank without the flag. They both have to pass.
+disposable (`pgvector/pgvector:pg17`): `install` into a new database with `ON_ERROR_STOP=1`, and `update`
+reapplying to an existing database without the flag. Both must pass.
 
 ---
 

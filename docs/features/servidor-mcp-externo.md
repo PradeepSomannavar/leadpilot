@@ -44,7 +44,7 @@ chamada: they do not overwrite, remove or add headers, and names
 `X-Deskcomm-*` are reserved for Deskcomm. Authentication remains the
 registration key (`Authorization: Bearer`).
 
-If the contact cannot be confirmed at the bank that shift, the server is
+If the contact cannot be confirmed in the database during that turn, the server is
 out of turn. Each service call made is audited with the
 `contact_id` da conversa (`metadata.contact_id`).
 

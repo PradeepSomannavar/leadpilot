@@ -1,7 +1,7 @@
 # Connection stuck on ringtone — proof on the screen
 
-Ambiente: local stack (`ubuntu-local-installer.sh`), `baseline.sql` bank, no optional envs.
-`organizations.onboarded_at` was marked directly at the bank to skip onboarding,
+Ambiente: local stack (`ubuntu-local-installer.sh`), `baseline.sql` database, no optional envs.
+`organizations.onboarded_at` was marked directly at the database to skip onboarding,
 which is not what is in evidence.
 
 Route (`prova-ligacao-presa.mjs`): inserts a received SIP line into `voice_calls`

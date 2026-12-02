@@ -70,7 +70,7 @@ Reuse existing contacts and links by applying DIRC before creating fields. Niche
 4. Validate update and rollback with new database and previous code, compatible app/worker, missing modules and expanded permissions requiring explicit choice.
 5. Separate deactivation, executable removal and data disposal. Withdrawal plan shows demands, automations, agents and dependents reached before the action.
 
-Build and publish remain on the CI, with no compilation required on the VPS (`docs/doctrine/packaging.md:63`). Backup/restore needs to include packages/versioning, data, files, and activation revisions; Restoring just the bank does not reconstitute a modular installation.
+Build and publish remain on the CI, with no compilation required on the VPS (`docs/doctrine/packaging.md:63`). Backup/restore needs to include packages/versioning, data, files, and activation revisions; Restoring just the database does not reconstitute a modular installation.
 
 ## 6. PRs and live map
 
@@ -82,7 +82,7 @@ The loop becomes concrete: authorized event → execution → activity at `LeadT
 
 ## 7. Acceptance matrix required by the screen
 
-Ambiente: fresh installation by baseline, real test account, two A/B organizations, users with different roles, two browsers and real local dependencies. External effects use real receiver. Screenshot/trace and layout measurements complement the observation; Bank queries confirm effects, without replacing user clicks. **All scenarios below are pending implementation and execution.**
+Environment: fresh installation from the baseline, real test account, two A/B organizations, users with different roles, two browsers and real local dependencies. External effects use a real receiver. Screenshot/trace and layout measurements complement observation; database queries confirm effects, without replacing user clicks. **All scenarios below are pending implementation and execution.**
 
 | Journey through the screen | Adverse path and result to watch | Backend Conference |
 |---|---|---|

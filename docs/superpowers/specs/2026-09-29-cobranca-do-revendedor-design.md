@@ -84,7 +84,7 @@ It is the **third axis** of product money:
 
 **New column `suspended_kind`** (PR 1):
 - `add column if not exists suspended_kind text` com `check (suspended_kind in ('administrativa','cobranca'))`.
-- Backfill antes do CHECK: `update organizations set suspended_kind='administrativa' where status='suspended' and suspended_kind is null`.
+- Backfill before the CHECK: `update organizations set suspended_kind='administrativa' where status='suspended' and suspended_kind is null`.
 - **No coherence CHECK** with `status`: `workers/lgpd-redact-worker.ts:376-379` switches to `redacted` without clearing the motif. Reading rule in `lib/organizacao/operante.ts` header: `suspended_kind` only means something with `status='suspended'`.
 
 **New trigger `trg_organizacao_estado_so_pelo_servidor` (PR 1)** — `BEFORE INSERT OR UPDATE ON public.organizations`, function `fn_organizacao_estado_so_pelo_servidor()` (`security invoker`, `set search_path=''`):
@@ -255,7 +255,7 @@ Writing **only** happens through these two define functions; the trigger from §
 1. Already suspended: same kind → `{changed:false}`; billing → administrative changes the kind; administrative → billing is no-op.
 2. `update organizations set status='suspended', suspended_kind, suspended_reason, suspended_at=now(), suspended_by`.
 3. Anti-backlog: `update job_queue set status='failed', last_error='org_nao_operante' where organization_id=p_org and status='pending'` (`'failed'` is the veto terminal, `lib/agent-engine/queue/queue.ts:28, 338-353`; not `'dead'`, which alerts `job_dead`).
-4. Fecha o redrive: `update messages set status='failed', error_code='org_suspensa' where organization_id=p_org and status='queued'`.
+4. Close the redrive path: `update messages set status='failed', error_code='org_suspensa' where organization_id=p_org and status='queued'`.
 5. `insert into event_log` of `tenant.suspended` in the same transaction (continues at `fn_event_log_e_registro`, `baseline.sql:24523-24524`: `done` is born, without consumer).
 
 **`fn_reativar_organizacao`:**
@@ -644,7 +644,7 @@ No "pulse" recorded: Cron's health appears derived (§9).
 - **new** `MODULOS_SO_DA_INSTALACAO: readonly ModuloOpcional[] = ["cobranca"]` in `modulos.ts`, filtered in `app/app/settings/recursos/page.tsx:54`: the company (manager+) **doesn't** see "Billing your customers — Disconnected by whoever administers the server". Test asserts absence;
 - in `MODULOS_AINDA_NAO_LIGAVEIS` (`modulos.ts:204`) during PR 2; exit at PR 3a.
 
-**`/admin/cobranca`** (`app/admin/(protected)/cobranca/page.tsx`), abas:
+**`/admin/cobranca`** (`app/admin/(protected)/cobranca/page.tsx`), tabs:
 - **Overview:** publication checklist (§7a); TEST/PRODUCTION seal; "last provider notice X ago" (`max(received_at)`; "none in the last 90 days" beyond pruning); **"last successful read X ago"** = `max(relida_em)` of the rows with a provider that reconciliation selects (§8; the old `cancelada` of an active org stays out), red > 7h (it is the cron health: reconciliation rereads those rows every 6h); **owner problems**, derived from the state: "N customers with failing reads: invalid key" (`ultimo_erro='credencial_invalida'`), "N customers with two active subscriptions — cancel one in the provider panel" (`assinaturas_vivas > 1`), "N payments for a canceled subscription — grant a grace period or refund" (`ultimo_erro='pagamento_de_assinatura_cancelada'`); `error`/`dead` events.
 - **Connection:** provider; key (`last4`); "Test and connect"; webhook URL; Asaas manual mode.
 - **Plans:** create, edit, mark pattern, archive; refuses price < R$5; warns that price and range lock with subscriber.

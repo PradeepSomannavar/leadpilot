@@ -14,7 +14,7 @@ baseline, `pnpm e2e:env` + `pnpm e2e:build` and `next start` in production.
 
 The `e2e-build.sh` control confirmed, in the output, that the browser bundle points
 to `127.0.0.1:54321` — without it, "the test passed" could mean "the client
-spoke to the production bank."
+spoke to the production database."
 
 ## What each file proves
 

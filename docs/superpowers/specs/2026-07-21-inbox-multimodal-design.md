@@ -44,7 +44,7 @@ Meta webhook ──┘      (futuro)
 - **Image**: thumbnail in the bubble + lightbox on click.
 - **Video**: `<video controls>` with poster.
 - **Audio/PTT**: WhatsApp style player — play/pause, progress, speed 1x/1.5x/2x.
-- **Figurinha**: inline ~128px, sem bolha.
+- **Sticker**: inline ~128px, no bubble.
 - **Document**: card with name, size, download button.
 
 Signed URLs obtained from the Wave 0 endpoint, cached via React Query with staleTime less than the TTL. Read only — no backend changes beyond Wave 0.

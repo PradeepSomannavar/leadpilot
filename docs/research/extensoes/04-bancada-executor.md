@@ -15,7 +15,7 @@ without choosing the host organization or actor, and whether execution failures 
 The guest only receives an integer registration ID. The broker maintains organization,
 actor and grants into an immutable object on the Python side and checks the record before
 reading. Two synthetic records belong to different organizations; none
-CRM bank participates in this trial.
+CRM database participates in this trial.
 
 There is no WASI configuration, pre-open directory, socket, environment variable or
 credential given to the guest. The reliable Python process reads local fixtures and

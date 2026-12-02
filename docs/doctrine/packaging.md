@@ -226,7 +226,7 @@ default that preserves the previous behavior**; if it needs to exist, whoever ad
 
 - **Why:** the VPS operator is a layman based on the product's premise. "Edit `.env` before
 update" is an instruction that half of the park does not execute and the other half executes incorrectly
-— and the failure mode is the app not going up after an update that has already affected the bank.
+— and the failure mode is the app not going up after an update that has already affected the database.
 - **Structural anti-example:** production compose has variables without fallback — to
 see which ones, `grep -oE '\$\{[A-Z0-9_]+\}' docker-compose.prod.yml | sort -u`. Measured: Compose **doesn't** crash when they
 missing — replace with empty string, notify `stderr` and go up. `DOMAIN: ""` and
@@ -295,7 +295,7 @@ before the clone) and had its own port scanning, which only asked for the **name
 project**. As the name clashes precisely between sister copies, the installer of a class in
 `/root/apagar7/DeskcommCRM` concluded "it's the re-execution" upon seeing the Caddy of
 `/root/DeskcommCRM`, climbed on top and changed the production bench. The symptom that arrived
-first was "my password stopped working" — the account is different at the other bank —, which
+first was "my password stopped working" — the account is different at the other database —, which
 sends the investigation the wrong way for hours. **The same project name is not
   identidade: only the tree is.**
 - **Check:** `tests/shell/dono-do-projeto.test.sh` (at `pnpm test:shell`) — covers
@@ -323,7 +323,7 @@ production with the `.env` of the new folder.
 `install.sh` (the guard before config collection — refuse after booting seven
 answers is to make the person work to hear "no"). Sabotaging just the call
 `install.sh`: 2 failures, both expected. The "install from a SIBLING COPY" integration in
-  `hostgator-setup-kit/test-validators.sh` roda o instalador inteiro contra um `docker`
+  `hostgator-setup-kit/test-validators.sh` runs the entire installer against a `docker`
 double — because a rule-only test turns green while the call site fails to pass the
 tree (measured: sabotaging only the call, the case of `decide_proxy` follows ✓ and only the
 integration fails).
@@ -365,7 +365,7 @@ none of them warn you when it goes wrong. The customer finds out over the phone.
 **`latest` is not the stable channel, despite the name.** That's the catch with this configuration: it
 follow `main`. `stable` exists to name what people *think* `latest` is. And
 `latest` **does not change its meaning** — changing it would make customers who currently consume it suffer a
-silent downgrade in the next `up -d`, with old bank app already migrated.
+silent downgrade in the next `up -d`, with old database app already migrated.
 
 ---
 
@@ -417,7 +417,7 @@ ghcr_status() {   # $1=imagem  $2=tag  → 200 existe | 404 não existe | 403 pa
 and public repository doesn't change that. As long as it is not made public in hand (Package settings
 → visibility), the `docker compose pull` of **every VPS** is denied — and, like the `pull` of a
 service with `image:` fails the entire operation, the update dies after `git checkout` and
-from the bank. It is the step that most hinders the debut of a new image.
+from the database. It is the step that most hinders the debut of a new image.
 
 ```
 [ ] 1. CHANGELOG.md tem a seção da versão, com o que muda para quem já instalou
@@ -489,7 +489,7 @@ installed park** covers, and is the only one that the CI suite does not exercise
 
 ## Enforcement
 
-| Camada | Artefato | Garante |
+| Layer | Artifact | Guarantees |
 |---|---|---|
 | CI (mechanical) | `imagens-ok` in `publish-image.yml` | broken image **fails merge** — check from `main` is required. Measure before trusting: `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts'` |
 | CI (mechanical) | `tests/unit/packaging-artefato-do-cliente.test.ts` | `build:`-only service, upstream pin loose, `pull_policy` changed and version that lies disapprove |

@@ -92,7 +92,7 @@ The test VPS returned to the baseline saved before measurement:
 
 - `authorized_keys` with the same sha;
 - nenhuma regra `ctorigdstport` no `DOCKER-USER`;
-- crontab igual;
+- unchanged crontab;
 - no Coolify or CRM containers, networks, or volumes;
 - only the images from this measurement removed, by list;
 - logs with test password cleared with `shred`.

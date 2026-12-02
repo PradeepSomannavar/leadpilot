@@ -151,7 +151,7 @@ owner: Rafael Melgaço
 ### L-10 — Audit log is append-only and retains 5 years by default
 - **Origin**: Sub-PRD 01 §3.5
 - **Type**: Hard constraint
-- **Rule**: GIVEN table `api_audit_log`; WHEN any UPDATE/DELETE operation is attempted via API or ORM; THEN is rejected — no role has the GRANT (not `service_role`). **default retention of 5 years**, expunged at the border; the installation operator can shorten it by `AUDIT_LOG_RETENTION_DAYS`, **never below 90 days** (floor within the bank's function).
+- **Rule**: GIVEN table `api_audit_log`; WHEN any UPDATE/DELETE operation is attempted via API or ORM; THEN is rejected — no role has the GRANT (not `service_role`). **default retention of 5 years**, expunged at the border; the installation operator can shorten it by `AUDIT_LOG_RETENTION_DAYS`, **never below 90 days** (floor within the database's function).
 - **Enforcement**: DB (without UPDATE/DELETE GRANT; RLS only with INSERT/SELECT policy) + `public.fn_expurgar_auditoria_vencida` (`security definer`, without row selector, revoked from anon/authenticated, granted only to `service_role`) batch call by cron `app/api/v1/cron/data-retention`. Each round that erases something records `retention.sweep_run` with the count — the track records the erosion itself.
 - **There is no cold/S3 layer.** This line promised "hot 90 days + S3 cold storage with lifecycle" and **none of this was ever built** (2026-08-14 audit: zero instances of archiving linked to the audit log; the only trace was a `COMMENT ON TABLE`). In a self-host product there is nowhere to archive: the customer's Storage is the same quota of 1 GB, already divided with `whatsapp-media`.
 - **Exception**: DBA can delete manually only with double-confirmation and double audit (rare: PII collection error that needs to be purged).
@@ -228,7 +228,7 @@ The number leaves here on purpose — number gets old, command doesn’t:
 - **Type**: Hard constraint
 - **Rule**: GIVEN sending an outbound message with media; WHEN media size > 1MB; THEN the file is uploaded to Supabase Storage (bucket `whatsapp-media`) first, and the signed URL is passed to WAHA.
 - **Enforcement**: API send + WAHA client wrapper.
-- **Exception**: Media <1MB pode ir inline (aceitável performance-wise). Mídia >16MB is rejected in the UI before uploading.
+- **Exception**: Media <1MB can be inline (acceptable performance). Media >16MB is rejected in the UI before uploading.
 
 ### W-09 — Group messages do not create leads
 - **Origem**: Sub-PRD 03 §3.10 (edge cases)
@@ -251,7 +251,7 @@ The number leaves here on purpose — number gets old, command doesn’t:
 - **Enforcement**: Cron `sync-sessions` + alerta.
 - **Exception**: Super-admin with runbook can force `docker volume rm` + rescan.
 
-### W-12 — Cron `recover-stuck-messages` marca `sending` >5min como `failed`
+### W-12 — Cron `recover-stuck-messages` marks `sending` >5min as `failed`
 - **Origin**: Sub-PRD 03 §3.10
 - **Type**: Hard constraint
 - **Rule**: GIVEN a message with `status='sending'`; WHEN `created_at < now() - 5 min`; THEN the cron changes it to `status='failed'`, emits event `message.failed` and notifies the attendant in interactive mode.

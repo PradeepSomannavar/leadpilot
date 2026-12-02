@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# DeskcommCRM — instalador self-host para VPS (HostGator).
+# DeskcommCRM — self-host installer for VPS (HostGator).
 #
 # Idempotent: can run again without ruining anything. Host dependencies: only
 # docker, docker compose, git, openssl, curl. psql/bootstrap runs via Docker.
@@ -1582,7 +1582,7 @@ gen_b64() { openssl rand -base64 32; }
 : "${WACALLS_ADMIN_USER:=deskcomm}"
 : "${WACALLS_ADMIN_PASSWORD:=$(gen_hex)}"
 : "${WACALLS_API_TOKEN:=$(gen_hex)}"
-# O container WAHA espera o HASH SHA512 hex; o app envia o plaintext no X-Api-Key.
+# The WAHA container expects a hex SHA512 HASH; the app sends plaintext in X-Api-Key.
 WAHA_API_KEY_SHA512="$(printf '%s' "$WAHA_API_KEY" | openssl dgst -sha512 -hex | awk '{print $NF}')"
 UPSTASH_REDIS_REST_TOKEN="$SRH_TOKEN"
 c_grn "$(t "✓ segredos prontos")"
@@ -1916,7 +1916,7 @@ esac
   envq AI_PROVIDER "${AI_PROVIDER:-anthropic}"
   # `${ANTHROPIC_API_KEY:-}`, not `$ANTHROPIC_API_KEY`: who chooses OpenRouter
   # or OpenAI never passes through the Anthropic field, and under `set -u` (line
-  # 12) the unassociated variable crashed the AQUI script — in the middle of writing
+  # 12) the unbound variable terminated the script HERE — in the middle of writing
   # the .env, leaving the file half finished and the installation unable to continue.
   envq ANTHROPIC_API_KEY "${ANTHROPIC_API_KEY:-}"
   envq AI_GATEWAY_API_KEY "${AI_GATEWAY_API_KEY:-}"
@@ -2432,7 +2432,7 @@ step "$(t "Puxando a imagem e subindo os serviços")"
 # release: a new package in GHCR is born PRIVATE until someone changes the
 # visibility by hand; the git tag exists minutes before the images; and GHCR may be down.
 #
-# Without this guard, a NOVA installation would die at step 9 — with the
+# Without this guard, a NEW installation would die at step 9 — with the
 # database already provisioned and the .env already written. The following
 # `up -d` does not need the pull: the worker and scheduler have `build:` next
 # to `image:`, and Compose builds them when the image does not exist (measured).

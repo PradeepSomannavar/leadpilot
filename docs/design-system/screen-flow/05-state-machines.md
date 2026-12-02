@@ -120,7 +120,7 @@ stateDiagram-v2
 
 Sub-PRD 06 §3.9 + Sub-PRD 01 §3.6. SLA D+7 (data_request) / D+15 (redact).
 
-The data request (`data_request`) — including what arrives via Nuvemshop — remains at `received` until approved by the admin; nothing is assembled or shipped before it (doc 134, option A). In the bank, `approved` is not a value of `status`: approval writes `processing` and emits the event that the worker consumes.
+The data request (`data_request`) — including what arrives via Nuvemshop — remains at `received` until approved by the admin; nothing is assembled or shipped before it (doc 134, option A). In the database, `approved` is not a value of `status`: approval writes `processing` and emits the event that the worker consumes.
 
 ```mermaid
 stateDiagram-v2

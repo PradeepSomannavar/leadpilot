@@ -12,7 +12,7 @@ guys. The intermediate creation of the policy left the baseline. The fence and t
 da view passed together (24 cases in 2 files). The original migrations and the
 final policy of 0807 remain intact.
 
-O baseline medido tem SHA256
+The measured baseline has SHA256
 `04651de6660552895f88858ae8ffc608c90f4272be77a896ae733db0c4a98345`.
 It was applied twice to the VPS bench of candidate `8866339`, on the volume
 itself preserved, and installed from scratch in part 7 of run `40400799649`. THE
@@ -99,7 +99,7 @@ Model proof is not claimed by reading PDF; the measured seam is the MCP input.
 
 Part 7 of run `40400799649` recorded the above six cases as green
 (job `121847899398`, 42 cases in total, 16.5 minutes of testing). The HEAD of the PR was
-`0a52385384baf59f9bc0135789c91168bf9f91bc`; o checkout de merge compilado foi
+`0a52385384baf59f9bc0135789c91168bf9f91bc`; the compiled merge checkout was
 `111bbf7581aeedca43a5525692683a9259b51b81`. Product comparison, baseline,
 spec, seeds and workflow between them is empty. The artifact `12690158434` had the digest
 checked before extraction restricted to the three images.

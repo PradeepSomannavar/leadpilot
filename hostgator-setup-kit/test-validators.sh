@@ -203,7 +203,7 @@ echo "URL do Supabase: quem responde tem de ser o GoTrue, não qualquer servidor
 #
 # The double reproduces what was MEASURED, without a key (the URL
 # is asked before the keys, so the validator has no apikey to send):
-#   - Envoy self-hosted e gateway da nuvem: /auth/v1/health → 401 (o gateway
+#   - Self-hosted Envoy and cloud gateway: /auth/v1/health → 401 (the gateway
 #     requires apikey; no one from GoTrue has responded yet); /auth/v1/verify is the
 #     OPEN route (email link) and the person who responds is GoTrue: 400 with his JSON.
 #   - Coolify on 8000: 302 with HTML redirection to /login, on everything.
@@ -1821,7 +1821,7 @@ vr_ok() {  # vr_ok <description> <expected> <driver found> <network> <project br
   else printf '  ✗ %s  (deu %s, esperava %s)\n' "$desc" "$real" "$esperado"; fail=1; fi
 }
 vr_ok "bridge existente → segue"                  ok            bridge  coolify    crm_proxy
-# Without this case, the NOVA installation in host mode dies: the project's
+# Without this case, the NEW installation in host mode fails: the project's
 # bridge does not yet exist (this installer creates it), and refusing here
 # would only allow those who had already installed it to install it before.
 vr_ok "a bridge do PROJETO ainda não existe → cria" criar       ""      crm_proxy  crm_proxy
@@ -2453,7 +2453,7 @@ echo "packaging: a instalação resolve a última versão publicada"
 
 echo "packaging: a instalação GRAVA a versão resolvida (não só sabe qual é)"
 # The proof above shows that the function chooses right; This shows that the
-# install.sh is the USA. They are different things, and the difference is not academic:
+# install.sh USES it. Those are different claims, and the distinction is not academic:
 # I sabotaged the install to return to recording fixed `:latest` and the ENTIRE suite
 # turned green, because nothing linked the function to the file that the client receives.
 #
@@ -2572,7 +2572,7 @@ echo "integração: os TRÊS provedores de IA que o instalador oferece"
 #       "OPENROUTER_API_KEY inválido / corrija o .env" with the right .env.
 #   [3] OpenAI → whoever chooses OpenAI never goes through the Anthropic
 #       field, and the block that writes the .env would do `envq ANTHROPIC_API_KEY
-#       "$ANTHROPIC_API_KEY"` sem default. Sob `set -u` isso aborta o `{ … } >
+#       "$ANTHROPIC_API_KEY"` without a default. Under `set -u`, this aborts `{ … } >
 #       .env` in the middle: file half finished, installation with no way to continue.
 #
 # The measured path is `--yes`, because that's what `update.sh` and the 2nd run
@@ -3507,7 +3507,7 @@ echo "e-mails de acesso: o aviso da 1ª atualização respeita a topologia"
 # Supabase on their own VPS to another account. For the entire update.sh, until the end:
 #   - Supabase itself outside the kit: checks SITE_URL in HIS .env, without sbp_;
 #   - single-server: nothing to check (the kit writes SITE_URL and
-#     ADDITIONAL_REDIRECT_URLS), nenhum aviso.
+#     ADDITIONAL_REDIRECT_URLS), no warning.
 TMP_AVISO_TOPO="$(mktemp -d)"
 (
   montar_vps "$TMP_AVISO_TOPO" "crmtopo" <<'STUB'

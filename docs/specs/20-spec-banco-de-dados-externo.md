@@ -79,7 +79,7 @@ Organization › Data and access.
 
 ### Agent Tools
 
-The second clipping from #1130. The agent working at WhatsApp reads the external bank
+The second clipping from #1130. The agent working at WhatsApp reads the external database
 by two tools MCP (`lib/mcp/tools/dados-externos.ts`):
 
 - `crm_describe_external_data` (`read`) — live catalog for the model
@@ -143,4 +143,4 @@ instructed to treat it as given.
 
 - Synchronize/import external tables for CRM entities.
 - Unrestricted SQL console for the operator.
-- Writing on the external bank by DeskcommCRM.
+- Writing on the external database by DeskcommCRM.

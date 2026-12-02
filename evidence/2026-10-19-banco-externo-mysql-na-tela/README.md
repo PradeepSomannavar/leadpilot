@@ -2,7 +2,7 @@
 
 **Type:** HISTORY (manual screen capture, cropped only in the functionality area).
 
-**Against which code:** image built from the head of #2639, `208e55ad4` (brings #2638 and #2640 below), running on a VPS with the `baseline.sql` of this commit applied. Bank on the other side: MySQL 8.4 disposable, with dummy data (`loja_teste`: 3 products, 2 orders).
+**Against which code:** image built from the head of #2639, `208e55ad4` (brings #2638 and #2640 below), running on a VPS with the `baseline.sql` of this commit applied. Database on the other side: MySQL 8.4 disposable, with dummy data (`loja_teste`: 3 products, 2 orders).
 
 | Archive | What proves |
 |---|---|

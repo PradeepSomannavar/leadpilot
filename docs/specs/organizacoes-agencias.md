@@ -2,7 +2,7 @@
 
 ## Scope and target
 
-**Optional installation module, switched off at the factory** (doc 321, alternative 1A): `agencias` to `lib/instalacao/modulos.ts`, switch `MODULO_AGENCIAS` to `platform_config`, connected to `/admin/sistema`. When turned off, the routes `/api/v1/agencia/*` and `/api/v1/admin/tenants/[id]/agencia` respond 404, the screens and the card disappear, and the bank ignores the branch sessions (`fn_agencias_ligado()`, migration 9379, within `fn_agencia_pode_gerir`, `fn_agencia_autoridade` and `fn_support_context`): no branch policy grants access. Connected, each agency is still enabled one by one in the company panel. Without enabling agency, organizations continue to use their direct links and existing global management. Initial contribution basis: `25102672f3082928369db90ed82838d6ea630fc9`; Check for updates before publishing.
+**Optional installation module, switched off at the factory** (doc 321, alternative 1A): `agencias` to `lib/instalacao/modulos.ts`, switch `MODULO_AGENCIAS` to `platform_config`, connected to `/admin/sistema`. When turned off, the routes `/api/v1/agencia/*` and `/api/v1/admin/tenants/[id]/agencia` respond 404, the screens and the card disappear, and the database ignores the branch sessions (`fn_agencias_ligado()`, migration 9379, within `fn_agencia_pode_gerir`, `fn_agencia_autoridade` and `fn_support_context`): no branch policy grants access. Connected, each agency is still enabled one by one in the company panel. Without enabling agency, organizations continue to use their direct links and existing global management. Initial contribution basis: `25102672f3082928369db90ed82838d6ea630fc9`; Check for updates before publishing.
 
 Agency authorization is independent of the commercial plan. The global administrator configures the enabling, limiting and inclusion of clients in the agency's commercial agreement, both when creating and editing an organization. The agency does not change these authorizations.
 
@@ -22,7 +22,7 @@ Only direct membership `admin`, accepted and not revoked, from a qualified and a
 
 The audit preserves `actor_user_id`, client, agency and delegated session, including in the callback OAuth without a cookie with a validated state identity. Agency delegation is not registered as global administrator action. After leaving, a legitimate direct link continues to be valid with its own role.
 
-Creating invitations, changing memberships and issuing permanent tokens through delegated access are blocked in this first section. There is guard on the effect routes and triggers in the bank to prevent bypassing by PostgREST. Acceptance of an existing invitation requires leaving the delegation. The detailed permissions editor by role and revocable delegated credentials are for another step. The customer brand continues to use the resolver per organization; delegation does not change the global brand.
+Creating invitations, changing memberships and issuing permanent tokens through delegated access are blocked in this first section. There is guard on the effect routes and triggers in the database to prevent bypassing by PostgREST. Acceptance of an existing invitation requires leaving the delegation. The detailed permissions editor by role and revocable delegated credentials are for another step. The customer brand continues to use the resolver per organization; delegation does not change the global brand.
 
 ## Creation, quota and lifecycle
 

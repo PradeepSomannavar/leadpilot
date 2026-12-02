@@ -69,7 +69,7 @@ reapplication of the final combination.
 Previous candidates' E2E failures occurred in image preparation or
 budget, before a full test of the combination. IC repairs do not replace
 the result of the new head's five mandatory checks. Docker was not rotated,
-bank, CRM build, on-premises E2E, or the entire governance suite in this worktree.
+database, CRM build, on-premises E2E, or the entire governance suite in this worktree.
 
 Course security reading found no real credentials in high standards
 confidence applied to sources; the connection literals found are fixtures of the
@@ -101,4 +101,4 @@ about preparation Supabase. ESLint of the test and `git diff --check` passed.
 In the photograph before repair, `build-and-size`, `invariants`, `e2e` and
 `imagens-ok` were green on GitHub; only `verify` was red. This proof
 belongs to the previous head and does not replace the new head's five checks. They were not
-typecheck, build, Docker, bank or local E2E are executed on this resume.
+typecheck, build, Docker, database or local E2E are executed on this resume.

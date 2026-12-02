@@ -43,7 +43,7 @@ precisely from those who produced it.
 
 | Verification | Result |
 |---|---|
-| Sheet continua aberto | sim |
+| Sheet remains open | yes |
 | The line enters marked "now" | yes |
 | Typed text does NOT leak onto the | yes — reason names the field, never the value |
 | Name ONLY the changed field | yes, **after repair** |

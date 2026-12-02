@@ -26,7 +26,7 @@ Existing RLS and define fences remain unloosened. Regressions from MCP, Joint To
 
 After there are collectives, the rollback maintains compatible schema and processor. Disabling new entries and patching forward is safe; indiscriminately returning to an image that is unknown to the collective is not a proven reversal. Own backup/image manifest precede promotion; bank restore is not automatic.
 
-## Sistema Vivo — artifacts
+## Living System — artifacts
 
 1. Input: current actor/review, schedule and `fn_calendar_service_check` sources.
 2. Output: REST/MCP handlers, preview, receipts, crons and factual context.

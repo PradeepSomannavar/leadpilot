@@ -17,7 +17,7 @@
 1. Open **a** new conversation on ChatGPT and paste the **Style Block** below as the first message, alone.
 2. Then paste one prompt at a time, in the order of this document.
 3. Always ask for **PNG with transparent background**. If it comes with a background, ask for *"same image, transparent background"* — don't regenerate from scratch, otherwise the scene will change.
-4. A partir da segunda imagem, comece com: *"Same style, same camera angle, same lighting and same palette as the previous image."*
+4. From the second image onward, start with: *"Same style, same camera angle, same lighting and same palette as the previous image."*
 5. Name the files exactly like the ID of each block.
 
 **Rule that saves rework:** no image has text. Labels, numbers and names come in as HTML on top. Text inside PNG is not read by search engines or AI crawlers, cannot be translated and is aliased on a retina screen.

@@ -163,7 +163,7 @@ distinction, he red.
 blocks breaks the `update.sh` of every clone with later vocabulary. I had applied this
 lesson correctly to `agent_inbox_items` **minutes earlier**, and the sister missed it — the standard
 Caught in one incident gives an alibi to the others. Caught by `baseline-constraint-reconstruida.test.ts`.
-2. **New Kind diverging between bank and TypeScript** — caught by
+2. **New Kind diverging between database and TypeScript** — caught by
 `vocabulario-banco-x-typescript.test.ts`.
 
 Both turned green **after** being corrected, with a clean run. Registration here because the output is clean
@@ -219,13 +219,13 @@ They are different things and the difference is declared.
 Discovered when unlocking the screen test. **Not specific to this epic.**
 
 `.env.local` of a work checkout points to the cloud, and Playwright uploads the app with
-`next start`, which carries it. The suite created test organizations, users and agents in the real bank
+`next start`, which carries it. The suite created test organizations, users and agents in the real database
 — going green. The org `e2e-test-org` has been in production **since 2026-04-29**: didn't get there yet
 accident of a session, arrived because *it was normal behavior*.
 
 **Isolating `webServer` wasn't enough** — and that was the discovery that matters. Seed scripts read
 `.env.local` **direct from disk**, ignoring `process.env`, and the specs call them alone in the middle of the
-test. The symptom you reported: the TOTP factor at `.e2e-creds.json` did not exist at the local bank,
+test. The symptom you reported: the TOTP factor at `.e2e-creds.json` did not exist at the local database,
 because it had been created in the cloud. **93 files** have this pattern.
 
 ### The three layers of repair
@@ -265,7 +265,7 @@ alone wasn't enough: he already missed a `env is not defined` in this same serie
 `tests/e2e/agente-papeis-operador.spec.ts` — **7/7 passed in 1.8 min** against Supabase local.
 
 The central case is `salvar → RECARREGAR → conferir`. Component testing measures the component; between the
-user choice and bank there are the form, the server action, the Zod, the `VERSION_COLUMNS` of
+user choice and database there are the form, the server action, the Zod, the `VERSION_COLUMNS` of
 **six** files and the `SELECT` that rereads — each can lose a field without breaking any units.
 
 **Sabotage that proves the test:** I removed `operator_enabled` from `SELECT` from **one** of the six files
@@ -318,8 +318,8 @@ This worktree **does not have `.env.local`**. A script that reads it from disk f
 instead of writing to the cloud. Isolation no longer depends on discipline and starts to depend on
 absence of the file — which is the kind of guarantee you don't forget.
 
-**Proof:** `agente-novo-e-uso` **5/5 passed** against the LOCAL bank (it was **0/5**, by MFA — the factor
-from the bank did not match the one from the file, precisely because the seed went to the cloud).
+**Proof:** `agente-novo-e-uso` **5/5 passed** against the LOCAL database (it was **0/5**, by MFA — the factor
+from the database did not match the one from the file, precisely because the seed went to the cloud).
 
 ---
 
@@ -399,7 +399,7 @@ Until then, what is proven is the **mechanism** (the tool and the name disappear
 
 | # | what | why did you stay | where it closes |
 |---|---|---|---|
-| 1 | **Content** of the status block (`stage: 'qualifying'`) remains raw | `update_lead_state` needs it to book the next internship | step 6, along with the tool |
+| 1 | **Content** of the status block (`stage: 'qualifying'`) remains raw | `update_lead_state` needs it to book the next stage | step 6, along with the tool |
 | 2 | Return of tool **MCP** is not designed | removing ids would break the operation; today covers the exit gate | step 6 (Conversational without them) |
 | 3 | `projeta` is **optional** in the `buildOpening` type | `tests/invariants/**` is frozen by hook; mandatory would force edit invariant | when there is legitimate flip |
 | 4 | **Test** button does not exercise any guardrail | `runAgent` deprecated doesn't matter `runBeforeSend` | step 5 |
@@ -411,7 +411,7 @@ Until then, what is proven is the **mechanism** (the tool and the name disappear
 | 10 | ~~Button `Testar` without guardrail~~ | ✅ **done** — evaluates the text and declares the 9 gates that cannot be evaluated | — |
 | 11 | ~~User journey on the new screen~~ | ✅ **done** — `agente-papeis-operador.spec.ts`, 7/7 | — |
 | 12 | ~~Probes reading `.env.local` from disk~~ | ✅ **migrated** — 0 files read from disk; gate covers `scripts/` + `tests/` + `tests/e2e/` (188 cases) | — |
-| 14 | **total** rate (with RUN tools) — what would calibrate the control | requires MCP real against real data: worker + bank | when there is an environment |
+| 14 | **total** rate (with RUN tools) — what would calibrate the control | requires MCP real against real data: worker + database | when there is an environment |
 | 15 | 3 natives with no equivalent in the catalog (`save_lead_note`, `open_human_case`, `provide_case_update`) | exposing equivalents is a product decision, not a refactor decision | when the catalog grows |
 | 13 | ~~e2e fixtures in production~~ | ✅ **removed** on 2026-08-06 — 2 orgs, 5 users, 57 contacts, 144 messages, 56 leads, 18 agents | — |
 | 16 | 🐛 **It is not possible to delete an organization** | the audit trigger inserts `api_audit_log` referencing the org that cascade just deleted → FK violation | investigating |

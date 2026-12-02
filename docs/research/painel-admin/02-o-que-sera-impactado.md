@@ -102,7 +102,7 @@ same person — which is exactly the premise of an "admin mode", not a
 Returns `{ user, platformAdmin: { user_id, scope, mfa_required } }`.
 The field **`scope`** exists in the table and is read (`:47`, `:67`) but **nothing in the gate o
 query** — no `if` over `scope` in the entire file. It is an axis of
-authorization already modeled at the bank and not exercised; if the new panel needs
+authorization already modeled at the database and not exercised; if the new panel needs
 "can change credentials" vs "only reads", `scope` is the place that already exists.
 
 The header (`:14-17`) states that **the middleware already performs an early check via
@@ -344,7 +344,7 @@ It's the most important paragraph in the entire standard — `updateBranding.ts:
 > cover the difference. A POST directly to the action, with a `aal1` session from a
 > platform admin, enters: `is_platform_admin` responds 'this person HAS the role',
 > which is a REGISTRATION policy, not a SESSION policy. And, unlike the brand by
-> organization, here the bank has NO way of closing the hole — the writing goes through
+> organization, here the database has NO way of closing the hole — the writing goes through
 > `service_role`, and Postgres does not see the AAL of a GoTrue session."*
 
 **Every new server action on the panel has this hole by construction.** Whoever uses it
@@ -388,17 +388,17 @@ someone not to trust the screen"*.
 
 `/admin/google` does the same in miniature: `atualizadoEm` + the origin of what is in
 force, because *"whoever has the pair at `.env` and opens this empty screen concludes that there is no
-nothing configured — and the precedence (bank first) becomes invisible"*
+nothing configured — and the precedence (database first) becomes invisible"*
 (`google/page.tsx:62-65`).
 
-### 3.4 Precedence: bank > `.env`, and `.env` is NOT deleted
+### 3.4 Precedence: database > `.env`, and `.env` is NOT deleted
 
 `lib/branding/instalacao.ts:13-21` — the paragraph the entire epic needs
 respeitar:
 
 > *"The kit's `agent.sh`, if the update fails, only reverts the IMAGE (`APP_IMAGE`) —
 > not the schema, not the `git checkout`. And `update.sh` applies the baseline BEFORE
-> pull the image. In other words: the rollback puts OLD CODE on NEW BANK for
+> pull the image. In other words: the rollback puts OLD CODE on NEW DATABASE for
 > construction. Old code does not know this table; if the brand only existed here,
 > she would DISAPPEAR in the middle of a rollback — the worst possible moment for the customer
 > discover yet another problem. With the `.env` intact, the brand degrades to the value
@@ -419,14 +419,14 @@ rollback**; the app **only reads** it. Neither action writes to the file.
 
 > *"New code over old schema … makes PostgREST return `42703` for the line
 > entire — not a row with a missing column. `lerLinha` treats this as 'the
-> bank didn't speak' and the resolver falls to `.env`… In other words: whoever didn't apply to 0158
-> lose the BANK brand, not just the logo, until applied."*
+> database didn't speak' and the resolver falls to `.env`… In other words: whoever didn't apply to 0158
+> lose the DATABASE brand, not just the logo, until applied."*
 
 If the new panel puts N configurations in the same singleton table, **one column
 unapplied new one drops the N**. This is a strong argument in favor of a table
 key→value, or from a table per domain, rather than a fat singleton.
 
-### 3.6 The resolver NEVER launches
+### 3.6 The resolver NEVER throws
 
 `instalacao.ts:321-331` and `saida.ts:31-43`. `marcaDaInstalacao()` is called
 `app/layout.tsx`, *"which wraps the entire product — an exception here is 500 in
@@ -475,7 +475,7 @@ invalidation does not reach, (4) fails outside of memo. Four pieces, not one.
 `worker` keeps `build:` **next to** the image (`:94-97`), and the comment
 `:58-68` explains: with both present, Compose uses the image when it exists and
 builds when not — additive change, registry down falls into behavior
-antigo.
+old.
 
 ### 4.2 `worker` DOES NOT see the invalidation of `app` — the exact line
 
@@ -484,7 +484,7 @@ antigo.
 > *"── `worker` is a SECOND process and never sees invalidation ──
 > `Dockerfile.worker` creates its own process. It doesn't render mark today —
 > measured: none of `lib/branding`'s 8 call sites are at `workers/`. When
-> render (e-mail, PDF), the rule is to READ FROM THE BANK WHEN SENDING, without memo: a send is
+> render (e-mail, PDF), the rule is to READ FROM THE DATABASE WHEN SENDING, without memo: a send is
 > rare compared to a render, the cost of a read is irrelevant there, and a memo
 > that process would deliver the old brand for up to an entire TTL without anyone having
 > how to understand."*
@@ -498,7 +498,7 @@ workers/lgpd-export-worker.ts:57:import { marcaDaSaida } from "@/lib/branding/sa
 
 And `marcaDaSaida` calls `marcaDaInstalacao()` (`lib/branding/saida.ts:52`, `:184`) —
 which is the function WITH a `globalThis` memo and a TTL of 30s. In other words: the case that the
-commentary predicted how the future came, and the rule it prescribed ("read from the bank
+commentary predicted how the future came, and the rule it prescribed ("read from the database
 upon sending, without memo") **was not applied**. The worker's LGPD PDF may come out with the
 mark up to 30s ago. Small impact (30s), but it's the **mechanism** that matters:
 There is nothing to alert you when a second process starts reading cached config.
@@ -517,7 +517,7 @@ Measured and written in `lib/instalacao/ambiente.ts:10-16`:
 Custo: changes to `.env` are only valid **after recreating the container**. It's exactly the
 SSH that epic wants to eliminate.
 
-**(2) Reading the bank EVERY USE — this is what the AI worker already does, and it works.**
+**(2) Reading the database EVERY USE — this is what the AI worker already does, and it works.**
 `lib/agent-engine/edge/llm/credentials.ts:15-16`:
 
 > *"The config is read from the DB EVERY call (`resolveOrgLlmConfig`) — change
@@ -531,7 +531,7 @@ A credencial BYOK vive em `ai_provider_credentials` (AES-256-GCM, colunas
 
 **This is the drawing answer to the epic's question:** the mechanism by which the
 worker knows is **not to cache**. There is no push, there is no invalidation
-cross-process, there is no signal. Anyone who needs to see a change immediately reads from the bank on
+cross-process, there is no signal. Anyone who needs to see a change immediately reads from the database on
 instant of use.
 
 **(3) `event_log` — exists, but is CLOSED for configuration.**
@@ -552,7 +552,7 @@ new**, which is possible — but it means creating a path that does not exist to
 CLAUDE.md prohibits the middle ground (issue without consumer).
 
 **(4) TTL — the floor, which invalidation does not reach.**
-`instalacao.ts:223-229`, 30s, justified by *"direct editing in the bank (`psql`), and
+`instalacao.ts:223-229`, 30s, justified by *"direct editing in the database (`psql`), and
 a second replica on the day it exists"*.
 
 ### 4.4 What this means for the dashboard
@@ -573,7 +573,7 @@ Configuration reaches cron because it reaches `app`.
 notification channel between processes, and the repo doctrine pushes against creating a
 (`event_log` without consumer is anti-pattern). The path that the product has already validated is
 **reading at the point of use, without caching**, and only caching where the invalidation reaches the
-reader. A panel that puts the facility's AI credentials into the bank must follow
+reader. A panel that puts the facility's AI credentials into the database must follow
 `resolveOrgLlmConfig`, **no** `marcaDaInstalacao`.
 
 ---
@@ -608,9 +608,9 @@ Two "new key arrives alone" patterns, both called by `update.sh`:
   including the line with an empty value — which is presence, not a gap. Only the ABSENCE of
   line is filled."* And exits early if `.env` is not writable (`:766`).
 - **`ensure_encryption_key`** (`_common.sh:1019-1038`, called at `update.sh:392`)
-  — generates `openssl rand -hex 32`, writes to `.env` **and sows in the bank**
+  — generates `openssl rand -hex 32`, writes to `.env` **and sows in the database**
   (`private.app_secrets`), because *"Supabase does not allow configuring the key via
-  bank parameter"*. It is the cipher master key that `/admin/google` uses.
+  database parameter"*. It is the cipher master key that `/admin/google` uses.
 
 **Therefore: the epic has the path ready.** New configuration that requires
 secret in `.env` is added to `update.sh` with a helper like these. What does he
@@ -768,11 +768,11 @@ by `resolveOrgLlmConfig` (`credentials.ts:5-6`, `:94-96`) and **directly from
 Putting together what the repo has already decided, the minimum gate to change the AI key of the
 installation is:
 
-1. **`requirePlatformAdmin()`** — nunca `loadAuthUser()` + a flag
+1. **`requirePlatformAdmin()`** — never `loadAuthUser()` + the flag
 (`updateBranding.ts:45-62`: without this, a direct POST in the action with session `aal1`
-enters, and the bank cannot close the hole because the writing goes through `service_role`).
+enters, and the database cannot close the hole because the writing goes through `service_role`).
 2. **`scope === "full"`**, in the pattern of `lib/extensions/http.ts:70` — the axis exists
-at the bank and only one call site uses it.
+at the database and only one call site uses it.
 3. **`aal2` in session**, in the pattern of `lib/extensions/http.ts:80` — both
 combined conditions, not one. Changing the installation's AI key is repointing the
 LLM spend from **all tenants**; is an action with a greater radius than installing a
@@ -931,7 +931,7 @@ installation administration that ignores `/app/extensions` leaves the
 they talk about "available packages" / "guides", not "plugins" or "marketplace". One
 panel that introduces "extensions" with another meaning collides with what exists.
 
-### 7.5 A varredura completa pedida
+### 7.5 The requested full scan
 
 ```console
 $ grep -ril "extens|plugin|marketplace|manifest" lib app components hooks workers
@@ -967,7 +967,7 @@ test code, not execution. An entry `/admin` in the catalog was **not
    added or run** to observe the red result.
 2. **I didn't open any screens.** Zero visual evidence, zero Playwright. Everything is reading
 static. `CLAUDE.md`'s DoD 12 was not exercised.
-3. **I did not measure the bank.** None `psql`: I did not check grants for `platform_branding`,
+3. **I did not measure the database.** None `psql`: I did not check grants for `platform_branding`,
 `platform_google_oauth` or the 5 extension tables, nor the RLS policies.
 What I say about "RLS on, zero policies, grants revoked" is **a quote from
 comments** from `updateBranding.ts:36-38` and `google/page.tsx:50-52`, not measurement.

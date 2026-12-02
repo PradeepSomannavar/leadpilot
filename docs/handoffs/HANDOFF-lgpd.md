@@ -15,7 +15,7 @@
 
 | Step | Before | Status |
 |---|---|---|
-| **Create** request via API | ❌ the app sent `customer_redact`; the bank only accepts `redact` → violated the constraint | ✅ fixed (`090c59e`) |
+| **Create** request via API | ❌ the app sent `customer_redact`; the database only accepts `redact` → violated the constraint | ✅ fixed (`090c59e`) |
 | **Find** in the list | ❌ filter returned empty, **silent** | ✅ fixed |
 | **Approve** via screen | ❌ the page fell into the error boundary | ✅ fixed |
 | **Process** in worker | ❌ the worker **refused** the common type with `wrong_request_type` | ✅ fixed |
@@ -34,7 +34,7 @@ only be updated to DEFAULT"*), the function **aborted in step 1** and **nothing 
 **Correction:** remove the assignment — the column derives from `email`, and the same `UPDATE` already does
 `email = null`.
 
-**Premise validated in a real bank before accepting:** there was a chance that the expression would produce
+**Premise validated in a real database before accepting:** there was a chance that the expression would produce
 **empty string** instead of `null`, which would keep the normalized email **readable** after
 anonymization — we would exchange a bug that pops for one that **leaks silently**. Confirmed that it resets.
 
@@ -45,7 +45,7 @@ not that it works.
 
 ## Finding 2 — vocabulary divergence in 3 layers (corrected)
 
-| Layer | Spoke | Bank accepts |
+| Layer | Spoke | Database accepts |
 |---|---|---|
 | TS type (**3 different statements**) | `customer_redact`, `customer_data_request` | `redact`, `data_request` |
 | UI (5 local label maps) | ditto | ditto |
@@ -57,7 +57,7 @@ not that it works.
 ### 🔴 The most serious level — a royal request silently refused
 
 `lgpd-redact-worker` **refused** `redact` (anonymize ONE customer, the common case) with
-`wrong_request_type`. **There has been a line `redact` stopped at the bank for some time: a request from a holder who
+`wrong_request_type`. **There has been a line `redact` stopped at the database for some time: a request from a holder who
 it came in and the processor rejected it.** Nobody knew.
 
 > It's not a screen or type bug. It's a holder exercising a right, and the system saying *"no
@@ -71,9 +71,9 @@ UI/routes/cron files + 2 aligned workers.
 
 ## ⚠️ UNcorrected debt — same class, ready to explode
 
-`lib/lgpd/types.ts` still declares values that the bank rejects:
+`lib/lgpd/types.ts` still declares values that the database rejects:
 
-| Field | Type declares | Bank accepts |
+| Field | Type declares | Database accepts |
 |---|---|---|
 | `source` | `admin_panel` | `nuvemshop`, `manual`, `api`, `support` |
 | `status` | `pending_review` | `received`, `processing`, `completed`, `failed`, `expired` |
@@ -124,7 +124,7 @@ irreversibly).
 | Commit | What |
 |---|---|
 | `f33119b` | the anonymization runs again — and the test starts to prove the cycle |
-| `090c59e` | LGPD starts speaking the bank's vocabulary |
+| `090c59e` | LGPD starts speaking the database's vocabulary |
 
 **Reusable asset created:** `scripts/seed-e2e-tenant-b.ts` — full org, admin with TOTP,
 pipeline, lead and holder. Used for realtime negatives (already used), destructive tests and

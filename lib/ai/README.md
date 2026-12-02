@@ -17,7 +17,7 @@ grep -nE '^\s*id: "' lib/ai/pontos/registro.ts
 
 ## Which model and which key
 
-- The choice of model is **per organization and per point**, at the bank (`ai_purpose_bindings`), validated
+- The choice of model is **per organization and per point**, at the database (`ai_purpose_bindings`), validated
   contra o registro.
 - Key is BYOK by organization (`ai_provider_credentials`, encrypted). Without it, fallback is key
 env platform — see `lib/agent-engine/edge/llm/credentials.ts` header.

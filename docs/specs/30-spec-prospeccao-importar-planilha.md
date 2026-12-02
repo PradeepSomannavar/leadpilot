@@ -54,7 +54,7 @@ values($1,$2,$3,$4,$5) on conflict do nothing
 → closes with `search_status='succeeded'`, `result_count`, `skipped_count` and **um**
 `audit("prospecting.search_completed", {total, inseridos, duplicados, invalidos, classes_puras})`.
 
-### 1.3 What the bank already guarantees (baseline, appendix to 0369/0370/0506)
+### 1.3 What the database already guarantees (baseline, appendix to 0369/0370/0506)
 
 - `unique (organization_id, place_id)` and `unique index prospecting_phone_once_org (organization_id, phone) where phone is not null` → the same company/phone number **does not enter the organization twice**, regardless of which search it comes from.
 - Trigger `prospecting_refuse_erased` → silent refusal (`return null`) who was anonymized, comparing HMAC from `place_id` **or** from the phone.
@@ -105,7 +105,7 @@ automatic column mapping, refused row reporting and the rest of the mat unchange
 
 ---
 
-## 3. Desenho
+## 3. Design
 
 ### 3.1 Neutral reader (refactor without behavior change)
 
@@ -175,7 +175,7 @@ Inside `withProspectingLock(pool, org, …)`, in a transaction:
 4. **The classification runs BEFORE the insertion, inside the lock** (`previaDaPlanilha`): phone that is already
    CRM contact (`contacts` + `contact_phones`, in both spellings of the ninth digit) and telephone
    suppressed by LGPD (the SAME hmac as trigger `prospecting_refuse_erased`) do not actually turn
-   candidate and return to the operator with the reason for each line. The bank's trigger continues to be the
+   candidate and return to the operator with the reason for each line. The database's trigger continues to be the
    second barrier — suppression cannot depend on the operator having clicked “check”.
    `result_count` = inserted; `skipped_count` = read lines that did not enter (those rejected from the
    spreadsheet, the ones crossed out here and the ones that `unique` refused in the reimport), the same account as the

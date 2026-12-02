@@ -188,7 +188,7 @@ test header; not rotated). The links enter through the same column and are clean
 - **Action:** route refuses `completar_fichas` by token (403) and accepts by session; returns the counts; audits without addresses; `faltam` > 0 when it exceeds 100.
 - **The screen:** the button calls the action and shows the message; is disabled while busy.
 - **Real data, without writing:** run the mapper on the 197 PLJR candidates and check the expected count: own website ≈ 72, Instagram **at least 61** (the networks of `socials` plus the 41 `website` which are Instagram, minus the overlap), Facebook at least 33, LinkedIn 8, Maps 197. The numbers of site, Instagram and aggregator from §1 come from approximate sort by expression in SQL, not from TypeScript code; this test is what confirms them.
-- **Screen test (DoD 12):** fresh bank from `baseline.sql`, test provider (`lib/prospecting/provedor-teste.ts`), activate a campaign and open the file, card and dossier.
+- **Screen test (DoD 12):** fresh database from `baseline.sql`, test provider (`lib/prospecting/provedor-teste.ts`), activate a campaign and open the file, card and dossier.
 
 ## 7. Owner's decisions (10/23/2026)
 1. **Complete the 197 existing ones: manual button "Complete forms"** (§3.3). The automatic tick step is left out: no one will have their chips changed without clicking.

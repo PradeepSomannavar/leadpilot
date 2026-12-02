@@ -85,7 +85,7 @@ flowchart TD
 
 ---
 
-## 4.3 Kanban drag-drop com optimistic UI + rollback
+## 4.3 Kanban drag-and-drop with optimistic UI + rollback
 
 ```mermaid
 flowchart TD

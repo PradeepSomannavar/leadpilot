@@ -14,7 +14,7 @@ document only transforms it into parts.
 
 **The real consumer** is the financial one, with six PRs waiting. Until it enters, the mechanism
 is tested end-to-end by a **test module that only exists in the battery of invariants** — never
-at `baseline.sql`, never at a customer's bank.
+at `baseline.sql`, never at a customer's database.
 
 ## The pieces
 
@@ -28,7 +28,7 @@ last reapplication and the reason for a suspension. Without `organization_id`: t
 
 `security definer`, executable only by `service_role`, fixed schema search. In order:
 
-1. checks the bank where the actor manages the installation (the same check as the extensions);
+1. checks the database where the actor manages the installation (the same check as the extensions);
 2. only accepts module names in the form of a slug, and only if their provisioner **exists** — the list of
    available modules is the set of `fn_<modulo>_provisionar()` functions delivered by the triple
    migration + baseline + MANIFEST. There is no second list to diverge from;
@@ -69,7 +69,7 @@ it would take down a module that just needed to wait.
 Consequence worth noting: a provisioner that fails with `already exists` — the message
 that the kit swallows — **no longer swallows**, because command B changes the text.
 
-## Prova
+## Proof
 
 Invariants in **new files** (`tests/invariants/` is frozen for editing):
 

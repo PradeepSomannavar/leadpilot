@@ -52,7 +52,7 @@ from the first access, from the name of the business to Inbox, skipping WhatsApp
   invitations. The invite step shows *"This installation does not send email yet"* —
   it's `RESEND_API_KEY` absent, on purpose.
 - `01-jornada-seg-a-sex.png` — Team › Service › Edit Owner schedule:
-  Monday to Friday, 08:00–18:00, `America/Sao_Paulo`. At the bank:
+  Monday to Friday, 08:00–18:00, `America/Sao_Paulo`. At the database:
   `{"windows":[{"dow":1..5,"start":"08:00","end":"18:00"}],"timezone":"America/Sao_Paulo"}`.
 - `897-preparo-google-do-dono.sql` — the SQL that simulates the owner's Google (there is no
   Google real), adapted from `evidence/triagem-15set-l10/883-preparo-google-do-dono.sql`:
@@ -61,7 +61,7 @@ from the first access, from the name of the business to Inbox, skipping WhatsApp
   sensitive title "Secret therapy on Thursdays". It is the residue that a synchronization
   before v1.17.0 would have left it — since 0225 the synchronizer writes `title` null.
 
-## What the baseline delivers (newly installed bank, before any journey)
+## What the baseline delivers (newly installed database, before any journey)
 
 Measured at Postgres of the stack, without applying any migration:
 
@@ -81,15 +81,15 @@ Measured at Postgres of the stack, without applying any migration:
 
 - `867-01-marcado-com-a-regra-desligada.png` — Calendar › New schedule ›
   "Marina Torres" (created right there, by the button `Criar "Marina Torres"`) › Thursday 17
-  › 10:00 › Confirm: **`201`**. Bank: `17/09 10:00 confirmed Marina Torres`.
+  › 10:00 › Confirm: **`201`**. Database: `17/09 10:00 confirmed Marina Torres`.
 - `867-02-ficha-sem-etiqueta-regra-desligada.png` — her file soon after:
-  **there is no line "Customer since"** and TAGS shows "—". Bank at the same time:
+  **there is no line "Customer since"** and TAGS shows "—". Database at the same time:
   `tags= | first_service_at=null | client_tag_by_system=null`.
 - Two more times, on the same screen: **Bruno Salles** (Thursday 17, 11:00) and
   **Clara Vidal** (Thursday 17, 2:00 pm). The three contacts remain unlabeled and without
   `first_service_at` while the rule is turned off.
 - `867-03-cancelando-o-unico-horario-do-bruno.png` — Calendar › Upcoming › Cancel on
-  Bruno's time, reason "Client canceled". Bank: `17/09 11:00 cancelled`. He
+  Bruno's time, reason "Client canceled". Database: `17/09 11:00 cancelled`. He
   becomes the contact whose **single** time doesn't count.
 
 ### The path to the switch, via navigation
@@ -111,7 +111,7 @@ Measured at Postgres of the stack, without applying any migration:
 - `867-07-ligado-com-o-resultado.png` — "On": `aria-checked="true"`, the status turns
   *"On: whoever makes an appointment gets the "customer" tag right away."* and the result,
   on the screen itself, it is **"2 contacts gained the tag "customer"."**
-- Bank at the same moment — `settings.crm.cliente_pela_agenda = true`, and:
+- Database at the same moment — `settings.crm.cliente_pela_agenda = true`, and:
 
   | contact | tags | `first_service_at` | `client_tag_by_system` |
   |---|---|---|---|
@@ -135,12 +135,12 @@ Clara with the label `cliente` and the "Cliente" seal; Bruno with "—" and no s
 - `867-14-automacao-quando-ganhar-a-etiqueta.png` — Webhooks › Automations › New
 automation: *"Welcome to those who become customers"*, trigger **"When a contact
 earn a tag"**, condition **Tag added contains `cliente`**, action **Add
-tag `recepcao-de-cliente`**. At the bank:
+tag `recepcao-de-cliente`**. At the database:
   `contact.tag_added | cond=[{"op":"contains","field":"event.added_tags","value":"cliente"}] | acoes=[{"type":"add_tag","config":{"tags":["recepcao-de-cliente"]}}]`.
 - `867-16-automacao-ligada.png` — the automation **starts paused** and is turned on by the
 line switch; the screen goes from "Paused" to "Active" (`is_active=true`).
 - `867-17-primeiro-horario-do-diego.png` — **Diego Matos**, new contact, first
-time (Friday 18, 15:00): `201`. At the time, without any cron, the bank already has
+time (Friday 18, 15:00): `201`. At the time, without any cron, the database already has
 `tags=cliente | client_tag_by_system=added | client_recognized_at` filled in, and
 **a line `contact.tag_added` `pending` in `event_log`** — issued by the trigger,
 not by HTTP within the transaction. The payload is
@@ -171,11 +171,11 @@ arrived on the screen.
 on, first time (Friday 18, 16:00): record with `cliente` and "Customer since".
 - `867-21-tirando-a-etiqueta-a-mao.png` — Editar contato, campo "Tags" esvaziado
 (it contained exactly `cliente`).
-- `867-22-helena-sem-a-etiqueta.png` — the record after saving: TAGS "—". At the bank,
+- `867-22-helena-sem-a-etiqueta.png` — the record after saving: TAGS "—". At the database,
 `client_tag_by_system` went from `added` to **`null`** — the owner of the label
 Now it's the team.
 - `867-23-a-etiqueta-nao-volta.png` — **new time for her** (Friday 18, 5:00 p.m.,
-`201`, two times confirmed at the bank): the form continues with TAGS "—".
+`201`, two times confirmed at the database): the form continues with TAGS "—".
 `tags=` and `client_tag_by_system=null`. **The tag does not come back.**
 
 ### Shutting down doesn't take away anyone's etiquette; reconnecting does not replace what the team took
@@ -220,7 +220,7 @@ offscreen, background `rgb(22, 21, 16)`, entire section between 48 px and 352 px
 - `897-05-conta-criada-confirme-o-email.png` — "Confirm your email".
 - `897-06-atendente-dentro-do-sistema.png` — the confirmation link read **in the box
   local** (Stack mailpit, subject "Confirm your email — DeskcommCRM") leads to
-  Inbox. Bank: `atendente.l11@qa.local | agent | confirmado=true`. **No steps
+  Inbox. Database: `atendente.l11@qa.local | agent | confirmado=true`. **No steps
   by script or SQL.**
 
 ### No screen shows title
@@ -251,7 +251,7 @@ The token came from `GET /api/v1/auth/realtime-token` within her session — bot
 | **positive control**, with the service key | `[{"title":"Terapia sigilosa as quintas"}]` |
 | `anon` alone, in view | `42501 permission denied for view` |
 
-Positive control is what prevents the optimistic reading: the security **exists** in the bank
+Positive control is what prevents the optimistic reading: the security **exists** in the database
 and still no user login reaches it. Logged in as **owner**, the same
 two queries give the same two refusals (`42501` and `42703`) — the reading is closed
 for the owner too, as migration 0261 states; and the reading that her screen gives
@@ -275,13 +275,13 @@ for the owner too, as migration 0261 states; and the reading that her screen giv
   Confirm, as Attendant: **`422 agenda_horario_indisponivel`**, with the phrase
   *"This time is already occupied in the attendant's schedule - due to another appointment or
   by Google Agenda."*. Does not say "Marcado.", **does not mention the title** (search for
-  `terapia`/`sigilos`/`quintas` in the refusal and on the entire page: false), and the bank
+  `terapia`/`sigilos`/`quintas` in the refusal and on the entire page: false), and the database
   continues with **0** appointments on 09/21.
 
 ## Quick regression
 
 - `regr-01-encaixe-1515-marcado.png` — "Other time" in a **free** slot:
-  Monday 21, 15:15, to Marina: **`201`**, "Marked.", bank
+  Monday 21, 15:15, to Marina: **`201`**, "Marked.", database
   `21/09 15:15-15:45 confirmed ui user`. The panel measures 468–876 px in a window.
   900 — Confirm remains achievable.
 - `regr-02-admin-meta-carrega.png` — `/admin/meta` as platform admin: **`200`** on

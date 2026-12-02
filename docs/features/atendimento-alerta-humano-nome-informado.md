@@ -4,7 +4,7 @@ This contribution adds two capabilities to the existing service. The alert reuse
 internal number registration and event barring. Name filling reuses tool
 contact details proposal. Does not add service, dependency, environment variable or migration.
 
-Destino: **core**. These are general continuity and registration capabilities, without niche rules or
+Destination: **core**. These are general continuity and record-keeping capabilities, without niche rules or
 private integration. With both switched off, customer service, the Central and proposal review
 remain available.
 
@@ -86,7 +86,7 @@ applied — when the contact has an open business; without business, only the au
 
 ## System connections
 
-| Pergunta | Artefato concreto |
+| Question | Concrete artifact |
 | --- | --- |
 | Entrada | `human-handoff.ts` e o contexto inbound de `crm_propose_contact_field` |
 | Output | Transport of internal notice; `contacts.name`; review at `proporDadoDoContato` |
@@ -115,4 +115,4 @@ after resuming automatic, and no event with transfers turned off.
 `tests/unit/aviso-de-caso-tela.test.tsx` assembles the real component with simulated hooks and measures the
 explanatory text. `tests/unit/dispatcher-org-parada.test.ts` measures registration and rank
 of the consumer. This does not replace the journey across the screen in fresh installation, the proof of the
-agent and tool or bank invariants; the body of the PR records what was performed.
+agent and tool or database invariants; the body of the PR records what was performed.

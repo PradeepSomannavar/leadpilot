@@ -18,7 +18,7 @@ Production Next and real Chromium. The data are synthetic fixtures.
 
 The spec actually calls `/api/mcp` with the controlled text `1,234`: the tool
 returns `1.234`, without changing the card. The manager confirms on the screen, and the assertion of the
-form measures `1.234`, the same as the bank. Another case corrects to `9,876`; other
+form measures `1.234`, the same as the database. Another case corrects to `9,876`; other
 preserves the 409 message in an old revision. Viewer receives 403 when trying
 decide directly. The dispute between two decisions uses a real line lock
 and only requires a 200; expiration wins a confirmation already in progress and gives 409.
@@ -35,7 +35,7 @@ of three PNGs. IDs, hashes, dimensions and log lines are in [manifest](manifest.
 After this execution, only the unexpected error branch of the decision handler
 changed in the product: it keeps the rollback to pending and returns JSON 500
 generic. `RevisaoDoDocumento`, `LeadDossier` and `LeadFieldsForm` maintain the blobs
-medidos. A prova complementar
+measured. The complementary proof
 is unitary: the new case failed with the exception escaping (1 failure/15 successes) and
 passed with canonical return (16 successes), including control of `ApiError`
 422. The five final candidate checks are still mandatory before the merge.
@@ -58,5 +58,5 @@ The origin of @webtecnica `f1e104bdc92edb403739291dc7d771861cf52498` remains
 ancestral. The [diff authorized in decision 209](invariantes-autorizados.diff), without context lines,
 adds only 6 and 20 lines, without deletions. These files have not changed between
 the authorized source `c987ddaa` and the revision `f1e104bd`. The original 0772 migration
-has been preserved; the corrections below are 0797 and 0807. Bank tests, types and
+has been preserved; the corrections below are 0797 and 0807. Database tests, types and
 reproduction are in [QA report](../../docs/testing/propostas-de-campos-3476.md).

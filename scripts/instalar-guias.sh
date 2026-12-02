@@ -209,7 +209,7 @@ else
       fi
     else
       descartar_tentativa
-      git clone -q --depth 1 "$REPO_URL" "$CACHE"   # git antigo, sem --sparse: clone completo
+      git clone -q --depth 1 "$REPO_URL" "$CACHE"   # older git, without --sparse: full clone
       git -C "$CACHE" config deskcomm.guias true
       git -C "$CACHE" sparse-checkout set .agents/skills 2>/dev/null || true   # it just saves disk space: the guides are already here
     fi

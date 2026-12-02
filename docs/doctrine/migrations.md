@@ -3,13 +3,13 @@ type: doctrine
 project: DeskcommCRM
 ---
 
-# Migrations and bank
+# Migrations and database
 
-> Extracted **literally** from `CLAUDE.md` (section «Migrations & Bank — DOCTRINE (open-source project)») so that the input file fits into the
+> Extracted **literally** from `CLAUDE.md` (section «Migrations & Database — DOCTRINE (open-source project)») so that the input file fits into the
 > Claude Code 40k character limit. `CLAUDE.md` keeps the hard rule and points here;
 > here is the complete text, with reasons and measurements. In disagreement, **this** text is valid (it is the original, copied literally), and `CLAUDE.md`'s summary is corrected.
 
-**This project is open-source. Every schema change MUST come out as a versioned migration** — anyone who cloned an old version of the database needs to be able to update by applying the migrations in order. **Never** apply `ALTER`/`CREATE` loosely on the bank without the corresponding file. This is an acceptance criterion for EVERY session, not optional.
+**This project is open-source. Every schema change MUST come out as a versioned migration** — anyone who cloned an old version of the database needs to be able to update by applying the migrations in order. **Never** apply `ALTER`/`CREATE` loosely on the database without the corresponding file. This is an acceptance criterion for EVERY session, not optional.
 
 Standard process (always follow):
 
@@ -60,7 +60,7 @@ To see what's taken now, including what hasn't yet been merged:
 3. **Portable in pure `psql`** (clones may not use the MCP/CLI Supabase): **no** `create temporary table ... on commit drop` outside of explicit transaction; **without** `BEGIN`/`COMMIT` explicit (the runner already involves a transaction, like other migrations). Prefer CTEs, window subqueries and map columns (e.g. `is_merged_into`) to temp tables.
 4. **Generic data migrations**: if the migration corrects/deduplicates data, write it with ANY clone database in mind (not your tenant's IDs hardcode). Repoint FKs by checking the catalog (`information_schema` FK map) so as not to lose history.
 5. **Describe in the file itself — NOT in the MANIFEST**: `.sql` takes a line `-- manifest: <o QUÊ e o PORQUÊ, numa linha>` in the header. Version and name come out of the file name. `supabase/migrations/MANIFEST.md` is **historical** and does not receive a new line: every PR with migration added a line at the END of it, `merge=union` of `.gitattributes` is only valid in local git, and GitHub ignores the merge driver — each migration that entered left all the others PRs with migration CONFLICTING (measured on 10/02/2026: #2009, #2049, #2078, #2080, #2091, #2137, several times each). A file per migration has no one to conflict with. The entire record is MANIFEST.md **plus** `grep -m1 '^-- manifest:' supabase/migrations/*.sql`. Whoever charges: `tests/unit/manifest-x-migrations.test.ts` (without description, number or stamp repeated, or described in both places, fails) and the pre-commit `check-migration-triple.sh`.
-6. **Reflect on `supabase/baseline.sql` (MANDATORY — that's what the self-host kit applies).** The baseline is a dump `--schema-only` + an **idempotent appendix** at the end of the file (blocks labeled `-- ---- <coisa> (migration NNNN) ----`). The HostGator kit applies **only baseline.sql**, both on `install.sh` (new bank, `ON_ERROR_STOP=1`) and `update.sh` (re-applies on existing bank, **without** `ON_ERROR_STOP`). So every post-snapshot schema change MUST be added to the appendix, **idempotent and self-healing**: `add column if not exists`, `create ... if not exists`, `create or replace function`, and — if the change adds constraint — **deduplicate/correct the data BEFORE** creating the constraint (otherwise the `update.sh` of a buggy clone breaks). Without this, clones won't receive the change (or break when updating). Migration added only in `migrations/` but not in the baseline **does not reach self-hosters**.
+6. **Reflect on `supabase/baseline.sql` (MANDATORY — that's what the self-host kit applies).** The baseline is a dump `--schema-only` + an **idempotent appendix** at the end of the file (blocks labeled `-- ---- <coisa> (migration NNNN) ----`). The HostGator kit applies **only baseline.sql**, both on `install.sh` (new database, `ON_ERROR_STOP=1`) and `update.sh` (re-applies on existing database, **without** `ON_ERROR_STOP`). So every post-snapshot schema change MUST be added to the appendix, **idempotent and self-healing**: `add column if not exists`, `create ... if not exists`, `create or replace function`, and — if the change adds constraint — **deduplicate/correct the data BEFORE** creating the constraint (otherwise the `update.sh` of a buggy clone breaks). Without this, clones won't receive the change (or break when updating). Migration added only in `migrations/` but not in the baseline **does not reach self-hosters**.
 7. **Apply and prove**: apply via `mcp__plugin_supabase_supabase__apply_migration` (or `supabase db push`), capture the BEFORE/AFTER state and prove invariants (e.g.: row count that cannot change). If you changed the contract, regenerate `lib/database.types.ts`. For schema changes in the kit, validate the baseline on a disposable Postgres (`pgvector/pgvector:pg15` + extensions) applying `install` (fresh, `ON_ERROR_STOP=1`) and `update` (re-apply, without the flag) — both must pass.
 8. **Backfill existing broken data**: new constraint fails if current data violates it — migration (and baseline appendix) must deduplicate/fix BEFORE creating the constraint.
 9. **New function in `public` is born EXPOSED — revoke BOTH origins.** Every `create function` in schema `public` ends with:
@@ -77,7 +77,7 @@ There are two distinct origins of `EXECUTE`, and treating just one leaves the fu
 times** — and what counts is the **last**, because the entire file is applied and
 in order. Measured on 2026-09-20: `fn_meet_action` was **four**
 definitions; the first (the dump body) still had `errcode='40001'` in the
-three permanent refusals, and the last one — the one the bank installed — brought
+three permanent refusals, and the last one — the one the database installed — brought
 `PT409`. A `grep`/`awk` probe anchored at the first occurrence stated
 about the product the opposite of what the product does. The same goes for
 `fn_lgpd_cascade_redact_contact`, which is eight.

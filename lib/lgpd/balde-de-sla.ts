@@ -1,5 +1,6 @@
 
 
+/** Derives SLA/risk buckets from the stored due_at calendar deadline. */
 import { diasAtePrazo, diasDeAtraso, fimDoPrazo, horasAteOFimDoPrazo } from "./sla";
 
 export type SlaBucket = "overdue" | "critical" | "warning" | "ok";

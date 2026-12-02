@@ -93,7 +93,7 @@ Detalhes em `07-motion-language.md`.
 
 ## How tokens are consumed
 
-Dois caminhos, dependendo do contexto:
+Two paths, depending on context:
 
 ### 1. CSS variables (preferred for showcase and global styles)
 

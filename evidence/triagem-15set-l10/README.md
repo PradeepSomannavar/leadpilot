@@ -66,7 +66,7 @@ detached itself, removed at the end.
   from 08:00 to 22:30, and the 21:00 button exists (GET: `21:00` = `2026-09-19T00:00Z`, already in
   next UTC day).
 - **The day panel does not specify the repair.** The same journey on `main` gives the same
-  tela: `main-882-02-quinta-17-folga-sem-horario.png` (0 times on Thursday) and
+  screen: `main-882-02-quinta-17-folga-sem-horario.png` (0 times on Thursday) and
   `main-882-03-sexta-18-controle-oferece-21h.png` (30 on Friday). The cause is measured in the
   GET: the panel asks for the month from NOW (`de=2026-09-15T11:04Z`), and the search for
   UTC date of `de` already reaches the exception of the 17th. The defect only appears when the window
@@ -94,7 +94,7 @@ detached itself, removed at the end.
   attendant's diary — through another appointment or through Google Agenda." Refusal occupies
   777–831 px and Confirm 843–875, inside the panel (876). "Marked." does not appear. A
   phrase **does not** cite the title (search for "cardiolog"/"esfor" in the refusal and on the page
-  inteira: false).
+  entire suite: false).
 - `883-03-dona-segunda-21-sem-10h.png` and `883-03-dona-encaixe-1015-recusado.png` —
   logged in as owner, the same response: 10:00 and 10:30 off the list, fit 10:15 with the
   same `422` and the same sentence.

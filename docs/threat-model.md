@@ -100,7 +100,7 @@ log nor in query string.
 > as a re-audit should be done — not to decide for it.
 
 `checkRateLimit` exists (`lib/ai/dispatcher/rate-limit.ts`) and is called at multiple points
-`app/` and `lib/`, the `/api/v1/webhooks/in/:token` webhook between them. Retell, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`.
+`app/` and `lib/`, the `/api/v1/webhooks/in/:token` webhook between them. Recount, don't quote: `grep -rln 'checkRateLimit(' app lib --include='*.ts' | grep -v '\.test\.'`.
 
 There is **no** attempt limit on:
 
@@ -270,7 +270,7 @@ to exist together with the file (the route deletes the previous one in the excha
 | T7 | No secret scan in CI + 116 PNGs of evidence without PII review | 🟡 | bass |
 | T6 | SSRF Guard exists; the E2E that proves it does not run on the CI | 🟢 | bass |
 
-## 4.5 External bank — ready-made recipes (Spec 25, R1)
+## 4.5 External database — ready-made recipes (Spec 25, R1)
 
 New surface, all behind session + `requireRole("admin")` + `requireSupportWrite()`:
 

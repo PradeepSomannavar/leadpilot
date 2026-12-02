@@ -1,5 +1,6 @@
 
 
+/** Calendar-day counting for the stored due_at deadline. */
 import type { AdminLgpdStatus } from "@/hooks/useAdminLGPDRequests";
 
 import { diasDeAtraso, horasAteOFimDoPrazo } from "./sla";

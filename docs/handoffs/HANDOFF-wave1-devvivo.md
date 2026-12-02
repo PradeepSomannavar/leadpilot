@@ -104,15 +104,15 @@ Verified in reading: `crm_update_lead` (MCP) **does not** mount its own patch, c
 |---|---|---|
 | create with human owner | `POST /api/v1/leads` with the user's session logged in (the UI **doesn't** display the person responsible in the "New Lead" — there is no screen for this) | 201, `owner_kind='user'` (before: `null` = drift) |
 | create with agent owner | ditto | 201, `owner_kind='ai'`, human reset |
-| create with both owners | ditto | **422** with explainable message (not 500 from the bank) |
+| create with both owners | same | **422** with an explanatory message (not 500 from the database) |
 | create without owner | ditto | 201, trio all `null` |
 | **bulk assign on AGENT owner lead** | **through the UI**: I created my own lead, assigned it to the agent through the menu, selected and used "Assign to… → Me" | Card went from `LA · Lia — AgendaPlus` to `EM · E2E Manager`, **zero error on screen** (before: 23514 dropped the batch) |
 | status on the bench after the bulk | `psql` in the test lead | `owner_kind='user'`, human filled in, **agent reset**, `assigned_at` set |
-| constraint + helper against Postgres real | `pnpm test:db` (ephemeral container, baseline applied) | `tests/invariants/lead-owner-kind.test.ts` — 6 cases, including the 3 states that the bank **refuses** |
+| constraint + helper against real Postgres | `pnpm test:db` (ephemeral container, baseline applied) | `tests/invariants/lead-owner-kind.test.ts` — 6 cases, including the 3 states the database **rejects** |
 
 The test leads were erased at the end (board back to 11 leads); no QA fixtures were touched.
 
-`pnpm test:db` also revalidated the **baseline appendix**: `install` (new bank, `ON_ERROR_STOP=1`)
+`pnpm test:db` also revalidated the **baseline appendix**: `install` (new database, `ON_ERROR_STOP=1`)
 and green `update` (re-application) — the gate of item 7 of the migrations doctrine.
 
 ## What was left behind (and why)
@@ -145,7 +145,7 @@ and green `update` (re-application) — the gate of item 7 of the migrations doc
 
 - **`lib/kanban/card-state.ts`** *(new)* — `CardInput` (card **doesn't** receive `Lead`),
   `resolveCardState()` with the strict precedence **waiting > cooling > normal**, and
-  `buildCardInput()`, the only place where the bank line touches the card. Tests in
+  `buildCardInput()`, the only place where the database row reaches the card. Tests in
   `card-state.test.ts` (13 cases, including "never accumulates" and the precedence of scenario 24).
 - **`lib/leads/risk-radar.ts`** — `resolveStageWindow()` exported: the cooling window
   starts from `crm_stages.expected_duration_hours`, with fallback to the current constants and
@@ -245,4 +245,4 @@ review by §3.3) and would ignore `in_flight`, marking as abandoned anyone who a
 - **`em_voo` does not become an alert on the card.** If the AI promised to return, there is no pending decision to
 the human; to alert there would be noise with the appearance of urgency.
 - **`CardInput` instead of `Lead`**: the card answers four questions, and receives the line
-entire bank is the invitation to the farm.
+entire database invites flaky tests.

@@ -96,7 +96,7 @@ The 7 checklist answers (briefing §5), focusing on what is yours:
 - **Emits visible activity.** Changing the operation structure is an auditable event: `audit()` de
 `lib/audit/` to `api_audit_log`. If the change affects a lead, it also
   `crm_lead_activities` via `lib/leads/activity-emitter.ts` with the shared constant for
-  `lib/leads/activity-vocabulary.ts` — **nunca string literal**.
+  `lib/leads/activity-vocabulary.ts` — **never a string literal**.
 - **Appears on the screen.** Screens exist (`/app/webhooks`, `/app/pipelines`, `/app/templates`,
 `/app/team`). A change made by the agent must be visible there, with **who made it** — the human
 needs to distinguish what he himself changed from what the agent changed. If you can't tell, it's an island.

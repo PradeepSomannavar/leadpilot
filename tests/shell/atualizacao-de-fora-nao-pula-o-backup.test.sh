@@ -176,7 +176,7 @@ montar_instalacao() {
 
 # Kit AT THE ROOT of the installation and project in <root>/deskcommcrm — the layout of
 # the issue report, which enter_project itself detects (`elif [ -f deskcommcrm/$COMPOSE
-# ]; then cd deskcommcrm`). Aqui o operador roda `bash update.sh` from within
+# ]; then cd deskcommcrm`). Here the operator runs `bash update.sh` from within
 # root, then `$0` is just `update.sh` and `dirname "$0"` becomes "." — which, THEN
 # from cd, it means "procure o backup.sh no PROJETO", which is the reported error.
 montar_kit_na_raiz() {

@@ -1,6 +1,6 @@
 # Routing by sender
 
-Destino: core. Agent identification and selection are common infrastructure; with zero rules the previous behavior remains intact.
+Destination: core. Agent identification and selection are common infrastructure; with zero rules the previous behavior remains intact.
 
 CONFIRMED by code: `ai_routers.config.sender_routes` accepts up to 100 pairs of `phone` (DDI, normalized to E.164) and `agent_id`. The router editor allows you to add, remove and change the association. PATCH requires admin and validates agents from the same organization. There is no schema change.
 

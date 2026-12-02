@@ -2,18 +2,18 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Steps use checkbox (`- [ ]`).
 
-**Goal:** give the business owner a screen to tell **which stage of his pipeline the agent places the customer** at each step of the service — a configuration that currently only exists in banks and that no interface writes.
+**Goal:** give the business owner a screen to tell **which stage of his pipeline the agent places the customer** at each step of the service — a configuration that currently only exists in databases and that no interface writes.
 
 **Why it exists (and why now):** migration `0084` created `crm_stages.agent_stage_hint`, the bridge that translates the agent's 7 steps to the steps the tenant named. Phase 4 turned on this bridge in the turn, so **the agent already moves the card into production**. But the column is written today **only by test probes** — no product screen touches it. Result: the Evolution Panel shows the gap ("N service steps do not have a step that receives them") and the product **does not offer a place to fix it**. It's the only gap on the dead-end panel.
 
-**Architecture:** one screen per pipeline that **inverts the shape of the bench**. In the bank the relationship is `etapa → passo do agente` (one column in `crm_stages`); on the screen is `passo do agente → etapa`, which is the mental model of whoever configures it ("when the agent qualifies the customer, move the card to…"). Inversion also makes the single index natural: each step appears only once in the list, so it is impossible to request two destinations for the same step.
+**Architecture:** one screen per pipeline that **inverts the shape of the bench**. In the database the relationship is `etapa → passo do agente` (one column in `crm_stages`); on the screen is `passo do agente → etapa`, which is the mental model of whoever configures it ("when the agent qualifies the customer, move the card to…"). Inversion also makes the single index natural: each step appears only once in the list, so it is impossible to request two destinations for the same step.
 
 **Tech Stack:** Next.js 16 App Router · TypeScript strict · Supabase (RLS) · Zod · shadcn/ui
 
 ## Global Constraints
 
 - **The column already exists.** No new migration, unless the review finds a real need — `0084` has already delivered the column, the unique partial index `uniq_crm_stages_pipeline_hint` and the two CHECKs.
-- **The two CHECKs from the bank are the source of truth and the UI has to respect them before recording:**
+- **The two CHECKs from the database are the source of truth and the UI has to respect them before recording:**
   1. closed vocabulary: `agent_stage_hint ∈ {new, contacted, qualifying, qualified, negotiating, won, lost}` or `null`;
   2. coherence with what already existed: `hint='won'` only in step with `is_won`; `hint='lost'` only in step with `is_lost`; and step marked `is_won`/`is_lost` cannot receive hints from another step. `is_won` **no** hint is still valid — that's how every clone starts.
 - **`null` is a legitimate response, not an error.** A step without a step is a tenant decision ("I don't want the agent to touch the card here"), and the screen has to make this clear instead of treating it as a pending issue.
@@ -29,7 +29,7 @@
 | Archive | Responsibility |
 |---|---|
 | `app/api/v1/pipelines/[id]/agent-mapping/route.ts` | `GET` devolve o mapeamento atual + as etapas do pipeline; `PUT` substitui o mapeamento inteiro |
-| `lib/leads/agent-mapping.ts` | Pure rules: validate consistency with `is_won`/`is_lost` **before** the bank, and translate `passo → etapa` to the `UPDATE`s of `crm_stages` |
+| `lib/leads/agent-mapping.ts` | Pure rules: validate consistency with `is_won`/`is_lost` **before** the database, and translate `passo → etapa` to the `UPDATE`s of `crm_stages` |
 | `app/app/settings/tenant/pipelines/_mapping.tsx` | The mapping section within the pipelines screen that already exists |
 | `hooks/pipelines/useAgentMapping.ts` | Read + write (`hooks/ai/useRouters.ts` template) |
 
@@ -123,7 +123,7 @@ describe('diffParaUpdates', () => {
 
 - [ ] **Step 1: Write the tests that fail** — covering: 403 for role below manager; 404 for pipeline from another org (**the test that matters most**: set up the scenario with the pipeline existing in another organization and confirm that the response is 404 and that no `UPDATE` was issued); 422 for mapping that violates coherence, with the Task 1 message arriving in the response body; 200 on the happy path issuing **only** diff updates.
 - [ ] **Step 2: Run and watch fail.**
-- [ ] **Step 3: Implement.** Validate **before** touching the bank — CHECK is the safety net, not the first line of defense: raw error `23514` becomes an incomprehensible message for the user. Treat `23505` (single index) as 409 with the conflicting step name. Audit `pipeline.agent_mapping_updated`.
+- [ ] **Step 3: Implement.** Validate **before** touching the database — CHECK is the safety net, not the first line of defense: raw error `23514` becomes an incomprehensible message for the user. Treat `23505` (single index) as 409 with the conflicting step name. Audit `pipeline.agent_mapping_updated`.
 - [ ] **Step 4: Rotate and watch it pass.**
 - [ ] **Step 5: Prove against the real bench** with a test pipeline: write a map, read it back, and **prove the refusal** by trying `won` in a non-gain step. Delete the test pipeline and confirm the count.
 - [ ] **Step 6: Commit** — `feat(funil): API de mapeamento passo do agente → etapa`

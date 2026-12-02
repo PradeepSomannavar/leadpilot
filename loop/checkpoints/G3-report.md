@@ -65,7 +65,7 @@ and 7 flipped for normal tests. Suite unit: **154 greens**.
 All items below are **open** and are `proposal`/follow-up **non-vetted** —
 none blocked the phase. Owner's decision at the checkpoint.
 
-- **INB-03 (G2-01)** — onboarding/whatsapp/session POST sem gate de role (recomendo
+- **INB-03 (G2-01)** — onboarding/whatsapp/session POST without a role gate (I recommend
 gate admin for consistency); note for G3-04's bulk-assign (already resolved: ≥manager was born).
 - **INB-04 (G2-02)** — race on last admin guard (check-then-write without lock,
 pre-existing EPIC-09). I recommend closing with constraint/trigger.

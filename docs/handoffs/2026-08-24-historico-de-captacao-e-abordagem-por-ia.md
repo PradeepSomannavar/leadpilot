@@ -42,7 +42,7 @@ automation. Now the window comes from `channel_knobs`, by the SAME pure rule
 2. **The invisible postponement.** When an action requested postponement, the engine returned
 `retry` and exited without recording any lines — the Activity tab was empty. To
 whoever created the rule, "nothing appeared" and "didn't run" were the same screen.
-   Migration 0175 acrescenta o estado `adiado`.
+   Migration 0175 adds state `adiado`.
 
 ## Screen evidence
 
@@ -225,7 +225,7 @@ grep -rn "pacing_ledger" --include='*.ts' lib/ workers/ | grep insert
 
 Therefore `sent` is always `0` and the daily automation cap **never triggers**. The only
 `insert` in the table in the entire repository is within
-`tests/invariants/automation-send-whatsapp.test.ts` — ou seja, o caso que
+`tests/invariants/automation-send-whatsapp.test.ts` — in other words, the case that
 "proves" the cap sows by hand the table that no one writes.
 
 There is a second defect in the same place: `checkDailyLimit` calculates "today" with

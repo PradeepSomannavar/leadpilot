@@ -65,7 +65,7 @@ project. The owner of a facility who charges its companies is another axis
 | Agent governance: optimistic locking, idempotence, audited attribution | `docs/specs/14-contrato-governanca-agentes-externos.md` and `lib/audit/index.ts` |
 | Cost measured by organization | `supabase/baseline.sql` — `llm_calls.cost_cents` and `ai_invocations`, aggregated by `organization_id` |
 | Spending brake by organization | `lib/ai/budget/check.ts` and `docs/architecture/teto-de-orcamento.architecture.json` |
-| Insulation per client | RLS and bank invariants in CI |
+| Per-client isolation | RLS and database invariants in CI |
 | Agent who **talks**, not just talks | `lib/wacalls/` and `lib/voice/` |
 | Channel agnostic | `lib/channels/capabilities.ts` and [`restricao-de-canal.md`](./restricao-de-canal.md) |
 | Delivery method already written | the skills `deskcomm-instalar`, `deskcomm-cliente-novo`, `deskcomm-prompt` and `deskcomm-metricas` |

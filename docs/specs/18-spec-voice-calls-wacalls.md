@@ -154,7 +154,7 @@ They all require `getUser()` + organization verification (never trust `organizat
 
 | Rota DeskcommCRM | WaCalls | Body / resposta upstream |
 |---|---|---|
-| `POST /api/v1/voice/sessions/pair` | `GET /api/sessions` + `POST /api/sessions` — **and never `POST /api/sessions/{sid}/pair`** | `{name}` → `{id}`; creation already starts the pairing, and the QR arrives via SSE at `auth-state` (see §4.2). The upstream `/pair` switches the whatsmeow client without redoing the calling subsystem (`replaceClient` in `internal/app/session/session.go`), and the dialer is stuck with the disconnected client — the route was calling it since the first version of the feature (2026-09-08). Before deleting or creating, the route reads `GET /api/sessions`: paired session there (bank delayed, worker restarting) is written to the bank and responds `409 voice_already_paired`, is never deleted — deleting logs the device out. Session that never paired, and orphan not paired with the organization name (`org_<uuid inteiro>`), is deleted and recreated; session created without being able to register with the bank is canceled |
+| `POST /api/v1/voice/sessions/pair` | `GET /api/sessions` + `POST /api/sessions` — **and never `POST /api/sessions/{sid}/pair`** | `{name}` → `{id}`; creation already starts the pairing, and the QR arrives via SSE at `auth-state` (see §4.2). The upstream `/pair` switches the whatsmeow client without redoing the calling subsystem (`replaceClient` in `internal/app/session/session.go`), and the dialer is stuck with the disconnected client — the route was calling it since the first version of the feature (2026-09-08). Before deleting or creating, the route reads `GET /api/sessions`: paired session there (database delayed, worker restarting) is written to the database and responds `409 voice_already_paired`, is never deleted — deleting logs the device out. Session that never paired, and orphan not paired with the organization name (`org_<uuid inteiro>`), is deleted and recreated; session created without being able to register with the database is canceled |
 | `GET /api/v1/voice/sessions/status` | `GET /api/sessions` (filtered by org) | `{sessions: [{id,name,jid,state,paired}]}` — field is `state`, not `status` as the API table README suggests |
 | `POST /api/v1/voice/calls` | `POST /api/sessions/{sid}/calls` | `{phone, duration_ms?, record?}` → `{call: {callId}}`. **`record` is never passed `true`** (§1.2 item 2). **`phone` is the number that WhatsApp registered, not the one in the registration:** WaCalls sets up the destination with `types.NewJID(dígitos, DefaultUserServer)` without consulting anything, and WhatsApp registers a lot of Brazilian cell phones without the ninth digit. Measured at VPS on 2026-09-15: contact `+5531998966398`, `check-exists` of WAHA → `553198966398@c.us`; dialed with the ninth, the offer went out to a non-existent address and expired ringing. The route asks the organization's WAHA (`lib/voice/numero-discavel.ts`) and, without WAHA, without a standing messaging session or just with `@lid`, dials the registration. The response returns the entire line of `voice_calls` (the panel decides "is it mine?" by the owner) |
 | `POST /api/v1/voice/calls/:id/webrtc` | `POST .../calls/{id}/webrtc` | `{sdp_offer}` → `{sdp_answer}` — relay puro do SDP |
@@ -180,7 +180,7 @@ after `onopen`, send a single `POST /api/v1/voice/sessions/pair` with `{}`.
 The relay does not require a session to open: it recognizes the organization's session by
 `name` (`nomeDaSessaoDeVoz`, `lib/wacalls/nome-da-sessao.ts`) at `session-list`
 that the broker issues upon creation and before each QR — hence the first QR, which
-It leaves before the bank knows the ID, it doesn't get lost. The name takes the WHOLE uuid of the
+It leaves before the database knows the ID, it doesn't get lost. The name takes the WHOLE uuid of the
 organization: with the first 8 characters, two tenants with the same prefix
 would receive each other's QR. (The screen had, between 2026-09-14 and this
 correction, a step `prepare_only` that only registered the session for the relay to have a
@@ -202,7 +202,7 @@ snapshot a corrigir.
 and the spelling identical to peer wins. The peer comes as WhatsApp registered
 (`553198966398`), the record stores it with the ninth digit (`+5531998966398`).
 
-Service `worker` maintains a per-process SSE connection against `http://wacalls:8080/api/events`. Each event resolves the session and its organization before writing to the bank. Events measured in source code (`cmd/server/broker.go`), with `"type"` in the envelope:
+Service `worker` maintains a per-process SSE connection against `http://wacalls:8080/api/events`. Each event resolves the session and its organization before writing to the database. Events measured in source code (`cmd/server/broker.go`), with `"type"` in the envelope:
 
 | `type` | Payload | What the worker does |
 |---|---|---|
@@ -216,7 +216,7 @@ Service `worker` maintains a per-process SSE connection against `http://wacalls:
 
 Across `call-ended`: `emit_event()` → line in `event_log` (future consumers, e.g. minute billing); and resolves lead via `resolveActiveLeadForContact` to insert into `crm_lead_activities` if `routed: true` (see §2.3) — if `routed: false`, only `voice_calls` reflects the state, without kicked activity.
 
-**Trigger Postgres does not come in here** — it is the worker (application process) that listens to SSE and writes, not a bank trigger doing HTTP.
+**Trigger Postgres does not come in here** — it is the worker (application process) that listens to SSE and writes, not a database trigger doing HTTP.
 
 ---
 

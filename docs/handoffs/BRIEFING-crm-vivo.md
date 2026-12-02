@@ -106,7 +106,7 @@ DO NOT send**), `stage_id`, and `agent_inbox_items` handoff changes.
 `crm_leads` ganha `ai_probability numeric(5,2)`, `ai_probability_reason text`,
 `ai_probability_evidence jsonb`, `ai_probability_at timestamptz`. **Don't invent new signal:**
 read `lead_checkpoints.objections`/`commitments`, `lead_state.qualification` (BANT), recency
-from `last_activity_at`. **Hard rule: score without `reason` is not recorded — constraint on the bank,
+from `last_activity_at`. **Hard rule: score without `reason` is not recorded — constraint on the database,
 not good intention.** The one who calculates is **worker consuming `event_log`**, never trigger.
 
 ### CORE 4 — Next action on card *(highest impact, lowest effort)*
@@ -213,7 +213,7 @@ Follows the pattern of `scripts/seed-e2e-kanban.ts` and **does not conflict** wi
 
 ## 7. Visual verification protocol — the most important point of this briefing
 
-**Smoke testing, API assertion, bank checking or "compiled" are not accepted as proof.**
+**Smoke testing, API assertion, database checking or "compiled" are not accepted as proof.**
 The evidence is **the screen**, from the perspective of a real user, via Playwright, with screenshot.
 **A test that passes without anyone seeing the screen is not a test.**
 
@@ -250,7 +250,7 @@ The evidence is **the screen**, from the perspective of a real user, via Playwri
 
 **Wave 5 — score**
 15. Card shows meter + number. Hover reveals the **3 pieces of evidence**; click takes you to the moment of the conversation.
-16. Save score without `reason` → **rejected by the bank**. Try the error.
+16. Save score without `reason` → **rejected by the database**. Try the error.
 17. Lead without sufficient signal **does not** show invented score.
 
 **Wave 6 — dossier**
@@ -305,7 +305,7 @@ different.
 2. **Fault signal discarded.** `useRealtimeChannel` returns `status`; `useBoard` throws it away.
    A channel that never subscribes does not generate an error, log or pixel — and in a real-time resource
    **the absence of an event is indistinguishable from "nothing has happened yet"**.
-3. **A path never used.** The backfill was only broken by the `update.sh` of those who **already** have the bank —
+3. **A path never used.** The backfill was only broken by the `update.sh` of those who **already** have the database —
    in other words, exactly in the self-hoster that the migrations doctrine exists to protect.
 
 **The question that takes all three:** *"What would this test pass that I would fail looking at?"*
@@ -413,8 +413,8 @@ wait for "the right content appeared".**
 
 | Proof | What does it demonstrate | What **doesn't** demonstrate |
 |---|---|---|
-| Just the **code** (call the function, see the object) | that the function returns what it promises | that the bank accepts that |
-| Only **SQL** (write by hand, see error) | that the bank defends itself | that the code produces that SQL |
+| Just the **code** (call the function, see the object) | that the function returns what it promises | that the database accepts that |
+| Only **SQL** (write by hand, see error) | that the database defends itself | that the code produces that SQL |
 
 **Disease lives in the gap between the two.** Each half alone is a green that means nothing.
 
@@ -481,7 +481,7 @@ respond **in writing** in the handoff:
 1. **Who feeds me?** — incoming edge, real source (not body).
 2. **Who do I feed?** — exit edge. "No one" = island → disillusion or justify.
 3. **What activity/log do I output?** — `event_log`, `audit()` of `lib/audit/`, or `crm_lead_activities`.
-4. **Where do I appear on the screen?** — only a log at the bank is a dead log.
+4. **Where do I appear on the screen?** — only a log at the database is a dead log.
 5. **What is my anti-death mechanism?** — open demand has a guaranteed next step or registered resolution.
 6. **What is the AI↔human continuum?** — AI delivers contextual summary (not raw talk); the human leaves structured input for the AI to take back.
 7. **Did I update the live map?** — `docs/architecture/*.json` re-rendered. New part comes in with **≥2 edges**.
@@ -510,7 +510,7 @@ respond **in writing** in the handoff:
 | **Assistente e Testes** | Orquestrador · **palavra final** | `HANDOFF-crm-vivo.md`, `BRIEFING-crm-vivo.md` |
 | **@Architect** | Open contracts, **one wave ahead** | No production — decisions by message |
 | **@DevVivo** | Current wave implementation | **Unique** written in production code |
-| **@QAVivo** | Prova visual Playwright, specs, screenshots | `tests/`, `evidence/`, `scripts/seed-*` |
+| **@QAVivo** | Playwright visual proof, specs, screenshots | `tests/`, `evidence/`, `scripts/seed-*` |
 
 ### Regras duras
 1. **One implementer at a time in the worktree.** `@DevVivo` implements; `@QAVivo` only writes to `tests/`, `evidence/` and seeds. If you both need the same file, **stop and talk to me.**
@@ -529,7 +529,7 @@ respond **in writing** in the handoff:
 - [ ] Versioned migration + appendix in `baseline.sql` + line in `MANIFEST.md`
 - [ ] Checklist `sistema-vivo` (7 answers) written in the handoff
 - [ ] **Degree ≥ 2:** every part has input **and** output. No islands.
-- [ ] No field calculated without `reason`/`evidence` — **with constraint on the bank**
+- [ ] No field calculated without `reason`/`evidence` — **with constraint on the database**
 - [ ] 100% of lead mutations generate `crm_lead_activities` with `actor_kind`. **Zero anonymous writing.**
 - [ ] Realtime tested with **two tabs, without F5**
 - [ ] Visual ruler of the entire §5, including Compact density and meter test
@@ -901,13 +901,13 @@ changed the stated fact. Someone else said it later.
 > exists: here `traceId` was unique by execution and became the cleaning clause. If there is no
 > exact hook, probe is not ready.
 
-### Corollary: my bank details are not given
+### Corollary: my database details are not given
 
-The probe pinpointed the tenant's UUID. It only exists **in this** bank, and the project is **open** — a clone
+The probe pinpointed the tenant's UUID. It only exists **in this** database, and the project is **open** — a clone
 would receive *"no open lead"* without understanding why. The migration doctrine already prohibits (*"no
 hardcode IDs of your tenant"*), and the reason applies outside of it.
 
-> **A probe that depends on specific data from my bank is not a probe — it is a personal note.** The source
+> **A probe that depends on specific data from my database is not a probe — it is a personal note.** The source
 > right is what the seed generates.
 
 ### And the final form of the green vacuum: the check that REPORTS and does not DECIDE
@@ -996,7 +996,7 @@ chain the action with the check"*, committed in the same block where you ran the
 | vocabulary and columns must agree | `Record` exhaustive + `satisfies` — **does not compile** if diverges |
 | the test declares against what it measured | `carimbar()` prints HEAD + dirt of the **declared** dependencies, and marks the print `-ARVORE-SUJA` |
 | document does not point to empty | test that reads the docs and **fails naming** the image outside `git ls-files` |
-| the AI ballast really exists | constraint on the bank + invariant that was **seen failing** with the sabotaged issuer |
+| the AI ballast really exists | constraint on the database + invariant that was **seen failing** with the sabotaged issuer |
 
 **The common pattern:** each one **decides**, none just **reports**. Calculated value that is only
 printed is an ornament that passes for coverage — that's how a probe from this wave could say
@@ -1024,7 +1024,7 @@ applies to the signal. He pointed to the other side:
 > doesn't discriminate at all."*
 
 **A number measured only in the comfortable environment measures the environment, not the system.** And this product is
-sold to run at **modest VPS** — a measurement without degraded spin (loaded bank, network
+sold to run at **modest VPS** — a measurement without degraded spin (loaded database, network
 strangled) produces a green over an environment that no client has.
 
 Corollary for every measurement of time: **look at the maximum and the p99, never the average.** The average hides
@@ -1854,7 +1854,7 @@ in the lead.
 §7.33 writes `frio ⇒ score <= 45`; §7.36 writes *"cold only survives with a score **< 45**"*.
 
 **He didn't disapprove for that** — and that was the right decision. Instead of asserting an edge that
-specification not fixed, **scanned and read back** the range that the bank accepts, asserting only the
+specification not fixed, **scanned and read back** the range that the database accepts, asserting only the
 that the two texts agree and leaving the interval as the **output** of the test:
 
 ```
@@ -1996,7 +1996,7 @@ insert into nova (...) select ai_probability, ... from crm_leads
 > be **read**. Only `execute` (dynamic SQL) postpones name resolution until after the guard.
 
 **The asymmetry that makes this go unnoticed:** in the machine of those who develop the spine **exists** —
-parse solves it, everything works. It breaks exactly where no one looks: in the **`install` of the new bank**, in the
+parse solves it, everything works. It breaks exactly where no one looks: in the **`install` of the new database**, in the
 self-hoster, where the column never existed. *The environment in which it is tested is one in which the defect is not
 may appear.* This is why the doctrine of migrations dictates that `install` **and** `update` be validated in a
 Postgres disposable — it's not zeal, it's the only place where this error is visible.
@@ -2131,7 +2131,7 @@ exercised in install — it only runs on the clone that already had 0074. Theref
 It is the only place where the self-healing half is performed."*
 
 **The direction is right and the target is not.** I checked: the `update` mode **re-applies the same baseline** in a
-bank that never had those columns either. The guard `if exists` is **false** in both modes, the copy
+database that never had those columns either. The guard `if exists` is **false** in both modes, the copy
 it doesn't run, and `drop` doesn't find anything.
 
 > **Neither mode exercises the self-healing path.** The only bench it runs on is a **clone
@@ -2164,7 +2164,7 @@ never ran**.
 With the score outside `crm_leads`, **all** truth table writing started to fail with `42703`
 (non-existent column). And the test only asked *"did the bank refuse?"*. Result: **six of eight lines
 they remained green — and wrong**. A test that states *"score for no reason is rejected"* turned green in a
-bank where **the score column no longer existed**.
+database where **the score column no longer existed**.
 
 > **The schema change did not create the hole; revealed one that was always there.**
 
@@ -2390,7 +2390,7 @@ Operational formulation of @DevVivo, and replaces the principle with a procedure
 
 That's how he decided to put the reason for the separate table in `comment on table` **in addition** to the header
 of migration: whoever considers "simplifying" a 1:1 table is looking at the **table**, in a `\d+` or in a
-bank client — **not** reading the migration history.
+database client — **not** reading the migration history.
 
 It also explains why so much documentation doesn't change any behavior: it is written in the place where
 **the author** was, not where **the reader** will be.
@@ -2534,7 +2534,7 @@ The base + installments model is immune to the bias of §7.49 **by construction*
 
 **Rule:** when a desirable property is a consequence of **modeling** and not a guard, this
 it is **written at the point where someone would change the modeling** (§7.56) — not in the handoff, not at the top of the
-arquivo: **in model definition**. It is the only warning that a person will read the moment they are
+file: **in model definition**. It is the only warning that a person will read the moment they are
 about to turn it off.
 
 ### §7.54-a — Invertibility requires FULL explanation: what cannot be named appears added
@@ -2605,12 +2605,12 @@ surface. *Instrument also needs instrument.*
 
 ## §7.62 — Invariant that does not store what the consumer reads is decorative
 
-Found by @QAVivo in the **first shot** of the screen apparatus, and verified by me against the bank:
+Found by @QAVivo in the **first shot** of the screen apparatus, and verified by me against the database:
 
-| writing | bank | screen |
+| writing | database | screen |
 |---|---|---|
 | `{activity_ids:[…]}` | **accept** | *"No evidence recorded"* |
-| `{factors:[…]}` | **recusa** (`23514`) | — |
+| `{factors:[…]}` | **rejects** (`23514`) | — |
 | both together | accepted | appears |
 
 The `CHECK` adds up to `activity_ids + message_ids + checkpoint_ids`. The board reads
@@ -2787,7 +2787,7 @@ parecido:
 It's the same family as the invented anchor (§C8) and the ballast that doesn't resolve: **a plausible piece of information instead
 right is indistinguishable from true, and that is why it is worse than a hole**.
 
-**Note against me:** I ran probes with `| grep` and `| tail` all day. I checked the bank — **zero**
+**Note against me:** I ran probes with `| grep` and `| tail` all day. I checked the database — **zero**
 residue. But not by method: `grep` and `tail` **consume the stream until the end**; it was `head` that closed
 early. **I chose the safe pipe by chance**, exactly like @Arquiteto chose the safe quotes by
 chance (§7.59-a). Twice in the same day the difference between an incident and nothing was **luck in the choice of
@@ -2872,7 +2872,7 @@ together"* by *"they exist together and can disagree"* — which is a rarer and 
 detect**, because now both pass.
 
 **Ruling: ONE SOURCE ONLY.** `CHECK` requires non-empty `factors` **and at least one factor with anchor**; the
-id array keys **come** from `evidence` of the score. The bank starts charging **exactly the way
+id array keys **come** from `evidence` of the score. The database starts charging **exactly the way
 which the UI reads** — there are not two lists, so **there is nothing to differ**. And the promise of scenario 15 remains
 charged **by construction**: *"hover reveals"* becomes `factors` non-empty; *"click takes"* turns at least
 an anchor.
@@ -3102,12 +3102,12 @@ backfill it. But 0071 does `drop constraint if exists` + `add constraint` of
 `crm_lead_activities_ai_needs_evidence` **with just `run_ids` and `trace_ids`** — and **0072** exists
 precisely to add `llm_call_ids`.
 
-> Reapply 0071 **UNDO 0072** for all tests that run later in the same container. The bank
+> Reapply 0071 **UNDO 0072** for all tests that run later in the same container. The database
 > test was in a version **that the repository no longer has**, and any later invariant would mean
 > **the past without knowing**.
 
 **Rule:** test that reapplies a migration to prove its effect needs to reapply **everything that
-came later and touched the same objects** — otherwise leave the bank in the past.
+came later and touched the same objects** — otherwise leave the database in the past.
 
 **And the price is asymmetrical, which is what makes this expensive:**
 
@@ -3309,10 +3309,10 @@ it seemed necessary when it was created, and not once did it pose the question *
 | **19** — collapse | and it is proved by **NUMBER**: the block tells how many, and expanding reveals **exactly those**. *"Less line appears"* is also what you see when the timeline **lost events**. |
 | **20** — edit | **two halves that fail separately**: saving may work **and** the record does not exist. Asserts the persisted value **and** the line with human actor. |
 
-**And the bank blocked his seed, and he was right:** `crm_lead_activities_ai_needs_evidence` refused a
+**And the database blocked his seed, and he was right:** `crm_lead_activities_ai_needs_evidence` refused a
 AI activity without `run/trace/llm_call`. **The law of why also applies to the REGISTRATION**, and the
 constraint did its job against a careless client — the test author himself. *And this is not the case
-score: here the key that the bank requires is the same one that the consumer uses.*
+score: here the key that the database requires is the same one that the consumer uses.*
 
 ---
 
@@ -3363,7 +3363,7 @@ half, without me knowing I had left it"*.
 | the next correction **cut an extra line** | `drop constraint` orphan, which **only appeared in install** |
 
 The first is the scariest: **the entire suite green, measuring the wrong artifact**. It is §7.42 at
-inside out — there the defect only appeared on the new seat; here the **adjustment** only appeared in the new bank, and the
+inside out — there the defect only appeared on the new seat; here the **adjustment** only appeared in the new database, and the
 Everyday environment said everything was fine.
 
 > **The three only appeared because he ran it instead of guessing.** Script that does three things and fails
@@ -3409,7 +3409,7 @@ user memorizing an alphabet in the kanban and another in the timeline, to say wh
 If one day the decision changes, **the comment changes with it** — otherwise the illness of the day (code and
 comment disagreeing).
 
-**Factual note:** the fifth actor has **zero lines** in the bank (`user` 173, `ai` 3; `contact`, `system` and
+**Factual note:** the fifth actor has **zero lines** in the database (`user` 173, `ai` 3; `contact`, `system` and
 `rule` do not exist in data). Any visual proof of it requires a **constructed case** — and that needs
 be declared in the evidence, otherwise the capture suggests a flow that no one exercises.
 
@@ -3676,7 +3676,7 @@ properties, and each kills a distinct fault:
 | property | failure that kills |
 |---|---|
 | **empty list fails high** | target `undefined` and **criterion skipped in silence** — that's how an entire link of the channel probe disappeared **while the "zero frames" verdict continued to be printed** |
-| **explicit ordering in the helper** | drawn target (§7.31): two executions choose the **same** target even if the bank returns it in another order |
+| **explicit ordering in the helper** | drawn target (§7.31): two executions choose the **same** target even if the database returns it in another order |
 | **log of which one was chosen and among how many** | verdict without subject (§7.89): *"reproduction begins by knowing what was measured against"* |
 
 > The first is the worst of the three and is worth naming alone: **criterion skipped in silence while the scoreboard
@@ -3906,7 +3906,7 @@ It ceases to **be able** to exist without the phrase that explains it.
 | approach | effect |
 |---|---|
 | mine (require **two** keys) | **corrects**: the bad state is still writeable, just more difficult |
-| his (**a** source, anchor inside) | **eliminates**: there is no payload that the bank accepts and the screen cannot read |
+| his (**a** source, anchor inside) | **eliminates**: there is no payload that the database accepts and the screen cannot read |
 
 > **Test to distinguish:** after the repair, **can anyone still write the bad state?** If
 > yes, it has been fixed. If not, it was deleted. And only the second requires no supervision.
@@ -4169,7 +4169,7 @@ appeared"* ceases to be indistinguishable from *"does not exist"*.
 from the **client** read as three from the **team** — and the dossier starts to **lye about who did what**.
 
 **And the case is CONSTRUCTED and declared:** the seed creates three activities of the fifth actor, which has **zero
-lines** in the real bank. *Without the case, the criterion would have nothing to measure* — and without the **declaration**, the
+lines** in the real database. *Without the case, the criterion would have nothing to measure* — and without the **declaration**, the
 capture would suggest a flow that no one exercises.
 
 **`D20`** — `reason` must **name the changed field**, as a **separate** assertion: *"changed"* without
@@ -4783,7 +4783,7 @@ second, and not the photo.
 
 And the contrast is worth more here than if it came from two separate captures, due to the law of
 confounded test: **between two artifacts, anything else may also have changed** (another
-lead, another session, another bank status). Within one, the actor is the same, the render is the same, the
+lead, another session, another database status). Within one, the actor is the same, the render is the same, the
 data is the same — **only the elapsed time differs**. It's the controlled experiment coming out for free,
 and is stronger than the unit of the window, which proves the function and does not prove that its two branches
 arrive on the screen distinguishable by a reader.
@@ -4983,7 +4983,7 @@ betting that both will fail on the same day.
 ## §7.134 — State about more than asked (and is the only MECHANIZABLE variant)
 
 A criterion selected one set of fields and asserted about **another**. The field came `undefined`
-— absent from the RESPONSE, not absent from the BANK — and the report became "recorded without saying what changed" about
+— absent from the RESPONSE, not absent from the DATABASE — and the report became "recorded without saying what changed" about
 a column that the instrument **never asked for**. The red comes out identical to a real defect.
 
 The two numbers were never fighting: one was given, the other was **the very omission of the
@@ -5120,7 +5120,7 @@ allows"). **There would have been three false finds.**
 
 Because §7.123-a governs questions about **POSSIBLE** ("can anyone write this state?"),
 and the question here was about the **CURRENT** ("are these three assertions valid today?"). For this, the measurement
-today **is** the answer — and it was made: the grouping lives in the DOSSIÊ timeline; that of the contact
+today **is** the answer — and it was implemented: grouping lives in the DOSSIER timeline; the contact's timeline
 does not group; zero block count; absence means absence.
 
 **Law applied outside the domain becomes noise with the appearance of rigor** — and the error is symmetrical to that of
@@ -5162,7 +5162,7 @@ unproven feels like protection and is **affirmation**.
 The criterion "saving without changing anything does NOT record activity" would pass **just the same** if the click did not
 had done nothing. Green would be compatible with desired behavior AND with "nothing has been tried"
 — and would prove the opposite of what he claims. The correction was to test the trigger before the effect: **(a)** a
-PATCH came out, **(b)** `updated_at` changed the bank, **(c)** and still didn't register (4 → 4).
+PATCH came out, **(b)** `updated_at` changed the database, **(c)** and still didn't register (4 → 4).
 
 This is the third absence law of the day, and all three have **the same skeleton**: *"I don't see X"* there is
 more than one explanation, and the assertion only holds if the boring explanation is excluded. What changes is which
@@ -5238,7 +5238,7 @@ with the appearance of results on the product.
 Asking the second to decide the first is not caution: it is **a veto disguised as a criterion**.
 
 **Parameter Corollary:** When a threshold is unavoidable, anchor it to what the environment does not
-falsifies. Here: **length of the list**, never time — time is the axis on which this bank lies.
+falsifies. Here: **length of the list**, never time — time is the axis on which this database lies.
 
 ## §7.144 — Observable Choice SET-SPECIFIC and PRESENTATION-INSENSITIVE
 
@@ -5269,7 +5269,7 @@ did not apply. Only the third is the defect sought.
 **Each layer between the cause and the observation adds a way for the result to come out the same on another
 reason.** Therefore, an assertion that crosses a process, network or tab needs MORE exclusions than the
 local equivalent — and the practice that works is to confirm each link at the point where it is
-unequivocal (the action, at the BANK; the delivery, on the channel; the application, on the screen). **Intention is not effect.**
+unequivocal (the action, at the DATABASE; the delivery, on the channel; the application, on the screen). **Intention is not effect.**
 
 **And the serialization that discards nulls is the worst variant of §7.134**, because there the field **was
 request** and disappeared along the way: declaring what was required from the consultation does not protect. In this link, who
@@ -5558,7 +5558,7 @@ of the rest of the suite** (only this statement can be seen).
 ## §7.155 — The fence got me: "complete" what's right
 
 I was going to add CHECK to `crm_lead_activities.type` — `CLAUDE.md` sends "type is text +
-check constraint", and the bank doesn't have one. **I read it before, and the absence is a documented DECISION:** a clone
+check constraint", and the database doesn't have one. **I read it before, and the absence is a documented DECISION:** a clone
 with legacy type it would break at `update.sh`, and the migrations doctrine prohibits it. The comment on
 invariant says, in all letters, that whoever wants to "complete" would be fixing what is
 right — and names the tempting movement (§7.128). **It worked for me.**
@@ -5979,7 +5979,7 @@ practice, more rigor: **the case, when you make mistakes, delays; control, when 
 
 ## §7.175-a — When portraying a person confused, check that the substitute did not repeat the error one layer higher
 
-Measured at the bank, and this is what can repeat the trap: there are **five organizations** and **five pipelines
+Measured at the database, and this is what can repeat the trap: there are **five organizations** and **five pipelines
 "Orders"**, one per org. "CRM Vivo — Clínica" is unique, in the org `6e567068` — which **also has a
 Orders, with 38 leads**.
 
@@ -6072,9 +6072,9 @@ resolved **doesn't** block a new one, otherwise a new collection will be born wi
 
 ## §7.179 — The invariant became the THIRD list
 
-The `vocabulario-banco-x-typescript` invariant exists to prevent the bank list and the bank list from
+The `vocabulario-banco-x-typescript` invariant exists to prevent the database list and the database list from
 TypeScript diverge. **It doesn't read TypeScript.** The "TS" list inside is transcribed by hand —
-then he compares the bank with **a manual copy of himself**, and is himself the third list that
+then he compares the database with **a manual copy of himself**, and is himself the third list that
 may differ from the other two.
 
 Proven by sabotage: removed a value from the union type **truly**, the invariant became **GREEN**.
@@ -6180,8 +6180,8 @@ practices are still supported by convenience.
 ## §7.185 — Column default only acts on INSERT — and the "fix" replaced a window with a permanent condition
 
 The worker aborted due to violating the CHECK of `since_no_passado`. Cause: **two clocks in the same
-decision** — `since` derives from `last_activity_at`, stamped with the BANK's `now()`; `detected_at`
-came from the Node process. Measured: **bank is 2 seconds ahead**.
+decision** — `since` derives from `last_activity_at`, stamped with the DATABASE's `now()`; `detected_at`
+came from the Node process. Measured: **database is 2 seconds ahead**.
 
 **And the first repair attempt was worse than the defect.** Omit the column in the upsert to "leave
 the default resolver" only works on INSERT. **No UPDATE — which is the path for EVERY crossing after the
@@ -6197,7 +6197,7 @@ Two things remain:
 
 And the verdict on the lock: **the constraint was RIGHT** and it caught what no one would have seen. O
 repair is not about loosening it — it is **removing the customer from the chance to make a mistake** (the trigger stamps `detected_at`
-in the bank).
+in the database).
 
 ## §7.186 — The required precision is a property of the COMPARISON, not the data
 
@@ -6215,7 +6215,7 @@ The same timestamp may be good for one consumer and insufficient for another, an
 ## §7.187 — TRANSVERSAL invariant does not belong to any thematic subset
 
 The "evidence cited" invariant was red **since wave 6** and no one saw it — because, being
-When changing banks, `test:db` was used and not the unitary ones. **The reasoning was right and the coverage
+When changing databases, `test:db` was used and not the unitary ones. **The reasoning was right and the coverage
 errada.**
 
 Documentation, evidence and vocabulary invariants **do not belong to any theme**: none
@@ -6369,7 +6369,7 @@ commit. **"I didn't commit" doesn't protect anything** when the dev server reads
 of the measurement has changed beneath it.
 
 **The phrase is the law: *"I didn't commit" is a statement about the REPOSITORY, and what the colleague observes is the
-PROCESS.*** There are several boundaries — disk, index, HEAD, bank, running server — and the
+PROCESS.*** There are several boundaries — disk, index, HEAD, database, running server — and the
 A promise is valid according to what the other person is measuring, not according to what is convenient for the person promising.
 
 **Rule:** every "I won't touch" promise states **ON WHAT SURFACE**. Without this, who promises
@@ -6450,7 +6450,7 @@ hides the real state: here, that step 1 of the sequence had never started.
 Reactivation decision 1: unsuccessful proposal **does not worsen the risk bucket**. The winning argument is
 of the subject's scope — **the bucket measures CUSTOMER SILENCE**, and no one spoke to him. Inaction
 internal is a fact about the TIME, not about the business, and adding the two corrupts the measure for both
-perguntas: stops responding *"the customer disappeared?"* and continues not responding *"did we leave?"*.
+questions: it stops answering *"did the customer disappear?"* and still does not answer *"did we send?"*.
 
 **Information is not lost** — the `pending → expired` transition emits activity, and the timeline retains
 the history. And a proposal winning repeatedly in the same deal **is a sign of truth**, only about
@@ -6479,7 +6479,7 @@ message. Without this, filling out the draft becomes a second demand that could 
 created, one level below, exactly the recursion that the Architect blocked: the cure that needs another
 cure. **AI enhancement is improvement; never a gateway.**
 
-### About the DEADLINE derived from the internship window — approved, with a written note
+### About the DEADLINE derived from the stage window — approved, with a written note
 
 `prazo = coldHours` is the right decision: one source, two consumers, tuning per stage inherited from
 funny, and explainable on the screen (*"you have the same time it took for the thing to cool down"*). Constant
@@ -6639,7 +6639,7 @@ another, the proxy self-test caught it **before any conclusions came out**.
 brother. Re-run with the counter fixed: still 0, **now a zero that means something**.
 - **The pipeline grid never passed the counter** — those probes measure by the CALLBACK of the
 supabase-js, not by frame text. Different devices, which is why Orders gave it 3/3
-  enquanto o contador da wave 6 marcava zero.
+  while the wave 6 counter showed zero.
 
 **No living conclusion supported v2. The grid is still valid: DOES NOT ENOUGH, two defects.**
 
@@ -6789,7 +6789,7 @@ were written between 13:13 and 13:42 local** — that is, **AFTER the first fail
 table) **is discarded without needing to be run** — neither the existence nor concurrent writing explains
 a failure prior to any line. **That leaves the PUBLICATION CHANGE itself, with the empty table.**
 
-**Ruler note, because the pair almost cheated:** the bank stamps are in **UTC** and the trail stamps in
+**Ruler note, because the pair almost cheated:** the database stamps are in **UTC** and the trail stamps in
 **location**. 16:13 UTC is 13:13 local. Comparing the two series without converting would have put the writings
 *before* the failure and inverted the conclusion — two rules in the same reasoning, exactly what already
 cost an investigation today.
@@ -7153,7 +7153,7 @@ symptom disappears, the team celebrates, and the cause is still there — with t
 
 **The mark that separates the two is simple and relentless: in the repair you can tell WHY it worked.**
 If the explanation is *"we changed it and it got better"*, it's unlocking — even when the symptom disappears
-completo.
+complete.
 
 **And the right plan is already written for when you return:** measure **before and after EACH HALF** of
 cycle, to find out whether it unlocks `FULL` or **returns** to `DEFAULT`. Without that, not even unlocking
@@ -7842,7 +7842,7 @@ lack of consumer, not by default.
 
 **Rule:** Before spending a round asking for the state of the system, check whether the **schema is already
 records the response**. Fields like `attempts`, `last_error`, `updated_at` exist exactly to
-distinguish *"tried and failed"* from *"never been tried"* — and the answer that comes from the bank does not depend on
+distinguish *"tried and failed"* from *"never been tried"* — and the answer that comes from the database does not depend on
 Someone remembers what they did, it doesn't even get corrupted by the channel.
 
 **And the cost of error is asymmetric:** asking costs one round trip at a time; measure costs
@@ -7999,7 +7999,7 @@ The same guarantee for the other five steps **dissolved the decision I had made*
 
 | moment of refusal | who receives | what you learn |
 |---|---|---|
-| **configuration** (bank refuses on the spot) | who **configured** | see the error with fresh intention and fix it |
+| **configuration** (database refuses on the spot) | who **configured** | see the error with fresh intention and fix it |
 | **usage** (resolver refuses to move) | who **uses**, months later | a business doesn't move and no one knows how to explain it |
 
 **Refusal to use punishes a third party who did not cause the problem, and arrives without the context that would make it
@@ -8020,9 +8020,9 @@ begins.
 > *"Backfill is DATA migration: it covers what existed, not what comes later."*
 
 **And the direction of the deviation decides the severity:**
-- Test **looser** than the schema is harmless — the bank takes what it misses.
+- Test **looser** than the schema is harmless — the database takes what it misses.
 - Test **more rigorous** than the schema **creates a rule that does not exist**, and imposes it in a place where
-  no one looks for rules. The next person to create an internship gets red **without understanding**, and the only
+  no one looks for rules. The next person to create an stage gets red **without understanding**, and the only
   explanation is in a test file that he did not write.
 
 **It is a product decision — "this field is required" — made by accident, without discussion, and
@@ -8058,7 +8058,7 @@ conversation with `preview` NULL having messages, and one delayed by 69 days.
 
 **The right question is no longer “is it broken?” and became "WHICH writing path is not
 updates?"** — and it is answerable, because the writers are countable. It is the anti-pattern that
-own `CLAUDE.md` list: *duplication without declared source of truth*, kept outside the bank.
+own `CLAUDE.md` list: *duplication without declared source of truth*, kept outside the database.
 
 ### §7.262-a — RECHARGE is the cheapest discriminator between "does not update" and "is wrong"
 
@@ -8093,7 +8093,7 @@ of the field.
 ## §7.264 — Code that treats the IMPOSSIBLE state teaches that it is possible
 
 The resolver **does not handle** the ambiguity of `hint` — on purpose, with the reason written in the file:
-the migration made it **impossible on the bank**.
+the migration made it **impossible on the database**.
 
 > *"Treating there would protect against a state that cannot exist — and, **worse, it would make the next reader
 > believe you can**."*
@@ -8363,13 +8363,13 @@ Transitive counting stops being a luxury and becomes the only way.
 ## §7.271 — "Zero median, huge maximum" is the signature of TWO RULES, not a mechanism that fails sometimes
 
 **The preview defect does not exist.** It was built by measuring with the wrong ruler — **and the wrong ruler
-it was mine**: I ran the comparison using `messages.created_at` (when the LINE entered the bank) against
+it was mine**: I ran the comparison using `messages.created_at` (when the LINE entered the database) against
 `conversations.last_message_at`, which migration 0027 maintains for
 `max(coalesce(sent_at, created_at))` — **when the message WAS SENT**.
 
 For message returned by unification, `created_at` is the time of **import** and `sent_at` is the time
 **real**. The conversation is stamped by sending, **which is correct**: the inbox orders it by when the
-customer said, not because the bank found out.
+customer said, not because the database found out.
 
 **Measured with both rulers, same instant, same bench:**
 
@@ -9005,7 +9005,7 @@ zero leads. Happy path: `EXIT=0` in both, with healing and denunciation.
 
 The probe log said *"lead created with DEAD DELIVERY (websocket blocked)"* **also in the round of
 control** — fixed phrase. It's the second of the day (the first printed *"(replica identity FULL)"* with the
-bank at `DEFAULT`). **A fixed label on an instrument is a report that does not depend on what happened** — and in
+database at `DEFAULT`). **A fixed label on an instrument is a report that does not depend on what happened** — and in
 In two cases the instrument was correct and his narration was false.
 
 ### And the discipline remained in the last item
@@ -9176,7 +9176,7 @@ Instantiated with commit time, not estimated:
 
 | defect | latency | who found it |
 |---|---|---|
-| contador contando recibo como entrega | **~3h** | o autor, **auditando** os 4 predicados |
+| counter counting a receipt as delivery | **~3h** | the author, **auditing** the 4 predicates |
 | tese do lote (dano colateral) | **~2h** | o autor, **medindo a largura** |
 | achado falso do inbox | 27min | o autor |
 | about 27 accusing the result to be good | ~1min | the author, **in the same execution** |
@@ -9252,7 +9252,7 @@ between luck and method.
 ## §7.292 — Search that DOESN’T MATCH is indistinguishable from something that DOESN’T EXIST
 
 Last retraction of the day, five minutes after the statement: *"the eighth orphan lead does not exist"*.
-**Exists.** The search was for `"Titulo editado pela prova"` and the bank has **`"Título"`, with an accent** —
+**Exists.** The search was for `"Titulo editado pela prova"` and the database has **`"Título"`, with an accent** —
 the query returned empty **and the void was read as non-existence**. (Checked: the lead is there,
 created 07/24 at 21:07.)
 
@@ -9298,7 +9298,7 @@ The search that did not find the eighth lead was not an oversight on the part of
 Whoever sent it writes the messages on this channel **without accents** — a practice adopted precisely because
 the channel has corrupted silent text before.
 
-**Measured on the same bank, at the same time:**
+**Measured on the same database, at the same time:**
 
 ```
 like 'Titulo editado%'   (a chave que trafegou)  -> 0
@@ -9409,7 +9409,7 @@ for both of us.
 ### And the lead was from SEED — deleting it would have destroyed legitimate data
 
 Identified by **three independent signs, none of them the title**: of the 11 seed titles, there is no
-exactly one in the bank; `valueCents` hits; the stage crashes; creation in the same minute as the pipeline.
+exactly one in the database; `valueCents` hits; the stage crashes; creation in the same minute as the pipeline.
 
 **"Maintaining on purpose" got the result right and the reason wrong** — it wasn't prudence in the face of
 unknown, **was a business lead awaiting repair**. Title restored, previous value

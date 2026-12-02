@@ -624,7 +624,7 @@ Hardening heart. Five critical journeys modeled in §02: (1) Operator meets inbo
 #### Implementation steps (sequential)
 1. Create a tenant fixture: insert via service-role SQL 1 org + 3 users (super-admin, manager, agent), 1 pipeline, 1 mocked WAHA session "CONNECTED"
 2. Each spec does `test.beforeAll` create tenant, `test.afterAll` cleanup (truncate by org_id)
-3. **Jornada 1** (Operator inbound): mock WAHA emite `message.received` → conversation aparece em /app/inbox via realtime → agent claims → responde → message goes outbound (WAHA mock confirma) → resolve → audit log entry existe
+3. **Journey 1** (Operator inbound): mock WAHA emits `message.received` → conversation appears in /app/inbox via realtime → agent claims → replies → message goes outbound (WAHA mock confirms) → resolve → audit log entry exists
 4. **Journey 2** (Super-admin triage): super-admin logs into /admin/inbox → cross-tenant filter → assumes tenant X conversation in supervisor mode → visible C6 banner → composer disabled
 5. **Journey 3** (AI handoff): seed conversation → bot responds 2x → trigger handoff (sentiment <-0.5 or keyword "human") → conversation moves to queue pending human → agent sees banner HandoffBanner with aria-live=assertive → claim
 6. **Journey 4** (Onboarding): new user signup → 5 steps (org info, WAHA connect, first pipeline, invite team, finish) → lands in /app/inbox with EmptyInbox

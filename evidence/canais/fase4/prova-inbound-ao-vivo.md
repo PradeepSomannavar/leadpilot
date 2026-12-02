@@ -11,7 +11,7 @@ last_inbound_at = 2026-07-29 16:20:28+00
 ```
 
 The `last_inbound_at` is the item that closes the epic: it is his that
-`lib/agent-engine/guardrails/messaging-window.ts` deriva a janela de 24h. Sem inbound,
+`lib/agent-engine/guardrails/messaging-window.ts` derives the 24h window. Without inbound,
 he would never move on the official channel and the Phase 4 gate would veto it **forever** —
 the system would only know how to speak via template, with no return.
 
@@ -24,7 +24,7 @@ prior, and I almost reported "didn't duplicate" as if it were proof. It was nece
 | | Resultado |
 |---|---|
 | WITH `phoneLookupVariants` | **1 contact**, conversation `156fa752…`, recorded format preserved |
-| SEM (sabotaged to only search for the raw number) | **2 contacts**, conversation `4fc3474a…` — **doubled** |
+| WITHOUT (sabotaged to only search for the raw number) | **2 contacts**, conversation `4fc3474a…` — **duplicated** |
 
 Two conversations for the same person. It is the defect occurring in real data, and it is what gives
 sense to the module — without the countertest, "1 contact" does not distinguish repair from luck.
@@ -32,7 +32,7 @@ sense to the module — without the countertest, "1 contact" does not distinguis
 ## Dois defeitos meus encontrados aqui
 
 **1. Silent failure I wrote.** The route was `await ingestMetaInbound(...)` and
-**descartava o retorno**. O insert falhava por `channel_session_id` NOT NULL e a
+**discarded the return value**. The insert failed because of `channel_session_id` NOT NULL and the
 answer was `{"received": 1}` — "arrived and failed" indistinguishable from "did not arrive."
 It cost an hour of diagnosis in the tunnel and Meta, who were right.
 
@@ -45,6 +45,6 @@ write it down; it derives from `phone_number`.
 ## Reproduzir
 
 Ephemeral Tunnel (`cloudflared tunnel --url http://localhost:3007`), subscription via
-`POST /{app-id}/subscriptions` apontando para
+`POST /{app-id}/subscriptions` pointing to
 `/api/v1/webhooks/meta/<webhook_path_token>`, and a real message. The subscription was
 removed at the end — dead callback causes Meta to retry and may flag the app.

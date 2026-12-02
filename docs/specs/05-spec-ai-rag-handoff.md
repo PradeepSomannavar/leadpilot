@@ -73,7 +73,7 @@ const result = await streamText({
 
 | Uso | Modelo | Justificativa |
 |---|---|---|
-| Resposta principal do bot | `anthropic/claude-sonnet-4-6` | Qualidade PT-BR + tool use + steerability via system prompt |
+| Main bot response | `anthropic/claude-sonnet-4-6` | PT-BR quality + tool use + steerability via system prompt |
 | Binary sentiment | `anthropic/claude-haiku-4-5` | Latency <1s, cost ~10× lower than Sonnet, sufficient for binary |
 | Secondary screening/classification | `anthropic/claude-haiku-4-5` | Ditto |
 | Throttle mode (100% budget) | `anthropic/claude-haiku-4-5` | Degrades quality by controlling cost |
@@ -468,7 +468,7 @@ async function extractPolicyText(blobPath: string): Promise<string> {
 
 ### 4.3 Catalog Nuvemshop
 
-**Gatilho**: event consumer escuta `nuvemshop.product_created`, `nuvemshop.product_updated`, `nuvemshop.product_deleted` no event_log (origem: spec 06).
+**Trigger**: event consumer listens for `nuvemshop.product_created`, `nuvemshop.product_updated`, `nuvemshop.product_deleted` in event_log (source: spec 06).
 
 **Pipeline**:
 
@@ -510,7 +510,7 @@ Debounce 30s (IA-11 rule): coalesces multiple events of the same product in a sh
 
 ### 4.4 Resolved conversations (opt-in)
 
-**Gatilho**: atendente marca `conversation.usable_for_rag=true` na UI (manualmente). Worker `kb-conversations-batch` roda 1×/noite, processa novas marcadas.
+**Trigger**: a human agent sets `conversation.usable_for_rag=true` in the UI (manually). Worker `kb-conversations-batch` runs 1×/night, processing newly marked conversations.
 
 **Anonymization** (rule A11):
 
@@ -1107,7 +1107,7 @@ Next conversation in the same contact (status=resolved + new opening) starts wit
 
 **Resumption by deadline (optional, per organization).** IA-06 remains the standard, but the
 organization can set a deadline in Settings › Service distribution
-(`organizations.settings.routing.handoff_return_after_minutes`, 5 min – 24 h; `null` = nunca).
+(`organizations.settings.routing.handoff_return_after_minutes`, 5 min – 24 h; `null` = never).
 With the deadline turned on, cron `app/api/v1/cron/handoff-devolucao` (every 5 min) returns to the agent
 the conversation that is with human in a lasting way — `bot_silenced_until = 'infinity'`,
 `assignee_kind = 'user'` or `assigned_to_user_id` filled in — and it remained unfilled for the entire period.
@@ -1520,7 +1520,7 @@ Mandatory CI (rule A5):
 
 - Create 2 tenants A and B, each with distinct agent + chunks.
 - Force query `retrieve_top_k_chunks(p_organization_id=B.id, ...)` under A's auth context.
-- Validar: retorno vazio + alerta logado.
+- Validate: empty result + logged alert.
 
 ### 14.4 Load Tests
 

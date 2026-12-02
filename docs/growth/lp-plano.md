@@ -25,7 +25,7 @@ In practice this separates two things that look the same:
 | State changes when the scroll reaches the point that explains it | Element fades just because it entered the viewport |
 | Movement has a beginning and end linked to a product fact | Continuous motion background, decorative |
 
-**✅ APPROVED by Rafael on 07/27/2026.** It becomes a new document — `docs/design-system/10-landing-motion.md` — declaring the scope. So it is not a silent violation of doctrine; it is a registered extension of it. `09-anti-patterns.md` himself says that anti-patterns are the memory bank of the design system and must be updated by PR.
+**✅ APPROVED by Rafael on 07/27/2026.** It becomes a new document — `docs/design-system/10-landing-motion.md` — declaring the scope. So it is not a silent violation of doctrine; it is a registered extension of it. `09-anti-patterns.md` himself says that anti-patterns are the memory database of the design system and must be updated by PR.
 
 ---
 

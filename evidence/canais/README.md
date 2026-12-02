@@ -150,7 +150,7 @@ process that was in 3007 served a build of 13:16, before everything, and was tak
 ### Why `08` exists — `gates.csv` doesn't cover what 4d refactored
 
 The `gates.csv` proves the AI turn chain. The **manual** inbox path (what Task 4d
-moved) never reached `adapter.send` in this bank: the radar seed contact does not have
+moved) never reached `adapter.send` in this database: the radar seed contact does not have
 phone, then `resolveRecipient` returns `null` and the message dies in
 `missing_phone_number` — it was like this in the baseline, in task1 and in task4. No message
 never went out with `status='sent'` here.
@@ -217,7 +217,7 @@ arrival of `skipped` on the bench line, it's `tests/unit/gate-pacing-capability.
 
 ---
 
-## `task6/` — the journey with `provider` coming from BANK (Task 6)
+## `task6/` — the journey with `provider` coming from DATABASE (Task 6)
 
 Task 6 removed the last two `'waha'` literals from the production path: the
 sending resolves the adapter by `channel_sessions.provider` (`app/api/v1/messages/_handler.ts`)
@@ -262,7 +262,7 @@ of valid measurement: `force_human` and `bot_silenced_until` returned to `false`
 they had when the baseline was recorded), and a **temporary** line at `channel_knobs`
 (`window_end_hour = 23`, `number_activated_at = now() - 60 dias`, so as not to fall into the
 warm-up) reproduced the "inside the window" condition. **The line was subsequently deleted** —
-`channel_knobs` returned to zero lines, which is as it was. What remains in the bank is the state
+`channel_knobs` returned to zero lines, which is as it was. What remains in the database is the state
 prior to measurements.
 
 ---

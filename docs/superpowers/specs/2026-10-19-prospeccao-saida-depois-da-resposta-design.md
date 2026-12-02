@@ -187,7 +187,7 @@ screening would prefer not to rely on it.)
 In `first_message` mode, the worker writes `automatic_sends = 1` and `exit_offered_at = now()` next to the
 `status='sent'`; in late ones and `off` (**[not implemented in this PR; depends on the maintainer's decision]**), only `automatic_sends = 1`. The screen says the same thing on
 all. **No backfill:** old lines become `0`/`null` because the product doesn't know if they took
-the footer; to say that they took it would be to invent a signal that the bank does not keep. The `update` count
+the footer; to say that they took it would be to invent a signal that the database does not keep. The `update` count
 filters by campaign mode, so old line is never played (old campaign is
 `first_message`).
 

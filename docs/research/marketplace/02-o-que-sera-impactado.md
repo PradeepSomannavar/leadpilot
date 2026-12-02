@@ -47,7 +47,7 @@ is closed by type. `lib/extensions/manifest.ts`:
 | `profile` | `z.literal("declarative")` | `manifest.ts:139` |
 | `license` | `z.literal("MIT")` | `manifest.ts:143` |
 | `permissions` | `z.tuple([z.literal("navigation.tasks")])` — **tupla de um elemento** | `manifest.ts:133` |
-| `dependencies` | `z.tuple([])` — **tupla vazia** | `manifest.ts:134` |
+| `dependencies` | `z.tuple([])` — **empty tuple** | `manifest.ts:134` |
 | `data.mode` | `z.literal("none")` | `manifest.ts:147` |
 | `action.capability` | `z.literal("tasks.open")` | `manifest.ts:175` |
 | `display.icon` | `z.enum(["ListChecks","BookOpen","Lightbulb"])` | `manifest.ts:98` |
@@ -204,7 +204,7 @@ extensions to `update.sh`**:
 | 797 | catalog down **does not prevent** local guide and task in A |
 | 873 | deactivation closes old URL and tab; reactivation preserves configuration |
 | 950 | tenant switcher switches A/B and local use continues with catalog turned off |
-| 979 | audit identifies actor, organization and actions **in the bank and in the viewer** |
+| 979 | audit identifies actor, organization and actions **in the database and in the viewer** |
 
 `tests/e2e/extensoes-recuperacao.spec.ts` (3 steps):
 
@@ -286,7 +286,7 @@ The `href` is a **literal constant written on the server**. The manifest never p
 provides a *capability name* (`"tasks.open"`), and the server decides the destination. The package does not
 has channel to express an address.
 
-**Cadeado 2, cliente.** `components/extensions/ExtensionGuide.tsx:149-153`:
+**Lock 2, client.** `components/extensions/ExtensionGuide.tsx:149-153`:
 
 ```ts
 if (result.data.href !== "/app/tasks") {
@@ -396,7 +396,7 @@ manage available packages." (`http.ts:43-52`)
 403 `mfa_required` (`http.ts:80-91`)
 
 And invariant #5 (`tests/invariants/extensoes-declarativas.test.ts:204`) proves the same thing
-on the bank: *"undo and remove are only for those who manage the installation, never for those who manage
+on the database: *"undo and remove are only for those who manage the installation, never for those who manage
 an organization"*.
 
 **The collision.** Epic goal 3 is "excellent discover/install/activate/use journey for
@@ -434,7 +434,7 @@ fixture packs, not with 32 cards.
 | `localhost` e sufixos `.localhost` recusados | `download.ts:72` |
 | Non-public literal IP refused (`ipaddr.process(...).range() !== "unicast"`) | `download.ts:73-79, 88-94` |
 | DNS resolved ONCE and **pinned to socket** (`pinnedLookup`) — no rebind | `download.ts:114-148, 262-266` |
-| `content-encoding` diferente de `identity` recusado (sem zip bomb) | `download.ts:158-164` |
+| `content-encoding` other than `identity` rejected (no zip bomb) | `download.ts:158-164` |
 | `content-length` > 64 KiB or > `byte_length` rejected BEFORE body | `download.ts:166-183` |
 | cut per byte during streaming, on both rulers | `download.ts:187-200` |
 | total period of 15 s | `download.ts:17, 245-249` |
@@ -472,11 +472,11 @@ grep -rniE "deskcomm" lib/extensions/ components/extensions/ app/api/v1/extensio
 
 No extension files appear in `MARCA_CONGELADA` (`tests/unit/branding.test.ts:210-332`).
 
-### 4.2 O que a allowlist permite, exatamente (CONFIRMADO)
+### 4.2 Exactly what the allowlist permits (CONFIRMED)
 
 `tests/unit/branding.test.ts` is **1094 lines** and has **three scans**:
 
-1. **Marca** (`:168`): `/deskcomm/i` sobre `.ts`/`.tsx` de `app|components|hooks|lib|workers`,
+1. **Brand** (`:168`): `/deskcomm/i` over `.ts`/`.tsx` in `app|components|hooks|lib|workers`,
 **outside comment** (`:553-556` proves that comment doesn't count and code does).
 2. **Templates from GoTrue** (`:635-641`): the `.html`/`.toml` that the first scan never saw —
 was born because the reseller received "Confirm your email — DeskcommCRM".
@@ -496,7 +496,7 @@ declare a leak to move forward").
 
 **Answer: yes, for three doors — and two of them `branding.test.ts` DOES NOT close.**
 
-| Porta | O que aconteceria | O gate pega? |
+| Entry point | What would happen | Does the gate catch it? |
 |---|---|---|
 | **(a) Storefront UI Text** — "Extensions for DeskcommCRM", "Certified by DeskcommCRM" on `.tsx` of `components/` or `app/` | mark in code, outside of comment, in one of the 5 roots | **YES — CONFIRMED.** `branding.test.ts:168` fails. It's the safe way |
 | **(b) Default catalog source** — something like `https://extensions.deskcomm.com.br` built in as default | is a third-party host **and** contains the | **YES to brand**, and the 3rd scan would require category. But `FORNECEDOR` "can grow" — someone declares there and continues. **PROPOSED: an OUR origin is not `FORNECEDOR`; is a brand leak under another name** |
@@ -515,7 +515,7 @@ Never been to an `.ts`.
 
 1. Is the display of the **product** (fixed brand) or the **installation** (reseller brand)? THE
 existing doctrine responds by analogy: `docs/white-label.md` + the `CLAUDE.md` rule of
-that *the bank is ABOVE `.env`* and the resolver never launches. But there is a precedent that
+that *the database is ABOVE `.env`* and the resolver never launches. But there is a precedent that
 points to the other side, and is strong: **"LGPD's PDF NEVER bears a brand"**, because it names
 the **controller**, and naming the dealer there would "reverse roles". The showcase has the same
 issue format: The package publisher is a third party, not the reseller.
@@ -682,7 +682,7 @@ sell.**
 ls .changes/*.md | wc -l   # 22 fragmentos no SHA base
 ```
 
-Formato (`docs/doctrine/versionamento.md:126`): frontmatter com
+Format (`docs/doctrine/versionamento.md:126`): front matter with
 `impacto: nada_mudou | capacidade_nova | exige_acao`, `secao`, `titulo`, and — when
 `exige_acao` — an `## Requer atenção` block (`:142`).
 
@@ -745,7 +745,7 @@ Explicit, so that no one can measure against the wrong ruler:
    `ExtensionsManager.tsx` / `ExtensionCatalog.tsx` / `ExtensionOperations.tsx` /
    `InstalledExtensionCard.tsx`.
 5. **I didn't read the SQL.** I didn't open the extension migrations, neither `baseline.sql` nor RPCs. All
-   statement about bank here is **what the invariant test says it guarantees**, not what the
+   statement about database here is **what the invariant test says it guarantees**, not what the
    schema does. The RLS and `grant`/`revoke` have not been inspected.
 6. **I didn't read `docs/doctrine/packaging.md` or `docs/adr/0001` in full** — I used the summary of
    four lines from `CLAUDE.md` and measured the kit by `grep`.

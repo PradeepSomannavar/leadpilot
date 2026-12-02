@@ -5,7 +5,7 @@
 > 5.3G RAM available, git 2.52, Docker 29.5.1 + compose v5.3.1. No native psql
 > (use docker exec). Active Swarm (Easypanel) — classic compose lives without touching.
 
-## ⚠️ PREVIOUS DECISION REQUIRED — the bank (tension in the original plan)
+## ⚠️ PREVIOUS DECISION REQUIRED — the database (tension in the original plan)
 
 The plan asks for "Postgres OWN in compose" AND "configure agent on screen". Both
 together they do not close: the LOGIN screen uses Supabase Auth (GoTrue) — with pure PG +
@@ -13,13 +13,13 @@ stubs, the screen does not authenticate (gap already documented in the local tes
 
 - **(A) RECOMMENDED — NEW dedicated Supabase project** ("deskcomm-fusion-vps",
 sa-east-1, created via Management API in the owner's org): it is literally the way
-from README; the screen works; total isolation of the dev (own zero bank).
+from README; the screen works; total isolation of the dev (own zero database).
 ⚠️ COST: if the Supabase org is Pro, additional project may cost ~US$10/month
 (erasable after proof – cost of days). EXPENDITURE GATE: only with approval from the owner.
 - **(B) free of charge — own PG in the VPS compose** (pgvector:pg17, port
 127.0.0.1:15440): maximum isolation, BUT the screen does not log in → the agent would have to
 be published by SQL (the "configure on screen" test degrades to "config by
-pointer checked at the bank"). Honest, but less proof.
+pointer checked at the database"). Honest, but less proof.
 
 The plan below assumes (A); with (B), steps A1–A3 are exchanged for the service
 postgres in the override and the prelude+baseline via docker exec.
@@ -83,7 +83,7 @@ ssh ... 'docker compose -p deskcomm-fusion ... ps'  # tudo healthy; ss -tlnp →
 (Maestro serves the page, as in Phase 1).
 2. Owner logs into the screen (http://203.0.113.10:18080/app, user credentials
 test created in A3) → creates/publishes the agent.
-3. Real message from another number → agent response → bank verification NEW
+3. Real message from another number → agent response → database verification NEW
 (job_queue/messages/before_send_traces) + Playwright of the screen.
 
 ## Firewall (check before C2)

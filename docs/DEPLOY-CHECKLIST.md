@@ -1,10 +1,10 @@
 # Deployment checklist
 
-This project already had **two deployment targets with different banks**, and confusing them cost a
+This project already had **two deployment targets with different databases**, and confusing them cost a
 incident — that's why the distinction remains written here. Today there is **one** living procedure: the
 section A. Section B is registration, and there is no box to check.
 
-| Destination | What is | Bank |
+| Destination | What is | Database |
 |---|---|---|
 | **THE. Self-host VPS** | **the product** — what the customer buys and what the doctrine governs | Supabase cloud provisioned by `install.sh` |
 | **B. Vercel** | maintainer environment, **frozen on 2026-09-17**: project was unlinked from GitHub and no push publishes new code there | another project Supabase |
@@ -30,7 +30,7 @@ The complete procedure is at [`doctrine/packaging.md`](doctrine/packaging.md)
       not getting there doesn't reach anyone
 
       Schema before code, not the other way around: on 2026-08-04 the maintainer environment
-      code went up in front of the bank and the inbox returned 500 (`42703`). The build passes — who
+      code went up in front of the database and the inbox returned 500 (`42703`). The build passes — who
       discovers is the user, on the screen.
 - [ ] `pnpm test:db` green locally (applies the baseline in install **and** update on a clean Postgres)
 - [ ] `pnpm test:shell` green (it is the only gate that exercises the kit)
@@ -84,7 +84,7 @@ previous version, without editing any file by hand
 - `WAHA_*` (URL, api key in plaintext on the client, hash SHA512 on the server)
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 - `INTERNAL_SECRET` (rotated at least once)
-- Migrations applied to that bank, because the deploy there never applied any — **no
+- Migrations applied to that database, because the deploy there never applied any — **no
 apply**: the code that would read them no longer advances. The lesson left from this is in section A,
 in the triple schema item, and is valid the same on VPS
 - RLS checked on tenant-aware tables (smoke cross-tenant)

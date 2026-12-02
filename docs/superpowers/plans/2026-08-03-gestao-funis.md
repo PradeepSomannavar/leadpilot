@@ -16,7 +16,7 @@ name that doubles accent and the `midpoint` of fractional indexing. No migration
 ## Global Constraints
 
 - `organization_id` comes **always** from the JWT (`requireRole`), never from the body.
-- All mutation route: `requireRole("manager")` + Zod + `audit()` + bank reread.
+- All mutation route: `requireRole("manager")` + Zod + `audit()` + database reread.
 - Refusal in Portuguese citing the **name** of the pipeline; text from Postgres only in `details`.
 - No migrations: `position`, `is_archived`, `is_default`, `description` already exist.
 - No new reading route (the existing `GET` is manager+; the screen reads via Server Component).
@@ -26,10 +26,10 @@ name that doubles accent and the `midpoint` of fractional indexing. No migration
 
 | Archive | Responsibility |
 |---|---|
-| `lib/pipelines/pipeline-editing.ts` **(create)** | the rules, no bank: name, archiving, deletion, pattern change, initial steps |
+| `lib/pipelines/pipeline-editing.ts` **(create)** | the rules, no database: name, archiving, deletion, pattern change, initial steps |
 | `lib/pipelines/pipeline-editing.test.ts` **(create)** | pure core unit |
 | `lib/leads/stage-editing.ts` **(modify)** | `slugDeNome` gets parameterizable fallback root |
-| `app/api/v1/pipelines/_funis.ts` **(create)** | reading shared by the 3 routes + bank conflict translation |
+| `app/api/v1/pipelines/_funis.ts` **(create)** | reading shared by the 3 routes + database conflict translation |
 | `app/api/v1/pipelines/route.ts` **(modificar)** | ganha `POST` |
 | `app/api/v1/pipelines/[id]/route.ts` **(create)** | `PATCH` and `DELETE` |
 | `lib/audit/actions.ts` **(modify)** | 4 new actions |

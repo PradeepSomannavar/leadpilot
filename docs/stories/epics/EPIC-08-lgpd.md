@@ -713,7 +713,7 @@ Decision (doc 134, option A — replaces the original automatic trigger decision
 #### Implementation steps
 1. GET detail: returns the lgpd_requests row + related audit_log entries + storage URLs if completed.
 2. GET preview (dry-run): same logic as export-collector (S-08.04) but only returns **counts** + sample (10 rows per category). Does not generate PDF, does not touch DB.
-3. POST approve: valida permission `lgpd:execute` + idempotency-key + status='received' → emite event correspondente → audit `lgpd.manually_approved` → return 202.
+3. POST approve: validate permission `lgpd:execute` + idempotency-key + status='received' → emit the corresponding event → audit `lgpd.manually_approved` → return 202.
 4. SlaTimeline component: 3 visual milestones colored by proximity (received_at → warning_at → due_at). Uses `date-fns` to calculate linear progress.
 5. PreviewPanel: table with counts by category + expandable sample.
 6. ApproveButton: 2 variants (export | redact) with a "Tem certeza?" confirmation dialog + textarea for `approved_reason` (audit metadata).

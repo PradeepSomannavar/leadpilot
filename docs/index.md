@@ -4,7 +4,7 @@ project: DeskcommCRM
 status: draft
 last_updated: 2026-07-29
 generated_by: auditoria documental (Claude Code)
-confidence: alta (inventário de arquivos é CONFIRMADO; agrupamento temático é INFERIDO)
+confidence: high (file inventory is CONFIRMED; thematic grouping is INFERRED)
 audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-27)
 ---
 
@@ -102,7 +102,7 @@ They detail exact SQL schema and payloads. **Consult before modeling anything.**
 | [`doctrine/extensoes.md`](doctrine/extensoes.md) | **Extensions Doctrine — the LAW.** Core × extension by the question "with zero activations does the common operation continue in one piece?" + 13 non-negotiables, with DEC-004 policies (DoD item 18) |
 | [`specs/19`](specs/19-spec-console-de-agencia.md) | **Agency Console** — operate N client organizations; decided billing unit (retainer per customer operated). Law in [`doctrine/operacao-de-agentes.md`](doctrine/operacao-de-agentes.md) |
 | [`adr/0001-packaging-e-distribuicao.md`](adr/0001-packaging-e-distribuicao.md) | Packaging ADR: namespace, the 3 packages, and what was rejected |
-| [`adr/0002-tabelas-de-modulo-num-banco-so.md`](adr/0002-tabelas-de-modulo-num-banco-so.md) | **Accepted on 09/17/2026.** Optional module tables: a single bank, `public`, created by fixed provisioning function when the module is installed |
+| [`adr/0002-tabelas-de-modulo-num-banco-so.md`](adr/0002-tabelas-de-modulo-num-banco-so.md) | **Accepted on 09/17/2026.** Optional module tables: a single database, `public`, created by fixed provisioning function when the module is installed |
 | [`adr/0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md`](adr/0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md) | **Accepted on 09/17/2026.** Declarative profile v2 of extensions: named ports and store metadata in the catalog |
 | [`adr/0004-cobranca-do-revendedor.md`](adr/0004-cobranca-do-revendedor.md) | **Accepted on 09/29/2026.** Dealer billing: the third axis of money — the owner of the installation charges the companies he serves; keyed core capacity, off by default; revises condition 2 of ADR-0002 just for this case |
 | [`adr/0005-plataforma-de-modulos-de-terceiro.md`](adr/0005-plataforma-de-modulos-de-terceiro.md) | **Accepted on 10/14/2026** (choices 1–4 by recommendation, delegated by the owner; 5 remains open). Third-party module platform: the host compiles the declared schema, third-party code never enters the process. Wave 1a built on #2334 (migration 0611); what is missing, in the *Construction status* section. Spec: [`specs/modulos-dados-declarados-v1.md`](specs/modulos-dados-declarados-v1.md); proof case: [`research/modulos/pagamentos-e-fiscal.md`](research/modulos/pagamentos-e-fiscal.md) |
@@ -145,14 +145,14 @@ accessibility).
 | [`runbooks/oracle-arm64.md`](runbooks/oracle-arm64.md) | **Oracle Ampere A1/Ubuntu** — VM ARM64, network, installation, update, backup and actual acceptance |
 | [`runbooks/remediar-worker-congelado.md`](runbooks/remediar-worker-congelado.md) | **Incident: frozen worker** — diagnosis (`diagnostico.sh`), measured impact and the two remediation routes. **Not yet rehearsed** |
 | [`runbooks/ativar-packaging.md`](runbooks/ativar-packaging.md) | **Activation of the packaging doctrine** — the 3 steps that do not fit in a PR (public package, mandatory check, first release) |
-| [`runbooks/custo-e-cota-do-supabase.md`](runbooks/custo-e-cota-do-supabase.md) | **“My Supabase exceeded the quota”** — which of the quotas was exceeded and what appears on the screen and in the log (**§0**: bank, storage, MAU, egress and log, with `arquivo:linha` in the code), how to measure the origin of consumption, the two queue intervals, the two tables that only grow, the “Log Ingestion Exceeded” warning (1 GB of log in free) and the outputs in order of cost (clear, paid plan, Supabase location) |
+| [`runbooks/custo-e-cota-do-supabase.md`](runbooks/custo-e-cota-do-supabase.md) | **“My Supabase exceeded the quota”** — which of the quotas was exceeded and what appears on the screen and in the log (**§0**: database, storage, MAU, egress and log, with `arquivo:linha` in the code), how to measure the origin of consumption, the two queue intervals, the two tables that only grow, the “Log Ingestion Exceeded” warning (1 GB of log in free) and the outputs in order of cost (clear, paid plan, Supabase location) |
 | [`runbooks/waha-hostgator.md`](runbooks/waha-hostgator.md) | WAHA runbook in production |
 | [`runbooks/cloudpanel.md`](runbooks/cloudpanel.md) | **VPS that already has CloudPanel/Nginx on ports 80/443** — the external proxy mode of the kit, the fixed address for the host's Nginx and the 403 of the global webhook |
 | [`saas/README.md`](saas/README.md) | **Resell as SaaS** — the installation owner’s journey, from the server to the first paying customer; model, owner panel, first customer, cost per customer |
 | [`saas/cobranca.md`](saas/cobranca.md) | **Bill customers** — Stripe × Asaas, plans, testing and publishing, delay ruler, plan change, invoice, manual path |
 | [`saas/contrato-e-lgpd.md`](saas/contrato-e-lgpd.md) | **Contract and LGPD with the end client** — controller × operator, clauses for the lawyer to review, international transfer by AI |
 | [`saas/aulas/README.md`](saas/aulas/README.md) | **SaaS Path Lesson Roadmaps** — Five Lessons That Point to the Guides Above |
-| [`saas/coolify.md`](saas/coolify.md) | **VPS with Coolify** — CRM and bank (Supabase self-hosted) on the same VPS, behind the Coolify proxy; closed panel and accessed by tunnel; measured consumption |
+| [`saas/coolify.md`](saas/coolify.md) | **VPS with Coolify** — CRM and database (Supabase self-hosted) on the same VPS, behind the Coolify proxy; closed panel and accessed by tunnel; measured consumption |
 | [`runbooks/ai-credentials-rotation.md`](runbooks/ai-credentials-rotation.md) | AI Credential Rotation |
 | [`runbooks/css-personalizado.md`](runbooks/css-personalizado.md) | **Custom CSS that locked the screen** — `?sem_css=1` and `delete` in `platform_config` |
 | [`../SECURITY.md`](../SECURITY.md) | Vulnerability Reporting Policy |

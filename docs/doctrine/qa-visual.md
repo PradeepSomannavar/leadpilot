@@ -13,7 +13,7 @@ project: DeskcommCRM
 
 **What "real resource" means (and what DOESN'T count):**
 - **Account.** Test on the screen, using the browser (Playwright), logging in with a real test account. `curl`/API calls **don't** prove UX — they validate the backend, but not what the user sees, clicks and understands. Use curl only as a diagnostic.
-- **VPS style fresh bank.** Postgres clean applied from `supabase/baseline.sql` (not from `migrations/` — the fresh chain doesn't go up) + `scripts/bootstrap-owner.ts` (what `install.sh` does). The test environment = what the newly installed clone has: without its data, without its optional envs.
+- **VPS style fresh database.** Postgres clean applied from `supabase/baseline.sql` (not from `migrations/` — the fresh chain doesn't go up) + `scripts/bootstrap-owner.ts` (what `install.sh` does). The test environment = what the newly installed clone has: without its data, without its optional envs.
 - **Dependencies as on VPS.** WAHA local, Redis local (`redis` + `serverless-redis-http`), cron drain via endpoint. And **test with the ABSENT optional envs** (e.g. without `RESEND_API_KEY`) — this is the real state of a first deploy, and this is where the worst first impression bugs live.
 - **External side effect proven with real receiver.** Outbound webhook, sending — upload a real HTTP receiver and prove what arrived (or what was blocked). Mock does not stress the real egress (anti-SSRF, payload projection, https in prod).
 
@@ -26,6 +26,6 @@ project: DeskcommCRM
 
 **Front-end measurements per tool, never by eye** (`getBoundingClientRect`/`getComputedStyle` on Playwright). See `feedback_protocolo_execucao_visivel` in memory.
 
-**Cool room recipe (non-obvious):** bank = `baseline.sql` in a Supabase location **pg15** (`config.toml major_version = 15`). It was already pg17, because of 9 `GRANT MAINTAIN` that `pg_dump` issued alone; today the person guarding the floor is `tests/unit/baseline-no-piso-do-postgres.test.ts`; `next build` + `next start` (production — `next dev` compiles too slowly and Turbopack breaks `cookies()`); **worktree with real `node_modules`, never symlink** (Turbopack rejects symlink "out of filesystem root") and **outside `/tmp`** (is cleaned up mid-session — commits each milestone). Details at [[project_invite_e2e_and_bugs]].
+**Cool room recipe (non-obvious):** database = `baseline.sql` in a Supabase location **pg15** (`config.toml major_version = 15`). It was already pg17, because of 9 `GRANT MAINTAIN` that `pg_dump` issued alone; today the person guarding the floor is `tests/unit/baseline-no-piso-do-postgres.test.ts`; `next build` + `next start` (production — `next dev` compiles too slowly and Turbopack breaks `cookies()`); **worktree with real `node_modules`, never symlink** (Turbopack rejects symlink "out of filesystem root") and **outside `/tmp`** (is cleaned up mid-session — commits each milestone). Details at [[project_invite_e2e_and_bugs]].
 
 ---

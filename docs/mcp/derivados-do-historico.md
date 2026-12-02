@@ -1,6 +1,6 @@
 # Derived text in history MCP
 
-Destino: core, existing tool contract `crm_get_conversation_history`.
+Destination: core, existing tool contract `crm_get_conversation_history`.
 
 In addition to `mcp:read` and the tool's minimum role, the token must be explicitly assigned `messages:derived:read` in Settings → API Tokens. The scope allows the integration to read transcripts and text extracted from media, which may contain personal data. Previous tokens remain without this scope. Revocation and expiration continue in native in-call authentication; the update does not change existing tokens.
 

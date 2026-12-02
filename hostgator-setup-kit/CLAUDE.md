@@ -19,7 +19,7 @@ cd deskcommcrm
 cat .agents/skills/deskcomm-instalar/SKILL.md
 ```
 
-No Claude Code aberto dentro do clone, o guia carrega sozinho (`.claude/skills/deskcomm-instalar`);
+When Claude Code is opened inside the clone, the guide loads automatically (`.claude/skills/deskcomm-instalar`);
 in Codex, Cursor, OpenCode and Antigravity too (`.agents/skills`). When this itinerary is the guide
 discordarem, vale o guia; quando o guia e `install.sh` discordarem, vale o instalador.
 

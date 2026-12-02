@@ -87,7 +87,7 @@ The `ai_models` table is populated via seed. UI queries `GET /api/v1/ai/provider
 ### 2.3 Locked decisions (from the research dossier)
 
 - **D1**: Vercel AI SDK v6 directly. No wrapper.
-- **D2**: Tenant BYO API keys, cifradas AES-GCM com KMS-managed key.
+- **D2**: Tenant BYO API keys, encrypted with AES-GCM using a KMS-managed key.
 - **D3**: Multi-agent per session, configurable priority, but **1 triggers per message** (top match).
 - **D4**: Human handoff via tool MCP `request_human_handoff(reason, urgency)` + deterministic sentinel on `prepareStep` for critical keywords (`/falar com humano|atendente|pessoa real/i`).
 - **D5**: Test mode inline (UI Spec 12) with `dry_run=true` — does not send to WAHA, returns trace.
@@ -372,7 +372,7 @@ New `event_type` that the module emits/consumes:
 
 ## 4. Endpoints REST
 
-Todos `/api/v1/ai/...`, auth dual (cookie session OU bearer), wrappers `ok()`/`fail()`, `X-Request-Id` em toda resposta.
+All under `/api/v1/ai/...`, dual auth (session cookie OR bearer), `ok()`/`fail()` wrappers, `X-Request-Id` in every response.
 
 ### 4.1 Model catalog
 
@@ -408,7 +408,7 @@ POST   /api/v1/ai/credentials/:id:revalidate     [manager+]
 1. Validate format (regex per provider)
 2. Encrypt AES-GCM, derive `last4`
 3. Insert row
-4. Async fire-and-forget: ping provider's `/v1/models` para validar a key
+4. Async fire-and-forget: ping the provider's `/v1/models` to validate the key
 5. Update `validated_at` or `validation_error` in the row
 6. Audit log entry `ai_credential.created`
 
@@ -890,7 +890,7 @@ Each run outputs, in JSON:
 - **Adversarial**:
   - Provider key leak: scan logs/Sentry breadcrumbs after run, guarantee 0 occurrences
   - Tool simulated infinite loop: agent that always resumes → stops at `stepCountIs`
-  - Cost budget breach: simula provider lento → para em `cost_budget_cents`
+  - Cost budget breach: simulate a slow provider → stop at `cost_budget_cents`
 
 ---
 
@@ -900,9 +900,9 @@ Each run outputs, in JSON:
 2. Endpoints `/api/v1/ai/credentials`, `/agents`, `/agents/.../versions`, `/agents/...:publish`, `/agents/.../runs` cobertos por testes
 3. MCP server (Spec 11) deployado e endpoint `/api/mcp` retornando tools list
 4. Worker `agent-dispatcher` running in cron, processing event_log
-5. Endpoint `/api/internal/agents/run` deployado com `maxDuration: 300`
+5. Endpoint `/api/internal/agents/run` deployed with `maxDuration: 300`
 6. Spec 12 UI implemented (all 4 screens)
-7. Seed `ai_models` aplicado com 8 modelos
+7. `ai_models` seed applied with 8 models
 8. Provider keys: encryption key configurada em env, rotation playbook documentado
 9. Sentry `beforeSend` validado contra leak de api keys
 10. Audit log captura: `ai_agent.created`, `ai_agent.published`, `ai_agent.paused`, `ai_agent.archived`, `ai_credential.created`, `ai_credential.deleted`

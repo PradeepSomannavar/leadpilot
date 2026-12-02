@@ -4,7 +4,7 @@ The catalog contains ten niches, thirty stories and four scenes per story. The c
 
 ## What the screenshot demonstrates
 
-**CONFIRMED by pipeline:** each photograph opens a real application screen over a state seeded in the local bank. The position of the highlight is measured by the same lesson helper (`curso/capturar.ts` / `curso/geometria.ts`); the course reuses its SVG renderer. The photos are not generated images nor screenshots of HTML that the application imitates.
+**CONFIRMED by pipeline:** each photograph opens a real application screen over a state seeded in the local database. The position of the highlight is measured by the same lesson helper (`curso/capturar.ts` / `curso/geometria.ts`); the course reuses its SVG renderer. The photos are not generated images nor screenshots of HTML that the application imitates.
 
 **Limit:** seeding a query, task, deal, or case does not prove that the engine created it. All stories remain identified as demonstrative scripts. Public notes distinguish between reconstruction and separate evidence. Staged responses are human; only excerpts copied from the observed pilots receive AI authorship in the reconstruction. No capture calls a model or carries a message off the workbench.
 
@@ -26,7 +26,7 @@ CURSO_FONTE_HOST=10.0.2.2 CURSO_FONTE_PORT=5432 \
   pnpm exec tsx curso/preparar-fonte-loja.ts
 ```
 
-The address above is an example of the measured workbench: enter the IPv4 LAN through which the app container reaches the local Postgres. The helper manages **only** the Postgres of the localhost URL; the LAN host goes to the read register and passes the actual product policy. Creates `curso_loja_demo` and a read-only role with an encrypted random password. In repetition, it requires owner and marker `curso-jornadas:loja:v1` on existing objects; does not adopt unknown banks or roles. Upserts only CT-4729 and CT-4730, without deleting the table. The workbench previously prepared by another script needs explicit verification from the person responsible before receiving this marker.
+The address above is an example of the measured workbench: enter the IPv4 LAN through which the app container reaches the local Postgres. The helper manages **only** the Postgres of the localhost URL; the LAN host goes to the read register and passes the actual product policy. Creates `curso_loja_demo` and a read-only role with an encrypted random password. In repetition, it requires owner and marker `curso-jornadas:loja:v1` on existing objects; does not adopt unknown databases or roles. Upserts only CT-4729 and CT-4730, without deleting the table. The workbench previously prepared by another script needs explicit verification from the person responsible before receiving this marker.
 
 The argument accepts an exact journey or a niche; no argument captures all. `CURSO_BROWSER_CHANNEL=chrome` selects the installed Chrome if Playwright's Chromium is not available. To inspect just one condition without taking photos:
 

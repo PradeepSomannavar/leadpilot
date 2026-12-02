@@ -15,7 +15,7 @@ why" becomes impossible by construction, and construction is worth more than con
 fulfilled **in appearance**: generated phrase is not a derivation, and the number cannot be audited to the origin.
 *Without this condition, an LLM scorer satisfies all others and kills the wave.*
 
-## C2 — Recency CONSOME `classifyRisk` / `resolveStageWindow` — new window is automatic rejection
+## C2 — Recency CONSUMES `classifyRisk` / `resolveStageWindow` — a new window means automatic rejection
 The vitality signal reads the bucket from `classifyRisk` (`lib/leads/risk-radar.ts`) and the window comes from
 `resolveStageWindow`. **Forbidden** any specific time threshold within the formula.
 
@@ -29,7 +29,7 @@ Requires **≥2 signals with content**, and the vitality signal is **not** inclu
 *vitality modulates, does not affirm*.
 
 **Why:** zero is a statement ("will not close"); `null` is the absence of affirmation. A lead created
-hand five minutes ago has internship and recency and **nothing** to say about closing. Without the clause, scenario 17
+hand five minutes ago has stage and recency and **nothing** to say about closing. Without the clause, scenario 17
 fails **inside**, with the appearance of success.
 
 ## C4 — The three constraints in the MEASURED FORM (not in the intention)

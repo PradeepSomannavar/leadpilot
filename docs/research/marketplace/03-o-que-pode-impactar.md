@@ -198,7 +198,7 @@ publication", "green test is not a seal". The question is what is left for human
 - **Visible seal of origin on the screen, not on the package.** The manifest **cannot** load
   "official" (he is from the third party); the catalog origin can. The screen already stores `catalog.origin`
   (`service.ts:494-499`) — it remains to always display it next to the name and say which origin is the official one.
-  Custo: an afternoon of UI + a case at `ExtensionsManager.test.tsx`.
+  Cost: an afternoon of UI work + a case in `ExtensionsManager.test.tsx`.
 - **Owning a publisher in the storefront** (account, verified email, one publisher per account). This is
   storefront infrastructure, not CRM. Cost: the entire service — see §6.
 
@@ -426,7 +426,7 @@ one of them is incompatible, **the organization loses a card and no one is notif
 **(b) In installation management — appears, with reason and exit.** `montarInstalada`
 (`instalada.ts:78-110`) transforms the unreadable/incompatible package into **line incompatible with the
 link preserved**, and `InstalledExtensionCard.tsx:221-233` offers to disable
-(`extension-disable-incompatible-<id>`). `montarAnterior` marca o "desfazer" como bloqueado com
+(`extension-disable-incompatible-<id>`). `montarAnterior` marks "undo" as blocked with
 reason (`instalada.ts:45-74`). This is covered by testing
 (`ExtensionsManager.test.tsx:443, 613, 1562, 1597`). **This half is well done.**
 

@@ -10,7 +10,7 @@ The search is paid for by your Apify account balance: limit of up to 100 compani
 
 The organization can search for Google Maps companies via the Scavio API. Apify continues to be the provider for those who don't choose another, and choosing one organization doesn't change anything for the others.
 
-1. Choose `scavio` from `organizations.settings.prospecting.provider`. This pick doesn't have a screen yet; today it is done by SQL in the bank:
+1. Choose `scavio` from `organizations.settings.prospecting.provider`. This pick doesn't have a screen yet; today it is done by SQL in the database:
 
    ```sql
    update organizations

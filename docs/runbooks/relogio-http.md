@@ -35,7 +35,7 @@ when you can't.
 Without anything crashing every few minutes:
 
 1. o lead responde "SIM" no WhatsApp;
-2. the message enters the bank (inbox OK);
+2. the message enters the database (inbox OK);
 3. enrollment stays at `waiting_reply` / `cap_nome` forever.
 
 O endpoint `POST /api/v1/system/relogio/tick` drena eventos, aplica respostas
@@ -54,7 +54,7 @@ they have to arrive at the same place where the tick hits.
 
 ## Option A — GitHub Actions (free in public repo)
 
-Arquivo: [`.github/workflows/relogio.yml`](../../.github/workflows/relogio.yml).
+File: [`.github/workflows/relogio.yml`](../../.github/workflows/relogio.yml).
 
 **Limitation:** Actions `schedule:` **only runs on the default branch (`main`)**.
 If the workflow only exists in one working branch, cron **never** fires.
@@ -111,8 +111,8 @@ In the follow-up queue, the status changes to **Awaiting response**.
 
 ## What the tick does (order)
 
-1. `event-log-drain` — consome `message.received` (reatividade do follow-up)
-2. `followup-flow-worker` — aplica texto inbound + claim de enrollments + envio fixo
+1. `event-log-drain` — consumes `message.received` (follow-up reactivity)
+2. `followup-flow-worker` — applies inbound text + claims enrollments + sends fixed messages
 3. `routing-worker`
 4. `recover-stuck-messages`
 

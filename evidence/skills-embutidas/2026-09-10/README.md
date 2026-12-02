@@ -43,7 +43,7 @@ prompt and contribution Claude also read the references and ran `quem-sou.sh` (a
 
 | question | tools | shifts | weather | cost | guide |
 |---|---|---|---|---|---|
-| instalar (medido em 08/set) | 30 | 4 | 200 s | US$ 3,08 | nenhum |
+| install (measured on 08/Sep) | 30 | 4 | 200 s | US$ 3,08 | none |
 | set up dental clinic | 158 | 15 | 426 s | US$9.78 | none |
 | analisar desempenho e custo | 191 | 3 | 399 s | US$ 9,94 | nenhum |
 | agent does not schedule visit | 175 | 6 | 526 s | US$ 11.63 | none |

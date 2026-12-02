@@ -55,7 +55,7 @@ attendant + filter), screenshot with real data at `evidence/G4/G4-04-metrics-man
 6 SECURITY DEFINER writing (ingestion WhatsApp, events, auditing) were
 anon-executables. Discovery: 2 distinct origins — direct grant (revoke from anon) and
 inheritance from PUBLIC (revoke from public + re-grant authenticated/service_role). Invariant
-prova as 6 → permission denied sob role anon real; service_role/triggers intactos.
+proves all 6 → permission denied under the real anon role; service_role/triggers intact.
 It also closed the 2 INB-09 notes (bulk assign fail-closed + authz org).
 
 State of invariants at the end of the phase: **96 green** in disposable Postgres
@@ -75,7 +75,7 @@ All **open**, `proposal`/follow-up **non-vetants** — none locked the phase.
 - **INB-03 (G2-01)** — onboarding/whatsapp/session POST without a role gate (I recommend
 admin for consistency). Note 2 (bulk-assign ≥manager) has already been resolved in G3-04.
 - **INB-04 (G2-02)** — race on last admin guard (check-then-write without lock,
-pre-existing EPIC-09). I recommend closing with constraint/trigger on the bank.
+pre-existing EPIC-09). I recommend closing with constraint/trigger on the database.
 - **INB-05 (G2-03)** — spec §4 nota 8 previa api_audit_log SELECT manager+ "em G2",
   but no feature covered it; remains admin-only. I recommend keeping it admin-only + correcting
 the grade (manager already has the G4-04 metrics; raw auditing is a compliance tool).

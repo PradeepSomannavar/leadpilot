@@ -194,7 +194,7 @@ fact, terminal state is proxy.
   recipe — whoever is going to set up an environment, read `config.toml`.
 - **Production isolation**: worktrees `fv-*` were born from git clean, **without
   `.env.local`** — which is exactly the safe setting. This base has already
-  `pnpm test:e2e` writing organizations and users **in real bank**, because 93
+  `pnpm test:e2e` writing organizations and users **in a real database**, because 93
   scripts read `.env.local` from disk ignoring `process.env`. The repo already has the fix
   (`pnpm e2e:env` + `pnpm e2e:build`, which still proves that the production host did not
   survived in the browser bundle); I'm using this recipe, not one of my own.
@@ -291,7 +291,7 @@ named the six panels. Predicted 1, measured 1.
 
 #### Harness bugs found along the way (all outside the requested scope)
 
-| # | Bug | Estado |
+| # | Bug | Status |
 |---|---|---|
 | H1 | `pnpm e2e:env` executed the backticks of the comment itself — the heredoc needs to be without quotes (the `$API_URL` expands), so the shell performed command substitution in 3 words between backticks. 3 × `comando não encontrado` for each execution, and the comment was mutilated in the generated file. | **corrected** `fec37ba5`, with positive control (3 errors before, 0 after, script reaching the end both times) |
 | H2 | `followup-builder.spec.ts` test 6.2 has a race with Radix's `autoFocus`: it types before the focus reaches, the `fill` is lost, the field is empty, the submit is disabled and the test waits for a dialog that never closes. Test 6.1 of the **same file** already has the guard. Reproduced. | open — the new spec is already born with the guard; fixing 6.2 is for whoever touches that file |
@@ -655,7 +655,7 @@ accessible from the same `onDragEnd` as the mouse — not an API shortcut.
 - **`evidence/gatilho-de-etapa/gatilho-etapa-05-fila-com-o-followup.png`** — the follow-up **in the queue**, born from
 movement, without anyone pressing anything. This is the screen that closes the journey, and
 no execution had reached it: the spec stopped three steps earlier.
-Provenance verified at the bank — the enrollment event is
+Provenance verified in the database — the enrollment event is
 `enrolled_by_stage_change`, then the queue is not showing a follow-up that
 came the other way.
 
@@ -867,9 +867,9 @@ and it is findable); the accumulation one is **confirmed**.
 |---|---|---|
 | 1 | Ambiguous selector | a spec |
 | 2 | Contact read at `data.id` in a handler that returns `{contact, action}` — the deal was born **without contact** and the trigger correctly did not enroll | a spec |
-| 3 | Migrations `0146`/`0147` **not applied** in Postgres location: without `default now()` in `next_eval_at`, the INSERT of the enrollment overflowed the CHECK `followup_enrollments_relogio_coerente` | the bank |
+| 3 | Migrations `0146`/`0147` **not applied** to local Postgres: without `default now()` in `next_eval_at`, the enrollment INSERT violated CHECK `followup_enrollments_relogio_coerente` | the database |
 
-3 is the most instructive: **right code, old bank.** The producer omits
+3 is the most instructive: **correct code, outdated database.** The producer omits
 `next_eval_at` on purpose because HEAD promises the default. No gate catches
 this — `test:db` uses `baseline.sql`'s ephemeral container, and Supabase's location
 long term left behind without warning.
@@ -877,7 +877,7 @@ long term left behind without warning.
 ### The work was already done, and it wasn't mine
 
 Blocks 1 and 2 were already fixed in `4bc9f4c1`, in the `fv/gatilhos` branch,
-committed at 22:03 — **while I mediate**. The funnels that appeared at the bank at
+committed at 22:03 — **while I was measuring**. The pipelines that appeared in the database at
 21:58 and 22:01 were that session running the same spec. Brought by `cherry-pick`
 instead of rewriting.
 
@@ -889,7 +889,7 @@ I invented a mechanism for a number that wasn't mine. On a shared machine,
 ### The product defect that the audit found
 
 You were explicitly told to be skeptical of *"it's just the test"* — the conclusion I
-would save work. He came back with **PRODUCT**, and the argument holds without the bank
+would save work. It returned **PRODUCT**, and the argument holds without the database
 sujo: `ETAPAS_INICIAIS` gives the entire pipeline «New/In Progress/Won/Lost»,
 so **two funnels are enough** for four homonymous pairs.
 
@@ -916,9 +916,9 @@ failing "1 of 1" and passing would have left the guard with a misleading red.
 
 ### My mistake, measured
 
-I reported "29 funnels" and "24 eponymous steps." Correct **entire bank** numbers
+I reported "29 pipelines" and "24 identically named stages." Correct numbers for the **entire database**
 (24 organizations) — and irrelevant: the selector only shows the user's org, via RLS.
-In the right scope it was 10 and 6. I counted the bank and presented it as if describing the
+In the correct scope, the counts were 10 and 6. I counted the database and presented it as describing the
 screen. **Wrong ruler, not wrong number** — and the "24" was just the org count.
 
 And the comment at `lib/followup/gatilho-etapa.ts:21-28` stated that the assistant
@@ -974,7 +974,7 @@ The opening has a writer; the closing has **five**. Hunting emitter leaves the
 guarantee depending on someone remembering. With trigger, the guarantee is from TABLE — and from
 break makes the test on screen viable, because **there is no case creation route**.
 
-Proved in the bank before writing the consumer: INSERT issues `ai.case_opened`
+Proved in the database before writing the consumer: INSERT emits `ai.case_opened`
 with the contact resolved; `status→resolved` outputs `ai.case_closed`; and just move the
 `summary` **does not** emit (anti-echo).
 
@@ -1005,7 +1005,7 @@ with the contact resolved; `status→resolved` outputs `ai.case_closed`; and jus
 status with seal, because line that evaporates does not let the operator know what
 there was. He started charging the STATE ("Cancelled", on the screen).
 2. **"just reload the tab"** — cancelling clears `next_eval_at` and the row sinks
-in ordination; in a bank with 52 enrollments it leaves the first page. The spec
+in the sort order; in a database with 52 enrollments, it leaves the first page. The spec
 It starts **searching by name**, which is what the operator would do.
 
 ### Stay open

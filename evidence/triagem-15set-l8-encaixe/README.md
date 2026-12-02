@@ -50,11 +50,11 @@ cleaned out of this folder, which was not yet versioned).
   "Marked.", and shows above the Confirm the route phrase: "This timetable is already
 busy in the attendant's diary — due to another appointment or Google Calendar." The
   field continues with 10:45. Decline at 777–831px and Confirm at 843–875, both
-  inside the panel. At the bank there is only one appointment on the day.
+  inside the panel. At the database there is only one appointment on the day.
 - `07-domingo-sem-grade-encaixe-0915.png` — with the panel still open, Sunday 20: no
   schedule list (0), the warning "No schedules published this day." and the field already
   open at the top of the column, with the 10:45 she had typed. Changed to 09:15 and
-  confirmado: `201`, bank `09:15-10:15`.
+  confirmado: `201`, database `09:15-10:15`.
 - `08-remarcar-para-outro-horario-1115.png` — Next › Reschedule your appointment
   10:30: the "Reschedule" panel is the same, with "Other time" › 11:15.
 - `09-grade-mostra-remarcado-1115.png` — Confirm: `PATCH` with `starts_at`

@@ -16,7 +16,7 @@ The integration is smaller than it seems, because three plug-ins are already rea
 |---|---|---|
 | Pluggable transcription interface | `lib/messaging/media/transcription.ts:7` | `TranscriptionProvider` has just one method. A new provider is a file, not a refactoring. |
 | Audio Output Path | `app/api/v1/messages/_handler.ts:750` → `lib/channels/adapters/waha.ts:220` → `lib/waha/media-send.ts:31` | Message with `type='audio'` + `media_storage_path` already becomes a signed URL for 600s and comes out as `sendVoice` with `convert: true`. **ElevenLabs's MP3 will do** — WhatsApp's OGG/OPUS requirement is resolved by WAHA, not us. |
-| Provider as open vocabulary in the bank | migration `0127` + baseline appendix (`supabase/baseline.sql:11106`) | `ai_provider_credentials.provider = 'elevenlabs'` enters **without new migration**. The CHECK that was stuck at `anthropic\|openai\|google` has already been dropped in both paths (new bank and updated clone). |
+| Provider as open vocabulary in the database | migration `0127` + baseline appendix (`supabase/baseline.sql:11106`) | `ai_provider_credentials.provider = 'elevenlabs'` enters **without new migration**. The CHECK that was stuck at `anthropic\|openai\|google` has already been dropped in both paths (new database and updated clone). |
 
 And a fourth, which decides the design of Front A: `ai_purpose_bindings`
 (`supabase/baseline.sql:11025`) already saves `purpose + provider + credential_id + model_id + base_url`
@@ -342,7 +342,7 @@ text. `registrarCustoDeVoz` did not record `job_id`, blinding the cost per execu
 
 1. Agent Editor (`AgentForm.tsx`): `voz_enabled` + `voz_quando` next to "Agent Style"
    response" (same pattern as `split_messages`) — it's BY VERSION, because that's where `video_frames_
-   enabled` também mora. A lista de colunas de `ai_agent_versions` is copied into SIX files
+   enabled` also lives. The column list for `ai_agent_versions` is copied into SIX files
    (`tests/unit/agent-version-columns-drift.test.ts` exists because of this — found by this
    teste: two copies were missing, `app/app/ai/agents/[id]/page.tsx` and `lib/ai/agents/duplicate.ts`,
    which my first grep didn't reach because it only looked for `app/` with `--include=*.ts`, losing

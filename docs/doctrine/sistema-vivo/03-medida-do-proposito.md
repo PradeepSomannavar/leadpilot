@@ -99,7 +99,7 @@ For each number displayed, a question:
 
 > **If this number gets 20% worse, what would anyone do differently tomorrow morning?**
 
-Without a concrete answer, the number does not belong to the panel. It can continue to exist in the bank — but occupying human attention is a privilege that can be achieved by changing decisions.
+Without a concrete answer, the number does not belong to the panel. It can continue to exist in the database — but occupying human attention is a privilege that can be achieved by changing decisions.
 
 ## 3.6 Against local optimization
 

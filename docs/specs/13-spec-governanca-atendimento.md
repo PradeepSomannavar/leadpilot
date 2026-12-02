@@ -274,7 +274,7 @@ shielded, `EXECUTE` only for `authenticated`/`service_role`. The “owner” of 
 is the **same** `organizations.settings.visibility_mode` (§3.5) — the matrix says
 "same scope as G1-06a", so it is a reuse of the button, not a new one. *Why RLS and not
 server-side filter*: (**Duplicate/**I**integrate) the visibility predicate already
-lives in the bank for conversations — repeat it on every caller (board, MCP,
+lives in the database for conversations — repeat it on every caller (board, MCP,
 `listLeadsHandler`, bulk, move) would be N copies to keep in sync, and the first
 that someone forgets becomes a cross-attendant leak (anti-pattern 10: "select without
 where"). RLS is the single boundary that **every** cookie/JWT caller crosses
@@ -603,7 +603,7 @@ already delivered to transport. No Transaction Maintained During HTTP: One Take
 that occurs between the last conference and the start of the effect may still encounter
 that ongoing operation.
 
-Prova: `tests/invariants/assumir-interrompe-turno.test.ts` and
+Proof: `tests/invariants/assumir-interrompe-turno.test.ts` and
 `tests/invariants/revogacao-canonica-e-descarte-worker.test.ts` no baseline PostgreSQL;
 `tests/unit/dispor-job-apos-falha.test.ts` and `lib/followup/enviar-texto-fixo.test.ts`
 for actual layout and inline shipping;

@@ -11,7 +11,7 @@
 | **Spec** | [`docs/specs/17-spec-indice-de-atrito.md`](../specs/17-spec-indice-de-atrito.md) |
 | **Doctrine** | [`docs/doctrine/sistema-vivo/03-medida-do-proposito.md`](../doctrine/sistema-vivo/03-medida-do-proposito.md) |
 | **Phase** | 4 of 4 — ALL tested, including on screen |
-| **Bank gate** | `pnpm test:db` **green**: 73 files · 503 passed · 1 skipped · `install ok` + `update ok` |
+| **Database gate** | `pnpm test:db` **green**: 73 files · 503 passed · 1 skipped · `install ok` + `update ok` |
 | **E2E** | **20 passed / 0 failed** in the 8 CI part 1 specs that touch this work (includes `inbox-scope`, `risk-radar`, `queue-assign`, `rbac-roles`) |
 | **Updated** | 2026-08-07 |
 
@@ -26,7 +26,7 @@
 
 > ⚠️ **Rebuild the local e2e environment — the recipe, and the three pitfalls.**
 > The path is that of `.github/workflows/e2e.yml`, not pure `npx supabase start`
-> (the `migrations/` chain **does not go up** in a new bank):
+> (the `migrations/` chain **does not apply successfully** to a new database):
 >
 > ```bash
 > mv supabase/migrations /tmp/mig-off && mkdir -p supabase/migrations
@@ -73,7 +73,7 @@ screen read the column.
 
 ---
 
-## Estado atual
+## Current status
 
 ### ✅ Done and PROVEN
 
@@ -84,7 +84,7 @@ screen read the column.
 | Line in MANIFEST | `supabase/migrations/MANIFEST.md` | — |
 | Pair module | `lib/metrics/atrito.ts` | 26 green unit tests |
 | Unit test (rule 3.3 gate) | `tests/unit/atrito-par-eficiencia-dano.test.ts` | 26/26 · **2 confirmed sabotages** |
-| Bank invariant | `tests/invariants/atrito-metrics.test.ts` | 11/11 against Postgres real · **1 confirmed sabotage** |
+| Database invariant | `tests/invariants/atrito-metrics.test.ts` | 11/11 against real Postgres · **1 confirmed sabotage** |
 | Route | `app/api/v1/metrics/atrito/route.ts` | **`REDE 200`** at Playwright, with real session |
 | Hook | `hooks/metrics/useAtritoMetrics.ts` | ditto — the panel consumes it |
 | Panel | `app/app/metrics/_components/AtritoPanel.tsx` | **✅ PROVEN ON SCREEN** — real login, 4 pairs measured by `getBoundingClientRect`, zero console errors |
@@ -159,7 +159,7 @@ Writing was proven **by the effect on the number**, not by a "saved" message —
 which is exactly how `organizations`'s known bug tricks
 (session client matches 0 lines and PostgREST returns success).
 
-Confirmed at the bank, independently: `settings->'atrito'` =
+Independently confirmed in the database: `settings->'atrito'` =
 `{"abandono_horas": 120}`; audit gravado; e o merge preservou `llm`, `routing`,
 `visibility_mode` and `canonical_conversation_tags` — nothing was overwritten.
 
@@ -266,7 +266,7 @@ removed**. Step 2: derive the past by **written rule** (R1 cases, R2
 caseless conversations), never by heuristics.
 
 Provado: 12 derived demands (7 case, 5 conversation), 12 N:N links.
-Idempotent — tested with `drop`+re-apply AND with re-apply on a populated bank.
+Idempotent — tested with `drop`+reapply AND reapplication to a populated database.
 
 ### 0120 — the denominator
 
@@ -283,7 +283,7 @@ exact place where spec 17 was born.
 
 **Invariant 4 of the doctrine became NUMBER.** "No demand without a neighbor
 step" was verifiable in theory since it was written; now it is measured on screen:
-`demandas_sem_proximo_passo` = **7 of 7 open** in the reference bank. Before
+`demandas_sem_proximo_passo` = **7 of 7 open** in the reference database. Before
 from 0119 this was not even countable.
 
 ### Gate that worked
@@ -321,7 +321,7 @@ migration 0138 (commit `a1efbf17`) — trigger `fn_demanda_abre_no_inbound`.
 ## Case 5 — investigation completed (2026-08-06)
 
 **Symptom:** sabotaging the `direction` trigger guard did not fail case 5,
-even though the wrong behavior was real (measured at the bank: with zero demand
+even though the incorrect behavior was real (measured in the database: with zero
 open requests, an outbound message would create a request, 0 → 1).
 
 **Root cause — and it was not the test:** migration block 0138 was inserted
@@ -455,8 +455,8 @@ Supabase local, with org A and org B.
 | **The bridge includes the CATALOG description** | 1 | **1** ✅ | the most realistic: it is the error that the wrong header induces |
 | Org filter out (probe, 2 orgs) | 5 | **7** ⚠️ | see below |
 
-**The fourth diverged, and the cause teaches.** I predicted 5 assuming a bank with only my
-4 records; the local bank has demands from other organizations, so the leak brings
+**The fourth diverged, and the cause is instructive.** I predicted 5, assuming a database with only my
+4 records; the local database has requests from other organizations, so the leak brings
 10 and also overturns the name case. Test on a dirty bench — the prediction was against it
 an imagined environment.
 
@@ -553,7 +553,7 @@ rota came to heal, reintroduced by me in a new section. A unit test with
 `apiClient` mockado **doesn't get this**.
 
 `tests/sonda-inbox-demandas-tela.ts` — 15/15, exit 0, with 2 demands seeded in
-bank (one with no next step) and the bank count as a ruler:
+database (one with no next step) and the database count as the reference:
 
 ```
 texto na tela:  "DEMANDAS ABERTAS
@@ -611,16 +611,16 @@ registrado.
 
 ### Environment fixed in passing
 
-`.e2e-creds.json` had the TOTP secret from the admin **divergent from the bank**
+`.e2e-creds.json` had an admin TOTP secret **different from the database**
 (`YVVB64YO…` in the file, `RYA6TA36…` in `auth.mfa_factors`) — another round of
-seed rotated and the file fell behind. Corrected from the bank; the
+the seed rotated it and the file fell behind. Corrected from the database; the
 login de admin nas sondas voltou a funcionar.
 
 ### ⚠️ UNMEASURED — and the cause
 
 `tests/sonda-painel-inbox.ts` (the old panel guard, which I extended to
 include "No open demands." in the list of phrases that cannot appear under
-fails) **does not run on this bank**: your fixture `Ana Souza LGPD E2E` does not exist
+fails) **does not run against this database**: its fixture `Ana Souza LGPD E2E` does not exist
 here — measured, **0 contacts**. The extension is written and has not been executed.
 
 This leaves no coverage hole: the same behavior is proven in
@@ -744,11 +744,11 @@ CLASS, not pixel, and this is written in its header: gets the regression
 specific (someone return `shrink-0` "so the buttons don't break") and nothing
 furthermore.
 
-Sabotagens: `shrink-0` back → prediction 1, **result 2** (my sabotage
+Sabotages: restore `shrink-0` → prediction 1, **result 2** (my sabotage
 replaced the entire `className`, removing `flex-wrap` too); `flex-wrap` outside the
 container → 1 → **1**.
 
-### Defeitos meus, achados no caminho
+### My own defects, found along the way
 
 | # | What | How it appeared |
 |---|---|---|
@@ -851,7 +851,7 @@ follow the file convention, which already had `show_trgm` and `show_limit`.
 the file is generated and the next generation unformats it again, so the cost is
 recurring and the gain is zero (no one reads this file by hand).
 
-Passage note: local bank has `vector`, `uuid-ossp`, `pg_trgm` and
+Handoff note: the local database has `vector`, `uuid-ossp`, `pg_trgm` and
 `citext`; `baseline.sql` has **a single** line `CREATE EXTENSION`, and is
 `pgcrypto`. It's not a loose defect — `scripts/test-db.sh` has a prelude that creates the
 too much before applying the baseline, with a comment explaining it. It's a contract
@@ -898,13 +898,13 @@ back door, with no outcome and no one knowing; and the `select` back separates
 "recorded" from "didn't find", because zero lines in PostgREST are indistinguishable from
 success (this is how `organizations`'s known bug tricks).
 
-Sabotagens: button on every demand → 1 → **1**; save without calling PATCH →
+Sabotages: button on every request → 1 → **1**; save without calling PATCH →
 1 → **2**; failed closing the field → 1 → **1**.
 
 ### ✅ The complete cycle, shown on screen (21/21, exit 0)
 
 `tests/sonda-inbox-demandas-tela.ts` — clicar → escrever → salvar →
-**check the bank** → check the audit:
+**check the database** → check the audit:
 
 ```
 CICLO: statusPatch          200
@@ -916,7 +916,7 @@ CICLO: statusPatch          200
 ```
 
 Evidence: [after marking](passo4-inbox-proximo-passo.png). Confirmation comes
-from the **bank**, not from an on-screen success message — that's how the known bug
+from the **database**, not an on-screen success message — that is how the known bug
 `organizations` is misleading (PostgREST returns 200 having matched zero rows).
 
 ### The path to this test, because it was all a false positive
@@ -935,7 +935,7 @@ Replaced with `includes`. The product was right all along; the rule is that
 estava errada.
 
 **3. The probe's login was FLASHING — and the trail told it where to look.** Two
-rodadas falharam com buckets `auth:login_fail:id:` de **hashes diferentes**
+runs failed with `auth:login_fail:id:` buckets containing **different hashes**
 (`f5e9836…` and `30ebfc5…`). Same user would give the same hash, so what varied
 was the text that arrived: `pressSequentially` lost characters while the page
 mounted, and the server saw a truncated email. It wasn't rate limit — the audit

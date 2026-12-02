@@ -204,7 +204,7 @@ Cases (all running on ephemeral Postgres):
 - [ ] `unique: evento com mesmo (enrollment_id, idempotency_key) → 23505`.
 - [ ] `check: enrollment active sem next_eval_at → 23514`.
 - [ ] `claim: fn_claim_due_followup_enrollments com 2 conexões concorrentes não retorna o mesmo id nas duas` (seed 5 due, each connection requires limit 5, union = 5 without intersection).
-- [ ] **Prova:** `npm run test:invariants -- followup-schema` verde; colar output no HANDOFF.
+- [ ] **Proof:** `npm run test:invariants -- followup-schema` green; paste output in the HANDOFF.
 - [ ] Commit.
 
 ---
@@ -315,11 +315,11 @@ export function selectEdge(edges: FlowEdge[], from: string, match: EdgeMatch): F
 
 Tick semantics: claim via `fn_claim_due_followup_enrollments(limit, lease=120s)` → for each row: load pinned graph (`version_id`), lead facts, `processNode`; persists transition + event (`idempotency_key = `${node_id}:${steps_taken}``) in the same transaction; `steps_taken+1`; `steps_taken > 30` ⇒ definitive fail `max_steps`. Error → `attempts+1`, `next_eval_at = now + BACKOFF_MS[attempts-1]`; `attempts > max_attempts` ⇒ `dead` + inbox item.
 
-- [ ] TDD handlers puros (wait fixed agenda; condition avalia cada op; end completa; selectEdge por priority/fallback) → verde.
+- [ ] TDD for pure handlers (fixed wait schedules; condition evaluates each op; end completes; selectEdge by priority/fallback) → green.
 - [ ] TDD tick DB-real (advance 1 node/tick; idempotent event; backoff; dead+inbox) → green.
 - [ ] Commit by test+impl pair.
 
-### Task 4.2: Cron route + enrollment por gatilho manual
+### Task 4.2: Cron route + enrollment via manual trigger
 
 **Files:** Create: `app/api/v1/cron/followup-flow-worker/route.ts` (clone of the routing-worker pattern, calls `runFollowupTick`), `app/api/v1/ai/followups/enrollments/route.ts` (POST creates manual enrollment: validates active pointer, contact, respects unique; GET N/A here).
 
@@ -337,9 +337,9 @@ Tick semantics: claim via `fn_claim_due_followup_enrollments(limit, lease=120s)`
 
 **Files:** Modify: `lib/agent-engine/agent/followup-turn.ts` (accept enrollment payload: new optional fields `followup_enrollment_id`, `followup_node_id`, `purpose`; when finished, record event on enrollment via injected callback — minimal change behind guard `if (payload.followup_enrollment_id)`); Create: `lib/followup/turn-bridge.ts` (constructs job payload; receives result and translates into `NodeResult`); Tests: expand `tests/db/followup-engine.test.ts` + bridge unit.
 
-**Interfaces:** Consome `processNode` retornando `enqueue_turn`; produce `completeTurnForEnrollment(db, enrollmentId, result: { kind:'sent'|'classified'|'timing'; class?: string; proposed_at?: string })`.
+**Interfaces:** Consumes `processNode` returning `enqueue_turn`; produces `completeTurnForEnrollment(db, enrollmentId, result: { kind:'sent'|'classified'|'timing'; class?: string; proposed_at?: string })`.
 
-- [ ] TDD: bridge unit (payload correto por purpose; clamp do decide_timing; classify grava classe) → impl → verde.
+- [ ] TDD: bridge unit (correct payload per purpose; decide_timing clamp; classify saves the class) → implementation → green.
 - [ ] TDD DB: complete action cycle with fake → green shift. Commit.
 
 ### Task 5.2: Reatividade de resposta (inbound acorda classify)
@@ -366,7 +366,7 @@ Semantics: contact inbound with enrollment `waiting_reply` ⇒ `next_eval_at=now
 
 ### Task 6.2: Builder Canvas
 
-**Files:** Create: `app/app/ai/followups/[id]/page.tsx`, `_components/FlowBuilder.tsx` (React Flow com `nodeTypes` custom), `_components/nodes/{TriggerNode,WaitNode,ConditionNode,ClassifyNode,ActionNode,EndNode}.tsx`, `_components/NodeConfigPanel.tsx` (forms Zod-driven por tipo), `_components/PublishBar.tsx` (draft dirty state, salvar, publicar, desativar, rollback, handoff policy select).
+**Files:** Create: `app/app/ai/followups/[id]/page.tsx`, `_components/FlowBuilder.tsx` (React Flow with custom `nodeTypes`), `_components/nodes/{TriggerNode,WaitNode,ConditionNode,ClassifyNode,ActionNode,EndNode}.tsx`, `_components/NodeConfigPanel.tsx` (Zod-driven forms by type), `_components/PublishBar.tsx` (draft dirty state, save, publish, deactivate, rollback, handoff policy select).
 
 **Interfaces:** graph React Flow ⇄ `FlowGraph` (Task 2.1) via mappers `toFlowGraph`/`fromFlowGraph` in `lib/followup/graph-mappers.ts` (Create; round-trip unit test). Save = `PATCH draft_graph`; Publish = `POST publish`, errors 422 mapped to `node_id` → red highlight + tooltip on node.
 

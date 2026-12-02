@@ -4,7 +4,7 @@ project: DeskcommCRM
 status: draft
 last_updated: 2026-07-29
 generated_by: documentation audit (Claude Code) — file, CI and configuration verification
-confidence: alta (todos os itens verificados por leitura direta de arquivo/config; nenhum comando executado)
+confidence: high (all items verified by directly reading files/configuration; no commands executed)
 audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 ---
 

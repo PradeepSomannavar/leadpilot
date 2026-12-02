@@ -16,7 +16,7 @@ None of them are "try and see" — Meta charges per message delivered and only r
 132000/132012 **after** accepting the call:
 
 1. **`bindingState`** — does the bind hash match the mirror's hash? Does the template exist? this
-approved? The hash came from the bank, not typed: typing it would simulate bind instead of
+approved? The hash came from the database, not typed: typing it would simulate bind instead of
 exercise it.
 2. **`missingSlots`** — do all parameters have a value? (white space counts as
    ausente)

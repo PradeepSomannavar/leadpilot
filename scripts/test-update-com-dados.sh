@@ -56,7 +56,7 @@
 # matrix (pg15 and pg17) — the major variable is the same in both scripts.
 #
 # Usage: pnpm test:db:update (= bash scripts/test-update-com-dados.sh)
-#       TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db:update   # outra major
+#       TEST_DB_IMAGE=pgvector/pgvector:pg17 pnpm test:db:update   # another major version
 # Requirement: Docker running. It doesn't touch your database or your containers.
 set -euo pipefail
 

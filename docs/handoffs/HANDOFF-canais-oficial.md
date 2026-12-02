@@ -203,7 +203,7 @@ production was played. Task 0.1 classifies; the repair is someone else’s decis
 - `scripts/provoke-agent-turn.ts` — triggers ONE real AI turn via webhook WAHA
   (the only way that writes `before_send_traces`, which requires `job_id` of `job_queue`).
 
-### Revenue from the environment (which the plan didn't say and was expensive)
+### Environment setup procedure (omitted by the plan, and costly to discover)
 
 1. **`pnpm`, not `npm`** — `packageManager: pnpm@9.15.9`; `npm install` breaks in ERESOLVE
    (`@emoji-mart/react` asks for react ≤18).
@@ -218,7 +218,7 @@ production was played. Task 0.1 classifies; the repair is someone else’s decis
 direct and knock down the entire collection (0 tests run) if he's not there.
 5. **The journey needs the org with `onboarded_at`** — null, all `/app/*` returns to the wizard,
    and the repo specs reset this field between runs. The spec does this in `beforeAll`.
-6. **The AI shift requires 3 things** that a fresh bank doesn't have: BYOK credential
+6. **The AI turn requires 3 things** absent from a fresh database: a BYOK credential
    decipherable (seeds write `\x00` and a spec marks `validated_at` → the turn dies with
    `Invalid authentication tag length: 1`), `organizations.settings.llm.default_model`, and
    `ANTHROPIC_API_KEY` real. `provoke-agent-turn.ts` takes care of all three.
@@ -519,7 +519,7 @@ The cause is the seam, not the variable: change `if (!waha)` to `if (!adapter.is
 remove the **narrowing** — the TS doesn't know that `isConfigured()` is exactly
 `getWahaClient() !== null`. I resolved it with `waha!` on both sites + comment naming the
 equivalence, everything deleted in 4d (it's the shortest solution that dies along with the step).
-Alternativas descartadas: `waha?.send…` (silenciosamente gravaria `sent` com
+Rejected alternatives: `waha?.send…` (would silently record `sent` with
 `external_id: null` in an impossible case) and a `if (!waha) throw` (dead code).
 
 **2. `OutboundKind` was narrower than the actual caller (4d).** Task 3 wrote by hand
@@ -570,7 +570,7 @@ No one proves anything alone. Every outcome was sabotaged at `app/api/v1/message
 measured, and the file restored — **SHA-256 `d40f555c…` identical before and after**, `git diff`
 from empty file:
 
-| Sabotagem | Vermelho observado |
+| Sabotage | Observed failure |
 |---|---|
 | `queued_reason` becomes `waha_offline` | `× 1. WAHA não configurado…` **and** `× ordem: sem WAHA E sem telefone…` — `expected 'waha_offline' to be 'waha_not_configured'` |
 | `error_code` becomes `no_phone` | `× 2. sem destinatário resolvível…` (1 failed / 7 passed) |
@@ -731,7 +731,7 @@ new file instead of the canonical location.
 4. **4 red e2e inherited** from Task 0.1 (3 probable defects + 1 no verdict) never
 were touched by no task in this plan, and `tests/e2e/` has not been re-run since.
 5. **Branch `meta_cloud` has no screen test** — there is no adapter until Phase 3b. Who proves
-that it fails closed is the bank invariant and the unitary ones.
+that it fails closed comes from the database invariant and unit tests.
 6. **The branch `banRisk: false` never ran in production**, for the same reason.
 
 ---
@@ -763,7 +763,7 @@ which no one disputes.
 ### What was proven
 
 `pnpm run test:journeys` (config `tests/journeys/playwright.config.ts`, app at `next start`
-on 3007, VPS-style local bank): **10/10 green at 52.8s**. Includes three from the connection screen:
+on 3007, VPS-style local database): **10/10 green in 52.8s**. Includes three from the connection screen:
 
 | # | Journey | Evidence |
 |---|---|---|
@@ -806,7 +806,7 @@ lines above code that I didn't read. Before you report "the kit doesn't do X", c
 
 `loadAuthUser` discarded the error from the `platform_admins` and `user_organizations` queries.
 Failing query returned `null`; `null` became `[]`; `[]` means **"user without
-organization"**. Bank instability reached the operator as an authorization decision:
+organization"**. Database instability reached the operator as an authorization decision:
 the admin cards disappear, the routes give 403, and nothing points to infrastructure.
 
 That's exactly what happened in this session: with PostgREST at `name resolution failed`
@@ -943,7 +943,7 @@ and passing part tests):
 4. veto returns **before** the success path — otherwise it would report "sent" to something
    that didn't come out;
 5. send loads `template: { name, language, values }` — otherwise writes `type: 'text'`,
-   who compiles and lies to the bank about cost and compliance.
+   that compiles and lies to the database about cost and compliance.
 
 **Sabotage, seven points, one at a time:** each one defeats **exactly one** assertion, and the
 right. Guard that is not red for the right reason is decoration.
@@ -1097,11 +1097,11 @@ STILL applies") to prevent the lazy reading that without IP there is no limit.
 **Sabotage:** returning `"sem-ip"` knocks the case out of the bucket; remove reading from
 `x-real-ip` derruba o dele.
 
-### Causa 2 — paralelismo sobre estado compartilhado
+### Cause 2 — parallel execution against shared state
 
 `fullyParallel: false` serializes only WITHIN each file; between files o Playwright
 opened multiple workers, and the specs share the SAME organization, the SAME users and the
-SAME bank. The same specs that failed in the suite passed **in 18s** run alone.
+SAME database. The same specs that failed in the suite passed **in 18s** when run alone.
 
 `workers: 1` in both configs. The cost is wall-clock; the benefit is that red comes back
 mean "broke" rather than "bad luck in order". In practice it was **faster**: without
@@ -1114,11 +1114,11 @@ The flake that made the main IC alternate green/red. `RulesTab.toggleActive` doe
 with PATCH still flying.
 
 `vps-webhook-outbound-ssrf.spec.ts` asserted the text and continued. It triggered the lead while the
-bank still had `is_active = false`; the automation handler did not match the rule and marked
+database still had `is_active = false`; the automation handler did not match the rule and marked
 the event as `done` — **no run, no error, no signal at all**. The test died after 20 seconds
 then with "the run did not appear", pointing to flow rather than the actual run.
 
-Found by bisection and by looking at the bank with the cleanup turned off (`SSRF_KEEP=1`): rule
+Found by bisection and inspecting the database with cleanup disabled (`SSRF_KEEP=1`): rule
 active, event `done`, zero runs, same org, same `trigger_event`, no conditions. What
 all that was left was the moment.
 
@@ -1131,7 +1131,7 @@ Plausible, and wrong: the pending ones were types without handlers, filtered on 
    The fix I made because of this (draining INSIDE the loop, instead of 3 times before)
    stayed because it is correct in itself — waiting for a fixed number of drains assumes a queue
    empty, and moving installations have a queue.
-2. **"The rule isn't even created"** — the bank was empty after the race. But the spec
+2. **"The rule isn't even created"** — the database was empty after the run. But the spec
    clears `afterAll`. I measured it after the cleanup and almost reported a non-existent defect.
 3. **"It was the audio commit from main"** — perfect time correlation (green 22:03,
    red 23:51, and a single commit in between). But he moves

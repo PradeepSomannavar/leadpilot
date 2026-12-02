@@ -54,7 +54,7 @@ CRM that opens the login screen and doesn't let anyone in.
 
 ---
 
-## Passo 1 — Clonar e preparar o `.env`
+## Step 1 — Clone and prepare `.env`
 
 ```bash
 cd /var/www

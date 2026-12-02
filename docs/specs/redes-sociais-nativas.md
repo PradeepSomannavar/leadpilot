@@ -70,7 +70,7 @@ External pauses the AI, opt-out prevents new responses. Health passes through th
 ## Validation 2026-09-15
 
 - Complete unitary suite: 858 files, 8,807 tests passed and one failure expected.
-- Bank: installation and updating of the baseline; 55 approved directed invariants
+- Database: installation and updating of the baseline; 55 approved directed invariants
 (including RLS and new table isolation), after full scan.
 - QA with Postgres/Supabase and local HTTP: configure profile, activate account, verify
 health, ingest signed message, repeat event, reject invalid signature and

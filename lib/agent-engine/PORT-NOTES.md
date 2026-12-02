@@ -12,13 +12,13 @@
 | `tenants.settings` | `organizations.settings` (jsonb, already exists) |
 | table `leads` | **DOES NOT EXIST** → `contacts` (real CRM table) |
 | coluna `lead_id` | `contact_id uuid not null references contacts(id) on delete cascade` |
-| `leads.is_opted_out` (cache) | `contacts.is_blocked` (direct source — same bank now) |
+| `leads.is_opted_out` (cache) | `contacts.is_blocked` (direct source — same database now) |
 | `leads.bot_silenced_until` | `conversations.bot_silenced_until` (already exists) |
 | `leads.force_human` (via CRM) | `contacts.force_human` (already exists) |
 | LGPD cache (`legal_basis` etc.) | `contacts.consent` jsonb + `contacts.is_anonymized` |
 | `leads.crm_conversation_id` | `conversations.id` (lookup by contact/channel) |
 | `leads.channel_session_id` | `conversations.channel_session_id` / `channel_sessions.id` |
-| table `event_inbox` | **DOES NOT EXIST** → drain reads `event_log` from direct CRM (same bank) |
+| table `event_inbox` | **DOES NOT EXIST** → drain reads `event_log` from direct CRM (same database) |
 | table `inbox_items` | `agent_inbox_items` (new; `organization_id` nullable = platform) |
 | table `org_llm_credentials` | **DOES NOT EXIST** → `ai_provider_credentials` (CRM BYOK) + fallback `ANTHROPIC_API_KEY` |
 | other harness tables | keep the name; only the columns above change |

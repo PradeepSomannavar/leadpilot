@@ -142,7 +142,7 @@ same truth.
 |---|---|
 | **L-06** — audit with `from/to` mutated from `contacts.email` (exception: "None") | the proposal keeps the previous value; confirmation has both sides |
 | **L-04** — anonymization is irreversible | pending proposal on anonymized contact is discarded, not applied |
-| invariant 3 (visible log) | the pending issue appears at the Central, not just at the bank |
+| invariant 3 (visible log) | the pending issue appears at the Central, not just at the database |
 | invariant 7 (every loop closes) | rejecting is a sign: what the human refuses tells us where the AI goes wrong |
 
 ---

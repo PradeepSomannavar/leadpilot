@@ -8,7 +8,7 @@ Contexto: validates the design of `lib/channels/meta/template-contract.ts` and t
 
 | # | Shipping | Result |
 |---|---|---|
-| 1 | `jaspers_market_image_cta_v1` (header IMAGE) **sem** `components` | **132012** — `header: Format mismatch, expected IMAGE, received UNKNOWN` |
+| 1 | `jaspers_market_image_cta_v1` (header IMAGE) **without** `components` | **132012** — `header: Format mismatch, expected IMAGE, received UNKNOWN` |
 | 2 | `jaspers_market_order_confirmation_v1` (3 params) com **2** | **132000** — `body: number of localizable_params (2) does not match the expected number of params (3)` |
 | 3 | ditto with the correct **3** | **OK** — `wamid.HBgMNTUzMTk4OTY2Mzk4…` (message actually delivered) |
 

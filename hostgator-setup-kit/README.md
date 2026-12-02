@@ -26,7 +26,7 @@ This kit uploads **DeskcommCRM** to your HostGator VPS server. You have two path
 and open the folder in **Claude Code, Codex, Cursor, OpenCode or Antigravity** inside the VPS —
 or just throw this folder in the chat: `CLAUDE.md` here will clone it and open the guide.
 3. Say: *"install DeskcommCRM for me"*. The `deskcomm-instalar` guide walks you through everything —
-create the bank, generate the passwords, upload the CRM and help you connect WhatsApp.
+create the database, generate the passwords, upload the CRM and help you connect WhatsApp.
 
 ## ⚙️ Manual way: one command
 
@@ -71,7 +71,7 @@ The second argument (or `SUPABASE_REGION`) is the project region: use the **clos
 `sa-east-1` in Brazil, `us-east-1` or `eu-central-1` in the USA/Europe. She **doesn't change after**
 criado o projeto.
 
-The script creates the project, **waits for the bank to become `ACTIVE_HEALTHY`** (new project does not
+The script creates the project, **waits for the database to become `ACTIVE_HEALTHY`** (new project does not
 born ready), searches for the keys and **discovers the pooler host by testing real connection** in
 instead of guessing. Prints the 4 lines ready to paste into `.env`.
 
@@ -146,7 +146,7 @@ wrong proxy leaves the site offline without responding, the installer shows what
 confirmation. In `bash install.sh --yes` there is no one to ask: he stops and asks you
 declare `REVERSE_PROXY=traefik` on `.env` — then the choice is yours and he follows without asking.
 
-Behind the Coolify proxy (or another Traefik on its own Docker network): see [docs/saas/coolify.md](../docs/saas/coolify.md) — the bank port (API_GW_HTTP_PORT) and the proxy network (TRAEFIK_NETWORK) are in charge.
+Behind the Coolify proxy (or another Traefik on its own Docker network): see [docs/saas/coolify.md](../docs/saas/coolify.md) — the database port (API_GW_HTTP_PORT) and the proxy network (TRAEFIK_NETWORK) are in charge.
 
 ## Kit scripts
 
@@ -154,7 +154,7 @@ Behind the Coolify proxy (or another Traefik on its own Docker network): see [do
 |---|---|
 | `install.sh` | Instala tudo (idempotente) |
 | `update.sh` | Update to new version |
-| `backup.sh` | Bank backup + WhatsApp sessions |
+| `backup.sh` | Database backup + WhatsApp sessions |
 | `restore.sh` | Restaura um backup |
 | `reset-password.sh` | Resets a user's password |
 | `reset-mfa.sh` | Remove MFA from a locked user |
@@ -166,19 +166,19 @@ CRM images or the effective WAHA do not have a native variant. On single-server,
 they also probe Supabase's pinned images. Pre-flight does not test voice call,
 WhatsApp delivery or data restoration: these journeys require real-world testing.
 
-> ⚠️ **Restore a backup: `restore.sh` only restores to an EMPTY bank.** The dump from
+> ⚠️ **Restore a backup: `restore.sh` only restores to an EMPTY database.** The dump from
 > `backup.sh` goes out with `--no-owner --no-privileges` and **without `--clean`**: he doesn't have `DROP` nor
 > `TRUNCATE`, and the `CREATE TABLE` do not have `IF NOT EXISTS`. Before asking for confirmation, the
-> `restore.sh` counts the tables of `public` and, if the bank already has the system tables, **for
+> `restore.sh` counts the tables of `public` and, if the database already has the system tables, **for
 > with own message** — nothing is changed and `psql` is not even called. In other words: today he **doesn't**
 > returns the backup over the installation that is in use (this is open in issue #2120).
 >
 > Before restoring, the kit checks the integrity of `.sql.gz` and `.tgz` snapshots
 > presents that you will use (WhatsApp and, on the single-server, Storage). If any are corrupted
-> or cut off, stop before changing banks or volumes. This conference does not guarantee that the
+> or cut off, stop before changing databases or volumes. This conference does not guarantee that the
 > writing will work: if the extraction fails later, the command exits with an error and reports that
-> the bank has already been restored. Check the destination before restarting; repeat the script no
-> restores above the populated bank. Missing snapshots remain optional.
+> the database has already been restored. Check the destination before restarting; repeat the script no
+> restores above the populated database. Missing snapshots remain optional.
 >
 > The way that works today is to restore in a new **project Supabase, where the installer
 > hasn't run yet** (the installer creates the tables, and then restore refuses), and then point the
@@ -189,11 +189,11 @@ WhatsApp delivery or data restoration: these journeys require real-world testing
 > **ask for help first**.
 >
 > `psql` runs **without** `-v ON_ERROR_STOP=1 --single-transaction`. Those flags caused the
-> restore also fails on **empty bank**: the dump brings the internal schemas (`auth`,
+> restore also fails on **empty database**: the dump brings the internal schemas (`auth`,
 > `storage`, `realtime`, `vault`) and extensions like `pg_net`, which already exist in a Supabase
 > new one — measured on fresh Supabase, plain Postgres 17 and a new database, all three returned `rc=3` and
 > 0 tables; without them, in the first two, the same dump entered with `rc=0` and 110 tables. Without the
-> single transaction there is no rollback: in case of fatal `psql` failure, check the bank status first
+> single transaction there is no rollback: in case of fatal `psql` failure, check the database status first
 > repeat. (Generating the dump with `--clean --if-exists` would change its format — the decision of
 > mantenedor, issue #2120.)
 

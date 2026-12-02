@@ -23,7 +23,7 @@ number is still there, visible, and simply worthless until someone chooses
 he is worth it.
 
 This is deliberate. The system sets this field to a default value, so "I
-I chose $50" and "I never opened that screen" are indistinguishable to the bank.
+I chose $50" and "I never opened that screen" are indistinguishable to the database.
 data. Turning on the limit for everyone at once would turn off whose WhatsApp
 never asked for anything.
 

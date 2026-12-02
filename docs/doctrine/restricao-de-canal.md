@@ -72,7 +72,7 @@ tenant zone) is valid on **all** channels and is never disarmed together with an
 Restriction that exists **so as not to be banned** (throttle, jitter, warm-up, daily cap) only
 weapon where there is a risk of ban.
 
-- **Anti-exemplo real:** `PACING_DEFAULTS` fundia as duas. Ligar a API oficial desarmando o
+- **Real counterexample:** `PACING_DEFAULTS` conflated the two. Enabling the official API while disabling the
 "pacing" would take business hours with it — and the AI would start waking up customers at 3 am.
 - **Verification:** a test proves that, with `banRisk: false`, throttle/warm-up/cap **disarms**
 and time/Sunday/time zone **remain armed**. How to separate (distinct types, flag in the decision)
@@ -165,7 +165,7 @@ Extends invariant 3 of the living system (*universal and visible log*) to the ax
 view, screen to change, and visible failure path.**
 
 - **Real anti-example:** there is a follow-up template trigger without any area to
-  view or configure templates. The mechanism works, but it can only be operated by those who read the bank —
+  view or configure templates. The mechanism works, but only someone who reads the database can operate it —
   that is, it is not operable.
 - **Second anti-example, and more expensive (issue #144):** the service rotation
   (`settings.routing.mode`) and visibility restriction per attendant
@@ -193,7 +193,7 @@ view, screen to change, and visible failure path.**
 | Invariant | frozen channel suite running with legacy provider | silent regression fails |
 | Trace | `before_send_traces` with explicit `skipped` | non-enforcement is auditable, not invisible |
 | Invariant | scan from `lib/channels/` to `tests/unit/canal-consulta-por-organizacao.test.ts` | query `channel_sessions` by provider identifier without `organization_id` fails |
-| Lock on the bank | migration partial unique indexes 0165 | two active channels with the same provider identifier are rejected by Postgres |
+| Database constraint | partial unique indexes in migration 0165 | two active channels with the same provider identifier are rejected by Postgres |
 | Session Gate | item in the Living System Checklist (`sistema-vivo.md`) | no channel task closes without responding |
 
 ---

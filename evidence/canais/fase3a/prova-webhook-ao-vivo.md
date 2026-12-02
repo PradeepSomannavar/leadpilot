@@ -41,7 +41,7 @@ my command.
 
 ## Real bug that only the live test revealed
 
-A Meta manda `reason: "NONE"` em template **aprovado**. O handler gravava o literal;
+Meta sends `reason: "NONE"` for an **approved** template. The handler stored the literal;
 sync (`template-sync.ts`) normalized it to `null`. **The same column with two
 conventions**, depending on who wrote last — and the screen would announce a reason
 of non-existent refusal.

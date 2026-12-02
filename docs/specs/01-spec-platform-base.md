@@ -216,9 +216,9 @@ create index idx_api_tokens_org  on public.api_tokens(organization_id) where rev
 comment on table public.api_tokens is 'Bearer tokens. Plaintext mostrado UMA vez na criação; depois apenas hash. Prefix visível na UI.';
 ```
 
-**Plaintext format**: `dsk_<8 hex aleatórios>_<segredo base64url de 32 bytes>`. Ex: `dsk_a3f9b2c4_<43 chars>`. The first 12 chars (`dsk_a3f9b2c4`) become `prefix`, which is what the UI shows.
+**Formato do plaintext**: `dsk_<8 hex aleatórios>_<segredo base64url de 32 bytes>`. Ex: `dsk_a3f9b2c4_<43 chars>`. The primeiros 12 chars (`dsk_a3f9b2c4`) become `prefix`, which is what the UI shows.
 
-**Why the prefix DOES NOT carry environment**: the scheme with `live`/`test` inside the prefix never reached the code — those who issue and those who validate are `app/api/v1/settings/api-tokens/route.ts` and `lib/mcp/auth.ts`, and the prefix there is `dsk_` (the `CLAUDE.md` records, since 09/17/2026 / PR #1128, that the old prefix never existed in the code). The product also has no token environment: what separates one credential from another is the organization (`organization_id`) and the state lives at `revoked_at`/`expires_at`. The prefix identifies the TYPE of credential, and the first 12 characters continue to be what the screen displays (issue #1129).
+**Por que o prefixo NÃO carrega ambiente**: the scheme with `live`/`test` inside the prefix never reached the code — the issuer and validator are `app/api/v1/settings/api-tokens/route.ts` and `lib/mcp/auth.ts`, and the prefix there is `dsk_` (`CLAUDE.md` records, since 09/17/2026 / PR #1128, that the old prefix never existed in the code). The product also has no token environment: what separates one credential from another is the organization (`organization_id`), and its state lives at `revoked_at`/`expires_at`. The prefix identifies the TYPE of credential, and the first 12 characters remain what the screen displays (issue #1129).
 
 ### 2.5 `api_audit_log` (append-only)
 
@@ -1098,13 +1098,13 @@ execution is still ongoing);
    - same hash and receipt → replay the recorded response, without re-executing.
 2. No live line: **reservation** (`insert` with `status_code`/`response_body` null). Who takes
 `23505` relay: live line is classified as in step 1; expired line is resumed by
-   `update` otimista (`id` + `expires_at` lido como bilhete) — quem perde a retomada recebe
+   optimistic `update` (`id` + `expires_at` read as a ticket) — whoever loses the resumption race receives
    `idempotency_in_progress`.
-3. Executes the effect. If he **launches**, the reservation expires immediately and the error propagates: the
+3. Execute the effect. If it **throws**, the reservation expires immediately and the error propagates: a
 retry with the same key executes instead of receiving "in progress".
 4. Writes the **receipt** on the same line (filtered by `request_hash`), `expires_at` = 24h.
-Failure to save the receipt does not become an error: the effect has already happened, and the customer would make an error
-retry and duplicate.
+Failure to save the receipt does not become an error: the effect has already happened, and an error would prompt the client to
+retry and duplicate it.
 
 `request_hash` is `bytea`: written as the literal `\x<hex>` and normalized on read
 (`\x…` from PostgREST, `Buffer` from driver `pg`).
@@ -1728,7 +1728,7 @@ Application order at Supabase. Each migration in a numbered file:
 | 0009 | `0009_user_recovery_codes.sql` | Tabela MFA recovery |
 | 0010 | `0010_idempotency_keys.sql` | Tabela idempotency |
 | 0011 | `0011_lgpd_requests.sql` | data_requests/redacts tracking table |
-| 0012 | `0012_enable_rls.sql` | `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` em tudo |
+| 0012 | `0012_enable_rls.sql` | `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on everything |
 | 0013 | `0013_rls_policies_organizations.sql` | §3.5 Policies (orgs) |
 | 0014 | `0014_rls_policies_user_orgs.sql` | user_organizations Policies |
 | 0015 | `0015_rls_policies_api_tokens.sql` | api_tokens Policies |

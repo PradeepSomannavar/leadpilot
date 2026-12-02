@@ -225,7 +225,7 @@ given again and get the second result).
 **It's not test residue — it's a decision.** The key Anthropic of this base is **uncredited** (measured:
 the first production shift died with `Your credit balance is too low`), and without this change
 **no agent shifts run in the local environment**. Anyone measuring agent behavior here
-depende disso.
+depends on it.
 
 If one day the key Anthropic becomes available again and someone wants the old behavior, it is a
 `update` into `organizations.settings` — but be aware that you will be exchanging a working model for a

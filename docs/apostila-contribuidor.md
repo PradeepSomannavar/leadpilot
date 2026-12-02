@@ -95,7 +95,7 @@ Windows seen by WSL is often slower and breaks automatic reloading.
 | **pnpm 9.15.9** | Install project dependencies | `corepack` (below) | `corepack` (below) |
 | **Docker** | Run the bank and services | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Desktop (WSL) or `curl -fsSL https://get.docker.com \| sudo sh` |
 | **Supabase CLI** | Connect local bank | `brew install supabase/tap/supabase` | [official instructions](https://supabase.com/docs/guides/local-development/cli/getting-started) |
-| **psql** | Aplicar o esquema no banco | `brew install libpq && brew link --force libpq` | `sudo apt install -y postgresql-client` |
+| **psql** | Apply the database schema | `brew install libpq && brew link --force libpq` | `sudo apt install -y postgresql-client` |
 | **GitHub CLI** (`gh`) | Fork, PR and follow the CI through the terminal | `brew install gh` | [official instructions](https://github.com/cli/cli#installation) |
 | **Editor + AI Assistant** | Write the code | VS Code, Cursor, or Claude Code in the terminal | ditto |
 
@@ -192,7 +192,7 @@ documentation, `chore/...` for maintenance.
 
 ## 3. Upload the local database
 
-Fonte: the same script that CI uses, in
+Source: the same script that CI uses, in
 [`receita-e2e-local.md`](../.agents/skills/deskcomm-contribuir/references/receita-e2e-local.md).
 
 ### 3.1 Why not "run migrations"
@@ -234,7 +234,7 @@ addresses and keys. The ones you will use:
 | What | Address |
 |---|---|
 | Supabase API | `http://127.0.0.1:54321` |
-| Banco Postgres | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
+| Postgres database | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
 | **Studio** (panel to view tables) | <http://127.0.0.1:54323> |
 | **Mailpit** (fake email box: invitations, password recovery) | <http://127.0.0.1:54324> |
 
@@ -484,7 +484,7 @@ There is no need to memorize the entire `CLAUDE.md` on the first day. These are 
 | **The brand is not changed in the code** | Your installation's name and logo live in the database and on the Settings › Brand |
 
 If your piece is something alive in the system (lead, agent, follow-up, screen, worker), also answer the
-**Vivo System checklist** at [`doctrine/sistema-vivo.md`](doctrine/sistema-vivo.md): all
+**Living System Checklist** at [`doctrine/sistema-vivo.md`](doctrine/sistema-vivo.md): all
 The piece has an entrance, exit, registration, screen, door and a way of not dying in silence.
 
 ### 8.4 The duty cycle

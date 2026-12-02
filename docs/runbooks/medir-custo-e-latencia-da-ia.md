@@ -195,7 +195,7 @@ Reducing either cooldown is an anti-ban decision, not a bug fix.
 performance. To know how much of each installment is deliberate waiting and how much is
 work, use section 4.
 
-## 4. As etapas, separadas
+## 4. The stages, separated
 
 Each step below has its own written rule. Read them side by side, never added together.
 
@@ -268,7 +268,7 @@ Honest limits of this measurement:
 
 - Only the **first message of each burst** creates a job. The following come from
 ride on the job already scheduled and do not appear in this appointment.
-- The **human delay** is not recorded in the bank; he is inside
+- The **human delay** is not recorded in the database; he is inside
 `turno`. The value of each shift appears in the worker log:
 
   ```bash

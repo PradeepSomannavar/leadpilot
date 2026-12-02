@@ -16,7 +16,7 @@
 #
 # The kit serves two proxy arrangements, and they don't look alike:
 #
-#   traefik → LE LABELS container hosting proxy. The warning goes up
+#   traefik → the hosting proxy READS container LABELS. The warning starts
 #              with the same routing rules as the app and higher priority, and the
 #              proxy starts delivering the warning without anyone editing anything.
 #

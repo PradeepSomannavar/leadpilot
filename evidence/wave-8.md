@@ -64,7 +64,7 @@ That `conversations.last_message_preview` was left behind: **11 outdated convers
 median 0h, maximum 69 days**. I asked for a trigger to stamp the conversation every
 message entered, and it was approved — with two stated consequences (doubling the
 realtime traffic, since `conversations` is in the publication; and check if any
-trava otimista dependia de `updated_at`).
+the optimistic lock depended on `updated_at`).
 
 ## What was real
 

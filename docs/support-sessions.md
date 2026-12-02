@@ -41,7 +41,7 @@ In the old state Nuvemshop not even an actor existed, so the conservative refusa
 the entire target during restricted support. New states from another session are
 independent. Approval is not presumed based on the time elapsed.
 
-Fontes: migration0220, `lib/impersonate/support.ts`, `lib/auth/server.ts`,
+Sources: migration0220, `lib/impersonate/support.ts`, `lib/auth/server.ts`,
 `tests/invariants/suporte-temporario.test.ts`, `tests/invariants/suporte-auditoria.test.ts` and
 `tests/e2e/suporte-temporario.spec.ts`. The effects fence has an inventory gate
 at `tests/unit/suporte-cobertura-de-efeitos.test.ts`; the surface of definers

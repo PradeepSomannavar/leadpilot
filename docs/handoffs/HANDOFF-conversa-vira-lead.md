@@ -169,7 +169,7 @@ conflict, with `coalesce` — bad name froze forever and nothing discovered late
 **completes what is missing and never overwrites**, and finds it again by email *or* by phone (that's what
 prevents the already imported client from becoming a second contact when writing to WhatsApp).
 
-### O que o mapeamento derrubou
+### What the mapping disproved
 
 - **`Contato 543134@lid` is legacy, not live bug.** No code in HEAD produces the string; the producer
 died at commit `c890b403`. There are 3 waste lines — backfill, not emitter repair.
@@ -214,7 +214,7 @@ to the wrong one.
 ### Measurements
 
 `pnpm test:db` **75 files / 511 tests** · `pnpm test:unit` **285 / 2935** · `pnpm test:unit` 284 files · typecheck and lint zeroed.
-19 new cases between `telefone-do-lid.test.ts` (bank) and `telefone-alternativo-do-payload.test.ts`
+19 new cases across `telefone-do-lid.test.ts` (database) and `telefone-alternativo-do-payload.test.ts`
 (unit, with payloads TRANSCRIBED from production — no one would have invented the name `remoteJidAlt`).
 
 ### Slice C — the contact label, and the card title (`42d53ea6`, `41afbe6e`)
@@ -329,7 +329,7 @@ proposal with deadline, dated decision, decision maker and idempotence by partia
 
 | # | piece | note |
 |---|---|---|
-| D2 | table `contact_field_proposals` (migration **0123**) | unique partial index `where status='pending'` It's idempotence — the tenth proposal from the same email hits 23505 in the bank, not in a racy check |
+| D2 | table `contact_field_proposals` (migration **0123**) | partial unique index `where status='pending'` provides idempotency — the tenth proposal for the same email hits 23505 in the database, not a race-prone check |
 | D3 | **catalogue tool** `crm_propose_contact_field` | **cannot be native:** the Operator has ZERO native tools and only calls the model if `mcp !== null`; native would not enter the configuration screen, audit `mcp.tool_called` nor telemetry |
 | D4 | confirm/reject route | records calling the **contact handler**, which already bars anonymized contact with 403 — L-04 is free |
 | D5 | the screen where the human confirms | + kind in the Central only for the aggregate **expiration** |
@@ -362,7 +362,7 @@ Mapping the paths, I found three holes **worse** than the pipeline scope (`a687a
 |---|---|
 | see business | **read** another client's business |
 | edit business | **rewrote** another client's business (the test proved it by the title) |
-| list business | handed over the business of **all** bank customers to the model |
+| list deals | handed the model deals for **all** customers in the database |
 
 CLAUDE.md anti-pattern 10: MCP injects service-role, which bypasses RLS, and handlers do not
 filtered `organization_id`. Aggravation in the edition: the audit was recorded **in the victim's log**.
@@ -382,7 +382,7 @@ empty list, and I read `r.data` when the field is `r.leads`. "It didn't leak" wa
 | **backfill derived from history** | Without it, on the day of deployment, every agent would stop touching cards at once. Measured: only 1 of 8 has a history |
 | gate in a PURE function, called where it is known that it is the agent | handlers are shared with the HTTP route and with automations, where the pipeline was chosen by a human on purpose |
 | unclassified writing is **refused** | prevents tool #22 from spawning outside the gate; with vacuum test + positive control |
-| query error becomes `indisponivel`, never "out of scope" | translating bank failure into permission refusal would teach the model that the card is not his — and he would stop trying forever |
+| query error becomes `indisponivel`, never "out of scope" | translating a database failure into a permission denial would teach the model that the card is not its own — and it would stop trying forever |
 
 **Mandatory repair that came with it:** `fn_ai_agent_version_content_immutable` stopped in the field
 `followup` and ignored the **nine** subsequent columns — all editable in a PUBLISHED version, without
@@ -468,7 +468,7 @@ of columns: measured **1 failed | 3 passed**. **Not measured:** e2e case 2 sabot
 ALL copies, which only the screen captures) — login with MFA does not close the 30 s window with the machine running
 load 27, and the column gate only covers partial removal.
 
-**Freebie:** the local bank was out of date and the symptom was `PGRST204` in a seed. Reapply
+**Incidental finding:** the local database was out of date; the symptom was `PGRST204` in a seed. Reapply
 `supabase/baseline.sql` in an existing database ran with **0 errors** — which is the `update.sh` path of
 clone, unintentionally proven.
 
@@ -536,7 +536,7 @@ continues measured: `typecheck`, `lint` and `pnpm test:unit`.
 | # | what | why |
 |---|---|---|
 | 1 | **The Hand of the Operator** (save email/name mentioned in the conversation) | **2 decisions are Rafael's:** (a) overwriting policy — a joking email replaces the correct one, and the current audit only records the NAMES of the fields, not from/to, which rule L-06 requires; (b) legal basis — none of the repo code writes `consent.<finalidade>`, and `lgpd.consent_changed` is declared and never issued |
-| 2 | No shifts with real WAHA since 0122 | the phone was proven by recorded payload and by bank, not by new end-to-end message |
+| 2 | No turns with real WAHA since 0122 | the phone was proved by the recorded payload and database, not by a new end-to-end message |
 | 3 | `GET /api/v1/contacts/<id-invalido>` returns **500 with Postgres**'s raw message | gift find; is not a ride on this step |
 | 4 | The same route has **two contracts**: POST returns `{data:{contact}}`, GET returns `{data}` | ditto — standardizing is changing public contracts |
 

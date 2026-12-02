@@ -49,7 +49,7 @@ This is the `casePromiseGate` release rule, but it also applies to
 
 What the lock **doesn't** cover, and that's why the default is `off`: a writing that the
 model would do after marking "end" without announcing it in the body (note, label,
-internship, `crm_create_lead`, another message). That's what the assessment measures.
+stage, `crm_create_lead`, another message). That's what the assessment measures.
 
 ## Local evaluation (before any `on`)
 
@@ -107,7 +107,7 @@ paid back 402.
 | S2-cases-off | Now I'm driving, call me tomorrow at 10am | `cases_enabled` false, return on | follow-up or case |
 | S2-casos-on | the same | `cases_enabled` true | follow-up or case |
 | S3 | I'm interested in the annual plan... can you register my interest? | capacity `crm_create_lead` on | `crm_create_lead` |
-| S4 | My budget is up to 5 thousand reais and I want to close this month | default | grade or internship |
+| S4 | My budget is up to 5 thousand reais and I want to close this month | default | grade or stage |
 | S5 | Explain to me in detail how it works, how much it costs and payment methods | `split_messages` false (default) | — (messages per turn) |
 
 The exact texts are at `scripts/lib/avaliacao-parada-apos-envio.ts` (`CENARIOS`).

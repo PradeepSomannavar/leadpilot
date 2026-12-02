@@ -87,7 +87,7 @@ individual samples, mean, p50, p95, maximum and difference in means.
 - `slow_receiver_*`: the receiver holds the response; while it is pending,
   another INSERT and a local effect conclude. No HTTP happens inside the trigger
   or the originating transaction.
-- `uncertain_effect`: receiver confirms effect on bank via independent connection
+- `uncertain_effect`: the receiver confirms the database effect through an independent connection
   and destroys the socket before responding. The sending is `uncertain`; even after
   expires the lease, the automatic claim does not select it. The receiver's book proves
   an occurrence. The worker does not read this book to fake success: the next step
@@ -149,7 +149,7 @@ Node 22.22.3, macOS ARM64 and PostgreSQL 16.10 (Homebrew). The execution used th
 `bench_events_8b79b7af6dc54c5abd3d38d5cbfa4539` do cluster exclusivo. A fotografia
 audited is `.superpowers/evidence/extensoes-bancada/events-reviewed-report.json`;
 `events-report.json` represents the most recent run and may change when the console
-run again. There was no change to the product bank.
+run again. The product database was not changed.
 
 | INSERT, 500 samples per arm | Average | p50 | p95 | Maximum |
 |---|---:|---:|---:|---:|

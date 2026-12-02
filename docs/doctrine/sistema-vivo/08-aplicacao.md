@@ -84,8 +84,8 @@ Signs that the piece is dead or about to die:
 | Data on the screen that does not change decisions | Invariant 5. Noise competes with what matters |
 | Open demand with no next step | Invariant 4. Something will die without anyone seeing it |
 | New part missing from diagram | Outdated map is an island of information |
-| Climb delivering raw record | Invariant 2. Transferred the cost, not the context |
-| Configuration can only be changed at the bank | Invariant 6. The mechanism is not operable |
+| Escalate by delivering a raw record | Invariant 2. Transferred the cost, not the context |
+| Configuration can only be changed in the database | Invariant 6. The mechanism is not operable |
 | Automatic decision without feedback | Invariant 7. A treadmill, not a system |
 | "We will measure later" | Never. The instrumentation disappears between the intention and the merge |
 

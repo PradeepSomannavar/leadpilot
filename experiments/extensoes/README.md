@@ -4,7 +4,7 @@ PROG-019 local instruments. Synthetic data, unique PostgreSQL, and separate CRM 
 
 ## Preparation and commands
 
-Run in the worktree containing these files, with lockfile dependencies installed, Node ≥22, and Python 3. The lifecycle uses Python's `fcntl.flock` for inter-process deletion. Native PostgreSQL needs to provide `initdb`, `pg_ctl` and `pg_controldata`; the default is `/opt/homebrew/opt/postgresql@16/bin`. For another location, set `EXTENSIONS_BENCH_PG_BIN` explicitly. This does not start Docker or search for existing banks.
+Run in the worktree containing these files, with lockfile dependencies installed, Node ≥22, and Python 3. The lifecycle uses Python's `fcntl.flock` for inter-process deletion. Native PostgreSQL needs to provide `initdb`, `pg_ctl` and `pg_controldata`; the default is `/opt/homebrew/opt/postgresql@16/bin`. For another location, set `EXTENSIONS_BENCH_PG_BIN` explicitly. This does not start Docker or search for existing databases.
 
 ```bash
 node experiments/extensoes/db-harness.mjs start
@@ -14,7 +14,7 @@ node experiments/extensoes/db-harness.mjs stop
 
 `start` creates the workbench at `.superpowers/evidence/extensoes-bancada/`, chooses a free port at `127.0.0.1` and registers its identity. The port reservation is closed before PostgreSQL starts; if another process occupies it in that interval, the start fails. Never choose an existing server as a replacement. `stop` preserves all data and only operates after proving offline ownership and, if the server is active, your identity in a real connection. `status` also informs the persisted phase, which may be incomplete after interruption.
 
-The bank is called `extensions_bench`, the synthetic owner `extensions_bench_owner`. The effective address comes from `database.json`; there is no password. The cluster only supports loopback, without Unix sockets. The manager does not read `.env`, pgpass or CRM credentials. Do not use these commands on another session's folder and do not edit the bookmarks manually.
+The database is called `extensions_bench`, the synthetic owner `extensions_bench_owner`. The effective address comes from `database.json`; there is no password. The cluster only supports loopback, without Unix sockets. The manager does not read `.env`, pgpass or CRM credentials. Do not use these commands on another session's folder and do not edit the bookmarks manually.
 
 To prepare only the Wasmtime executor in the area already marked by `start`:
 
@@ -49,7 +49,7 @@ The Docker profile uses its own commands and journals, described in [report 07](
 
 Fases: `created` → `initialized` → `start_requested` → `server_started` → `database_created` → `ready`; closure uses `stop_requested` → `stopped`. The process state is measured again, without relying solely on the phase name. The lifecycle lock is released by the OS when the supervisor dies; a second concurrent command fails with `Lifecycle ocupado`, without contending for the files.
 
-After an interruption, repeat `status` and then `start` to complete or `stop` to end. Both work when the server has started or the bank has been created, but `database.json` does not exist yet. After `initdb` is complete, a `created` record can only be resumed in the same directory originally created, before any start; the identifier is read offline and persisted. If `initdb` left partial files without usable control, the command preserves the files and refuses to start. This situation requires manual inspection of the area itself; the manager does not automatically delete a partial cluster.
+After an interruption, repeat `status` and then `start` to complete or `stop` to end. Both work when the server has started or the database has been created, but `database.json` does not exist yet. After `initdb` is complete, a `created` record can only be resumed in the same directory originally created, before any start; the identifier is read offline and persisted. If `initdb` left partial files without usable control, the command preserves the files and refuses to start. This situation requires manual inspection of the area itself; the manager does not automatically delete a partial cluster.
 
 A non-empty `postgres/` without creation record is rejected, even with `owner.json` and `PG_VERSION`. Replaced directory, links, external tablespace, modified configuration, and divergent offline identity are also rejected before starting. Configurations that load files, execute external libraries/commands, or redirect data/authentication are not supported.
 
@@ -76,7 +76,7 @@ try {
 
 Every physical connection, including workers, must come from this factory. Do not create `pg.Client` or `pg.Pool` directly in the tests. `assertBenchDatabase` continues to be available as a diagnostic; does not replace the factory in connections that execute SQL.
 
-The factory sets host, port, bank, role, encoding, SSL, startup options and other relevant driver fields. The password callback throws at any authentication challenge: neither `PGPASSWORD` nor pgpass can be sent to a reused port. Empty values alone would not protect against driver fallback. The connection is returned only after checking bank, `session_user`, `current_user`, directory and identifier on the same socket. The consumer can configure `search_path` and timeouts after receiving it and needs to close it.
+The factory sets host, port, database, role, encoding, SSL, startup options and other relevant driver fields. The password callback throws at any authentication challenge: neither `PGPASSWORD` nor pgpass can be sent to a reused port. Empty values alone would not protect against driver fallback. The connection is returned only after checking database, `session_user`, `current_user`, directory and identifier on the same socket. The consumer can configure `search_path` and timeouts after receiving it and needs to close it.
 
 `{ user: 'bench_state_tenant_a' }` and `{ user: 'bench_state_tenant_b' }` connect as real roles, preserving RLS and `session_user`; do not use `SET ROLE`. In this synthetic basis, `bench_identity.attest()` is a function `SECURITY DEFINER` with `search_path=pg_catalog`, without parameters or access to assay data. It only returns directory/identifier for the three admitted logins. Use/execution of this function is public to allow roles created after bootstrap, but creation in schema and direct execution of `pg_control_system()` are revoked. No table privileges or RLS bypass are granted.
 

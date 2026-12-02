@@ -50,7 +50,7 @@ node experiments/extensoes/runtime/container/verify-image.mjs
 The command only queries metadata over HTTPS in the official Registry, with token
 anonymous and public reading scope that is not printed. Check the byte hash
 of the index, the digest header, and the two child manifests. Does not use daemon,
-credenciais Docker locais ou downloads de camadas. Resultado executado:
+local Docker credentials or layer downloads. Observed result:
 `status=verified`, `downloaded_layers=0`, `local_docker_used=false`.
 
 Digest fixes the bytes; It is not a report of the absence of vulnerabilities. Update the

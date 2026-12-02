@@ -99,7 +99,7 @@ migrated bank may not be safe; return plan requires proof of restoration.
 
 The profile `voz` (WaCalls) is optional and independent of text support.
 The image probe and voice-agent boot do not check call, audio,
-webhook, custo nem qualidade.
+webhook, cost or quality.
 
 ## 5. Acceptance record — do not confuse manifest with operation
 

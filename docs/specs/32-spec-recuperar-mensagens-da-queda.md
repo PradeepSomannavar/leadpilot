@@ -28,7 +28,7 @@ just completing CRM customer conversations does not have this option.
 
 ## What was measured
 
-### At the bank (an organization, last 30 days, 10/28/2026)
+### At the database (an organization, last 30 days, 10/28/2026)
 
 | # | Measurement | Result |
 |---|---|---|
@@ -49,7 +49,7 @@ the 26 messages from 6 conversations, not the 225 conversations from the entire 
 | # | Fact | Where |
 |---|---|---|
 | C1 | The import has the states `previa → rodando → concluida \| erro \| cancelada`; the route only changes state and cron runs one round per minute | `app/api/v1/channel-sessions/[id]/historico/route.ts`; `app/api/v1/cron/historico-import/route.ts`; `lib/channels/historico/rodada.ts` |
-| C2 | The request only accepts `dias ∈ {30, 90, 180, 365}`. The window is "from `desde` until now": there is no end (`até`) and no filter for who enters. The bank repeats the rule in CHECK `dias in (30, 90, 180, 365)` | Zod `corpo` on route; `importacoes_de_historico` at `supabase/baseline.sql`; `rodada.ts` (`desde: ... - imp.dias * SEGUNDOS_POR_DIA`) |
+| C2 | The request only accepts `dias ∈ {30, 90, 180, 365}`. The window is "from `desde` until now": there is no end (`até`) and no filter for who enters. The database repeats the rule in CHECK `dias in (30, 90, 180, 365)` | Zod `corpo` on route; `importacoes_de_historico` at `supabase/baseline.sql`; `rodada.ts` (`desde: ... - imp.dias * SEGUNDOS_POR_DIA`) |
 | C3 | For each chat, the round calls `fn_upsert_wa_contact`, who finds the form by `wa_lid` and then by phone (with and without the ninth digit) and, **if he doesn't find it, creates** the form (`source = 'whatsapp'`) | `rodada.ts`, `garantirContatoEConversa` |
 | C4 | Before recording, the round asks `fn_titular_apagado_a_pedido` and skips the conversation of those who requested deletion | `rodada.ts` |
 | C5 | Imported message takes `metadata.historico_importado = 'true'`, and migration 0760 cuts using this key: does not reopen conversation, does not open demand, does not issue `message.received`/`message.sent`/`message.outbound`, does not call IA | `lib/channels/historico/mapear.ts`; 0760 block at `baseline.sql`; fence `tests/invariants/historico-importado-nao-dispara.test.ts` |
@@ -149,7 +149,7 @@ the 26 messages from 6 conversations, not the 225 conversations from the entire 
   - could not read (channel out, error) → continue `aguardando` and try on the next pass; if
     spend **60 minutes** without being able to, `cancelada` with the reason, and the warning. Never start without
     confirm.
-- **One per drop, guaranteed in the bank:** the import stores the output event id
+- **One per drop, guaranteed in the database:** the import stores the output event id
   (`evento_de_saida_id`), with partial unique index. Two passes at the same time do not create two
   (`23505` treated as "already exists").
 - **Wait:** new status **`aguardando`** (CHECK change, from `StatusDaImportacao` to `rodada.ts`
@@ -210,7 +210,7 @@ Two new `kinds` at Central. Each enters:
   (`lib/ai/agent-inbox-copy.ts`) and in sound by kind (about `tests/unit/sons-dos-avisos.test.ts`);
 - with **its own partial unique index** `(organization_id, ref_id) where kind = '<kind>' and status =
   'open'`, como `agent_inbox_canal_pausado_aberto_unico`. O `not exists` de `insertInboxItem` no
-  basta: is running and does not update.
+  is enough: it is running and does not update.
 
 Warnings:
 - **Recovery Summary** (`ref_kind = channel_session`, ref = the connection; goes to the
@@ -297,7 +297,7 @@ updated; two simultaneous recordings of the summary → 1 line (single index); `
 round → error warning; conversation with unanswered customer → 1 warning from her, which closes when she leaves
 response; response by device recovered → no warning. *Sabotage:* do not issue a warning in
 `erro`; remove the unique index.
-- **Bank (`tests/invariants`):** manual import continues without issuing an event (around 0760);
+- **Database (`tests/invariants`):** manual import continues without issuing an event (around 0760);
 A's session doesn't matter anything to B (isolation guard); migration over existing lines does not
 violates the new CHECKs.
 - **Screen (Playwright):** "CRM contacts only" is on and the preview changes number when turned off.

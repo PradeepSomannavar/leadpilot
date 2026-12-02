@@ -24,7 +24,7 @@ date: 2026-04-28
 
 ---
 
-## A. Empty states (estado vazio benigno)
+## A. Empty states (benign empty state)
 
 ### A1. Primeira conversa — `/app/inbox`
 - Icon: `ChatCircleDots`

@@ -28,8 +28,8 @@ A store that confuses the two audiences becomes a catalog where every button ret
    constant destination (`app/api/v1/extensions/[id]/open/route.ts:44`), which the client rechecks
 (`components/extensions/ExtensionGuide.tsx:149`). Any expansion of capacity must
 preserve that property, and it needs a test that affirms it **as property**.
-4. **A shell command that talked to the bank would lose everything**: origin policy, DNS binding,
+4. **A shell command that talked to the database would lose everything**: origin policy, DNS binding,
 two-step verification, strict parser, and the entire audit trail — the actions of
-audit are written in the service, not in the bank. A command is only safe as a thin HTTP client.
+audit are written in the service, not in the database. A command is only safe as a thin HTTP client.
 5. **A download counter records IP by default** in any infrastructure, and this rebuilds
 adoption — exactly what the metrics policy refused. The measurement needs to be decided.

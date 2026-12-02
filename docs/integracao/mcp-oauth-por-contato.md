@@ -6,7 +6,7 @@
 ## What is it for?
 
 Some systems store data **from the end customer**: their automated home, their account
-at the bank, the requests, the medical records. A unique organization key is not useful in this case, because
+at the database, the requests, the medical records. A unique organization key is not useful in this case, because
 **the customer** needs to give access, and only to **their** data.
 
 With the **OAuth per contact** mode, the agent sends a short link in the conversation. The customer opens, enters

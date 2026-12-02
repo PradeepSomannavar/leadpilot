@@ -19,7 +19,7 @@ if your audience uses both.
 3. **Connect** with the **test** key (blurred on the screen) and read the TEST MODE seal.
 4. **Create the plan** and mark **Use when registering**.
 5. **The ruler:** the screen tolerance and timeline.
-6. **Test purchase** as the customer: Stripe with card `4242 4242 4242 4242`; Asaas com
+6. **Test purchase** as the customer: Stripe with card `4242 4242 4242 4242`; Asaas with
 CPF or CNPJ, **Open the invoice** and **I have already paid**.
 7. **Publish**: exchange for the production key (do not save the key), the notice of who signed in
 test and **Publish anyway**.

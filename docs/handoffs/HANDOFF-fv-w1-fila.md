@@ -56,14 +56,14 @@ line in the BUSINESS timeline with human author.
 
 ---
 
-## A corrida contra o motor — as DUAS metades
+## The race against the engine — BOTH halves
 
 The briefing asked to decide and prove. There are two, and only one is obvious:
 
 **1. The in-flight tick (`claimed_until`).** UPDATE with an optimistic guard (status read
 + free claim) and **line count**: an UPDATE that doesn't match returns anything
 successful in PostgREST, and the screen would say "paused" with nothing recorded. Zero lines turns
-409 with the reason **reread from the bank** (changed state × engine busy requesting actions
+409 with the reason **reread from the database** (changed state × engine busy requesting actions
 different from who clicked). Fail closed in action, open in information.
 
 **2. The in-flight shift.** A submission or classification may end AFTER the break,
@@ -251,11 +251,11 @@ The unstable invariant that the repo carried as "sometimes red" had cause
 deterministic, and it is a lesson in testing that touches on SCHEMA.
 
 `tests/invariants/followup-silence-sweep.test.ts` drops and recreates the
-`idx_followup_enrollments_one_live` on the SHARED bank, to prove the
+`idx_followup_enrollments_one_live` on the SHARED database, to prove the
 RED→GREEN of the case itself. The `finally` that says "restores baseline state"
 restored a version **frozen in time**:
 `('active','waiting_reply','paused_handoff')` — from before 0145 is added
-`paused_manual`. After that file ran, the bank had an index
+`paused_manual`. After that file ran, the database had an index
 that the baseline no longer has, and the next test depending on it failed.
 
 Mine was next: without `paused_manual` in the index, the paused enrollment stops
@@ -282,7 +282,7 @@ opposing purposes**.
 
 | occurrence | what is she | Does it follow migrations? |
 |---|---|---|
-| `setOneLiveIndex` | **restoration** of shared bank state | **yes** — it was flaky |
+| `setOneLiveIndex` | **restoration** of shared database state | **yes** — it was flaky |
 | dedup da 0062 | **historical reproduction** | **no** — completing would change what the replica replicates |
 | `countLiveForContact` | **question** about today's status | **yes** — otherwise it responds less than reality |
 
@@ -346,7 +346,7 @@ agreed not to manufacture.
 it is.** Whoever reopens needs to know that the obstacle was not a lack of trying.
 
 **The lesson, written in the helper header:** whoever recreates the SCHEMA object in a
-shared bank assumes the debt of accompanying all future migration that the
+shared database assumes the debt of accompanying all future migration that the
 ring — and nothing tells you when it arrives. The debt matured months later, in the
 another person.
 

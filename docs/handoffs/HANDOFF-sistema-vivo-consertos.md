@@ -186,7 +186,7 @@ owner (discipline of `diffCheckpoint` — shift in which the role acted already 
 his tools); Central using the same criteria **minus** the handoff (whoever took over has the conversation
 in front). `insertInboxItem` won dedup for `kind + ref_id`.
 
-Sabotagens: I predicted 2/1/1/1 and **2/1/2/1** came — the third failed more than expected because
+Sabotages: I predicted 2/1/1/1 and measured **2/1/2/1** — the third failed more cases than expected because
 my sabotage returned an empty list and dropped two cases, not one. I got the prediction wrong, not the
 mechanism.
 
@@ -255,7 +255,7 @@ code denied they left.
 **I fixed the neighboring network fixture**, without which it would measure nothing: the checkpoint had
 `job_id = null` and reading by key would not find it.
 
-Sabotagens: I predicted 1 and 2, **1 and 3** came — the case of the orphan shift also depends on the key, and I didn't
+Sabotages: I predicted 1 and 2, and measured **1 and 3** — the orphan-turn case also depends on the key, and I did not
 I counted on him.
 
 ### 14 · The second shift enters the map, and the gate loses its blind spot · `8e5dcdac`

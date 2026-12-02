@@ -268,7 +268,7 @@ Second consumer of the same `message.received`, parallel to the bot. Uses `gener
 2. Worker calls `generateObject({ model: "anthropic/claude-haiku-4-5", schema, system, prompt: msg.body, temperature: 0, maxTokens: 80 })`
 3. Update `messages.metadata = jsonb_set(metadata, '{sentiment_score}', $1) || jsonb_build_object('sentiment_latency_ms', $2)`
 4. `logInvocation` with `invocation_kind='sentiment_classify'`
-5. Se score < `agent.config.sentiment_threshold` (default 0.3, IA-04) → emit `ai.sentiment_alert` (handoff em S-06.03 consome)
+5. If score < `agent.config.sentiment_threshold` (default 0.3, IA-04) → emit `ai.sentiment_alert` (consumed by handoff in S-06.03)
 6. Try/catch global: error only logs warn
 
 #### Acceptance Criteria
@@ -539,7 +539,7 @@ Admin pastes structured markdown (each item delimited by `## Pergunta` / `## Res
 1. Migration extends with `ai_faq_items` + RLS
 2. Endpoint POST aceita `{ agent_id, source_type:'faq', items: [{question, answer, tags, locale}] }` ou `markdown_blob`
 3. Markdown parser: split by `## Pergunta:`/`## Resposta:` or YAML front matter
-4. Persiste items + emite `knowledge_source.updated`
+4. Persist items + emit `knowledge_source.updated`
 5. `ingest/faq.ts` loads items, generates chunks 1:1, returns them to rag-indexer
 
 #### Acceptance Criteria
@@ -611,7 +611,7 @@ Admin upload PDF/MD via UI (multipart), file goes to Storage `ai-policy/{org}/{u
 3. Extract: `extractPdfText(buffer)` — one try, pdfjs-dist; if it fails, cast `PdfExtractError` (→ 422). There is no second engine (issue #238)
 4. Chunker 400/50 with `splitOnHeadings=true`
 5. Insert `ai_knowledge_sources` with `source_metadata={filename, version, uploaded_by, blob_path}`
-6. Emite `knowledge_source.updated`
+6. Emit `knowledge_source.updated`
 
 #### Acceptance Criteria
 
@@ -870,8 +870,8 @@ And status do card muda pra "Indexando..." → "Sucesso" em <60s
 | ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | 4 cards renderizam | Playwright |
-| t2 | api | Reindex endpoint emite evento | poll event_log |
-| t3 | rt | Status atualiza realtime | subscribe + emit |
+| t2 | api | Reindex endpoint emits an event | poll event_log |
+| t3 | rt | Status updates in realtime | subscribe + emit |
 
 #### Architecture contracts emitted
 
@@ -983,7 +983,7 @@ Trigger Postgres `trg_ai_invocations_budget` after insert in `ai_invocations` do
 
 #### Implementation steps (sequential)
 
-1. Migration: trigger after insert ai_invocations atualiza ai_budgets atomicamente
+1. Migration: trigger after insert ai_invocations updates ai_budgets atomically
 2. Time schedule: scan ai_budgets, calculates pct, triggers warning/throttle according to thresholds; debounce alarm via `last_alarm_sent_at >24h`
 3. Monthly cron: reset `current_month_consumed_cents=0`, `current_period_start=current_date`, `is_throttled=false` (keeps `is_disabled` if admin set)
 4. Email template react-email; sending via Resend/SES (legacy decision EPIC-00)

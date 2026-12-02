@@ -45,14 +45,14 @@
 | Archive | Responsibility |
 |---|---|
 | `lib/channels/capabilities.ts` | **Create.** Declarative descriptor by provider. The only archive that knows the difference between the worlds. |
-| `lib/channels/types.ts` | **Criar.** `ChannelAdapter`, `OutboundEnvelope`, `InboundEvent`, `ChannelProvider`. |
+| `lib/channels/types.ts` | **Create.** `ChannelAdapter`, `OutboundEnvelope`, `InboundEvent`, `ChannelProvider`. |
 | `lib/channels/index.ts` | **Create.** `getAdapter(provider)` — fail-closed resolution. |
 | `lib/channels/adapters/waha.ts` | **Create.** Implements `ChannelAdapter` by delegating to the existing `lib/waha/*`. No business rules. |
 | `lib/agent-engine/pacing/engine.ts` | **Modify.** `decidePacing` now receives `banRisk` and disarms only what is anti-ban. |
 | `app/api/v1/messages/_handler.ts` | **Modificar.** Passa a resolver o adapter em vez de `getWahaClient()` direto. |
 | `scripts/lint-channels.ts` | **Create.** Deprecate provider name outside of `lib/channels/`. |
 | `tests/unit/channel-capability-matrix.test.ts` | **Create.** Exhaustive capability × provider matrix. **In `tests/unit/`, not `tests/invariants/`** — see warning below. |
-| `tests/unit/pacing-cortesia-vs-antiban.test.ts` | **Criar.** O invariante 3 da doutrina. |
+| `tests/unit/pacing-cortesia-vs-antiban.test.ts` | **Create.** Invariant 3 of the doctrine. |
 
 ---
 
@@ -160,7 +160,7 @@ git commit -m "test(canais): baseline de regressão da jornada WAHA antes do sea
 - Test: `tests/unit/pacing-cortesia-vs-antiban.test.ts`
 
 **Interfaces:**
-- Consumes: `PacingKnobs` de `lib/agent-engine/pacing/defaults.ts` (inalterado).
+- Consumes: `PacingKnobs` from `lib/agent-engine/pacing/defaults.ts` (unchanged).
 - Produces: `PacingInput` gets the **optional** field `banRisk?: boolean` (default `true`). Task 5 passes `caps.banRisk` here.
 
 > **Design decision:** we did not separate `PacingKnobs` into two types. A flag in `decidePacing` + the test below delivers the same invariant with 1/5 the diff — and smaller diff is less conflict with the other active sessions in the repo. The invariant is the test, not the form (see `docs/doctrine/restricao-de-canal.md`, invariant 3).
@@ -651,7 +651,7 @@ Own commit.
 > `WahaClient.sendMedia` includes the response body in the error message (`waha_500: boom`)
 > and `sendMessage` did not (`waha_500`), and concluded that the 4d would have to choose one of the two.
 > **No.** Checked at `lib/channels/adapters/waha.ts`: the `send` of the adapter **preserves
-> o branch** — chama `client.sendMedia` ou `client.sendMessage` exatamente como o handler
+> the branch** — it calls `client.sendMedia` or `client.sendMessage` exactly as the handler
 > does it today. The error comes up from the same method, with the same message. The asymmetry crosses the
 > seam intact, which is desired in Phases 0–2. Uniformizing would be a change of
 > behavior that this plan prohibits.

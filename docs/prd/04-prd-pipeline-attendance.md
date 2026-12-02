@@ -46,7 +46,7 @@ Inherited decisions: multi-pipeline from the schema; ticket reuses `crm_leads` i
 
 - Timeline and activities modeling → Sub-PRD 02
 - Capture/send message WhatsApp → Sub-PRD 03
-- IA, sentiment, handoff IA→humano → Sub-PRD 05
+- AI, sentiment, AI→human handoff → Sub-PRD 05
 - Webhooks Nuvemshop that populate "Orders" pipeline → Sub-PRD 06
 - Skill-based routing, complex SLA timers, load balancing → post-MVP
 - Pipeline permission (`user_pipeline_access`) → inherited from Sub-PRD 01
@@ -93,7 +93,7 @@ Inherited decisions: multi-pipeline from the schema; ticket reuses `crm_leads` i
 | # | Name | Flag |
 |---|---|---|
 | 1 | Abandoned cart | — |
-| 2 | Aguardando pagamento | — |
+| 2 | Awaiting payment | — |
 | 3 | Paid | — |
 | 4 | In separation | — |
 | 5 | Sent | — |

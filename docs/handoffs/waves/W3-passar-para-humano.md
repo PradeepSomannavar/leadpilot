@@ -66,7 +66,7 @@ Declare in `lib/mcp/tools/catalogo/escalacao.ts` (your **new** file) and the han
 Expected coverage:
 
 - **See who's available now** — agents online, free capacity, current load. Without this the
-  agent climbs into a blind queue.
+  agent escalates into a blind queue.
 - **List open tickets** and the status of each one.
 - **Read a ticket** — including the continuity summary and what the human decided.
 - **Record what happened in a call** (event/internal note), for the next human not

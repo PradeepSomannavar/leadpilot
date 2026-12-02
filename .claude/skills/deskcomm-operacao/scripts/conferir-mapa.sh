@@ -11,7 +11,7 @@
 #   exits with 1 if there is a fault (default: always 0 when measuring)
 #
 # POSIX + bash 3.2 (macOS, Linux, Git Bash): just grep, sed, awk, sort.
-# set -u; sem set -e. LF. Nunca escreve nada.
+# set -u; no set -e. LF. Never writes anything.
 
 set -u
 

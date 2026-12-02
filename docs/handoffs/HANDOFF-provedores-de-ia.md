@@ -160,7 +160,7 @@ Zero is indistinguishable from "everything is in order."
 | Step | Result |
 |---|---|
 | `install` fresh, `ON_ERROR_STOP=1` | exit **0** |
-| `update` (re-apply in a populated bank) | exit **0** |
+| `update` (reapply to a populated database) | exit **0** |
 | Table, RLS, policy, single constraint, 5 indexes | gifts |
 
 **Behavioral test** (not just existence), with positive control before
@@ -192,8 +192,8 @@ of each measurement:
 count also drops to zero — it was exactly in the scenario that exists for
 prohibit (orphan binding). It only appeared because the count was **predicted** before
 to rotate. Now count the line by organization.
-2. **Assertion counting the entire bank.** "Same point in different orgs"
-it failed with 4 where it expected 2 — residue from another suite. Invariant bank
+2. **Assertion counting the entire database.** "Same purpose in different orgs"
+failed with 4 where it expected 2 — residue from another suite. A database invariant
 it is never clean; the count is now scoped to the scenario.
 3. **Fixture fails silently.** Twice the fixture broke (column `name`
 non-existent; duplicate email) and the measurement continued against an empty table,
@@ -444,7 +444,7 @@ it failed with 22P02 and the audit, being fire-and-forget, swallowed it. No exch
 model was audited. Corrected on the same day (`resourceId` becomes the ID of the
 line), with guard at `tests/unit/provedores-x-registry.test.ts`.
 
-And the confirmation in the bank, which is where the runtime reads:
+And confirmation in the database, where the runtime reads:
 
 ```
 stage_classifier → openrouter / meta-llama/llama-3.3-70b-instruct (ativo: true)
@@ -525,5 +525,5 @@ sidebar. `navegacao.spec.ts` green locally after fix.
 
 MFA failed again with "invalid code" — TOTP secret out of sync by me
 have run the seed several times in the session. `seed-e2e-credentials.ts` again, and the
-secrets start to click (I checked bank × disk before concluding). AND
+secrets start to match (I checked database × disk before concluding). And
 `feedback_seed_compartilhado_rotaciona_totp`, no neighbor: I was the neighbor.

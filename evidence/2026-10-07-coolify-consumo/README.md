@@ -20,7 +20,7 @@ the test domain is `<ip-da-vps>.sslip.io`.
 
 | Ask | Version/identity | Archive |
 |---|---|---|
-| Dates (UTC) | Coolify: 2026-10-06 20:26–21:03Z; CRM + bank: 2026-10-07 13:58–17:49Z; swap-free remeasurement: 2026-10-07 18:16–18:55Z; this folder: 2026-10-07 ~18:00Z, corrected ~19:10Z | PR 4 ledger; `61-janelas-log.txt` |
+| Dates (UTC) | Coolify: 2026-10-06 20:26–21:03Z; CRM + database: 2026-10-07 13:58–17:49Z; swap-free remeasurement: 2026-10-07 18:16–18:55Z; this folder: 2026-10-07 ~18:00Z, corrected ~19:10Z | PR 4 ledger; `61-janelas-log.txt` |
 | Measured installation in swap-free remediation | that of G5 Passo 2 (kit `44c5df541`, rise 17:47–17:48Z), with the onboarding redone on the screen at 18:16Z (`60-onboarding-banco.txt` = `1 1 0`: organizations, agents, channels); images equal before and after (`63-versoes-antes-depois.txt`, entire file, sha256 the same) | `r60/versoes-antes.txt` |
 | Instalador ATUAL (a falha da C2) | `main@8f220470b31f3c5ce02a1494361fa244f16061d1` | `16-c-kit-sha.txt`, `17-c-como-esta.txt` |
 | Repair kit, round 1 (D4) | `docs/saas-guia-coolify@456c052599f806ee76d84ebca69dc25fb9e22dc7` on `main@8f220470b` — **without** fixing `setup.sh`'s output | `20-r1-kit-sha.txt` |
@@ -220,7 +220,7 @@ times (F2 at 15:36–15:37Z and remeasurement at 18:41–18:42Z). In both, the p
 the session state was read from bank/WAHA, not `exit` of the script.
 
 **F3 conversation**, via the production path (the channel's WAHA webhook), without real number and
-with the AI turned off. Five POSTs, one every 30 s, with the channel token read from the bank (here
+with the AI turned off. Five POSTs, one every 30 s, with the channel token read from the database (here
 `<token>`) and a sender of area code `00`, which does not exist:
 
 ```bash
@@ -270,7 +270,7 @@ of shell on VPS: red before, green after, sabotage disapproved (`18-d-*.txt`); r
 about the `main` (`50-h1-testes-shell.txt` merge: 36 of 38 green ones; the 2 red ones —
 `guarda-arm-so-considera-instalacao-real` and `extensao-nao-instala` — also fail, in the same
 proof, in the `main` `ce5b87a3c` tree; the cause was NOT measured).
-- **Round 1** (D4, kit `456c05259`, virgin bank): `exit=0` in 2 min 44 s with images
+- **Round 1** (D4, kit `456c05259`, virgin database): `exit=0` in 2 min 44 s with images
 downloaded. The probe found 23 secrets in the installer log (the `setup.sh` was still printing;
 `20-r1-vazamento.txt`). The previous attempt (r1a) failed because of the INSTRUMENT: the
 `umask 077` from the runner was inherited and Postgres did not read the init-scripts
@@ -286,17 +286,17 @@ downloaded. The probe found 23 secrets in the installer log (the `setup.sh` was 
   (`21-certificado.txt`; crt.sh was off the air, `21-crtsh-sslip.txt`).
 - Conferences over the network (`21c`, `21d`, `22`, `23-e5`, `24-e6`, `26`, `27`): 307 until login,
   WAHA global closed (403), Supabase routes via Envoy (401 without `x-request-id`), cron
-  host via Traefik, scheduler crons, CRM talking to the bank via five paths,
+  host via Traefik, scheduler crons, CRM talking to the database via five paths,
   including returning the app to its own domain via public IP (hairpin, `app->supabase 200`).
-- **The bank panel is reachable from any container on the `coolify`** network, protected only by
+- **The database panel is reachable from any container on the `coolify`** network, protected only by
   panel password (`27-e8-portas.txt`, E8 Step 2: `401`).
 - Behind Coolify, "up with the wrong list from `-f`" and "CRM removed" reply **503
   `no available server` on https** (and 404 on http), because of the router `catchall` that the
   Coolify writes (`21b-coolify-503-catchall.txt`, `21b-404-lista-de-f.txt`, `47-g3-remocao.txt`).
-- Proxy network sabotage (`44-g4-sabotagem-da-rede.txt`): without the network, the bank route
+- Proxy network sabotage (`44-g4-sabotagem-da-rede.txt`): without the network, the database route
   crashes (timeout ≥ 60 s, never 502/504) and the entire CRM crashes together; reconnect by hand may not
   enough. The mechanism of the first round ~6–7 min drop **has not been proven**.
-- **Restart Proxy via the Coolify screen** (G4): the proxy is recreated and the bank route survives,
+- **Restart Proxy via the Coolify screen** (G4): the proxy is recreated and the database route survives,
   without our command (`44-g4-single-server-atras-do-coolify.txt`).
 - **Whoever runs the installer WITHOUT the variables** (G5): fails in 13 s with the same `Bind … 8000`;
   Run the right command over it, without deleting anything, recovers everything in 1 min 12 s
@@ -319,7 +319,7 @@ downloaded. The probe found 23 secrets in the installer log (the `setup.sh` was 
   outside this folder): the "Proxy Startup Logs" modal with "Waiting for the process to start…" and the
   note that the connection may drop during the restart, and above the red warning **"Cannot connect
   to real-time service"** (with "Acknowledge & Disable") and "No notifications enabled". The route of
-  bank came back alone anyway (`44-g4-single-server-atras-do-coolify.txt`).
+  database came back alone anyway (`44-g4-single-server-atras-do-coolify.txt`).
 
 ### Memory — the published number is WITHOUT swap (remeasurement); the one with swap (Phase F) is a note
 
@@ -342,7 +342,7 @@ G5, instead of U1, with the onboarding redone) and the WhatsApp session in `SCAN
 `FAILED`). How much of it is from the swap: NOT MEASURED. Kernel OOM on Windows: 0 in both measurements
 (remedy: from `swapoff`, `64`); our containers with OOM or restart: 0; `Restarting`: 0.
 Disc (F4 Step 2 of F, `versoes-antes.txt`): 19.84 GB images on Docker (all, includes
-Coolify and third parties), bank + attachments 105 MiB.
+Coolify and third parties), database + attachments 105 MiB.
 
 **Decision 8 GB × 16 GB: 8 GB** (`67-decisao-corrigida-8gb.txt`). The plan rule added the
 `memory.peak` INTEGER of Supabase and Coolify over a minimum that already contains the resident
@@ -400,7 +400,7 @@ owner of `/swapfile` (section 2) comes from a message to the controller.
 
 - Rest with channel without swap (F2 not remeasured); 4GB VPS.
 - WhatsApp with real number (F5): not measured. The AI was **off** (the single-server installs
-  without key): the conversation measures intake, bank and scheduler by `event_log`, not the agent.
+  without key): the conversation measures intake, database and scheduler by `event_log`, not the agent.
 - Coolify cleaning through the screen (G1 Step 2): **measured later** — see "G1 Step 2 and G6" below.
 - Reboot and persistent closing of the panel (G6): **measured later** — see "G1 Step 2 and G6"
   below. Closing by IPv6 was applied, but remains UNMETERED from outside (without public IPv6).
@@ -457,17 +457,17 @@ with zero test processes and zero containers from another session checked immedi
 
 - **Screen cleaning** (`71`, `72`, `73`): script `coolify-cleanup` with *Unused volumes* and
 *Unused networks* in **Keep**. Execution recorded by Coolify himself at 19:55:40Z
-(`success`). Volumes: equal (4). Bank: equal (194 tables in `public`, 1 user,
+(`success`). Volumes: equal (4). Database: equal (194 tables in `public`, 1 user,
 1 company, 5 messages). Only still images came out: `alpine:3.20` (which `backup.sh` uses and
 drops again), `nginx:alpine`, `pgvector/pgvector:pg15` and `postgres:17-alpine` (these two
-from other bench sessions, with their approval). Then: root `307`, bank via domain `200`.
+from other bench sessions, with their approval). Then: root `307`, database via domain `200`.
 - **Automatic cleaning already exists:** the same screen shows *Cleanup frequency* `0 0 * * *` and a
 execution at 00:00:03Z on 10/07, that is, Coolify does this cleaning alone every day, with the
 options that are chosen.
 - **Persistent closure** (`74`): the guide block gave `ipv4=3 ipv6=3` and the service `active`.
 - **Reboot** (`75`): fired at 19:57:17Z, boot at 19:57:44Z, ssh back at 19:58:24Z. Three
 minutes later: `ipv4=3 ipv6=3`, service `active`, 23 containers (same as before), 0 out
-from `Up`; from outside, 8000/6001/6002 **closed** and 80/443 open; root `307`; bank by domain
-`200`; bank with the same counts; panel through tunnel `200`.
+from `Up`; from outside, 8000/6001/6002 **closed** and 80/443 open; root `307`; database by domain
+`200`; database with the same counts; panel through tunnel `200`.
 - **Caveat:** it was the **first** reboot of the VPS since 09/30 (before everything was installed). "Come back
 alone" is measured **once**, on a newly assembled machine.

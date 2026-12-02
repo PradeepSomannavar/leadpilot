@@ -1,4 +1,4 @@
-# Adendo aprovado — entrada paga e upgrade proporcional
+# Approved addendum — paid entry and prorated upgrade
 
 Addendum approved by the product owner in doc 146 (option B, 10/15/2026). Revises D-3 of the `2026-09-29-cobranca-do-revendedor-design.md` specification: upgrade after testing applies after confirmation of proportional charging, maintaining the renewal date; downgrade applies to the next paid renewal, without proportional credit. The historical record of the original revision remains in section 3.8 of the canonical specification.
 

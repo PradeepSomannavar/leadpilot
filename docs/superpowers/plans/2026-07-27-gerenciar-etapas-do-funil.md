@@ -8,13 +8,13 @@
 
 **Scope, and why in this order:** This plan covers **the steps**, not creating funnels. Creating a second pipeline without being able to assemble its steps delivers an empty shell; and the seeded pipeline already exists in every organization, so editing it solves the pain for those who installed it today. pipeline creation is the natural continuation, and it gets simpler after this.
 
-**Architecture:** a new section in `app/app/settings/tenant/pipelines` (the same screen that has already been mapped), with one REST route per operation. The business rules are in a pure testable layer (`lib/leads/stage-editing.ts`), in the same design that `lib/leads/agent-mapping.ts` proved to work: **validate before the bank**, because a raw constraint error is incomprehensible to anyone who doesn't program.
+**Architecture:** a new section in `app/app/settings/tenant/pipelines` (the same screen that has already been mapped), with one REST route per operation. The business rules are in a pure testable layer (`lib/leads/stage-editing.ts`), in the same design that `lib/leads/agent-mapping.ts` proved to work: **validate before the database**, because a raw constraint error is incomprehensible to anyone who doesn't program.
 
 **Tech Stack:** Next.js 16 App Router · TypeScript strict · Supabase (RLS) · Zod · shadcn/ui · `midpoint()` from `lib/kanban/fractional-indexing.ts`
 
 ## Global Constraints
 
-**The six bank rules that the entire feature must respect.** These are not suggestions — they are indexes and FKs that already exist, and each one becomes screen behavior:
+**The six database rules that the entire feature must respect.** These are not suggestions — they are indexes and FKs that already exist, and each one becomes screen behavior:
 
 1. **`crm_leads_stage_id_fkey ... ON DELETE RESTRICT`** — a step with business **cannot be deleted**. That's why the operation is *archive*, never *delete*, and archiving needs to say where the business goes.
 2. **`uniq_crm_stages_pipeline_won`** and **`uniq_crm_stages_pipeline_lost`** (partial indices, `where is_won/is_lost and not is_archived`) — **at most ONE** gain and ONE loss stage per pipeline. Marking a new one requires unmarking the old one, and **the order matters**: unmark it before marking it, otherwise the index will refuse it. This is exactly the lesson of the mapping feature — there the same error would generate a raw `23505` in the user's face.
@@ -198,7 +198,7 @@ describe('validarArquivamento', () => {
 - Produces: `POST /stages` (creates) · `PATCH /stages/[stageId]` (renames, flags, reorders) · `DELETE /stages/[stageId]` (archives with a destination).
 
 - [ ] **Step 1: Write the tests that fail.** Mandatory coverage, and the first one is what matters most:
-  - **Step from ANOTHER organization → 404, and no `UPDATE` issued.** It is not enough to assert the status: prove that the bank was not touched. Use a stunt double who **actually applies the filters** — a landline stunt double would let this test pass even with the `organization_id` filter removed from the route, and then it would appear to protect without protecting.
+  - **Step from ANOTHER organization → 404, and no `UPDATE` issued.** It is not enough to assert the status: prove that the database was not touched. Use a stunt double who **actually applies the filters** — a landline stunt double would let this test pass even with the `organization_id` filter removed from the route, and then it would appear to protect without protecting.
   - Role below manager → 403, **asserting the required role** (`expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager")`) in a path with auth OK. A test that mocks the check to fail always passes with any paper.
   - Marking moving from owner → **the two `UPDATE`s in sequence, unmark first**, measured with actual gap between start and end (parallel execution would produce both starts before the first end).
   - Archive step with business without destination → 422 with the count in the message.
@@ -208,14 +208,14 @@ describe('validarArquivamento', () => {
 - [ ] **Step 2: Run and watch fail.**
 
 - [ ] **Step 3: Implementar.** Regras:
-  - Validate **before** touching the bank. Constraints are a safety net, not a first line.
+  - Validate **before** touching the database. Constraints are a safety net, not a first line.
   - Apply the `UPDATE`s **in sequence**, in the order that Task 1 returns. Parallelizing reintroduces the collision with the unique index.
   - When filing with destination: **move deals first, file later**. The reverse order would leave deals pointing to the archived stage if the second write failed.
   - Audit: `pipeline.stage_created`, `pipeline.stage_updated`, `pipeline.stage_archived`.
 
 - [ ] **Step 4: Rotate and watch it pass.**
 
-- [ ] **Step 5: Prove against the real bank.** In a test pipeline created for this: create stage, rename, move the gain marking from one stage to another **in a single request** (this is the case that the single index punishes), archive with destination checking that the business has progressed. **Measure bank declines, don't assert them** — try marking two steps as outside wins and capturing the error code. Turn off the test pipeline and confirm the before/after counts.
+- [ ] **Step 5: Prove against the real database.** In a test pipeline created for this: create stage, rename, move the gain marking from one stage to another **in a single request** (this is the case that the single index punishes), archive with destination checking that the business has progressed. **Measure database declines, don't assert them** — try marking two steps as outside wins and capturing the error code. Turn off the test pipeline and confirm the before/after counts.
 
 - [ ] **Step 6: Commit** — `feat(funil): API de criacao, edicao e arquivamento de etapas`
 

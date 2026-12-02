@@ -187,7 +187,7 @@ Installation that is currently at the top of `main` (`off_release`) is taken to 
 first update — the screen explains this before clicking.
 - Goes up `APP_IMAGE=ghcr.io/melgarafael/deskcommcrm:<versão>` instead of `latest`.
 - Before `docker compose pull`, saves the digest of the running image
-  (`docker inspect --format '{{.Image}}'`) para permitir a volta.
+  (`docker inspect --format '{{.Image}}'`) to allow rollback.
 
 ## 5. The screen
 

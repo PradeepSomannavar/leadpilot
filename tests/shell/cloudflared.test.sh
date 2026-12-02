@@ -7,7 +7,7 @@
 #   1. dc()/dc_files() enter docker-compose.cloudflared.yml ONLY in this mode;
 #   2. garantir_rede_do_proxy does not require external network (cloudflared goes up on the network
 #      internal of compose);
-#   3. o install.sh exige o token, grava CLOUDFLARE_TUNNEL_TOKEN e recusa o
+#   3. install.sh requires the token, writes CLOUDFLARE_TUNNEL_TOKEN and rejects
 #      single-server; install-single-server.sh
 #      refuses; update.sh does not recreate the Caddy.
 #

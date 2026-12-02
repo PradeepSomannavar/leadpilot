@@ -352,7 +352,7 @@ fi
 source "$KIT_DIR/_common.sh"
 # And the maintenance warning for the SAME reason, in the same line of
 # reasoning above: it is also loaded at the top, it is also just a function
-# definition, and the step that USA (the database pause) comes after here.
+# definition, and the step that USES it (the database pause) comes later.
 # Without this line, the paragraph above would be valid for `_common.sh` and
 # would be false for the kit — a fix on the maintenance page would result in
 # a late update, which is exactly the defect that the reread exists to close.

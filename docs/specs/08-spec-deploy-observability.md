@@ -128,7 +128,7 @@ gh api repos/<owner>/<repo>/branches/main/protection --jq '.required_status_chec
 #### Sentry (errors + performance)
 - **Plan:** Team ($26/month) — 50k errors/month + 100k performance units. Enough for MVP.
 - **Project:** `deskcomm-app` (Next.js) + `deskcomm-mcp` (MCP server fase 2).
-- **Features ativas:** Errors, Performance (tracing), Session Replay desligado no MVP (custo + LGPD), Profiling desligado.
+- **Active features:** Errors, Performance (tracing), Session Replay disabled in the MVP (cost + LGPD), Profiling disabled.
 - **PII scrubbing** ativado server-side + `beforeSend` custom (§9.1).
 
 #### Vercel AI Gateway (LLM proxy)
@@ -816,7 +816,7 @@ docker run --rm -v /etc/letsencrypt:/etc/letsencrypt -v /var/www/certbot:/var/ww
 
 **Decision:** allowlist only Vercel egress IPs + dev IPs. Path token + HMAC are **logically** enough (defense in depth), but IP allowlist:
 1. Reduces bruteforce surface at `/api/server/start` etc.
-2. Reduz custo de log (95% menos noise).
+2. Reduces logging cost (95% less noise).
 3. Vercel publishes list of IPs stable egress (https://vercel.com/docs/edge-network/regions). Update via monthly cron pull + reload Nginx.
 
 UFW config:

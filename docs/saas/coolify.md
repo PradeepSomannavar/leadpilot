@@ -4,7 +4,7 @@ This guide is for anyone who has a VPS (tested on HostGator) and wants to use **
 Ultimately, the CRM **and its database** will be running on the same VPS, behind the server's proxy.
 Coolify, with your domain and the HTTPS padlock.
 
-The person who installs the CRM and the bank is the **kit installer**, using a command on the VPS terminal,
+The person who installs the CRM and the database is the **kit installer**, using a command on the VPS terminal,
 and not the Coolify dashboard. Coolify takes on the role of gatekeeper: it is his proxy that
 receives visits to your domain and delivers them to the CRM.
 
@@ -36,30 +36,30 @@ Check out this list. Each item tells you where to get it.
   (or your public key registered there).
 - **Your domain**, with access to the DNS panel. If the DNS is at Cloudflare, the server cloud
   record needs to be **gray**.
-- **Memory (RAM): 8 GB.** This is the size that the measurement supports for the CRM, the bank and the
+- **Memory (RAM): 8 GB.** This is the size that the measurement supports for the CRM, the database and the
   Coolify together (account is at [How Much VPS Needs](#quanto-a-vps-precisa-medido)).
   In measurement, the entire machine used a maximum of about 2.7 GiB (2815 MiB) during the run.
   test conversation; **a 4 GB VPS was not measured**. On a VPS with well under 4 GB the
   installer doesn't even start: it stops with "Single-server mode requires at least 4 GB of RAM and recommends 8 GB."
 - **Disk:** the 11 stock images take up around 9.1 GB once downloaded. On the VPS of
   test, all Docker images totaled 19.84 GB, but this account includes Coolify and
-  other tests that ran on the same machine. The bank, with attachments, after creating the
+  other tests that ran on the same machine. The database, with attachments, after creating the
   account and a test conversation, took up 105 MiB. Also leave space for backups (the kit stores the 14 most recent).
-- **Time:** Coolify installation took less than 1 minute on the measured VPS (41 s on 4.4.6); that of CRM with the bank, 2 min 44 s in
+- **Time:** Coolify installation took less than 1 minute on the measured VPS (41 s on 4.4.6); that of CRM with the database, 2 min 44 s in
   first time (downloading everything). Add about 15 minutes of clicking and waiting (estimate, not
   timed) and the time it takes DNS to propagate.
-- **No need for an account at Supabase.** The bank is installed on the VPS itself.
+- **No need for an account at Supabase.** The database is installed on the VPS itself.
 
 **Does your VPS already come with Coolify?** Run `docker inspect -f '{{.Config.Image}}' coolify` on
 VPS. If the answer does not end in `:4.4.6`, the screens may be different from this
 guide. Turn off Coolify's automatic update in its settings (the path in
 screen was not checked in this version) and skip to [Step 3](#passo-3--criar-o-admin-e-fechar-o-painel).
 
-**Alternative: bank on Supabase Cloud (not measured with Coolify in this version).** Instead of
+**Alternative: database on Supabase Cloud (not measured with Coolify in this version).** Instead of
 Step 5, you can run `TRAEFIK_NETWORK=coolify bash hostgator-setup-kit/install.sh` and
 respond with the keys of a Supabase Cloud project (the
 [KIT README](../../hostgator-setup-kit/README.md) teaches you how to pick them up; use the connection
-**Session pooler**, never Direct). This uses less memory on the VPS and takes away the bank,
+**Session pooler**, never Direct). This uses less memory on the VPS and takes away the database,
 but it depends on one more account. This path was **not measured with Coolify** in this release.
 
 ## Step 0 — Login to your VPS
@@ -111,7 +111,7 @@ nslookup crm.SEUDOMINIO.com.br
 - Different IP or "can't find" → wait a few minutes and check again.
 - With the **orange** cloud on Cloudflare, the IP never matches that of the VPS → change it to gray.
 
-## Passo 2 — Instalar o Coolify
+## Step 2 — Install Coolify
 
 ```bash
 curl -fsSL https://cdn.coollabs.io/coolify/install.sh -o coolify-install.sh && AUTOUPDATE=false bash coolify-install.sh
@@ -230,7 +230,7 @@ but **was not measured from outside** (test VPS did not have public IPv6).
 - `http://SEU-IP:8000` still opens from the outside after the block → turn the block again and check
 both numbers.
 
-## Passo 4 — Ligar o proxy do Coolify
+## Step 4 — Enable the Coolify proxy
 
 The wizard tries to talk to the VPS itself via the default SSH port, 22. On HostGator the
 port is 22022, so it shows the **"Server is not reachable"** box with **Port** `22`,
@@ -269,7 +269,7 @@ Nothing, wait a little longer and run again.
 (on the test VPS it always went up alone). Open Servers › localhost › Proxy in the dashboard and
 see what he says.
 
-## Step 5 — Install CRM and bank
+## Step 5 — Install CRM and database
 
 On the VPS, download the CRM and enter the folder:
 
@@ -297,7 +297,7 @@ kit's own proxy.
 with other apps, the installer can choose another app's (metered) network.
 - `TRAEFIK_ENTRYPOINT=https` and `TRAEFIK_ENTRYPOINT_HTTP=http`: the names that the proxy
 Coolify gives ports 443 and 80.
-- `API_GW_HTTP_PORT=8001`: the bank uses port 8001 on the VPS, because 8000 is on the VPS panel
+- `API_GW_HTTP_PORT=8001`: the database uses port 8001 on the VPS, because 8000 is on the VPS panel
   Coolify.
 
 The installer doesn't ask any questions: the domain is already in charge.
@@ -323,7 +323,7 @@ Credenciais iniciais (arquivo protegido com permissao 600):
   arquivo: /root/deskcommcrm/.runtime/admin-credentials
 ```
 
-The bank keys **do not appear on the screen**: the installer keeps them in
+The database keys **do not appear on the screen**: the installer keeps them in
 `.runtime/supabase-setup.log`, a file that only root reads. Do not share this file.
 
 The access email line is that of the current kit (#2574, proven by testing). At installation
@@ -362,7 +362,7 @@ app respond" and tells `.env` to look, but in this case `.env` is right. In both
 finished in 21 s with "✓ app live and healthy" and showed the "Initial Credentials", without
   duplicar o dono.
 - The installer finishes, but the CRM login keeps spinning and the pages don't load → the proxy
-does not reach the bank. In the measurement, when the bank left the proxy network, the pages
+does not reach the database. In the measurement, when the database left the proxy network, the pages
 they crashed (no error message) and the entire CRM stopped together. To check, on VPS:
 
   ```bash
@@ -411,7 +411,7 @@ normalmente.
 cd ~/deskcommcrm && printf 'apikey: %s\n' "$(grep '^NEXT_PUBLIC_SUPABASE_ANON_KEY=' .env | cut -d= -f2- | tr -d '"')" | curl -s -o /dev/null -w '%{http_code}\n' -H @- https://crm.SEUDOMINIO.com.br/auth/v1/settings
 ```
 
-Reply `200`: the bank responds for your domain. (The key used here is the public one, the
+Reply `200`: the database responds for your domain. (The key used here is the public one, the
 same as goes to the browser.)
 
 **You will see:** the login screen in the browser and, in conferences, `HTTP/2 307`, `403` and
@@ -450,7 +450,7 @@ Memory in MiB (the highest value seen in each phase). CPU: the peak during the c
 | srh (Redis HTTP bridge) | 65 | 68 | 0.1% | homeless |
 | **CRM Total** | **793** | **862** | | |
 
-**Bank (Supabase, 11 services)**
+**Database (Supabase, 11 services)**
 
 | Service | Home | Conversation | Peak CPU |
 |---|---|---|---|
@@ -465,9 +465,9 @@ Memory in MiB (the highest value seen in each phase). CPU: the peak during the c
 | api-gw | 30 | 32 | 3.3% |
 | functions | 27 | 27 | 2.3% |
 | auth | 19 | 23 | 1.9% |
-| **Bank total** | **1203** | **1331** | |
+| **Database total** | **1203** | **1331** | |
 
-The memory ceiling for bank services was not measured in this version.
+The memory ceiling for database services was not measured in this version.
 
 **Coolify, with proxy**
 
@@ -487,7 +487,7 @@ totals above are the largest sum at the same instant and do not add up exactly t
 The difference is the time of each reading and what the system itself and Docker use.
 
 **Why 8 GB.** The calculation starts from the machine's peak in conversation (2815 MiB), adds the slack
-up to the ceiling of CRM services (1774 MiB) and how much the bank and Coolify can still
+up to the ceiling of CRM services (1774 MiB) and how much the database and Coolify can still
 grow to the highest memory peak each has had since rising (784 and 488 MiB).
 It gives **5861 MiB**, down from 6348 MiB (about 80% of the 7940 MiB that an 8 GB VPS delivers). The account goes up
 purpose: uses CRM ceiling, not expected usage. And it pulls down on one point: the conversation
@@ -499,7 +499,7 @@ they came out smaller; how much of this is from the swap has not been measured. 
 1688 MiB at peak conversation, versus 2615 and 2815 without swap: **+1084 MiB** at rest and
 **+1127 MiB** at the peak (against the 1st sample, which coincided with a command from himself
 meter; against the 2nd, 1496 MiB, the difference is +1319). Resting totals of 203 (Coolify),
-629 (bank) and 364 (CRM) MiB. The difference also mixes other changes between the two
+629 (database) and 364 (CRM) MiB. The difference also mixes other changes between the two
 measurements (another installation, the WhatsApp in another state). The number that counts is the one without swap.
 
 **Coolify 4.4.6 (note dated 10/14/2026).** In a single read at rest, the containers of the
@@ -533,10 +533,10 @@ On VPS:
 cd ~/deskcommcrm && bash hostgator-setup-kit/update.sh
 ```
 
-It updates the CRM **and** the bank. The bank port (8001) and the proxy network are as
+It updates the CRM **and** the database. The database port (8001) and the proxy network are as
 they were. Measured on 10/14/2026, from 1.79.0 to 1.80.0 by the on-screen button (which turns this
 same `update.sh`, below): the three images went to 1.80.0, the port remained 8001, the
-bank remained on the `coolify` network and the domain continued to respond.
+database remained on the `coolify` network and the domain continued to respond.
 
 **You will see**, until a newer version than the one you installed comes out:
 
@@ -582,9 +582,9 @@ cd ~/deskcommcrm && docker compose -f docker-compose.prod.yml -f docker-compose.
 
 More details at [`docs/runbooks/deploy.md`](../runbooks/deploy.md).
 
-## Backup (the bank now lives on this VPS)
+## Backup (the database now lives on this VPS)
 
-The WhatsApp bank, attachments and connection live **inside the `deskcommcrm`** folder. If the
+The WhatsApp database, attachments and connection live **inside the `deskcommcrm`** folder. If the
 VPS is lost without a copy outside of it, **everything is lost**.
 
 **1. Back up and keep a protected copy**, on the VPS:
@@ -607,7 +607,7 @@ the open reading (`644`), and the one who protected them was the closed folder.
 
 **2. Take two things out of the VPS, via different routes:**
 
-- the **data** (the `backups` folder, with the bank and attachments). For example, in the terminal
+- the **data** (the `backups` folder, with the database and attachments). For example, in the terminal
 **your computer**:
 
   ```bash
@@ -615,7 +615,7 @@ the open reading (`644`), and the one who protected them was the closed folder.
   ```
 
 - as **keys** (`env`, `env-supabase` and `admin-credentials`, in the same saved folder).
-Without them, the backup will not be restored; With them, anyone can open a bank. Save in a
+Without them, the backup will not be restored; With them, anyone can open a database. Save in a
 password manager or in an encrypted file. Never via email, chat or cloud folder
   aberta.
 
@@ -623,7 +623,7 @@ Taking the copy outside was not measured in this version.
 
 **Restore:** the kit includes `restore.sh`
 ([`hostgator-setup-kit/restore.sh`](../../hostgator-setup-kit/restore.sh)), which only
-restores to an empty bank. Restore was not measured in this release.
+restores to an empty database. Restore was not measured in this release.
 
 ## Problemas comuns
 
@@ -631,7 +631,7 @@ Each item: what you see → how to check → what to do. The commands run on the
 
 - **The Coolify panel opens for anyone, or does not open through the tunnel** → redo the
 [Step 3](#passo-3--criar-o-admin-e-fechar-o-painel).
-- **"Server is not reachable"** → a porta SSH. Veja o [Passo 4](#passo-4--ligar-o-proxy-do-coolify).
+- **"Server is not reachable"** → the SSH port. See [Step 4](#passo-4--ligar-o-proxy-do-coolify).
 - **`port is already allocated` on port 8000** → the installer ran without the variables.
 See "If it goes wrong" in [Step 5](#passo-5--instalar-o-crm-e-o-banco).
 - **The domain shows `no available server`** (in `https`; in `http` a `404` appears) →
@@ -656,22 +656,22 @@ You must answer `coolify`. With the wrong list of `-f`, the answer is empty.
 [Remove CRM](#remover-o-crm-sem-tocar-no-coolify)).
 - **You opened by IP** (`http://SEU-IP`) and came `404` → open by domain. By IP the
 proxy doesn't know which site to show.
-- **The login keeps spinning and the pages don't load** → the proxy doesn't reach the bank. See the
+- **The login keeps spinning and the pages don't load** → the proxy doesn't reach the database. See the
 item "the CRM login keeps spinning" from "If it goes wrong" in [Step 5](#passo-5--instalar-o-crm-e-o-banco).
 - **The padlock does not appear** → the domain does not yet point to the VPS
 ([Step 1](#passo-1--apontar-o-domínio)). Test domains like sslip.io are fine
 **just for testing**: Let's Encrypt certificate limit is shared with everyone
 who uses them, and therefore the padlock may not come off. This can happen (not
 happened during the measurement).
-- **After restarting the VPS** → Coolify, the CRM and the bank returned by themselves, and the dashboard
+- **After restarting the VPS** → Coolify, the CRM and the database returned by themselves, and the dashboard
 remained closed to the outside (measured once, on a newly assembled VPS: the VPS responded in
-about 1 minute, with all `Up` services and bank data intact). To check:
-  `docker ps --format '{{.Names}} {{.Status}}'` (tudo `Up`) e
+about 1 minute, with all `Up` services and database data intact). To check:
+  `docker ps --format '{{.Names}} {{.Status}}'` (all `Up`) and
   `curl -sSI https://crm.SEUDOMINIO.com.br/app | head -1` (`HTTP/2 307`).
 - **You clicked "Restart Proxy" in the Coolify dashboard, or it recreated the proxy** → nothing to do
 to do. During restart the panel shows "Waiting for the process to start…" and a warning
 red, "Cannot connect to real-time service": are expected, because the panel loses
-connection for a moment. During the measurement, CRM and the bank responded alone again, without
+connection for a moment. During the measurement, CRM and the database responded alone again, without
   any command.
 - **The panel shows "Attention required" on the server and "Update available"** → appeared on the
 VPS measured and CRM worked normally; were not investigated in this version. No
@@ -681,16 +681,16 @@ update Coolify by this button: This guide was measured on 4.4.6.
 
 - **Do not install CRM via the "Docker Compose" feature in the Coolify dashboard.** It does not run
 kit installer.
-- **Do not delete the `deskcommcrm` folder.** The bank lives there (in
+- **Do not delete the `deskcommcrm` folder.** The database lives there (in
 `.runtime/supabase/volumes`). Deleting the folder means deleting your clients and conversations.
 To remove on purpose, follow [Remove CRM](#remover-o-crm-sem-tocar-no-coolify).
 - **When cleaning Coolify (Docker Cleanup), do not check "Unused volumes" or "Unused
   networks".**
 Not measured in this version: during an update some services stop for seconds, and
 a cleaning with these options turned on could erase their volumes (`db-config`, where
-is the bank's private configuration, and `waha-data`, WhatsApp's session).
+is the database's private configuration, and `waha-data`, WhatsApp's session).
 Leave both options at **Keep**. When measuring, cleaning with both in Keep maintained the
-volumes, the bank (with the same data) and the live website, and only deleted still images, which the
+volumes, the database (with the same data) and the live website, and only deleted still images, which the
 `update.sh` and `backup.sh` download again when needed. Coolify already does this cleaning
 alone, every day at midnight (field **Cleanup frequency**, `0 0 * * *`), with the options
 that are chosen on this screen: that is why they must remain in Keep.
@@ -701,7 +701,7 @@ that are chosen on this screen: that is why they must remain in Keep.
 - **Do not connect the network by hand** (`docker network connect`/`disconnect`) to "fix" the
   proxy: in measurement, this was not always enough for the site to come back.
 - **Do not open door 8001** (the seat door) or the seat panel.
-- **Do not change the bank panel password** (`DASHBOARD_PASSWORD`, which the installer generates)
+- **Do not change the database panel password** (`DASHBOARD_PASSWORD`, which the installer generates)
 for a weak one. Behind Coolify, any app it publishes can reach this
 panel over the internal network (metered), and the password is the only barrier.
 - **Do not upload the CRM by hand with less than three `-f`.**
@@ -710,7 +710,7 @@ panel over the internal network (metered), and the password is the only barrier.
 
 ## Remove CRM (without touching Coolify)
 
-**This deletes this VPS's CRM AND BANK (clients, conversations, attachments), the
+**This deletes this VPS's CRM AND DATABASE (clients, conversations, attachments), the
 WhatsApp and the configuration. There's no going back.** Back it up and take it out first.
 
 **1. Backup and protected copy** (same as section [Backup](#backup-o-banco-agora-mora-nesta-vps)):
@@ -741,13 +741,13 @@ Backup.
 
 The parentheses cause the entire block to be read before running: if the folder is not there (e.g.
 For example, if you pasted the block into your computer's terminal, not the VPS's), nothing is deleted
-e o terminal continua aberto.
+and the terminal remains open.
 
 **You will see:** services being stopped and removed. After that, the domain responds
 `no available server` on `https` (and `404` on `http`): this is the Coolify proxy, which continues on
 air, without the CRM behind. Coolify and its other apps are not touched.
 
-**Reinstall:** do [Step 5](#passo-5--instalar-o-crm-e-o-banco) again. The bank is born
+**Reinstall:** do [Step 5](#passo-5--instalar-o-crm-e-o-banco) again. The database is born
 new and empty (measured: 1 min 23 s, with images already downloaded). Returning the old data is
 restoration, which was not measured in this version.
 
@@ -755,5 +755,5 @@ restoration, which was not measured in this version.
 
 This guide replaces the Coolify chapter in the booklet and follows the same order: enter the VPS,
 point the domain, install Coolify, turn on the proxy and install the CRM.
-The difference is that the bank is now located on the VPS itself: there is no need to create a project on Supabase.
+The difference is that the database is now located on the VPS itself: there is no need to create a project on Supabase.
 The titles of this guide do not change names, so the booklet links remain valid.

@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 
 ## To be added (next specs)
 
-- `auth.ts` — extrai user / tenant da request (cookie OU bearer); valida MFA; retorna `AuthContext`
+- `auth.ts` — extracts the user / tenant from the request (cookie OR bearer); validates MFA; returns `AuthContext`
 - `rate-limit.ts` — sliding window via Upstash; injeta headers `X-RateLimit-*`
 - `pagination.ts` — base64 opaque cursor encode/decode + HMAC
 - `audit.ts` — fire-and-forget write em `api_audit_log`

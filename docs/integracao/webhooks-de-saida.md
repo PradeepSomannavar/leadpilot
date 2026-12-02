@@ -94,7 +94,7 @@ cover automatic retries, which end in seconds. The Resend
 **no deadline** (section 4): it can arrive days later with the same ID. Se
 Processing the same delivery twice is expensive for you (lead or billing
 duplicate), store the ids in persistent storage — for example, a
-unique key in your bank over `delivery_id` — instead of a cache that
+a unique key on `delivery_id` in your database — instead of a cache that
    expira.
 7. **Reply quickly** with `2xx` and leave the hard work for later. The CRM
 wait a maximum of **10 seconds** per attempt, make up to **3 attempts** per
@@ -110,7 +110,7 @@ be refused.
 
 - **Automatic retry:** same body, same `X-Webhook-Delivery`,
   `X-Webhook-Attempt` subindo, `X-Webhook-Timestamp` e
-  `X-Webhook-Signature` novos a cada tentativa.
+  `X-Webhook-Signature` values for each attempt.
 - **Resend** (button on automation activity screen): same
   `X-Webhook-Delivery` da entrega original, `X-Webhook-Attempt` continuando a
 count. The body is **reassembled with the current data** of the lead and contact.

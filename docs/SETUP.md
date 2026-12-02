@@ -91,7 +91,7 @@ is at `http://127.0.0.1:54323` and WAHA is at `http://127.0.0.1:3030`.
 
 **What you need to have installed:**
 - **Node.js 22** — we recommend via [nvm](https://github.com/nvm-sh/nvm). In the repo, run `nvm use` and it pulls the right version. The `pnpm test:db` suite requires Node 22+: the tests instantiate the Supabase client, which needs the global `WebSocket` (native only from 22 onwards).
-- **Docker Desktop** — pra rodar o WAHA local. [Download](https://www.docker.com/products/docker-desktop/).
+- **Docker Desktop** — to run WAHA locally. [Download](https://www.docker.com/products/docker-desktop/).
 - **pnpm** — `npm install -g pnpm` (package manager we use).
 - **Git** — you have already cloned the repo.
 - **Main email account** — will use to create accounts on multiple SaaS.
@@ -211,7 +211,7 @@ No menu lateral → **Storage** → **New bucket**:
 
 **What is it:** Redis serverless. Used for API rate limiting and idempotency key caching. **Free tier:** 10k commands/day, 256MB. More than enough for dev.
 
-### Passo a passo
+### Step by step
 
 1. Go to <https://upstash.com> → **Sign up** with GitHub.
 2. No dashboard, clique **Create Database**.
@@ -235,7 +235,7 @@ No menu lateral → **Storage** → **New bucket**:
 
 **What it is:** Server that connects to WhatsApp and exposes HTTP API. The installer fixes the NOWEB image by architecture: `devlikeapro/waha:latest-2026.7.2` on x86 and `devlikeapro/waha:noweb-arm-2026.7.2` on ARM64. The local test of this version created two simultaneous CORE sessions up to `SCAN_QR_CODE`; there was no pairing or actual sending. Version/engine and post-operation condition determine compatibility; the tier alone does not block a second number.
 
-### Passo 1 — gerar a API key (plaintext + hash)
+### Step 1 — generate the API key (plaintext + hash)
 
 WAHA has a particular auth scheme: the **container** stores the SHA512 hash of the key; **app** sends the plaintext in each request. That's why you need both.
 
@@ -257,7 +257,7 @@ echo -n "7a3f9b2c1d4e5f..." | shasum -a 512 | awk '{print $1}'
 > - The **container WAHA** receives the **HASH** → goes to `WAHA_API_KEY_SHA512`.
 > - O **app Next.js** envia o **PLAINTEXT** no header `X-Api-Key` → vai em `WAHA_API_KEY`.
 
-### Passo 2 — gerar o HMAC secret pro webhook
+### Step 2 — generate the HMAC secret for the webhook
 
 WAHA signs each webhook with HMAC SHA512. We generate a second secret for this:
 
@@ -266,7 +266,7 @@ openssl rand -hex 32
 # → cola em WAHA_HMAC_SECRET
 ```
 
-### Passo 3 — preencher .env.local
+### Step 3 — fill in .env.local
 
 ```env
 # Plaintext que a app Next envia no header X-Api-Key
@@ -300,7 +300,7 @@ WAHA in Step 5 like this:
 WAHA_HOOK_BASE_URL=http://host.docker.internal:3000 docker compose up -d
 ```
 
-### Passo 5 — subir o WAHA
+### Step 5 — start WAHA
 
 ```bash
 docker compose up -d
@@ -449,7 +449,7 @@ RESEND_FROM_EMAIL=onboarding@resend.dev
 
 > ℹ️ **Can jump into dev.** If these vars are left empty, the UI shows "Integration not configured" and you play the rest of the normal app.
 
-### Passo a passo
+### Step by step
 
 1. Go to <https://partners.tiendanube.com/> → **Sign up** as a partner (free).
 2. In the partner dashboard → **Apps → Create new app**.
@@ -629,7 +629,7 @@ With everything green at `/api/v1/health`:
 1. Create test users running `pnpm tsx scripts/seed-e2e-credentials.ts` — generates `.e2e-creds.json` with admin/manager/agent.
 2. Read [`README.md`](../README.md) for flow to create session WAHA + scan QR.
 3. Read [`CLAUDE.md`](../CLAUDE.md) for project conventions.
-4. Veja [`tasks/todo.md`](../tasks/todo.md) pra entender o backlog atual.
+4. See [`tasks/todo.md`](../tasks/todo.md) to understand the current backlog.
 
 Welcome to DeskcommCRM. 🛠️
 

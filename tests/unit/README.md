@@ -1,6 +1,6 @@
 # tests/unit/
 
-Vitest. Unidades puras (sem rede/DB).
+Vitest. Pure unit tests (no network/DB).
 
 ## Foco
 

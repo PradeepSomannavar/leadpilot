@@ -37,7 +37,7 @@ Canonical list of what **not to do** in DeskcommCRM. Anti-patterns are here to p
 ## 5. ❌ Glassmorphism (`backdrop-filter: blur` em cards/sidebar)
 
 **Why:** decorative effect that costs GPU, does not communicate anything functional, goes out of fashion. More task than value.
-**✅ Sim:** solid `surface` ou `surface-elevated` com `border-thin`.
+**✅ Yes:** solid `surface` or `surface-elevated` with `border-thin`.
 
 ---
 
@@ -104,7 +104,7 @@ Canonical list of what **not to do** in DeskcommCRM. Anti-patterns are here to p
 
 ---
 
-## 15. ❌ Sombras com preto puro (`rgba(0,0,0,0.X)`)
+## 15. ❌ Pure-black shadows (`rgba(0,0,0,0.X)`)
 
 **Why:** pure black versus warm-bg vibrates (generates gray halo). Breaks coherence.
 **✅ Yes:** `rgba(20, 18, 14, X)` — neutral text color. See `01-foundation-tokens.md` § Shadow.

@@ -21,7 +21,7 @@ how many times it was used.
 
 Wave 0 has already delivered the **data contract**: `lib/mcp/tools/catalogo/` with `rotulo`, `explicacao`,
 `oQueToca`, `risco` and `pacotes` filled in the 16 existing tools, plus the mechanical gate in
-`tests/unit/catalogo-tools-leigo-friendly.test.ts` (54 testes, verde).
+`tests/unit/catalogo-tools-leigo-friendly.test.ts` (54 tests, green).
 
 **The screen is missing.** The data exists and no one sees it.
 

@@ -66,11 +66,11 @@ from the repository.
 **Decision: own pipeline, not "Requests".** The seed creates `CRM Vivo — Clínica` (slug `crm-vivo-clinica`) instead of dirtying the default pipeline, for three concrete reasons:
 1. **Determinism** — "Orders" has accumulated ~30 orphaned leads from old e2e (`Lead de Teste`, `Ana E2E 1784…`), all without owner/value/tags. Polluted board does not prove "constant height" nor does it pass the meter test.
 2. **`expected_duration_hours`** — no "Orders" stage has the field populated, and the *Cooling* (CORE 5) state depends on it. The seed fills: 24h / 48h / 72h / 96h.
-3. **Multi-niche promise** — clinic internships with own `vocabulary` (`Paciente`/`Tratamento`/`Fechado`) already exercise scenario 26 of Wave 8 (custom pipeline mapping correctly).
+3. **Multi-niche promise** — clinic stages with own `vocabulary` (`Paciente`/`Tratamento`/`Fechado`) already exercise scenario 26 of Wave 8 (custom pipeline mapping correctly).
 
 **Board Cover** (each line exists to prove a case of the visual ruler — none are decorative):
 
-| Lead | Internship | Owner | Value | Tags | Idleness | Proof |
+| Lead | Stage | Owner | Value | Tags | Idleness | Proof |
 |---|---|---|---|---|---|---|
 | Vitalis Clinic — implants | Negotiation | manager | R$ 12,400 | 1 | 2h | the "normal" card |
 | Marina Costa — whitening | First contact | — | R$ 1,800 | 0 | 3h | empty owner slot |
@@ -102,7 +102,7 @@ from the repository.
 | 0.1 | Board renders on screen after actual login | ✅ **approved by me** — real login, 10 leads in 4 columns, summed values per stage | `evidence/wave-0-board-antes.png` |
 | 0.2 | Close-up of the standard card | ❌ disapproved → ✅ **redone and approved** — now it is the card container (border, title, value, tag chip, owner) | `evidence/wave-0-card-antes.png` |
 | 0.3 | Navigation reachable per click | ✅ **approved** — `/login` → MFA TOTP from admin digit by digit → `/app/inbox` → click *Kanban* → click *CRM Vivo — Clínica*. Zero direct URL | `evidence/wave-0-navegacao.png` |
-| 0.4 | Seed matrix checked in the bank (3 executions) | ✅ **approved** — 10/10 PASS requirements | `evidence/wave-0.md` §"Seed matrix" |
+| 0.4 | Seed matrix checked in the database (3 executions) | ✅ **approved** — 10/10 PASS requirements | `evidence/wave-0.md` §"Seed matrix" |
 | 0.5 | Long title card (current damage) | ⏳ pending | `evidence/wave-0-card-titulo-longo-antes.png` |
 | 0.6 | Baseline of existing e2e | ⏳ pending | `kanban-owner-filter`, `rbac-roles`, `risk-radar` |
 
@@ -197,7 +197,7 @@ The briefing diagnosis appears on the screen, without the need for instrumentati
 | — | `pnpm typecheck` | ✅ **exit 0** (validated without pipe) | `tsc --noEmit` no way out |
 | — | `pnpm lint` | ✅ **exit 0** — 153 pre-existing repo warnings, **0 errors** | |
 | — | `pnpm vitest OwnerBadge.test.tsx lib/kanban/owner.test.ts` | ✅ **15 tests passing, exit 0** | |
-| — | Migration applied at the bank | ✅ **applied and verified by me** (independent psql, not implementer report) | see "Proof of 0070" below |
+| — | Migration applied at the database | ✅ **applied and verified by me** (independent psql, not implementer report) | see "Proof of 0070" below |
 | 1.1 | Card shows leaked avatar with ring + tooltip `Nome · vN` | ⛔ **impossible today** — without the column, no lead can have an agent owner | |
 | 1.2 | "Responsible" filter lists agents alongside humans | ⛔ impossible today | |
 | 1.3 | Download agent↔human persists after reload | ⛔ impossible today | |
@@ -224,7 +224,7 @@ The briefing diagnosis appears on the screen, without the need for instrumentati
 ### Debit/risk introduced
 
 - **`ai_agent_versions` resolved by join at each display** — if the board has many owner-agent leads, it becomes N+1. Acceptable now (partial index covers filter); It hurts when a tenant puts hundreds of leads under agents.
-- **Wave 2 was started with Wave 1 not closed.** Conscious violation of the rule "don't start the next wave with the previous one not verified": Wave 2 is pure UI and does not depend on the bank, and stopping the entire team waiting for a credential would cost more than the risk. **Registered so as not to become a precedent** — the two close together when the migration applies.
+- **Wave 2 was started with Wave 1 not closed.** Conscious violation of the rule "don't start the next wave with the previous one not verified": Wave 2 is pure UI and does not depend on the database, and stopping the entire team waiting for a credential would cost more than the risk. **Registered so as not to become a precedent** — the two close together when the migration applies.
 
 ### Proof of 0070 — independent verification by the conductor
 
@@ -370,12 +370,12 @@ Wave 3 would prove itself in a vacuum. I paid — it's seed, it's mine.
 
 ### The specimen
 
-When looking for a contact with a real history, I found the disease in its purest form in the bank:
+When looking for a contact with a real history, I found the disease in its purest form in the database:
 
 | | |
 |---|---|
 | Contact | **Carlos — Clínica Vida Odonto** |
-| Internship in the **agent** (`lead_state`) pipeline | `qualified` |
+| Stage in the **agent** (`lead_state`) pipeline | `qualified` |
 | Recorded conversation turns (`lead_checkpoints`) | **33** |
 | Send/no send decisions (`before_send_traces`) | **87** |
 | Business in CRM (`crm_leads`) | **0** |
@@ -396,7 +396,7 @@ It's calculated and no one sees it"*.
 
 ### What went into the seed
 
-11th lead — `ponte_real`: **"Carlos — Clínica Vida Odonto · protocol maintenance"**, internship
+11th lead — `ponte_real`: **"Carlos — Clínica Vida Odonto · protocol maintenance"**, stage
 Negotiation, owner agent `Lia — AgendaPlus`, `contact_id` pointing to the real contact.
 Contacts resolved by **name** (`resolveContacts`), never by fixed uuid — same reason as
 agentes: a clone has other ids, and the seed warns instead of breaking when it can't find it.
@@ -552,7 +552,7 @@ Literally written in the migration comment, otherwise in three months `run_id` w
 
 - **`source_module` + `source_id` = WHAT ORIGINATED** — a pointer, always one.
 - **`evidence` jsonb = WHAT SUPPORTS** — N references, `flywheel_distiller_proposals.evidence` format.
-- **`evidence` NUNCA repete o `source_id`.**
+- **`evidence` NEVER repeats `source_id`.**
 
 ### `evidence` — format, and the two-run trap
 
@@ -581,7 +581,7 @@ check (actor_kind <> 'ai'
 **Regent's refinement:** the original proposal was `evidence ? 'run_ids'`, which is true
 even with **empty array**. Empty ballast satisfies the constraint and does not support anything — it is the same
 theater of a blank `reason`. Constraint that accepts empty array is good intention with syntax
-of bank.
+of database.
 
 ### Anchor — Law D is partially open until Wave 6
 
@@ -694,7 +694,7 @@ Run by me, without pipe, reading `$?`:
 |---|---|
 | `pnpm typecheck` | ✅ **exit 0** |
 | `pnpm test:unit` | ✅ **exit 0 — 808 tests, 113 files** |
-| Migration 0070 at the bank | ✅ 61 leads, 0 incoherent, FK → `ai_agents`, partial index |
+| Migration 0070 at the database | ✅ 61 leads, 0 incoherent, FK → `ai_agents`, partial index |
 | Bridge chain (Carlos specimen) | ✅ lead → contact → `lead_state` → 33 checkpoints → 87 traces → `next_action` |
 
 **Implementer correctness that I had not requested:** the handler validates that the agent is from **the same
@@ -950,7 +950,7 @@ doctrine). Registered for Wave 7 to decide whether to cover.
 The "New Lead" dialog **does not have a responsible field**, so create-with-owner only exists via
 API/MCP. The implementer proved it from the **real handler with logged in session**: human owner → `201`
 `owner_kind='user'` (before: `null`); owner agent → `201` `owner_kind='ai'`; **both → `422`
-explainable** (not `500` from the bank); ownerless → trio `null`.
+explainable** (not `500` from the database); ownerless → trio `null`.
 
 **I accept.** When the screen does not exist, trying it the real way and **saying that it is not visual** is
 honesty — the opposite (staging a visual scenario) would be the fraud that this protocol combats.
@@ -988,7 +988,7 @@ move from stage to stage. The comment captures the multi-niche promise in one se
 
 **But the parameter `window` was born optional**, and the other caller — `app/api/v1/leads/at-risk/route.ts:137` —
 calls **without** him. The minute the board passes the stage window, the card says *"Cooling down"*
-and `/app/radar` says *"up to date"* **about the same lead**: one using 72 hours of internship, the other falling
+and `/app/radar` says *"up to date"* **about the same lead**: one using 72 hours of stage, the other falling
 in the global 24 hours.
 
 **Decision:** `window` **required**, and radar updated to pass `resolveStageWindow(stage)`
@@ -1011,7 +1011,7 @@ answered an hour ago — and the card would announce, with complete confidence, 
 
 **And the second half has no source.** Measured on the bench: `crm_leads` has `assigned_at`,
 `last_activity_at`, `closed_at`, `created_at`, `updated_at` — **there is no entry stamp in the
-internship**. And `crm_lead_activities` is **empty**, so it can't be derived from history.
+stage**. And `crm_lead_activities` is **empty**, so it can't be derived from history.
 The *"3d in Negotiation"* from the anatomy of §5 **is not computable today** — same class as the finding in
 Law D anchor: the UI contract specifies something that the data does not support.
 
@@ -1077,7 +1077,7 @@ reserved instead of shrinking the card.
 
 | Card | Before | After |
 |---|---|---|
-| `Bruno Tavares` — 150h in a 72h internship | indistinguishable from a card created 1h ago | edge **`warning`** + **"No response in 6 days"** |
+| `Bruno Tavares` — 150h in a 72h stage | indistinguishable from a card created 1h ago | edge **`warning`** + **"No response in 6 days"** |
 | `Helena Marques` — 480h, no owner | ditto | edge **`warning`** + **"No response for 20 days"** + "No person responsible" |
 | `Família Andrade` — 8 tags | 3 chips + `+5` occupying the card | tags outside the card; **6px canonical point** next to title |
 | `Rogério Paiva` — null value | value line omitted → card 25px smaller | **`—`** at the reserved time |
@@ -1188,7 +1188,7 @@ Evidence: `evidence/wave-2-radar-sem-regressao.png`.
 | | |
 |---|---|
 | **Symptom** | `Carlos — Clínica Vida Odonto · manutenção de protocolo` appears in `/app/radar` as **"Unowned"** |
-| **Reality in the bank** | `owner_kind='ai'`, `owner_agent_id` → **`Lia — AgendaPlus`** (confirmed by `psql`) |
+| **Reality in the database** | `owner_kind='ai'`, `owner_agent_id` → **`Lia — AgendaPlus`** (confirmed by `psql`) |
 | **Cause** | `at-risk/route.ts:76` selects **only** `owner_user_id`; line 150 returns only it. `RiskRadarList.tsx:97` does `owned = Boolean(lead.owner_user_id) \|\| assignee_kind === 'user'` → agent falls into "Without owner" |
 | **Class** | same defect as `? Agente` on the card, on the surface that Wave 1 **did not sweep** — the Radar is another page and was not in the 4 scenarios |
 
@@ -1239,7 +1239,7 @@ because the two copies were valid separately. Now re-export the route type.
 ### 3. The stage window turned on — and it changed behavior, measured
 `classifyRisk` now receives `resolveStageWindow(stage)` on the radar (§3.3).
 
-| Lead | Silence | Internship | Window | Before | After |
+| Lead | Silence | Stage | Window | Before | After |
 |---|---|---|---|---|---|
 | `Carlos — Clínica Vida Odonto` | 30h | Negotiation | **96h** | "at risk" (24h global) | **`em_dia` — dropped off the radar** |
 
@@ -1414,7 +1414,7 @@ erasure of it **they are born together** — separating is like the second never
 `supabase/migrations/20260725010000_0071_crm_lead_activities_barramento.sql` — **schema only**;
 emitters and UI come in the next block, so one can be rejected without taking down the other.
 
-| Item | Bank status (checked by `psql`) |
+| Item | Database status (checked by `psql`) |
 |---|---|
 | `actor_kind ('user','ai','system','rule','contact')` | ✅ |
 | `actor_agent_id` → `ai_agents` (`on delete set null`) | ✅ |
@@ -1485,7 +1485,7 @@ silent behavior. The two artifacts aligned (migration + baseline).
 1. Apply block F (LGPD) in the dev database — it is with the implementer, explicitly authorized.
 2. Redact proof **on screen**: anonymize a contact via the UI and check that `reason` is gone.
 3. Response about the realtime publication: was there an environment drift or was the reading old?
-   *(If there was, it is a relevant finding for self-hoster — a bank can diverge from the baseline in a reset
+   *(If there was, it is a relevant finding for self-hoster — a database can diverge from the baseline in a reset
    and keep realtime dead without anyone noticing.)*
 
 ---
@@ -1597,9 +1597,9 @@ sends it to the wrong place half the time.
 ## The cause
 
 `contacts.email_normalized` is **GENERATED column** — `GENERATED ALWAYS AS (lower(trim(email)))
-STORED` (`baseline.sql:1347`, e confirmado no `information_schema` from the dev bank). The function does
+STORED` (`baseline.sql:1347`, e confirmado no `information_schema` from the dev database). The function does
 `email_normalized = null` inside `UPDATE` of `contacts` (`baseline.sql:364`). The Postgres
-recusa: **generated column only accepts `DEFAULT`**.
+rejection: **generated column only accepts `DEFAULT`**.
 
 ## The proof — independent playback, two paths
 
@@ -1615,7 +1615,7 @@ recusa: **generated column only accepts `DEFAULT`**.
 **Why this never appeared:** the test that existed **mocks the RPC**.
 
 > There was coverage proving that the call **happens**, and **none** proving that it
-> **works**. Green test on a path that **never touched the bank**.
+> **works**. Green test on a path that **never touched the database**.
 
 And it only appeared because the conductor demanded proof of the redact **on the screen** instead of accepting *"the role
 exists"* — the same rule that originated this project, applied to a path that no one suspected.
@@ -1752,7 +1752,7 @@ executed on the real database". Checked in HEAD: **already corrected** in commit
 calls `resolveOwnerPatch`, with 422 on refusal and comment describing the two failure modes.
 
 > **He proved that CONSTRAINT works, not that CODE violates it.** Write a `UPDATE` by hand
-> and seeing `23514` demonstrates that the bank defends itself — it does not demonstrate that the handler produces that
+> and seeing `23514` demonstrates that the database defends itself — it does not demonstrate that the handler produces that
 > `UPDATE`.
 >
 > It's the **symmetrical sister** of the illness of the day. We collect *"test cases that prove the call and
@@ -1810,12 +1810,12 @@ there is screen. **The admin is unable to fulfill a holder request through the i
 
 | | Values |
 |---|---|
-| **Bank** — `CHECK lgpd_requests_request_type_check` | `data_request` · `redact` · `store_redact` |
+| **Database** — `CHECK lgpd_requests_request_type_check` | `data_request` · `redact` · `store_redact` |
 | **UI** — `VARIANT_LABELS` (`ApproveButton.tsx:29-40`) | `customer_data_request` · `customer_redact` · `store_redact` |
 | **Intersection** | **just `store_redact`** |
 
 With `request_type='redact'`, `VARIANT_LABELS['redact']` is `undefined` → `.button` (line 58)
-launches → entire page dies.
+throws → the entire page fails.
 
 ## The scope — and why it scares
 
@@ -1826,8 +1826,8 @@ launches → entire page dies.
 > in his face**, and the legal deadline runs.
 
 **The detail that closes the argument:** `@QAVivo` **was unable to even create** a request in
-UI vocabulary — bank **rejects** `customer_redact`. It's not a divergent label: it's the UI talking
-a language that the bank **never wrote**.
+UI vocabulary — database **rejects** `customer_redact`. It's not a divergent label: it's the UI talking
+a language that the database **never wrote**.
 
 ## Why didn't any test catch on
 
@@ -1840,7 +1840,7 @@ miscarrying) was on the bench; this one is **just** in the screen path — no AP
 
 ## Decision (ruler)
 
-**The UI aligns with the BANK**, not the other way around: `CHECK` exists, has data, is a table of
+**The UI aligns with the DATABASE**, not the other way around: `CHECK` exists, has data, is a table of
 compliance, and renaming there would require migration + data migration + messing with constraint
 compliance — disproportionate risk.
 
@@ -1852,7 +1852,7 @@ never writes; derives from `lib/database.types.ts` (generated from schema) or a 
 > diverged to the point of collapsing a compliance screen.
 
 **To be checked together:** `RequestsTable.tsx` probably filters by `customer_redact`, a value that the
-bank never writes → filtering by "Customer anonymization" would return empty. Same root.
+database never writes → filtering by "Customer anonymization" would return empty. Same root.
 
 ---
 
@@ -2043,7 +2043,7 @@ case of the empty array of `evidence`).
 **completely blank** — neither list, nor skeleton, nor the empty state that the component declares
 ("No activity logged yet"), nor error. A **fourth state** that the component does not have.
 
-**First conclusion, wrong:** "the timeline is broken". The bank had 5 activities for that
+**First conclusion, wrong:** "the timeline is broken". The database had 5 activities for that
 contact. Before accusing, use your own probe (`tests/sonda-timeline-contato.ts`), capturing **response
 of the route + console + visible text**, not just the pixel.
 
@@ -2071,7 +2071,7 @@ it is also not read: there is no agent/human distinction on either surface.
 | | conhece | forma |
 |---|---|---|
 | Screen (`TYPE_LABELS`) | 13 labels | `lead.stage_changed` (dot) |
-| Bank (real types) | 5 types | `stage_changed` (underscore) |
+| Database (real types) | 5 types | `stage_changed` (underscore) |
 
 **Intersection = ZERO.** No label on this screen ever matched any real type. **Every** line of
 timeline that already existed fell into fallback `?? it.type` and spit out the raw identifier. It's not regression
@@ -2079,15 +2079,15 @@ wow — it's an original defect that only became visible when we started looking
 
 ### The disease, third appearance
 
-1. LGPD: the TS type said `customer_redact`; the bank accepts `redact`
+1. LGPD: the TS type said `customer_redact`; the database accepts `redact`
 2. Workers from LGPD: demanded `store_redact`; the common case is `redact`
-3. **Now:** the timeline labels `lead.stage_changed`; the bank records `stage_changed`
+3. **Now:** the timeline labels `lead.stage_changed`; the database records `stage_changed`
 
 Always the same form: **two lists of strings that need to agree, kept in files
 different, and nothing screams when they diverge.** This is the second question of the antidote — *"what would need
 agree for this to continue right?"* — answered with "two things", which is already the wrong answer.
 
-### Decision: the gate is the compiler, not the bank
+### Decision: the gate is the compiler, not the database
 
 `crm_lead_activities.type` **there is no check constraint** (the repo doctrine requires `text` + check;
 only the first half was completed). The reflex would be to add the constraint — and it would be **wrong**:
@@ -2142,7 +2142,7 @@ appeared** (the screen showed the generic label *"Change stage"*) and **there wa
 They looked like two surface defects.
 
 They were **one**, and not on the surface: `TIMELINE_COLS` of route `/api/v1/contacts/[id]/timeline`
-never asked `reason` nor `actor_kind` the bank. `0071` created the columns, `TimelineItem` started
+never asked `reason` nor `actor_kind` the database. `0071` created the columns, `TimelineItem` started
 declared them, the two screens began to read them — and the list of columns remained in the old vocabulary.
 
 **Why it compiled green:** the fields were declared **optional** in the type. `it.reason` turned
@@ -2190,7 +2190,7 @@ Movido de Avaliação para Proposta enviada
 > In `@QAVivo`'s words: *"the difference between the two screens is the distance between a log and a
 > history."*
 
-**The invariant stopped lying (`8b0a9a5`).** The bank stuntman won `insert()` which translates to
+**The invariant stopped lying (`8b0a9a5`).** The database stuntman won `insert()` which translates to
 **real** SQL, and the test **reads the line back**: asserts `actor_kind` and the reason by way
 (`/^Movido de .+ para .+$/` — resists stage renaming, but fails if null, empty, or UUID).
 
@@ -2218,7 +2218,7 @@ with *"You"* only when you are the spectator yourself.
 > permission."*
 
 **Cause — one, three symptoms.** The initial diagnosis (*"RUN role navigator is missing"*)
-was wrong. Bank privileges:
+was wrong. Database privileges:
 
 | function | who executes |
 |---|---|
@@ -2261,7 +2261,7 @@ use. The **four** above open a direct channel and, if the inference is right, **
 anonymous**: receive `ok`, log in *subscribed*, and never receive an event.
 
 > **Third time I made an error using the same method:** "the only timeline reader" (there were two), "the only
-> internship writer" (there were four), and now "the only place that opens a channel" (there were five) — this
+> stage writer" (there were four), and now "the only place that opens a channel" (there were five) — this
 > last committed by *previous correction itself*. The `§7.1` rule (the number comes from `grep`)
 > got it this time.
 
@@ -2372,7 +2372,7 @@ Three artifacts delivered (`773a8bb`): migration + idempotent appendage on `base
 #### The writer did NOT go along, on purpose
 
 I caught this in the change itself before committing: if the code issued `llm_call_ids` **before**
-the constraint accepts it, the issuer would see backing → would keep `actor_kind='ai'` → the bank would reject the
+the constraint accepts it, the issuer would see backing → would keep `actor_kind='ai'` → the database would reject the
 insert → `moveLeadHandler`/turno would swallow with `console.error` (fire-and-forget on purpose) →
 **the agent's activity would disappear silently**. I would introduce the failure class that this delivers
 The whole thing exists to kill.
@@ -2395,7 +2395,7 @@ cataloged in this delivery.
 ```
 psql "<url-do-owner>" -f supabase/migrations/20260725020000_0072_activity_evidence_llm_call_ids.sql
 ```
-Depois: reverse `inbound-turn.ts` to `llm_call_ids` and prove both ways — accepts ballast
+After: revert `inbound-turn.ts` to `llm_call_ids` and prove both ways — accepts supporting evidence
 new, and keeps refusing `actor_kind='ai'` with empty `evidence`.
 
 ### Block 2.6 — the pulse (`d3398d6`), accepted with an open defect
@@ -2425,7 +2425,7 @@ When error is inevitable, choosing its direction is the job.
    always empty. In the first measurement B never pulsed.
 2. The local echo was marked at `useMoveCard` and `useUpdateLead` and **forgotten at `useBulkAction`** —
    medido: the tab of whoever performed it pulsed together. It's the same pattern as the four writers of
-   internship, this time committed by those who already knew him.
+   stage, this time committed by those who already knew him.
 
 > **His self-diagnosis, and it is correct:** *"I change one side and assume that the other side of the contract
 > accompany."* It was `TIMELINE_COLS`, it was `pulseIds` on the border, it was the echo of the bulk.
@@ -2495,7 +2495,7 @@ Rafael. Those who had the route only spoke out later. It cost an unnecessary tri
 
 ---
 
-### Bloco 2.6 — forward-fix (`f5d3afb`) e a prova no PIXEL (`8b7d453`)
+### Block 2.6 — forward-fix (`f5d3afb`) and PIXEL proof (`8b7d453`)
 
 The defect of the second swallowed change has been fixed: **counter per lead** (not `Set`),
 `key={pulseCount}` in the **internal** element (dnd wrapper does not reassemble, dragging follows
@@ -2543,7 +2543,7 @@ Agent name and person name, instead of generic *"Agent"* and *"You/team"*.
 session (RLS filters). **person** names use `admin.auth.admin.getUserById` — **service role,
 which ignores RLS**. Does not leak between tenants: `userIds` comes from lines **already filtered by RLS**,
 so only the name of the person who acted on a lead that the user can already see is resolved. The guarantee of
-organization exists **by construction**, and the source is the bank line, never the request.
+organization exists **by construction**, and the source is the database line, never the request.
 
 > **The problem isn't the code — it's that it SEEMS to violate `CLAUDE.md`'s #10** anti-pattern
 > ("service role in request handler without filtering `organization_id`"). Secure code that seems
@@ -2558,7 +2558,7 @@ degraded, with the door open for the dev to disagree with argument.
 
 ### Scenario 11 closed — the agent's silence appears (`01ee4b6`)
 
-**It was blocked from the beginning and no one knew why:** **there was never a veto on this bank** — zero
+**It was blocked from the beginning and no one knew why:** **there was never a veto on this database** — zero
 lines `send_vetoed`, zero `agent.activity_unrouted`. There was no delay on the part of those who implemented it; **no
 there was something to show off**.
 
@@ -2585,7 +2585,7 @@ What the user reads:
 Label in pt-BR · **appointed agent** (the `2.7` paying) · motive in the first person of the agent ·
 marker with agent geometry (circle with ring) · zero UUID.
 
-> **Trap caught along the way:** the first version caught *"any open lead"* from the bank and
+> **Trap caught along the way:** the first version caught *"any open lead"* from the database and
 > brought contact from **another tenant** — the page would not open and the probe would have failed the screen for a
 > reason that is not hers. **Failing for the wrong reason is as bad as passing for the wrong reason.
 > wrong.**
@@ -2675,7 +2675,7 @@ exists in Vitest 4, and the `exit 1` of that looked like red suite. It was my co
 
 ### `12.c` — the root cause, and it is OURS (`@Arquiteto` found)
 
-The pulse on the flap itself **was not coming from the drag**. Chain, confirmed in the bank before accepting:
+The pulse on the flap itself **was not coming from the drag**. Chain, confirmed in the database before accepting:
 
 ```
 trg_update_last_activity_at  (AFTER INSERT em crm_lead_activities)
@@ -2707,7 +2707,7 @@ first and would pulse in the second. **Same defect, more code.**
 #### Decision: TIME window, warranty reversal accepted, with size adjustment
 
 The argument that **eliminated the alternative** is from `@Arquiteto`: count expected events on the client
-would leak knowledge of the **bank triggers** into the hook, and it would break the next time
+would leak knowledge of the **database triggers** into the hook, and it would break the next time
 migration that touched `crm_leads`. Replacing a coupling with a worse one is not a repair.
 
 **Accepted and explicit cost:** a remote change in the same lead within the window stops pulsing.
@@ -2764,7 +2764,7 @@ under the premise *one action = one event*, it did not follow. It's the whole da
 derived from the same action falls in the same window.
 
 The recommendation recorded here before — *marry the resulting `updated_at`* — **would not resolve**:
-`updated_at` of the second writing comes from the bank's side, and the customer never gets to know it. And
+`updated_at` of the second writing comes from the database's side, and the customer never gets to know it. And
 the bulk doesn't even return the lines, just `updated_count`.
 
 **Proof both ways**, with real dev server:
@@ -2777,7 +2777,7 @@ the bulk doesn't even return the lines, just `updated_count`.
 The third leg of the probe is what prevents the green vacuum: without confirming that there were **two**
 written, "0 pulses" would only prove that the defect was not exercised. The probe is new because the
 orchestrator chooses the target by the first **global** stage, and `position` ties between pipelines
-— she gets an empty internship and dies for reasons other than her own (that's what happened here).
+— she gets an empty stage and dies for reasons other than her own (that's what happened here).
 
 `typecheck` 0 · `lint` 0 · `test:unit` **884/884**, with 5 new tests covering echo — which **does not
 there were none**. This is exactly why the change of premise passed quietly.
@@ -2880,7 +2880,7 @@ mechanism that the next person will use to diagnose. The measured chain:
 
 So the second `UPDATE` **is born from trigger**, as `@Assistente` said. What he wasn't is
 *same transaction as the first*: the entire route fits between one and the other — three appointments and one trip to the
-bank for `INSERT`. The 112 ms are from the route, not the trigger (this is instantaneous within the
+database for `INSERT`. The 112 ms are from the route, not the trigger (this is instantaneous within the
 `INSERT`). This is why the window needs to cover the duration of the handler, not the latency of a
 event — and that's why she's `onSettled`, not a number.
 
@@ -2971,7 +2971,7 @@ passed with `created_at` now, and vetoes that don't route become `agent.activity
 
 **Both counts are correct because they measure different things: 21 decisions made, 0 decisions
 displayed.** This is literally `§2`**'s **finding 3 of the briefing — *"the AI's reasoning is recorded
-and discarded"* — **still alive after CORE 2**, in a real bank, this week.
+and discarded"* — **still alive after CORE 2**, in a real database, this week.
 
 > The emitter built in this wave works **from now on** (proven on screen). What not
 > exist is **way to the past**.
@@ -2988,7 +2988,7 @@ It has been written that *"no guardrail tables exist"*. **There are two** — `b
 `pacing_ledger`. And `before_send_traces` **is named twice in the BRIEFING itself**, in finding 3
 from `§2` and in CORE 2, with the literal phrase *"(including decisions NOT to send)"*.
 
-> It wasn't just an exact search where it needed to be approximated: it was **searching in the bank for what was in the
+> It wasn't just an exact search where it needed to be approximated: it was **searching in the database for what was in the
 > document that I curated myself**. When someone has already written where the thing lives, searching by default is
 > the longest path **and** the least reliable.
 
@@ -3179,7 +3179,7 @@ there was and the card **already displays the new proposal** — whoever clicked
 ### Two findings that are worth more than the feature
 
 **1. The five contacts with `next_action` have no business whatsoever.** The contract said "use the five
-that are already in the bank, there is no need to sow" — but `leads_totais = 0` for everyone. Without a lead there is no
+that are already in the database, there is no need to sow" — but `leads_totais = 0` for everyone. Without a lead there is no
 card, and the router correctly returns `no_open_lead`. The harness is calculating the next action
 for people who **are not in the pipeline**: even with the bridge ready, this data remains invisible, now
 for another reason. For the test, I created the missing business for two real contacts from the org — the
@@ -3205,7 +3205,7 @@ registration**. Didn't read. `LeadContext` delivered `{lead_id, contact, convers
 `lead_state`, without `next_action`, without `crm_lead_activities`. Event without consumer, anti-pattern nº 3
 from `CLAUDE.md`, destroying the reason for the existence of what the wave had just recorded.
 
-`LeadContext` ganha `last_human_decision: { action, decision, at } | null`, lido do **barramento**
+`LeadContext` gains `last_human_decision: { action, decision, at } | null`, read from the **bus**
 (`crm_lead_activities`, filtered by `contact_id`) — not from new column. The timeline is already the memory
 shared between human and agent; That's what Wave 3 built it for, and another source would be the
 second pipeline that the epic exists to end.
@@ -3219,7 +3219,7 @@ exactly the desired effect: optional field lets the next `LeadContext` be born w
 no one notices.
 
 **Probe — the value, not the field.** The probe calls `getLeadContext`, the same function that assembles the
-payload delivered to the model, against the real bank, and checks the **serialized payload** (if the field
+payload delivered to the model, against the real database, and checks the **serialized payload** (if the field
 existed but fell under the budget cut, the shift would continue blind in the same way):
 
 | leg | result |
@@ -3240,14 +3240,14 @@ The decision used in the test came from the **interface**, in the previous probe
 **As it appeared.** Not by review: @DevVivo reported revealing a pre-existing bug *erring*
 — created the `CHECK` list by reading the **dev database**, which was in a previous version of the constraint
 and did not accept `followup_dead`, while `lib/followup/engine.ts:500` inserts exactly that kind.
-In dev, the warning that exists to save a stuck follow-up was being **rejected by the bank, in
+In dev, the warning that exists to save a stuck follow-up was being **rejected by the database, in
 silence**, on a fire-and-forget path. I went to check if his lesson had more surface. He had.
 
 **Three lists of the same vocabulary, and none of them matched.**
 
 | source | values | was missing |
 |---|---|---|
-| bank (`CHECK` of `agent_inbox_items.kind`) | 11 | — |
+| database (`CHECK` of `agent_inbox_items.kind`) | 11 | — |
 | `InboxKind` (`lib/agent-engine/db/repository.ts`) | 8 | `judge_unaligned`, `followup_dead`, `next_action_ambiguous` |
 | `KIND_LABEL` (`lib/ai/agent-inbox-copy.ts`) | 10 | `next_action_ambiguous` |
 
@@ -3268,7 +3268,7 @@ read. **Test that copies what it should check only checks itself.**
 baseline.sql ──(Postgres descartável)──► invariante ──► InboxKind ──(compilador)──► KIND_LABEL
 ```
 
-The invariant reads from Postgres which is born from `baseline.sql` **versioned**, never from the dev bank — the
+The invariant reads from Postgres which is born from `baseline.sql` **versioned**, never from the dev database — the
 lesson from @DevVivo taken a step further: *the dev bench tells you what happened to it, not what
 the system promises*. The compiler link is `as const satisfies Record<InboxKind, string>`. The generic
 **continues to exist** and that's right: it's the defense for a clone whose engine is newer than the build,
@@ -3355,7 +3355,7 @@ wrong repair, because the path of least friction is to yield at the *other* end 
 prevent it from continuing **compiling**; adding a line to a fixture is addition. When the guard
 block, the question is not *"how do I get this through?"*, it is *"what is this block trying to get me
 say, and my contour pays the price where else?"*. The documented exception exists and asks
-prova: `DESKCOMM_GOV_INVARIANTS_EDIT=1` with `+N −0` **measured** in the commit body — if `−0` not
+proof: `DESKCOMM_GOV_INVARIANTS_EDIT=1` with `+N −0` **measured** in the commit body — if `−0` not
 appears, the block was correct.
 
 ### The attack on my probe — and he found it (`cfedaf7`)
@@ -3391,7 +3391,7 @@ drawn target. Probe that measures a different target at each execution does not 
 | **attack**: hand-planted warning | 1 → 0 | 🔴 exit 1 — the attack died |
 
 **Wave 4 closes at `d0a6734`: 17 green · 0 red · 0 blocked.** The last red (13.e) was
-from QA himself: his SQL exchanged `next_action` directly at the bank and left `next_action_seq` standing still —
+from QA himself: his SQL exchanged `next_action` directly at the database and left `next_action_seq` standing still —
 **impossible condition by the real way**, handcrafted and then charged to the product. Fixed
 routing both written by `applyLeadStateUpdate`.
 
@@ -3399,7 +3399,7 @@ routing both written by `applyLeadStateUpdate`.
 
 ## Wave 5 — the score with evidence (scenarios 15, 16 and 17)
 
-### The law lives in the bank (16)
+### The law lives in the database (16)
 
 `crm_lead_scores_needs_reason` refuses score without reason **and** without support. Application validation
 he dies on the first new path he forgets to call; a number without a reason is the "given that

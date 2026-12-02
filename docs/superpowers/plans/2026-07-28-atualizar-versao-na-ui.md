@@ -58,7 +58,7 @@
 | `hostgator-setup-kit/_common.sh` | Install the agent cron | 8 |
 | `hostgator-setup-kit/install.sh` | Calls cron installation | 8 |
 | `tests/e2e/system-update.spec.ts` | Screen test | 9 |
-| `docs/architecture/*`, `CHANGELOG.md`, `hostgator-setup-kit/CLAUDE.md` | Mapa vivo e docs | 9 |
+| `docs/architecture/*`, `CHANGELOG.md`, `hostgator-setup-kit/CLAUDE.md` | Live map and docs | 9 |
 
 ---
 
@@ -72,7 +72,7 @@
 
 **Interfaces:**
 - Consumes: nothing.
-- Produces: tabelas `public.system_version` (singleton, `id = 1`) e `public.system_update_runs`, consumidas pelas tasks 4 e 5.
+- Produces: tables `public.system_version` (singleton, `id = 1`) and `public.system_update_runs`, consumed by tasks 4 and 5.
 
 - [ ] **Step 1: Escrever a migration**
 
@@ -619,7 +619,7 @@ EOF
 - Modify: `lib/audit/actions.ts` (two new actions in union `AuditAction`)
 
 **Interfaces:**
-- Consumes: `RunStatus`, `RunStep`, `canTransition` de `lib/system/update-run.ts`; `CHANGELOG_MAX_BYTES` de `lib/system/changelog.ts`; tabelas da task 1.
+- Consumes: `RunStatus`, `RunStep`, `canTransition` from `lib/system/update-run.ts`; `CHANGELOG_MAX_BYTES` from `lib/system/changelog.ts`; tables from task 1.
 - Produces: HTTP contract consumed by `agent.sh` (task 8):
   - `POST /api/v1/system/agent`, header `Authorization: Bearer <INTERNAL_SECRET>`
   - resposta sempre `{ data: { update_requested: boolean, run_id: string | null } }`
@@ -1349,7 +1349,7 @@ EOF
 
 **Pattern to follow:** copy the form of `hooks/channels/useChannelSessions.ts` (TanStack Query + `apiClient`) and `components/connections/ConnectionHealthDot.tsx`.
 
-- [ ] **Step 1: Criar o hook**
+- [ ] **Step 1: Create the hook**
 
 Crie `hooks/system/useSystemVersion.ts`:
 
@@ -1878,7 +1878,7 @@ for _ in $(seq 1 12); do
 done
 ```
 
-- [ ] **Step 2: Provar o `agent.sh` contra o app local, sem tocar no host**
+- [ ] **Step 2: Prove `agent.sh` against the local app without touching the host**
 
 With the app running locally and `.env` loaded:
 

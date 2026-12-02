@@ -11,7 +11,7 @@ By the loop session itself (LOOP.md §5), when:
 - **Phase locked**: no eligible features — they are only frozen in the inbox or
 `human_input` pending → report marked `INCOMPLETO — bloqueado` in the title.
 
-Arquivo: `loop/checkpoints/<FASE>-report.md` (e.g. `G1-report.md`), committed to
+File: `loop/checkpoints/<FASE>-report.md` (e.g. `G1-report.md`), committed to
 phase branch (`gov/G1`).
 
 ## What the report contains (template required)

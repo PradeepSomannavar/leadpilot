@@ -86,7 +86,7 @@ core path becomes cheaper.
 
 ---
 
-## O desenho
+## The design
 
 ### 1. The core gains RECEIVING, which no provider has
 

@@ -59,7 +59,7 @@ the summary: this change improves your sources, it does not validate every gener
 
 In the original closure described in this section, writers, permissions, isolation, human confirmation, distribution of
 service and external integrations do not change. There is no new configuration or
-change of bank. Activity and events continue to come from writers
+change of database. Activity and events continue to come from writers
 natives; summary does not execute or undo a reservation.
 
 Reproducible Tests:

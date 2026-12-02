@@ -64,7 +64,7 @@ Screenshots em `evidence/G5/`: G5-03-queue, G5-04-attendants.
 All **open**, `proposal`/follow-up **non-vetants**. Inherited from previous phases
 (G2-G4) + those from this phase (G5). Owner's decision at the checkpoint.
 
-- **INB-03 (G2-01)** — onboarding/whatsapp/session POST sem gate de role. Recomendo admin.
+- **INB-03 (G2-01)** — onboarding/whatsapp/session POST without a role gate. I recommend admin.
 - **INB-04 (G2-02)** — race on last admin guard (check-then-write). I recommend constraint/trigger.
 - **INB-05 (G2-03)** — api_audit_log SELECT segue admin-only. Recomendo manter + corrigir a nota da spec.
 - **INB-08 (G3-03)** — lead list view does not exist (kanban is the surface). Product scope.
@@ -80,7 +80,7 @@ All **open**, `proposal`/follow-up **non-vetants**. Inherited from previous phas
   trabalho do Vendaval/webhooks apareceu NESTE checkout (`.claude/worktrees/`,
 `app/page.tsx`, `graphify-out/`) instead of isolated. Real consequences: (1) the
 vitest scanned 5218 worktree tests (repair session aeb2509 to delete);
-  (2) o hash-check da G5-03 tripou por FALSO-POSITIVO (app/page.tsx mudou durante
+  (2) the G5-03 hash check tripped on a FALSE POSITIVE (app/page.tsx changed during
 verification — re-verified, §3 applied); (3) NNNN 0038 collided (I used 0039).
 Mitigation: `git add` by explicit path protects commits; the Maestro isolated
 the worktree. **Recommendation: keep work from other terminals OUTSIDE this

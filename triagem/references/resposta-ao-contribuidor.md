@@ -73,7 +73,7 @@ the CI does not measure, and the CI requires things that CONTRIBUTING does not m
 in good faith and be reproached for something that was never known to exist. When this happens:
 
 > "`lint:channels` failed here, and that wasn't in the CONTRIBUTING — our fault, not yours. Now
-> corrected the documentation in this PR: <link>. What he wants is <explicação em uma frase>."
+> corrected the documentation in this PR: <link>. What it requires is <one-sentence explanation>."
 
 **Never order without measurements attached.** If you didn't reproduce, it's not a request — it's a question, and it will
 worded as a question. We already sent a contributor to fix a bug that didn't exist in `main`; he

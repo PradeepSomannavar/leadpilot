@@ -58,7 +58,7 @@ that came from the root are equally indexed.
 | [`HANDOFF.md`](HANDOFF.md) | HANDOFF — Intelligent Follow-up System |
 | [`HANDOFF-operacao-visivel.md`](HANDOFF-operacao-visivel.md) | HANDOFF — Epic "Operation Visible" (agent transparency screens) |
 | [`HANDOFF-provedores-de-ia.md`](HANDOFF-provedores-de-ia.md) | HANDOFF — AI Providers: Dashboard, Logs and OpenRouter |
-| [`HANDOFF-silencio-retomada-humana-nao-gruda.md`](HANDOFF-silencio-retomada-humana-nao-gruda.md) | HANDOFF — the 3-hour silence of human recovery doesn't stick to the bank |
+| [`HANDOFF-silencio-retomada-humana-nao-gruda.md`](HANDOFF-silencio-retomada-humana-nao-gruda.md) | HANDOFF — the 3-hour silence of human recovery doesn't stick to the database |
 | [`HANDOFF-sistema-vivo-consertos.md`](HANDOFF-sistema-vivo-consertos.md) | HANDOFF — Repairs under the doctrine of the Living System |
 | [`HANDOFF-tres-papeis.md`](HANDOFF-tres-papeis.md) | HANDOFF — The three roles of the agent (Chatter · Operator · Security) |
 | [`HANDOFF-wave1-devvivo.md`](HANDOFF-wave1-devvivo.md) | Waves 1 e 2 — DevVivo · 2026-07-24 |

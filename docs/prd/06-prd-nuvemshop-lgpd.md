@@ -388,7 +388,7 @@ The Nuvemshop + LGPD integration is considered **MVP-complete** when:
 A serem decididas no spec correspondente (`docs/specs/06-spec-nuvemshop-lgpd.md`):
 
 1. **App embedded vs External** from Nuvemshop (impact on onboarding UX and available scopes)
-2. **Schema SQL completo** de `nuvemshop_connections`, `orders`, `webhook_events_log` (incluindo particionamento)
+2. **Complete SQL schema** for `nuvemshop_connections`, `orders`, `webhook_events_log` (including partitioning)
 3. **Lib Nuvemshop**: official SDK vs own wrapper (evaluate SDK maturity in PT-BR)
 4. **Exact export format LGPD**: JSON structure and signed PDF layout
 5. **Retry policy**: exact backoff intervals, jitter, final number of retries before DLQ

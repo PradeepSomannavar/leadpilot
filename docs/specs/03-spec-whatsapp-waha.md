@@ -58,7 +58,7 @@ Componentes envolvidos:
 5. **Copy Spinning**: inline DSL `{a|b|c}` + variables `{{var}}` parsed server-side with well-defined regex grammar (see §8.2).
 6. **Warm-up**: auxiliary table `channel_session_warmup` maintains daily counts (does not calculate on-demand — performance under load).
 7. **Retention `webhook_events_log`**: 30 days hot + cold storage S3 lifecycle.
-8. **Accommodation WAHA**: Railway at MVP; production on **VPS Hostgator (Turing plan or higher, min. 2 vCPU / 4 GB RAM / 80 GB SSD, São Paulo datacenter, ~R$140/month)** with Nginx + Let's Encrypt. Existing commercial partnership justifies preference over cheaper alternatives (e.g. Hetzner ~$5/month).
+8. **WAHA hosting**: Railway for MVP; production on **VPS Hostgator (Turing plan or higher, min. 2 vCPU / 4 GB RAM / 80 GB SSD, São Paulo datacenter, ~R$140/month)** with Nginx + Let's Encrypt. The existing commercial partnership justifies preference over cheaper alternatives (e.g. Hetzner ~$5/month).
 
 ### 1.3 External dependencies
 
@@ -596,7 +596,7 @@ create policy "messages_agent_insert_own_conversation"
 | `channel_sessions` | `(last_health_check_at) where status='WORKING'` | Cron `sync-sessions` |
 | `webhook_events_log` | `(status, received_at) where status in ('received','error')` | Cron `webhook-replay` (o `process-pending-webhooks` desta spec) |
 
-> ⚠️ **`error` no longer just means "failed, try again" (issue #290).** Since the contract refusal started to be archived, a line `error` can be a body that **will never** pass: the shape of the thread has changed. The cron that reprocesses exists under another name — `app/api/v1/cron/webhook-replay` — and distinguishes cases by the beginning of `error_message`: it only rereads lines `transitoria:` (bank unavailable at ingestion, written by `lib/waha/desfecho-do-webhook.ts`); `contrato_violado:` and `handler:` never return to the queue.
+> ⚠️ **`error` no longer just means "failed, try again" (issue #290).** Since the contract refusal started to be archived, a line `error` can be a body that **will never** pass: the shape of the thread has changed. The cron that reprocesses exists under another name — `app/api/v1/cron/webhook-replay` — and distinguishes cases by the beginning of `error_message`: it only rereads lines `transitoria:` (database unavailable at ingestion, written by `lib/waha/desfecho-do-webhook.ts`); `contrato_violado:` and `handler:` never return to the queue.
 
 ---
 
@@ -966,7 +966,7 @@ function handleSessionStatus(payload: any, csRow: any, db: Db) {
 
 ## 6. Webhook Receiver Inbound
 
-### 6.1 Handler completo
+### 6.1 Complete handler
 
 ```ts
 // apps/web/app/api/wa/webhook/[token]/route.ts
@@ -1779,7 +1779,7 @@ export async function GET(req: NextRequest) {
 
 ### 10.3 `process-pending-webhooks`
 
-> **Implemented as `app/api/v1/cron/webhook-replay`**, and different from this draft in three points: it only relays `status='error'` with `error_message` starting with `transitoria:` (never `received`, which is the event still in flight, nor contract refusal); gives up in 20 attempts (not 3), because the round is per minute and the bank can be out for an entire restart; and when you give up, notice `event_dead` opens in the Central with the title `MENSAGEM_QUE_NAO_ENTROU` (`lib/event-log/aviso-de-evento-morto.ts`). The sketch below remains as a record of the drawing.
+> **Implemented as `app/api/v1/cron/webhook-replay`**, and different from this draft in three points: it only relays `status='error'` with `error_message` starting with `transitoria:` (never `received`, which is the event still in flight, nor contract refusal); gives up in 20 attempts (not 3), because the round is per minute and the database can be out for an entire restart; and when you give up, notice `event_dead` opens in the Central with the title `MENSAGEM_QUE_NAO_ENTROU` (`lib/event-log/aviso-de-evento-morto.ts`). The sketch below remains as a record of the drawing.
 
 ```ts
 export async function GET(req: NextRequest) {
@@ -1847,7 +1847,7 @@ useEffect(() => {
 
 ### 11.2 Session STARTING undefined
 
-`sync-sessions` (§10.1) emite alerta `session_starting_too_long` em >5min; runbook:
+`sync-sessions` (§10.1) emits a `session_starting_too_long` alert after >5min; runbook:
 
 1. Verificar logs WAHA (`docker logs deskcomm-waha --tail 500`).
 2. If volume `/app/.sessions` corrupted: backup + `docker volume rm` + re-create session (re-scan required).
@@ -2058,7 +2058,7 @@ Spec 03 written in `/Users/rafaelmelgaco/DeskcommCRM/docs/specs/03-spec-whatsapp
 ## Connection by pairing code (extension of existing session)
 
 CONFIRMED in code: `PairingOptions` is shared by Connections and onboarding.
-`POST /api/v1/channel-sessions/{id}/pairing-code` recebe `{phone_number}` e exige
+`POST /api/v1/channel-sessions/{id}/pairing-code` receives `{phone_number}` and requires
 admin, MFA proof where applicable, and support with write permission. The channel is
 resolved by ID + authenticated organization. Archived and sessionless channels are
 refused. The `lib/channels/pairing-code.ts` layer queries the remote state and only

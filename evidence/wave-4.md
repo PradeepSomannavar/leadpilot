@@ -58,7 +58,7 @@ again"* is indistinguishable from *"did not write"*. My SQL changed the text and
 left the sequence at a standstill: for the server nothing had changed, and he approved it.
 
 > Observation that comes from there, and is not red: the invariant *"text changed ⇒ seq
-> mudou"* is supported by **convention** (single writer), not the bank.
+> changed"* is supported by **convention** (single writer), not the database.
 > Any direct write breaks the lock silently, and the failure mode is
 > perform action that the human did not authorize.
 

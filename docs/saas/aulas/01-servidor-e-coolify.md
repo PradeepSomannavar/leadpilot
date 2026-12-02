@@ -21,7 +21,7 @@ first connection.
 5. **Tunnel and account** (Step 3): why the panel cannot be open, the tunnel, the password rule.
 6. **Close the panel out** (Step 3, item 4): the block, the numbers `3` and `3`, and the proof
 from outside (the address with `:8000` no longer opens).
-7. **A porta 22022** (Passo 4): a caixa "Server is not reachable", a troca da porta, o Check
+7. **Port 22022** (Step 4): the "Server is not reachable" box, changing the port, Check
    Again e o **Skip setup**.
 8. **Wait for proxy**: command `docker ps --filter name=coolify-proxy …` until appears
    `(healthy)`.

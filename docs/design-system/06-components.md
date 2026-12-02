@@ -251,7 +251,7 @@ Message bubble. 2 directions (`in` / `out`) + ack states.
 
 | Direction | bg | fg | Radius |
 |---------|----|----|--------|
-| `in` (cliente) | `surface-elevated` | `text` | `12px` (corner inferior-esquerdo `4px`) |
+| `in` (customer) | `surface-elevated` | `text` | `12px` (bottom-left corner `4px`) |
 | `out` (atendente) | `accent` | `accent-fg` | `12px` (corner inferior-direito `4px`) |
 
 Max-width 70% do thread. Footer interno: timestamp tabular + ack icon (`Check`/`Checks`).

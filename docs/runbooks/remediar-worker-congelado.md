@@ -359,7 +359,7 @@ to spend. The case appeared alone, in real life, produced by the rollback itself
 **Therefore:** after a rollback, run `diagnostico.sh`. Returning `.env` undoes the
 pinout, not the state of the image.
 
-### U6-c — o reensaio, com a v1.3.0 publicada (2026-08-13)
+### U6-c — the rerun with published v1.3.0 (2026-08-13)
 
 Same isolated design, same legacy commit (`ee520110`), state produced by `up -d`. THE
 difference: the channel `stable` came into existence. **A single run** of the old `update.sh`:

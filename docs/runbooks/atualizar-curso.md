@@ -69,7 +69,7 @@ Don't even change the date just to say the course has been updated.
 **INFERRED, explicitly:** the map uses the route of each screen and classes, own files
 lesson/seed and references declared in the journeys. Does not track imports or guarantee coverage
 exact. Shared components, including those stored under a route at `_components`,
-libraries, APIs, bank and any file without a map
+libraries, APIs, database and any file without a map
 select global review and appear in `pendencias_nao_mapeadas`. Area layouts achieve the
 area modules; local route inference is only valid for its framework inputs. A folder
 of screen does not prove that its components are only consumed there. Tests, documentation and the receipt are classified as having no visual effect
@@ -98,7 +98,7 @@ Work in shell without production credential exports.
 Do not open, print or copy values from `.env*` or `curso/saida/contas.json`. The scripts
 existing ones can generate and load the test configuration without exposing values in the chat. Don't rotate
 `supabase status -o env/json` in visible terminal: These formats include curly braces. Don't point out the
-seeds to a customer's bank, even if the course data has its own identifiers.
+seeds to a customer's database, even if the course data has its own identifiers.
 
 On a **new** bench, the canonical scripts prepare Supabase/baseline and the test environment:
 
@@ -212,7 +212,7 @@ image and text language, loading and absence of PT content under ES pages. Regis
 visual proof and the decision about reuse in `evidence/<entrega>/`, without credentials or real data.
 `curl` and existence of a file do not prove UX. Rotate `pnpm typecheck`, `pnpm lint` and
 `pnpm test:unit`; UI changes require relevant E2E and visual evidence as per `CLAUDE.md`.
-If the correction reached schema/RLS, also use the bank gate required by the doctrine.
+If the correction reached schema/RLS, also use the database gate required by the doctrine.
 
 ## 5. Integrate and publish
 

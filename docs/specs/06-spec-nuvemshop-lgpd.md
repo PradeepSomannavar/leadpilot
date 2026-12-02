@@ -540,7 +540,7 @@ create policy orders_tenant_write on public.orders
   with check (organization_id in (select fn_user_org_ids()));
 ```
 
-**Linkagem com `crm_leads`:** insert em `crm_lead_links` com `target_kind='order'`, `target_id=orders.id` (Sub-PRD 02).
+**Linking to `crm_leads`:** insert into `crm_lead_links` with `target_kind='order'`, `target_id=orders.id` (Sub-PRD 02).
 
 ### 3.3 `nuvemshop_products`
 
@@ -603,7 +603,7 @@ create index if not exists webhook_events_log_dlq_idx
   where status = 'dead_letter';
 ```
 
-Campos esperados (contrato com Spec 03): `id`, `organization_id`, `provider`, `event_type`, `external_event_id`, `received_at`, `headers_sanitized jsonb`, `payload_sanitized jsonb`, `payload_raw_hash text`, `valid_signature bool`, `is_lgpd bool`, `status` (`received | processing | processed | failed | dead_letter`), `attempt_count int`, `last_attempt_at`, `last_error`, `processed_at`, `unique (organization_id, provider, external_event_id)`.
+Expected fields (contract with Spec 03): `id`, `organization_id`, `provider`, `event_type`, `external_event_id`, `received_at`, `headers_sanitized jsonb`, `payload_sanitized jsonb`, `payload_raw_hash text`, `valid_signature bool`, `is_lgpd bool`, `status` (`received | processing | processed | failed | dead_letter`), `attempt_count int`, `last_attempt_at`, `last_error`, `processed_at`, `unique (organization_id, provider, external_event_id)`.
 
 ### 3.5 RLS — summary
 
@@ -796,7 +796,7 @@ export async function postConnect({ integrationId, organizationId }: PostConnect
 ### 4.7 Refresh token rotation worker
 
 Cron `*/15 * * * *` **planned** for service `scheduler` — is planning: no refresh route
-existe hoje, confira com `ls app/api/v1/cron` — varrendo `tenant_integrations` com `expires_at < now() + interval '30 minutes'`:
+exists today, check with `ls app/api/v1/cron` — scanning `tenant_integrations` with `expires_at < now() + interval '30 minutes'`:
 
 ```typescript
 export async function refreshExpiringTokens() {
@@ -1660,7 +1660,7 @@ Quando `tenant_integrations` row inexistente ou `status='disconnected'`. Click �
 ### 10.2 Status
 
 Card with:
-- Badge: `healthy` (verde) / `token_expired` (amarelo) / `scope_missing` (laranja) / `disconnected` (cinza) / `error` (vermelho)
+- Badge: `healthy` (green) / `token_expired` (yellow) / `scope_missing` (orange) / `disconnected` (gray) / `error` (red)
 - `last_health_check_at`, `last_sync_at`
 - Webhook count last 24h (query em `webhook_events_log`)
 - "Reconnect" button if status ≠ healthy

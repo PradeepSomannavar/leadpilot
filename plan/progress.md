@@ -214,7 +214,7 @@ destinations, just user_id/name/role, no PII) — without that there is no dialo
   +5 invariantes novos (gov-3-assignment-events), +7 unit. 40 invariantes,
   130 unit, tudo verde. gov-verifier: PASS 1ª rodada, hash OK.
 - INB-06 open: (a) fn accepts p_to_user_id without validating membership (valid route;
-bank no — probe H8); (b) dev's live bank without 0030 applied
+database no — probe H8); (b) dev's live database without 0030 applied
 (schema_migrations stopped at 0027; 0031 applied only to the screenshot).
 - Next session: G3-02 (assignee_kind) unlocked; G3-03 also eligible — the
   regra manda menor priority ⇒ G3-02 (prio 20).
@@ -297,7 +297,7 @@ useRealtimeChannel that the board ALREADY had (nothing new). No migration (owner
   gov/G4 created.
 - INB-07 approved → feature G4-00 (hardening SECURITY DEFINER anon) created in
   plane with DESKCOMM_GOV_PLAN_EDIT=1 (ca36202); groups INB-09.
-- INB-06b executed: dev bank (rrydmwnporysaiysiztn) reconciled — history
+- INB-06b executed: dev database (rrydmwnporysaiysiztn) reconciled — history
 supabase fixed (16 MCP versions rolled back, 17 locales applied) and migrations
   0030/0032/0033 applied via supabase db push --include-all. 0031 was already there.
 - INB-03/04/05/08 follow open (minor decisions by the owner).

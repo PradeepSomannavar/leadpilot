@@ -4,7 +4,7 @@
 
 ## The problem
 
-The product has multi-pipeline in the bank since day 1 (`crm_pipelines` with `position`,
+The product has multi-pipeline in the database since day 1 (`crm_pipelines` with `position`,
 `is_archived`, `is_default`, `vocabulary`), but **no screen, route or action
 create, rename, reorder, or remove a pipeline**. The only creator is the trigger
 `trg_seed_default_pipeline_for_org` (`baseline.sql:2766`), which seeds a pipeline of
@@ -43,7 +43,7 @@ Three dependencies, two of them invisible to anyone who just looks at the table:
 
 | Dependent | Bond | Effect of a `DELETE` |
 |---|---|---|
-| `crm_leads.pipeline_id` | FK `ON DELETE RESTRICT` | the bank refuses — pipeline with deal doesn’t go through |
+| `crm_leads.pipeline_id` | FK `ON DELETE RESTRICT` | the database refuses — pipeline with deal doesn’t go through |
 | `crm_stages.pipeline_id` | FK `ON DELETE CASCADE` | steps disappear together (correct) |
 | `webhook_sources.default_pipeline_id` | FK `ON DELETE CASCADE` | **webhook source is silently deleted** — public customer form stops receiving leads |
 | `automation_rules.actions[].config.pipeline_id` | **jsonb, without FK** | the rule continues to exist pointing to nothing and fails at runtime |
@@ -81,7 +81,7 @@ accent (`chaveDeNome` — "Pos-sales" ≡ "After-sales"), and `midpoint()` of
 `crm_pipelines_manager_write` already authorizes manager+. The work is entirely
 application.
 
-### `lib/pipelines/pipeline-editing.ts` — the rules, no bank
+### `lib/pipelines/pipeline-editing.ts` — the rules, no database
 
 Pure, tested functions that return `{ok:true}` or `{ok:false, erro}` with text
 in Portuguese citing the **name** of the pipeline (never the Postgres code):
@@ -103,8 +103,8 @@ mark the new one. The single index is immediate, not deferrable; the reverse ord
 ### Route contract
 
 Todas: session per cookie, `requireRole("manager")`, `organization_id` from JWT
-(**never** from the body), Zod in the body, `audit()` fire-and-forget, and reinterpretation of the bank
-in the response (the screen shows what the bank has, not what was requested).
+(**never** from the body), Zod in the body, `audit()` fire-and-forget, and reinterpretation of the database
+in the response (the screen shows what the database has, not what was requested).
 
 ```
 POST   /api/v1/pipelines            { name, description? }        → 201 { pipelines: [...] }

@@ -1000,7 +1000,7 @@ outside.
 
 Pass 8-bis below says that the solution to conflict is to bring `main` inside — in the PR branch,
 when it allows editing by maintainers, or in our branch with `git merge <head-do-PR>`. There is
-**one** exception, and it is absolute: when the branch brings a file that **cannot be included** — bank dump, binary,
+**one** exception, and it is absolute: when the branch brings a file that **cannot be included** — database dump, binary,
 credential, session artifact. Then `merge` is out, and `--squash` too: they both take the tree of
 branch, and **public git history is permanent**. Removing later commit does not remove the blob.
 This also applies to the PR that allows editing: pushing the removal in its branch leaves the blob in the
@@ -1891,7 +1891,7 @@ the same carelessness.
 
 The measured antidote, brought on 2026-09-03: **a stunt that EXPLODES if the expensive resource is
 consulted.** In the direct provider path, where catalog consultation is unnecessary, the
-bank stuntman throws instead of responding — so the trip to the bank turns **red**, and doesn't count
+database stuntman throws instead of responding — so the trip to the database turns **red**, and doesn't count
 rising in silence.
 
     ```
@@ -1899,7 +1899,7 @@ rising in silence.
     roteador         → dublê responde        → o caminho que PRECISA consultar segue medido
     ```
 
-    Generalizando: when a path **shouldn't** touch an expensive resource — bank, LLM, network, storage
+    Generalizando: when a path **shouldn't** touch an expensive resource — database, LLM, network, storage
 —, it’s not enough to comment on that. **Inject a stunt that fails when touched.** It's the only way to
 absence of a call becomes a saved property, instead of an intention written in a comment
 that the next refactoring doesn't read.
@@ -1912,7 +1912,7 @@ in the same way — sabotaging and demanding red.
 
     | sister | shape | what it cost |
     |---|---|---|
-    | unnecessary bank consultation per shift | roundtrip more | the case above |
+    | unnecessary database consultation per shift | roundtrip more | the case above |
     | **extra LLM call per shift** | Likewise, **much higher cost per unit** | not measured here |
     | **audit line per cron round EMPTY** | more writing per minute | **95% of the audit log** on a real VPS, and ~51,840 lines/month on an installation that serves no one |
 

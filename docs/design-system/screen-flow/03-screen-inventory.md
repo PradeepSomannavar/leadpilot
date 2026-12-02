@@ -45,7 +45,7 @@ date: 2026-04-28
 | 10 | `/onboarding/configure-ai` | P3 | default, ingestion-pending, ingestion-success, error | `<PromptTemplateSelector>`, `<KnowledgeUploader>` | — | P1 |
 | 11 | `/onboarding/invite-team` | P3 | default, sending, sent, partial-failure | `<InviteForm>`, `<InviteList>` | — | P1 |
 | 12 | `/onboarding/done` | P3, P4 | default | `<OnboardingDone>`, `<NextStepsChecklist>` | — | P0 |
-| 13 | `/onboarding` (router resolve) | todos | redirect-by-state | — | — | P0 |
+| 13 | `/onboarding` (router resolves) | all | redirect-by-state | — | — | P0 |
 
 ## C. App tenant — Inbox (2 telas + 1 sub-state)
 

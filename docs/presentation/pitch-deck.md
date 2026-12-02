@@ -293,4 +293,4 @@ We fully adopted the **inherited bundle** from the reference *Aula CRM Nichado W
 📍 São Paulo, BR
 🔗 docs: github.com/melgarafael/DeskcommCRM (coming soon)
 
-**Perguntas?**
+**Questions?**

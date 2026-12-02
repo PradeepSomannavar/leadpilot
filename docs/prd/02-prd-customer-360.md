@@ -197,7 +197,7 @@ This layer also defines the **vocabulary** — what each tenant calls their "lea
 
 ### 3.7 Vocabulary customizable per pipeline
 
-**What it provides.** Each pipeline can rename the canonical terms to reflect the tenant's business. UI reads vocabulary; bank maintains invariant schema.
+**What it provides.** Each pipeline can rename the canonical terms to reflect the tenant's business. UI reads vocabulary; database maintains invariant schema.
 
 **Principles.**
 - `pipelines.vocabulary` jsonb: `{ lead, deal, won, lost, stage }` (and pluralization variations: `lead_plural`, etc.)
@@ -287,7 +287,7 @@ This layer also defines the **vocabulary** — what each tenant calls their "lea
 ### 4.2 Consistency
 - Identity resolution and merge are transaction operations (strong consistency)
 - Timeline is eventually consistent with event_log → workers (target latency <2s p95)
-- Custom fields validated at application level (Zod dynamically generated); bank accepts any jsonb (double validation is overkill in MVP)
+- Custom fields validated at application level (Zod dynamically generated); database accepts any jsonb (double validation is overkill in MVP)
 
 ### 4.3 Scalability
 - Tenant target MVP: ~5k orders/month × 12 months × 5 years = ~300k leads in the long term (small to Postgres)
@@ -360,7 +360,7 @@ Customer 360° is considered **MVP-complete** when:
 
 A serem decididas no spec correspondente (`docs/specs/02-spec-customer-360.md`):
 
-1. Schema SQL completo: `contacts`, `crm_pipelines`, `crm_stages`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`, `merge_queue`
+1. Complete SQL schema: `contacts`, `crm_pipelines`, `crm_stages`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`, `merge_queue`
 2. RLS policies per table
 3. Triggers: `fn_crm_lead_close_on_stage`, `fn_update_last_activity_at`, `fn_emit_event_on_lead_change`
 4. Exact identity resolution algorithm (including tiebreaker criteria when >1 candidate with the same confidence)

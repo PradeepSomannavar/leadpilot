@@ -88,7 +88,7 @@ guards, even when the call fails. A collector generation prevents
 that response from a previous call, completed in parallel, restores them.
 Receipts and evidence live only in the shift instance. Read failure
 removes the evidence and issues `booking_evidence_lookup_failed`, without personal data.
-If a mutation starts while the bank or classifier responds, the generation
+If a mutation starts while the database or classifier responds, the generation
 also invalidates in-flight approval: the review returns a conservative veto, without
 exception or new model call, even if the replay replays an identical receipt.
 
@@ -102,7 +102,7 @@ I would change the prompt for every conversation about those who have a reservat
 
 `lerAgendaDaRevisao` decides the source of each review, one at a time. The turn that
 tried to change the diary, all he has left is the receipt, because the mutation starts before
-appear at the bank and an in-flight reading would prove the reservation being
+appear at the database and an in-flight reading would prove the reservation being
 cancelled. Other than that, `lerReservasConfirmadasDoContato` reads from the engine's `pool`,
 with organization and contact in SQL, reservations `confirmed` and not yet finished,
 without service blocking and without pending human approval, and checks each line with

@@ -72,7 +72,7 @@ within 180 seconds of the case. The runner only terminates its own process
 with `SIGKILL` and waits for `close` before removing objects or fixtures. The two
 predictable paths go into the cleanup list before the worker call,
 including when it fails or crashes. A synthetic Node control without network or
-bank confirmed the termination of a son stopped with `SIGSTOP` by the deadline and the
+database confirmed the termination of a son stopped with `SIGSTOP` by the deadline and the
 early termination of another active child; both ended without live PID.
 This control proves the end of the process; does not measure completion of a request
 that the server had already received before the stop. On the path to success, the
@@ -98,7 +98,7 @@ wait 72 hours until it expires are not measured by this case. Decode JWT
 alone does not count: the proof requires actual reading and rejection of the tampered token.
 
 Cleaning removes owned objects, organizations, and users. Does not promise
-traceless bank: audit is retained by current policy and may conserve
+traceless database: audit is retained by current policy and may conserve
 lines with `organization_id` null by `ON DELETE SET NULL`; the test does not change
 this retention does not even delete the audit.
 

@@ -47,7 +47,7 @@ that ALREADY RUN and will update?**
 |---|---|
 | **Worktree** | `/Users/EXEMPLO/DeskcommCRM-marca` |
 | **Branch** | `feat/marca-propria`, created by `origin/main` @ `f9abedd0` |
-| **Bank** | Supabase local `127.0.0.1:54321` — **shared with other sessions**, check before DDL |
+| **Database** | Local Supabase `127.0.0.1:54321` — **shared with other sessions**, check before DDL |
 | **Blueprint** | https://claude.ai/code/artifact/00000000-0000-4000-8000-000000000000 |
 
 > ⚠️ The main worktree (`/Users/EXEMPLO/DeskcommCRM`) is from **another session** —
@@ -108,7 +108,7 @@ from an agent who ran the calculation — and it is marked on purpose.
 
 | Defect | Evidence | Phase that fixes |
 |---|---|---|
-| **Gate de marca verde enquanto a marca vaza** — `/Deskcomm/` case-**sensitive** | `tests/unit/branding.test.ts:90`; passam `support@deskcomm.com.br` (`app/account-suspended/page.tsx:17`), `suporte@deskcomm.app` (`app/app/settings/billing/page.tsx:26`), `deskcommcrm-recovery-codes.txt` (`components/auth/RecoveryCodesPanel.tsx:34`) | 1 |
+| **Branding gate passes while branding leaks** — `/Deskcomm/` case-**sensitive** | `tests/unit/branding.test.ts:90`; it allows `support@deskcomm.com.br` (`app/account-suspended/page.tsx:17`), `suporte@deskcomm.app` (`app/app/settings/billing/page.tsx:26`), `deskcommcrm-recovery-codes.txt` (`components/auth/RecoveryCodesPanel.tsx:34`) | 1 |
 | **Color collision Δ=0.0° in dark theme** — `--color-success` is the same string as `--color-accent-400` | `app/globals.css:167` and `:193`, both `#82a077` | 1 |
 | **Race on `settings` jsonb** — SELECT→spread→UPDATE without `.select()`; `visibility_mode` lives in the same jsonb | who still does it like this: `git grep -n "update({ settings" -- app lib workers` (the `updateTenant.ts`, mentioned here until the PR #1209, stopped writing `settings`) | 3 |
 | **`[data-theme="light"]` does not exist** — `:root` only matches `<html>`, so clear theme is not scalable in subtree | `grep -c 'data-theme="light"' app/globals.css` = 0 | 1 |
@@ -228,7 +228,7 @@ is **green**: every disk spec is declared in one of the three lists.
 `scripts/seed-e2e-system-update.ts:52-68` **promotes `e2e-admin@deskcomm.test` to
 `platform_admin`** — inserts, and reactivates if it is revoked. **No repo seeds
 revoke**: the only `revoked_at` that exists is in `seed-e2e-agente-mcp.ts`, on tokens
-API. Since both parts of the `e2e` job share the same non-reset bank, **the entire
+API. Since both parts of the `e2e` job share the same database without a reset, **the entire
 part 2 runs with this admin already promoted**.
 
 Consequence for any spec that wants to prove **tenant admin** behavior:
@@ -542,7 +542,7 @@ written in the commit. Phase 1b wraps this up.
 
 ---
 
-## Phase 1c — DELIVERED (working tree, NOT committed): the brand leaves `.env` and goes to the bank
+## Phase 1c — DELIVERED (working tree, NOT committed): branding moves from `.env` to the database
 
 **Complete migration trio** (the doctrine requires all three together):
 
@@ -570,7 +570,7 @@ written in the commit. Phase 1b wraps this up.
 | `app/layout.tsx` | stack `[banco, env]`; `generateMetadata` became `async` and reads the resolved mark |
 | `app/actions/settings/updateBranding.ts` | **nova** server action (gate `is_platform_admin`) |
 | `lib/schemas/settings.ts` | `platformBrandingSchema` |
-| `lib/audit/actions.ts` + `components/admin/audit/action-codes.ts` | `platform_branding.updated` nas **duas** listas |
+| `lib/audit/actions.ts` + `components/admin/audit/action-codes.ts` | `platform_branding.updated` in **both** lists |
 | `tests/unit/branding-instalacao.test.ts` | **new** — 26 cases (decisions, no I/O) |
 | `tests/invariants/marca-da-instalacao.test.ts` | **new** — 14 cases (privilege, behavior, CHECK, trigger) |
 
@@ -652,17 +652,17 @@ Fixed to `resourceId: null` (the table has one row; `resourceType` already ident
   triggers is Phase 2. In the meantime, the only path to the table is seeding.
 - **`logo_url` and the 8 files that still matter `branding()` continue reading `.env`.**
   Measured after the change: `app/layout.tsx` left the list (was 9, is now 8) and `generateMetadata`
-  (tab title, inherited throughout the page via `template`) is the bank's only consumer. Measured the reason:
+  (tab title, inherited throughout the page via `template`) is the only database consumer. The reason was measured:
   `tests/unit/branding.test.ts:71-72` sets `APP_NAME:\s*env\.APP_NAME` within
   `app/public-env-script.tsx` — and converting the client seam to bulk would leave a line
-  old lady from the bank run over the `.env` on ALL the product before there is a screen to
+  old branding from the database override `.env` throughout the ENTIRE product before there is a screen to
   correct. Phase 2 closes this together with the organization layer, which needs the same seam.
 - **`lib/database.types.ts` was not regenerated, and did not need it:** `createAdminClient()`
   returns `SupabaseClient` **without** the generic `Database` (`lib/supabase/admin.ts:24`),
   so `.from("platform_branding")` does not pass through the generated types. Measured precedent: a
   table `org_guardrail_layers` (migration 0142) is also **not** there — `grep -c` = 0.
 - **`fallback_at` has no screen yet.** It is recorded and cleaned by `app/layout.tsx`; who reads
-  Today it is the one who opens the bank. The Phase 2 screen is the natural consumer.
+  Today that means whoever opens the database. The Phase 2 screen is the natural consumer.
 
 ---
 
@@ -680,7 +680,7 @@ with real MFA login, in production build:
 | reloaded | 15 | **`#604aa6`** — persisted |
 
 `#604aa6` is exactly the tone that the screen announced as "Buttons in light mode".
-**The screen didn't lie.** Bank after saving: `accent_hex=#7a5cd6`, `seeded_from_env=f`.
+**The screen did not lie.** Database after saving: `accent_hex=#7a5cd6`, `seeded_from_env=f`.
 Zero technical jargon, zero side scrolling.
 
 Each image below supports a statement in this section:
@@ -690,14 +690,14 @@ Each image below supports a statement in this section:
 | `evidence/marca-1-inicial.png` | initial state: no color defined, the strip **doesn't** appear and "Where does everything come from" says "system default" on the three lines |
 | `evidence/marca-2-digitado.png` | when typing `#7a5cd6` the strip lights up with the three markings and the contrasts 6.9:1 / 7.8:1 |
 | `evidence/marca-3-invalido.png` | Invalid hex: error border and **Save disabled** |
-| `evidence/marca-4-salvo.png` | the run that **failed**: `Could not find the table 'public.platform_branding' in the schema cache` — the local bank did not have the migration |
+| `evidence/marca-4-salvo.png` | the run that **failed**: `Could not find the table 'public.platform_branding' in the schema cache` — the local database lacked the migration |
 | `evidence/marca-5-recarregado.png` | after applying 0155: purple sidebar and button, "Color → set on this screen", color persisted on reload |
 
 ### The first run FAILED, and the error appeared on the screen
 
 `Could not find the table 'public.platform_branding' in the schema cache`. It wasn't a bug
 of the code: the baseline was tested on a disposable Postgres, but **the local Supabase
-I had never received the migration**. Applied to 0155 at the local bank, the cycle closed. Without
+had never received the migration**. Applying 0155 to the local database closed the cycle. Without
 running the browser, this would have turned into "it's ready" with the feature dead.
 
 ### Two PROSE defects — no gate catches wrong text
@@ -720,25 +720,25 @@ returns zero silent lines — that's why the test has two cases, catalog and beh
 ### Hygiene of the shared environment
 
 During the test I left `accent_hex=#7a5cd6` in the Supabase location, which would change the color of the app
-for **any other session** on the same bank. Clean (`null`/`null`). Temporary Spec and
+for **any other session** on the same database. Cleared (`null`/`null`). Temporary spec and
 `.env.e2e` removed.
 
 ### Declared debt
 
-- **Only the title of the tab reads the bank.** The 8 call sites from `branding()` continue on `.env`
+- **Only the tab title reads the database.** The 8 call sites of `branding()` still use `.env`
   — the screen **says that** under the field, instead of letting the operator think it's broken.
 - Logo and `show_powered_by` have no control: `Sidebar.tsx:46` reads `.env`'s logo, and
   `show_powered_by` has **zero** consumers. Field that saves value that no one shows
   it would be decorative control.
 - `fallback_at` is unreachable **from the UI** — three guards, not one: the Save button
   disabled (`app/admin/(protected)/marca/_form.tsx:313`), the `platformBrandingSchema`
-  in the Server Action (`lib/schemas/settings.ts:172`) and the CHECK of the bank. **By `.env` is
+  in the Server Action (`lib/schemas/settings.ts:172`) and the database CHECK. **Through `.env`, it is
   achievable**, and this is the path that exists: `lib/env.ts:201` is
   `z.string().optional().default("")`, no format — `APP_ACCENT_HEX=verde` goes down
   `camadaDoAmbiente` and activates the alarm with `semente_invalida`. Covered by
   `tests/unit/branding-fallback-alcancavel.test.ts`.
 - **Spec e2e of the brand is debt:** the proof was by temporary spec, removed because dirty
-  the shared bank. A real spec needs `afterAll` restoring, and being
+  the shared database. A real spec needs restoration in `afterAll`, and must be
   declared in `.github/workflows/e2e.yml` (otherwise fail the job **`verify`**, not `e2e`).
 
 ### Pre-existing defects noted (out of scope)
@@ -804,7 +804,7 @@ depend on a login that the environment was not delivering.
 on this path.
 2. The measured cause is **rotation of the TOTP factor by another session**, which this same
 document already recorded two sections above ("TOTP factor changed ID"). Measured by
-new today: `.e2e-creds.json` had `factor_id 49c64c17…` and the bank had
+new today: `.e2e-creds.json` had `factor_id 49c64c17…` and the database had
 `81ee0438…` — `seed-e2e-credentials.ts` has rotated. With the old secret, the code
 is refused and login is stuck at `/login/mfa`.
 
@@ -816,7 +816,7 @@ select count(*) from auth.mfa_factors
    and status = 'verified';
 ```
 
-### Status left at local bank (shared)
+### State left in the local database (shared)
 
 - `e2e-admin@deskcomm.test` is **revoked** from `platform_admins`. It is the correct state of
 seed base. ⚠️ **Updated in Wave 1:** the phrase "who needs him promoted is
@@ -891,7 +891,7 @@ test:unit **389 files / 4426** · test:shell **265 ✓ / 0 ✗** · build 0 with
   invitation, LGPD, support), and its own section explaining why **LGPD's PDF does not lead to
   dealer brand**. What **still** is not configurable now comes with the reason
   measured: domain per organization (no column in the schema, host-based dispatch in `proxy.ts:27` is
-  NOOP declared, and in Edge there is no bank), source (`next/font` resolves in build and the image is
+  a declared NOOP, and Edge has no database), font (`next/font` resolves at build time and the image is
   pre-built), theme and logo by organization.
 - **Live map** `docs/architecture/marca-propria.architecture.json` — 37 pieces, 54 edges, 6
   tracks, with the **PDF declared OFF the brand** and a case on the gate that reproaches anyone who connects it to the
@@ -973,10 +973,10 @@ busy is **0157**. Recount before use.
 **A migration was CUT:** the one that would exist just to change a `comment on table`.
 Disproportionate price — file + appendix + MANIFEST + `test:db` required (~6 min
 Docker) + consume a disputed number, in exchange for a string in `pg_description` that
-no one reads in the field. **The bank's comment is deliberately misaligned.** The same
+no one reads the field. **The database comment is deliberately out of sync.** The same
 false sentence is in a file that humans read — `hostgator-setup-kit/marca-emails.sh:105-109`,
 that the next kit maintainer reads before touching `ACCENT` —, and fixing *this* costs
-a line. If anyone wants to align with the bank's comment, take a ride on a migration
+a row. To align the database comment, include the change in a migration
 that exists for another reason.
 
 ### And the order in the appendix of `baseline.sql` — the circulating premise was false
@@ -1020,7 +1020,7 @@ pending are marked as such**, and proof pending below is **not** proof given.
 |---|---|---|
 | 0 | Migration allocation + bad numbers | ✅ `f424cf9b` |
 | 1 | e2e identity (dedicated user, precondition, gate) | ✅ `1860a747` + `66924aad` |
-| 2 | The bank's logo arrives on the screen | ✅ `7934e0d4` |
+| 2 | The database logo reaches the screen | ✅ `7934e0d4` |
 | 3 | `install.sh` asks and records the color | ✅ `25910ac6` |
 | 5 | The panel's audit list **derives** from the union | ✅ `33ce8612` + `a685f721` |
 | 6 | Upload de logo | ✅ `fea8483d` — **`test:db` pendente** |
@@ -1214,7 +1214,7 @@ Worse: the criterion was irrelevant from the beginning. The workflow itself defi
 restriction that does not exist, with an instrument that pointed in the wrong direction.
 
 What decides the position is **contamination**: the parts are steps of the same job,
-same bank, without reset. The spec is now the **last** of PARTE_2 — if the
+same database, without a reset. The spec is now **last** in PARTE_2 — if the
 restore fails, the residue reaches zero specs instead of 23.
 
 ⚠️ And the comment that explains this lives **outside** the `>-` block: inside it `#`
@@ -1381,7 +1381,7 @@ measured.
 
 The red one said "refusal erased the logo — the recording was not atomic." It is
 **impossible by construction**: refusal by bytes leaves the route with 415 in
-`route.ts:399-406`, thirteen lines before the first bank reading and twenty
+`route.ts:399-406`, thirteen lines before the first database read and twenty
 before the first touch on the storage.
 
 What actually happened, by chain of elimination — each link measured:

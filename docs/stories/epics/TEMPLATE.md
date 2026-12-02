@@ -6,7 +6,7 @@ estimated_waves: N
 estimated_total_points: NN
 depends_on: [EPIC-MM, ...]
 exposes_contracts:
-  - "<contrato canônico exposto pra outros epics>"
+  - "<canonical contract exposed to other epics>"
 status: pending
 created_at: 2026-04-28
 owner: Rafael Melgaço

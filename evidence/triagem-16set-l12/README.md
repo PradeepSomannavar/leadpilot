@@ -94,7 +94,7 @@ window still says where to register: *"To use a reason that is not here,
 register in Settings › Funnels."* — without this phrase "Other" would be a dead end
 exit.
 - `938-04-outro-vazio-gravado.png` — "Other" **no** detail: `Confirmar`
-  habilitado (`isEnabled() === true`), `POST` = **200**, banco
+  enabled (`isEnabled() === true`), `POST` = **200**, database
 `{"status":"lost","lost_reason":"other"}`. It is the escape that the trigger accepts in
 any pipeline, and it is deliberate: registering a new reason is admin-only.
 
@@ -314,7 +314,7 @@ with the session cookie, which is the same path that the button will use.
 - `936-01-origem-antes.png` — the card in the source pipeline, with
   `custom_fields = {orcamento: "R$ 42.000", bairro: "Savassi"}`.
 - `POST /api/v1/leads/{id}/clone` → **201**, e o clone nasce com
-  `custom_fields` **inteiro**: `{"bairro":"Savassi","orcamento":"R$ 42.000"}`.
+  **entire** `custom_fields`: `{"bairro":"Savassi","orcamento":"R$ 42.000"}`.
 - `936-02-destino-com-o-card.png` — the card in the **destination** pipeline, in the first
 open stage.
 - `936-03-linha-do-tempo-do-clone.png` — the clone dossier, read by tool:
@@ -362,7 +362,7 @@ the return address to log to the Google console:
 a lugar nenhum.
 
 **NOT MEASURED — and it's the half that interests #933:** the authorization URL with
-`prompt=consent select_account` e `login_hint`. Ela exige `GOOGLE_CALENDAR_CLIENT_ID`
+`prompt=consent select_account` and `login_hint`. It requires `GOOGLE_CALENDAR_CLIENT_ID`
 and `GOOGLE_CALENDAR_CLIENT_SECRET` configured, and seed app credentials from
 Google in an installation that doesn't have any measures the configuration, not the repair.
 What CRM SENDS is stuck by `tests/unit/agenda-google-connect-route.test.ts`
@@ -377,7 +377,7 @@ Debt No. 1 already declared on the journey map for this group, and it still stan
 23:30 until today 00:30** (`02:30Z → 03:30Z`), with the sensitive title
 `"SEGREDO <n>"`, on a connection `healthy` with synchronization coverage.
 
-| pergunta | medida |
+| question | measurement |
 |---|---|
 | Does the route return the block? | **yes** — `{"titulo":"Ocupado","origem":"google_sync","situacao":"confirmed",…}` |
 | the screen says "Busy"? | **yes** |

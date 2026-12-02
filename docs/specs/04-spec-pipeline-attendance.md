@@ -32,9 +32,9 @@ This spec DOES NOT redefine schema (which lives in Specs 02 and 03), DOES NOT re
 6. Hook `useSendMessage` with optimistic UI and rollback
 7. Status do atendente (toggle + heartbeat + auto-offline 15min — AT-08)
 8. Atomic claim "I care" (AT-02) with race 409 treatment
-9. Supervisor read-only (AT-04) com audit `conversation.observed_by_supervisor`
+9. Read-only supervisor (AT-04) with audit `conversation.observed_by_supervisor`
 10. Pipeline vocabulary integrada via hook + linter custom (P-07)
-11. Notas internas (AT-05) com UI distintiva
+11. Internal notes (AT-05) with a distinct UI
 12. Dashboard lite (4 metric cards)
 13. Exhaustive list of used shadcn/ui components
 14. Testing and performance strategy
@@ -83,9 +83,9 @@ Additional (non-shadcn, custom):
 
 ### 2.3 Tooling
 
-- **ESLint** com `eslint-plugin-react-hooks`, `@typescript-eslint`, e plugin custom `eslint-plugin-deskcomm` (item §11.3).
-- **Prettier** com `prettier-plugin-tailwindcss`.
-- **Vitest** + `@testing-library/react` + `@testing-library/user-event` para unit/integration de componentes.
+- **ESLint** with `eslint-plugin-react-hooks`, `@typescript-eslint`, and custom plugin `eslint-plugin-deskcomm` (item §11.3).
+- **Prettier** with `prettier-plugin-tailwindcss`.
+- **Vitest** + `@testing-library/react` + `@testing-library/user-event` for component unit/integration tests.
 - **Playwright** for E2E (drag-drop, send, claim concurrent).
 
 ---
@@ -313,7 +313,7 @@ export function useRealtimeChannel<T extends Record<string, unknown>>(
 **Design Points:**
 - Ref-pattern for callbacks: avoids re-subscribing with each consumer render.
 - `enabled` allows suspension (e.g. a background tab or a deselected conversation).
-- `status` exposto para o consumidor decidir UI (banner amarelo).
+- `status` exposed so the consumer can decide the UI (yellow banner).
 
 ### 4.2 Domain hooks
 
@@ -1172,7 +1172,7 @@ export function KanbanCard({ card, index, selected, onToggleSelect }: KanbanCard
 }
 ```
 
-### 6.3 Drag-drop com `@hello-pangea/dnd`
+### 6.3 Drag-and-drop with `@hello-pangea/dnd`
 
 Exact flow `onDragEnd`:
 
@@ -1239,7 +1239,7 @@ export function KanbanFilters({ value, onChange }: KanbanFiltersProps) {
 }
 ```
 
-Filtros sincronizam com URL via `useSearchParams` (Next.js):
+Filters synchronize with the URL via `useSearchParams` (Next.js):
 
 ```ts
 useEffect(() => {
@@ -1692,7 +1692,7 @@ WHERE id = $conv AND assigned_to_user_id IS NULL
 RETURNING *;
 ```
 
-Se 0 rows retornadas, API responde 409 com `{ code: "conversation_already_claimed", details: { assigned_to_user_id } }`.
+If 0 rows are returned, the API responds 409 with `{ code: "conversation_already_claimed", details: { assigned_to_user_id } }`.
 
 ### 9.3 409 Handling
 
@@ -1888,7 +1888,7 @@ Whitelist via `// deskcomm-allow-vocab: <razão>`. CI runs `eslint --max-warning
 ### 12.1 Toggle "internal" in composer
 
 Already shown in §7.2. Switch `internal` changes:
-- `body` aparece com background `bg-amber-50`
+- `body` appears with background `bg-amber-50`
 - placeholder becomes "Internal note…"
 - send dispara `type='note'` `internal=true`
 
@@ -2149,7 +2149,7 @@ Minimum coverage:
   - `["board", ...]` — 30s
   - `["pipeline-vocabulary", ...]` — 5min
   - `["dash", ...]` — 30s
-- Imagens via `next/image` com `loading="lazy"`.
+- Images via `next/image` with `loading="lazy"`.
 - Message media: thumbnail in preview, lazy-load when entering the viewport.
 
 ### 17.5 Realtime budget

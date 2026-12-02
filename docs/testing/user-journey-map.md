@@ -440,7 +440,7 @@ reported the four confusions.
 
 **The cause was not screen.** Measured on HEAD 927dfa51: `lib/agent-engine/` never
 reads `assignee_kind` nor `assigned_to_user_id` (`grep -rn` → rc=1) and
-`fn_conversation_assign` nunca tocava `bot_silenced_until`. Um atendente clicava
+`fn_conversation_assign` never touched `bot_silenced_until`. An attendant would click
 "Take over" and the automatic service continued to respond to the SAME customer — he
 It was only silent for 5 sliding minutes when the person SENT (`extendBotSilence`).
 No "you're in charge" stamp could be true as long as that was true.
@@ -772,7 +772,7 @@ she would always fail, and with good reason.
 **NOT COVERED, stated:** the notification arriving in the system tray with the
 flap closed. Depends on browser push service (FCM), external network and
 a real VAPID pair — it's not reproducible in a runner, and faking it with a mock would be worse
-than the declared absence. What is proven is the contract between TELA and the
+than the declared absence. What is proved is the contract between the SCREEN and the
 SERVER. Remains open at issue #366.
 
 ## J13 — The Agenda as the product owner used it on the VPS `[P0]`
@@ -1149,7 +1149,7 @@ External clock is not convenience: it is the **sole** driver of follow-up. And t
 is silent: follow-ups don't go through, no one receives an error, and the installation
 looks healthy.
 
-**What existed TEXTO media.** `tests/unit/relogio-hobby-workflow.test.ts`
+**What existed measured TEXT.** `tests/unit/relogio-hobby-workflow.test.ts`
 checks that `.yml` cites the tick path, the variable and `exit 1` — anchors the
 file contract, does not prove that a hit does anything. No testing, in
 nowhere, it ended up hitting the route. It was item 2 of issue #366.
@@ -2231,7 +2231,7 @@ software he didn't hire. There is no average gravity in this.
 
 **What this journey DOESN'T cover yet, and that's where I would bet the next flaw:** the installation
 fresh end-to-end reseller branding — `install.sh` on a VPS, responding
-`APP_NAME` with a real name, and checking out the **five** artifacts that come out of there (aba,
+`APP_NAME` with a real name, and checking the **five** resulting artifacts (tab,
 icon, access email, invitation, support address). It's the same gap as
 `vps-fresh-onboarding`: Testing proves that each part does what it says, not that the journey of
 whoever buys it works in full. The most expensive brand defects live right there,
@@ -2387,7 +2387,7 @@ screen gave no error" passes all six tests — the test must always be *a
 message arrived at WhatsApp of the lead*.
 ## Does the system fit on a 390px phone? (2026-08-20)
 
-Origem: issue #203 — at 390px the shell reserved the desktop sidebar strip
+Source: issue #203 — at 390px the shell reserved the desktop sidebar strip
 (`ml-60`/`ml-16`) and the header leaked out, measured `scrollWidth=462` against
 `clientWidth=390`. The lay user opens the CRM on their cell phone; horizontal bar on
 first screen is the first impression.
@@ -2408,7 +2408,7 @@ helper in a new spec: `test.describe.configure({ timeout: 120_000 })`.
 
 ## Does the entire menu fit in the fold of a notebook? (2026-09-04)
 
-Origem: PR #546 put the **Tasks** screen in the CRM group and the menu started to scroll.
+Source: PR #546 put the **Tasks** screen in the CRM group and the menu started to scroll.
 Measured by screen, 1280×900, logged in as admin: `nav.scrollHeight` **776** against
 **763** usable height — **13px** excess, 19 links, 5 groups. No title
 of group fell outside the fold; what broke was `rola`.
@@ -2447,7 +2447,7 @@ still applies — no menu destinations appeared here; It was the baseboard that 
 
 ## The menu counters: Cases and the Queue (2026-09-27)
 
-Origem: in a store that sells for WhatsApp, the AI opened a case and spent two
+Source: in a store that sells through WhatsApp, the AI opened a case and spent two
 conversations for the team one morning, and the owner only found out by opening each screen and
 looking for. «Cases» goes up to the AI menu with the number of cases in
 `awaiting_human`, and «Inbox» gets the Queue tab number. For the menu follow
@@ -2562,7 +2562,7 @@ test passes". A green alone does not distinguish the two things.
 a self-referencing symlink from 2026-08-13, previous session residue (none
 repo script creates it). And the first build seemed to have passed because
 `pnpm e2e:build 2>&1 | tail -20` returns the exit of `tail`, not the build
-([[feedback-pipe-tail-mascara-exit]]). Confira `.next/BUILD_ID`, nunca o exit de
+([[feedback-pipe-tail-mascara-exit]]). Check `.next/BUILD_ID`, never the exit code from
 a pipe.
 
 ### Are you going to write a spec that depends on real time? Read this first
@@ -2641,7 +2641,7 @@ precondition and then at the right point, the prediction is confirmed — and th
 this spec from a state in which it proved nothing.
 
 **What is still missing from it, and is not the same as the precondition:** there is no control
-strict positive — no case with the VIVO channel stating that the screen **doesn't** show the warning.
+strictly positive — no case with a LIVE channel asserting that the screen **doesn't** show the warning.
 The precondition guarantees that the sabotage worked; it does not guarantee that the warning is a consequence
 of sabotage. If the warning were unconditional, the spec would pass identically. QA estimated five
 lines to close this, and the debt is his in writing — it was not done here because the spec did not
@@ -2745,7 +2745,7 @@ or yesterday, and otherwise it prints `dd/MM/yyyy` — identical in both languag
 
 ## The migration to Tailwind 4 changed 252 classes that no one knew were dead (2026-08-26)
 
-Origem: raise `tailwindcss` from 3.4 to 4, with the config leaving the
+Source: upgrading `tailwindcss` from 3.4 to 4, with the configuration moving out of the
 `tailwind.config.ts` (deleted) to a `@theme inline` in `app/globals.css`.
 
 **The finding that the migration uncovered.** In v3, an opacity modifier on
@@ -2809,7 +2809,7 @@ v4:  :where(.space-y-2 > :not(:last-child))         { margin-block-end } ← fil
 
 In a group `<Label>` + field, the previous child is the **label**. And `<label>` is born
 `display: inline`, which **ignores vertical margin** — the group margin evaporated.
-Medido: every form group lost exactly one `--space-N`, and the
+Measured: every form group lost exactly one `--space-N`, and the
 welcome was 24px shorter, with a label pasted in the field. Zero error, zero
 red test, in the middle of 91 changed files.
 
@@ -2911,7 +2911,7 @@ that the choice survives and that the price comes out just right — the same tr
 that the profile language selector already had before this feature: field that
 accepts click and doesn't change anything.
 
-Banco: `supabase/baseline.sql` reapplied at Supabase location (idempotent —
+Database: `supabase/baseline.sql` reapplied to local Supabase (idempotent —
 `add column if not exists`, confirmed without data loss in the single organization
 that already existed). `pnpm e2e:build && pnpm test:e2e -- moeda-da-organizacao`,
 Real Chromium, real MFA login.
@@ -3449,7 +3449,7 @@ Her cases (L12.G2.1, G2.2 and G2.3) are proven in the lines above.
 
 ## J27 — Flow builder tells the truth about rule `[P1]` (2026-09-17)
 
-Origem: a print of the product owner, of the open constructor, with the phrase "Correja
+Source: a screenshot from the product owner of the open builder, with the phrase "Correja
 please." What the card showed and what the engine did were things
 different — and nothing on the screen showed the difference.
 
@@ -3758,7 +3758,7 @@ yes. Fixed by order: publish first, decide port later.
 
 - [P1] `tests/e2e/conversoes-reprocessamento.spec.ts`: save capture Google on the screen, reload configuration, open address with wbraid and check the created reference. Destination WhatsApp intercepted; does not send a message or prove external attribution.
 - Components: `tests/unit/conversoes-formularios.test.tsx` covers step/action choice, blocking of the same purchase action and capture form.
-- Banco: `tests/invariants/conversoes-qualificacao-isolada.test.ts` covers identifiers, step isolation, snapshot, and event-based reprocessing.
+- Database: `tests/invariants/conversoes-qualificacao-isolada.test.ts` covers identifiers, step isolation, snapshot, and event-based reprocessing.
 - Real pilot still required: announcement → message → step → platform receipt and diagnostics.
 
 - Website script: `tests/unit/script-do-site.test.ts` runs distributed JS, covers navigation, filters, locked storage, dynamic links, and deletion. `tests/e2e/conversoes-reprocessamento.spec.ts` installs the snippet copied from the screen on a test page, navigates without query and continues to the real capture, with WhatsApp intercepted.
@@ -4374,7 +4374,7 @@ does not prove delivery by Resend or arrival in the inbox.
 | Custom Return-Path/CNAME, null MX, divergent SPF and timeout | consult official names; shows divergence/unavailability separately from Resend status; without delivery guarantee seal | unitary; spec on CI |
 | Disconnect via screen | removes only the active organization account and restores installation transport | unitary action; spec on CI |
 
-Fontes: `lib/email/resend-da-organizacao*.test.ts`, `lib/email/dominio-de-envio*.test.ts`,
+Sources: `lib/email/resend-da-organizacao*.test.ts`, `lib/email/dominio-de-envio*.test.ts`,
 `tests/unit/conferir-dominio-de-envio.test.ts` and
 `tests/unit/conectar-conta-resend-da-organizacao.test.ts`. Evidence of rescue
 remain associated with the checkout and head in operational receipts; no PASS

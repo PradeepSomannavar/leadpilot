@@ -6,7 +6,7 @@ The images and records in this folder are the basis for the visual QA of the int
 
 **Environment, as close as possible to a newly installed VPS:**
 
-- Supabase location at **Postgres 17.6**, own project (`qa-l9`, ports 5932x), bank
+- Supabase location at **Postgres 17.6**, own project (`qa-l9`, ports 5932x), database
 mounted **only by `supabase/baseline.sql`** (`ON_ERROR_STOP=1`, exit 0), without the
 migrations. Realtime and PostgREST restarted after baseline, as in CI.
 - Cipher key seeded to `private.app_secrets`, like the `ensure_encryption_key` of
@@ -38,7 +38,7 @@ confirmed"; the marking was used.
 through the Contacts screen; Agenda › New schedule › Marina › Wednesday 16 › 10:00.
 - `877-04-marcado-pela-agenda.png` — Confirm: `POST /api/v1/agenda/agendamentos`
 → `201`, "Marked.". The event `appointment.created` was born in `event_log`
-(read in the bank, not written).
+(read in the database, not written).
 - `877-05-atividade-regra-executou-sucesso.png` — on the next cron tick
 (05:28:56, `done: 1`), the Activity tab shows "Tag who booked an appointment ·
   Sucesso · Adicionar tag".
@@ -49,7 +49,7 @@ through the Contacts screen; Agenda › New schedule › Marina › Wednesday 16
 policy", and the cron ticks in which the event was drained.
 
 **Positive control, at `main` (`b9bc24cf4`)** — own highlighted worktree,
-`next build` exit 0 (111 s), `next start` on 3042 against **the same bank**, with the
+`next build` exit 0 (111 s), `next start` on 3042 against **the same database**, with the
 same rule linked:
 
 - `877-controle-main-01-marcando-rui-qua-16-11h.png` — contact "Rui Controle Main"
@@ -58,7 +58,7 @@ same rule linked:
   recorded.
 - `877-controle-main-log-do-servidor.txt` — in the same second, the `main` server
   logs `[agenda] gatilho de automação não foi emitido … new row violates
-  row-level security policy for table "event_log"`. In the bank, none
+  row-level security policy for table "event_log"`. In the database, none
   `appointment.created` for that appointment; the `main` drain and the batch drain are not
   find nothing (`scanned: 0`).
 - `877-controle-main-03-atividade-so-a-execucao-da-marina.png` — Activity continues
@@ -148,7 +148,7 @@ and the `dns.lookup` — the probe sees a request when there is one. `.invalid` 
 real host has been reached.
 
 **(b) Supabase location:** `875-b-seed-local-saida.txt` — `seed-e2e-credentials.ts` →
-`seed-crm-vivo.ts` → the seed, twice (exit 0 both times; in the bank, 3 rules, 3
+`seed-crm-vivo.ts` → the seed, twice (exit 0 both times; in the database, 3 rules, 3
 executions and 4 inscriptions after the second).
 
 - `875-01-seed-automacoes-tres-regras-ativas.png` — logged in as `e2e-manager`, the tab
@@ -231,16 +231,16 @@ only `baseline.sql`), `e2e-manager`, Chromium `pt-BR`/`America/Sao_Paulo`:
   steps ending in "Flow completed · attempts have run out."
 
 **Smaller, in the same output:** in the second round the seed prints "3 active rules, 0
-runs in history" and "0 entries" with 3 and 4 in the bank — counts what the round
+runs in history" and "0 entries" with 3 and 4 in the database — counts what the round
 recorded and says it is the state. And he tells you to look at the "Rules and Activity tabs"; the flap if
 called "Automations".
 
 **Fixed** (branch `triagem/lote-9-qa-consertos`, item 2 commit): the summary rereads the
-bank what exists after the round and says, next to it, how many the round created; and tell me to look
+database what exists after the round and says, next to it, how many the round created; and tell me to look
 "Webhooks › Automations and Activity tabs" and "Follow-ups › Flows and Queue tabs" —
 `tests/unit/resumo-do-seed-diz-o-que-existe.test.ts` reads these names from the menu
 (`lib/navigation/catalogo.ts`) and the `TabsTrigger` of the screens. Actual two-round output
-in Supabase disposable place, with 3 rules, 3 executions and 4 bank entries:
+in Supabase disposable place, with 3 rules, 3 executions and 4 database entries:
 `875-09-seed-resumo-duas-rodadas.txt`.
 
 ## Batch 8 regression on combined tree

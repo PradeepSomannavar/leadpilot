@@ -35,7 +35,7 @@ hire in step 1.
 
 ---
 
-## Passo 1 — Contrate o servidor (VPS) na HostGator
+## Step 1 — Rent the server (VPS) from HostGator
 
 DeskcommCRM runs on a **VPS with Docker**. The easiest option is a VPS that **already comes with
 with Docker installed**:
@@ -94,8 +94,8 @@ ufw allow 22,22022,80,443/tcp && ufw --force enable
 ## Step 3 — Create the database (Supabase, free)
 
 1. Enter [supabase.com](https://supabase.com) → **New project**.
-2. Choose the region **closest to the VPS where the CRM runs**: with the VPS in Brazil (that of HostGator), it is **South America (São Paulo)**; If your VPS is in the USA or Europe, choose the Supabase region closest to it (`us-east-1`, `eu-central-1`) — **not** São Paulo. Each screen, each message and each agent's turn makes several queries to the bank, and each round trip crosses the distance between the two: bank on one continent and app on another add up to tens of milliseconds per query. **The region is not changed after the project is created** — changing requires creating another project and migrating the data. Also set a strong password for the bank (keep it).
-   - Installing using the kit with the Supabase token exported before (`export SUPABASE_ACCESS_TOKEN=sbp_...`), the installer creates the bank and the region becomes a variable: `SUPABASE_REGION=us-east-1 bash hostgator-setup-kit/install.sh`. To create just the bank, the script's second argument does the same: `bash hostgator-setup-kit/supabase-provision.sh "Nome do Projeto" us-east-1` (without it, the default is `sa-east-1`).
+2. Choose the region **closest to the VPS where the CRM runs**: with the VPS in Brazil (that of HostGator), it is **South America (São Paulo)**; If your VPS is in the USA or Europe, choose the Supabase region closest to it (`us-east-1`, `eu-central-1`) — **not** São Paulo. Each screen, each message and each agent's turn makes several queries to the database, and each round trip crosses the distance between the two: database on one continent and app on another add up to tens of milliseconds per query. **The region is not changed after the project is created** — changing requires creating another project and migrating the data. Also set a strong password for the database (keep it).
+   - Installing using the kit with the Supabase token exported before (`export SUPABASE_ACCESS_TOKEN=sbp_...`), the installer creates the database and the region becomes a variable: `SUPABASE_REGION=us-east-1 bash hostgator-setup-kit/install.sh`. To create just the database, the script's second argument does the same: `bash hostgator-setup-kit/supabase-provision.sh "Nome do Projeto" us-east-1` (without it, the default is `sa-east-1`).
 3. Espere o projeto ficar pronto (~2 min).
 4. In the **Settings → API** menu, copy and save 3 things:
    - **Project URL** (algo como `https://xxxx.supabase.co`)
@@ -110,10 +110,10 @@ ufw allow 22,22022,80,443/tcp && ufw --force enable
 > (you **do not** need the dedicated "IPv4 paid add-on"). The correct URL looks like:
 > `postgresql://postgres.SEUPROJETO:SUASENHA@aws-1-<região>.pooler.supabase.com:5432/postgres`
 >
-> If the bank password has special characters (`@`, `#`, etc.), Supabase shows a
+> If the database password has special characters (`@`, `#`, etc.), Supabase shows a
 > warning for "percent-encode" — the installer already handles this; copy the URL as the panel shows.
 
-That's it — you have the 4 bank information.
+That's it — you have the 4 database information.
 
 ---
 
@@ -136,7 +136,7 @@ a few hours to "realize" (propagate) — the installer checks this and lets you 
 
 ---
 
-## Passo 5 — Instale o CRM
+## Step 5 — Install the CRM
 
 Now choose one of two paths:
 
@@ -167,7 +167,7 @@ bash hostgator-setup-kit/install.sh
 ```
 
 The installer asks what it needs and assembles everything: generates the technical passwords, creates the
-bank, create your admin user, upload the CRM and check if it is live.
+database, create your admin user, upload the CRM and check if it is live.
 
 ---
 
@@ -191,7 +191,7 @@ the system.
 
 ---
 
-## Passo 7 — Conecte o WhatsApp
+## Step 7 — Connect WhatsApp
 
 During onboarding, the CRM shows a **QR code**. On mobile:
 

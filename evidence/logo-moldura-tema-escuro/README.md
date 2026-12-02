@@ -52,5 +52,5 @@ The proof that remains, and that runs on the CI, is the spec `tests/e2e/logo-mol
 registered to `SPECS_PARTE_3` of `.github/workflows/e2e.yml`. It covers all three surfaces.
 
 `medir-fachada.mjs` is the script that produced the JSON from this folder against an `next start` already built,
-**no bank** — it exists because Docker was stuck that day. It is not a gate and does not replace the spec;
+**no database** — it exists because Docker was stuck that day. It is not a gate and does not replace the spec;
 It is here as the provenance of the measurements above.

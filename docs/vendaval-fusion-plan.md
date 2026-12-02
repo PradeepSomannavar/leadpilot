@@ -69,7 +69,7 @@ agent respond in chat (Playwright opening the conversation + MCP Supabase showin
 Without this really working, NOTHING moves forward.
 
 **Phase 2 — continuity + real config.** Memory/RAG/follow-up in turn (using Deskcomm's real history) +
-os knobs reais (prompt/playbook, modelo, guardrails, fontes) na tela `app/app/ai/agents/[id]`. *Prova:* Playwright
+the actual settings (prompt/playbook, model, guardrails, sources) on screen `app/app/ai/agents/[id]`. *Proof:* Playwright
 setting up a real agent and CHANGING behavior in a real conversation.
 
 **Phase 3 — observability + live flywheel.** Traces/metrics screens such as Next.js routes over the bank; the

@@ -33,7 +33,7 @@
 # prevents the false positive of #1161 from returning through this door: merging the main
 # that deleted an invariant produces a `D` line in the index that is NOT authored by the merger.
 #
-# Delete what main TEM blocks, with the valve declared and the reason in the commit.
+# Deleting what main HAS is blocked, with an explicit override and a reason in the commit.
 #
 # ⚠️ CLOSED failure where it is impossible to know: without `origin/main` (fork
 # without the remote, shallow clone) there is no way to prove that main did not

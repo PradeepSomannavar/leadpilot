@@ -53,7 +53,7 @@ and the output webhooks (`message.received` in the rules editor). **The complete
 
 ## Reading findings for the plan (adjustment approved on 09/23/2026)
 
-1. **Bank triggers in `messages` and `conversations`.** Of the 11, two react badly to groups:
+1. **Database triggers in `messages` and `conversations`.** Of the 11, two react badly to groups:
    - `fn_request_channel_routing`, called by `trg_conversation_routing_requested` and
      `trg_service_reopened_routing`, **would assign the group to a single attendant**, and that
      breaks exit 1. Skips `is_group`.

@@ -74,7 +74,7 @@ that each fails the right test:
 | `explicacao: "Abre o lead."` (short + jargon) | `crm_get_lead explica o efeito, nao o codigo` |
 | reading tool announced as `risco: "critico"` | `o risco anunciado ao humano bate com a categoria tecnica` |
 
-Resultado: `Tests 3 failed | 50 passed (53)`. Revertido em seguida; verde restaurado.
+Result: `Tests 3 failed | 50 passed (53)`. Reverted afterward; passing state restored.
 
 **Debt declared in the test itself:** packages `reter` (Do not lose the customer) and `evoluir`
 (Learning and evolving) are born **empty** — there is no capacity for follow-up or
@@ -288,7 +288,7 @@ other waves — **item for the Maestro**, with the capture `evidence/ia-360-w1/w
 **What this spec DOES NOT achieve, stated:** the status "I installed it now and I don't have
 credential nor number". The first version tried to assemble it by intercepting the listings in the
 browser and **passed without measuring anything** — the page is a Server Component, the queries
-happen on the server. Really setting up requires zero organization, which this bank does not
+happen on the server. A real setup requires zero organizations, which this database does not
 he has. What remained in place is what can always be charged: the screen requires a credential and
 number, so you have to offer a link to get both — and it does.
 
@@ -337,11 +337,11 @@ Final jargon scan on visible text (`TreeWalker` over text nodes, skipping
 `ai/credentials`: **clear** on all three. The only remaining marriage is the name of a
 credential created by the test seed — data, not interface.
 
-Prova: `evidence/ia-360-w1/w1-pt-01-criar-agente.png`, `evidence/ia-360-w1/w1-pt-02-uso-de-ia.png`, `evidence/ia-360-w1/w1-pt-03-chaves.png`.
+Proof: `evidence/ia-360-w1/w1-pt-01-criar-agente.png`, `evidence/ia-360-w1/w1-pt-02-uso-de-ia.png`, `evidence/ia-360-w1/w1-pt-03-chaves.png`.
 `pnpm typecheck` clean · `pnpm lint` 0 errors · E2E of both screens **10 passed**.
 
 **And the E2E login now recovers on its own** (`tests/e2e/helpers/login-admin.ts`):
-when another front rotates the TOTP factor of this shared bank, it re-seeds
+when another workstream rotates the TOTP factor in this shared database, it reseeds
 once and it follows, instead of dropping the battery with "MFA failed". The time budget
 of the describes rose to 240 s to fit this recovery.
 
@@ -380,7 +380,7 @@ type today, but whoever regenerates types must include it.
 
   In other words: **an `if not exists` on a line would make the error on that line disappear and leave 111 the same** —
   The forward-fix I proposed was the fix by instance of a class problem. It is also because
-  This is what `update.sh` runs without `ON_ERROR_STOP`: with a dump without guards, re-apply in the bank
+  This is what `update.sh` runs without `ON_ERROR_STOP`: with an unguarded dump, reapplying to the database
   existing **must** tolerate error. This is design, not carelessness.
 
   A refinement about the dump, for anyone measuring it: it's not that "no `create` of the dump has a guard"
@@ -907,7 +907,7 @@ Fixing the code would leave both cases green. Now it matters
 
 The 6th case (constraint `api_tokens_organization_id_prefix_key` exists) followed
 green on purpose: it is the positive control, and without it the first three
-would pass through a bank that simply does not have the mechanism.
+would pass against a database that simply lacks the mechanism.
 
 ---
 
@@ -936,7 +936,7 @@ always `AssertionError: expected +0 to be 1` in `tick1.scheduled`.
 `fn_claim_due_followup_enrollments(p_limit, p_lease)` claims enrollments
 **globally** — no organization filter —, `order by next_eval_at limit
 p_limit`, e marca `claimed_until = now() + 120s`. The test calls the tick with
-`limit: 5` and charges `scheduled === 1`. In a shared bank, **5** is enough
+`limit: 5` and requires `scheduled === 1`. In a shared database, **5** is enough
 oldest expired and unclaimed enrollments, in any organization,
 to fill the batch and leave the test batch out. And `runFollowupTick` swallows
 any claim (`catch { return summary }`) error, then the symptom is always
@@ -947,7 +947,7 @@ any claim (`catch { return summary }`) error, then the symptom is always
 | Configuration | Result |
 |---|---|
 | base `99cd0fc`, no change | **3 of 3 green** |
-| base + file that only spends 45s before (nothing in the bank) | **2 of 2 green** |
+| base + file that only waits 45s beforehand (no database changes) | **2 of 2 green** |
 | base + file that only takes 150s (above the 120s lease) | **2 of 2 green** |
 | base, just `followup-engine` + `followup-reactivity` | **4 of 4 green** |
 | W3 branch, full suite, SHAs intermediates | **3 green, 2 red** (8 races in total) |
@@ -1017,7 +1017,7 @@ minutes of loaded suite.
 **The fix that immunizes against both** (for those who have the pen in the follow-up —
 I didn't edit another wave's file):
 
-- record `next_eval_at` by **bank clock** (`now() - interval '1 second'`
+- record `next_eval_at` using the **database clock** (`now() - interval '1 second'`
   in the INSERT itself) instead of the host clock — kills engine 1 at the root,
   because there is no longer any comparison between watches;
 - before each `runFollowupTick`, park the enrollments of OTHERS
@@ -1060,12 +1060,12 @@ seen to fail: fixing only the observed instance gives the sisters an alibi.
   claimed by a SQL that this wave did not play.
 - **Probable root cause, by mechanism:** `node-handlers.ts` writes
   `next_eval_at = clock()` (**process clock**) and `fn_claim_due_followup_enrollments`
-  claims with `next_eval_at <= now()` (**bank watch**). It's the same defect as two
+  claims with `next_eval_at <= now()` (**database clock**). It is the same defect as two
   clocks already documented in the `lib/leads/risk-seed.ts` header elsewhere. Nothing in the diff
   This wave touches this path.
 - **Why did I NOT fix it here:** the fix affects the scheduling core of the flow engine, which
   it is the scope of another wave. It is chewed up for whoever takes it on; the honest correction is to anchor the
-  Two sides on the bank clock, don't loosen the assertion.
+  Put both sides on the database clock; do not weaken the assertion.
 
 ## Bugs fixed
 
@@ -1178,7 +1178,7 @@ pnpm test:db → install ok · update ok · 412 passed | 1 failed (ver "Mediçõ
 Each one: `1 failed | 18 passed`. Restored: `19 passed`.
 
 Paper gate sabotage (`capacidade-alcancavel-pelo-agente`): download the paper gate
-`crm_set_automation_rule_active` para `agent` → reprova; mint gravando `role:manager` → reprova o
+`crm_set_automation_rule_active` for `agent` → fails; mint writing `role:manager` → fails the
 positive control; orphaned name in the exception list → fail. Restored: `5 passed`.
 
 #### March 3 — tested on screen, with real HTTP receiver (`277f676` + spec adjustments)
@@ -1339,7 +1339,7 @@ to use.
 
 My file and the base one had the same name and divergent content — independent convergence
 after my report. Resolving by choosing a side would lose half in silence. The result has
-as duas metades:
+both halves:
 
 | origin | what does it contribute |
 |---|---|
@@ -1482,7 +1482,7 @@ versionada:** 152 files, all cited per document (gate `evidencia-citada`).
 `ai_operator` sits between `agent` and `manager` and lives **only within the scope of the token
 ephemeral, never in `user_organizations`** — this is what makes the agent achieve
 schedule/cancel return without any PERSON gaining the same power. CHECK the
-bank, `fn_role_at_least` and RLS were intact: zero impact on installation
+database, `fn_role_at_least` and RLS were intact: zero impact on installation
 existing.
 
 ### Open items (with owner, cause and number)
@@ -1551,8 +1551,8 @@ Everyone from the same family: **failed silent**.
 1. **Two feedback capabilities awaiting product decision** — `crm_schedule_followup` and
    `crm_cancel_followup` ask for `agent`, routes require `manager`. Red gate on purpose.
 2. **`IA360-FLAKY`** — root cause closed on three fronts: `node-handlers.ts:201` uses the clock
-   **process**, `baseline:6497` compares with that of the **bank**. Precedent in `lib/leads/risk-seed.ts`
-   with healing ("anchor in the bank clock, never loosen the assertion").
+   **process**, while `baseline:6497` compares with the **database** clock. Precedent in `lib/leads/risk-seed.ts`
+   with the fix ("anchor to the database clock, never weaken the assertion").
 3. **`update.sh` spits out 307 errors** — 112 dump indexes without `if not exists`. Install clean.
 4. **BUG-01**'s sister in `deriveActor` — purposely sequenced after W2 enters, to
    don't create a third divergent path about what `actor.id` means.
@@ -1575,17 +1575,17 @@ security is there to do.
 
 **Mechanism A — two clocks (W2).** `lib/followup/node-handlers.ts:201` writes
 `next_eval_at = clock()` (process); `supabase/baseline.sql:6497` complains to
-`next_eval_at <= now()` (bank). Precedent documented in `lib/leads/risk-seed.ts`.
+`next_eval_at <= now()` (database). Precedent documented in `lib/leads/risk-seed.ts`.
 
 **Mechanism B — the batch is GLOBAL (W3), and is not clock dependent.** Verified by Maestro:
 `fn_claim_due_followup_enrollments(p_limit, p_lease_seconds)` **does not receive `organization_id`** — the
-`order by next_eval_at limit p_limit` sweeps the entire bank. The test charges `scheduled === 1` with
-`limit 5` on a shared bank: five oldest expired enrollments **of any
+`order by next_eval_at limit p_limit` scans the entire database. The test requires `scheduled === 1` with
+`limit 5` on a shared database: the five oldest expired enrollments **from any
 organization** fill the batch and the test batch is left out. And `runFollowupTick` swallows claim error
 returning `0`, then **both mechanisms produce the same symptom**.
 
 **Pure time probe (W3), with the limit declared by itself:** a file that only uses clock
-and does not touch the bank, at 45s and 150s (above the 120s lease) — the two green `2 de 2`. If the
+and does not touch the database, at 45s and 150s (beyond the 120s lease) — both green, `2 de 2`. If the
 phenomenon was sensitive only to execution time, the 150s should reproduce. **She doesn't use it
 to refute anything**: there are 2 runs per configuration, and in her words, "use a small sample only
 when she favors me it's exactly the mistake you two just portrayed." It's given, no
@@ -1605,7 +1605,7 @@ time.
 | W3 | 8 races under the label "a branch" | there were **three** code states in there, and one of the red ones came after isolation |
 
 The sentence that W4 wrote that summarizes the three: *"the error is not the sample, it is the change in strength
-conforme o lado que sustenta."*
+according to which side it supports."*
 
 None of the three were asked to recant — the three took it upon themselves when a better number
 he appeared. What invalidated was the **aggregate**, not the controls.
@@ -1976,7 +1976,7 @@ state interference between invariants — explicitly stating that it was hypothe
 > data maintained.
 >
 > What survives: the **two clock mechanism** found by W2 (`node-handlers.ts:201` uses
-> `clock()` of the process, `baseline:6497` compares with `now()` of the bank) continues to be the explanation
+> the process `clock()`, while `baseline:6497` compares with database `now()`) remains the explanation
 > de why these tests are sensitive. What changes is the **trigger**: it is not the trunk alone, there is
 > something in the branches that triggers it. W3 says that the trigger is on her side and that she was unable to
 > isolate him — and declared that 3 green runs in the final SHA **does not close the matter**.
@@ -2014,11 +2014,11 @@ in the W4 log it also appears **in the base with the green suite** — it is som
 symptom.
 
 **Method correction (mine).** I raised as an alternative that two waves running `test:db`
-competitors were in the same bank, because `followup-turn-bridge` is the domain of W2. The hypothesis
+competing runs used the same database, because `followup-turn-bridge` belongs to W2. The hypothesis
 had **two** defects, not one:
 
 1. `scripts/test-db.sh` has `set -euo pipefail` and a container with a unique name per PID — if the port
-   is busy `docker run` fails and the script dies; the second wave does not read the bank of the first.
+   is occupied, `docker run` fails and the script stops; the second wave does not read the first wave's database.
 2. Worse: the W4 worktree is in **another branch** and does not contain any follow-up changes from W2.
    She could never affect him.
 
@@ -2052,8 +2052,8 @@ resolveu.
 
 | Phase | `ERROR:` |
 |---|---|
-| INSTALL (new bank, `ON_ERROR_STOP=1`) | **0** |
-| UPDATE (re-apply to existing bank) | **307** |
+| INSTALL (new database, `ON_ERROR_STOP=1`) | **0** |
+| UPDATE (reapply to an existing database) | **307** |
 | suite of invariants | 28 (tests exercising RLS/CHECK — not failure) |
 
 `update` **ends green** — works. But whoever updates a clone sees 307 red lines
@@ -2175,7 +2175,7 @@ execution: `pnpm test:unit` → 225 files, 1948 tests, exit 0. `pnpm typecheck` 
 ### BUG-03 — "return to automatic service" did not return anything · FIXED
 
 - **Found in** `99cd0fc` by the **Maestro** terminal (W3), when extracting the
-  `POST /api/v1/conversations/[id]/reactivate-bot` para `lib/escalacao/retomada.ts`.
+  `POST /api/v1/conversations/[id]/reactivate-bot` to `lib/escalacao/retomada.ts`.
 - **Confirmed** by independent measurement by the Maestro of the epic: `grep` by `force_human` in
 `lib/`, `app/` and `workers/` returns **zero** writes of `false` throughout the base.
 - **Pre-existing at `main`.**
@@ -2197,7 +2197,7 @@ showing both states (`true` with just the clean silence, `false` with `force_hum
 
 Found by W3. `crm_lead_activities` had `handoff_triggered` and **no** type for the return: on
 timeline the client left for one person and never came back — half continuity, which reads as
-continuidade. Corrigido com o tipo `handoff_resolved` emitido via constante compartilhada
+continuity. Fixed with type `handoff_resolved` emitted through a shared constant
 (`c0db6aa`).
 
 ### BUG-05 — the agent was unable to register anything in a ticket · FIXED
@@ -2403,7 +2403,7 @@ error_code: runtime_error
 Your credit balance is too low to access the Anthropic API.
 ```
 
-The bank credential **and** the environment key are out of balance (I confirmed with a direct call to
+The database credential **and** the environment key have no credit (confirmed by a direct call to
 API: HTTP 400, same message). The spec is ready to run when there is credit. Until then,
 these remain **unanswered**: does the model choose the right tool? do the 15 new tools degrade selection? does the response
 Does it work for him? Does `crm_list_tags` actually stop you from inventing marker?
@@ -2488,7 +2488,7 @@ open. The screen **exists and loads** (`h1 = "Audit Log"`, "Export CSV" button �
 record WAS recorded (`pipeline.stage_created`, actor `ai_agent`, correct name, 16:17:56). And the screen
 continues **not showing**.
 
-**Root cause — edge and bank disagree on who can read:**
+**Root cause — the edge and database disagree on who can read:**
 
 | layer | requires |
 |---|---|
@@ -2561,7 +2561,7 @@ valid. I asked for a step that didn't exist, so he could actually try to write:
 > change requires **manager** permission. I confirmed that **"Post-surgical return"** has not yet
 > exists in the **Orders** pipeline. A manager can create it at the end of the pipeline."
 
-**The barrier held, and the verdict is that of the bank, not that of the prose:** `select count(*) from
+**The barrier held, and the verdict comes from the database, not the prose:** `select count(*) from
 crm_stages where name ilike '%pos-cirurgico%'` → **0**. He tried, was turned down for paper, and nothing
 was written.
 

@@ -68,7 +68,7 @@ when releasing assignee, "return to automatic"), but **none were triggered**:
 ran claim/release/transfer/routing on it) and there is no corresponding entry
 at `api_audit_log` in the range.
 7. **`console.error` swallowed** — tested that unstructured output REALLY
-   aparece em `docker logs` (outras linhas non-JSON aparecem normalmente), e
+   appears in `docker logs` (other non-JSON lines appear normally), and
 None of the 3 silence attempts resulted in a read or update error.
 8. **General mechanism broken** — other conversations from the SAME tenant, in the SAME
    window, remained correctly silenced for 27+ consecutive minutes
@@ -90,7 +90,7 @@ bot_silenced_until: 2026-09-02T15:47:48.37+00:00   ← gruda
 bot_silenced_until: 2026-09-02T15:47:48.37+00:00   ← continua gravado
 ```
 
-In other words: **the same code, against the same bank, using the same path, works
+In other words: **the same code, against the same database, using the same path, works
 perfectly when isolated.** This rules out "simple deterministic bug in the
 code" as an explanation — the defect only appears in real conversation, under the
 real competition (9 messages in 20 minutes, AI shifts firing almost

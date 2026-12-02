@@ -1,6 +1,6 @@
 # tests/invariants — bank invariants harness
 
-Automates the manual gate of the migrations doctrine (CLAUDE.md §"Migrations & Banco",
+Automates the manual gate of the migrations doctrine (CLAUDE.md §"Migrations & Database",
 item 7): the baseline must be applied clean to a raw Postgres and the RLS isolation between
 tenants have to really count.
 
@@ -11,7 +11,7 @@ pnpm test:db
 ```
 
 Requisitos: Docker running. Nothing more — the harness doesn't touch your seat or
-seus containers existentes.
+your existing containers.
 
 ## The harness contract (`scripts/test-db.sh`)
 
@@ -25,7 +25,7 @@ seus containers existentes.
 3. **Install mode**: applies `supabase/baseline.sql` with `ON_ERROR_STOP=1` —
 any failing statement drops the run with exit ≠ 0 (that's what the
 `install.sh` from the self-host kit does it on a new bank).
-4. **Modo update**: re-aplica o baseline **sem** `ON_ERROR_STOP` — prova a
+4. **Update mode**: reapplies the baseline **without** `ON_ERROR_STOP` — proves the
 appendix idempotence (this is what `update.sh` does in an existing bank).
 5. Run the vitest suite of this folder (`vitest.db.config.ts`) with
 `TEST_DB_CONTAINER` pointing to the container; the tests speak to the bank via

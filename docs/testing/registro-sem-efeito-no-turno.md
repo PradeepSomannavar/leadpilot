@@ -7,7 +7,7 @@ Redemption credited to @webtecnica, source #3529 in literal head
 The contract for this delivery is limited: **without any confirmed effect of
 tool this turn, a corresponding assertion is declined**. The collector is
 by tool name; it does not identify the asserted object. Refs #3333, which
-remains open. The R5 of the external bank (#3328) was not incorporated in this batch.
+remains open. The R5 of the external database (#3328) was not incorporated in this batch.
 
 ## Repair and causal proof
 

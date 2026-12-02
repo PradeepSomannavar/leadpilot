@@ -32,7 +32,7 @@ I was unable to provision the key locally: local Supabase refuses
 ## ⚠️ The find, which is greater than the test
 
 **`hostgator-setup-kit/install.sh` does not provision `app.nuvemshop_oauth_key`** — nor does the
-`update.sh`. Medido por `grep`.
+`update.sh`. Measured with `grep`.
 
 Consequence in **every self-host installation today**, not just on the official channel:
 

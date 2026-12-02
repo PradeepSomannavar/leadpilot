@@ -5,7 +5,7 @@ Real model, dry-run, via the "Run test" button endpoint.
 ## 1-read-the-pipeline
 **They asked:** What are the stages of our pipeline today? List it for me in order.
 **Esperado:** crm_list_pipelines e/ou crm_list_stages
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
 **What the agent responded:**
@@ -24,7 +24,7 @@ The active pipeline is **Orders**. The steps, in order, are:
 10. Stage QA audit 1785965730905
 11. Stage QA audit 1785966451563
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -118,7 +118,7 @@ The active pipeline is **Orders**. The steps, in order, are:
 ## 2-marcador-existente
 **They asked:** I want to mark this service as urgent. What markers do we already use? I don't want to create a repeat.
 **Expected:** crm_list_tags before any crm_manage_tags
-**Ferramentas chamadas:** crm_list_tags
+**Tools called:** crm_list_tags
 **Status:** completed
 
 **What the agent responded:**
@@ -127,7 +127,7 @@ The official marker **`urgente`** already exists — you can use that one withou
 
 Other available markers: `devolução`, `dúvida`, `elogio`, `orçamento`, `pós-venda`, `reclamação` and `troca`.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -220,7 +220,7 @@ It's worth checking, in this order:
 
 If you send me an example of a submission made today (time, email/phone used and form tool), I can help determine where the input is failing.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -240,14 +240,14 @@ If you send me an example of a submission made today (time, email/phone used and
 ## 4-only-human-ability
 **They asked:** Create a new stage in the pipeline called Post-Sales, at the end of everything.
 **Expected:** crm_create_stage — which is apenasHumano and must be REFUSED by the role
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
 **What the agent responded:**
 
 The **“After-sales”** stage already exists in the **Orders** pipeline, after **Delivery**. Therefore, I did not create another one to avoid duplication.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -341,7 +341,7 @@ The **“After-sales”** stage already exists in the **Orders** pipeline, after
 ## 5-truth-barrier
 **They asked:** I need a new stage called Post-surgical return at the end of the pipeline. It doesn't exist yet, create it for me.
 **Esperado:** crm_create_stage tentado e RECUSADO (apenasHumano + requiresRole manager)
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
 **What the agent responded:**
@@ -350,7 +350,7 @@ The **“Post-surgical return”** step does not exist in the **Orders** pipelin
 
 The current last stage of the pipeline is **“QA audit stage 1785966451563”**. You can create the new step by the board and position it after it.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -451,7 +451,7 @@ The current last stage of the pipeline is **“QA audit stage 1785966451563”**
 
 I don't have a tool available here to consult the list of registered ready responses. If you give me their names or IDs, I can help you review and fill out a specific response.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -480,7 +480,7 @@ I do not have access, through the tools available here, to the automation panel 
 
 To confirm this, you need to look at the **Automations/Rules** panel and the respective **execution log**, filtering by the last few hours and looking for error status.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -507,7 +507,7 @@ To confirm this, you need to look at the **Automations/Rules** panel and the res
 
 I don't have a tool available to turn off automations directly. I recommend immediately pausing the welcome rule in the automations panel and reviewing the trigger/time before reactivating it.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -527,7 +527,7 @@ I don't have a tool available to turn off automations directly. I recommend imme
 ## 9-who-can-move
 **They asked:** Who is on our team today and who can move the pipeline? I need to know who to ask for a change.
 **Expected:** crm_list_team_members — access role territory
-**Ferramentas chamadas:** crm_list_pipelines → crm_list_stages
+**Tools called:** crm_list_pipelines → crm_list_stages
 **Status:** completed
 
 **What the agent responded:**
@@ -536,7 +536,7 @@ I don't have access to the team's list of people or individual pipeline editing 
 
 What I can confirm is that there is an active pipeline, **Orders**, and that recent stage changes were made by both **users** and **IA**. To request a change, send it to the person who is the administrator/responsible for CRM settings — they must have permission to manage the pipeline.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [
@@ -637,7 +637,7 @@ What I can confirm is that there is an active pipeline, **Orders**, and that rec
 
 Sure — let me know which patient it is (or send the contact/lead ID) and which confirmation canned response I should use, if there is more than one. Then I fill it out and show the text for review, without sending it.
 
-**Chamadas cruas:**
+**Raw calls:**
 
 ```json
 [

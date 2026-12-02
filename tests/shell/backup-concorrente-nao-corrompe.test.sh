@@ -83,7 +83,7 @@ chmod +x "$WORK/bin/date" "$WORK/bin/gzip" "$WORK/bin/docker"
 export PATH="$WORK/bin:$PATH"
 
 # ── Fixture: one disposable fixture per case ─────────────────────────────
-projeto() {  # projeto <nome> → imprime o caminho
+projeto() {  # projeto <nome> → prints the path
   local p="$WORK/$1"
   mkdir -p "$p"
   : > "$p/docker-compose.prod.yml"

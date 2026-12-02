@@ -11,7 +11,7 @@
 ## When to use
 
 - Installation on the **free** plan (compute Nano, 0.5 GB) from Supabase.
-- `/api/v1/health` reporta `supabase: down` com `reason: projeto_indisponivel`
+- `/api/v1/health` reports `supabase: down` with `reason: projeto_indisponivel`
 (or, before this fix, generic `tempo_esgotado`).
 - Calls to `/rest/v1/*` return **522** (Cloudflare does not reach origin) or
   **503 `PGRST002`** ("Could not query the database for the schema cache.

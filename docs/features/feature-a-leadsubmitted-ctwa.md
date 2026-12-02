@@ -31,7 +31,7 @@ inbound and creates an opportunity to send the card independently, preserving th
   origin `post` and causal proof provided by the customer do not make the click eligible. The parser
   current also accepts `ctwa_clid` when `sourceType` is absent; this compatibility was
   covered in synthetic E2E, but the actual CTWA origin still needs to be verified.
-- The per-organization switch starts off. The capture uses the bank's clock and saves the instant
+- The per-organization switch starts off. Capture uses the database clock and saves the instant
   activation; click prior to activation, during deactivation or from a previous activation
   is not sent after reactivation. The consumer checks activation before starting POST. One
   call already started may end after hanging up.
@@ -56,7 +56,7 @@ contact, first message, `ctwa_clid`, reliable instant, activation epoch and `eve
    is the trigger for the turn of `is_anonymized`
    ([migration 0806](../../supabase/migrations/20261026191003_0806_clique_ctwa_some_na_anonimizacao.sql),
    decision doc 199). If Meta resends an old click from that person, it is counted again.
-3. The message is output `message.received` by the bank mechanism. The dispatcher records
+3. The database mechanism emits `message.received`. The dispatcher records
    [`conversoes.clique_meta`](../../lib/conversoes/clique-meta.handler.ts), which searches for the line in
    organization, validates the activation, makes a claim via RPC and sends it via
    [transport Meta](../../lib/plataformas-de-anuncio/meta/conversions.ts). The legacy consumer
@@ -89,7 +89,7 @@ grants restricted to `service_role` and explicit organization filters on the con
 2. An administrator of the active organization **Send LeadSubmitted by click CTWA to Meta** on
    same screen. The [action](../../app/actions/settings/definirLeadSubmittedCausal.ts) uses the
    session organization, RBAC, MFA when required, read-only support lock,
-   [RPC with bank hours](../../supabase/migrations/20261026191001_0804_ativacao_meta_lead_por_org.sql)
+   [RPC using database time](../../supabase/migrations/20261026191001_0804_ativacao_meta_lead_por_org.sql)
    and audit `conversions.meta_lead_birth_updated`. Disabling this switch does not disconnect the connection
    Meta nor the other events.
 3. The screen displays the [click history](../../lib/conversoes/historico-de-cliques.ts) and
@@ -135,9 +135,9 @@ interpret an HTTP 200 from the synthetic receiver as acceptance by Meta.
 | Evidence | Result demonstrated | Limit |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | [QA 39285916921](https://github.com/oianmaxdev/deskcomm-feature-a-qa/actions/runs/39285916921) | Three unitary shards, typecheck, build, E2E causal and regressions approved; Graph and synthetic WAHA, evidence acts encrypted | The aggregated job was red in the database gate due to a release dependency; do not count this run as bank approval |
-| [QA 39307744735](https://github.com/oianmaxdev/deskcomm-feature-a-qa/actions/runs/39307744735) | A1 bank invariants in disposable PostgreSQL approved | Too many jobs were dismissed in this targeted execution |
+| [QA 39307744735](https://github.com/oianmaxdev/deskcomm-feature-a-qa/actions/runs/39307744735) | A1 database invariants passed in disposable PostgreSQL | Other jobs were skipped in this targeted execution |
 
-Os dois runs usam o **mesmo SHA funcional `4d76349977ed5196a90c00722c240ae4764af747`**;
+Both runs use the **same functional SHA `4d76349977ed5196a90c00722c240ae4764af747`**;
 synthetic homologation is the combination of its effectively executed gates. THE
 [causal spec](../../tests/e2e/meta-lead-submitted-causal.spec.ts), the
 [click invariants](../../tests/invariants/meta-lead-por-clique.test.ts) and the

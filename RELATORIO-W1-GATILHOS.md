@@ -137,7 +137,7 @@ continues to be scanned in the cron tick.
 **The three rules of the engine, respected and proven:** the org-wide index
 `idx_followup_enrollments_one_live` slashes the second enrollment (23505 is the path
 normal, becomes `skipped_existing`); `resolveAgentForAutomaticTrigger` gateia and
-returns the pinned `agent_id`; nothing runs within the bank transaction.
+returns the pinned `agent_id`; nothing runs within the database transaction.
 
 **No migration.** `0143` remains free: there is no schema change. THE
 enrollment origin (from which business, from which stage to which, and by which

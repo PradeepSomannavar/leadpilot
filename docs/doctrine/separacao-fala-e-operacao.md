@@ -83,7 +83,7 @@ strip silencioso.
 
 ---
 
-## O desenho
+## The design
 
 ### Turno 1 — o Conversador
 
@@ -108,7 +108,7 @@ of W4 operation.
 
 **JSON validated by Zod, never prose.** Prose contaminates; scheme no. The contract already exists
 half at `lead_checkpoints` (commitments, objections, `next_action`, rolling summary) and
-`lead_state` (internship). What remains is to declare it as **the border** between the two shifts, instead of
+`lead_state` (stage). What remains is to declare it as **the border** between the two shifts, instead of
 of by-product from a single shift.
 
 ---
@@ -143,7 +143,7 @@ production, before any refactoring. That's where we start.
 |---|---|
 | **1 · nothing is an island** | Conversator → Operator → CRM → timeline → human → next shift context. Each piece with input and output. |
 | **2 · continuity in both directions** | the Conversator's statement is the structured input that the human reads in the handoff **and** what the Operator consumes. One artifact, two readers. |
-| **3 · visible log** | every Operator decision issues `crm_lead_activities` — appears on the timeline, not just in the bank. |
+| **3 · visible log** | every Operator decision issues `crm_lead_activities` — appears on the timeline, not just in the database. |
 | **4 · nothing dies without a next step** | the Operator runs **always**; a turn without action is a recorded decision, not an oblivion. |
 | **5 · information with purpose** | the leak gate doesn't just stop: it gives the model what to do instead. |
 | **6 · configuration has surface** | Operator unable to act (paper, data missing) → inbox/case item, never `return` muted. |
@@ -155,7 +155,7 @@ shifts in which the Operator wanted to act and was unable to. If he stops acting
 
 ## Build order — each step counts on its own
 
-**1. Gate de vazamento no before-send.** ✅ **FEITO** (`internal_vocabulary`, cadeia v6). Entregou o
+**1. Leakage gate in before-send.** ✅ **DONE** (`internal_vocabulary`, chain v6). Delivered the
 number: **30% with operator prompt, 0% with service prompt**. *Sign of success accomplished.*
 
 **2. Explicit state contract.** Promote the checkpoint to the declared border between the two

@@ -62,7 +62,7 @@ it wouldn't be worth it.
 
 **NOT MEASURED — and the reason is not a lack of access, it is a lack of consequence.** The item uses
 "down today (single-operator), write to multi-tenant SaaS" to calibrate priority, and
-Knowing whether this still applies would require consulting a customer's bank (count `organizations`
+Knowing whether this still applies would require consulting a customer's database (count `organizations`
 with active enrollment in the last 30 days and see if there are two of different sizes).
 
 Measurement was **deliberately withheld**: spending access to production to find out if a
@@ -111,7 +111,7 @@ estado.
 | SHA | Date | What did |
 |---|---|---|
 | `ff09f4b7` | 2026-08-10 13:43 | **Fixture isolation between files.** `fn_claim_due_followup_enrollments` is global by design and `tests/invariants/**` divides a non-reset Postgres between files (`fileParallelism: false`). A due enrollment left by a file entered the tick of the next one and consumed space in the batch. It's the "state interference" of the item, word for word. |
-| `552ef4b2` | 2026-08-10 17:47 | **Clock anchored to the bench.** The engine records `next_eval_at` with the PROCESS clock; the claim reads with `now()` of POSTGRES. Measured: 5 of 25 ticks claimed zero, and in the 5 the recorded instant was future to the bank for 7.1 to 13.2 ms. `relogioAncoradoNoBanco()` moves the test clock back 250 ms. |
+| `552ef4b2` | 2026-08-10 17:47 | **Clock anchored to the bench.** The engine records `next_eval_at` with the PROCESS clock; the claim reads with `now()` of POSTGRES. Measured: 5 of 25 ticks claimed zero, and in the 5 the recorded instant was future to the database for 7.1 to 13.2 ms. `relogioAncoradoNoBanco()` moves the test clock back 250 ms. |
 | `c6bd41d5` | 2026-08-24 23:01 | **Dedicated anti-ban window guard** — the one that catches the defect DURING THE DAY. Another family (gate reading wall clock), mentioned here because it produces the same symptom and would confuse anyone investigating. |
 
 `git merge-base --is-ancestor 5e8a5478 ff09f4b7` → **yes**. The characterization is prior to the
@@ -148,7 +148,7 @@ Never complaining about anything would satisfy the first.
 resultado: if someone needs the number, print `t2.claimed` before the assertion.
 
 Direct measurement of the mechanism, by Postgres itself, in the advanced case:
-`next_eval_at está 4993.770ms no FUTURO para o banco` — I advanced 5000 ms and the bank saw
+`next_eval_at está 4993.770ms no FUTURO para o banco` — I advanced 5000 ms and the database saw
 4993.77. The race is not folklore: it is arithmetic between two clocks, and it reproduces on demand.
 
 **2. Volume: WAS NOT NECESSARY.** The deterministic instrument proved both sides, so

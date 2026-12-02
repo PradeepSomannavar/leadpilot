@@ -35,7 +35,7 @@ changed, channel lint and parsing passed; the last one is not typecheck.
   control keeps the archive of the QR that remained without a number. No receipt
   archiving, warnings are not terminated by a removal that did not happen.
 
-These tests use doubles at the bank border and **do not prove RLS, locks or
+These tests use doubles at the database border and **do not prove RLS, locks or
 browser behavior**. The complete logs for this session are in the report
 private screening, outside the repository.
 
@@ -49,9 +49,9 @@ Existing Specs already included in parts of the E2E workflow:
   Explicit `all` visibility to distinguish read from release permission.
 - `sons-dos-avisos.spec.ts`: assignment, gain and loss in the first UPDATE of the tab;
 observed channel subscription, actual triggers and endpoint, visible warning and capture.
-  It also exercises the accuracy compatibility of the two bank transports.
+  It also exercises the accuracy compatibility of the two database transports.
 - `whatsapp-pareamento-por-codigo.spec.ts`: synthetic QR image in browser,
-  expiration by real webhook, archiving and free seat in the bank, session resumed
+  expiration by real webhook, archiving and free seat in the database, session resumed
   via the wizard API and connection visible again. Preserve existing evidence
   pairing code and audit.
 
@@ -60,7 +60,7 @@ wizard resumption is called by the API; your click was not exercised by the
 new case. Deterministic concurrency was measured in unity; the new E2E
 checks the actual CAS contract, without asserting a simultaneous HTTP dispute.
 
-No build, full typecheck, Docker, local bank or VPS were performed.
+No build, full typecheck, Docker, local database or VPS were performed.
 The candidate remains in **DRAFT**, awaiting checks and independent review.
 
 ## Live system and limits

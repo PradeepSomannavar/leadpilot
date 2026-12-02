@@ -75,7 +75,7 @@ a blocking capacity that it did not already have**, and the only block that writ
 
 Conditions **1 and 2 are unreachable by any existing data path**, and condition 6
 makes the "silent without ever warning" scenario impossible even in the 79% → 101% jump between
-duas chamadas.
+two calls.
 
 ### Direction: why B→A and not A→B
 
@@ -106,7 +106,7 @@ work than today.
 
 ### 2.1 `lib/agent-engine/edge/llm/orcamento.ts` — **NEW**, the heart
 
-Two exports, both **testable without bank**:
+Two exports, both **testable without database**:
 
 **(a) `decidirOrcamento(entrada): Veredito` — PURE function, zero I/O.**
 
@@ -184,7 +184,7 @@ copy would still be correct with the sabotaged original (same technique of
 `tests/invariants/orcamento-apos-backfill.test.ts`, which extracts the block from the baseline by
 label).
 
-The statement, on a trip to the bank:
+The statement, on a trip to the database:
 
 ```sql
 with orc as (
@@ -267,7 +267,7 @@ select o.settings->'llm'            as llm,
 The `monthly_budget_cents` field comes from the `llmSettingsSchema` (`:102`) and the `.catch()` object
 (`:110`); the rest `.catch()` **stay** (they are the right defense for free jsonb).
 
-**THE RESOLVER NEVER LAUNCHES DUE TO AN OUTDATED SCHEMA.** The joined query runs within
+**THE RESOLVER NEVER THROWS DUE TO AN OUTDATED SCHEMA.** The joined query runs within
 `try/catch`; in **any** error (the specific case is `42703` — non-existent column), it drops
 for the legacy query (`select settings->'llm' ...`), returns `modo: 'off'` and
 `orcamentoIndisponivel: true`. A query on the happy path; two only on the broken path.
@@ -275,11 +275,11 @@ for the legacy query (`select settings->'llm' ...`), returns `modo: 'off'` and
 This is not paranoia: `hostgator-setup-kit/update.sh:137-138` applies the baseline with
 `|| true` (**without `ON_ERROR_STOP`**) and `dc up -d` happens later, at `:225`. An appendix
 partially applied leaves the new image consulting a column that does not exist, and a throw
-there it takes down **every** LLM call from **every** org — worse than the strangulation this
+there takes down **every** LLM call from **every** org — worse than the throttling this
 work exists to avoid. It's the same law that CLAUDE.md already writes for the brand
-("Resolver NEVER launches"), applied where it also applies. And fails **open in action, open
-in the information**: `run-model-call` logs a `warn` naming the cause, never the phrase
-tranquilizadora.
+("Resolver NEVER throws"), applied to this case too. And it fails **open in action, transparently
+in information**: `run-model-call` logs a `warn` naming the cause, never a falsely
+reassuring phrase.
 
 ### 2.3 `lib/agent-engine/edge/llm/run-model-call.ts`
 
@@ -290,10 +290,10 @@ orgs on day 1, the budget path does strictly less work than today.
 - Otherwise, run `SQL_ORCAMENTO` **once**, mount `EntradaDeOrcamento`, call
 `decidirOrcamento`, execute the verdict.
 - `'avisar_e_seguir'` → the statement itself has already inserted `budget_warning`; log
-  `deps.log?.warn` e segue.
+  `deps.log?.warn` and continue.
 - `'bloquear'` → inserts `budget_exceeded` **with `ref_kind = 'ai_budget'` and `ref_id = orgId`**
 (today the insertion of `:130-140` does not record any ref, which is why no auto-resolver
-reaches it), logs the refusal to `llm_calls` via `registrarFalha`, logs in, and launches.
+reaches it), records the refusal in `llm_calls` via `registrarFalha`, logs it, and throws.
 
 Three fixes that come together because they are the same defect:
 
@@ -343,7 +343,7 @@ Six changes. All of them in this file, which the change already forces you to pl
 is skippable by direct API call. Loosening (`→off`, `bloquear→avisar`) is always free.
 2. **Armar `bloquear` exige `monthly_limit_cents >= 100`** — resolvido sobre o estado
 POST-writing (`tetoDepois = patch ?? atual`), 422 naming the floor. It's the "worthless armed
-useful" trying to be reborn through the front door; the bank's CHECK is the backstop, not the ruler.
+useful" trying to be reborn through the front door; the database's CHECK is the backstop, not the ruler.
 3. **`alarm_threshold_pct` presses from `min(1).max(100)` (`:23`) to `min(50).max(99)`**,
    casando o CHECK `ai_budgets_alarm_threshold_pct_check` (`baseline.sql:1063`, medido:
 `>= 50 AND <= 99`). Today 30 or 100 pass through Zod, hit 23514, fall into `updErr`
@@ -473,7 +473,7 @@ The right answer already exists in the repository and is made exactly for this:
 that human escalation is *"supervised REQUIREMENT of Meta, not fallback"* (`:2-4`). She forces
 `contacts.force_human`, transiciona a conversa `ai_handling → pending` (fila humana), cancela
 the lead's pending follow-ups and opens a `agent_inbox_items` kind `handoff` per contact —
-all in bank, **without spending a single token**.
+all in database, **without spending a single token**.
 
 `inbound-turn.ts` **already imports `performHumanHandoff`** (`:64`) and already has exactly the triad
 which she asks — `{ tenantId, leadId, conversationId: input.conversationId }` (`:996-998`).
@@ -554,10 +554,10 @@ pointed out in the second drawing; is resolved here by explicit naming.) The rou
 ### 2.13 `lib/agent-engine/db/repository.ts` e `lib/ai/agent-inbox-copy.ts`
 
 `budget_warning` in the union `InboxKind` (`repository.ts:25-56`) and in `KIND_LABEL`, **in the same
-change** than the bank CHECK. `KIND_LABEL` is `satisfies Record<InboxKind, string>`, so
+change** than the database CHECK. `KIND_LABEL` is `satisfies Record<InboxKind, string>`, so
 kind without label is a build error; and `tests/invariants/vocabulario-banco-x-typescript.test.ts`
 charges equality against real Postgres. `repository.ts:44-47`'s own comment warns
-that the list was already three values behind the bank without anything missing.
+that the list was already three values behind the database without anything missing.
 
 Label: `budget_warning: 'O gasto de IA passou do aviso que você definiu'` — says what
 **happened**, not that something stopped (deliberate contrast with
@@ -613,7 +613,7 @@ external contribution numbering in parallel. And **don't measure by `git log --a
 merge commit does not list files without `--diff-merges`, and this way misses by 3; the measurement
 valid is `git ls-tree` at the ends.
 
-Arquivo: `supabase/migrations/20260814210000_0159_o_teto_que_vincula.sql`.
+File: `supabase/migrations/20260814210000_0159_o_teto_que_vincula.sql`.
 
 ### 3.2 SQL, in mandatory order
 
@@ -1073,7 +1073,7 @@ from the sister path of `:249-266`, 120 lines down in the same file.
 7. **Feedback loop — what changes in the system when she makes a mistake.**
    - Erred on the **hard** side (blocked someone who shouldn't have): the gate portrays itself alone in
      next call (CTE `retrata`), PATCH closes items when loosening, and
-     `AI_BUDGET_ENFORCEMENT=off` + restart returns the AI without touching the bank.
+     `AI_BUDGET_ENFORCEMENT=off` + restart returns the AI without touching the database.
    - Error to the **loose** side (not blocked): appears as spent on the Usage screen, with the
      same number that decides, and is recoverable.
    - **The tip that is broken today and this plane welds:** nothing closes the `budget_exceeded`. O
@@ -1224,4 +1224,4 @@ fields unconditionally (`BudgetCard.tsx:153-158`), then change only the alert pe
 stamped “deliberate ceiling”. `enforcement_mode` is **stated** intent, not inferred.
 - **c.8.2** ("badge without living producer", declared out of scope) is **central**, not peripheral:
 is the state that the owner consults exactly when the agent stopped, and today he remains silent
-  enquanto o gate recusa.
+  while the gate refuses.

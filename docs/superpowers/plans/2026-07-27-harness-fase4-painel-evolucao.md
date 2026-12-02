@@ -32,9 +32,9 @@
 | `lib/agent-engine/agent/search-knowledge.ts` (modificar) | Passa a registrar cada busca (fire-and-forget) |
 | `lib/agent-engine/edge/crm/move-lead-stage.ts` (modify) | Stub becomes the actual implementation, delegating to `sincronizaEstagioDoAgente` |
 | `lib/ai/evolution/aggregate.ts` | Agregador **puro** — recebe linhas, devolve `EvolutionPayload` |
-| `app/api/v1/ai/evolution/route.ts` | GET: busca as fontes, chama o agregador |
+| `app/api/v1/ai/evolution/route.ts` | GET: fetches the sources, calls the aggregator |
 | `hooks/ai/useEvolution.ts` | Reading hook (template `hooks/ai/useSkills.ts`) |
-| `app/app/ai/evolution/page.tsx` + `_client.tsx` | A tela |
+| `app/app/ai/evolution/page.tsx` + `_client.tsx` | The screen |
 | `components/ai/EvolutionTimeline.tsx` | Learning Timeline |
 | `components/ai/EvolutionGaps.tsx` | “What’s holding you back” block — the actionable gaps |
 
@@ -179,7 +179,7 @@ git commit -m "feat(harness-f4): telemetria de busca de conhecimento (migration 
 - Test: `lib/agent-engine/agent/search-knowledge.test.ts`
 
 **Interfaces:**
-- Consumes: tabela `knowledge_searches` (Task 1).
+- Consumes: table `knowledge_searches` (Task 1).
 - Produces: `searchKnowledge(pool, args, deps?)` keeps the same **return** (`{ ok: true; results: KnowledgeHit[] } | { ok: false; error }`) and the same result set. `args` gets **an optional field** `jobId?: string | null` (telemetry only) — all callers today remain valid without change.
 
 **The central problem of this task, and it is not obvious:** the threshold cut happens **within the RPC**, not TypeScript. `retrieve_top_k_chunks` is:
@@ -1268,7 +1268,7 @@ git commit -m "feat(harness-f4): API do painel de evolucao"
 
 ---
 
-### Task 6: A tela `app/app/ai/evolution`
+### Task 6: The `app/app/ai/evolution` screen
 
 **Why it exists:** is the phase's acceptance criteria — "can a tenant answer on the screen, without help, *what did my agent learn this month and what improved?*". If the business owner needs someone to interpret the screen, the job is not done.
 
@@ -1286,7 +1286,7 @@ git commit -m "feat(harness-f4): API do painel de evolucao"
 - Consumes: `GET /api/v1/ai/evolution` → `{ data: EvolutionPayload }` (Task 5); tipo `EvolutionPayload` importado de `@/lib/ai/evolution/aggregate`.
 - Produces: rota `/app/ai/evolution`.
 
-- [ ] **Step 1: Criar o hook**
+- [ ] **Step 1: Create the hook**
 
 Crie `hooks/ai/useEvolution.ts` (molde: `hooks/ai/useSkills.ts` — react-query + `apiClient`):
 
@@ -1387,12 +1387,12 @@ git commit -m "feat(harness-f4): tela do painel de evolucao da IA"
 
 ---
 
-### Task 7: Mapa vivo, prova ponta-a-ponta e fechamento
+### Task 7: Live map, end-to-end proof and closeout
 
 **Why it exists:** item 13 of the Definition of Done requires the Living System Checklist, and the phase only closes with a real on-screen demonstration — not with green tests.
 
 **Files:**
-- Modify: `docs/architecture/agent-turn.workflow.json` (ou o mapa correspondente)
+- Modify: `docs/architecture/agent-turn.workflow.json` (or the corresponding map)
 - Modify: `HANDOFF-harness-evolution.md`
 - Modify: `docs/superpowers/specs/2026-07-23-harness-evolution-design.md` (mark Phase 4 as complete)
 
@@ -1400,7 +1400,7 @@ git commit -m "feat(harness-f4): tela do painel de evolucao da IA"
 
 Add panel nodes and **at least two real edges** to the map: `knowledge_searches → evolution_panel` (the telemetry feeds the panel) and `evolution_panel → orgmemory/skills/routers` (the panel sends the user to the screen where it fixes the gap). The second edge is what makes the panel an organ and not a showcase.
 
-Run: `npx archify validate` (ou o comando que o repo usa — confira em `docs/architecture/README.md`)
+Run: `npx archify validate` (or the command used by the repo — check `docs/architecture/README.md`)
 Expected: 0 erros. Re-renderize o HTML.
 
 - [ ] **Step 2: Prova real ponta-a-ponta**

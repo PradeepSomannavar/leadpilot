@@ -231,7 +231,7 @@ git commit -m "feat(webhooks): aba Automações — builder quando/se/então"
 
 - [ ] **Step 2:** `ActivityTab.tsx` — timeline:
 
-- Each run is a card: relative time, rule name, and actions as lines "✓/✗/⏭ <label pt-br da ação>" starting from `actions_result` (Task 3 label map — extract the labels for `app/app/webhooks/_components/labels.ts` and import in both places).
+- Each run is a card: relative time, rule name, and actions as lines "✓/✗/⏭ <pt-br action label>" from `actions_result` (Task 3 label map — extract the labels into `app/app/webhooks/_components/labels.ts` and import in both places).
 - Run `failed`/`partial`: show `error` of the action in plain language + when the failed action is `call_webhook`, "Resend" button → `POST /api/v1/automation-rules/runs/[runId]/resend` → toast + refresh.
 - Empty-state: "No automation has run yet. As soon as a linked rule fires, the history appears here."
 - Manual refresh button (no polling in v1).
@@ -331,5 +331,5 @@ git push -u origin feat/webhooks-automation
 | §9 Receive data tab (empty-state, snippets, test lead, feed) | 2 |
 | §9 Automations tab (builder, starts paused) | 3 |
 | §9 Activity tab (timeline, resend) | 4 |
-| §6 crontab kit HostGator | 5 |
+| §6 HostGator kit crontab | 5 |
 | §11 E2E + Definition of Done | 6 |

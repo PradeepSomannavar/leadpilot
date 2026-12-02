@@ -56,7 +56,7 @@ value when the call arrived is not reused as permission to execute it.
 
 The queue is local to the shift: it does not order external HTTP/MCP requests, shifts
 distinct, human actions or tools that solve the business indirectly
-by the agenda. It does not replace protection at the bank and does not repeat conflicts. A handler
+by the agenda. It does not replace protection at the database and does not repeat conflicts. A handler
 which settles with failure releases the next call, preserving the refusal and its
 audit for the model.
 A queue call has a return ceiling equal to the default token window MCP
@@ -332,7 +332,7 @@ Endpoint `GET /api/v1/mcp/tools` (admin+) returns the complete catalog with sche
 In the agents' internal runtime, `ai_agent_versions.followup.callback_enabled=false`
 removes `crm_schedule_followup` after selection by `tool_ids`, to
 Conversationalist and for the Operator. The filter keeps `crm_list_followups`,
-`crm_cancel_followup`, `crm_enroll_followup_flow` e ferramentas de agendamento
+`crm_cancel_followup`, `crm_enroll_followup_flow` and scheduling tools
 of commitment. Generic public surface `/api/mcp` receives no policy
 per-agent: it continues to obey the caller's token and permissions.
 

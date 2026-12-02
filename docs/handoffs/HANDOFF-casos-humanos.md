@@ -30,9 +30,9 @@ Job `done`, zero error. **The human's internal note became a message to the clie
 
 ### (history) 1st re-run attempt — bug#4 proven at handler level, rest blocked by credit
 - Worker restarted with code f111c58 (the one that was alive was from Jul 23, pre-fix, no-watch).
-- **LIVE PROOF of the bug#4:** I re-queued `case_reply_turn(resolved)` for the resolved case `be89f3cf` and the NEW worker gave **0 no-op / 5 lines reaching the API** → the handler proceeded to `runAgentTurn` in a resolved case (the old one would give no-op before LLM). Real integration (worker+bank).
+- **LIVE PROOF of the bug#4:** I re-queued `case_reply_turn(resolved)` for the resolved case `be89f3cf` and the NEW worker gave **0 no-op / 5 lines reaching the API** → the handler proceeded to `runAgentTurn` in a resolved case (the old one would give no-op before LLM). Real integration (worker+database).
 - **BLOCK (needs Rafael):** credential Anthropic from org e2e NO CREDIT ("credit balance is too low") → no model shift completes. Stages C (lead→provide_case_update) and D/E (real outbound) cannot be tested live until there is credit OR exchange for a funded credential (that of OpenAI gpt-4o has already been validated in previous waves).
-- Pre-existing Wart from the E2E environment: `ephemeral_token_insert_failed` (duplicate api_tokens prefix) prevents the MCP DA TELA tools from mounting — does not affect the native case tools (open/provide/send).
+- Pre-existing E2E environment issue: `ephemeral_token_insert_failed` (duplicate api_tokens prefix) prevents the screen's MCP tools from loading — does not affect the native case tools (open/provide/send).
 - bug#2 (toggle) remains stuck in the drift test; living proof in the browser was blocked (read-only agent form for manager; :3000 is an old build, :3010 is dev with the toggle present but disabled).
 
 ### LIVE PROOF of stage C / bug#5 (Jul 24) — DONE

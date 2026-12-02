@@ -24,7 +24,7 @@ This document extracts only the decisions and patterns from the reference that D
 | Hospedagem app | Vercel |
 | Hosting WAHA | Railway (MVP) → VPS Hostgator (production) |
 | Validation | Zod across input |
-| Rate limit | Upstash Redis (sliding window) com fallback in-memory |
+| Rate limit | Upstash Redis (sliding window) with an in-memory fallback |
 | Cron | Vercel Cron |
 | Filas | Inngest / Trigger.dev / pg_boss (a definir) |
 | Drag-drop | `@hello-pangea/dnd` |
@@ -143,7 +143,7 @@ INHERITED from the reference course, so the original line is marked.
 - **Audit log** dense (`api_audit_log`) on every mutation; fire-and-forget
 
 ### Status codes mapeados
-200 / 201 / 204 / 400 (body malformado) / 401 / 403 / 404 / 409 (estado conflitante) / 422 (Zod falhou) / 429 / 500.
+200 / 201 / 204 / 400 (malformed body) / 401 / 403 / 404 / 409 (conflicting state) / 422 (Zod failed) / 429 / 500.
 
 ### Outbound webhooks
 `webhook_subscriptions` + `webhook_deliveries` (queue pending/delivering/success/failed/dead). Exponential backoff 30s→1m→2m→5m→10m→30m→1h (8 attempts). Auto-disable after 10 failures. Payload signed with `X-Webhook-Signature: sha256=<hex>`. Worker dispatcher ALWAYS outside the transaction.

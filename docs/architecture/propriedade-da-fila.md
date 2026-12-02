@@ -19,7 +19,7 @@ credential or permission on other tables.
 
 The nullable column `job_queue.catalog_presentation_snapshot` starts empty at
 legacy lines and does not receive backfill. The old key in the payload DOES NOT authenticate
-estado: the presentation runtime ignores this key completely. There is no historical cleaning
+state: the presentation runtime ignores this key completely. There is no historical cleanup
 that deletes valid retakes when the baseline is reapplied.
 
 `catalog_presentation_snapshot` is a reserved execution state. It's not
@@ -54,7 +54,7 @@ The direct UPDATE from `contacts.is_anonymized` already passes through the canon
 wait with the row lock inverted; refuse with `40001/contact_redaction_busy`.
 The caller needs to retry the entire transaction. The 9020 retains this port.
 
-Bank tests at `tests/invariants/fila-propriedade-e-snapshot-interno.test.ts`:
+Database tests in `tests/invariants/fila-propriedade-e-snapshot-interno.test.ts`:
 ACL for two tenants, service/worker, claim/lease, RPCs human, cascade and port
 of the scheduler. Test preparation does not mean execution; the PR report
 should record the actual install/update results and observed limits.

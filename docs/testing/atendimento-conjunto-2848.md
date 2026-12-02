@@ -16,7 +16,7 @@ The commit `7c14d268a30e8a8defac4989d17864efae11c122` ([PR #3530](https://github
 
 The entire dependency 0563 precedes the entire 9016 and the final scan. Your blocks hold SHA256 `459565b5483f0a61fa4c00d4e3756f047a344dac3653d12784b228005fa35d44` and `607ebe43a4e93310728a04ef8a2f0a95f6ba2cf023db785b999a7083b4bd6b8f`. Migrations 0563/0661/9016 and previously authorized protected additions remain intact.
 
-## Integer types generated from the bank
+## Integer types generated from the database
 
 The raw CI/CLI 2.117 was preserved and rejected: omitted `conversations.Row.tags_do_contato`. In disposable PG17.11, the SHA256 `a7f5c88e327c7c9ab556d53178012146c749bac636c39ca8dbe99693c19ba363` candidate baseline received canonical prelude and install/update with `ON_ERROR_STOP=1`. CLI 2.122.0 generated the public schema twice, byte-for-byte identical: raw SHA256 `34d0520f6d43cc14fe9275e068b2dee90a1863c8c49d86e3f1d3a36d56e28907`.
 

@@ -83,7 +83,7 @@ alter table ai_agent_versions
 | 0056 | 20260722120000_0056_media_multimodal | Colunas `media_derived_text`/`media_derived_status` em messages + flags `multimodal_input`/`video_frames_enabled` em ai_agent_versions (Onda 3 agente multimodal). |
 ```
 
-- [ ] **Step 4: Aplicar e provar** — via `mcp__plugin_supabase_supabase__apply_migration` ou `supabase db query --linked`. SQL de prova:
+- [ ] **Step 4: Apply and prove** — via `mcp__plugin_supabase_supabase__apply_migration` or `supabase db query --linked`. Proof SQL:
 
 ```sql
 select column_name from information_schema.columns

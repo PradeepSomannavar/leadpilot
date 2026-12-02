@@ -59,7 +59,7 @@ is at `docs/testing/user-journey-map.md`. The remaining captures from the first 
 [`evidence/casos-vivos/chat/40-chat-com-resposta.png`](evidence/casos-vivos/chat/40-chat-com-resposta.png) — are from manual exploration that preceded the spec.
 Capture `evidence/casos-vivos/chat/20-login-resultado.png` stores an ENVIRONMENT finding: "Incorrect email or password" with the
 correct password, because the bench's authentication service returned 500 due to timeout on the
-bank and the product translates this to invalid credential. That's why the login helper
+database and the product translates this to invalid credential. That's why the login helper
 specs tries four times.
 
 ---

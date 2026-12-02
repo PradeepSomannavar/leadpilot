@@ -31,7 +31,7 @@ of human and opt-out.
 - Key: `platform_config.chave = 'MODULO_FLUXOS_DE_ATENDIMENTO'`, value `ligado`/`desligado`;
   missing or reading error = OFF (`lib/instalacao/modulos.ts` rule).
 - Off, no new path runs: the shift does not read script, does not call the validator, does not
-  starts nothing; the API refuses to create flow `surface='atendimento'` (404, like the external bank).
+  starts nothing; the API refuses to create flow `surface='atendimento'` (404, like the external database).
 - Migrations `0394` (and `0395` only if necessary), stamps > `20260923203100`. Every change of
   schema = file at `supabase/migrations/` + idempotent block at `baseline.sql` + line at
   `MANIFEST.md`. Set CHECK is edited IN the single block that already defines it
@@ -93,13 +93,13 @@ follow as a passage (author code): the publish and the trigger already prevent t
 `contact_flow_events` duplicated the event table that the enrollment already has.
 `event_type` ∈ `roteiro_iniciado | roteiro_mensagem | roteiro_resposta |
 roteiro_fora_do_fluxo | roteiro_tentativa | roteiro_pergunta_feita | roteiro_concluido |
-roteiro_encadeou` (`EVENTOS_DO_ROTEIRO`), `node_id` = nó da pergunta, `payload` typed
+roteiro_encadeou` (`EVENTOS_DO_ROTEIRO`), `node_id` = question node, typed `payload`
 by `PayloadDoEvento` (`campo`, `origem`, `correcao`, `esgotadas`, `proximo_fluxo`) — without
 value field. Running out becomes `roteiro_concluido` with `esgotadas` and outcome `exhausted`.
 **Attempts per question = count of `roteiro_tentativa` by `campo`** (DIRC Calculate —
 add the column `attempts`). Message idempotence: the first thing in processing is
 claim the message with an event `roteiro_mensagem` of `idempotency_key =
-'roteiro_msg:<message_id>'` no índice único `(enrollment_id, idempotency_key)` that already exists;
+'roteiro_msg:<message_id>'` in the existing unique index `(enrollment_id, idempotency_key)`;
 a re-executed job does not get the key and does not reprocess (author's finding, 60bbe49b5).
 With no value in the payload, the trail is not personal data: LGPD does not need to redact it.
 
@@ -153,7 +153,7 @@ script from another organization (simple FK would allow). Requires unique index
 | 0242 (claim never receives service) + filters in apply-inbound/sweep/kick-local | Unnecessary by D2 |
 | `anti-mecanico.ts` and the gate in the chain `before_send` | Out: it's style, it changes the global chain (version 7→8). Returns with measurement, if the owner asks |
 | "Essential/PENDING data" block and `estado-do-atendimento.ts` | Fork specifics (motorcycles: name/city/CNH); do not exist in main |
-| Catalog, photos, external bank, skill editor | Other clippings from #1130, already with their own destination |
+| Catalog, photos, external database, skill editor | Other clippings from #1130, already with their own destination |
 | `flow_start`, `flow_collect`, AI synthesis | D4, D5 |
 
 ### D10 — The 9 fixes: which PR 1 already absorbs by design
@@ -228,7 +228,7 @@ again (the recording remains idempotent).
 (test in Task 4, idempotence by `roteiro_msg:<id>`).
 4. Key off with script `coletando` already existing → the shift ignores the entire script
 (test in Task 6).
-5. Organization B pointing the router to A's route → rejected by the bank (invariant, Task 8).
+5. Organization B pointing the router to A's route → rejected by the database (invariant, Task 8).
 
 ---
 
@@ -397,7 +397,7 @@ use `routed.flowPointerId` at that same point.
 `detectHumanHandoffRequest`, and after `pausedAt`. Sabotage by moving the call → red.
 - [ ] Commit ours (the docking is rewritten; the ported logic is already authored in Tasks 4–5).
 
-### Task 7: LGPD — o gatilho e a prova
+### Task 7: LGPD — the trigger and the proof
 
 Covered by the migration (Task 2) and proven in the Task 8 invariant. The payload without value is
 surrounded by TYPE (`PayloadDoEvento` has no value field) and by the trail test in
@@ -437,7 +437,7 @@ Each item: test that reproduces the test finding (red at the base of PR 1), repa
 of the option) — "motorcycle worth around 15 thousand" does not become "Other"; (b) `number` with "year" clue requires
 1950–2100 and does not accept numbers that are part of another token ("CG 125" does not become a year);
    (c) field that is not the FIRST pending is only accepted if the text contains the literal value.
-   Arquivo: `flow-validate.ts` + `captura-do-fluxo.ts`. Proof cases as a test.
+   File: `flow-validate.ts` + `captura-do-fluxo.ts`. Proof cases as tests.
 2. **Type `cpf` (#7).** `contactFlowFieldTypeSchema` wins `cpf`; validation by digit
    checker (`lib/contacts/cpf.ts`); recording at `contacts.cpf_encrypted`/`cpf_hash`
    (never `custom_fields`); the event just says `campo`. CPF invalid does not count as an answer
@@ -477,7 +477,7 @@ the router choosing route, and taking `fluxos_atendimento` from `MODULOS_AINDA_N
 # PR 3 — SCREENS (fragment `capacidade_nova` with credit)
 
 1. Switch at `/admin/sistema` (`app/admin/(protected)/sistema/_form.tsx`), like the one on
-   external bank.
+   external database.
 2. "Service flows" screen (list + editor reusing the follow-up editor), with
    palette filtered by surface (only Start/Question/Skill/End), without the trigger bar
    follow-up, "How to use" guide with trigger words and chaining. door in
@@ -528,4 +528,4 @@ They remain for PR 4: the list cache when duplicating; the router edge → turn 
 `roteiros-de-atendimento`; reading repeated at `lib/followup/editar.ts`; the cycle that a
 ROLLBACK version would close (the fix only checks in the publication); the INSERT of
 `ai_router_members.flow_pointer_id` against real Postgres (the PR 3 test is via the route with
-fake bank).
+fake database).

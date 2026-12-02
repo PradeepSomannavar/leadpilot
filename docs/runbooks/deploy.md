@@ -112,12 +112,12 @@ bash hostgator-setup-kit/update.sh --to vX.Y.Z
 
 If the probe fails, **do not run** the old updater. She checks the four images
 of CRM and the effective `WAHA_IMAGE` for the VPS architecture without changing `.env`,
-volumes, containers or bank. An incompatible custom/Plus WAHA needs
+volumes, containers or database. An incompatible custom/Plus WAHA needs
 of an appropriate image chosen by the operator; the kit does not replace it. After
 of the first transition, the new `update.sh` does this pre-flight before backup,
 checkout and Supabase update (the agent's cron and the agent's registration mode
 GoTrue follow before the version decision, as always). The updater backup is still necessary;
-a green probe does not equate to a backup nor does it guarantee automatic rollback of the bank.
+a green probe does not equate to a backup nor does it guarantee automatic rollback of the database.
 
 > **`latest` is not the latest release.** It is published from the default branch, so
 > follows the **top of `main`** — code not yet released. Anyone who wants the latest release uses

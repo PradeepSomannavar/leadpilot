@@ -20,4 +20,4 @@ In the source head `d4c35ceb0c37c7065e38f84c83c02788b36f4585`, [verify](https://
 
 The 22 files driven by types, readers and automations passed: 217 tests, one worker and 1536 MiB heap. ESLint of the two tests repaired and `git diff --check` passed. The parser controls reject invalid JSON and demonstrate the failure of the old reader with the actual raw output.
 
-Actual navigation, visual capture and complete final candidate bank matrices remain dependent on the next official CI. Test collection and type generation are not visual proof. There was no local build, installation of dependencies, Docker on Mac, environment change or website publishing.
+Actual navigation, visual capture and complete final candidate database matrices remain dependent on the next official CI. Test collection and type generation are not visual proof. There was no local build, installation of dependencies, Docker on Mac, environment change or website publishing.

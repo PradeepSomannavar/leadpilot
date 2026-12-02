@@ -1222,7 +1222,7 @@ preflight_atualizacao() {  # preflight_atualizacao <target version>
   # fusion of two trees that checkout does, and `-n` doesn't write anything. The previous
   # measurement criterion (#2932: `diff --name-only` crossed with `diff HEAD <tag>`) claimed to be
   # exact and was not — the 144 doc measured the three divergences. Measured again at 15/10/2026,
-  # git 2.34.1 (VPS) e 2.50.1, read-tree e checkout lado a lado, mesmo veredito
+  # git 2.34.1 (VPS) and 2.50.1, read-tree and checkout side by side, same verdict
   # in the eleven cases:
   #   - file DELETED on the VPS (without `git rm`) that the new version changes: passes;
   #     with `git rm` (deleted in the index): refuses — and the checkout too;
@@ -1990,7 +1990,7 @@ resposta_sim() {
 # The deadline exists because `docker exec` crashes for the same reason as
 # `docker ps` (#1955: resolving Docker saturated) and it was the second
 # point in which healthcheck was unresponsive. `timeout` only runs BINARIES
-# and `dc()` is a shell function, so the term COM path comes out as `docker
+# and `dc()` is a shell function, so the path WITH a deadline uses `docker
 # compose $(dc_files) exec` — the language that the rest of this file already
 # uses (:1407, :1744) and which carries the same set of overlays, covered by
 # test-validators.sh. Those who don't ask for a deadline continue to go through `dc()`.
@@ -2080,7 +2080,7 @@ wait_app_healthy() {
 #
 # Even #2933 was the one who answered this, UNWILLINGLY, install.sh's `v_sb_key()`:
 # phase 2 beat `${NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, the URL
-# PÚBLICA, and the app's 404 (Traefik without the tags) became "chave
+# PUBLIC URL, and the app's 404 (Traefik without the tags) became "chave
 # inválida". #2933 corrected the key question for the INTERNAL gateway
 # (`SUPABASE_INTERNAL_URL`) — right behind the orange Cloudflare, which is the
 # kit's default — and with that the installation lost the ONLY proof that the
@@ -2643,7 +2643,7 @@ preflight_instalacao() { # <X.Y.Z> <linux/platform> <WAHA_IMAGE efetiva>
 # gravar_imagens migrates only known AMD64 defaults AFTER backup; the probe
 # uses the future target to avoid incorrectly rejecting the installation.
 # Custom/Plus WAHA images are never replaced by either the probe or the update.
-preflight_plataforma_atualizacao() { # <vX.Y.Z> <linux/platform>; usa WAHA_IMAGE carregada
+preflight_plataforma_atualizacao() { # <vX.Y.Z> <linux/platform>; uses the loaded WAHA_IMAGE
   local tag="${1:-}" plataforma="${2:-}" versao waha
   if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     printf 'Atualização exige tag numérica publicada (vX.Y.Z): %s\n' "$tag" >&2
@@ -2844,7 +2844,7 @@ completar_segredos_da_voz() {  # completar_segredos_da_voz [envfile]
   printf '%s' "${criados# }"
 }
 
-# ── O par VAPID: avisos com o app fechado (Web Push) ────────────────────────
+# ── The VAPID pair: notifications while the app is closed (Web Push) ────────────────────────
 #
 # It comes alone during installation and updating, ONCE, and is never
 # changed (ADR-0006, D6): changing the pair turns off the warnings on every
@@ -2985,12 +2985,12 @@ set_env_var() {
 # encontrado", which is bad but recoverable. Returning the wrong UUID, no.
 #
 # ── Why the `|| return 0` at the end is not a decoration
-# `_common.sh` runs under `set -euo pipefail`, and the consumer resolves the UUID in a
-# ASSIGNMENT: `uid="$(owner_id_by_email "$EMAIL")"`. The status of the assignment is the
-# of substitution, then a function that returns non-zero kills the ALI script — in
-# `[ -n "$uid" ] || die "$(t "Usuário não encontrado.")"`'s top line, which never
-# it starts to spin. And `grep` returns 1 precisely when it doesn't
-# match anyone, which is the case in which the message exists to speak.
+# `_common.sh` runs under `set -euo pipefail`, and the consumer resolves the UUID in an
+# ASSIGNMENT: `uid="$(owner_id_by_email "$EMAIL")"`. Its status is the command
+# substitution's status, so a non-zero return terminates the script THERE — before
+# `[ -n "$uid" ] || die "$(t "Usuário não encontrado.")"`, which never
+# runs. And `grep` returns 1 precisely when it finds no match,
+# which is exactly the case the message is meant to explain.
 #
 # Measured in 2026-09-03 against the local GoTrue v2.188.1, non-existent
 # email, the two real lines of reset-password.sh: rc=1 and NO output — the
