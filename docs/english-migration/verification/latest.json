@@ -1,0 +1,78 @@
+{
+  "capturedAtUtc": "20261202T190853Z",
+  "localEvidenceDirectory": "test-results/english-migration/20261202T190853Z",
+  "rawEvidencePolicy": "Raw logs remain in ignored test-results; only sanitized summaries are pushed.",
+  "checks": {
+    "typecheck": {
+      "status": "passed",
+      "exitCode": 0
+    },
+    "lint": {
+      "status": "passed",
+      "exitCode": 0,
+      "errors": 0,
+      "warnings": 1056
+    },
+    "lintChannels": {
+      "status": "passed",
+      "exitCode": 0
+    },
+    "lintRoleRank": {
+      "status": "passed",
+      "exitCode": 0
+    },
+    "sourceContractRetest": {
+      "status": "passed",
+      "files": 2,
+      "tests": 68
+    },
+    "documentationLinks": {
+      "status": "passed",
+      "tests": 4
+    },
+    "sqlPreservation": {
+      "status": "passed",
+      "note": "Static proof, not DB runtime proof."
+    },
+    "focusedRegressions": {
+      "status": "failed",
+      "passed": 432,
+      "failed": 8,
+      "note": "Historical run; two source-contract failures were subsequently fixed and retested separately."
+    },
+    "defaultBuild": {
+      "status": "blocked",
+      "reason": "Turbopack cannot resolve the external shared node_modules junction."
+    },
+    "webpackDiagnosticBuild": {
+      "status": "passed",
+      "exitCode": 0,
+      "note": "Completion notification confirmed exit 0. Does not establish default Turbopack build success."
+    },
+    "fullUnit": {
+      "status": "unfinished",
+      "note": "A missing final JSON report is not a pass. Preserve logs and determine whether process is still running."
+    },
+    "databaseDefault": {
+      "status": "blocked",
+      "install": "passed",
+      "reapply": "passed",
+      "reason": "Private fork has no published release for installer-isolation release discovery."
+    },
+    "databasePinnedRelease": {
+      "status": "unfinished",
+      "release": "v1.113.0",
+      "note": "Published compatibility release explicitly pinned; no final exit recorded."
+    },
+    "shellWindows": {
+      "status": "failed",
+      "failedAssertions": 2,
+      "reason": "Unix mode-600 checks fail on Windows; earlier Python alias issue was corrected."
+    },
+    "shellLinux": {
+      "status": "unfinished",
+      "note": "Disposable Linux snapshot preparation; no passing result recorded."
+    }
+  },
+  "resumeRule": "Do not rerun completed checks blindly. Match the recorded source tree and environment. Rerun affected checks after source/config/dependency changes. An interrupted unfinished run may require a rerun; never infer success from partial logs."
+}

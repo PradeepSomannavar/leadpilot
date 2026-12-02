@@ -12,6 +12,12 @@ Functional verification has resumed. Do not describe the release as ready before
 
 ## Latest functional verification — 2026-12-03
 
+**Restart entry point:** read `verification/README.md` and `verification/latest.json`.
+Source checkpoint `332352a` has been pushed to the private `en/W1-integration` branch.
+The older no-push statements below describe earlier checkpoints, not the current remote state.
+Completed results and sanitized evidence are tracked there; raw log snapshots and the recovery
+archive are saved locally in ignored `test-results/english-migration/`.
+
 - `pnpm typecheck`: passed.
 - `pnpm lint`: passed with 0 errors and 1,056 warnings.
 - `pnpm lint:channels` and `pnpm lint:role-rank`: passed.
